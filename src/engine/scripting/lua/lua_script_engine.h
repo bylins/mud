@@ -6,7 +6,10 @@ class CharData;
 class ObjData;
 struct RoomData;
 
+#include "engine/scripting/lua/lua_spell_handler.h"
+
 #include <string>
+#include <string_view>
 #include <optional>
 
 namespace lua_scripting {
@@ -34,6 +37,7 @@ struct LuaTriggerContext {
 class LuaScriptEngine {
  public:
 	static int RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx);
+	static LuaSpellHandlerResult RunSpellHandler(std::string_view handler_name, const LuaSpellContext &ctx);
 	static void CancelWaitsForOwner(CharData *owner);
 	static void CancelWaitsForObject(ObjData *obj);
 	static void CancelWaitsForTrigger(Trigger *trigger);

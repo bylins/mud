@@ -664,6 +664,19 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx)
 #endif
 }
 
+LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_name, const LuaSpellContext &ctx)
+{
+	(void)handler_name;
+	(void)ctx;
+#if defined(WITH_LUAJIT_PROTOTYPE)
+	// The spell registry is introduced in migration stage 2. Until then every logical
+	// handler name deliberately misses and the dispatcher uses the C++ implementation.
+	return {ELuaSpellHandlerStatus::kNotFound, true};
+#else
+	return {ELuaSpellHandlerStatus::kUnavailable, true};
+#endif
+}
+
 void LuaScriptEngine::CancelWaitsForOwner(CharData *owner)
 {
 #if defined(WITH_LUAJIT_PROTOTYPE)

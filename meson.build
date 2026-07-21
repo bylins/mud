@@ -513,6 +513,7 @@ main_sources = files(
   'src/gameplay/mechanics/liquid.cpp',
   'src/utils/logger.cpp',
   'src/gameplay/magic/magic.cpp',
+  'src/gameplay/magic/lua_manual_dispatcher.cpp',
   'src/gameplay/magic/magic_items.cpp',
   'src/gameplay/magic/magic_rooms.cpp',
   'src/gameplay/magic/magic_utils.cpp',

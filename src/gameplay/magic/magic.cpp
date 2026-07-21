@@ -20,6 +20,7 @@
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/resist.h"
 #include "magic_internal.h"
+#include "lua_manual_dispatcher.h"
 #include "spell_trace.h"
 #include "gameplay/mechanics/saving.h"
 #include "gameplay/affects/affect_contants.h"  // NAME_BY_ITEM<EApply>
@@ -2818,6 +2819,16 @@ bool IsManualHandlerRegistered(const std::string &name) {
 	return kManualHandlers.count(name) > 0;
 }
 
+EStageResult RunCppManualHandler(const std::string &name, ActionContext &ctx) {
+	const auto it = kManualHandlers.find(name);
+	if (it == kManualHandlers.end()) {
+		err_log("CastManual: unknown handler '%s' for spell %s", name.c_str(),
+				NAME_BY_ITEM<ESpell>(ctx.spell_id()).c_str());
+		return EStageResult::kSuccess;
+	}
+	return it->second(ctx);
+}
+
 // issue.vedun-hotfix #5: expose the registered handler names (sorted, std::map order) so the Vedun
 // editor can offer a pick-list and reject unknown values for the <summon/alter_obj/obj_creation/
 // manual_cast handler="..."> attributes (registered as enums in enum_registry).
@@ -2839,13 +2850,19 @@ EStageResult CastManual(ActionContext &ctx) {
 	if (name.empty()) {
 		return EStageResult::kSuccess;
 	}
-	const auto it = kManualHandlers.find(name);
-	if (it == kManualHandlers.end()) {
-		err_log("CastManual: unknown handler '%s' for spell %s", name.c_str(),
-				NAME_BY_ITEM<ESpell>(ctx.spell_id()).c_str());
-		return EStageResult::kSuccess;
+
+	const auto lua_result = LuaManualDispatcher::Run(name, ctx);
+	switch (lua_result.status) {
+		case ELuaManualStatus::kExecuted:
+			return lua_result.stage_result;
+		case ELuaManualStatus::kNotFound:
+		case ELuaManualStatus::kUnavailable:
+			return RunCppManualHandler(name, ctx);
+		case ELuaManualStatus::kRuntimeError:
+			return EStageResult::kSuccess;
 	}
-	return it->second(ctx);
+
+	return EStageResult::kSuccess;
 }
 
 //******************************************************************************

@@ -72,6 +72,7 @@ test_sources = files(
     'exit_is_empty.cpp',
     'msg_container.cpp',
     'spell_messages.cpp',
+    'lua.manual_dispatcher.cpp',
     'skill_messages.cpp',
     'fight_messages.cpp',
     'file_crc.cpp',

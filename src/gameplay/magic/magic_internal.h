@@ -58,6 +58,7 @@ bool CasterBlocked(CharData *caster, const talents_actions::CasterConditions &cc
 EStageResult CastUnaffects(ActionContext &ctx);
 EStageResult CastToPoints(ActionContext &ctx);
 EStageResult CastToAlterObjs(ActionContext &ctx);
+EStageResult RunCppManualHandler(const std::string &name, ActionContext &ctx);
 EStageResult CastManual(ActionContext &ctx);
 
 // Material-component check + class anti-saving modifier: only used inside the module.
