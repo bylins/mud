@@ -1,6 +1,8 @@
 #include "lua_manual_dispatcher.h"
 
+#include "administration/privilege.h"
 #include "engine/core/comm.h"
+#include "engine/core/utils_char_obj.inl"
 #include "engine/db/global_objects.h"
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
@@ -13,7 +15,10 @@
 #include "gameplay/magic/magic_internal.h"
 #include "gameplay/magic/spell_messages.h"
 #include "gameplay/magic/magic_utils.h"
+#include "gameplay/mechanics/condition.h"
+#include "gameplay/mechanics/liquid.h"
 #include "gameplay/mechanics/saving.h"
+#include "utils/utils.h"
 
 #include <memory>
 #include <optional>
@@ -158,6 +163,42 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 			case PK_ACTION_KILL: return 3;
 		}
 		return std::nullopt;
+	};
+	operations->drink_container = [runtime](std::uint64_t object_id)
+			-> std::optional<lua_scripting::LuaDrinkContainerState> {
+		if (!runtime->context) return std::nullopt;
+		auto *object = FindRuntimeObject(object_id);
+		if (!object || object->get_type() != EObjType::kLiquidContainer) return std::nullopt;
+		return lua_scripting::LuaDrinkContainerState{
+			object->get_val(0), object->get_val(1), object->get_val(2), object->get_val(2) == LIQ_WATER};
+	};
+	operations->fill_drink_container = [runtime](
+			std::uint64_t object_id, std::string_view liquid, int amount) {
+		if (!runtime->context || liquid != "water" || amount <= 0) return false;
+		auto *object = FindRuntimeObject(object_id);
+		if (!object || object->get_type() != EObjType::kLiquidContainer) return false;
+		const int current = object->get_val(1);
+		const int capacity = object->get_val(0);
+		const long long resulting_amount = static_cast<long long>(current) + amount;
+		if ((current != 0 && object->get_val(2) != LIQ_WATER)
+				|| resulting_amount < 0 || resulting_amount > capacity) {
+			return false;
+		}
+		if (current >= 0) {
+			name_from_drinkcon(object);
+		}
+		object->set_val(2, LIQ_WATER);
+		object->add_val(1, amount);
+		name_to_drinkcon(object, LIQ_WATER);
+		weight_change_object(object, amount);
+		return true;
+	};
+	operations->set_thirst = [runtime](long target_uid, int value) {
+		if (!runtime->context || value < 0 || value > kMaxCondition) return false;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target || target->IsNpc() || privilege::IsImmortal(target)) return false;
+		GET_COND(target, condition::kThirst) = value;
+		return true;
 	};
 	return operations;
 }

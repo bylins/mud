@@ -2,10 +2,18 @@
 
 #include "gameplay/magic/lua_manual_dispatcher.h"
 #include "gameplay/magic/magic.h"
+#include "gameplay/magic/magic_internal.h"
+#include "gameplay/mechanics/condition.h"
+#include "gameplay/mechanics/liquid.h"
 
+#include "engine/db/obj_prototypes.h"
+#include "engine/db/world_objects.h"
 #include "engine/db/world_characters.h"
+#include "engine/entities/obj_data.h"
 #include "engine/scripting/lua/lua_script_engine.h"
+#include "gameplay/mechanics/inventory.h"
 #include "simulator/character_builder.h"
+#include "utils/utils.h"
 
 #include <chrono>
 #include <filesystem>
@@ -28,6 +36,7 @@ TEST(LuaManualRegistry, MesonSmallWorldIncludesHandlerDirectory) {
 		GTEST_SKIP() << "small world was not requested for this build";
 	}
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/README.md"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellCreateWater.lua"));
 }
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
@@ -42,6 +51,14 @@ class LuaManualRegistryTest : public testing::Test {
 	}
 
 	void TearDown() override {
+		for (const auto &object : objects_) {
+			if (object->get_carried_by()) {
+				RemoveObjFromChar(object.get());
+			}
+			world_objects.remove(object);
+		}
+		objects_.clear();
+		world_objects.purge();
 		for (const auto &character : characters_) {
 			character_list.remove(character);
 		}
@@ -62,6 +79,7 @@ class LuaManualRegistryTest : public testing::Test {
 		simulator::CharacterBuilder builder;
 		builder.create_new();
 		auto character = builder.get();
+		character->SetNpcAttribute(false);
 		character->set_uid(uid);
 		character->set_name(name.c_str());
 		character_list.push_front(character);
@@ -69,8 +87,25 @@ class LuaManualRegistryTest : public testing::Test {
 		return character.get();
 	}
 
+	ObjData *MakeObject() {
+		if (obj_proto.size() == 0) {
+			auto prototype = std::make_shared<CObjectPrototype>(1);
+			obj_proto.add(prototype, 1);
+			obj_proto.zone(0, static_cast<std::size_t>(-1));
+		}
+		auto object = world_objects.create_from_prototype_by_rnum(0);
+		objects_.push_back(object);
+		return object.get();
+	}
+
+	std::filesystem::path PilotDirectory() const {
+		return std::filesystem::path(__FILE__).parent_path().parent_path()
+				/ "lib.template/cfg/spells/lua";
+	}
+
 	std::filesystem::path directory_;
 	std::vector<CharData::shared_ptr> characters_;
+	std::vector<ObjData::shared_ptr> objects_;
 };
 
 TEST_F(LuaManualRegistryTest, CompilesCachesAndExecutesHandler) {
@@ -100,6 +135,33 @@ TEST_F(LuaManualRegistryTest, LuaHandlerTakesPriorityOverSameNamedCppHandler) {
 	const auto result = LuaManualDispatcher::Run("SpellCreateWater", ctx);
 	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
 	EXPECT_EQ(EStageResult::kBreak, result.stage_result);
+}
+
+TEST_F(LuaManualRegistryTest, PilotCanBeHotReloadedAndRemovedForFallback) {
+	Write("SpellCreateWater.lua", "return function(ctx) return false end\n");
+	auto first = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(first.success) << first.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(first.candidate));
+	ActionContext ctx(nullptr, ESpell::kCreateWater, 0, {});
+	auto result = LuaManualDispatcher::Run("SpellCreateWater", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
+	EXPECT_EQ(EStageResult::kBreak, result.stage_result);
+
+	Write("SpellCreateWater.lua", "return function(ctx) return true end\n");
+	auto second = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(second.success) << second.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(second.candidate));
+	result = LuaManualDispatcher::Run("SpellCreateWater", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
+	EXPECT_EQ(EStageResult::kSuccess, result.stage_result);
+
+	std::filesystem::remove(directory_ / "SpellCreateWater.lua");
+	auto empty = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(empty.success) << empty.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(empty.candidate));
+	result = LuaManualDispatcher::Run("SpellCreateWater", ctx);
+	EXPECT_EQ(ELuaManualStatus::kNotFound, result.status);
+	EXPECT_EQ(EStageResult::kSuccess, RunCppManualHandler("SpellCreateWater", ctx));
 }
 
 TEST_F(LuaManualRegistryTest, ExposesSpellContextAndReturnsValidatedOutputs) {
@@ -321,6 +383,162 @@ end
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("CommonApis", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
 	EXPECT_TRUE(result.success);
+}
+
+TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	ASSERT_EQ(std::vector<std::string>{"SpellCreateWater"}, loaded.handler_names);
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75101, "PilotCaster");
+	auto *target = MakeCharacter(75102, "PilotTarget");
+	auto *object = MakeObject();
+	object->set_type(EObjType::kLiquidContainer);
+	object->set_val(0, 10);
+	object->set_val(1, 3);
+	object->set_val(2, LIQ_WATER);
+	object->set_weight(4);
+	GET_COND(target, condition::kThirst) = 31;
+
+	int lua_amount = 3;
+	int lua_liquid = LIQ_WATER;
+	int lua_weight = 4;
+	int lua_thirst = 31;
+	bool filled = false;
+	bool thirst_reset = false;
+	bool fill_message = false;
+	bool thirst_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->drink_container = [object, &lua_amount, &lua_liquid](std::uint64_t id)
+			-> std::optional<lua_scripting::LuaDrinkContainerState> {
+		EXPECT_EQ(static_cast<std::uint64_t>(object->get_id()), id);
+		return lua_scripting::LuaDrinkContainerState{10, lua_amount, lua_liquid, lua_liquid == LIQ_WATER};
+	};
+	operations->fill_drink_container = [object, &filled, &lua_amount, &lua_liquid, &lua_weight](
+			std::uint64_t id, std::string_view liquid, int amount) {
+		filled = id == static_cast<std::uint64_t>(object->get_id())
+				&& liquid == "water" && amount == 7;
+		if (filled) {
+			lua_amount += amount;
+			lua_liquid = LIQ_WATER;
+			lua_weight += amount;
+		}
+		return filled;
+	};
+	operations->spell_act = [caster, target, object, &fill_message](
+			std::string_view key, long actor, long victim, std::uint64_t object_id) {
+		fill_message = key == "kItemCreatedToChar" && actor == caster->get_uid()
+				&& victim == target->get_uid()
+				&& object_id == static_cast<std::uint64_t>(object->get_id());
+		return fill_message;
+	};
+	operations->set_thirst = [target, &thirst_reset, &lua_thirst](long uid, int value) {
+		thirst_reset = uid == target->get_uid() && value == 0;
+		if (thirst_reset) lua_thirst = value;
+		return thirst_reset;
+	};
+	operations->send_spell_message = [caster, target, &thirst_message](std::string_view key, long uid) {
+		if (key == "kThirstToVict" && uid == target->get_uid()) {
+			thirst_message = true;
+			return true;
+		}
+		return key == "kItemCreationFailToChar" && uid == caster->get_uid();
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = target->get_uid();
+	ctx.ovict_id = object->get_id();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellCreateWater", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(filled);
+	EXPECT_TRUE(fill_message);
+	EXPECT_TRUE(thirst_reset);
+	EXPECT_TRUE(thirst_message);
+	EXPECT_EQ(10, lua_amount);
+	EXPECT_EQ(LIQ_WATER, lua_liquid);
+	EXPECT_EQ(11, lua_weight);
+	EXPECT_EQ(0, lua_thirst);
+}
+
+TEST_F(LuaManualRegistryTest, PilotCreateWaterRejectsMixedLiquidBeforeThirst) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75121, "MixedLiquidCaster");
+	auto *target = MakeCharacter(75122, "MixedLiquidTarget");
+	auto *object = MakeObject();
+	bool failure_message = false;
+	bool mutated = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->drink_container = [](std::uint64_t)
+			-> std::optional<lua_scripting::LuaDrinkContainerState> {
+		return lua_scripting::LuaDrinkContainerState{10, 2, LIQ_BEER, false};
+	};
+	operations->send_spell_message = [caster, &failure_message](std::string_view key, long uid) {
+		failure_message = key == "kItemCreationFailToChar" && uid == caster->get_uid();
+		return failure_message;
+	};
+	operations->fill_drink_container = [&mutated](std::uint64_t, std::string_view, int) {
+		mutated = true;
+		return true;
+	};
+	operations->set_thirst = [&mutated](long, int) {
+		mutated = true;
+		return true;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = target->get_uid();
+	ctx.ovict_id = object->get_id();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellCreateWater", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(failure_message);
+	EXPECT_FALSE(mutated);
+}
+
+TEST_F(LuaManualRegistryTest, DispatcherMutatesDrinkContainerAndThirst) {
+	Write("DomainPrimitives.lua", R"(
+return function(ctx)
+	local container = ctx:drinkContainer(ctx.ovict)
+	if container == nil or not container.isWater then return false end
+	ctx:fillDrinkContainer(ctx.ovict, "water", container.capacity - container.amount)
+	ctx:setThirst(ctx.cvict, 0)
+	return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75111, "DomainCaster");
+	auto *target = MakeCharacter(75112, "DomainTarget");
+	GET_COND(target, condition::kThirst) = 31;
+	auto *object = MakeObject();
+	object->set_type(EObjType::kLiquidContainer);
+	object->set_val(0, 10);
+	object->set_val(1, 3);
+	object->set_val(2, LIQ_WATER);
+	object->set_weight(4);
+	PlaceObjToInventory(object, caster);
+
+	ActionContext ctx(caster, ESpell::kCreateWater, 1, {});
+	ctx.cvict = target;
+	ctx.ovict = object;
+	const auto result = LuaManualDispatcher::Run("DomainPrimitives", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
+	EXPECT_EQ(EStageResult::kSuccess, result.stage_result);
+	EXPECT_EQ(10, object->get_val(1));
+	EXPECT_EQ(LIQ_WATER, object->get_val(2));
+	EXPECT_EQ(11, object->get_weight());
+	EXPECT_EQ(0, GET_COND(target, condition::kThirst));
 }
 
 TEST_F(LuaManualRegistryTest, RetainedSpellApiRejectsInactiveRuntime) {

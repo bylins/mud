@@ -25,6 +25,13 @@ enum class ELuaSpellStageResult {
 	kSuccess
 };
 
+struct LuaDrinkContainerState {
+	int capacity{0};
+	int amount{0};
+	int liquid{0};
+	bool is_water{false};
+};
+
 struct LuaSpellOperations {
 	std::function<bool()> is_active;
 	std::function<bool(std::string_view, long)> send_spell_message;
@@ -32,6 +39,9 @@ struct LuaSpellOperations {
 	std::function<std::optional<ELuaSpellStageResult>(ELuaSpellStage, long)> run_stage;
 	std::function<std::optional<bool>(long, std::string_view, int)> saving;
 	std::function<std::optional<int>(long)> pk_action_type;
+	std::function<std::optional<LuaDrinkContainerState>(std::uint64_t)> drink_container;
+	std::function<bool(std::uint64_t, std::string_view, int)> fill_drink_container;
+	std::function<bool(long, int)> set_thirst;
 };
 
 struct LuaSpellEventContext {

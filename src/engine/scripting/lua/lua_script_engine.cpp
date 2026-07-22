@@ -190,24 +190,24 @@ bool IsSpellViewFieldAllowed(ESpellViewKind kind, std::string_view key)
 }
 
 sol::object BuildRestrictedSpellView(sol::state &lua,
-		sol::object full_view,
+		std::function<sol::object()> full_view_builder,
 		ESpellViewKind kind,
 		const char *view_name)
 {
-	if (full_view.get_type() == sol::type::lua_nil)
+	if (full_view_builder().get_type() == sol::type::lua_nil)
 	{
 		return sol::make_object(lua, sol::lua_nil);
 	}
 
-	sol::table source = full_view;
 	sol::table view = lua.create_table();
 	sol::table metatable = lua.create_table();
-	metatable[sol::meta_function::index] = [source, kind](
+	metatable[sol::meta_function::index] = [full_view_builder = std::move(full_view_builder), kind](
 			sol::this_state state, sol::object, const std::string &key) -> sol::object {
 		sol::state_view lua(state);
-		return IsSpellViewFieldAllowed(kind, key)
-				? source.get<sol::object>(key)
-				: sol::make_object(lua, sol::lua_nil);
+		if (!IsSpellViewFieldAllowed(kind, key)) return sol::make_object(lua, sol::lua_nil);
+		const auto full_view = full_view_builder();
+		if (full_view.get_type() == sol::type::lua_nil) return sol::make_object(lua, sol::lua_nil);
+		return full_view.as<sol::table>().get<sol::object>(key);
 	};
 	metatable[sol::meta_function::new_index] = [view_name](sol::this_state state) {
 		return luaL_error(state, "%s spell view is read-only", view_name);
@@ -219,40 +219,41 @@ sol::object BuildRestrictedSpellView(sol::state &lua,
 
 sol::object BuildSpellCharView(sol::state &lua, long uid)
 {
-	auto *ch = ResolveCharacterByUid(uid);
-	return BuildRestrictedSpellView(lua, BuildCharView(lua, ch, {}), ESpellViewKind::kChar, "character");
+	return BuildRestrictedSpellView(lua, [&lua, uid] {
+		return BuildCharView(lua, ResolveCharacterByUid(uid), {});
+	}, ESpellViewKind::kChar, "character");
 }
 
 sol::object BuildSpellObjView(sol::state &lua, std::uint64_t id)
 {
-	auto *obj = ResolveObjectById(static_cast<object_id_t>(id));
-	return BuildRestrictedSpellView(lua, BuildObjView(lua, obj, {}), ESpellViewKind::kObj, "object");
+	return BuildRestrictedSpellView(lua, [&lua, id] {
+		return BuildObjView(lua, ResolveObjectById(static_cast<object_id_t>(id)), {});
+	}, ESpellViewKind::kObj, "object");
 }
 
 sol::object BuildSpellRoomView(sol::state &lua, int vnum)
 {
-	const auto room = vnum >= 0 ? GetRoomRnum(static_cast<RoomVnum>(vnum)) : kNowhere;
-	return BuildRestrictedSpellView(
-			lua, BuildRoomView(lua, LuaRoomView{room}, true, {}), ESpellViewKind::kRoom, "room");
+	return BuildRestrictedSpellView(lua, [&lua, vnum] {
+		const auto room = vnum >= 0 ? GetRoomRnum(static_cast<RoomVnum>(vnum)) : kNowhere;
+		return BuildRoomView(lua, LuaRoomView{room}, true, {});
+	}, ESpellViewKind::kRoom, "room");
 }
 
 sol::object BuildSpellEventView(sol::state &lua, const LuaSpellEventContext &event)
 {
-	const auto weapon = BuildSpellObjView(lua, event.weapon_id);
-	const auto actor = BuildSpellCharView(lua, event.actor_uid);
 	sol::table view = lua.create_table();
 	sol::table metatable = lua.create_table();
-	metatable[sol::meta_function::index] = [event, weapon, actor](
+	metatable[sol::meta_function::index] = [&lua, event](
 			sol::this_state state, sol::object, const std::string &key) -> sol::object {
-		sol::state_view lua(state);
-		if (key == "valid") return sol::make_object(lua, event.valid);
-		if (key == "trigger") return sol::make_object(lua, event.trigger);
-		if (key == "amount") return sol::make_object(lua, event.amount);
-		if (key == "weapon") return weapon;
-		if (key == "skill") return sol::make_object(lua, event.skill);
-		if (key == "actor") return actor;
-		if (key == "pointsCategory") return sol::make_object(lua, event.points_category);
-		return sol::make_object(lua, sol::lua_nil);
+		sol::state_view call_lua(state);
+		if (key == "valid") return sol::make_object(call_lua, event.valid);
+		if (key == "trigger") return sol::make_object(call_lua, event.trigger);
+		if (key == "amount") return sol::make_object(call_lua, event.amount);
+		if (key == "weapon") return BuildSpellObjView(lua, event.weapon_id);
+		if (key == "skill") return sol::make_object(call_lua, event.skill);
+		if (key == "actor") return BuildSpellCharView(lua, event.actor_uid);
+		if (key == "pointsCategory") return sol::make_object(call_lua, event.points_category);
+		return sol::make_object(call_lua, sol::lua_nil);
 	};
 	metatable[sol::meta_function::new_index] = [](sol::this_state state) {
 		return luaL_error(state, "spell event view is read-only");
@@ -262,23 +263,7 @@ sol::object BuildSpellEventView(sol::state &lua, const LuaSpellEventContext &eve
 	return sol::make_object(lua, view);
 }
 
-bool LuaObjectsIdentical(const sol::object &first, const sol::object &second)
-{
-	if (first.lua_state() != second.lua_state())
-	{
-		return false;
-	}
-	auto *state = first.lua_state();
-	first.push();
-	second.push();
-	const bool equal = lua_rawequal(state, -1, -2) != 0;
-	lua_pop(state, 2);
-	return equal;
-}
-
 std::optional<long> ResolveSpellCharArgument(const sol::object &value,
-		const sol::object &caster,
-		const sol::object &cvict,
 		const LuaSpellContext &source,
 		long default_uid)
 {
@@ -293,13 +278,15 @@ std::optional<long> ResolveSpellCharArgument(const sol::object &value,
 		if (name == "cvict" && source.cvict_uid != 0) return source.cvict_uid;
 		return std::nullopt;
 	}
-	if (LuaObjectsIdentical(value, caster) && source.caster_uid != 0) return source.caster_uid;
-	if (LuaObjectsIdentical(value, cvict) && source.cvict_uid != 0) return source.cvict_uid;
+	if (value.get_type() == sol::type::table)
+	{
+		const auto uid = value.as<sol::table>().get<sol::optional<long>>("uid");
+		if (uid && (*uid == source.caster_uid || *uid == source.cvict_uid)) return *uid;
+	}
 	return std::nullopt;
 }
 
 std::optional<std::uint64_t> ResolveSpellObjArgument(const sol::object &value,
-		const sol::object &ovict,
 		const LuaSpellContext &source)
 {
 	if (value.get_type() == sol::type::lua_nil)
@@ -312,7 +299,11 @@ std::optional<std::uint64_t> ResolveSpellObjArgument(const sol::object &value,
 				? std::optional<std::uint64_t>{source.ovict_id}
 				: std::nullopt;
 	}
-	if (LuaObjectsIdentical(value, ovict) && source.ovict_id != 0) return source.ovict_id;
+	if (value.get_type() == sol::type::table)
+	{
+		const auto id = value.as<sol::table>().get<sol::optional<std::uint64_t>>("id");
+		if (id && *id == source.ovict_id) return *id;
+	}
 	return std::nullopt;
 }
 
@@ -342,25 +333,20 @@ const char *LuaSpellPkActionName(int action)
 
 sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext> source)
 {
-	const auto caster = BuildSpellCharView(lua, source->caster_uid);
-	const auto cvict = BuildSpellCharView(lua, source->cvict_uid);
-	const auto ovict = BuildSpellObjView(lua, source->ovict_id);
-	const auto rvict = BuildSpellRoomView(lua, source->rvict_vnum);
-	const auto event = BuildSpellEventView(lua, source->event);
 	sol::table ctx = lua.create_table();
 	sol::table metatable = lua.create_table();
-	metatable[sol::meta_function::index] = [source, caster, cvict, ovict, rvict, event](
-			sol::this_state state, sol::object, const std::string &key) -> sol::object {
-		sol::state_view lua(state);
+	metatable[sol::meta_function::index] = [&lua, source](
+			sol::this_state, sol::object, const std::string &key) -> sol::object {
 		if (key == "sendSpellMessage") {
-			return sol::make_object(lua, sol::as_function([source, caster, cvict](
+			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::object message_key,
 					sol::optional<sol::object> recipient) -> bool {
 				if (!source->operations || !source->operations->send_spell_message || !message_key.is<std::string>()) {
 					return luaL_error(call_state, "sendSpellMessage: unavailable API or invalid key");
 				}
-				const auto uid = ResolveSpellCharArgument(
-						recipient.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				sol::state_view call_lua(call_state);
+				const auto uid = ResolveSpellCharArgument(recipient.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				if (!uid || !source->operations->send_spell_message(message_key.as<std::string>(), *uid)) {
 					return luaL_error(call_state, "sendSpellMessage: invalid recipient or message key");
 				}
@@ -368,7 +354,7 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 			}));
 		}
 		if (key == "spellAct") {
-			return sol::make_object(lua, sol::as_function([source, caster, cvict, ovict](
+			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::object message_key,
 					sol::optional<sol::object> actor_arg, sol::optional<sol::object> target_arg,
 					sol::optional<sol::object> object_arg) -> bool {
@@ -376,12 +362,12 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "spellAct: unavailable API or invalid key");
 				}
 				sol::state_view call_lua(call_state);
+				const auto nil = sol::make_object(call_lua, sol::lua_nil);
 				const auto actor = ResolveSpellCharArgument(
-						actor_arg.value_or(caster), caster, cvict, *source, source->caster_uid);
+						actor_arg.value_or(nil), *source, source->caster_uid);
 				const auto target = ResolveSpellCharArgument(
-						target_arg.value_or(cvict), caster, cvict, *source, source->cvict_uid);
-				const auto object = ResolveSpellObjArgument(
-						object_arg.value_or(sol::make_object(call_lua, sol::lua_nil)), ovict, *source);
+						target_arg.value_or(nil), *source, source->cvict_uid);
+				const auto object = ResolveSpellObjArgument(object_arg.value_or(nil), *source);
 				if (!actor || !object || !source->operations->spell_act(
 						message_key.as<std::string>(), *actor, target.value_or(0), *object)) {
 					return luaL_error(call_state, "spellAct: invalid arguments or message key");
@@ -389,15 +375,16 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return true;
 			}));
 		}
-		auto build_stage = [&lua, source, caster, cvict](ELuaSpellStage stage) {
-			return sol::make_object(lua, sol::as_function([source, caster, cvict, stage](
+		auto build_stage = [&lua, source](ELuaSpellStage stage) {
+			return sol::make_object(lua, sol::as_function([source, stage](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> std::string {
 				if (!source->operations || !source->operations->run_stage) {
 					luaL_error(call_state, "spell stage API is unavailable");
 					return "fail";
 				}
-				const auto target = ResolveSpellCharArgument(
-						target_arg.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				if (!target) {
 					luaL_error(call_state, "spell stage target must be ctx.caster or ctx.cvict");
 					return "fail";
@@ -415,14 +402,15 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 		if (key == "runUnaffects") return build_stage(ELuaSpellStage::kUnaffects);
 		if (key == "runPoints") return build_stage(ELuaSpellStage::kPoints);
 		if (key == "saving") {
-			return sol::make_object(lua, sol::as_function([source, caster, cvict](
+			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					sol::object saving_name, sol::optional<int> modifier) -> bool {
 				if (!source->operations || !source->operations->saving || !saving_name.is<std::string>()) {
 					return luaL_error(call_state, "saving: unavailable API or invalid saving name");
 				}
-				const auto target = ResolveSpellCharArgument(
-						target_arg.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				const auto result = target ? source->operations->saving(
 						*target, saving_name.as<std::string>(), modifier.value_or(0)) : std::nullopt;
 				if (!result) return luaL_error(call_state, "saving: invalid target or saving name");
@@ -430,20 +418,82 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 			}));
 		}
 		if (key == "pkActionType") {
-			return sol::make_object(lua, sol::as_function([source, caster, cvict](
+			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> std::string {
 				if (!source->operations || !source->operations->pk_action_type) {
 					luaL_error(call_state, "pkActionType: API is unavailable");
 					return "none";
 				}
-				const auto target = ResolveSpellCharArgument(
-						target_arg.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				const auto result = target ? source->operations->pk_action_type(*target) : std::nullopt;
 				if (!result) {
 					luaL_error(call_state, "pkActionType: invalid target");
 					return "none";
 				}
 				return LuaSpellPkActionName(*result);
+			}));
+		}
+		if (key == "drinkContainer") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> object_arg) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->drink_container) {
+					luaL_error(call_state, "drinkContainer: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				if (source->operations->is_active && !source->operations->is_active()) {
+					luaL_error(call_state, "drinkContainer: spell context is inactive");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto object = ResolveSpellObjArgument(object_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source);
+				if (!object || *object == 0) {
+					luaL_error(call_state, "drinkContainer: invalid object");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto result = source->operations->drink_container(*object);
+				if (!result) return sol::make_object(call_lua, sol::lua_nil);
+				sol::table view = call_lua.create_table();
+				view["capacity"] = result->capacity;
+				view["amount"] = result->amount;
+				view["liquid"] = result->liquid;
+				view["isWater"] = result->is_water;
+				return sol::make_object(call_lua, view);
+			}));
+		}
+		if (key == "fillDrinkContainer") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> object_arg,
+					const std::string &liquid, int amount) -> bool {
+				if (!source->operations || !source->operations->fill_drink_container) {
+					return luaL_error(call_state, "fillDrinkContainer: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto object = ResolveSpellObjArgument(object_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source);
+				if (!object || *object == 0
+						|| !source->operations->fill_drink_container(*object, liquid, amount)) {
+					return luaL_error(call_state, "fillDrinkContainer: invalid arguments");
+				}
+				return true;
+			}));
+		}
+		if (key == "setThirst") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
+					int value) -> bool {
+				if (!source->operations || !source->operations->set_thirst) {
+					return luaL_error(call_state, "setThirst: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				if (!target || !source->operations->set_thirst(*target, value)) {
+					return luaL_error(call_state, "setThirst: invalid target or value");
+				}
+				return true;
 			}));
 		}
 		if (key == "setStageResult") {
@@ -462,10 +512,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return luaL_error(call_state, "setStageResult expects 'success' or 'break'");
 			}));
 		}
-		if (key == "caster") return caster;
-		if (key == "cvict") return cvict;
-		if (key == "ovict") return ovict;
-		if (key == "rvict") return rvict;
+		if (key == "caster") return BuildSpellCharView(lua, source->caster_uid);
+		if (key == "cvict") return BuildSpellCharView(lua, source->cvict_uid);
+		if (key == "ovict") return BuildSpellObjView(lua, source->ovict_id);
+		if (key == "rvict") return BuildSpellRoomView(lua, source->rvict_vnum);
 		if (key == "spellId") return sol::make_object(lua, source->spell_id);
 		if (key == "level") return sol::make_object(lua, source->level);
 		if (key == "baseLevel") return sol::make_object(lua, source->base_level);
@@ -473,7 +523,7 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 		if (key == "potency") return sol::make_object(lua, source->potency);
 		if (key == "areaCoefficient") return sol::make_object(lua, source->area_coefficient);
 		if (key == "isEntryAction") return sol::make_object(lua, source->is_entry_action);
-		if (key == "event") return event;
+		if (key == "event") return BuildSpellEventView(lua, source->event);
 		if (key == "tickDuration") return sol::make_object(lua, source->tick_duration);
 		if (key == "triggerReturn") {
 			return source->trigger_return
