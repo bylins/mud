@@ -1,6 +1,9 @@
-//#include "spells_info.h"
+#include "spells_info.h"
 
+#include "engine/olc/vedun/enum_registry.h"
+#include "engine/scripting/lua/lua_script_engine.h"
 #include "engine/ui/color.h"
+#include "gameplay/magic/magic.h"
 #include "gameplay/mechanics/minions.h"
 #include "utils/utils_string.h"   // str_cmp
 //#include "spells.h"
@@ -8,6 +11,8 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/groups.h"
 
+#include <filesystem>
+#include <set>
 #include <string_view>
 
 /*
@@ -17,19 +22,101 @@
  */
 std::map<ESpell, SpellCreate> spell_create;
 
-// issue.manual-cast: defined in magic.cpp (global scope); validates <manual_cast> handler names.
-bool IsManualHandlerRegistered(const std::string &name);
+namespace {
+
+const std::filesystem::path kLuaManualHandlerDirectory{"cfg/spells/lua"};
+
+bool ValidateManualHandlerNode(parser_wrapper::DataNode node,
+		const std::set<std::string> &known_handlers,
+		std::string spell_id,
+		std::string &error) {
+	if (std::string_view(node.GetName()) == "spell") {
+		spell_id = node.GetValue("id");
+	}
+	if (std::string_view(node.GetName()) == "manual_cast") {
+		const std::string handler = node.GetValue("handler");
+		if (!handler.empty() && !known_handlers.contains(handler)) {
+			error = "Spell " + spell_id + ": unknown <manual_cast> handler '" + handler + "'.";
+			return false;
+		}
+	}
+	for (auto &child : node.Children()) {
+		if (!ValidateManualHandlerNode(child, known_handlers, spell_id, error)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ValidateManualHandlerNames(parser_wrapper::DataNode root,
+		const std::vector<std::string> &lua_handlers,
+		std::string &error) {
+	std::set<std::string> known_handlers;
+	const auto cpp_handlers = CppManualHandlerNames();
+	known_handlers.insert(cpp_handlers.begin(), cpp_handlers.end());
+	known_handlers.insert(lua_handlers.begin(), lua_handlers.end());
+	return ValidateManualHandlerNode(root, known_handlers, {}, error);
+}
+
+void LogLuaRegistryLoaded(std::size_t count, const char *operation) {
+#if defined(WITH_LUAJIT_PROTOTYPE)
+	log("Lua manual handler registry %s: %zu handler(s) loaded from %s",
+			operation, count, kLuaManualHandlerDirectory.string().c_str());
+#else
+	(void)count;
+	(void)operation;
+#endif
+}
+
+} // namespace
 
 namespace spells {
 
 using ItemPtr = SpellInfoBuilder::ItemPtr;
 
 void SpellsLoader::Load(DataNode data) {
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(kLuaManualHandlerDirectory);
+	if (!lua_registry.success) {
+		err_log("Lua manual handler registry load failed: %s. C++ fallback remains active.",
+				lua_registry.error.c_str());
+	} else {
+		std::string handler_error;
+		if (!ValidateManualHandlerNames(data, lua_registry.handler_names, handler_error)) {
+			err_log("Spell configuration validation failed: %s", handler_error.c_str());
+		}
+	}
 	MUD::Spells().Init(data.Children());
+	if (lua_registry.success) {
+		const auto handler_count = lua_registry.handler_names.size();
+		lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
+		LogLuaRegistryLoaded(handler_count, "loaded");
+	}
 }
 
 void SpellsLoader::Reload(DataNode data) {
-	MUD::Spells().Reload(data.Children());
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(kLuaManualHandlerDirectory);
+	if (!lua_registry.success) {
+		err_log("Reloading spells was canceled: %s", lua_registry.error.c_str());
+		return;
+	}
+	if (!MUD::Spells().Validate(data.Children())) {
+		err_log("Reloading spells was canceled: spell XML validation failed.");
+		return;
+	}
+	std::string handler_error;
+	if (!ValidateManualHandlerNames(data, lua_registry.handler_names, handler_error)) {
+		err_log("Reloading spells was canceled: %s", handler_error.c_str());
+		return;
+	}
+
+	if (!MUD::Spells().Reload(data.Children())) {
+		err_log("Reloading spells was canceled: spell XML commit failed.");
+		return;
+	}
+	const auto handler_count = lua_registry.handler_names.size();
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
+	vedun::RegisterEditorEnums();
+	LogLuaRegistryLoaded(handler_count, "reloaded");
 }
 
 // issue.vedun-editor: editor discovery + safe-commit validation.
@@ -46,10 +133,14 @@ std::vector<cfg_manager::EditableElement> SpellsLoader::ListElements() const {
 }
 
 cfg_manager::ValidationResult SpellsLoader::Validate(DataNode &doc) const {
-	if (MUD::Spells().Validate(doc.Children())) {
-		return {true, ""};
+	if (!MUD::Spells().Validate(doc.Children())) {
+		return {false, "Spell data failed to parse (see syslog for the offending spell/attribute)."};
 	}
-	return {false, "Spell data failed to parse (see syslog for the offending spell/attribute)."};
+	std::string handler_error;
+	if (!ValidateManualHandlerNames(doc, lua_scripting::LuaScriptEngine::SpellHandlerNames(), handler_error)) {
+		return {false, handler_error};
+	}
+	return {true, ""};
 }
 
 std::string SpellsLoader::CanonicalElementId(const std::string &id) const {
@@ -102,17 +193,6 @@ ItemPtr SpellInfoBuilder::ParseSpell(DataNode node) {
 		node.GoToParent();
 	}
 	ParseActions(info, node);
-	// issue.manual-cast: a <manual_cast> handler name must resolve to a registered handler.
-	for (const auto &act : info->actions.list()) {
-		const std::string &mh = act.GetManualHandler();
-		if (!mh.empty() && !IsManualHandlerRegistered(mh)) {
-			char buf[160];
-			snprintf(buf, sizeof(buf), "Spell %s: unknown <manual_cast> handler '%s'.",
-					 NAME_BY_ITEM(info->GetId()).c_str(), mh.c_str());
-			mudlog(buf, CMP, kLvlGod, SYSLOG, true);
-		}
-	}
-
 	// Cross-validate: kAmbiguous (violent="A") is meaningless for a room paint
 	// because there is no per-target relationship to resolve. Clamp to kYes
 	// conservatively and SYSERR so the misconfiguration is visible.

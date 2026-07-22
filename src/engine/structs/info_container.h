@@ -110,7 +110,7 @@ class InfoContainer {
 	/**
 	 *  Горячая перезагрузка. Позволяет перегрузить данные контейнера.
 	 */
-	void Reload(const NodeRange &data);
+	bool Reload(const NodeRange &data);
 	// issue.vedun-editor: dry-run parse for the editor's safe commit -- build a fresh register
 	// from `data` WITHOUT swapping the live one. true => safe to write the file and Reload.
 	[[nodiscard]] bool Validate(const NodeRange &data) const;
@@ -209,12 +209,14 @@ InfoContainer<IdEnum, Item, ItemBuilder>::InfoContainer() {
 }
 
 template<typename IdEnum, typename Item, typename ItemBuilder>
-void InfoContainer<IdEnum, Item, ItemBuilder>::Reload(const NodeRange &data) {
+bool InfoContainer<IdEnum, Item, ItemBuilder>::Reload(const NodeRange &data) {
 	auto new_items = RegisterBuilder::Build(data, true);
 	if (new_items) {
 		items_ = std::move(new_items);
+		return true;
 	} else {
 		err_log("Reloading was canceled - file damaged.");
+		return false;
 	}
 }
 
@@ -415,7 +417,7 @@ class InfoContainer<int, Item, ItemBuilder> {
 	/**
 	 *  Горячая перезагрузка. Позволяет перегрузить данные контейнера.
 	 */
-	void Reload(const NodeRange &data);
+	bool Reload(const NodeRange &data);
 	// issue.vedun-editor: dry-run parse for the editor's safe commit -- build a fresh register
 	// from `data` WITHOUT swapping the live one. true => safe to write the file and Reload.
 	[[nodiscard]] bool Validate(const NodeRange &data) const;
@@ -524,13 +526,15 @@ InfoContainer<int, Item, ItemBuilder>::InfoContainer() {
 }
 
 template<typename Item, typename ItemBuilder>
-void InfoContainer<int, Item, ItemBuilder>::Reload(const NodeRange &data) {
+bool InfoContainer<int, Item, ItemBuilder>::Reload(const NodeRange &data) {
 	auto new_items = RegisterBuilder::Build(data, true);
 	if (new_items) {
 		items_ = std::move(new_items);
 		BuildTextIdsRegister();
+		return true;
 	} else {
 		err_log("Reloading was canceled - file damaged.");
+		return false;
 	}
 }
 

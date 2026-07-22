@@ -353,7 +353,10 @@ EStageResult CastAffect(ActionContext &ctx);
 std::vector<std::string> SummonHandlerNames();
 std::vector<std::string> AlterObjHandlerNames();
 std::vector<std::string> ObjCreationHandlerNames();
+std::vector<std::string> CppManualHandlerNames();
 std::vector<std::string> ManualHandlerNames();
+bool IsCppManualHandlerRegistered(const std::string &name);
+bool IsManualHandlerRegistered(const std::string &name);
 
 #endif // MAGIC_H_
 

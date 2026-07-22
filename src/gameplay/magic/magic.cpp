@@ -19,6 +19,7 @@
 #include "gameplay/fight/fight_stuff.h"
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/resist.h"
+#include "engine/scripting/lua/lua_script_engine.h"
 #include "magic_internal.h"
 #include "lua_manual_dispatcher.h"
 #include "spell_trace.h"
@@ -27,6 +28,7 @@
 #include "gameplay/handlers/spell_handlers.h"
 #include "gameplay/mechanics/summon.h"
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include "magic_rooms.h"  // room-affect helpers reused by CastUnaffects' room branch
@@ -2814,9 +2816,16 @@ static const std::map<std::string, std::function<EStageResult(ActionContext &)>>
 	{"HandleThunderstormTick", handlers::HandleThunderstormTick},
 };
 
-// load-time validation hook (called from SpellInfoBuilder).
-bool IsManualHandlerRegistered(const std::string &name) {
+bool IsCppManualHandlerRegistered(const std::string &name) {
 	return kManualHandlers.count(name) > 0;
+}
+
+bool IsManualHandlerRegistered(const std::string &name) {
+	if (IsCppManualHandlerRegistered(name)) {
+		return true;
+	}
+	const auto lua_names = lua_scripting::LuaScriptEngine::SpellHandlerNames();
+	return std::find(lua_names.begin(), lua_names.end(), name) != lua_names.end();
 }
 
 EStageResult RunCppManualHandler(const std::string &name, ActionContext &ctx) {
@@ -2841,8 +2850,20 @@ std::vector<std::string> AlterObjHandlerNames() {
 std::vector<std::string> ObjCreationHandlerNames() {
 	std::vector<std::string> v; for (const auto &p : kCreationHandlers) v.push_back(p.first); return v;
 }
+std::vector<std::string> CppManualHandlerNames() {
+	std::vector<std::string> v;
+	for (const auto &p : kManualHandlers) {
+		v.push_back(p.first);
+	}
+	return v;
+}
 std::vector<std::string> ManualHandlerNames() {
-	std::vector<std::string> v; for (const auto &p : kManualHandlers) v.push_back(p.first); return v;
+	auto v = CppManualHandlerNames();
+	const auto lua_names = lua_scripting::LuaScriptEngine::SpellHandlerNames();
+	v.insert(v.end(), lua_names.begin(), lua_names.end());
+	std::sort(v.begin(), v.end());
+	v.erase(std::unique(v.begin(), v.end()), v.end());
+	return v;
 }
 
 EStageResult CastManual(ActionContext &ctx) {

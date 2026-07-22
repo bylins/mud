@@ -8,7 +8,13 @@
 #include "engine/entities/obj_data.h"
 #include "engine/scripting/dg_event.h"
 
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <fstream>
 #include <memory>
+#include <set>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -36,6 +42,16 @@ struct LuaWaitState {
 	bool waiting = false;
 	bool finished = false;
 	bool cancelled = false;
+};
+
+struct LuaSpellHandlerEntry {
+	sol::protected_function function;
+	std::filesystem::path source_path;
+};
+
+struct LuaSpellRegistryState {
+	std::unordered_map<std::string, LuaSpellHandlerEntry> handlers;
+	std::vector<std::string> handler_names;
 };
 
 struct LuaWaitEventData {
@@ -89,6 +105,60 @@ sol::state &LuaVm()
 		return state;
 	}();
 	return *lua;
+}
+
+std::shared_ptr<LuaSpellRegistryState> &LiveSpellRegistry()
+{
+	static auto registry = std::make_shared<LuaSpellRegistryState>();
+	return registry;
+}
+
+bool IsValidSpellHandlerName(const std::string &name)
+{
+	const auto is_ascii_alpha = [](unsigned char ch) {
+		return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+	};
+	const auto is_ascii_digit = [](unsigned char ch) {
+		return ch >= '0' && ch <= '9';
+	};
+	if (name.empty() || (!is_ascii_alpha(static_cast<unsigned char>(name.front())) && name.front() != '_'))
+	{
+		return false;
+	}
+	return std::all_of(name.begin() + 1, name.end(), [&](unsigned char ch) {
+		return is_ascii_alpha(ch) || is_ascii_digit(ch) || ch == '_';
+	});
+}
+
+std::string AsciiLower(std::string value)
+{
+	std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) {
+		return static_cast<char>(std::tolower(ch));
+	});
+	return value;
+}
+
+std::string ReadLuaFile(const std::filesystem::path &path, std::string &error)
+{
+	std::ifstream input(path, std::ios::binary);
+	if (!input)
+	{
+		error = "cannot open file '" + path.string() + "'";
+		return {};
+	}
+	std::ostringstream buffer;
+	buffer << input.rdbuf();
+	if (input.bad())
+	{
+		error = "cannot read file '" + path.string() + "'";
+		return {};
+	}
+	return buffer.str();
+}
+
+std::string LuaErrorText(const std::filesystem::path &path, std::string_view phase, const sol::error &error)
+{
+	return "Lua manual handler " + std::string(phase) + " failed in '" + path.string() + "': " + error.what();
 }
 
 std::string GetLuaTriggerChunkName(Trigger *trigger)
@@ -666,14 +736,206 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx)
 
 LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_name, const LuaSpellContext &ctx)
 {
-	(void)handler_name;
 	(void)ctx;
 #if defined(WITH_LUAJIT_PROTOTYPE)
-	// The spell registry is introduced in migration stage 2. Until then every logical
-	// handler name deliberately misses and the dispatcher uses the C++ implementation.
-	return {ELuaSpellHandlerStatus::kNotFound, true};
+	const auto registry = LiveSpellRegistry();
+	const auto it = registry->handlers.find(std::string(handler_name));
+	if (it == registry->handlers.end())
+	{
+		return {ELuaSpellHandlerStatus::kNotFound, true};
+	}
+
+	auto &lua = LuaVm();
+	const sol::table lua_ctx = lua.create_table();
+	LuaExecutionBudget budget;
+	InstallLuaRuntimeLimits(lua, budget);
+	const auto call_result = it->second.function(lua_ctx);
+	ClearLuaRuntimeLimits(lua);
+	if (!call_result.valid())
+	{
+		const sol::error error = call_result;
+		err_log("Lua manual handler runtime error: handler='%s', file='%s': %s",
+				std::string(handler_name).c_str(), it->second.source_path.string().c_str(), error.what());
+		return {ELuaSpellHandlerStatus::kRuntimeError, true};
+	}
+	if (call_result.return_count() == 0)
+	{
+		return {ELuaSpellHandlerStatus::kExecuted, true};
+	}
+
+	const sol::object value = call_result.get<sol::object>(0);
+	if (value.get_type() == sol::type::lua_nil)
+	{
+		return {ELuaSpellHandlerStatus::kExecuted, true};
+	}
+	if (value.is<bool>())
+	{
+		return {ELuaSpellHandlerStatus::kExecuted, value.as<bool>()};
+	}
+	if (value.is<std::string>())
+	{
+		const auto result = value.as<std::string>();
+		if (result == "success")
+		{
+			return {ELuaSpellHandlerStatus::kExecuted, true};
+		}
+		if (result == "break")
+		{
+			return {ELuaSpellHandlerStatus::kExecuted, false};
+		}
+	}
+
+	err_log("Lua manual handler returned unsupported value: handler='%s', file='%s', type='%s'",
+			std::string(handler_name).c_str(), it->second.source_path.string().c_str(),
+			sol::type_name(value.lua_state(), value.get_type()).c_str());
+	return {ELuaSpellHandlerStatus::kRuntimeError, true};
 #else
+	(void)handler_name;
 	return {ELuaSpellHandlerStatus::kUnavailable, true};
+#endif
+}
+
+LuaSpellRegistryLoadResult LuaScriptEngine::BuildSpellHandlerRegistry(const std::filesystem::path &directory)
+{
+	LuaSpellRegistryLoadResult result;
+#if defined(WITH_LUAJIT_PROTOTYPE)
+	auto candidate = std::make_shared<LuaSpellRegistryState>();
+	std::error_code error_code;
+	if (!std::filesystem::exists(directory, error_code))
+	{
+		if (error_code)
+		{
+			result.error = "cannot inspect Lua manual handler directory '" + directory.string()
+					+ "': " + error_code.message();
+			return result;
+		}
+		result.success = true;
+		result.candidate.storage_ = std::move(candidate);
+		return result;
+	}
+	if (!std::filesystem::is_directory(directory, error_code) || error_code)
+	{
+		result.error = "Lua manual handler path is not a directory: '" + directory.string() + "'";
+		return result;
+	}
+
+	std::vector<std::filesystem::path> files;
+	for (std::filesystem::directory_iterator it(directory, error_code), end; it != end && !error_code; it.increment(error_code))
+	{
+		const auto extension = it->path().extension().string();
+		if (AsciiLower(extension) != ".lua")
+		{
+			continue;
+		}
+		if (extension != ".lua")
+		{
+			result.error = "Lua manual handler extension must be lowercase '.lua': '" + it->path().string() + "'";
+			return result;
+		}
+		if (!it->is_regular_file(error_code) || error_code)
+		{
+			result.error = "Lua manual handler is not a regular file: '" + it->path().string() + "'";
+			return result;
+		}
+		files.push_back(it->path());
+	}
+	if (error_code)
+	{
+		result.error = "cannot enumerate Lua manual handler directory '" + directory.string()
+				+ "': " + error_code.message();
+		return result;
+	}
+	std::sort(files.begin(), files.end());
+
+	std::set<std::string> folded_names;
+	auto &lua = LuaVm();
+	for (const auto &path : files)
+	{
+		const auto name = path.stem().string();
+		if (!IsValidSpellHandlerName(name))
+		{
+			result.error = "invalid Lua manual handler name '" + name + "' in '" + path.string() + "'";
+			return result;
+		}
+		if (!folded_names.insert(AsciiLower(name)).second)
+		{
+			result.error = "duplicate Lua manual handler name (case-insensitive): '" + name + "'";
+			return result;
+		}
+
+		std::string read_error;
+		const auto source = ReadLuaFile(path, read_error);
+		if (!read_error.empty())
+		{
+			result.error = std::move(read_error);
+			return result;
+		}
+		const auto chunk_name = "@" + path.generic_string();
+		const sol::load_result load_result = lua.load(source, chunk_name);
+		if (!load_result.valid())
+		{
+			const sol::error error = load_result;
+			result.error = LuaErrorText(path, "compile", error);
+			return result;
+		}
+
+		sol::protected_function chunk = load_result;
+		sol::environment environment(lua, sol::create, lua.globals());
+		sol::set_environment(environment, chunk);
+		LuaExecutionBudget budget;
+		InstallLuaRuntimeLimits(lua, budget);
+		const auto entrypoint_result = chunk();
+		ClearLuaRuntimeLimits(lua);
+		if (!entrypoint_result.valid())
+		{
+			const sol::error error = entrypoint_result;
+			result.error = LuaErrorText(path, "entrypoint", error);
+			return result;
+		}
+		if (entrypoint_result.return_count() == 0)
+		{
+			result.error = "Lua manual handler file must return a function: '" + path.string() + "'";
+			return result;
+		}
+		const sol::object entrypoint_object = entrypoint_result.get<sol::object>(0);
+		if (entrypoint_object.get_type() != sol::type::function)
+		{
+			result.error = "Lua manual handler file must return a function: '" + path.string() + "'";
+			return result;
+		}
+
+		candidate->handlers.emplace(name, LuaSpellHandlerEntry{entrypoint_object.as<sol::protected_function>(), path});
+		candidate->handler_names.push_back(name);
+	}
+
+	result.success = true;
+	result.handler_names = candidate->handler_names;
+	result.candidate.storage_ = std::move(candidate);
+#else
+	(void)directory;
+	result.success = true;
+#endif
+	return result;
+}
+
+void LuaScriptEngine::CommitSpellHandlerRegistry(LuaSpellRegistryCandidate candidate)
+{
+#if defined(WITH_LUAJIT_PROTOTYPE)
+	if (candidate.storage_)
+	{
+		LiveSpellRegistry() = std::static_pointer_cast<LuaSpellRegistryState>(std::move(candidate.storage_));
+	}
+#else
+	(void)candidate;
+#endif
+}
+
+std::vector<std::string> LuaScriptEngine::SpellHandlerNames()
+{
+#if defined(WITH_LUAJIT_PROTOTYPE)
+	return LiveSpellRegistry()->handler_names;
+#else
+	return {};
 #endif
 }
 

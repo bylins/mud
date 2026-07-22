@@ -8,8 +8,10 @@ struct RoomData;
 
 #include "engine/scripting/lua/lua_spell_handler.h"
 
+#include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 #include <optional>
 
 namespace lua_scripting {
@@ -38,6 +40,9 @@ class LuaScriptEngine {
  public:
 	static int RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx);
 	static LuaSpellHandlerResult RunSpellHandler(std::string_view handler_name, const LuaSpellContext &ctx);
+	static LuaSpellRegistryLoadResult BuildSpellHandlerRegistry(const std::filesystem::path &directory);
+	static void CommitSpellHandlerRegistry(LuaSpellRegistryCandidate candidate);
+	static std::vector<std::string> SpellHandlerNames();
 	static void CancelWaitsForOwner(CharData *owner);
 	static void CancelWaitsForObject(ObjData *obj);
 	static void CancelWaitsForTrigger(Trigger *trigger);
