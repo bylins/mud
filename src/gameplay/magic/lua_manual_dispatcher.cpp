@@ -16,8 +16,12 @@
 #include "gameplay/magic/spell_messages.h"
 #include "gameplay/magic/magic_utils.h"
 #include "gameplay/mechanics/condition.h"
+#include "gameplay/mechanics/dungeons.h"
+#include "gameplay/mechanics/identify.h"
 #include "gameplay/mechanics/liquid.h"
 #include "gameplay/mechanics/saving.h"
+#include "engine/ui/cmd/do_flee.h"
+#include "engine/ui/cmd_god/do_stat.h"
 #include "utils/utils.h"
 
 #include <memory>
@@ -163,6 +167,80 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 			case PK_ACTION_KILL: return 3;
 		}
 		return std::nullopt;
+	};
+	operations->pk_agro_action = [runtime](long target_uid) -> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		return ::pk_agro_action(runtime->context->caster(), target);
+	};
+	operations->anti_saving_modifier = [runtime](long target_uid) -> std::optional<int> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		int modifier = 0;
+		if (caster != target) {
+			modifier = CalcAntiSavings(caster);
+			modifier += CalcClassAntiSavingsMod(caster, runtime->context->spell_id());
+		}
+		if (!caster->IsNpc() && GetRealLevel(caster) > 10) {
+			modifier += GetRealLevel(caster) - 10;
+		}
+		if (caster->IsFlagged(EPrf::kAwake)) {
+			modifier -= 50;
+		}
+		return modifier;
+	};
+	operations->fear_immune = [runtime](long target_uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		return target->IsFlagged(EMobFlag::kNoFear);
+	};
+	operations->flee = [runtime](long target_uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return false;
+		GoFlee(target);
+		return true;
+	};
+	operations->forget_spells = [runtime](long target_uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return false;
+		for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
+			GET_SPELL_MEM(target, spell_id) = 0;
+		}
+		target->caster_level = 0;
+		return true;
+	};
+	operations->identify_object = [runtime](std::uint64_t object_id, int power) {
+		if (!runtime->context || !runtime->context->caster() || power < 0) return false;
+		auto *object = FindRuntimeObject(object_id);
+		if (!object) return false;
+		MortShowObjValues(object, runtime->context->caster(), power);
+		return true;
+	};
+	operations->identify_character = [runtime](long target_uid, int power) {
+		if (!runtime->context || !runtime->context->caster() || power < 0) return false;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return false;
+		MortShowCharValues(target, runtime->context->caster(), power);
+		return true;
+	};
+	operations->tester_identify_character = [runtime](long target_uid) -> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		const bool allowed = caster->in_room != kNowhere
+				&& GET_GOD_FLAG(caster, EGf::kAllowTesterMode)
+				&& world[caster->in_room]->vnum / 100 >= dungeons::kZoneStartDungeons;
+		if (allowed) {
+			do_stat_character(caster, target);
+		}
+		return allowed;
 	};
 	operations->drink_container = [runtime](std::uint64_t object_id)
 			-> std::optional<lua_scripting::LuaDrinkContainerState> {

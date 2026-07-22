@@ -37,6 +37,10 @@ TEST(LuaManualRegistry, MesonSmallWorldIncludesHandlerDirectory) {
 	}
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/README.md"));
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellCreateWater.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellIdentify.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellFullIdentify.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellFear.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellEnergydrain.lua"));
 }
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
@@ -388,7 +392,9 @@ end
 TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
-	ASSERT_EQ(std::vector<std::string>{"SpellCreateWater"}, loaded.handler_names);
+	ASSERT_EQ((std::vector<std::string>{
+			"SpellCreateWater", "SpellEnergydrain", "SpellFear", "SpellFullIdentify", "SpellIdentify"}),
+			loaded.handler_names);
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
 	auto *caster = MakeCharacter(75101, "PilotCaster");
@@ -502,6 +508,189 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterRejectsMixedLiquidBeforeThirst) {
 	EXPECT_TRUE(result.success);
 	EXPECT_TRUE(failure_message);
 	EXPECT_FALSE(mutated);
+}
+
+TEST_F(LuaManualRegistryTest, StageSixHandlersCanBeHotReloadedAndRemoved) {
+	for (const auto *name : {"SpellIdentify", "SpellFullIdentify", "SpellFear", "SpellEnergydrain"}) {
+		const auto file = std::string(name) + ".lua";
+		Write(file, "return function(ctx) return false end\n");
+		auto first = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+		ASSERT_TRUE(first.success) << first.error;
+		lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(first.candidate));
+		auto result = lua_scripting::LuaScriptEngine::RunSpellHandler(name, {});
+		EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status) << name;
+		EXPECT_FALSE(result.success) << name;
+
+		Write(file, "return function(ctx) return true end\n");
+		auto second = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+		ASSERT_TRUE(second.success) << second.error;
+		lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(second.candidate));
+		result = lua_scripting::LuaScriptEngine::RunSpellHandler(name, {});
+		EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status) << name;
+		EXPECT_TRUE(result.success) << name;
+
+		std::filesystem::remove(directory_ / file);
+		auto removed = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+		ASSERT_TRUE(removed.success) << removed.error;
+		lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(removed.candidate));
+		result = lua_scripting::LuaScriptEngine::RunSpellHandler(name, {});
+		EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kNotFound, result.status) << name;
+	}
+}
+
+TEST_F(LuaManualRegistryTest, IdentifyHandlersMatchCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75201, "IdentifyCaster");
+	caster->set_level(3);
+	auto *object = MakeObject();
+	int object_power = 0;
+	int character_power = 0;
+	bool wrong_target = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->identify_object = [object, &object_power](std::uint64_t id, int power) {
+		object_power = id == static_cast<std::uint64_t>(object->get_id()) ? power : -1;
+		return object_power >= 0;
+	};
+	operations->identify_character = [caster, &character_power](long uid, int power) {
+		character_power = uid == caster->get_uid() ? power : -1;
+		return character_power >= 0;
+	};
+	operations->tester_identify_character = [](long) -> std::optional<bool> { return false; };
+	operations->send_spell_message = [caster, &wrong_target](std::string_view key, long uid) {
+		wrong_target = key == "kWrongTarget" && uid == caster->get_uid();
+		return wrong_target;
+	};
+
+	lua_scripting::LuaSpellContext object_ctx;
+	object_ctx.caster_uid = caster->get_uid();
+	object_ctx.ovict_id = object->get_id();
+	object_ctx.operations = operations;
+	auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellIdentify", object_ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ(100, object_power);
+
+	result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellFullIdentify", object_ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ(400, object_power);
+
+	lua_scripting::LuaSpellContext character_ctx;
+	character_ctx.caster_uid = caster->get_uid();
+	character_ctx.cvict_uid = caster->get_uid();
+	character_ctx.operations = operations;
+	result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellIdentify", character_ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ(100, character_power);
+
+	result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellFullIdentify", character_ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(wrong_target);
+}
+
+TEST_F(LuaManualRegistryTest, FearMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75211, "FearCaster");
+	auto *target = MakeCharacter(75212, "FearTarget");
+	bool pk_checked = false;
+	bool fled = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->pk_agro_action = [target, &pk_checked](long uid) -> std::optional<bool> {
+		pk_checked = uid == target->get_uid();
+		return pk_checked;
+	};
+	operations->anti_saving_modifier = [target](long uid) -> std::optional<int> {
+		return uid == target->get_uid() ? std::optional{37} : std::nullopt;
+	};
+	operations->fear_immune = [target](long uid) -> std::optional<bool> {
+		return uid == target->get_uid() ? std::optional{false} : std::nullopt;
+	};
+	operations->saving = [target](long uid, std::string_view saving, int modifier) -> std::optional<bool> {
+		return uid == target->get_uid() && saving == "kWill" && modifier == 37
+				? std::optional{false} : std::nullopt;
+	};
+	operations->flee = [target, &fled](long uid) {
+		fled = uid == target->get_uid();
+		return fled;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = target->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellFear", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(pk_checked);
+	EXPECT_TRUE(fled);
+}
+
+TEST_F(LuaManualRegistryTest, EnergyDrainMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75221, "DrainCaster");
+	auto *target = MakeCharacter(75222, "DrainTarget");
+	bool forgotten = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->pk_agro_action = [target](long uid) -> std::optional<bool> {
+		return uid == target->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->anti_saving_modifier = [target](long uid) -> std::optional<int> {
+		return uid == target->get_uid() ? std::optional{19} : std::nullopt;
+	};
+	operations->saving = [target](long uid, std::string_view saving, int modifier) -> std::optional<bool> {
+		return uid == target->get_uid() && saving == "kWill" && modifier == 19
+				? std::optional{false} : std::nullopt;
+	};
+	operations->forget_spells = [target, &forgotten](long uid) {
+		forgotten = uid == target->get_uid();
+		return forgotten;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = target->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellEnergydrain", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(forgotten);
+}
+
+TEST_F(LuaManualRegistryTest, DispatcherClearsSpellMemoryAndCasterLevel) {
+	Write("ForgetSpells.lua", R"(
+return function(ctx)
+	ctx:forgetSpells(ctx.cvict)
+	return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75231, "ForgetCaster");
+	auto *target = MakeCharacter(75232, "ForgetTarget");
+	GET_SPELL_MEM(target, ESpell::kFear) = 3;
+	GET_SPELL_MEM(target, ESpell::kEnergyDrain) = 2;
+	target->caster_level = 17;
+	ActionContext ctx(caster, ESpell::kEnergyDrain, 1, {});
+	ctx.cvict = target;
+	const auto result = LuaManualDispatcher::Run("ForgetSpells", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
+	EXPECT_EQ(EStageResult::kSuccess, result.stage_result);
+	EXPECT_EQ(0, GET_SPELL_MEM(target, ESpell::kFear));
+	EXPECT_EQ(0, GET_SPELL_MEM(target, ESpell::kEnergyDrain));
+	EXPECT_EQ(0, target->caster_level);
 }
 
 TEST_F(LuaManualRegistryTest, DispatcherMutatesDrinkContainerAndThirst) {

@@ -435,6 +435,121 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return LuaSpellPkActionName(*result);
 			}));
 		}
+		if (key == "pkAgroAction") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->pk_agro_action) {
+					return luaL_error(call_state, "pkAgroAction: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->pk_agro_action(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "pkAgroAction: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "antiSavingModifier") {
+			return sol::make_object(lua, sol::as_function([source](sol::this_state call_state, sol::object,
+					sol::optional<sol::object> target_arg) -> int {
+				if (!source->operations || !source->operations->anti_saving_modifier) {
+					luaL_error(call_state, "antiSavingModifier: API is unavailable");
+					return 0;
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->anti_saving_modifier(*target) : std::nullopt;
+				if (!result) {
+					luaL_error(call_state, "antiSavingModifier: inactive spell context");
+					return 0;
+				}
+				return *result;
+			}));
+		}
+		if (key == "isFearImmune") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->fear_immune) {
+					return luaL_error(call_state, "isFearImmune: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->fear_immune(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isFearImmune: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "flee") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->flee) {
+					return luaL_error(call_state, "flee: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				if (!target || !source->operations->flee(*target)) {
+					return luaL_error(call_state, "flee: invalid target");
+				}
+				return true;
+			}));
+		}
+		if (key == "forgetSpells") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->forget_spells) {
+					return luaL_error(call_state, "forgetSpells: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				if (!target || !source->operations->forget_spells(*target)) {
+					return luaL_error(call_state, "forgetSpells: invalid target");
+				}
+				return true;
+			}));
+		}
+		if (key == "identifyObject") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> object_arg, int power) -> bool {
+				if (!source->operations || !source->operations->identify_object) {
+					return luaL_error(call_state, "identifyObject: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto object = ResolveSpellObjArgument(object_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source);
+				if (!object || *object == 0 || !source->operations->identify_object(*object, power)) {
+					return luaL_error(call_state, "identifyObject: invalid object or power");
+				}
+				return true;
+			}));
+		}
+		if (key == "identifyCharacter" || key == "testerIdentifyCharacter") {
+			const bool tester = key == "testerIdentifyCharacter";
+			return sol::make_object(lua, sol::as_function([source, tester](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
+					sol::optional<int> power) -> bool {
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				if (!target) return luaL_error(call_state, "identifyCharacter: invalid target");
+				if (tester) {
+					if (!source->operations || !source->operations->tester_identify_character) {
+						return luaL_error(call_state, "testerIdentifyCharacter: API is unavailable");
+					}
+					const auto result = source->operations->tester_identify_character(*target);
+					if (!result) return luaL_error(call_state, "testerIdentifyCharacter: invalid target");
+					return *result;
+				}
+				if (!source->operations || !source->operations->identify_character || !power
+						|| !source->operations->identify_character(*target, *power)) {
+					return luaL_error(call_state, "identifyCharacter: invalid target or power");
+				}
+				return true;
+			}));
+		}
 		if (key == "drinkContainer") {
 			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> object_arg) -> sol::object {

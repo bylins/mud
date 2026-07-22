@@ -39,6 +39,14 @@ struct LuaSpellOperations {
 	std::function<std::optional<ELuaSpellStageResult>(ELuaSpellStage, long)> run_stage;
 	std::function<std::optional<bool>(long, std::string_view, int)> saving;
 	std::function<std::optional<int>(long)> pk_action_type;
+	std::function<std::optional<bool>(long)> pk_agro_action;
+	std::function<std::optional<int>(long)> anti_saving_modifier;
+	std::function<std::optional<bool>(long)> fear_immune;
+	std::function<bool(long)> flee;
+	std::function<bool(long)> forget_spells;
+	std::function<bool(std::uint64_t, int)> identify_object;
+	std::function<bool(long, int)> identify_character;
+	std::function<std::optional<bool>(long)> tester_identify_character;
 	std::function<std::optional<LuaDrinkContainerState>(std::uint64_t)> drink_container;
 	std::function<bool(std::uint64_t, std::string_view, int)> fill_drink_container;
 	std::function<bool(long, int)> set_thirst;
