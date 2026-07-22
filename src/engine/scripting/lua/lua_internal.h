@@ -44,6 +44,10 @@ struct LuaRuntimeContext {
 struct LuaExecutionBudget {
 	int instructions_left = 0;
 	bool exhausted = false;
+	LuaExecutionBudget *previous = nullptr;
+	lua_Hook previous_hook = nullptr;
+	int previous_hook_mask = 0;
+	int previous_hook_count = 0;
 };
 
 constexpr int kLuaMaxTriggerDamage = 1000000;

@@ -2,12 +2,37 @@
 #define BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_SPELL_HANDLER_H_
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace lua_scripting {
+
+enum class ELuaSpellStage {
+	kDamage,
+	kAffects,
+	kUnaffects,
+	kPoints
+};
+
+enum class ELuaSpellStageResult {
+	kBreak,
+	kContinue,
+	kFail,
+	kSuccess
+};
+
+struct LuaSpellOperations {
+	std::function<bool()> is_active;
+	std::function<bool(std::string_view, long)> send_spell_message;
+	std::function<bool(std::string_view, long, long, std::uint64_t)> spell_act;
+	std::function<std::optional<ELuaSpellStageResult>(ELuaSpellStage, long)> run_stage;
+	std::function<std::optional<bool>(long, std::string_view, int)> saving;
+	std::function<std::optional<int>(long)> pk_action_type;
+};
 
 struct LuaSpellEventContext {
 	bool valid{false};
@@ -36,6 +61,8 @@ struct LuaSpellContext {
 	LuaSpellEventContext event;
 	int tick_duration{-1};
 	std::optional<int> trigger_return;
+	std::shared_ptr<LuaSpellOperations> operations;
+	bool stage_success{true};
 };
 
 enum class ELuaSpellHandlerStatus {

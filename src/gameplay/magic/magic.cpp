@@ -3435,6 +3435,13 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry) {
 	if (run_manual && !stop_stages && CastManual(ctx) != EStageResult::kSuccess) {
 		stop_stages = true;
 	}
+	// A Lua manual handler can invoke CastDamage itself. Propagate a lethal result
+	// into the outer per-target bookkeeping so a dead victim is not queued for
+	// reaction and does not reach the alter-object stage.
+	if (ctx.is_vict_dead) {
+		target_died = true;
+		stop_stages = true;
+	}
 	// issue.obj-casting: the object transform runs here (after manual, as the old one-shot did),
 	// per target -- so an area corrode (kAcidArrow) still hits each target's item. Gated on
 	// !target_died only (NOT stop_stages): the old one-shot ran independently of an affect/unaffect

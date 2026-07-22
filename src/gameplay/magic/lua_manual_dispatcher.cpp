@@ -1,15 +1,170 @@
 #include "lua_manual_dispatcher.h"
 
+#include "engine/core/comm.h"
+#include "engine/db/global_objects.h"
+#include "engine/db/world_characters.h"
+#include "engine/db/world_objects.h"
 #include "engine/scripting/lua/lua_script_engine.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
 #include "engine/entities/room_data.h"
+#include "gameplay/fight/pk.h"
 #include "gameplay/magic/magic.h"
+#include "gameplay/magic/magic_internal.h"
+#include "gameplay/magic/spell_messages.h"
 #include "gameplay/magic/magic_utils.h"
+#include "gameplay/mechanics/saving.h"
+
+#include <memory>
+#include <optional>
 
 namespace {
 
-lua_scripting::LuaSpellContext BuildLuaSpellContext(const ActionContext &ctx) {
+struct LuaManualRuntime {
+	ActionContext *context{nullptr};
+};
+
+CharData *FindRuntimeCharacter(long uid) {
+	CharData *result = nullptr;
+	character_list.foreach([uid, &result](const CharData::shared_ptr &character) {
+		if (!result && character && character->get_uid() == uid && !character->purged()) {
+			result = character.get();
+		}
+	});
+	return result;
+}
+
+ObjData *FindRuntimeObject(std::uint64_t id) {
+	if (id == 0) return nullptr;
+	const auto object = world_objects.find_by_id(static_cast<object_id_t>(id));
+	return object && !object->get_extracted_list() ? object.get() : nullptr;
+}
+
+std::optional<ESpellMsg> ParseSpellMessageKey(std::string_view key) {
+	try {
+		return ITEM_BY_NAME<ESpellMsg>(std::string(key));
+	} catch (const std::out_of_range &) {
+		return std::nullopt;
+	}
+}
+
+bool EndsWith(std::string_view value, std::string_view suffix) {
+	return value.size() >= suffix.size()
+			&& value.substr(value.size() - suffix.size()) == suffix;
+}
+
+bool IsUsableSpellMessage(const std::string &message) {
+	return !message.empty() && message != "ERROR: message not found";
+}
+
+class LuaStageTargetGuard {
+ public:
+	LuaStageTargetGuard(ActionContext &context, CharData *target)
+		: context_(context), previous_target_(context.cvict), stage_target_(target), previous_dead_(context.is_vict_dead) {
+		context_.cvict = target;
+	}
+
+	~LuaStageTargetGuard() {
+		context_.cvict = previous_target_;
+		if (previous_target_ != stage_target_) {
+			context_.is_vict_dead = previous_dead_;
+		}
+	}
+
+ private:
+	ActionContext &context_;
+	CharData *previous_target_;
+	CharData *stage_target_;
+	bool previous_dead_;
+};
+
+lua_scripting::ELuaSpellStageResult ToLuaStageResult(EStageResult result) {
+	switch (result) {
+		case EStageResult::kBreak: return lua_scripting::ELuaSpellStageResult::kBreak;
+		case EStageResult::kContinue: return lua_scripting::ELuaSpellStageResult::kContinue;
+		case EStageResult::kFail: return lua_scripting::ELuaSpellStageResult::kFail;
+		case EStageResult::kSuccess: return lua_scripting::ELuaSpellStageResult::kSuccess;
+	}
+	return lua_scripting::ELuaSpellStageResult::kFail;
+}
+
+std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
+		const std::shared_ptr<LuaManualRuntime> &runtime) {
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->is_active = [runtime] { return runtime->context != nullptr; };
+	operations->send_spell_message = [runtime](std::string_view key, long recipient_uid) {
+		if (!runtime->context) return false;
+		auto *recipient = FindRuntimeCharacter(recipient_uid);
+		const auto message_key = ParseSpellMessageKey(key);
+		if (!recipient || !message_key) return false;
+		const auto &message = MUD::SpellMessages().GetMessage(runtime->context->spell_id(), *message_key);
+		if (!IsUsableSpellMessage(message)) return false;
+		SendMsgToChar(message + "\r\n", recipient);
+		return true;
+	};
+	operations->spell_act = [runtime](std::string_view key, long actor_uid, long target_uid, std::uint64_t object_id) {
+		if (!runtime->context) return false;
+		auto *actor = FindRuntimeCharacter(actor_uid);
+		auto *target = FindRuntimeCharacter(target_uid);
+		auto *object = FindRuntimeObject(object_id);
+		const auto message_key = ParseSpellMessageKey(key);
+		if (!actor || !message_key) return false;
+		int recipient = 0;
+		if (EndsWith(key, "ToRoom")) recipient = kToRoom | kToArenaListen;
+		else if (EndsWith(key, "ToVict")) recipient = kToVict;
+		else if (EndsWith(key, "ToChar")) recipient = kToChar;
+		else return false;
+		if (recipient == kToVict && !target) return false;
+		const auto &message = MUD::SpellMessages().GetMessage(runtime->context->spell_id(), *message_key);
+		if (!IsUsableSpellMessage(message)) return false;
+		act(message, false, actor, object, target, recipient);
+		return true;
+	};
+	operations->run_stage = [runtime](lua_scripting::ELuaSpellStage stage, long target_uid)
+			-> std::optional<lua_scripting::ELuaSpellStageResult> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		LuaStageTargetGuard target_guard(*runtime->context, target);
+		EStageResult result = EStageResult::kFail;
+		switch (stage) {
+			case lua_scripting::ELuaSpellStage::kDamage: result = CastDamage(*runtime->context); break;
+			case lua_scripting::ELuaSpellStage::kAffects: result = CastAffect(*runtime->context); break;
+			case lua_scripting::ELuaSpellStage::kUnaffects: result = CastUnaffects(*runtime->context); break;
+			case lua_scripting::ELuaSpellStage::kPoints: result = CastToPoints(*runtime->context); break;
+		}
+		return ToLuaStageResult(result);
+	};
+	operations->saving = [runtime](long target_uid, std::string_view saving_name, int modifier)
+			-> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		try {
+			return CalcGeneralSaving(runtime->context->caster(), target,
+					ITEM_BY_NAME<ESaving>(std::string(saving_name)), modifier) != 0;
+		} catch (const std::out_of_range &) {
+			return std::nullopt;
+		}
+	};
+	operations->pk_action_type = [runtime](long target_uid) -> std::optional<int> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		switch (pk_action_type(runtime->context->caster(), target)) {
+			case PK_ACTION_NO: return 0;
+			case PK_ACTION_FIGHT: return 1;
+			case PK_ACTION_REVENGE: return 2;
+			case PK_ACTION_KILL: return 3;
+		}
+		return std::nullopt;
+	};
+	return operations;
+}
+
+lua_scripting::LuaSpellContext BuildLuaSpellContext(
+		const ActionContext &ctx,
+		const std::shared_ptr<LuaManualRuntime> &runtime) {
 	lua_scripting::LuaSpellContext result;
 	result.caster_uid = ctx.caster() ? ctx.caster()->get_uid() : 0;
 	result.cvict_uid = ctx.cvict ? ctx.cvict->get_uid() : 0;
@@ -24,6 +179,7 @@ lua_scripting::LuaSpellContext BuildLuaSpellContext(const ActionContext &ctx) {
 	result.is_entry_action = ctx.is_entry_action;
 	result.tick_duration = ctx.GetTickDuration();
 	result.trigger_return = ctx.GetTriggerReturn();
+	result.operations = BuildLuaSpellOperations(runtime);
 
 	const auto &event = ctx.Event();
 	result.event.valid = event.valid();
@@ -48,8 +204,11 @@ void ApplyLuaSpellOutputs(ActionContext &ctx, const lua_scripting::LuaSpellHandl
 } // namespace
 
 LuaManualResult LuaManualDispatcher::Run(std::string_view handler_name, ActionContext &ctx) {
-	const auto spell_ctx = BuildLuaSpellContext(ctx);
+	auto runtime = std::make_shared<LuaManualRuntime>();
+	runtime->context = &ctx;
+	const auto spell_ctx = BuildLuaSpellContext(ctx, runtime);
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler(handler_name, spell_ctx);
+	runtime->context = nullptr;
 
 	switch (result.status) {
 		case lua_scripting::ELuaSpellHandlerStatus::kExecuted:

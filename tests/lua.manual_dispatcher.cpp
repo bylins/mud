@@ -249,6 +249,148 @@ end
 	EXPECT_EQ(4, second.tick_duration);
 }
 
+TEST_F(LuaManualRegistryTest, RunsSpellStagesInLuaOrderAndMapsBreak) {
+	Write("StageOrder.lua", R"(
+return function(ctx)
+	if ctx:runDamage() ~= "success" then return false end
+	if ctx:runUnaffects() ~= "success" then return false end
+	if ctx:runAffects() == "break" then
+		ctx:setStageResult("break")
+		ctx:setStageResult("success")
+		return "success"
+	end
+	ctx:runPoints()
+	return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	std::vector<lua_scripting::ELuaSpellStage> stages;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->run_stage = [&stages](lua_scripting::ELuaSpellStage stage, long uid) {
+		EXPECT_EQ(75001, uid);
+		stages.push_back(stage);
+		return stage == lua_scripting::ELuaSpellStage::kAffects
+				? std::optional{lua_scripting::ELuaSpellStageResult::kBreak}
+				: std::optional{lua_scripting::ELuaSpellStageResult::kSuccess};
+	};
+	lua_scripting::LuaSpellContext ctx;
+	ctx.cvict_uid = 75001;
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("StageOrder", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_FALSE(result.success);
+	EXPECT_EQ((std::vector<lua_scripting::ELuaSpellStage>{
+			lua_scripting::ELuaSpellStage::kDamage,
+			lua_scripting::ELuaSpellStage::kUnaffects,
+			lua_scripting::ELuaSpellStage::kAffects}), stages);
+}
+
+TEST_F(LuaManualRegistryTest, ExposesMessagingSavingAndPkPrimitives) {
+	Write("CommonApis.lua", R"(
+return function(ctx)
+	if not ctx:sendSpellMessage("kCustomMsgOne", "caster") then return false end
+	if not ctx:spellAct("kItemCreatedToChar", "caster", "cvict", nil) then return false end
+	if not ctx:saving("cvict", "kWill", 7) then return false end
+	return ctx:pkActionType("cvict") == "revenge"
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->send_spell_message = [](std::string_view key, long uid) {
+		return key == "kCustomMsgOne" && uid == 75011;
+	};
+	operations->spell_act = [](std::string_view key, long actor, long target, std::uint64_t object) {
+		return key == "kItemCreatedToChar" && actor == 75011 && target == 75012 && object == 0;
+	};
+	operations->saving = [](long uid, std::string_view saving, int modifier) -> std::optional<bool> {
+		return uid == 75012 && saving == "kWill" && modifier == 7 ? std::optional{true} : std::nullopt;
+	};
+	operations->pk_action_type = [](long uid) -> std::optional<int> {
+		return uid == 75012 ? std::optional{2} : std::nullopt;
+	};
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = 75011;
+	ctx.cvict_uid = 75012;
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("CommonApis", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+}
+
+TEST_F(LuaManualRegistryTest, RetainedSpellApiRejectsInactiveRuntime) {
+	Write("RetainedApi.lua", R"(
+local saved
+return function(ctx)
+	if saved then saved:sendSpellMessage("kCustomMsgOne", "caster") end
+	saved = ctx
+	return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75021, "RetainedApiCaster");
+	ActionContext ctx(caster, ESpell::kUndefined, 1, {});
+	const auto first = LuaManualDispatcher::Run("RetainedApi", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, first.status);
+	const auto second = LuaManualDispatcher::Run("RetainedApi", ctx);
+	EXPECT_EQ(ELuaManualStatus::kRuntimeError, second.status);
+}
+
+TEST_F(LuaManualRegistryTest, NestedSpellHandlerRestoresOuterInstructionBudget) {
+	Write("InnerBudget.lua", "return function(ctx) return true end\n");
+	Write("OuterBudget.lua", R"(
+return function(ctx)
+	ctx:runDamage()
+	while true do end
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->run_stage = [](lua_scripting::ELuaSpellStage, long) {
+		const auto nested = lua_scripting::LuaScriptEngine::RunSpellHandler("InnerBudget", {});
+		return nested.status == lua_scripting::ELuaSpellHandlerStatus::kExecuted
+				? std::optional{lua_scripting::ELuaSpellStageResult::kSuccess}
+				: std::optional{lua_scripting::ELuaSpellStageResult::kFail};
+	};
+	lua_scripting::LuaSpellContext ctx;
+	ctx.cvict_uid = 75031;
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("OuterBudget", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, result.status);
+}
+
+TEST_F(LuaManualRegistryTest, NestedSpellHandlerHonorsRecursionLimit) {
+	Write("RecursiveStage.lua", "return function(ctx) ctx:runDamage() return true end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	lua_scripting::LuaSpellContext ctx;
+	ctx.cvict_uid = 75041;
+	ctx.operations = operations;
+	operations->run_stage = [&ctx](lua_scripting::ELuaSpellStage, long)
+			-> std::optional<lua_scripting::ELuaSpellStageResult> {
+		const auto nested = lua_scripting::LuaScriptEngine::RunSpellHandler("RecursiveStage", ctx);
+		return nested.status == lua_scripting::ELuaSpellHandlerStatus::kExecuted
+				? std::optional{lua_scripting::ELuaSpellStageResult::kSuccess}
+				: std::nullopt;
+	};
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("RecursiveStage", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, result.status);
+}
+
 TEST_F(LuaManualRegistryTest, EntityViewsExposeOnlySafeLiveSurface) {
 	auto *caster = MakeCharacter(73001, "StageThreeCaster");
 	Write("SafeView.lua", R"(

@@ -262,6 +262,84 @@ sol::object BuildSpellEventView(sol::state &lua, const LuaSpellEventContext &eve
 	return sol::make_object(lua, view);
 }
 
+bool LuaObjectsIdentical(const sol::object &first, const sol::object &second)
+{
+	if (first.lua_state() != second.lua_state())
+	{
+		return false;
+	}
+	auto *state = first.lua_state();
+	first.push();
+	second.push();
+	const bool equal = lua_rawequal(state, -1, -2) != 0;
+	lua_pop(state, 2);
+	return equal;
+}
+
+std::optional<long> ResolveSpellCharArgument(const sol::object &value,
+		const sol::object &caster,
+		const sol::object &cvict,
+		const LuaSpellContext &source,
+		long default_uid)
+{
+	if (value.get_type() == sol::type::lua_nil)
+	{
+		return default_uid != 0 ? std::optional<long>{default_uid} : std::nullopt;
+	}
+	if (value.is<std::string>())
+	{
+		const auto name = value.as<std::string>();
+		if (name == "caster" && source.caster_uid != 0) return source.caster_uid;
+		if (name == "cvict" && source.cvict_uid != 0) return source.cvict_uid;
+		return std::nullopt;
+	}
+	if (LuaObjectsIdentical(value, caster) && source.caster_uid != 0) return source.caster_uid;
+	if (LuaObjectsIdentical(value, cvict) && source.cvict_uid != 0) return source.cvict_uid;
+	return std::nullopt;
+}
+
+std::optional<std::uint64_t> ResolveSpellObjArgument(const sol::object &value,
+		const sol::object &ovict,
+		const LuaSpellContext &source)
+{
+	if (value.get_type() == sol::type::lua_nil)
+	{
+		return source.ovict_id != 0 ? std::optional<std::uint64_t>{source.ovict_id} : std::optional<std::uint64_t>{0};
+	}
+	if (value.is<std::string>())
+	{
+		return value.as<std::string>() == "ovict" && source.ovict_id != 0
+				? std::optional<std::uint64_t>{source.ovict_id}
+				: std::nullopt;
+	}
+	if (LuaObjectsIdentical(value, ovict) && source.ovict_id != 0) return source.ovict_id;
+	return std::nullopt;
+}
+
+const char *LuaSpellStageResultName(ELuaSpellStageResult result)
+{
+	switch (result)
+	{
+		case ELuaSpellStageResult::kBreak: return "break";
+		case ELuaSpellStageResult::kContinue: return "continue";
+		case ELuaSpellStageResult::kFail: return "fail";
+		case ELuaSpellStageResult::kSuccess: return "success";
+	}
+	return "fail";
+}
+
+const char *LuaSpellPkActionName(int action)
+{
+	switch (action)
+	{
+		case 0: return "none";
+		case 1: return "fight";
+		case 2: return "revenge";
+		case 3: return "kill";
+	}
+	return "none";
+}
+
 sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext> source)
 {
 	const auto caster = BuildSpellCharView(lua, source->caster_uid);
@@ -274,6 +352,116 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 	metatable[sol::meta_function::index] = [source, caster, cvict, ovict, rvict, event](
 			sol::this_state state, sol::object, const std::string &key) -> sol::object {
 		sol::state_view lua(state);
+		if (key == "sendSpellMessage") {
+			return sol::make_object(lua, sol::as_function([source, caster, cvict](
+					sol::this_state call_state, sol::object, sol::object message_key,
+					sol::optional<sol::object> recipient) -> bool {
+				if (!source->operations || !source->operations->send_spell_message || !message_key.is<std::string>()) {
+					return luaL_error(call_state, "sendSpellMessage: unavailable API or invalid key");
+				}
+				const auto uid = ResolveSpellCharArgument(
+						recipient.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				if (!uid || !source->operations->send_spell_message(message_key.as<std::string>(), *uid)) {
+					return luaL_error(call_state, "sendSpellMessage: invalid recipient or message key");
+				}
+				return true;
+			}));
+		}
+		if (key == "spellAct") {
+			return sol::make_object(lua, sol::as_function([source, caster, cvict, ovict](
+					sol::this_state call_state, sol::object, sol::object message_key,
+					sol::optional<sol::object> actor_arg, sol::optional<sol::object> target_arg,
+					sol::optional<sol::object> object_arg) -> bool {
+				if (!source->operations || !source->operations->spell_act || !message_key.is<std::string>()) {
+					return luaL_error(call_state, "spellAct: unavailable API or invalid key");
+				}
+				sol::state_view call_lua(call_state);
+				const auto actor = ResolveSpellCharArgument(
+						actor_arg.value_or(caster), caster, cvict, *source, source->caster_uid);
+				const auto target = ResolveSpellCharArgument(
+						target_arg.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				const auto object = ResolveSpellObjArgument(
+						object_arg.value_or(sol::make_object(call_lua, sol::lua_nil)), ovict, *source);
+				if (!actor || !object || !source->operations->spell_act(
+						message_key.as<std::string>(), *actor, target.value_or(0), *object)) {
+					return luaL_error(call_state, "spellAct: invalid arguments or message key");
+				}
+				return true;
+			}));
+		}
+		auto build_stage = [&lua, source, caster, cvict](ELuaSpellStage stage) {
+			return sol::make_object(lua, sol::as_function([source, caster, cvict, stage](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> std::string {
+				if (!source->operations || !source->operations->run_stage) {
+					luaL_error(call_state, "spell stage API is unavailable");
+					return "fail";
+				}
+				const auto target = ResolveSpellCharArgument(
+						target_arg.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				if (!target) {
+					luaL_error(call_state, "spell stage target must be ctx.caster or ctx.cvict");
+					return "fail";
+				}
+				const auto result = source->operations->run_stage(stage, *target);
+				if (!result) {
+					luaL_error(call_state, "spell stage failed: context is inactive or target is invalid");
+					return "fail";
+				}
+				return LuaSpellStageResultName(*result);
+			}));
+		};
+		if (key == "runDamage") return build_stage(ELuaSpellStage::kDamage);
+		if (key == "runAffects") return build_stage(ELuaSpellStage::kAffects);
+		if (key == "runUnaffects") return build_stage(ELuaSpellStage::kUnaffects);
+		if (key == "runPoints") return build_stage(ELuaSpellStage::kPoints);
+		if (key == "saving") {
+			return sol::make_object(lua, sol::as_function([source, caster, cvict](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
+					sol::object saving_name, sol::optional<int> modifier) -> bool {
+				if (!source->operations || !source->operations->saving || !saving_name.is<std::string>()) {
+					return luaL_error(call_state, "saving: unavailable API or invalid saving name");
+				}
+				const auto target = ResolveSpellCharArgument(
+						target_arg.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				const auto result = target ? source->operations->saving(
+						*target, saving_name.as<std::string>(), modifier.value_or(0)) : std::nullopt;
+				if (!result) return luaL_error(call_state, "saving: invalid target or saving name");
+				return *result;
+			}));
+		}
+		if (key == "pkActionType") {
+			return sol::make_object(lua, sol::as_function([source, caster, cvict](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> std::string {
+				if (!source->operations || !source->operations->pk_action_type) {
+					luaL_error(call_state, "pkActionType: API is unavailable");
+					return "none";
+				}
+				const auto target = ResolveSpellCharArgument(
+						target_arg.value_or(cvict), caster, cvict, *source, source->cvict_uid);
+				const auto result = target ? source->operations->pk_action_type(*target) : std::nullopt;
+				if (!result) {
+					luaL_error(call_state, "pkActionType: invalid target");
+					return "none";
+				}
+				return LuaSpellPkActionName(*result);
+			}));
+		}
+		if (key == "setStageResult") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &result) -> bool {
+				if (source->operations && source->operations->is_active && !source->operations->is_active()) {
+					return luaL_error(call_state, "setStageResult: spell context is inactive");
+				}
+				if (result == "success") {
+					return true;
+				}
+				if (result == "break") {
+					source->stage_success = false;
+					return true;
+				}
+				return luaL_error(call_state, "setStageResult expects 'success' or 'break'");
+			}));
+		}
 		if (key == "caster") return caster;
 		if (key == "cvict") return cvict;
 		if (key == "ovict") return ovict;
@@ -949,19 +1137,19 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 	}
 	if (call_result.return_count() == 0)
 	{
-		return {ELuaSpellHandlerStatus::kExecuted, true,
+		return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
 				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 	}
 
 	const sol::object value = call_result.get<sol::object>(0);
 	if (value.get_type() == sol::type::lua_nil)
 	{
-		return {ELuaSpellHandlerStatus::kExecuted, true,
+		return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
 				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 	}
 	if (value.is<bool>())
 	{
-		return {ELuaSpellHandlerStatus::kExecuted, value.as<bool>(),
+		return {ELuaSpellHandlerStatus::kExecuted, value.as<bool>() && runtime_ctx->stage_success,
 				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 	}
 	if (value.is<std::string>())
@@ -969,7 +1157,7 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 		const auto result = value.as<std::string>();
 		if (result == "success")
 		{
-			return {ELuaSpellHandlerStatus::kExecuted, true,
+			return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
 					runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 		}
 		if (result == "break")
