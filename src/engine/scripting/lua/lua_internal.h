@@ -49,6 +49,7 @@ struct LuaExecutionBudget {
 constexpr int kLuaMaxTriggerDamage = 1000000;
 constexpr int kLuaInstructionBudget = 200000;
 constexpr int kLuaInstructionHookStep = 1000;
+constexpr int kLuaMaxSpellHandlerDepth = 16;
 constexpr int kLuaGcPause = 110;
 constexpr int kLuaGcStepMul = 200;
 inline constexpr const char *kLuaDisabledGlobals[] = {

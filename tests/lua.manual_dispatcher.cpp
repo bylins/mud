@@ -3,7 +3,9 @@
 #include "gameplay/magic/lua_manual_dispatcher.h"
 #include "gameplay/magic/magic.h"
 
+#include "engine/db/world_characters.h"
 #include "engine/scripting/lua/lua_script_engine.h"
+#include "simulator/character_builder.h"
 
 #include <chrono>
 #include <filesystem>
@@ -40,6 +42,9 @@ class LuaManualRegistryTest : public testing::Test {
 	}
 
 	void TearDown() override {
+		for (const auto &character : characters_) {
+			character_list.remove(character);
+		}
 		std::filesystem::remove_all(directory_);
 		auto empty = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
 		ASSERT_TRUE(empty.success) << empty.error;
@@ -53,7 +58,19 @@ class LuaManualRegistryTest : public testing::Test {
 		ASSERT_TRUE(output) << name;
 	}
 
+	CharData *MakeCharacter(long uid, const std::string &name) {
+		simulator::CharacterBuilder builder;
+		builder.create_new();
+		auto character = builder.get();
+		character->set_uid(uid);
+		character->set_name(name.c_str());
+		character_list.push_front(character);
+		characters_.push_back(character);
+		return character.get();
+	}
+
 	std::filesystem::path directory_;
+	std::vector<CharData::shared_ptr> characters_;
 };
 
 TEST_F(LuaManualRegistryTest, CompilesCachesAndExecutesHandler) {
@@ -83,6 +100,215 @@ TEST_F(LuaManualRegistryTest, LuaHandlerTakesPriorityOverSameNamedCppHandler) {
 	const auto result = LuaManualDispatcher::Run("SpellCreateWater", ctx);
 	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
 	EXPECT_EQ(EStageResult::kBreak, result.stage_result);
+}
+
+TEST_F(LuaManualRegistryTest, ExposesSpellContextAndReturnsValidatedOutputs) {
+	Write("ContextAbi.lua", R"(
+return function(ctx)
+	if ctx.spellId ~= 17 or ctx.level ~= 23 or ctx.baseLevel ~= 19 then return false end
+	if ctx.argument ~= "test argument" or ctx.potency ~= 42.5 then return false end
+	if ctx.areaCoefficient ~= 0.75 or ctx.isEntryAction ~= false then return false end
+	if not ctx.event.valid or ctx.event.trigger ~= 4 or ctx.event.amount ~= 91 then return false end
+	if ctx.event.skill ~= 8 or ctx.event.pointsCategory ~= 3 then return false end
+	if ctx.caster ~= nil or ctx.cvict ~= nil or ctx.ovict ~= nil or ctx.rvict ~= nil then return false end
+	ctx.tickDuration = 7
+	ctx.triggerReturn = 0
+	return "success"
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.spell_id = 17;
+	ctx.level = 23;
+	ctx.base_level = 19;
+	ctx.argument = "test argument";
+	ctx.potency = 42.5;
+	ctx.area_coefficient = 0.75;
+	ctx.is_entry_action = false;
+	ctx.event = {true, 4, 91, 0, 8, 0, 3};
+	ctx.tick_duration = 2;
+	ctx.trigger_return = 1;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("ContextAbi", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ(7, result.tick_duration);
+	ASSERT_TRUE(result.trigger_return);
+	EXPECT_EQ(0, *result.trigger_return);
+}
+
+TEST_F(LuaManualRegistryTest, AppliesSpellContextOutputsBackToActionContext) {
+	Write("ContextOutputs.lua", R"(
+return function(ctx)
+	if ctx.argument ~= "dispatcher argument" then return false end
+	if ctx.caster.uid ~= 73011 or ctx.cvict.uid ~= 73012 then return false end
+	if ctx.spellId ~= 17 or ctx.level ~= 23 or ctx.baseLevel ~= 19 then return false end
+	if ctx.potency ~= 12.5 or ctx.areaCoefficient ~= 0.75 or ctx.isEntryAction ~= false then return false end
+	if not ctx.event.valid or ctx.event.amount ~= 91 or ctx.event.actor.uid ~= 73012 then return false end
+	ctx.tickDuration = 9
+	ctx.triggerReturn = nil
+	return "break"
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(73011, "DispatcherCaster");
+	auto *target = MakeCharacter(73012, "DispatcherTarget");
+	RollResult potency;
+	potency.skill_coeff = 10.0;
+	potency.stat_coeff = 2.5;
+	ActionContext ctx(caster, static_cast<ESpell>(17), 19, potency);
+	ctx.cvict = target;
+	ctx.level = 23;
+	ctx.area_coeff = 0.75;
+	ctx.is_entry_action = false;
+	ctx.SetArgument("dispatcher argument");
+	ctx.SetTickDuration(2);
+	ctx.SetTriggerReturn(1);
+	EventContext event;
+	event.trigger = talents_actions::EActionTrigger::kPostHit;
+	event.amount = 91;
+	event.actor = target;
+	ctx.SetEvent(event);
+	const auto result = LuaManualDispatcher::Run("ContextOutputs", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
+	EXPECT_EQ(EStageResult::kBreak, result.stage_result);
+	EXPECT_EQ(9, ctx.GetTickDuration());
+	EXPECT_FALSE(ctx.GetTriggerReturn());
+}
+
+TEST_F(LuaManualRegistryTest, PreservesZeroTriggerReturnThroughDispatcher) {
+	Write("ZeroTriggerReturn.lua", R"(
+return function(ctx)
+	ctx.triggerReturn = 0
+	return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	ActionContext ctx(nullptr, ESpell::kUndefined, 5, {});
+	const auto result = LuaManualDispatcher::Run("ZeroTriggerReturn", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
+	ASSERT_TRUE(ctx.GetTriggerReturn());
+	EXPECT_EQ(0, *ctx.GetTriggerReturn());
+}
+
+TEST_F(LuaManualRegistryTest, RuntimeErrorDoesNotApplyPartialOutputs) {
+	Write("PartialOutputs.lua", R"(
+return function(ctx)
+	ctx.tickDuration = 7
+	ctx.triggerReturn = 0
+	error("after outputs")
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	ActionContext ctx(nullptr, ESpell::kUndefined, 5, {});
+	ctx.SetTickDuration(2);
+	ctx.SetTriggerReturn(1);
+	const auto result = LuaManualDispatcher::Run("PartialOutputs", ctx);
+	EXPECT_EQ(ELuaManualStatus::kRuntimeError, result.status);
+	EXPECT_EQ(2, ctx.GetTickDuration());
+	ASSERT_TRUE(ctx.GetTriggerReturn());
+	EXPECT_EQ(1, *ctx.GetTriggerReturn());
+}
+
+TEST_F(LuaManualRegistryTest, RetainedContextDoesNotReferenceExpiredStackState) {
+	Write("RetainedContext.lua", R"(
+local saved
+return function(ctx)
+	if saved then
+		saved.tickDuration = 12
+	end
+	saved = ctx
+	return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	lua_scripting::LuaSpellContext first_ctx;
+	first_ctx.tick_duration = 3;
+	const auto first = lua_scripting::LuaScriptEngine::RunSpellHandler("RetainedContext", first_ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, first.status);
+	EXPECT_EQ(3, first.tick_duration);
+
+	lua_scripting::LuaSpellContext second_ctx;
+	second_ctx.tick_duration = 4;
+	const auto second = lua_scripting::LuaScriptEngine::RunSpellHandler("RetainedContext", second_ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, second.status);
+	EXPECT_EQ(4, second.tick_duration);
+}
+
+TEST_F(LuaManualRegistryTest, EntityViewsExposeOnlySafeLiveSurface) {
+	auto *caster = MakeCharacter(73001, "StageThreeCaster");
+	Write("SafeView.lua", R"(
+return function(ctx)
+	if not (ctx.caster.name == "StageThreeCaster"
+		and ctx.caster.uid == 73001
+		and ctx.caster:isValid()
+		and ctx.caster.send ~= nil
+		and ctx.caster.teleport == nil
+		and ctx.caster.purge == nil
+		and getmetatable(ctx.caster) == "locked") then return false end
+	ctx.caster:send("stage three message smoke")
+	return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SafeView", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+}
+
+TEST_F(LuaManualRegistryTest, RejectsWritesToReadOnlyContextFields) {
+	Write("ReadonlyContext.lua", "return function(ctx) ctx.level = 1 return true end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("ReadonlyContext", {});
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, result.status);
+}
+
+TEST_F(LuaManualRegistryTest, RejectsInvalidTickDuration) {
+	Write("InvalidTick.lua", "return function(ctx) ctx.tickDuration = -2 return true end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("InvalidTick", {});
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, result.status);
+	EXPECT_EQ(-1, result.tick_duration);
+}
+
+TEST_F(LuaManualRegistryTest, MudWaitIsUnavailable) {
+	Write("NoWait.lua", R"(
+return function(ctx)
+	if type(mud) ~= "table" or getmetatable(mud) ~= "locked" then return false end
+	return mud.wait(1)
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("NoWait", {});
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, result.status);
 }
 
 TEST_F(LuaManualRegistryTest, MapsBreakResult) {

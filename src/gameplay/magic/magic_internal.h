@@ -47,7 +47,8 @@ ECastResult CastRoomTickActionFromActions(CharData *ch, RoomData *room, ESpell c
 // (CallMagic is the public entry; CastAreaInRoom uses it for the room-affect ticks).
 ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, float fixed_potency = -1.0f,
 								 float fixed_competence = -1.0f,
-								 double fixed_noise_z = std::numeric_limits<double>::quiet_NaN(), int fixed_skill = -1);
+								 double fixed_noise_z = std::numeric_limits<double>::quiet_NaN(), int fixed_skill = -1,
+								 std::string argument = {});
 
 // Spell-level caster gate (issue.spell-unification): true if the caster fails the
 // spell's <caster_conditions> -- carries a <blocking> flag/affect/align, or lacks a

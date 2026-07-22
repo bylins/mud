@@ -5,7 +5,9 @@
 
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
+#include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
+#include "engine/entities/room_data.h"
 #include "engine/scripting/dg_event.h"
 
 #include <algorithm>
@@ -159,6 +161,179 @@ std::string ReadLuaFile(const std::filesystem::path &path, std::string &error)
 std::string LuaErrorText(const std::filesystem::path &path, std::string_view phase, const sol::error &error)
 {
 	return "Lua manual handler " + std::string(phase) + " failed in '" + path.string() + "': " + error.what();
+}
+
+enum class ESpellViewKind {
+	kChar,
+	kObj,
+	kRoom
+};
+
+bool IsSpellViewFieldAllowed(ESpellViewKind kind, std::string_view key)
+{
+	switch (kind)
+	{
+		case ESpellViewKind::kChar:
+			return key == "name" || key == "uid" || key == "vnum" || key == "hp" || key == "maxHp"
+					|| key == "mana" || key == "move" || key == "roomVnum" || key == "isNpc"
+					|| key == "isPc" || key == "isImmortal" || key == "level" || key == "position"
+					|| key == "class" || key == "sex" || key == "hasAffect" || key == "isValid"
+					|| key == "send";
+		case ESpellViewKind::kObj:
+			return key == "name" || key == "iname" || key == "rname" || key == "dname"
+					|| key == "vname" || key == "tname" || key == "pname" || key == "id"
+					|| key == "vnum" || key == "roomVnum" || key == "timer" || key == "isValid";
+		case ESpellViewKind::kRoom:
+			return key == "vnum" || key == "name" || key == "echo";
+	}
+	return false;
+}
+
+sol::object BuildRestrictedSpellView(sol::state &lua,
+		sol::object full_view,
+		ESpellViewKind kind,
+		const char *view_name)
+{
+	if (full_view.get_type() == sol::type::lua_nil)
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+
+	sol::table source = full_view;
+	sol::table view = lua.create_table();
+	sol::table metatable = lua.create_table();
+	metatable[sol::meta_function::index] = [source, kind](
+			sol::this_state state, sol::object, const std::string &key) -> sol::object {
+		sol::state_view lua(state);
+		return IsSpellViewFieldAllowed(kind, key)
+				? source.get<sol::object>(key)
+				: sol::make_object(lua, sol::lua_nil);
+	};
+	metatable[sol::meta_function::new_index] = [view_name](sol::this_state state) {
+		return luaL_error(state, "%s spell view is read-only", view_name);
+	};
+	metatable["__metatable"] = "locked";
+	view[sol::metatable_key] = metatable;
+	return sol::make_object(lua, view);
+}
+
+sol::object BuildSpellCharView(sol::state &lua, long uid)
+{
+	auto *ch = ResolveCharacterByUid(uid);
+	return BuildRestrictedSpellView(lua, BuildCharView(lua, ch, {}), ESpellViewKind::kChar, "character");
+}
+
+sol::object BuildSpellObjView(sol::state &lua, std::uint64_t id)
+{
+	auto *obj = ResolveObjectById(static_cast<object_id_t>(id));
+	return BuildRestrictedSpellView(lua, BuildObjView(lua, obj, {}), ESpellViewKind::kObj, "object");
+}
+
+sol::object BuildSpellRoomView(sol::state &lua, int vnum)
+{
+	const auto room = vnum >= 0 ? GetRoomRnum(static_cast<RoomVnum>(vnum)) : kNowhere;
+	return BuildRestrictedSpellView(
+			lua, BuildRoomView(lua, LuaRoomView{room}, true, {}), ESpellViewKind::kRoom, "room");
+}
+
+sol::object BuildSpellEventView(sol::state &lua, const LuaSpellEventContext &event)
+{
+	const auto weapon = BuildSpellObjView(lua, event.weapon_id);
+	const auto actor = BuildSpellCharView(lua, event.actor_uid);
+	sol::table view = lua.create_table();
+	sol::table metatable = lua.create_table();
+	metatable[sol::meta_function::index] = [event, weapon, actor](
+			sol::this_state state, sol::object, const std::string &key) -> sol::object {
+		sol::state_view lua(state);
+		if (key == "valid") return sol::make_object(lua, event.valid);
+		if (key == "trigger") return sol::make_object(lua, event.trigger);
+		if (key == "amount") return sol::make_object(lua, event.amount);
+		if (key == "weapon") return weapon;
+		if (key == "skill") return sol::make_object(lua, event.skill);
+		if (key == "actor") return actor;
+		if (key == "pointsCategory") return sol::make_object(lua, event.points_category);
+		return sol::make_object(lua, sol::lua_nil);
+	};
+	metatable[sol::meta_function::new_index] = [](sol::this_state state) {
+		return luaL_error(state, "spell event view is read-only");
+	};
+	metatable["__metatable"] = "locked";
+	view[sol::metatable_key] = metatable;
+	return sol::make_object(lua, view);
+}
+
+sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext> source)
+{
+	const auto caster = BuildSpellCharView(lua, source->caster_uid);
+	const auto cvict = BuildSpellCharView(lua, source->cvict_uid);
+	const auto ovict = BuildSpellObjView(lua, source->ovict_id);
+	const auto rvict = BuildSpellRoomView(lua, source->rvict_vnum);
+	const auto event = BuildSpellEventView(lua, source->event);
+	sol::table ctx = lua.create_table();
+	sol::table metatable = lua.create_table();
+	metatable[sol::meta_function::index] = [source, caster, cvict, ovict, rvict, event](
+			sol::this_state state, sol::object, const std::string &key) -> sol::object {
+		sol::state_view lua(state);
+		if (key == "caster") return caster;
+		if (key == "cvict") return cvict;
+		if (key == "ovict") return ovict;
+		if (key == "rvict") return rvict;
+		if (key == "spellId") return sol::make_object(lua, source->spell_id);
+		if (key == "level") return sol::make_object(lua, source->level);
+		if (key == "baseLevel") return sol::make_object(lua, source->base_level);
+		if (key == "argument") return sol::make_object(lua, source->argument);
+		if (key == "potency") return sol::make_object(lua, source->potency);
+		if (key == "areaCoefficient") return sol::make_object(lua, source->area_coefficient);
+		if (key == "isEntryAction") return sol::make_object(lua, source->is_entry_action);
+		if (key == "event") return event;
+		if (key == "tickDuration") return sol::make_object(lua, source->tick_duration);
+		if (key == "triggerReturn") {
+			return source->trigger_return
+					? sol::make_object(lua, *source->trigger_return)
+					: sol::make_object(lua, sol::lua_nil);
+		}
+		return sol::make_object(lua, sol::lua_nil);
+	};
+	metatable[sol::meta_function::new_index] = [source](
+			sol::this_state state, sol::object, const std::string &key, sol::object value) {
+		if (key == "tickDuration") {
+			if (!value.is<int>() || value.as<int>() < -1) {
+				return luaL_error(state, "ctx.tickDuration must be an integer greater than or equal to -1");
+			}
+			source->tick_duration = value.as<int>();
+			return 0;
+		}
+		if (key == "triggerReturn") {
+			if (value.get_type() == sol::type::lua_nil) {
+				source->trigger_return.reset();
+				return 0;
+			}
+			if (!value.is<int>()) {
+				return luaL_error(state, "ctx.triggerReturn must be an integer or nil");
+			}
+			source->trigger_return = value.as<int>();
+			return 0;
+		}
+		return luaL_error(state, "spell context field '%s' is read-only or unknown", key.c_str());
+	};
+	metatable["__metatable"] = "locked";
+	ctx[sol::metatable_key] = metatable;
+	return ctx;
+}
+
+sol::table BuildSpellMudNamespace(sol::state &lua)
+{
+	sol::table mud = lua.create_table();
+	sol::table metatable = lua.create_table();
+	metatable[sol::meta_function::index] = [](sol::this_state state) {
+		return luaL_error(state, "mud API is unavailable in spell handlers");
+	};
+	metatable[sol::meta_function::new_index] = [](sol::this_state state) {
+		return luaL_error(state, "mud API is unavailable in spell handlers");
+	};
+	metatable["__metatable"] = "locked";
+	mud[sol::metatable_key] = metatable;
+	return mud;
 }
 
 std::string GetLuaTriggerChunkName(Trigger *trigger)
@@ -736,17 +911,30 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx)
 
 LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_name, const LuaSpellContext &ctx)
 {
-	(void)ctx;
 #if defined(WITH_LUAJIT_PROTOTYPE)
 	const auto registry = LiveSpellRegistry();
 	const auto it = registry->handlers.find(std::string(handler_name));
 	if (it == registry->handlers.end())
 	{
-		return {ELuaSpellHandlerStatus::kNotFound, true};
+		return {ELuaSpellHandlerStatus::kNotFound, true, ctx.tick_duration, ctx.trigger_return};
 	}
 
+	static thread_local int spell_handler_depth = 0;
+	if (spell_handler_depth >= kLuaMaxSpellHandlerDepth)
+	{
+		err_log("Lua manual handler recursion limit exceeded: handler='%s', file='%s', limit=%d",
+				std::string(handler_name).c_str(), it->second.source_path.string().c_str(), kLuaMaxSpellHandlerDepth);
+		return {ELuaSpellHandlerStatus::kRuntimeError, true, ctx.tick_duration, ctx.trigger_return};
+	}
+	struct DepthGuard {
+		explicit DepthGuard(int &depth) : depth_(depth) { ++depth_; }
+		~DepthGuard() { --depth_; }
+		int &depth_;
+	} depth_guard(spell_handler_depth);
+
 	auto &lua = LuaVm();
-	const sol::table lua_ctx = lua.create_table();
+	auto runtime_ctx = std::make_shared<LuaSpellContext>(ctx);
+	const sol::table lua_ctx = BuildSpellLuaContext(lua, runtime_ctx);
 	LuaExecutionBudget budget;
 	InstallLuaRuntimeLimits(lua, budget);
 	const auto call_result = it->second.function(lua_ctx);
@@ -756,42 +944,49 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 		const sol::error error = call_result;
 		err_log("Lua manual handler runtime error: handler='%s', file='%s': %s",
 				std::string(handler_name).c_str(), it->second.source_path.string().c_str(), error.what());
-		return {ELuaSpellHandlerStatus::kRuntimeError, true};
+		return {ELuaSpellHandlerStatus::kRuntimeError, true,
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 	}
 	if (call_result.return_count() == 0)
 	{
-		return {ELuaSpellHandlerStatus::kExecuted, true};
+		return {ELuaSpellHandlerStatus::kExecuted, true,
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 	}
 
 	const sol::object value = call_result.get<sol::object>(0);
 	if (value.get_type() == sol::type::lua_nil)
 	{
-		return {ELuaSpellHandlerStatus::kExecuted, true};
+		return {ELuaSpellHandlerStatus::kExecuted, true,
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 	}
 	if (value.is<bool>())
 	{
-		return {ELuaSpellHandlerStatus::kExecuted, value.as<bool>()};
+		return {ELuaSpellHandlerStatus::kExecuted, value.as<bool>(),
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 	}
 	if (value.is<std::string>())
 	{
 		const auto result = value.as<std::string>();
 		if (result == "success")
 		{
-			return {ELuaSpellHandlerStatus::kExecuted, true};
+			return {ELuaSpellHandlerStatus::kExecuted, true,
+					runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 		}
 		if (result == "break")
 		{
-			return {ELuaSpellHandlerStatus::kExecuted, false};
+			return {ELuaSpellHandlerStatus::kExecuted, false,
+					runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 		}
 	}
 
 	err_log("Lua manual handler returned unsupported value: handler='%s', file='%s', type='%s'",
 			std::string(handler_name).c_str(), it->second.source_path.string().c_str(),
 			sol::type_name(value.lua_state(), value.get_type()).c_str());
-	return {ELuaSpellHandlerStatus::kRuntimeError, true};
+	return {ELuaSpellHandlerStatus::kRuntimeError, true,
+			runtime_ctx->tick_duration, runtime_ctx->trigger_return};
 #else
 	(void)handler_name;
-	return {ELuaSpellHandlerStatus::kUnavailable, true};
+	return {ELuaSpellHandlerStatus::kUnavailable, true, ctx.tick_duration, ctx.trigger_return};
 #endif
 }
 
@@ -881,6 +1076,7 @@ LuaSpellRegistryLoadResult LuaScriptEngine::BuildSpellHandlerRegistry(const std:
 
 		sol::protected_function chunk = load_result;
 		sol::environment environment(lua, sol::create, lua.globals());
+		environment["mud"] = BuildSpellMudNamespace(lua);
 		sol::set_environment(environment, chunk);
 		LuaExecutionBudget budget;
 		InstallLuaRuntimeLimits(lua, budget);

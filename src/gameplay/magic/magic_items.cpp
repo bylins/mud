@@ -48,7 +48,7 @@ void EmployMagicItem(CharData *ch, ObjData *obj, const char *argument) {
 		// into the affect <apply> modifier (noise_dev) and yield INT_MIN. Authored items cast at their
 		// exact maker potency.
 		return CallMagic(ch, tgt_ch, tgt_obj, world[ch->in_room], sp, 0, potency,
-						 /*noise z*/ 0.0, skill);
+						 /*noise z*/ 0.0, skill, -1, cast_argument);
 	};
 
 	auto spell_id = static_cast<ESpell>(obj->GetPotionValueKey(ObjVal::EValueKey::kSpell1Num));
@@ -220,7 +220,7 @@ void EmployMagicItem(CharData *ch, ObjData *obj, const char *argument) {
 					}
 					const float potency = MagicItemPotency(obj, static_cast<ESpell>(spell_num));
 					if (CallMagic(ch, ch, nullptr, world[ch->in_room], static_cast<ESpell>(spell_num), 0,
-								  potency, noise_z, MagicItemSkill(obj)) != ECastResult::kSuccess) {
+								  potency, noise_z, MagicItemSkill(obj), -1, cast_argument) != ECastResult::kSuccess) {
 						break;
 					}
 				}

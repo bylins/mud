@@ -22,7 +22,9 @@
 #include <limits>
 #include <optional>
 #include <set>
+#include <string>
 #include <string_view>   // issue.character-affect-triggers: EventContext::GetTag
+#include <utility>
 #include <vector>
 #include <deque>   // issue.perk-action-patching: ActionContext::patch_scratch_
 
@@ -114,6 +116,8 @@ class ActionContext {
 	[[nodiscard]] ESpell spell_id() const { return spell_id_; }
 	[[nodiscard]] int base_level() const { return base_level_; }
 	[[nodiscard]] const RollResult &potency() const { return potency_; }
+	[[nodiscard]] const std::string &argument() const { return argument_; }
+	void SetArgument(std::string argument) { argument_ = std::move(argument); }
 
 	// --- Mutable working state ---
 	// Working level: starts at base_level, decays per target in area casts.
@@ -184,6 +188,7 @@ class ActionContext {
 	// return value. The <trigger return="N"/> tag is the default; a handler that calls this wins.
 	// std::nullopt = handler set nothing -> the tag/default applies. Threaded like tick_duration_.
 	void SetTriggerReturn(int v) { trigger_return_ = v; }
+	void ClearTriggerReturn() { trigger_return_.reset(); }
 	[[nodiscard]] std::optional<int> GetTriggerReturn() const { return trigger_return_; }
 	// issue.character-affect-triggers: the trigger event that launched this action chain (default = an
 	// invalid/kCount event = ordinary cast). Threaded so manual_cast handlers can read the event's rich
@@ -238,6 +243,7 @@ class ActionContext {
 	ESpell spell_id_{ESpell::kUndefined};
 	int base_level_{0};
 	RollResult potency_;        // from SpellInfo::GetPotencyRoll()
+	std::string argument_;      // snapshot of cast_argument for this cast (safe for nested casts)
 	// Cursor state: the spell's action list + current index (set by RewindActions).
 	const std::vector<talents_actions::Action> *actions_{nullptr};
 	// issue.affect-migration: affect-owned actions; when set, override the spell's action list.
@@ -312,7 +318,8 @@ ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomDat
 		float fixed_potency = -1.0f,   // fixed_potency>=0 (item/potion): use it as the whole cast potency, skip caster roll
 		double fixed_noise_z = std::numeric_limits<double>::quiet_NaN(),  // not-NaN (brewed potion): frozen brew-luck z replayed at cast
 		int fixed_skill = -1,  // >=0 (potion): the MAKER skill used for buff DURATION
-		int dir = -1);  // issue.room-affect-trigger-improve: dir>=0 + kMagRoom -> cast on EXIT(caster,dir) (door affect)
+		int dir = -1,  // issue.room-affect-trigger-improve: dir>=0 + kMagRoom -> cast on EXIT(caster,dir) (door affect)
+		std::string_view argument = {});  // player/item argument; programmatic casts default to empty
 ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id, ESpell spell_subst,
 		int dir = -1);  // dir>=0: kTarDirection cast on the exit in that direction
 // issue.character-affect-triggers: run the bearer's affect actions whose trigger matches event.trigger,
