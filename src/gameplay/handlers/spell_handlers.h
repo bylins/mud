@@ -17,6 +17,7 @@
 enum class ESpellMsg;               // defined in gameplay/magic/spell_messages.h
 class CharData;                     // entities/char_data.h
 class ObjData;                      // entities/obj_data.h
+class RoomData;                     // entities/room_data.h
 
 namespace handlers {
 
@@ -77,6 +78,18 @@ EStageResult SpellFear(ActionContext &ctx);
 EStageResult SpellEnergydrain(ActionContext &ctx);
 EStageResult SpellHolystrike(ActionContext &ctx);
 EStageResult SpellMentalShadow(ActionContext &ctx);
+
+// --- Stage 9 shared helpers (issue.spellhandlers) ------------------------------------------------
+// SpellHolystrike: run one target's hit sequence, run the whole room-eligibility loop (the
+// eligibility rule is a fixed structural check, not a tunable formula, so it lives here rather
+// than crossing into Lua -- see locate_object_candidates for the same reasoning), and clear every
+// corpse out of a room. ApplyHolystrikeHit and ExtractCorpsesFromRoom are also driven directly by
+// the Lua manual dispatcher (per-target hit / room cleanup primitives); RunHolystrikeOverRoom is
+// the C++ fallback's own room loop and is not exposed to Lua -- the eligibility loop and per-target
+// dispatch are Lua-driven there via roomCharacters/hasMobFlag/npcRace/hasFeat/runHolystrikeHit.
+void ApplyHolystrikeHit(CharData *ch, CharData *target);
+void RunHolystrikeOverRoom(CharData *ch);
+void ExtractCorpsesFromRoom(RoomData *room);
 
 // Shared messaging helper for the alter-obj handlers: act() the cast spell's `key` message on
 // ctx.ovict and return kSuccess. Used by multiple handlers, so by the issue's rule it is shared

@@ -182,6 +182,139 @@ Entity-view предоставляют только операции чтени�
   `kNoSkillTrain`, высыпание содержимого трупа, копирование alignment) --
   обёртки над штатной механикой создания/защиты/финализации моба; формулы
   выбора тира и шанс провала (`pfail`) остаются в Lua;
+- `ctx:effectiveInt(target)` и `ctx:effectiveCha(target)` возвращают
+  level-масштабированные `get_effective_int`/`get_effective_cha` (по умолчанию
+  цель -- caster);
+- `ctx:realInt(target)` и `ctx:realCha(target)` возвращают "сырые"
+  `GetRealInt`/`GetRealCha` без масштабирования по уровню (по умолчанию цель --
+  caster);
+- `ctx:isFemale(target)` читает пол персонажа (по умолчанию цель -- caster);
+- `ctx:hasMobFlag(target, name)` -- read-only проверка произвольного
+  `EMobFlag` по имени; принимает любой живой uid (например, участника комнаты
+  из `roomCharacters`), не только caster/cvict, поскольку не имеет побочных
+  эффектов; `ctx:unsetMobFlag(target, name)` снимает флаг и, в отличие от
+  `hasMobFlag`, ограничен caster/cvict, так как это мутация;
+- `ctx:npcRace(target)` возвращает имя `ENpcRace` (например, `"kZombie"`);
+  как и `hasMobFlag`, принимает любой живой uid;
+- `ctx:hasFeat(target, name)` (общий, использовался и раньше для
+  AnimateDead) также принимает любой живой uid -- SpellHolystrike проверяет
+  `kZombieDrover` у случайного PC из комнаты;
+- `ctx:isHorse(target)` проверяет `mount::IsHorse` (по умолчанию цель -- cvict);
+- `ctx:circleFollow(victim, leader)` повторяет проверку `follow::CircleFollow`
+  (по умолчанию `victim` -- cvict, `leader` -- caster);
+- `ctx:charmiceLimitOk(target)` проверяет лимит/состав чармисов caster'а для
+  текущего заклинания (`CheckCharmices`) относительно уже существующей цели (в
+  отличие от `checkCharmiceLimit(handle)`, который работает с только что
+  созданным мобом);
+- `ctx:stopFollowersWithFlag(caster, flagName, mode)` останавливает всех
+  последователей caster'а с данным `EMobFlag` (`mode` -- один из `"none"`
+  (по умолчанию), `"charmlost"`, `"masterdie"`, `"silence"`, `"empty"`,
+  соответствующих битам `follow::EStopFollow`);
+- `ctx:calcDuration(target, base)` -- обёртка над `CalcDuration(target, target,
+  kUndefined, base, 0, 0, 0)` (по умолчанию цель -- cvict);
+
+SpellCharm: один атомарный примитив на каждый механический шаг успешного пути;
+последовательность и все проверки (лимит чармисов, снятие хозяина, сравнение
+int, isNpc) остаются в Lua (`SpellCharm.lua`):
+
+- `ctx:releasePreviousMaster(target)` снимает предыдущего хозяина
+  (`follow::StopFollower` с `kSfMasterdie`) и возвращает `false`, если жертва
+  была экстрагирована -- в этом случае каст должен немедленно завершиться;
+- `ctx:rememberCasterIfVisible(target, caster)` вызывает `mob_ai::mobRemember`,
+  если цель видит caster'а;
+- `ctx:removeCharmBond(target)` снимает предыдущую чарм-связь;
+- `ctx:clearSummonHelpers(target)` очищает `summon_helpers`;
+- `ctx:markAsCompanion(target)` выставляет стандартный набор флагов нового
+  компаньона (`kCompanion`, снятие `kAgressive`/`kSpec`/`kPunctual`,
+  `kNoSkillTrain`);
+- `ctx:setupCharmeeEquipment(target)` снимает снаряжение с новго чармиса либо,
+  если это маг-зверь (`get_type_charmice() != 0`), снимает флаги
+  `kWielding`/`kArmoring` вместо снятия предметов;
+- `ctx:recordCharmeeAndSave(caster, target)` -- сохранение персонажа только
+  через контролируемый API: обновляет список чармисов (`updateCharmee`) и
+  вызывает `Crash_crashsave`/`save_char`;
+- `ctx:addCharmedAffect(target, duration)` накладывает стандартный affect
+  `kCharmed` с `kAfCharmBond`;
+- `ctx:addFollower(leader, follower)` -- безопасное добавление в follow-граф
+  (`follow::AddFollower`);
+- `ctx:applyAnimalMasterIfEligible(caster, target, duration)` запускает
+  существующую механику `ApplyAnimalMaster`, если каster умеет `kAnimalMaster`
+  и цель -- `ENpcRace::kAnimal`, и возвращает `{applied, skillName, percent}`
+  (`skillName = "kUndefined"`, `percent = 0`, если не применилось) -- сама
+  трансформация -- готовая, не Lua-настраиваемая механика, а не формула;
+- `ctx:refreshCharmiceStuff(target, skillName, percent)` повторяет
+  `create_charmice_stuff`, если у цели `get_type_charmice() != 0`; аргументы
+  `skillName`/`percent` необязательны и по умолчанию равны `"kUndefined"`/`0`
+  -- именно так вызывают его ветки-отказы SpellCharm, которые не образуют
+  новую связь чарма в этом касте.
+
+SpellHolystrike: перечисление комнаты + один атомарный примитив на удар по
+цели; правило отбора целей и сам цикл остаются в Lua (`SpellHolystrike.lua`):
+
+- `ctx:roomCharacters(actor)` возвращает массив restricted char-view (те же
+  поля, что у `ctx.caster`/`ctx.cvict`) для каждого персонажа в комнате
+  `actor`а (по умолчанию -- caster), включая caster'а самого;
+- `ctx:runHolystrikeHit(caster, target)` запускает стандартную
+  Damage -> Unaffect -> Affect последовательность для одной цели в свежем
+  `ActionContext` на реальном уровне caster'а; независимо перепроверяет, что
+  `target` сейчас в одной комнате с `caster`, поэтому даже переданный из Lua
+  произвольный uid не может задеть персонажа в другой комнате;
+- `ctx:extractCorpsesInRoom(actor)` удаляет все трупы из комнаты `actor`а (по
+  умолчанию -- caster).
+
+SpellMentalShadow / SummonTutelar: универсальные, диспетчеризуемые по имени
+примитивы настройки призванного моба, созданного через `createSummonedMob`.
+Каждый -- одна атомарная запись; формулы и выбор ветки (ранг
+`kRemoveSilence`, флаги `shadowCloak`/`brokenChains` для MentalShadow;
+статы/скиллы/пол для Tutelar) остаются в Lua (`SpellMentalShadow.lua`,
+`SummonTutelar.lua`):
+
+- `ctx:createSummonedMob(vnum)` создаёт моба через `ReadMobile` (в отличие от
+  `createNecroMob`, без отрицания vnum -- триггеры мобу назначаются как
+  обычно) и возвращает временный handle по той же схеме, что и
+  `createNecroMob`;
+- `ctx:clearMinionTalents(handle)` вызывает штатный `ClearMinionTalents`;
+- `ctx:zeroSummonedMobResources(handle)` обнуляет exp/переносимый вес/золото
+  (общий с `summon.h::FinalizeSummonedMob` кусок пайплайна -- "максимально
+  использовать общий summon pipeline");
+- `ctx:setMobStat(handle, name, value)` пишет одну характеристику по имени:
+  `hp` (одновременно max/current), `ac`, `dr`, `armour`, `hr`, `str`, `dex`,
+  `con`, `intel`, `wis`, `cha`, `weight`, `height`, `size`, `likes`, `level`,
+  `exp`; неизвестное имя -- ошибка, а не тихий no-op;
+- `ctx:addMobAffect(handle, affectName, duration)` накладывает affect со
+  стандартными `modifier=0`/`location=kNone`/`battleflag=kAfCharmBond`;
+- `ctx:setMobFlag(handle, flagName)` выставляет произвольный `EMobFlag`;
+- `ctx:setMobSkill(handle, skillName, value)` вызывает штатный `SetSkill`;
+- `ctx:setMobSpellMemory(handle, spellName, value)` пишет `SET_SPELL_MEM`;
+- `ctx:setMobHaveSpell(handle)` выставляет `mob_specials.have_spell` (отдельно
+  от `setMobSpellMemory`, потому что оригинальный C++ выставляет его не при
+  каждой записи памяти заклинаний);
+- `ctx:syncAwakePreference(handle)` повторяет идиому
+  `if (GetSkill(kAwake)) SetFlag(kAwake)`;
+- `ctx:setMobDamageDice(handle, numDice, sizeDice, extraAttacks)` пишет
+  `mob_specials.damnodice`/`damsizedice`/`extra_attack`;
+- `ctx:setMobStandingPosition(handle)` ставит моба в `kStand` (текущую и
+  дефолтную позицию);
+- `ctx:setMobIdentity(handle, {sex, aliases, nom, gen, dat, acc, ins, pre,
+  npcName, longDescr, description})` пишет пол/имена/описания моба; операция
+  отклоняет вызов, если `sex` не `"male"`/`"female"` либо любое обязательное
+  поле пусто -- опечатка в имени поля видна сразу, а не тихо создаёт
+  недо-настроенного моба;
+- `ctx:setMobProtecting(handle, caster)` вызывает `set_protecting`;
+- `ctx:placeSummonedMob(handle, caster)` размещает моба в комнате caster'а и
+  добавляет его в follow-граф (`PlaceCharToRoom` + `follow::AddFollower`), не
+  освобождая handle;
+- `ctx:mobSpellAct(handle, key, hideInvisible, arenaListen)` вызывает `act`
+  для комнаты (`kToRoom`), где актёром выступает сам призванный моб -- нужно
+  для наративов вида "Небесный защитник появился...", где $n должен
+  ссылаться на моба, а не на caster'а;
+- `ctx:finishSummonedMob(handle)` освобождает handle после того, как моб
+  размещён и настроен -- без этого вызова аварийная защита в
+  `LuaManualDispatcher::Run` принудительно извлечёт моба из мира;
+- `ctx:calcMobDuration(handle, base)` -- обёртка над `CalcDuration(mob, mob,
+  kUndefined, base, 0, 0, 0)` для только что созданного (ещё не caster/cvict)
+  моба.
+
 - `ctx:setStageResult("success" | "break")` задаёт итог ручной стадии.
 
 В качестве персонажа принимаются `ctx.caster`, `ctx.cvict` либо строки
@@ -208,9 +341,10 @@ API пространства имён `mud`, включая функцию ож�
 Lua overrides реализованы для `SpellCreateWater`, `SpellIdentify`,
 `SpellFullIdentify`, `SpellFear`, `SpellEnergydrain`, `SpellTeleport`,
 `SpellRecall`, `SpellRelocate`, `SpellControlWeather`, `SpellPortal`,
-`SpellSummon`, `SpellLocateObject`, `SpellAnimateDead` и
-`SpellResurrection`. Их C++-версии сохраняются и используются в сборке без
-Lua либо при отсутствии соответствующего Lua-файла.
+`SpellSummon`, `SpellLocateObject`, `SpellAnimateDead`, `SpellResurrection`,
+`SpellMentalShadow`, `SummonTutelar`, `SpellHolystrike` и `SpellCharm`. Их
+C++-версии сохраняются и используются в сборке без Lua либо при отсутствии
+соответствующего Lua-файла.
 
 Строковые литералы, используемые игрой, должны храниться в кодировке KOI8-R, как
 и остальные файлы игровых данных. Исходный код Lua читается побайтово, без

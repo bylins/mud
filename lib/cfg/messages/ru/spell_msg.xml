@@ -1583,6 +1583,10 @@
 		<message type="kFightHitToRoom" val="$N завопил$G от боли, оказавшись в тумане." />
 		<message type="kCastPhraseHeathen" val="Велес, упокой мертвых" />
 		<message type="kCastPhraseChristian" val="... и предоставь мертвым погребать своих мертвецов." />
+		<!-- SpellHolystrike manual-cast narration (issue.spellhandlers, stage 9): fog rolls in
+		     before the room-wide hit, then recedes with the fallen afterward. -->
+		<message type="kCustomMsgOne" val="Земля под вами засветилась и всех поглотил плотный туман." />
+		<message type="kCustomMsgTwo" val="Вдруг туман стал уходить обратно в землю, забирая с собой тела поверженных." />
 	</msg_sheaf>
 	<msg_sheaf id="kArmor">
 		<name val="защита" />
@@ -2049,6 +2053,16 @@
 		<name val="ангел-хранитель" />
 		<message type="kCastPhraseHeathen" val="Боги, даруйте защитника" />
 		<message type="kCastPhraseChristian" val="... дабы уберег он меня от зла." />
+		<!-- SummonTutelar manual-cast narration (issue.spellhandlers, stage 9), migrated off the
+		     literal SendMsgTo* calls. kCustomMsgOne: the success-roll failed (sent room-wide,
+		     including the caster, like the original SendMsgToRoom). kCustomMsgTwo: ReadMobile
+		     failed (no free prototype). -->
+		<message type="kCustomMsgOne" val="Яркая вспышка света! Несколько белых перьев кружась легли на землю..." />
+		<message type="kCustomMsgTwo" val="Вы точно не помните, как создать данного монстра." />
+		<!-- Arrival narration, gender-matched to the resulting mob (opposite the caster's gender):
+		     kCustomMsgThree for the male guardian, kCustomMsgFour for the female guardian. -->
+		<message type="kCustomMsgThree" val="Небесный защитник появился в яркой вспышке света!" />
+		<message type="kCustomMsgFour" val="Небесная защитница появилась в яркой вспышке света!" />
 	</msg_sheaf>
 	<msg_sheaf id="kFascination">
 		<name val="обаяние" />

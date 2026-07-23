@@ -53,6 +53,33 @@ struct LuaMobPrototypeStats {
 	int con{0};
 };
 
+// issue.spellhandlers (stage 9): free-form identity fields for a freshly created summoned mob
+// (SummonTutelar's two guardian templates). The lore text itself is data supplied by Lua, not a
+// tunable formula, but the C++ side still owns the mechanics of writing it onto a CharData.
+struct LuaMobIdentity {
+	std::string sex;  // "male" or "female"
+	std::string aliases;
+	std::string nominative;
+	std::string genitive;
+	std::string dative;
+	std::string accusative;
+	std::string instrumental;
+	std::string prepositional;
+	std::string npc_name;
+	std::string long_descr;
+	std::string description;
+};
+
+// issue.spellhandlers (stage 9): SpellCharm's AnimalMaster transformation output. `skill_name`
+// is "kUndefined" and `percent` is 0 when AnimalMaster did not apply (not a CanUseFeat(kAnimalMaster)
+// kAnimal victim) -- callers pass these straight through to refresh_charmice_stuff unconditionally,
+// matching the C++ fallback's skill_id/k_skills locals defaulting the same way.
+struct LuaAnimalMasterResult {
+	bool applied{false};
+	std::string skill_name;
+	int percent{0};
+};
+
 struct LuaSpellOperations {
 	std::function<bool()> is_active;
 	std::function<bool(std::string_view, long)> send_spell_message;
@@ -126,6 +153,61 @@ struct LuaSpellOperations {
 	std::function<std::optional<int>(std::uint64_t)> finalize_necro_mob;
 	std::function<bool(std::uint64_t, int, int)> enhance_animate_dead;
 	std::function<bool(std::uint64_t, std::uint64_t)> finish_necro_mob;
+
+	// issue.spellhandlers (stage 9): universal atomic accessors, shared across SpellHolystrike,
+	// SpellMentalShadow, SummonTutelar and SpellCharm's manual-cast handlers.
+	std::function<std::optional<double>(long)> effective_int;
+	std::function<std::optional<double>(long)> effective_cha;
+	std::function<std::optional<int>(long)> real_int;
+	std::function<std::optional<int>(long)> real_cha;
+	std::function<std::optional<bool>(long)> is_female;
+	std::function<std::optional<bool>(long, std::string_view)> has_mob_flag;
+	std::function<bool(long, std::string_view)> unset_mob_flag;
+	std::function<std::optional<std::string>(long)> npc_race_name;
+	std::function<std::optional<bool>(long)> is_horse;
+	std::function<std::optional<bool>(long, long)> circle_follow;
+	std::function<std::optional<bool>(long, long)> charmice_limit_ok;
+	std::function<bool(long, std::string_view, std::string_view)> stop_followers_with_flag;
+	std::function<std::optional<double>(long, int)> calc_duration;
+	std::function<std::optional<bool>(long)> release_previous_master;
+	std::function<bool(long, long)> remember_caster_if_visible;
+	std::function<bool(long)> remove_charm_bond;
+	std::function<bool(long)> clear_summon_helpers;
+	std::function<bool(long)> mark_as_companion;
+	std::function<bool(long)> setup_charmee_equipment;
+	std::function<bool(long, long)> record_charmee_and_save;
+	std::function<bool(long, int)> add_charmed_affect;
+	std::function<bool(long, long)> add_follower;
+	std::function<std::optional<LuaAnimalMasterResult>(long, long, int)> apply_animal_master_if_eligible;
+	std::function<std::optional<bool>(long, std::string_view, int)> refresh_charmice_stuff;
+
+	// issue.spellhandlers (stage 9): SpellHolystrike -- room enumeration + one atomic per-target
+	// hit primitive; the eligibility loop itself is Lua-driven (see lib.template's SpellHolystrike.lua).
+	std::function<std::optional<std::vector<long>>(long)> room_character_uids;
+	std::function<bool(long)> extract_corpses_in_room;
+	std::function<bool(long, long)> run_holystrike_hit;
+
+	// issue.spellhandlers (stage 9): SpellMentalShadow / SummonTutelar -- generic, name-dispatched
+	// summoned-mob configuration primitives operating on a create_summoned_mob() handle. Each is a
+	// single atomic write; the formulas/branch choices that decide what to write stay in Lua.
+	std::function<std::optional<std::uint64_t>(int)> create_summoned_mob;
+	std::function<bool(std::uint64_t)> clear_minion_talents;
+	std::function<bool(std::uint64_t)> zero_summoned_mob_resources;
+	std::function<std::optional<bool>(std::uint64_t, std::string_view, double)> set_mob_stat;
+	std::function<std::optional<bool>(std::uint64_t, std::string_view, int)> add_mob_affect;
+	std::function<std::optional<bool>(std::uint64_t, std::string_view)> set_mob_flag;
+	std::function<std::optional<bool>(std::uint64_t, std::string_view, int)> set_mob_skill;
+	std::function<std::optional<bool>(std::uint64_t, std::string_view, int)> set_mob_spell_memory;
+	std::function<bool(std::uint64_t)> set_mob_have_spell;
+	std::function<bool(std::uint64_t)> sync_awake_preference;
+	std::function<bool(std::uint64_t, int, int, int)> set_mob_damage_dice;
+	std::function<bool(std::uint64_t)> set_mob_standing_position;
+	std::function<bool(std::uint64_t, const LuaMobIdentity &)> set_mob_identity;
+	std::function<bool(std::uint64_t, long)> set_mob_protecting;
+	std::function<bool(std::uint64_t, long)> place_summoned_mob;
+	std::function<bool(std::uint64_t, std::string_view, bool, bool)> mob_spell_act;
+	std::function<bool(std::uint64_t)> finish_summoned_mob;
+	std::function<std::optional<double>(std::uint64_t, int)> calc_mob_duration;
 };
 
 struct LuaSpellEventContext {

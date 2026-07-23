@@ -1,12 +1,14 @@
 #include "lua_manual_dispatcher.h"
 
 #include "administration/privilege.h"
+#include "engine/core/char_equip_flags.h"
 #include "engine/core/char_handler.h"
 #include "engine/core/comm.h"
 #include "engine/core/config.h"
 #include "engine/core/utils_char_obj.inl"
 #include "engine/db/db.h"
 #include "engine/db/global_objects.h"
+#include "engine/db/obj_save.h"
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
 #include "engine/scripting/dg_scripts.h"
@@ -15,11 +17,13 @@
 #include "engine/entities/obj_data.h"
 #include "engine/entities/room_data.h"
 #include "gameplay/abilities/feats.h"
+#include "gameplay/ai/mob_memory.h"
 #include "gameplay/clans/house.h"
 #include "gameplay/communication/parcel.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/fight/pk.h"
+#include "gameplay/handlers/spell_handlers.h"
 #include "gameplay/magic/magic.h"
 #include "gameplay/magic/magic_internal.h"
 #include "gameplay/magic/magic_rooms.h"
@@ -29,16 +33,22 @@
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/mechanics/depot.h"
 #include "gameplay/mechanics/dungeons.h"
+#include "gameplay/mechanics/equipment.h"
+#include "gameplay/mechanics/follow.h"
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/identify.h"
+#include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/liquid.h"
 #include "gameplay/mechanics/minions.h"
+#include "gameplay/mechanics/mob_races.h"
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/portal.h"
 #include "gameplay/mechanics/saving.h"
 #include "gameplay/mechanics/sight.h"
+#include "gameplay/mechanics/stuff.h"
 #include "gameplay/mechanics/summon.h"
 #include "gameplay/mechanics/weather.h"
+#include "gameplay/skills/animal_master.h"
 #include "engine/core/target_resolver.h"
 #include "engine/ui/cmd/do_flee.h"
 #include "engine/ui/cmd_god/do_stat.h"
@@ -50,6 +60,8 @@
 
 #include <unordered_map>
 
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -106,6 +118,19 @@ std::optional<ESpellMsg> ParseSpellMessageKey(std::string_view key) {
 	} catch (const std::out_of_range &) {
 		return std::nullopt;
 	}
+}
+
+// issue.spellhandlers (stage 9): static_cast<int>(double) is undefined behavior when the source
+// isn't finite or doesn't fit in an int (NaN, +-inf, math.huge, or an out-of-range magnitude from
+// Lua). setMobStat and friends take an arbitrary Lua number, so this must be checked -- an invalid
+// value becomes a Lua runtime error (nullopt -> luaL_error at the binding), never UB.
+std::optional<int> SafeDoubleToInt(double value) {
+	if (!std::isfinite(value)) return std::nullopt;
+	if (value < static_cast<double>(std::numeric_limits<int>::min())
+			|| value > static_cast<double>(std::numeric_limits<int>::max())) {
+		return std::nullopt;
+	}
+	return static_cast<int>(value);
 }
 
 bool EndsWith(std::string_view value, std::string_view suffix) {
@@ -1011,6 +1036,489 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!target || target->IsNpc() || privilege::IsImmortal(target)) return false;
 		GET_COND(target, condition::kThirst) = value;
 		return true;
+	};
+	// --- issue.spellhandlers (stage 9): SpellHolystrike, SpellMentalShadow, SummonTutelar,
+	// SpellCharm primitives. ---------------------------------------------------------------------
+	operations->effective_int = [runtime](long uid) -> std::optional<double> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return static_cast<double>(get_effective_int(target));
+	};
+	operations->effective_cha = [runtime](long uid) -> std::optional<double> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return static_cast<double>(get_effective_cha(target));
+	};
+	operations->real_int = [runtime](long uid) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return GetRealInt(target);
+	};
+	operations->real_cha = [runtime](long uid) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return GetRealCha(target);
+	};
+	operations->is_female = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return IsFemale(target);
+	};
+	operations->has_mob_flag = [runtime](long uid, std::string_view flag_name) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		try {
+			return target->IsFlagged(ITEM_BY_NAME<EMobFlag>(std::string(flag_name)));
+		} catch (const std::out_of_range &) {
+			return std::nullopt;
+		}
+	};
+	operations->is_horse = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return mount::IsHorse(target);
+	};
+	operations->circle_follow = [runtime](long victim_uid, long leader_uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *victim = FindRuntimeCharacter(victim_uid);
+		auto *leader = FindRuntimeCharacter(leader_uid);
+		if (!victim || !leader) return std::nullopt;
+		return follow::CircleFollow(victim, leader);
+	};
+	operations->unset_mob_flag = [runtime](long uid, std::string_view flag_name) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return false;
+		try {
+			target->UnsetFlag(ITEM_BY_NAME<EMobFlag>(std::string(flag_name)));
+		} catch (const std::out_of_range &) {
+			return false;
+		}
+		return true;
+	};
+	operations->npc_race_name = [runtime](long uid) -> std::optional<std::string> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return NAME_BY_ITEM<ENpcRace>(static_cast<ENpcRace>(GET_RACE(target)));
+	};
+	operations->charmice_limit_ok = [runtime](long caster_uid, long target_uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!caster || !target) return std::nullopt;
+		return CheckCharmices(caster, target, runtime->context->spell_id()) != 0;
+	};
+	operations->stop_followers_with_flag = [runtime](
+			long caster_uid, std::string_view flag_name, std::string_view mode_name) {
+		if (!runtime->context) return false;
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		if (!caster) return false;
+		EMobFlag flag;
+		try {
+			flag = ITEM_BY_NAME<EMobFlag>(std::string(flag_name));
+		} catch (const std::out_of_range &) {
+			return false;
+		}
+		int mode = 0;
+		if (mode_name == "none") mode = 0;
+		else if (mode_name == "charmlost") mode = follow::kSfCharmlost;
+		else if (mode_name == "masterdie") mode = follow::kSfMasterdie;
+		else if (mode_name == "silence") mode = follow::kSfSilence;
+		else if (mode_name == "empty") mode = follow::kSfEmpty;
+		else return false;
+		auto followers_copy = caster->followers;
+		for (auto *k : followers_copy) {
+			if (k->IsFlagged(flag)) {
+				follow::StopFollower(k, mode);
+			}
+		}
+		return true;
+	};
+	operations->calc_duration = [runtime](long uid, int base) -> std::optional<double> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return static_cast<double>(CalcDuration(target, target, ESkill::kUndefined, base, 0, 0, 0));
+	};
+	// --- SpellCharm: one atomic primitive per mechanical step of the success path; the
+	// gating/branching (charmice limit, master-release, int-vs-int, isNpc) stays in Lua. ----------
+	operations->release_previous_master = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		if (target->has_master() && follow::StopFollower(target, follow::kSfMasterdie)) {
+			return false;  // victim was extracted by StopFollower; caller must abort.
+		}
+		return true;
+	};
+	operations->remember_caster_if_visible = [runtime](long target_uid, long caster_uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(target_uid);
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		if (!target || !caster) return false;
+		if (sight::CanSee(target, caster)) {
+			mob_ai::mobRemember(target, caster);
+		}
+		return true;
+	};
+	operations->remove_charm_bond = [runtime](long uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return false;
+		RemoveCharmBond(target);
+		return true;
+	};
+	operations->clear_summon_helpers = [runtime](long uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return false;
+		target->summon_helpers.clear();
+		return true;
+	};
+	operations->mark_as_companion = [runtime](long uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return false;
+		target->SetFlag(EMobFlag::kCompanion);
+		target->UnsetFlag(EMobFlag::kAgressive);
+		target->UnsetFlag(EMobFlag::kSpec);
+		target->UnsetFlag(EPrf::kPunctual);
+		target->SetFlag(EMobFlag::kNoSkillTrain);
+		return true;
+	};
+	operations->setup_charmee_equipment = [runtime](long uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return false;
+		if (target->get_type_charmice() == 0) {
+			for (int i = 0; i < EEquipPos::kNumEquipPos; i++) {
+				if (GET_EQ(target, i)) {
+					if (!remove_otrigger(GET_EQ(target, i), target)) {
+						continue;
+					}
+					act("$n п©я─п╣п╨я─п╟я┌п╦п╩$g п╦я│п©п╬п╩я▄п╥п╬п╡п╟я┌я▄ $o3.", true, target, GET_EQ(target, i), nullptr, kToRoom);
+					PlaceObjToInventory(UnequipChar(target, i, CharEquipFlag::show_msg), target);
+				}
+			}
+		} else {
+			target->UnsetFlag(ENpcFlag::kWielding);
+			target->UnsetFlag(ENpcFlag::kArmoring);
+		}
+		return true;
+	};
+	operations->record_charmee_and_save = [runtime](long caster_uid, long target_uid) {
+		if (!runtime->context) return false;
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!caster || !target) return false;
+		if (!NPC_FLAGGED(target, ENpcFlag::kNoMercList)) {
+			MobVnum mvn = GET_MOB_VNUM(target);
+			if (mvn / 100 >= dungeons::kZoneStartDungeons) {
+				mvn = zone_table[GetZoneRnum(mvn / 100)].copy_from_zone * 100 + mvn % 100;
+			}
+			caster->updateCharmee(mvn, 0);
+		}
+		Crash_crashsave(caster);
+		caster->save_char();
+		return true;
+	};
+	operations->add_charmed_affect = [runtime](long uid, int duration) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return false;
+		Affect<EApply> af;
+		af.duration = duration;
+		af.modifier = 0;
+		af.location = EApply::kNone;
+		af.battleflag = kAfCharmBond;
+		af.affect_type = EAffect::kCharmed;
+		affect_to_char(target, af);
+		return true;
+	};
+	operations->add_follower = [runtime](long leader_uid, long follower_uid) {
+		if (!runtime->context) return false;
+		auto *leader = FindRuntimeCharacter(leader_uid);
+		auto *follower = FindRuntimeCharacter(follower_uid);
+		if (!leader || !follower) return false;
+		follow::AddFollower(leader, follower);
+		return true;
+	};
+	operations->apply_animal_master_if_eligible = [runtime](long caster_uid, long target_uid, int duration)
+			-> std::optional<lua_scripting::LuaAnimalMasterResult> {
+		if (!runtime->context) return std::nullopt;
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!caster || !target) return std::nullopt;
+		lua_scripting::LuaAnimalMasterResult result;
+		if (CanUseFeat(caster, EFeat::kAnimalMaster) && GET_RACE(target) == ENpcRace::kAnimal) {
+			// Matches spell_charm.cpp's scratch `af` exactly: ApplyAnimalMaster reuses af.duration
+			// for the affects it applies (kFly, kInfravision, shields, ...), so modifier/location/
+			// battleflag must be set here too, or those affects lose kAfCharmBond.
+			Affect<EApply> af;
+			af.duration = duration;
+			af.modifier = 0;
+			af.location = EApply::kNone;
+			af.battleflag = kAfCharmBond;
+			int k_skills = 0;
+			ESkill skill_id = ESkill::kUndefined;
+			ApplyAnimalMaster(caster, target, af, k_skills, skill_id);
+			result.applied = true;
+			result.skill_name = NAME_BY_ITEM<ESkill>(skill_id);
+			result.percent = k_skills;
+		} else {
+			result.applied = false;
+			result.skill_name = NAME_BY_ITEM<ESkill>(ESkill::kUndefined);
+			result.percent = 0;
+		}
+		return result;
+	};
+	// Mirrors SpellCharm's trailing `if (victim->get_type_charmice() != 0) create_charmice_stuff(...)`,
+	// which fires after every branch of the reject/success chain (not just on success) -- reject
+	// branches call this with skill_name="kUndefined"/percent=0, matching the function-level
+	// skill_id/k_skills locals those branches never touch.
+	operations->refresh_charmice_stuff = [runtime](
+			long uid, std::string_view skill_name, int percent) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		if (target->get_type_charmice() != 0) {
+			try {
+				create_charmice_stuff(target, ITEM_BY_NAME<ESkill>(std::string(skill_name)), percent);
+			} catch (const std::out_of_range &) {
+				return std::nullopt;
+			}
+		}
+		return true;
+	};
+	// --- SpellHolystrike: room enumeration + one atomic per-target hit primitive; the eligibility
+	// loop is Lua-driven (see lib.template/cfg/spells/lua/SpellHolystrike.lua). -------------------
+	operations->room_character_uids = [runtime](long uid) -> std::optional<std::vector<long>> {
+		if (!runtime->context) return std::nullopt;
+		auto *actor = FindRuntimeCharacter(uid);
+		if (!actor || actor->in_room == kNowhere) return std::nullopt;
+		std::vector<long> uids;
+		for (const auto tch : world[actor->in_room]->people) {
+			uids.push_back(tch->get_uid());
+		}
+		return uids;
+	};
+	operations->extract_corpses_in_room = [runtime](long uid) {
+		if (!runtime->context) return false;
+		auto *actor = FindRuntimeCharacter(uid);
+		if (!actor || actor->in_room == kNowhere) return false;
+		handlers::ExtractCorpsesFromRoom(world[actor->in_room]);
+		return true;
+	};
+	operations->run_holystrike_hit = [runtime](long caster_uid, long target_uid) {
+		if (!runtime->context) return false;
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		auto *target = FindRuntimeCharacter(target_uid);
+		// Room co-location is re-checked here (not just trusted from the caller's room walk) --
+		// this primitive is reachable with any live uid Lua supplies, so it independently enforces
+		// that a hit can only land on someone actually in the caster's room right now.
+		if (!caster || !target || caster->in_room == kNowhere || target->in_room != caster->in_room) {
+			return false;
+		}
+		handlers::ApplyHolystrikeHit(caster, target);
+		return true;
+	};
+	// --- SpellMentalShadow / SummonTutelar: generic, name-dispatched configuration primitives for
+	// a mob created via create_summoned_mob(). Each write is atomic; formulas/branch choices that
+	// decide *what* to write stay in Lua (see lib.template/cfg/spells/lua/SpellMentalShadow.lua and
+	// SummonTutelar.lua). -------------------------------------------------------------------------
+	operations->create_summoned_mob = [runtime](int vnum) -> std::optional<std::uint64_t> {
+		if (!runtime->context) return std::nullopt;
+		CharData *mob = ReadMobile(vnum, kVirtual);
+		if (!mob) return std::nullopt;
+		const auto handle = runtime->next_pending_handle++;
+		runtime->pending_mobs[handle] = mob;
+		return handle;
+	};
+	operations->clear_minion_talents = [runtime](std::uint64_t handle) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		ClearMinionTalents(mob);
+		return true;
+	};
+	operations->zero_summoned_mob_resources = [runtime](std::uint64_t handle) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		ZeroSummonedMobResources(mob);
+		return true;
+	};
+	operations->set_mob_stat = [runtime](
+			std::uint64_t handle, std::string_view name, double value) -> std::optional<bool> {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		const auto safe_value = SafeDoubleToInt(value);
+		if (!safe_value) return std::nullopt;
+		const int int_value = *safe_value;
+		if (name == "hp") { mob->set_max_hit(int_value); mob->set_hit(mob->get_max_hit()); }
+		else if (name == "ac") { GET_AC(mob) = int_value; }
+		else if (name == "dr") { GET_DR(mob) = int_value; }
+		else if (name == "armour") { GET_ARMOUR(mob) = int_value; }
+		else if (name == "hr") { GET_HR(mob) = int_value; }
+		else if (name == "str") { mob->set_str(int_value); }
+		else if (name == "dex") { mob->set_dex(int_value); }
+		else if (name == "con") { mob->set_con(int_value); }
+		else if (name == "intel") { mob->set_int(int_value); }
+		else if (name == "wis") { mob->set_wis(int_value); }
+		else if (name == "cha") { mob->set_cha(int_value); }
+		else if (name == "weight") { GET_WEIGHT(mob) = int_value; }
+		else if (name == "height") { GET_HEIGHT(mob) = int_value; }
+		else if (name == "size") { GET_SIZE(mob) = int_value; }
+		else if (name == "likes") { GET_LIKES(mob) = int_value; }
+		else if (name == "level") { mob->set_level(int_value); }
+		else if (name == "exp") { mob->set_exp(int_value); }
+		else return std::nullopt;
+		return true;
+	};
+	operations->add_mob_affect = [runtime](
+			std::uint64_t handle, std::string_view affect_name, int duration) -> std::optional<bool> {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		try {
+			Affect<EApply> af;
+			af.duration = duration;
+			af.modifier = 0;
+			af.location = EApply::kNone;
+			af.battleflag = kAfCharmBond;
+			af.affect_type = ITEM_BY_NAME<EAffect>(std::string(affect_name));
+			affect_to_char(mob, af);
+		} catch (const std::out_of_range &) {
+			return std::nullopt;
+		}
+		return true;
+	};
+	operations->set_mob_flag = [runtime](std::uint64_t handle, std::string_view flag_name) -> std::optional<bool> {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		try {
+			mob->SetFlag(ITEM_BY_NAME<EMobFlag>(std::string(flag_name)));
+		} catch (const std::out_of_range &) {
+			return std::nullopt;
+		}
+		return true;
+	};
+	operations->set_mob_skill = [runtime](
+			std::uint64_t handle, std::string_view skill_name, int value) -> std::optional<bool> {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		try {
+			SetSkill(mob, ITEM_BY_NAME<ESkill>(std::string(skill_name)), value);
+		} catch (const std::out_of_range &) {
+			return std::nullopt;
+		}
+		return true;
+	};
+	operations->set_mob_spell_memory = [runtime](
+			std::uint64_t handle, std::string_view spell_name, int value) -> std::optional<bool> {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		try {
+			const auto spell = ITEM_BY_NAME<ESpell>(std::string(spell_name));
+			SET_SPELL_MEM(mob, spell, value);
+		} catch (const std::out_of_range &) {
+			return std::nullopt;
+		}
+		return true;
+	};
+	operations->set_mob_have_spell = [runtime](std::uint64_t handle) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		mob->mob_specials.have_spell = true;
+		return true;
+	};
+	operations->sync_awake_preference = [runtime](std::uint64_t handle) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		if (GetSkill(mob, ESkill::kAwake)) {
+			mob->SetFlag(EPrf::kAwake);
+		}
+		return true;
+	};
+	operations->set_mob_damage_dice = [runtime](
+			std::uint64_t handle, int num_dice, int size_dice, int extra_attacks) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		mob->mob_specials.damnodice = num_dice;
+		mob->mob_specials.damsizedice = size_dice;
+		mob->mob_specials.extra_attack = extra_attacks;
+		return true;
+	};
+	operations->set_mob_standing_position = [runtime](std::uint64_t handle) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		mob->SetPosition(EPosition::kStand);
+		GET_DEFAULT_POS(mob) = EPosition::kStand;
+		return true;
+	};
+	operations->set_mob_identity = [runtime](std::uint64_t handle, const lua_scripting::LuaMobIdentity &identity) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		if (identity.sex != "male" && identity.sex != "female") return false;
+		if (identity.aliases.empty() || identity.nominative.empty() || identity.genitive.empty()
+				|| identity.dative.empty() || identity.accusative.empty() || identity.instrumental.empty()
+				|| identity.prepositional.empty() || identity.npc_name.empty() || identity.long_descr.empty()
+				|| identity.description.empty()) {
+			return false;
+		}
+		mob->set_sex(identity.sex == "male" ? EGender::kMale : EGender::kFemale);
+		mob->SetCharAliases(identity.aliases);
+		mob->player_data.PNames[grammar::ECase::kNom] = identity.nominative;
+		mob->player_data.PNames[grammar::ECase::kGen] = identity.genitive;
+		mob->player_data.PNames[grammar::ECase::kDat] = identity.dative;
+		mob->player_data.PNames[grammar::ECase::kAcc] = identity.accusative;
+		mob->player_data.PNames[grammar::ECase::kIns] = identity.instrumental;
+		mob->player_data.PNames[grammar::ECase::kPre] = identity.prepositional;
+		mob->set_npc_name(identity.npc_name);
+		mob->player_data.long_descr = identity.long_descr;
+		mob->player_data.description = identity.description;
+		return true;
+	};
+	operations->set_mob_protecting = [runtime](std::uint64_t handle, long caster_uid) {
+		auto *mob = FindPendingMob(runtime, handle);
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		if (!mob || !caster) return false;
+		mob->set_protecting(caster);
+		return true;
+	};
+	operations->place_summoned_mob = [runtime](std::uint64_t handle, long caster_uid) {
+		auto *mob = FindPendingMob(runtime, handle);
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		if (!mob || !caster) return false;
+		PlaceCharToRoom(mob, caster->in_room);
+		follow::AddFollower(caster, mob);
+		return true;
+	};
+	operations->mob_spell_act = [runtime](std::uint64_t handle, std::string_view key, bool hide, bool arena) {
+		if (!runtime->context) return false;
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		const auto message_key = ParseSpellMessageKey(key);
+		if (!message_key) return false;
+		const auto &message = MUD::SpellMessages().GetMessage(runtime->context->spell_id(), *message_key);
+		if (!IsUsableSpellMessage(message)) return false;
+		act(message, hide, mob, nullptr, nullptr, kToRoom | (arena ? kToArenaListen : 0));
+		return true;
+	};
+	operations->finish_summoned_mob = [runtime](std::uint64_t handle) {
+		if (!FindPendingMob(runtime, handle)) return false;
+		runtime->pending_mobs.erase(handle);
+		return true;
+	};
+	operations->calc_mob_duration = [runtime](std::uint64_t handle, int base) -> std::optional<double> {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		return static_cast<double>(CalcDuration(mob, mob, ESkill::kUndefined, base, 0, 0, 0));
 	};
 	return operations;
 }
