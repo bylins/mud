@@ -176,7 +176,8 @@ bool IsSpellViewFieldAllowed(ESpellViewKind kind, std::string_view key)
 		case ESpellViewKind::kChar:
 			return key == "name" || key == "uid" || key == "vnum" || key == "hp" || key == "maxHp"
 					|| key == "mana" || key == "move" || key == "roomVnum" || key == "isNpc"
-					|| key == "isPc" || key == "isImmortal" || key == "level" || key == "position"
+					|| key == "isPc" || key == "isImmortal" || key == "isGod" || key == "level"
+					|| key == "intellect" || key == "position"
 					|| key == "class" || key == "sex" || key == "hasAffect" || key == "isValid"
 					|| key == "send";
 		case ESpellViewKind::kObj:
@@ -356,20 +357,17 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 		if (key == "spellAct") {
 			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::object message_key,
-					sol::optional<sol::object> actor_arg, sol::optional<sol::object> target_arg,
-					sol::optional<sol::object> object_arg) -> bool {
+					sol::object actor_arg, sol::object target_arg, sol::object object_arg,
+					sol::optional<bool> hide_invisible, sol::optional<bool> arena_listen) -> bool {
 				if (!source->operations || !source->operations->spell_act || !message_key.is<std::string>()) {
 					return luaL_error(call_state, "spellAct: unavailable API or invalid key");
 				}
-				sol::state_view call_lua(call_state);
-				const auto nil = sol::make_object(call_lua, sol::lua_nil);
-				const auto actor = ResolveSpellCharArgument(
-						actor_arg.value_or(nil), *source, source->caster_uid);
-				const auto target = ResolveSpellCharArgument(
-						target_arg.value_or(nil), *source, source->cvict_uid);
-				const auto object = ResolveSpellObjArgument(object_arg.value_or(nil), *source);
+				const auto actor = ResolveSpellCharArgument(actor_arg, *source, source->caster_uid);
+				const auto target = ResolveSpellCharArgument(target_arg, *source, source->cvict_uid);
+				const auto object = ResolveSpellObjArgument(object_arg, *source);
 				if (!actor || !object || !source->operations->spell_act(
-						message_key.as<std::string>(), *actor, target.value_or(0), *object)) {
+						message_key.as<std::string>(), *actor, target.value_or(0), *object,
+						hide_invisible.value_or(false), arena_listen.value_or(false))) {
 					return luaL_error(call_state, "spellAct: invalid arguments or message key");
 				}
 				return true;
@@ -607,6 +605,256 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				if (!target || !source->operations->set_thirst(*target, value)) {
 					return luaL_error(call_state, "setThirst: invalid target or value");
+				}
+				return true;
+			}));
+		}
+		if (key == "enterRoomAllowed") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> actor_arg,
+					int room_vnum) -> bool {
+				if (!source->operations || !source->operations->enter_room_allowed) {
+					return luaL_error(call_state, "enterRoomAllowed: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto actor = ResolveSpellCharArgument(actor_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto result = actor ? source->operations->enter_room_allowed(*actor, room_vnum) : std::nullopt;
+				if (!result) return luaL_error(call_state, "enterRoomAllowed: invalid actor or room");
+				return *result;
+			}));
+		}
+		if (key == "moveCharacter") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
+					int room_vnum) -> bool {
+				if (!source->operations || !source->operations->move_character) {
+					return luaL_error(call_state, "moveCharacter: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->move_character(*target, room_vnum) : std::nullopt;
+				if (!result) return luaL_error(call_state, "moveCharacter: invalid target or room");
+				return *result;
+			}));
+		}
+		if (key == "lookAtRoom") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->look_at_room) {
+					return luaL_error(call_state, "lookAtRoom: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				if (!target || !source->operations->look_at_room(*target)) {
+					return luaL_error(call_state, "lookAtRoom: invalid target");
+				}
+				return true;
+			}));
+		}
+		if (key == "runGreetTriggers") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->run_greet_triggers) {
+					return luaL_error(call_state, "runGreetTriggers: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				if (!target || !source->operations->run_greet_triggers(*target)) {
+					return luaL_error(call_state, "runGreetTriggers: invalid target");
+				}
+				return true;
+			}));
+		}
+		if (key == "randomZoneRoom") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
+					int room_vnum) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->random_zone_room) {
+					luaL_error(call_state, "randomZoneRoom: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->random_zone_room(*target, room_vnum) : std::nullopt;
+				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
+			}));
+		}
+		if (key == "closeRentRoom") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, int room_vnum) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->close_rent_room) {
+					luaL_error(call_state, "closeRentRoom: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto result = source->operations->close_rent_room(room_vnum);
+				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
+			}));
+		}
+		if (key == "recallLoadRoom") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->recall_load_room) {
+					luaL_error(call_state, "recallLoadRoom: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->recall_load_room(*target) : std::nullopt;
+				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
+			}));
+		}
+		if (key == "relocateTargetRoom") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->relocate_target_room) {
+					luaL_error(call_state, "relocateTargetRoom: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->relocate_target_room(*target) : std::nullopt;
+				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
+			}));
+		}
+		if (key == "sameGroup") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::object first_arg,
+					sol::object second_arg) -> bool {
+				if (!source->operations || !source->operations->same_group) {
+					return luaL_error(call_state, "sameGroup: API is unavailable");
+				}
+				const auto first = ResolveSpellCharArgument(first_arg, *source, 0);
+				const auto second = ResolveSpellCharArgument(second_arg, *source, 0);
+				const auto result = (first && second)
+						? source->operations->same_group(*first, *second) : std::nullopt;
+				if (!result) return luaL_error(call_state, "sameGroup: invalid characters");
+				return *result;
+			}));
+		}
+		if (key == "recallEnemyAgroAllowed") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->recall_enemy_agro_allowed) {
+					return luaL_error(call_state, "recallEnemyAgroAllowed: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target
+						? source->operations->recall_enemy_agro_allowed(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "recallEnemyAgroAllowed: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "setBattleLag") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
+					int pulses) -> bool {
+				if (!source->operations || !source->operations->set_battle_lag) {
+					return luaL_error(call_state, "setBattleLag: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				if (!target || !source->operations->set_battle_lag(*target, pulses)) {
+					return luaL_error(call_state, "setBattleLag: invalid target");
+				}
+				return true;
+			}));
+		}
+		if (key == "isAutonomousNpc") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->is_autonomous_npc) {
+					return luaL_error(call_state, "isAutonomousNpc: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto result = target ? source->operations->is_autonomous_npc(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isAutonomousNpc: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "isAtLeastImmortalLevel") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->is_at_least_immortal_level) {
+					return luaL_error(call_state, "isAtLeastImmortalLevel: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->is_at_least_immortal_level(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isAtLeastImmortalLevel: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "roll") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, int from, int to) -> int {
+				if (!source->operations || !source->operations->roll) {
+					return luaL_error(call_state, "roll: API is unavailable");
+				}
+				return source->operations->roll(from, to);
+			}));
+		}
+		if (key == "currentMonth") {
+			return sol::make_object(lua, sol::as_function([source](sol::this_state call_state, sol::object) -> int {
+				if (!source->operations || !source->operations->current_month) {
+					return luaL_error(call_state, "currentMonth: API is unavailable");
+				}
+				return source->operations->current_month();
+			}));
+		}
+		if (key == "currentTemperature") {
+			return sol::make_object(lua, sol::as_function([source](sol::this_state call_state, sol::object) -> int {
+				if (!source->operations || !source->operations->current_temperature) {
+					return luaL_error(call_state, "currentTemperature: API is unavailable");
+				}
+				return source->operations->current_temperature();
+			}));
+		}
+		if (key == "resolveSkyArgument") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &argument) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->resolve_sky_argument) {
+					luaL_error(call_state, "resolveSkyArgument: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto result = source->operations->resolve_sky_argument(argument);
+				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
+			}));
+		}
+		if (key == "rollPrecipitation") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &flag_name, int chance1,
+					int chance2, int chance3) -> int {
+				if (!source->operations || !source->operations->roll_precipitation) {
+					return luaL_error(call_state, "rollPrecipitation: API is unavailable");
+				}
+				return source->operations->roll_precipitation(flag_name, chance1, chance2, chance3);
+			}));
+		}
+		if (key == "applyZoneWeather") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, int sky_type, int weather_type, int duration,
+					sol::optional<std::string> message) -> bool {
+				if (!source->operations || !source->operations->apply_zone_weather) {
+					return luaL_error(call_state, "applyZoneWeather: API is unavailable");
+				}
+				if (!source->operations->apply_zone_weather(
+						sky_type, weather_type, duration, message.value_or(std::string()))) {
+					return luaL_error(call_state, "applyZoneWeather: inactive spell context");
 				}
 				return true;
 			}));

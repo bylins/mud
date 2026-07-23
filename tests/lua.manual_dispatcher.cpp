@@ -41,6 +41,10 @@ TEST(LuaManualRegistry, MesonSmallWorldIncludesHandlerDirectory) {
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellFullIdentify.lua"));
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellFear.lua"));
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellEnergydrain.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellTeleport.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellRecall.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellRelocate.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellControlWeather.lua"));
 }
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
@@ -371,7 +375,7 @@ end
 	operations->send_spell_message = [](std::string_view key, long uid) {
 		return key == "kCustomMsgOne" && uid == 75011;
 	};
-	operations->spell_act = [](std::string_view key, long actor, long target, std::uint64_t object) {
+	operations->spell_act = [](std::string_view key, long actor, long target, std::uint64_t object, bool, bool) {
 		return key == "kItemCreatedToChar" && actor == 75011 && target == 75012 && object == 0;
 	};
 	operations->saving = [](long uid, std::string_view saving, int modifier) -> std::optional<bool> {
@@ -393,7 +397,8 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
 	ASSERT_EQ((std::vector<std::string>{
-			"SpellCreateWater", "SpellEnergydrain", "SpellFear", "SpellFullIdentify", "SpellIdentify"}),
+			"SpellControlWeather", "SpellCreateWater", "SpellEnergydrain", "SpellFear", "SpellFullIdentify",
+			"SpellIdentify", "SpellRecall", "SpellRelocate", "SpellTeleport"}),
 			loaded.handler_names);
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
@@ -433,7 +438,7 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 		return filled;
 	};
 	operations->spell_act = [caster, target, object, &fill_message](
-			std::string_view key, long actor, long victim, std::uint64_t object_id) {
+			std::string_view key, long actor, long victim, std::uint64_t object_id, bool, bool) {
 		fill_message = key == "kItemCreatedToChar" && actor == caster->get_uid()
 				&& victim == target->get_uid()
 				&& object_id == static_cast<std::uint64_t>(object->get_id());
@@ -510,8 +515,9 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterRejectsMixedLiquidBeforeThirst) {
 	EXPECT_FALSE(mutated);
 }
 
-TEST_F(LuaManualRegistryTest, StageSixHandlersCanBeHotReloadedAndRemoved) {
-	for (const auto *name : {"SpellIdentify", "SpellFullIdentify", "SpellFear", "SpellEnergydrain"}) {
+TEST_F(LuaManualRegistryTest, ManualHandlersCanBeHotReloadedAndRemoved) {
+	for (const auto *name : {"SpellIdentify", "SpellFullIdentify", "SpellFear", "SpellEnergydrain",
+			"SpellTeleport", "SpellRecall", "SpellRelocate", "SpellControlWeather"}) {
 		const auto file = std::string(name) + ".lua";
 		Write(file, "return function(ctx) return false end\n");
 		auto first = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
@@ -665,6 +671,342 @@ TEST_F(LuaManualRegistryTest, EnergyDrainMatchesCppFallbackSemantics) {
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
 	EXPECT_TRUE(result.success);
 	EXPECT_TRUE(forgotten);
+}
+
+TEST_F(LuaManualRegistryTest, SpellActForwardsHideAndArenaFlagsPastNilPlaceholders) {
+	// Regression test: sol::optional<sol::object> mis-tracks the Lua stack position when an
+	// explicit nil is passed for target/object, which used to shift the trailing hide/arena
+	// bool arguments off by two. actor/target/object are now plain sol::object parameters
+	// specifically so this nil,nil,true,true call shape resolves correctly.
+	Write("SpellActProbe.lua",
+			"return function(ctx)\n\tctx:spellAct(\"kCastDisappearToRoom\", ctx.caster, nil, nil, true, true)\n\treturn true\nend\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75999, "SpellActProbeCaster");
+	bool captured_hide = false, captured_arena = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->spell_act = [&](std::string_view, long, long, std::uint64_t, bool hide, bool arena) {
+		captured_hide = hide;
+		captured_arena = arena;
+		return true;
+	};
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellActProbe", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(captured_hide);
+	EXPECT_TRUE(captured_arena);
+}
+
+TEST_F(LuaManualRegistryTest, TeleportMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75301, "TeleportCaster");
+	std::vector<std::string> sequence;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->random_zone_room = [caster, &sequence](long uid, int) -> std::optional<int> {
+		sequence.emplace_back("randomZoneRoom");
+		return uid == caster->get_uid() ? std::optional{9950} : std::nullopt;
+	};
+	operations->enter_room_allowed = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+		sequence.emplace_back("enterRoomAllowed");
+		return uid == caster->get_uid() && room == 9950 ? std::optional{true} : std::nullopt;
+	};
+	operations->spell_act = [caster, &sequence](std::string_view key, long actor, long, std::uint64_t,
+			bool hide_invisible, bool arena_listen) {
+		if (actor == caster->get_uid()) {
+			EXPECT_FALSE(hide_invisible) << key;
+			EXPECT_FALSE(arena_listen) << key;
+			sequence.emplace_back(key);
+		}
+		return true;
+	};
+	operations->move_character = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+		sequence.emplace_back("moveCharacter");
+		return uid == caster->get_uid() && room == 9950 ? std::optional{true} : std::nullopt;
+	};
+	operations->look_at_room = [caster, &sequence](long uid) {
+		sequence.emplace_back("lookAtRoom");
+		return uid == caster->get_uid();
+	};
+	operations->run_greet_triggers = [caster, &sequence](long uid) {
+		sequence.emplace_back("runGreetTriggers");
+		return uid == caster->get_uid();
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellTeleport", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"randomZoneRoom", "enterRoomAllowed", "kCastDisappearToRoom",
+			"moveCharacter", "kCastAppearToRoom", "lookAtRoom", "runGreetTriggers"}), sequence);
+}
+
+TEST_F(LuaManualRegistryTest, TeleportStopsWhenEnterTriggerRefuses) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75302, "TeleportBlockedCaster");
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->random_zone_room = [caster](long uid, int) -> std::optional<int> {
+		return uid == caster->get_uid() ? std::optional{9951} : std::nullopt;
+	};
+	operations->enter_room_allowed = [](long, int) -> std::optional<bool> {
+		return false;
+	};
+	// No spellAct/moveCharacter/lookAtRoom/runGreetTriggers stubs: any call would surface
+	// as a runtime error (missing operation), proving the script stopped after the refusal.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellTeleport", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+}
+
+TEST_F(LuaManualRegistryTest, RecallSelfCastMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75311, "RecallSelfCaster");
+	std::vector<std::string> sequence;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->is_at_least_immortal_level = [caster, &sequence](long uid) -> std::optional<bool> {
+		sequence.emplace_back("isAtLeastImmortalLevel");
+		return uid == caster->get_uid() ? std::optional{false} : std::nullopt;
+	};
+	operations->recall_load_room = [caster, &sequence](long uid) -> std::optional<int> {
+		sequence.emplace_back("recallLoadRoom");
+		return uid == caster->get_uid() ? std::optional{3001} : std::nullopt;
+	};
+	operations->random_zone_room = [caster, &sequence](long uid, int room) -> std::optional<int> {
+		sequence.emplace_back("randomZoneRoom");
+		return uid == caster->get_uid() && room == 3001 ? std::optional{3002} : std::nullopt;
+	};
+	operations->recall_enemy_agro_allowed = [caster, &sequence](long uid) -> std::optional<bool> {
+		sequence.emplace_back("recallEnemyAgroAllowed");
+		return uid == caster->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->enter_room_allowed = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+		sequence.emplace_back("enterRoomAllowed");
+		return uid == caster->get_uid() && room == 3002 ? std::optional{true} : std::nullopt;
+	};
+	operations->spell_act = [caster, &sequence](std::string_view key, long actor, long, std::uint64_t,
+			bool hide_invisible, bool arena_listen) {
+		if (actor == caster->get_uid()) {
+			EXPECT_TRUE(hide_invisible) << key;
+			EXPECT_EQ(key == "kCastDisappearToRoom", arena_listen) << key;
+			sequence.emplace_back(key);
+		}
+		return true;
+	};
+	operations->move_character = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+		sequence.emplace_back("moveCharacter");
+		return uid == caster->get_uid() && room == 3002 ? std::optional{true} : std::nullopt;
+	};
+	operations->look_at_room = [caster, &sequence](long uid) {
+		sequence.emplace_back("lookAtRoom");
+		return uid == caster->get_uid();
+	};
+	operations->run_greet_triggers = [caster, &sequence](long uid) {
+		sequence.emplace_back("runGreetTriggers");
+		return uid == caster->get_uid();
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = caster->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellRecall", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"isAtLeastImmortalLevel", "recallLoadRoom", "randomZoneRoom",
+			"recallEnemyAgroAllowed", "enterRoomAllowed", "kCastDisappearToRoom", "moveCharacter",
+			"kCastAppearToRoom", "lookAtRoom", "runGreetTriggers"}), sequence);
+}
+
+TEST_F(LuaManualRegistryTest, RecallRejectsNonGroupPlayerCaster) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75312, "RecallOutsiderCaster");
+	auto *victim = MakeCharacter(75313, "RecallOutsiderVictim");
+	bool fail_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->is_at_least_immortal_level = [](long) -> std::optional<bool> {
+		return false;
+	};
+	operations->same_group = [](long, long) -> std::optional<bool> {
+		return false;
+	};
+	operations->is_autonomous_npc = [caster](long uid) -> std::optional<bool> {
+		return uid == caster->get_uid() ? std::optional{false} : std::nullopt;
+	};
+	operations->send_spell_message = [caster, &fail_message](std::string_view key, long uid) {
+		fail_message = key == "kSummonFail" && uid == caster->get_uid();
+		return fail_message;
+	};
+	// No recallLoadRoom/etc. stubs: reaching them would surface as a runtime error,
+	// proving the group-bypass rejection stopped the handler before any room lookup.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellRecall", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(fail_message);
+}
+
+TEST_F(LuaManualRegistryTest, RelocateMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75321, "RelocateCaster");
+	auto *victim = MakeCharacter(75322, "RelocateVictim");
+	std::vector<std::string> sequence;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->relocate_target_room = [victim, &sequence](long uid) -> std::optional<int> {
+		sequence.emplace_back("relocateTargetRoom");
+		return uid == victim->get_uid() ? std::optional{4002} : std::nullopt;
+	};
+	operations->enter_room_allowed = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+		sequence.emplace_back("enterRoomAllowed");
+		return uid == caster->get_uid() && room == 4002 ? std::optional{true} : std::nullopt;
+	};
+	operations->spell_act = [caster, &sequence](std::string_view key, long actor, long, std::uint64_t,
+			bool hide_invisible, bool arena_listen) {
+		if (actor == caster->get_uid()) {
+			EXPECT_TRUE(hide_invisible) << key;
+			EXPECT_FALSE(arena_listen) << key;
+			sequence.emplace_back(key);
+		}
+		return true;
+	};
+	operations->send_spell_message = [caster, &sequence](std::string_view key, long uid) {
+		if (key == "kCustomMsgOne" && uid == caster->get_uid()) sequence.emplace_back(key);
+		return true;
+	};
+	operations->move_character = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+		sequence.emplace_back("moveCharacter");
+		return uid == caster->get_uid() && room == 4002 ? std::optional{true} : std::nullopt;
+	};
+	operations->look_at_room = [caster, &sequence](long uid) {
+		sequence.emplace_back("lookAtRoom");
+		return uid == caster->get_uid();
+	};
+	operations->set_battle_lag = [caster, &sequence](long uid, int pulses) {
+		sequence.emplace_back("setBattleLag");
+		return uid == caster->get_uid() && pulses == 2;
+	};
+	operations->run_greet_triggers = [caster, &sequence](long uid) {
+		sequence.emplace_back("runGreetTriggers");
+		return uid == caster->get_uid();
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellRelocate", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"relocateTargetRoom", "enterRoomAllowed", "kCastDisappearToRoom",
+			"kCustomMsgOne", "moveCharacter", "lookAtRoom", "kCastAppearToRoom", "setBattleLag",
+			"runGreetTriggers"}), sequence);
+}
+
+TEST_F(LuaManualRegistryTest, RelocateSilentlyStopsWithoutVictim) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75323, "RelocateNoVictimCaster");
+	// No operations stubbed at all: any call would surface as a runtime error,
+	// proving the missing-victim guard returns before touching any primitive.
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellRelocate", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+}
+
+TEST_F(LuaManualRegistryTest, ControlWeatherMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75331, "WeatherCaster");
+	caster->set_level(40);
+	const int expected_duration = std::max(GetRealLevel(caster) / 8, 2);
+	bool zone_weather_applied = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->resolve_sky_argument = [](std::string_view argument) -> std::optional<int> {
+		return argument.empty() ? std::optional{2} : std::nullopt;
+	};
+	operations->current_month = [] { return 6; };
+	operations->roll_precipitation = [](std::string_view flag, int, int, int) {
+		return flag == "kWeatherLightrain" ? 4 : 0;
+	};
+	operations->apply_zone_weather = [&zone_weather_applied, expected_duration](
+			int sky_type, int weather_type, int duration, std::string_view message) {
+		zone_weather_applied = sky_type == 2 && weather_type == 4 && duration == expected_duration
+				&& !message.empty();
+		return true;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellControlWeather", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(zone_weather_applied);
+}
+
+TEST_F(LuaManualRegistryTest, ControlWeatherRejectsUnknownArgument) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75332, "WeatherBadArgCaster");
+	bool fail_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->resolve_sky_argument = [](std::string_view) -> std::optional<int> {
+		return std::nullopt;
+	};
+	operations->send_spell_message = [caster, &fail_message](std::string_view key, long uid) {
+		fail_message = key == "kNoTarget" && uid == caster->get_uid();
+		return fail_message;
+	};
+	// No currentMonth/rollPrecipitation/applyZoneWeather stubs: reaching them would
+	// surface as a runtime error, proving the invalid-argument branch stops first.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.argument = "bogus";
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellControlWeather", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(fail_message);
 }
 
 TEST_F(LuaManualRegistryTest, DispatcherClearsSpellMemoryAndCasterLevel) {

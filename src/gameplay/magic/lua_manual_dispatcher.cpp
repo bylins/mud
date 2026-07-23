@@ -1,31 +1,48 @@
 #include "lua_manual_dispatcher.h"
 
 #include "administration/privilege.h"
+#include "engine/core/char_handler.h"
 #include "engine/core/comm.h"
+#include "engine/core/config.h"
 #include "engine/core/utils_char_obj.inl"
+#include "engine/db/db.h"
 #include "engine/db/global_objects.h"
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
+#include "engine/scripting/dg_scripts.h"
 #include "engine/scripting/lua/lua_script_engine.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
 #include "engine/entities/room_data.h"
+#include "gameplay/clans/house.h"
+#include "gameplay/core/constants.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/magic/magic.h"
 #include "gameplay/magic/magic_internal.h"
 #include "gameplay/magic/spell_messages.h"
 #include "gameplay/magic/magic_utils.h"
+#include "gameplay/magic/spells.h"
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/mechanics/dungeons.h"
+#include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/identify.h"
 #include "gameplay/mechanics/liquid.h"
+#include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/saving.h"
+#include "gameplay/mechanics/sight.h"
+#include "gameplay/mechanics/weather.h"
+#include "engine/core/target_resolver.h"
 #include "engine/ui/cmd/do_flee.h"
 #include "engine/ui/cmd_god/do_stat.h"
+#include "utils/random.h"
 #include "utils/utils.h"
+#include "utils/utils_parse.h"
 
 #include <memory>
 #include <optional>
+#include <string>
+
+extern const char *what_sky_type[];   // defined in magic_utils.cpp (shared with dg scripts)
 
 namespace {
 
@@ -111,7 +128,8 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		SendMsgToChar(message + "\r\n", recipient);
 		return true;
 	};
-	operations->spell_act = [runtime](std::string_view key, long actor_uid, long target_uid, std::uint64_t object_id) {
+	operations->spell_act = [runtime](std::string_view key, long actor_uid, long target_uid,
+			std::uint64_t object_id, bool hide_invisible, bool arena_listen) {
 		if (!runtime->context) return false;
 		auto *actor = FindRuntimeCharacter(actor_uid);
 		auto *target = FindRuntimeCharacter(target_uid);
@@ -119,14 +137,14 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		const auto message_key = ParseSpellMessageKey(key);
 		if (!actor || !message_key) return false;
 		int recipient = 0;
-		if (EndsWith(key, "ToRoom")) recipient = kToRoom | kToArenaListen;
+		if (EndsWith(key, "ToRoom")) recipient = kToRoom | (arena_listen ? kToArenaListen : 0);
 		else if (EndsWith(key, "ToVict")) recipient = kToVict;
 		else if (EndsWith(key, "ToChar")) recipient = kToChar;
 		else return false;
 		if (recipient == kToVict && !target) return false;
 		const auto &message = MUD::SpellMessages().GetMessage(runtime->context->spell_id(), *message_key);
 		if (!IsUsableSpellMessage(message)) return false;
-		act(message, false, actor, object, target, recipient);
+		act(message, hide_invisible, actor, object, target, recipient);
 		return true;
 	};
 	operations->run_stage = [runtime](lua_scripting::ELuaSpellStage stage, long target_uid)
@@ -241,6 +259,183 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 			do_stat_character(caster, target);
 		}
 		return allowed;
+	};
+	operations->enter_room_allowed = [runtime](long actor_uid, int room_vnum) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *actor = FindRuntimeCharacter(actor_uid);
+		if (!actor) return std::nullopt;
+		const RoomRnum room = GetRoomRnum(static_cast<RoomVnum>(room_vnum));
+		if (room == kNowhere) return std::nullopt;
+		return enter_wtrigger(world[room], actor, -1) != 0;
+	};
+	operations->move_character = [runtime](long target_uid, int room_vnum) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		const RoomRnum room = GetRoomRnum(static_cast<RoomVnum>(room_vnum));
+		if (room == kNowhere) return std::nullopt;
+		RemoveCharFromRoom(target);
+		PlaceCharToRoom(target, room);
+		mount::Dismount(target);
+		return true;
+	};
+	operations->look_at_room = [runtime](long target_uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return false;
+		sight::look_at_room(target, 0);
+		return true;
+	};
+	operations->run_greet_triggers = [runtime](long target_uid) {
+		if (!runtime->context) return false;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return false;
+		greet_mtrigger(target, -1);
+		greet_otrigger(target, -1);
+		return true;
+	};
+	operations->random_zone_room = [runtime](long target_uid, int room_vnum) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		const RoomRnum zone_room = GetRoomRnum(static_cast<RoomVnum>(room_vnum));
+		if (zone_room == kNowhere) return std::nullopt;
+		const RoomRnum found = target_resolver::GetRandomTeleportTargetInZone(target, zone_room);
+		if (found == kNowhere) return std::nullopt;
+		return static_cast<int>(world[found]->vnum);
+	};
+	operations->close_rent_room = [runtime](int room_vnum) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		const RoomRnum room = GetRoomRnum(static_cast<RoomVnum>(room_vnum));
+		if (room == kNowhere) return std::nullopt;
+		const RoomRnum result = Clan::CloseRent(room);
+		if (result == kNowhere) return std::nullopt;
+		return static_cast<int>(world[result]->vnum);
+	};
+	operations->recall_load_room = [runtime](long target_uid) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		RoomRnum to_room = GetRoomRnum(GET_LOADROOM(target));
+		if (to_room == kNowhere) {
+			to_room = GetRoomRnum(calc_loadroom(target));
+		}
+		if (to_room == kNowhere) return std::nullopt;
+		return static_cast<int>(world[to_room]->vnum);
+	};
+	operations->relocate_target_room = [runtime](long target_uid) -> std::optional<int> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return std::nullopt;
+		const RoomRnum to_room = target->in_room;
+		if (to_room == kNowhere) return std::nullopt;
+		RoomRnum fnd_room;
+		if (!Clan::MayEnter(caster, to_room, kHousePortal)) {
+			fnd_room = Clan::CloseRent(to_room);
+		} else {
+			fnd_room = to_room;
+		}
+		if (fnd_room != to_room && !privilege::IsGod(caster)) return std::nullopt;
+		if (!privilege::IsGod(caster) &&
+				(SECT(fnd_room) == ESector::kSecret ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kDeathTrap) ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kSlowDeathTrap) ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kTunnel) ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kNoRelocateIn) ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kIceTrap) ||
+					(ROOM_FLAGGED(fnd_room, ERoomFlag::kGodsRoom) && !privilege::IsImmortal(caster)))) {
+			return std::nullopt;
+		}
+		return static_cast<int>(world[fnd_room]->vnum);
+	};
+	operations->same_group = [runtime](long a_uid, long b_uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *a = FindRuntimeCharacter(a_uid);
+		auto *b = FindRuntimeCharacter(b_uid);
+		if (!a || !b) return std::nullopt;
+		return group::same_group(a, b);
+	};
+	operations->recall_enemy_agro_allowed = [runtime](long victim_uid) -> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		auto *victim = FindRuntimeCharacter(victim_uid);
+		if (!victim) return std::nullopt;
+		if (victim == caster) return true;
+		auto *enemy = victim->GetEnemy();
+		if (!enemy) return true;
+		return ::pk_agro_action(caster, enemy);
+	};
+	operations->set_battle_lag = [runtime](long target_uid, int pulses) {
+		if (!runtime->context || pulses < 0) return false;
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!target) return false;
+		SetBattleLag(target, static_cast<unsigned>(pulses));
+		return true;
+	};
+	operations->is_autonomous_npc = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		if (!target->IsNpc()) return false;
+		if (target->has_master() && !target->get_master()->IsNpc()) return false;
+		return true;
+	};
+	operations->is_at_least_immortal_level = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return GetRealLevel(target) >= kLvlImmortal;
+	};
+	operations->roll = [](int from, int to) {
+		return number(from, to);
+	};
+	operations->current_month = [] {
+		return static_cast<int>(time_info.month) + 1;
+	};
+	operations->current_temperature = [] {
+		return weather_info.temperature;
+	};
+	operations->resolve_sky_argument = [runtime](std::string_view argument) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		if (!argument.empty()) {
+			const int idx = search_block(std::string(argument), what_sky_type, false);
+			if (idx < 0) return std::nullopt;
+			what_sky = idx >> 1;
+		}
+		if (what_sky > kSkyLightning) {
+			what_sky = kSkyLightning;
+		}
+		return what_sky;
+	};
+	operations->roll_precipitation = [](std::string_view flag_name, int chance1, int chance2, int chance3) {
+		int base_flag = 0;
+		if (flag_name == "kWeatherLightrain") base_flag = kWeatherLightrain;
+		else if (flag_name == "kWeatherLightsnow") base_flag = kWeatherLightsnow;
+		else return 0;
+		int result = 0;
+		SetPrecipitations(&result, base_flag, chance1, chance2, chance3);
+		return result;
+	};
+	operations->apply_zone_weather = [runtime](
+			int sky_type, int weather_type, int duration, std::string_view message) {
+		if (!runtime->context || !runtime->context->caster()) return false;
+		auto *caster = runtime->context->caster();
+		if (caster->in_room == kNowhere) return false;
+		const auto zone = world[caster->in_room]->zone_rn;
+		const std::string text(message);
+		for (int i = kFirstRoom; i <= top_of_world; i++) {
+			if (world[i]->zone_rn == zone && SECT(i) != ESector::kInside && SECT(i) != ESector::kCity) {
+				world[i]->weather.sky = sky_type;
+				world[i]->weather.weather_type = weather_type;
+				world[i]->weather.duration = duration;
+				if (world[i]->first_character() && !text.empty()) {
+					act(text, false, world[i]->first_character(), nullptr, nullptr, kToRoom | kToArenaListen);
+					act(text, false, world[i]->first_character(), nullptr, nullptr, kToChar);
+				}
+			}
+		}
+		return true;
 	};
 	operations->drink_container = [runtime](std::uint64_t object_id)
 			-> std::optional<lua_scripting::LuaDrinkContainerState> {

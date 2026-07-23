@@ -473,10 +473,22 @@ bool IsCharImmortal(const LuaEntityHandle &handle)
 	return ch && privilege::IsImmortal(ch);
 }
 
+bool IsCharGod(const LuaEntityHandle &handle)
+{
+	auto *ch = ResolveChar(handle);
+	return ch && privilege::IsGod(ch);
+}
+
 int GetCharLevel(const LuaEntityHandle &handle)
 {
 	auto *ch = ResolveChar(handle);
 	return ch ? GetRealLevel(ch) : 0;
+}
+
+int GetCharIntellect(const LuaEntityHandle &handle)
+{
+	auto *ch = ResolveChar(handle);
+	return ch ? GetRealInt(ch) : 0;
 }
 
 int GetCharPosition(const LuaEntityHandle &handle)
@@ -2124,10 +2136,22 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return IsCharImmortal(handle);
 			}));
 		}
+		if (key == "isGod")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object) {
+				return IsCharGod(handle);
+			}));
+		}
 		if (key == "level")
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object) {
 				return GetCharLevel(handle);
+			}));
+		}
+		if (key == "intellect")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object) {
+				return GetCharIntellect(handle);
 			}));
 		}
 		if (key == "position")

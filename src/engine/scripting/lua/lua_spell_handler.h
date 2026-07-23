@@ -35,7 +35,7 @@ struct LuaDrinkContainerState {
 struct LuaSpellOperations {
 	std::function<bool()> is_active;
 	std::function<bool(std::string_view, long)> send_spell_message;
-	std::function<bool(std::string_view, long, long, std::uint64_t)> spell_act;
+	std::function<bool(std::string_view, long, long, std::uint64_t, bool, bool)> spell_act;
 	std::function<std::optional<ELuaSpellStageResult>(ELuaSpellStage, long)> run_stage;
 	std::function<std::optional<bool>(long, std::string_view, int)> saving;
 	std::function<std::optional<int>(long)> pk_action_type;
@@ -50,6 +50,25 @@ struct LuaSpellOperations {
 	std::function<std::optional<LuaDrinkContainerState>(std::uint64_t)> drink_container;
 	std::function<bool(std::uint64_t, std::string_view, int)> fill_drink_container;
 	std::function<bool(long, int)> set_thirst;
+	std::function<std::optional<bool>(long, int)> enter_room_allowed;
+	std::function<std::optional<bool>(long, int)> move_character;
+	std::function<bool(long)> look_at_room;
+	std::function<bool(long)> run_greet_triggers;
+	std::function<std::optional<int>(long, int)> random_zone_room;
+	std::function<std::optional<int>(int)> close_rent_room;
+	std::function<std::optional<int>(long)> recall_load_room;
+	std::function<std::optional<int>(long)> relocate_target_room;
+	std::function<std::optional<bool>(long, long)> same_group;
+	std::function<std::optional<bool>(long)> recall_enemy_agro_allowed;
+	std::function<bool(long, int)> set_battle_lag;
+	std::function<std::optional<bool>(long)> is_autonomous_npc;
+	std::function<std::optional<bool>(long)> is_at_least_immortal_level;
+	std::function<int(int, int)> roll;
+	std::function<int()> current_month;
+	std::function<int()> current_temperature;
+	std::function<std::optional<int>(std::string_view)> resolve_sky_argument;
+	std::function<int(std::string_view, int, int, int)> roll_precipitation;
+	std::function<bool(int, int, int, std::string_view)> apply_zone_weather;
 };
 
 struct LuaSpellEventContext {
