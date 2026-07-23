@@ -45,6 +45,11 @@ TEST(LuaManualRegistry, MesonSmallWorldIncludesHandlerDirectory) {
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellRecall.lua"));
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellRelocate.lua"));
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellControlWeather.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellPortal.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellSummon.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellLocateObject.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellAnimateDead.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellResurrection.lua"));
 }
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
@@ -375,7 +380,8 @@ end
 	operations->send_spell_message = [](std::string_view key, long uid) {
 		return key == "kCustomMsgOne" && uid == 75011;
 	};
-	operations->spell_act = [](std::string_view key, long actor, long target, std::uint64_t object, bool, bool) {
+	operations->spell_act = [](std::string_view key, long actor, long target, std::uint64_t object, bool, bool,
+			std::string_view) {
 		return key == "kItemCreatedToChar" && actor == 75011 && target == 75012 && object == 0;
 	};
 	operations->saving = [](long uid, std::string_view saving, int modifier) -> std::optional<bool> {
@@ -397,8 +403,9 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
 	ASSERT_EQ((std::vector<std::string>{
-			"SpellControlWeather", "SpellCreateWater", "SpellEnergydrain", "SpellFear", "SpellFullIdentify",
-			"SpellIdentify", "SpellRecall", "SpellRelocate", "SpellTeleport"}),
+			"SpellAnimateDead", "SpellControlWeather", "SpellCreateWater", "SpellEnergydrain", "SpellFear",
+			"SpellFullIdentify", "SpellIdentify", "SpellLocateObject", "SpellPortal", "SpellRecall",
+			"SpellRelocate", "SpellResurrection", "SpellSummon", "SpellTeleport"}),
 			loaded.handler_names);
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
@@ -438,7 +445,7 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 		return filled;
 	};
 	operations->spell_act = [caster, target, object, &fill_message](
-			std::string_view key, long actor, long victim, std::uint64_t object_id, bool, bool) {
+			std::string_view key, long actor, long victim, std::uint64_t object_id, bool, bool, std::string_view) {
 		fill_message = key == "kItemCreatedToChar" && actor == caster->get_uid()
 				&& victim == target->get_uid()
 				&& object_id == static_cast<std::uint64_t>(object->get_id());
@@ -517,7 +524,8 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterRejectsMixedLiquidBeforeThirst) {
 
 TEST_F(LuaManualRegistryTest, ManualHandlersCanBeHotReloadedAndRemoved) {
 	for (const auto *name : {"SpellIdentify", "SpellFullIdentify", "SpellFear", "SpellEnergydrain",
-			"SpellTeleport", "SpellRecall", "SpellRelocate", "SpellControlWeather"}) {
+			"SpellTeleport", "SpellRecall", "SpellRelocate", "SpellControlWeather", "SpellPortal",
+			"SpellSummon", "SpellLocateObject", "SpellAnimateDead", "SpellResurrection"}) {
 		const auto file = std::string(name) + ".lua";
 		Write(file, "return function(ctx) return false end\n");
 		auto first = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
@@ -687,7 +695,7 @@ TEST_F(LuaManualRegistryTest, SpellActForwardsHideAndArenaFlagsPastNilPlaceholde
 	auto *caster = MakeCharacter(75999, "SpellActProbeCaster");
 	bool captured_hide = false, captured_arena = false;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
-	operations->spell_act = [&](std::string_view, long, long, std::uint64_t, bool hide, bool arena) {
+	operations->spell_act = [&](std::string_view, long, long, std::uint64_t, bool hide, bool arena, std::string_view) {
 		captured_hide = hide;
 		captured_arena = arena;
 		return true;
@@ -719,7 +727,7 @@ TEST_F(LuaManualRegistryTest, TeleportMatchesCppFallbackSemantics) {
 		return uid == caster->get_uid() && room == 9950 ? std::optional{true} : std::nullopt;
 	};
 	operations->spell_act = [caster, &sequence](std::string_view key, long actor, long, std::uint64_t,
-			bool hide_invisible, bool arena_listen) {
+			bool hide_invisible, bool arena_listen, std::string_view) {
 		if (actor == caster->get_uid()) {
 			EXPECT_FALSE(hide_invisible) << key;
 			EXPECT_FALSE(arena_listen) << key;
@@ -803,7 +811,7 @@ TEST_F(LuaManualRegistryTest, RecallSelfCastMatchesCppFallbackSemantics) {
 		return uid == caster->get_uid() && room == 3002 ? std::optional{true} : std::nullopt;
 	};
 	operations->spell_act = [caster, &sequence](std::string_view key, long actor, long, std::uint64_t,
-			bool hide_invisible, bool arena_listen) {
+			bool hide_invisible, bool arena_listen, std::string_view) {
 		if (actor == caster->get_uid()) {
 			EXPECT_TRUE(hide_invisible) << key;
 			EXPECT_EQ(key == "kCastDisappearToRoom", arena_listen) << key;
@@ -889,7 +897,7 @@ TEST_F(LuaManualRegistryTest, RelocateMatchesCppFallbackSemantics) {
 		return uid == caster->get_uid() && room == 4002 ? std::optional{true} : std::nullopt;
 	};
 	operations->spell_act = [caster, &sequence](std::string_view key, long actor, long, std::uint64_t,
-			bool hide_invisible, bool arena_listen) {
+			bool hide_invisible, bool arena_listen, std::string_view) {
 		if (actor == caster->get_uid()) {
 			EXPECT_TRUE(hide_invisible) << key;
 			EXPECT_FALSE(arena_listen) << key;
@@ -1007,6 +1015,634 @@ TEST_F(LuaManualRegistryTest, ControlWeatherRejectsUnknownArgument) {
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
 	EXPECT_TRUE(result.success);
 	EXPECT_TRUE(fail_message);
+}
+
+TEST_F(LuaManualRegistryTest, PortalOpensGateForGroupMemberMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75341, "PortalCaster");
+	auto *victim = MakeCharacter(75342, "PortalVictim");
+	std::vector<std::string> sequence;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->is_summonable = [](long) -> std::optional<bool> { return false; };
+	operations->same_group = [caster, victim, &sequence](long a, long b) -> std::optional<bool> {
+		sequence.emplace_back("sameGroup");
+		return a == caster->get_uid() && b == victim->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->remort = [](long) -> std::optional<int> { return 9; };
+	operations->portal_target_room = [victim, &sequence](long uid) -> std::optional<int> {
+		sequence.emplace_back("portalTargetRoom");
+		return uid == victim->get_uid() ? std::optional{5002} : std::nullopt;
+	};
+	operations->pk_action_type_summon = [victim, &sequence](long uid) -> std::optional<std::string> {
+		sequence.emplace_back("pkActionTypeSummon");
+		return uid == victim->get_uid() ? std::optional<std::string>{"none"} : std::nullopt;
+	};
+	operations->is_godscursed = [](long) -> std::optional<bool> { return false; };
+	operations->is_charmice = [](long) -> std::optional<bool> { return false; };
+	operations->open_portal = [victim, &sequence](long uid, bool pk_portal) -> std::optional<bool> {
+		sequence.emplace_back("openPortal");
+		return uid == victim->get_uid() && !pk_portal ? std::optional{true} : std::nullopt;
+	};
+	// No incrementPkRevenge stub: reaching it would surface as a runtime error,
+	// proving the non-pk group-member path never triggers PK revenge accounting.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellPortal", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"portalTargetRoom", "pkActionTypeSummon", "sameGroup", "openPortal"}),
+			sequence);
+}
+
+TEST_F(LuaManualRegistryTest, PortalRejectsHigherLevelNonSummonableSoloVictim) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75343, "PortalLowCaster");
+	auto *victim = MakeCharacter(75344, "PortalHighVictim");
+	victim->set_level(50);
+	bool fail_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->is_summonable = [](long) -> std::optional<bool> { return false; };
+	operations->same_group = [](long, long) -> std::optional<bool> { return false; };
+	operations->send_spell_message = [caster, &fail_message](std::string_view key, long uid) {
+		fail_message = key == "kSummonFail" && uid == caster->get_uid();
+		return fail_message;
+	};
+	// No portalTargetRoom/pkActionTypeSummon/openPortal stubs: reaching them would
+	// surface as a runtime error, proving the level/summonable/group gate stops first.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellPortal", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(fail_message);
+}
+
+TEST_F(LuaManualRegistryTest, PortalIncrementsPkRevengeBeforeOpeningOnFightAction) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75345, "PortalPkCaster");
+	auto *victim = MakeCharacter(75346, "PortalPkVictim");
+	std::vector<std::string> sequence;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->is_summonable = [](long) -> std::optional<bool> { return true; };
+	operations->same_group = [](long, long) -> std::optional<bool> { return false; };
+	operations->remort = [](long) -> std::optional<int> { return 9; };
+	operations->portal_target_room = [victim](long uid) -> std::optional<int> {
+		return uid == victim->get_uid() ? std::optional{5010} : std::nullopt;
+	};
+	operations->pk_action_type_summon = [victim](long uid) -> std::optional<std::string> {
+		return uid == victim->get_uid() ? std::optional<std::string>{"fight"} : std::nullopt;
+	};
+	operations->is_godscursed = [](long) -> std::optional<bool> { return false; };
+	operations->is_charmice = [](long) -> std::optional<bool> { return false; };
+	operations->increment_pk_revenge = [victim, &sequence](long uid) -> std::optional<bool> {
+		sequence.emplace_back("incrementPkRevenge");
+		return uid == victim->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->open_portal = [victim, &sequence](long uid, bool pk_portal) -> std::optional<bool> {
+		sequence.emplace_back("openPortal");
+		return uid == victim->get_uid() && pk_portal ? std::optional{true} : std::nullopt;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellPortal", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"incrementPkRevenge", "openPortal"}), sequence);
+}
+
+TEST_F(LuaManualRegistryTest, PortalSendsRawTextWhenTargetingOwnRoom) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75347, "PortalSelfCaster");
+	auto *victim = MakeCharacter(75348, "PortalSelfVictim");
+	bool sent_raw = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->is_summonable = [](long) -> std::optional<bool> { return false; };
+	operations->same_group = [](long, long) -> std::optional<bool> { return true; };
+	operations->remort = [](long) -> std::optional<int> { return 9; };
+	operations->portal_target_room = [](long) -> std::optional<int> {
+		// A freshly created test character has no valid in_room, so ch.roomVnum
+		// resolves to 0 (GetCharRoomVnum's kNowhere fallback) -- match that here
+		// to exercise the "casting a portal to your own room" short-circuit.
+		return std::optional{0};
+	};
+	operations->send_raw_text = [caster, &sent_raw](std::string_view text, long uid) {
+		sent_raw = uid == caster->get_uid() && !text.empty();
+		return sent_raw;
+	};
+	// No pkActionTypeSummon/openPortal stubs: reaching them would surface as a
+	// runtime error, proving the "same room" short-circuit stops before opening a gate.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellPortal", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(sent_raw);
+}
+
+TEST_F(LuaManualRegistryTest, SummonMovesVictimForGroupMemberMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75351, "SummonCaster");
+	auto *victim = MakeCharacter(75352, "SummonVictim");
+	victim->SetPosition(EPosition::kStand);
+	std::vector<std::string> sequence;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->has_descriptor = [victim](long uid) -> std::optional<bool> {
+		return uid == victim->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->has_valid_room = [](long) -> std::optional<bool> { return true; };
+	operations->is_summonable = [](long) -> std::optional<bool> { return false; };
+	operations->same_group = [](long, long) -> std::optional<bool> { return true; };
+	operations->is_no_rentable = [](long) -> std::optional<bool> { return false; };
+	operations->has_enemy = [](long) -> std::optional<bool> { return false; };
+	operations->get_wait = [](long) -> std::optional<int> { return 0; };
+	operations->summon_rooms_check = [caster, victim, &sequence](long a, long b) -> std::optional<std::string> {
+		sequence.emplace_back("summonRoomsCheck");
+		return a == caster->get_uid() && b == victim->get_uid()
+				? std::optional<std::string>{"ok"} : std::nullopt;
+	};
+	operations->enter_room_allowed = [caster, &sequence](long uid, int) -> std::optional<bool> {
+		sequence.emplace_back("enterRoomAllowed");
+		return uid == caster->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->spell_act = [caster, victim, &sequence](std::string_view key, long actor, long, std::uint64_t,
+			bool, bool, std::string_view) {
+		if (actor == caster->get_uid() || actor == victim->get_uid()) sequence.emplace_back(key);
+		return true;
+	};
+	operations->move_character = [victim, &sequence](long uid, int) -> std::optional<bool> {
+		sequence.emplace_back("moveCharacter");
+		return uid == victim->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->prepare_summon_arrival = [victim, &sequence](long uid) -> std::optional<bool> {
+		sequence.emplace_back("prepareSummonArrival");
+		return uid == victim->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->finish_summon_arrival = [victim, &sequence](long uid, int) -> std::optional<bool> {
+		sequence.emplace_back("finishSummonArrival");
+		return uid == victim->get_uid() ? std::optional{true} : std::nullopt;
+	};
+	operations->run_greet_triggers = [victim, &sequence](long uid) {
+		sequence.emplace_back("runGreetTriggers");
+		return uid == victim->get_uid();
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellSummon", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"summonRoomsCheck", "enterRoomAllowed", "kCastDisappearToRoom",
+			"moveCharacter", "prepareSummonArrival", "kCastAppearToRoom", "kCustomMsgTwo",
+			"finishSummonArrival", "runGreetTriggers"}), sequence);
+}
+
+TEST_F(LuaManualRegistryTest, SummonRejectsWhenBothCasterAndVictimAreNpcs) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75353, "SummonNpcCaster");
+	caster->SetNpcAttribute(true);
+	auto *victim = MakeCharacter(75354, "SummonNpcVictim");
+	victim->SetNpcAttribute(true);
+	bool fail_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->has_descriptor = [](long) -> std::optional<bool> { return true; };
+	operations->has_valid_room = [](long) -> std::optional<bool> { return true; };
+	operations->send_spell_message = [caster, &fail_message](std::string_view key, long uid) {
+		fail_message = key == "kSummonFail" && uid == caster->get_uid();
+		return fail_message;
+	};
+	// No further stubs: reaching them would surface as a runtime error, proving the
+	// NPC-vs-NPC rejection stops the handler immediately.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellSummon", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(fail_message);
+}
+
+TEST_F(LuaManualRegistryTest, SummonRejectsCharmieNotMasteredByCaster) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75355, "SummonOutsiderCaster");
+	auto *victim = MakeCharacter(75356, "SummonUnownedCharmie");
+	victim->SetNpcAttribute(true);
+	bool fail_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->has_descriptor = [](long) -> std::optional<bool> { return true; };
+	operations->has_valid_room = [](long) -> std::optional<bool> { return true; };
+	operations->master_uid = [](long) -> std::optional<long> { return std::nullopt; };
+	operations->send_spell_message = [caster, &fail_message](std::string_view key, long uid) {
+		fail_message = key == "kSummonFail" && uid == caster->get_uid();
+		return fail_message;
+	};
+	// No further stubs: reaching them would surface as a runtime error, proving the
+	// master-mismatch rejection stops the handler before any room/state checks.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellSummon", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(fail_message);
+}
+
+TEST_F(LuaManualRegistryTest, SummonSendsNoticeForNpcCasterBlockedRoom) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75357, "SummonNoticeNpcCaster");
+	caster->SetNpcAttribute(true);
+	auto *victim = MakeCharacter(75358, "SummonNoticeVictim");
+	bool notice_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->has_descriptor = [](long) -> std::optional<bool> { return true; };
+	operations->has_valid_room = [](long) -> std::optional<bool> { return true; };
+	operations->is_charmice = [](long) -> std::optional<bool> { return false; };
+	operations->get_wait = [](long) -> std::optional<int> { return 0; };
+	operations->summon_rooms_check = [](long, long) -> std::optional<std::string> {
+		return std::optional<std::string>{"notice"};
+	};
+	operations->send_spell_message = [caster, &notice_message](std::string_view key, long uid) {
+		notice_message = key == "kCustomMsgOne" && uid == caster->get_uid();
+		return notice_message;
+	};
+	// No enterRoomAllowed/moveCharacter stubs: reaching them would surface as a
+	// runtime error, proving the "notice" room outcome stops the handler first.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.cvict_uid = victim->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellSummon", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(notice_message);
+}
+
+TEST_F(LuaManualRegistryTest, LocateObjectSendsMatchesAndConsultsClanChestWithLeftoverBudget) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75401, "LocateCaster");
+	auto *object = MakeObject();
+	std::vector<std::string> sent;
+	bool clan_chest_called = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->locate_object_candidates = [](std::string_view, int, int)
+			-> std::optional<lua_scripting::LuaLocateObjectResult> {
+		lua_scripting::LuaLocateObjectResult out;
+		out.candidates = {{"first item found\r\n", false, false}, {"second item found\r\n", false, false}};
+		out.remaining_budget = 3;
+		return out;
+	};
+	operations->locate_clan_chest_candidates = [&clan_chest_called](std::string_view, int, int budget)
+			-> std::optional<lua_scripting::LuaLocateChestResult> {
+		clan_chest_called = true;
+		lua_scripting::LuaLocateChestResult out;
+		out.remaining_budget = budget;
+		return out;
+	};
+	operations->send_raw_text = [caster, &sent](std::string_view text, long uid) {
+		if (uid == caster->get_uid()) sent.emplace_back(text);
+		return true;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.ovict_id = object->get_id();
+	ctx.level = 5;
+	ctx.argument = "sword";
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellLocateObject", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"first item found\r\n", "second item found\r\n"}), sent);
+	EXPECT_TRUE(clan_chest_called);
+}
+
+TEST_F(LuaManualRegistryTest, LocateObjectStillConsultsClanChestWhenWorldQuotaExactlyFilled) {
+	// Legacy quirk (world_objects.cpp:279, find_if_and_dec_number): once the world walk finds
+	// exactly as many matches as the budget allows, the decrement loop's `number > 1` guard
+	// leaves the caller's count at 1, not 0 -- so spell_locate_object.cpp:172's `if (j > 0)`
+	// still probes the clan chests once more even though the world quota was fully spent. This
+	// pins that behavior down: with tmp_lvl == 3 and exactly three world matches found, the
+	// remaining budget must come back as 1 (not 0), and the clan-chest phase must still run
+	// with that leftover budget of 1.
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75402, "LocateExhaustCaster");
+	auto *object = MakeObject();
+	std::vector<std::string> sent;
+	bool clan_chest_called = false;
+	int clan_chest_budget_seen = -1;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->locate_object_candidates = [](std::string_view, int, int)
+			-> std::optional<lua_scripting::LuaLocateObjectResult> {
+		lua_scripting::LuaLocateObjectResult out;
+		out.candidates = {{"first item found\r\n", false, false},
+				{"second item found\r\n", false, false},
+				{"third item found\r\n", false, false}};
+		out.remaining_budget = 1;
+		return out;
+	};
+	operations->locate_clan_chest_candidates = [&clan_chest_called, &clan_chest_budget_seen](
+			std::string_view, int, int budget) -> std::optional<lua_scripting::LuaLocateChestResult> {
+		clan_chest_called = true;
+		clan_chest_budget_seen = budget;
+		lua_scripting::LuaLocateChestResult out;
+		out.remaining_budget = budget;
+		return out;
+	};
+	operations->send_raw_text = [caster, &sent](std::string_view text, long uid) {
+		if (uid == caster->get_uid()) sent.emplace_back(text);
+		return true;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.ovict_id = object->get_id();
+	ctx.level = 3;
+	ctx.argument = "sword";
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellLocateObject", ctx);
+	EXPECT_TRUE(clan_chest_called);
+	EXPECT_EQ(1, clan_chest_budget_seen);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"first item found\r\n", "second item found\r\n", "third item found\r\n"}),
+			sent);
+}
+
+TEST_F(LuaManualRegistryTest, LocateObjectSendsCustomMsgOneWhenNothingFound) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75403, "LocateNothingCaster");
+	auto *object = MakeObject();
+	bool nothing_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->locate_object_candidates = [](std::string_view, int, int budget)
+			-> std::optional<lua_scripting::LuaLocateObjectResult> {
+		lua_scripting::LuaLocateObjectResult out;
+		out.remaining_budget = budget;
+		return out;
+	};
+	operations->locate_clan_chest_candidates = [](std::string_view, int, int budget)
+			-> std::optional<lua_scripting::LuaLocateChestResult> {
+		lua_scripting::LuaLocateChestResult out;
+		out.remaining_budget = budget;
+		return out;
+	};
+	operations->send_spell_message = [caster, &nothing_message](std::string_view key, long uid) {
+		nothing_message = key == "kCustomMsgOne" && uid == caster->get_uid();
+		return nothing_message;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.ovict_id = object->get_id();
+	ctx.level = 5;
+	ctx.argument = "nothing";
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellLocateObject", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(nothing_message);
+}
+
+TEST_F(LuaManualRegistryTest, LocateObjectReturnsImmediatelyWithoutOvict) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75404, "LocateNoObjectCaster");
+	// No operations stubbed at all: any call would surface as a runtime error,
+	// proving the missing-ovict guard returns before touching any primitive.
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellLocateObject", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+}
+
+TEST_F(LuaManualRegistryTest, AnimateDeadSpawnsSkeletonFromEmptyCorpseMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75501, "AnimateCaster");
+	auto *corpse = MakeObject();
+	std::vector<std::string> sequence;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->roll = [](int, int) { return 50; };
+	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
+	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 0; };
+	operations->create_necro_mob = [&sequence](int vnum) -> std::optional<std::uint64_t> {
+		sequence.emplace_back("createNecroMob");
+		return vnum == 3001 ? std::optional<std::uint64_t>{42} : std::nullopt;
+	};
+	operations->check_summon_protection = [&sequence](std::uint64_t handle) -> std::optional<bool> {
+		sequence.emplace_back("checkSummonProtection");
+		return handle == 42 ? std::optional{false} : std::nullopt;
+	};
+	operations->check_charmice_limit = [&sequence](std::uint64_t handle) -> std::optional<bool> {
+		sequence.emplace_back("checkCharmiceLimit");
+		return handle == 42 ? std::optional{true} : std::nullopt;
+	};
+	operations->finalize_necro_mob = [&sequence](std::uint64_t handle) -> std::optional<int> {
+		sequence.emplace_back("finalizeSummonedMob");
+		return handle == 42 ? std::optional{15} : std::nullopt;
+	};
+	operations->enhance_animate_dead = [&sequence](std::uint64_t handle, int mob_num, int duration) {
+		sequence.emplace_back("enhanceAnimateDead");
+		return handle == 42 && mob_num == 3001 && duration == 15;
+	};
+	operations->finish_necro_mob = [&sequence](std::uint64_t handle, std::uint64_t) {
+		sequence.emplace_back("finishNecroMob");
+		return handle == 42;
+	};
+	// No boostNecroDamage stub: kMobSkeleton (3001) is outside the necrodamager..lastNecroMob
+	// range, so reaching it would surface as a runtime error.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.ovict_id = corpse->get_id();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellAnimateDead", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"createNecroMob", "checkSummonProtection", "checkCharmiceLimit",
+			"finalizeSummonedMob", "enhanceAnimateDead", "finishNecroMob"}), sequence);
+}
+
+TEST_F(LuaManualRegistryTest, AnimateDeadAbortsWhenCharmiceLimitFails) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75502, "AnimateAbortCaster");
+	auto *corpse = MakeObject();
+	bool aborted = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->roll = [](int, int) { return 50; };
+	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
+	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 0; };
+	operations->create_necro_mob = [](int vnum) -> std::optional<std::uint64_t> {
+		return vnum == 3001 ? std::optional<std::uint64_t>{7} : std::nullopt;
+	};
+	operations->check_summon_protection = [](std::uint64_t handle) -> std::optional<bool> {
+		return handle == 7 ? std::optional{false} : std::nullopt;
+	};
+	operations->check_charmice_limit = [](std::uint64_t handle) -> std::optional<bool> {
+		return handle == 7 ? std::optional{false} : std::nullopt;
+	};
+	operations->abort_necro_mob = [&aborted](std::uint64_t handle, std::uint64_t) {
+		aborted = handle == 7;
+		return aborted;
+	};
+	// No finalizeSummonedMob/enhanceAnimateDead/finishNecroMob stubs: reaching them would
+	// surface as a runtime error, proving the charmice-limit failure aborts first.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.ovict_id = corpse->get_id();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellAnimateDead", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(aborted);
+}
+
+TEST_F(LuaManualRegistryTest, ResurrectionRejectsCorpseWithoutMobVnum) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75503, "ResurrectBadCorpseCaster");
+	auto *corpse = MakeObject();
+	bool bad_corpse_message = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
+	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 0; };
+	operations->send_spell_message = [caster, &bad_corpse_message](std::string_view key, long uid) {
+		bad_corpse_message = key == "kResurrectBadCorpse" && uid == caster->get_uid();
+		return bad_corpse_message;
+	};
+	// No further stubs: reaching them would surface as a runtime error, proving the
+	// missing-mob-vnum rejection stops the handler immediately.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.ovict_id = corpse->get_id();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellResurrection", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(bad_corpse_message);
+}
+
+TEST_F(LuaManualRegistryTest, ResurrectionHappyPathMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75504, "ResurrectCaster");
+	auto *corpse = MakeObject();
+	std::vector<std::string> sequence;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	// pfail = 10 + con*2 - roll(1, level) - castSuccess - remort*5 = 10 + 30 - 1 = 39 (below
+	// the fail-check roll below, so the pfail branch is never taken).
+	operations->roll = [](int, int max) { return max == 101 ? 100 : 1; };
+	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
+	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 100; };
+	operations->mob_prototype_stats = [](int vnum) -> std::optional<lua_scripting::LuaMobPrototypeStats> {
+		return vnum == 100 ? std::optional<lua_scripting::LuaMobPrototypeStats>{{20, 15}} : std::nullopt;
+	};
+	operations->cast_success = [](long) -> std::optional<int> { return 0; };
+	operations->remort = [](long) -> std::optional<int> { return 0; };
+	operations->create_necro_mob = [&sequence](int vnum) -> std::optional<std::uint64_t> {
+		sequence.emplace_back("createNecroMob");
+		return vnum == 100 ? std::optional<std::uint64_t>{9} : std::nullopt;
+	};
+	operations->rename_as_undead = [&sequence](std::uint64_t handle) {
+		sequence.emplace_back("renameAsUndead");
+		return handle == 9;
+	};
+	operations->check_summon_protection = [&sequence](std::uint64_t handle) -> std::optional<bool> {
+		sequence.emplace_back("checkSummonProtection");
+		return handle == 9 ? std::optional{false} : std::nullopt;
+	};
+	operations->check_charmice_limit = [&sequence](std::uint64_t handle) -> std::optional<bool> {
+		sequence.emplace_back("checkCharmiceLimit");
+		return handle == 9 ? std::optional{true} : std::nullopt;
+	};
+	operations->finalize_necro_mob = [&sequence](std::uint64_t handle) -> std::optional<int> {
+		sequence.emplace_back("finalizeSummonedMob");
+		return handle == 9 ? std::optional{10} : std::nullopt;
+	};
+	operations->finish_necro_mob = [&sequence](std::uint64_t handle, std::uint64_t) {
+		sequence.emplace_back("finishNecroMob");
+		return handle == 9;
+	};
+	// No boostNecroDamage/enhanceAnimateDead stubs: resurrection never calls either
+	// (they're animate-dead-only), so reaching them would surface as a runtime error.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.ovict_id = corpse->get_id();
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellResurrection", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ((std::vector<std::string>{"createNecroMob", "renameAsUndead", "checkSummonProtection",
+			"checkCharmiceLimit", "finalizeSummonedMob", "finishNecroMob"}), sequence);
 }
 
 TEST_F(LuaManualRegistryTest, DispatcherClearsSpellMemoryAndCasterLevel) {

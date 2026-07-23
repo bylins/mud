@@ -14,29 +14,41 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
 #include "engine/entities/room_data.h"
+#include "gameplay/abilities/feats.h"
 #include "gameplay/clans/house.h"
+#include "gameplay/communication/parcel.h"
 #include "gameplay/core/constants.h"
+#include "gameplay/core/remort.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/magic/magic.h"
 #include "gameplay/magic/magic_internal.h"
+#include "gameplay/magic/magic_rooms.h"
 #include "gameplay/magic/spell_messages.h"
 #include "gameplay/magic/magic_utils.h"
 #include "gameplay/magic/spells.h"
 #include "gameplay/mechanics/condition.h"
+#include "gameplay/mechanics/depot.h"
 #include "gameplay/mechanics/dungeons.h"
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/identify.h"
 #include "gameplay/mechanics/liquid.h"
+#include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/mount.h"
+#include "gameplay/mechanics/portal.h"
 #include "gameplay/mechanics/saving.h"
 #include "gameplay/mechanics/sight.h"
+#include "gameplay/mechanics/summon.h"
 #include "gameplay/mechanics/weather.h"
 #include "engine/core/target_resolver.h"
 #include "engine/ui/cmd/do_flee.h"
 #include "engine/ui/cmd_god/do_stat.h"
+#include "utils/grammar/gender.h"
+#include "utils/logger.h"
 #include "utils/random.h"
 #include "utils/utils.h"
 #include "utils/utils_parse.h"
+
+#include <unordered_map>
 
 #include <memory>
 #include <optional>
@@ -44,10 +56,26 @@
 
 extern const char *what_sky_type[];   // defined in magic_utils.cpp (shared with dg scripts)
 
+// Necromancy mob-construction helpers (defined in magic.cpp; used to be file-static there,
+// un-static'd so the Lua bridge can drive AnimateDead/Resurrection's post-spawn mechanics
+// while keeping the tier-selection formula and pfail roll in Lua).
+MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level);
+void RenameAsUndead(CharData *ch, CharData *mob);
+void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id);
+void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num, ESpell spell_id, int charm_duration);
+void SpillCorpseContents(CharData *ch, ObjData *obj);
+
 namespace {
 
 struct LuaManualRuntime {
 	ActionContext *context{nullptr};
+	// ReadMobile() places the mob into character_list and assigns a real uid immediately, so
+	// this is not a workaround for a missing identity -- it is a scratch handle that lets Lua
+	// refer to the same freshly-created mob across several primitive calls (protection/charmice
+	// checks, finalize) during a single necromancy cast without having to look the uid back up
+	// through the caster's surrounding context each time.
+	std::unordered_map<std::uint64_t, CharData *> pending_mobs;
+	std::uint64_t next_pending_handle{1};
 };
 
 CharData *FindRuntimeCharacter(long uid) {
@@ -64,6 +92,12 @@ ObjData *FindRuntimeObject(std::uint64_t id) {
 	if (id == 0) return nullptr;
 	const auto object = world_objects.find_by_id(static_cast<object_id_t>(id));
 	return object && !object->get_extracted_list() ? object.get() : nullptr;
+}
+
+CharData *FindPendingMob(const std::shared_ptr<LuaManualRuntime> &runtime, std::uint64_t handle) {
+	if (handle == 0) return nullptr;
+	const auto it = runtime->pending_mobs.find(handle);
+	return it != runtime->pending_mobs.end() ? it->second : nullptr;
 }
 
 std::optional<ESpellMsg> ParseSpellMessageKey(std::string_view key) {
@@ -129,7 +163,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		return true;
 	};
 	operations->spell_act = [runtime](std::string_view key, long actor_uid, long target_uid,
-			std::uint64_t object_id, bool hide_invisible, bool arena_listen) {
+			std::uint64_t object_id, bool hide_invisible, bool arena_listen, std::string_view recipient_override) {
 		if (!runtime->context) return false;
 		auto *actor = FindRuntimeCharacter(actor_uid);
 		auto *target = FindRuntimeCharacter(target_uid);
@@ -137,7 +171,11 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		const auto message_key = ParseSpellMessageKey(key);
 		if (!actor || !message_key) return false;
 		int recipient = 0;
-		if (EndsWith(key, "ToRoom")) recipient = kToRoom | (arena_listen ? kToArenaListen : 0);
+		if (recipient_override == "toRoom") recipient = kToRoom | (arena_listen ? kToArenaListen : 0);
+		else if (recipient_override == "toVict") recipient = kToVict;
+		else if (recipient_override == "toChar") recipient = kToChar;
+		else if (!recipient_override.empty()) return false;
+		else if (EndsWith(key, "ToRoom")) recipient = kToRoom | (arena_listen ? kToArenaListen : 0);
 		else if (EndsWith(key, "ToVict")) recipient = kToVict;
 		else if (EndsWith(key, "ToChar")) recipient = kToChar;
 		else return false;
@@ -437,6 +475,507 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		}
 		return true;
 	};
+	operations->is_summonable = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return target->IsFlagged(EPrf::KSummonable);
+	};
+	operations->is_godscursed = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return static_cast<bool>(GET_GOD_FLAG(target, EGf::kGodscurse));
+	};
+	operations->is_charmice = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return IsCharmice(target);
+	};
+	operations->remort = [runtime](long uid) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return remort::GetRealRemort(target);
+	};
+	operations->portal_target_room = [runtime](long uid) -> std::optional<int> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		const RoomRnum fnd_room = target->in_room;
+		if (fnd_room == kNowhere) return std::nullopt;
+		if (!privilege::IsGod(caster) &&
+				(SECT(fnd_room) == ESector::kSecret ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kDeathTrap) ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kSlowDeathTrap) ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kIceTrap) ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kTunnel) ||
+					ROOM_FLAGGED(fnd_room, ERoomFlag::kGodsRoom))) {
+			return std::nullopt;
+		}
+		return static_cast<int>(world[fnd_room]->vnum);
+	};
+	operations->pk_action_type_summon = [runtime](long uid) -> std::optional<std::string> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		switch (::pk_action_type_summon(runtime->context->caster(), target)) {
+			case PK_ACTION_NO: return std::string("none");
+			case PK_ACTION_FIGHT: return std::string("fight");
+			case PK_ACTION_REVENGE: return std::string("revenge");
+			case PK_ACTION_KILL: return std::string("kill");
+		}
+		return std::string("none");
+	};
+	operations->increment_pk_revenge = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return ::pk_increment_revenge(runtime->context->caster(), target) != 0;
+	};
+	operations->is_arena_master_here = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *caster = FindRuntimeCharacter(uid);
+		if (!caster || caster->in_room == kNowhere) return std::nullopt;
+		return privilege::CheckFlag(caster, privilege::kArenaMaster)
+				&& ROOM_FLAGGED(caster->in_room, ERoomFlag::kArena);
+	};
+	operations->open_portal = [runtime](long uid, bool pk_portal) -> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target || caster->in_room == kNowhere || target->in_room == kNowhere) return std::nullopt;
+		const RoomRnum fnd_room = target->in_room;
+		const long pk_unique = pk_portal ? caster->get_uid() : 0;
+		if (room_spells::RoomHasPortal(world[caster->in_room])) {
+			bool remove = false;
+			for (const auto &aff : world[caster->in_room]->affected) {
+				if (room_spells::IsPortalAffect(aff->affect_type)) {
+					if (aff->caster_id == caster->get_uid() && aff->modifier == fnd_room) {
+						remove = true;
+						break;
+					}
+				}
+			}
+			if (remove) {
+				RemovePortalGate(caster->in_room);
+			}
+		}
+		AddPortalTimer(caster, world[fnd_room], caster->in_room, 29, pk_unique);
+		const auto &dest_pentagram = MUD::SpellMessages().GetMessage(
+				runtime->context->spell_id(), pk_portal ? ESpellMsg::kCustomMsgTwo : ESpellMsg::kCustomMsgOne);
+		act(dest_pentagram, false, world[fnd_room]->first_character(), nullptr, nullptr, kToChar);
+		act(dest_pentagram, false, world[fnd_room]->first_character(), nullptr, nullptr, kToRoom);
+		CheckAutoNosummon(target);
+		if (privilege::CheckFlag(caster, privilege::kArenaMaster) && ROOM_FLAGGED(caster->in_room, ERoomFlag::kArena)) {
+			return true;
+		}
+		AddPortalTimer(caster, world[caster->in_room], fnd_room, 29, pk_unique);
+		const auto &caster_pentagram = MUD::SpellMessages().GetMessage(
+				runtime->context->spell_id(), pk_portal ? ESpellMsg::kCustomMsgTwo : ESpellMsg::kCustomMsgOne);
+		act(caster_pentagram, false, world[caster->in_room]->first_character(), nullptr, nullptr, kToChar);
+		act(caster_pentagram, false, world[caster->in_room]->first_character(), nullptr, nullptr, kToRoom);
+		return true;
+	};
+	operations->send_raw_text = [runtime](std::string_view text, long recipient_uid) {
+		if (!runtime->context || text.empty()) return false;
+		auto *recipient = FindRuntimeCharacter(recipient_uid);
+		if (!recipient) return false;
+		SendMsgToChar(std::string(text), recipient);
+		return true;
+	};
+	operations->has_descriptor = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return target->desc != nullptr;
+	};
+	operations->master_uid = [runtime](long uid) -> std::optional<long> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target || !target->has_master()) return std::nullopt;
+		return target->get_master()->get_uid();
+	};
+	operations->is_no_rentable = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return NORENTABLE(target) != 0;
+	};
+	operations->has_enemy = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return target->GetEnemy() != nullptr;
+	};
+	operations->get_wait = [runtime](long uid) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return target->get_wait();
+	};
+	operations->summon_rooms_check = [runtime](long caster_uid, long target_uid) -> std::optional<std::string> {
+		if (!runtime->context) return std::nullopt;
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		auto *target = FindRuntimeCharacter(target_uid);
+		if (!caster || !target) return std::nullopt;
+		const RoomRnum ch_room = caster->in_room;
+		const RoomRnum vic_room = target->in_room;
+		if (ch_room == kNowhere || vic_room == kNowhere) return std::nullopt;
+		const bool grouped = group::same_group(caster, target);
+		if (ROOM_FLAGGED(ch_room, ERoomFlag::kNoSummonOut)
+				|| ROOM_FLAGGED(ch_room, ERoomFlag::kDeathTrap)
+				|| ROOM_FLAGGED(ch_room, ERoomFlag::kSlowDeathTrap)
+				|| ROOM_FLAGGED(ch_room, ERoomFlag::kTunnel)
+				|| ROOM_FLAGGED(ch_room, ERoomFlag::kNoBattle)
+				|| ROOM_FLAGGED(ch_room, ERoomFlag::kGodsRoom)
+				|| SECT(ch_room) == ESector::kSecret
+				|| (!grouped && (ROOM_FLAGGED(ch_room, ERoomFlag::kPeaceful) || ROOM_FLAGGED(ch_room, ERoomFlag::kArena)))) {
+			return std::string("blocked");
+		}
+		if (!Clan::MayEnter(target, ch_room, kHousePortal) && !target->has_master() && target->get_master() != caster) {
+			return std::string("blocked");
+		}
+		if (!caster->IsNpc()) {
+			if (ROOM_FLAGGED(vic_room, ERoomFlag::kNoSummonOut)
+					|| ROOM_FLAGGED(vic_room, ERoomFlag::kGodsRoom)
+					|| !Clan::MayEnter(caster, vic_room, kHousePortal)
+					|| AFF_FLAGGED(target, EAffect::kNoTeleport)
+					|| (!grouped && (ROOM_FLAGGED(vic_room, ERoomFlag::kTunnel) || ROOM_FLAGGED(vic_room, ERoomFlag::kArena)))) {
+				return std::string("blocked");
+			}
+		} else {
+			if (ROOM_FLAGGED(vic_room, ERoomFlag::kNoSummonOut) || AFF_FLAGGED(target, EAffect::kNoTeleport)) {
+				return std::string("notice");
+			}
+		}
+		return std::string("ok");
+	};
+	operations->prepare_summon_arrival = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		CheckAutoNosummon(target);
+		target->SetPosition(EPosition::kStand);
+		return true;
+	};
+	operations->finish_summon_arrival = [runtime](long uid, int old_room_vnum) -> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		mount::Dismount(target);
+		sight::look_at_room(target, 0);
+		const RoomRnum vic_room = GetRoomRnum(static_cast<RoomVnum>(old_room_vnum));
+		const RoomRnum ch_room = target->in_room;
+		if (vic_room != kNowhere) {
+			for (auto *k : target->followers) {
+				if (k->in_room == vic_room && AFF_FLAGGED(k, EAffect::kCharmed) && !k->GetEnemy()) {
+					act(MUD::SpellMessages().GetMessage(runtime->context->spell_id(), ESpellMsg::kCastDisappearToRoom),
+							true, k, nullptr, nullptr, kToRoom | kToArenaListen);
+					RemoveCharFromRoom(k);
+					PlaceCharToRoom(k, ch_room);
+					act(MUD::SpellMessages().GetMessage(runtime->context->spell_id(), ESpellMsg::kCustomMsgThree),
+							true, k, nullptr, nullptr, kToRoom | kToArenaListen);
+					act(MUD::SpellMessages().GetMessage(runtime->context->spell_id(), ESpellMsg::kCustomMsgTwo),
+							false, caster, nullptr, k, kToVict);
+				}
+			}
+		}
+		return true;
+	};
+	operations->has_valid_room = [runtime](long uid) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return target->in_room != kNowhere;
+	};
+	// The roll happens inside this primitive, before any other check, matching the C++
+	// fallback's find_if_and_dec_number iteration order (spell_locate_object.cpp:43) exactly --
+	// including its early stop once `budget` matches have been found. `chance` and `budget` are
+	// computed in Lua from the caster's stats (the formula stays in Lua); only the walk over
+	// world_objects -- which only C++ can do in the fallback's exact order/short-circuit shape --
+	// lives here. This keeps a controlled/seeded RNG in parity with the fallback.
+	operations->locate_object_candidates = [runtime](std::string_view name, int chance, int budget)
+			-> std::optional<lua_scripting::LuaLocateObjectResult> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *ch = runtime->context->caster();
+		const std::string name_str(name);
+		const bool is_god = privilege::IsGod(ch);
+		lua_scripting::LuaLocateObjectResult out;
+		int found = 0;
+		for (const auto &obj_ptr : world_objects) {
+			if (found >= budget) break;
+			auto *i = obj_ptr.get();
+			if (!i) continue;
+			const bool is_corpse = IS_CORPSE(i);
+			bool bloody_corpse = false;
+			if (!is_god) {
+				if (number(1, 100) > chance) continue;
+				if (is_corpse) {
+					bloody_corpse = bloody::CatchBloodyCorpse(i);
+					if (!bloody_corpse) continue;
+				}
+			}
+			if (i->has_flag(EObjFlag::kNolocate) && i->get_carried_by() != ch) continue;
+			if (SECT(i->get_in_room()) == ESector::kSecret) continue;
+			if (i->get_carried_by()) {
+				auto *carried_by = i->get_carried_by();
+				if (!character_list.get_character_by_address(carried_by)) continue;
+				if (!ValidRnum(carried_by->in_room)) continue;
+				if (SECT(carried_by->in_room) == ESector::kSecret || privilege::IsImmortal(carried_by)) continue;
+			}
+			if (!isname(name_str, i->get_aliases())) continue;
+
+			std::string message;
+			if (i->get_carried_by()) {
+				auto *carried_by = i->get_carried_by();
+				const bool same_zone = world[ch->in_room]->zone_rn == world[carried_by->in_room]->zone_rn;
+				if (!carried_by->IsNpc() || same_zone || bloody_corpse) {
+					sprintf(buf, "%s наход%sся у %s в инвентаре.\r\n", i->get_short_description().c_str(),
+							grammar::ObjPluralVerbEnding(i->get_sex()), sight::PersonName(carried_by, ch, 1));
+					message = buf;
+				} else {
+					continue;
+				}
+			} else if (i->get_in_room() != kNowhere && i->get_in_room()) {
+				const auto room = i->get_in_room();
+				const bool same_zone = world[ch->in_room]->zone_rn == world[room]->zone_rn;
+				if (same_zone) {
+					sprintf(buf, "%s наход%sся в комнате '%s'\r\n", i->get_short_description().c_str(),
+							grammar::ObjPluralVerbEnding(i->get_sex()), world[room]->name);
+					message = buf;
+				} else {
+					continue;
+				}
+			} else if (i->get_in_obj()) {
+				if (Clan::is_clan_chest(i->get_in_obj())) {
+					continue;
+				}
+				if (!is_god) {
+					if (i->get_in_obj()->get_carried_by()) {
+						if (i->get_in_obj()->get_carried_by()->IsNpc() && i->has_flag(EObjFlag::kNolocate)) {
+							continue;
+						}
+					}
+					if (i->get_in_obj()->get_in_room() != kNowhere && i->get_in_obj()->get_in_room()) {
+						if (i->has_flag(EObjFlag::kNolocate) && !bloody_corpse) {
+							continue;
+						}
+					}
+					if (i->get_in_obj()->get_worn_by()) {
+						auto *worn_by = i->get_in_obj()->get_worn_by();
+						if (worn_by->IsNpc() && i->has_flag(EObjFlag::kNolocate) && !bloody_corpse) {
+							continue;
+						}
+					}
+				}
+				sprintf(buf, "%s наход%sся в %s.\r\n", i->get_short_description().c_str(),
+						grammar::ObjPluralVerbEnding(i->get_sex()),
+						i->get_in_obj()->get_PName(grammar::ECase::kPre).c_str());
+				message = buf;
+			} else if (i->get_worn_by()) {
+				auto *worn_by = i->get_worn_by();
+				const bool same_zone = world[ch->in_room]->zone_rn == world[worn_by->in_room]->zone_rn;
+				if (!worn_by->IsNpc() || same_zone || bloody_corpse) {
+					sprintf(buf, "%s надет%s на %s.\r\n", i->get_short_description().c_str(),
+							grammar::ObjSexEnding(i->get_sex(), 6), sight::PersonName(worn_by, ch, 3));
+					message = buf;
+				} else {
+					continue;
+				}
+			} else {
+				std::string locate_msg = Depot::PrintSpellLocateObject(ch, i);
+				if (!locate_msg.empty()) {
+					message = locate_msg;
+				} else {
+					locate_msg = Parcel::PrintSpellLocateObject(ch, i);
+					if (!locate_msg.empty()) {
+						message = locate_msg;
+					} else {
+						sprintf(buf, "Местоположение %s неопределимо.\r\n", OBJN(i, ch, grammar::ECase::kGen));
+						message = buf;
+					}
+				}
+			}
+			out.candidates.push_back({message, is_corpse, bloody_corpse});
+			++found;
+		}
+		// Legacy quirk (world_objects.cpp:279, find_if_and_dec_number): the decrement loop's
+		// `number > 1` guard means the caller's count bottoms out at 1, not 0, once the walk
+		// finds exactly `budget` matches -- so spell_locate_object.cpp:172 (`if (j > 0)`) still
+		// probes the clan chests once more even after the world quota is fully spent. Only when
+		// the walk runs out of matches before reaching budget does the leftover equal the plain
+		// `budget - found`. Replicated here (rather than a flat `budget - found`) so a
+		// controlled/seeded RNG stays in parity with the fallback in this branch too.
+		out.remaining_budget = (found < budget) ? (budget - found) : (budget > 0 ? 1 : 0);
+		return out;
+	};
+	// Same budget/order-parity approach as locate_object_candidates above: the fallback's
+	// clan-chest walk (house.cpp, Clan::print_spell_locate_object) rolls the identical chance
+	// formula per-item, before the name/kNolocate filters, and shares the caster's leftover
+	// find-budget with the world-object walk. `chance` is passed in from Lua rather than
+	// recomputed here so the formula itself still lives in exactly one place (Lua), matching
+	// the plan's note that the C++ fallback duplicates this formula across three call sites.
+	operations->locate_clan_chest_candidates = [runtime](std::string_view name, int chance, int budget)
+			-> std::optional<lua_scripting::LuaLocateChestResult> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *ch = runtime->context->caster();
+		const std::string name_str(name);
+		const bool is_god = privilege::IsGod(ch);
+		const bool grgod = privilege::IsGrGod(ch);
+		lua_scripting::LuaLocateChestResult out;
+		out.remaining_budget = budget;
+		for (const auto &clan : Clan::ClanList) {
+			if (out.remaining_budget <= 0) break;
+			const RoomRnum chest_room_rnum = GetRoomRnum(static_cast<RoomVnum>(clan->get_chest_room()));
+			if (chest_room_rnum == kNowhere) continue;
+			for (auto *chest : world[chest_room_rnum]->contents) {
+				if (!Clan::is_clan_chest(chest)) continue;
+				for (auto *temp = chest->get_contains(); temp; temp = temp->get_next_content()) {
+					if (out.remaining_budget <= 0) break;
+					if (!is_god) {
+						if (number(1, 100) > chance) continue;
+						if (temp->has_flag(EObjFlag::kNolocate)) continue;
+					}
+					if (!isname(name_str, temp->get_aliases())) continue;
+					sprintf(buf, "%s наход%sся в хранилище дружины '%s'.",
+							temp->get_short_description().c_str(),
+							grammar::ObjPluralVerbEnding(temp->get_sex()), clan->GetAbbrev());
+					if (grgod) {
+						sprintf(buf2, " Vnum предмета: %d", GET_OBJ_VNUM(temp));
+						strcat(buf, buf2);
+					}
+					strcat(buf, "\r\n");
+					out.candidates.emplace_back(buf);
+					--out.remaining_budget;
+				}
+				break;
+			}
+		}
+		return out;
+	};
+	operations->is_corpse = [runtime](std::uint64_t object_id) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *object = FindRuntimeObject(object_id);
+		if (!object) return std::nullopt;
+		return IS_CORPSE(object);
+	};
+	operations->corpse_mob_vnum = [runtime](std::uint64_t object_id) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *object = FindRuntimeObject(object_id);
+		if (!object) return std::nullopt;
+		return GET_OBJ_VAL(object, 2);
+	};
+	operations->mob_prototype_stats = [runtime](int vnum) -> std::optional<lua_scripting::LuaMobPrototypeStats> {
+		if (!runtime->context) return std::nullopt;
+		const auto rnum = GetMobRnum(vnum);
+		if (rnum < 0) return std::nullopt;
+		CharData *proto = mob_proto + rnum;
+		return lua_scripting::LuaMobPrototypeStats{GetRealLevel(proto), proto->get_con()};
+	};
+	operations->cast_success = [runtime](long uid) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return GET_CAST_SUCCESS(target);
+	};
+	operations->has_feat = [runtime](long uid, std::string_view name) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		try {
+			return CanUseFeat(target, ITEM_BY_NAME<EFeat>(std::string(name)));
+		} catch (const std::out_of_range &) {
+			return std::nullopt;
+		}
+	};
+	operations->create_necro_mob = [runtime](int vnum) -> std::optional<std::uint64_t> {
+		if (!runtime->context) return std::nullopt;
+		CharData *mob = ReadMobile(-vnum, kVirtual);
+		if (!mob) return std::nullopt;
+		const auto handle = runtime->next_pending_handle++;
+		runtime->pending_mobs[handle] = mob;
+		return handle;
+	};
+	operations->extract_corpse_object = [runtime](std::uint64_t object_id) {
+		if (!runtime->context) return false;
+		auto *object = FindRuntimeObject(object_id);
+		if (!object) return false;
+		ExtractObjFromWorld(object);
+		return true;
+	};
+	operations->rename_as_undead = [runtime](std::uint64_t handle) {
+		if (!runtime->context || !runtime->context->caster()) return false;
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		RenameAsUndead(runtime->context->caster(), mob);
+		return true;
+	};
+	operations->check_summon_protection = [runtime](std::uint64_t handle) -> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		const bool protected_target = IsSummonTargetProtected(
+				runtime->context->caster(), mob, runtime->context->spell_id());
+		if (protected_target) {
+			// IsSummonTargetProtected already extracted the mob on a protected hit -- drop the
+			// handle now so the Run() safety net does not try to extract it a second time.
+			runtime->pending_mobs.erase(handle);
+		}
+		return protected_target;
+	};
+	operations->boost_necro_damage = [runtime](std::uint64_t handle) {
+		if (!runtime->context || !runtime->context->caster()) return false;
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		BoostNecroDamage(runtime->context->caster(), mob, runtime->context->spell_id());
+		return true;
+	};
+	operations->check_charmice_limit = [runtime](std::uint64_t handle) -> std::optional<bool> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		return CheckCharmices(runtime->context->caster(), mob, runtime->context->spell_id()) != 0;
+	};
+	operations->abort_necro_mob = [runtime](std::uint64_t handle, std::uint64_t object_id) {
+		if (!runtime->context) return false;
+		auto *mob = FindPendingMob(runtime, handle);
+		auto *object = FindRuntimeObject(object_id);
+		if (!mob || !object) return false;
+		ExtractCharFromWorld(mob, false);
+		ExtractObjFromWorld(object);
+		runtime->pending_mobs.erase(handle);
+		return true;
+	};
+	operations->finalize_necro_mob = [runtime](std::uint64_t handle) -> std::optional<int> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		return FinalizeSummonedMob(runtime->context->caster(), mob, runtime->context->spell_id(), false);
+	};
+	operations->enhance_animate_dead = [runtime](std::uint64_t handle, int mob_num, int duration) {
+		if (!runtime->context || !runtime->context->caster()) return false;
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return false;
+		EnhanceAnimateDead(runtime->context->caster(), mob, static_cast<MobVnum>(mob_num),
+				runtime->context->spell_id(), duration);
+		return true;
+	};
+	operations->finish_necro_mob = [runtime](std::uint64_t handle, std::uint64_t object_id) {
+		if (!runtime->context || !runtime->context->caster()) return false;
+		auto *caster = runtime->context->caster();
+		auto *mob = FindPendingMob(runtime, handle);
+		auto *object = FindRuntimeObject(object_id);
+		if (!mob || !object) return false;
+		mob->SetFlag(EMobFlag::kNoSkillTrain);
+		SpillCorpseContents(caster, object);
+		mob->char_specials.saved.alignment = caster->char_specials.saved.alignment;
+		runtime->pending_mobs.erase(handle);
+		return true;
+	};
 	operations->drink_container = [runtime](std::uint64_t object_id)
 			-> std::optional<lua_scripting::LuaDrinkContainerState> {
 		if (!runtime->context) return std::nullopt;
@@ -523,6 +1062,21 @@ LuaManualResult LuaManualDispatcher::Run(std::string_view handler_name, ActionCo
 	const auto spell_ctx = BuildLuaSpellContext(ctx, runtime);
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler(handler_name, spell_ctx);
 	runtime->context = nullptr;
+
+	// Safety net: a Lua runtime error (or a buggy script) between createNecroMob and its
+	// matching abortNecroMob/finishNecroMob leaves a mob in character_list (ReadMobile
+	// registers it immediately) with no owner and no room. Extract anything still pending
+	// rather than leak it into the world permanently.
+	if (!runtime->pending_mobs.empty()) {
+		err_log("Lua manual handler '%s' left %zu necro mob(s) unfinished; extracting",
+				std::string(handler_name).c_str(), runtime->pending_mobs.size());
+		for (auto &entry : runtime->pending_mobs) {
+			if (entry.second) {
+				ExtractCharFromWorld(entry.second, false);
+			}
+		}
+		runtime->pending_mobs.clear();
+	}
 
 	switch (result.status) {
 		case lua_scripting::ELuaSpellHandlerStatus::kExecuted:

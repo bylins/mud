@@ -32,10 +32,31 @@ struct LuaDrinkContainerState {
 	bool is_water{false};
 };
 
+struct LuaLocateObjectCandidate {
+	std::string message;
+	bool is_corpse{false};
+	bool bloody{false};
+};
+
+struct LuaLocateObjectResult {
+	std::vector<LuaLocateObjectCandidate> candidates;
+	int remaining_budget{0};
+};
+
+struct LuaLocateChestResult {
+	std::vector<std::string> candidates;
+	int remaining_budget{0};
+};
+
+struct LuaMobPrototypeStats {
+	int level{0};
+	int con{0};
+};
+
 struct LuaSpellOperations {
 	std::function<bool()> is_active;
 	std::function<bool(std::string_view, long)> send_spell_message;
-	std::function<bool(std::string_view, long, long, std::uint64_t, bool, bool)> spell_act;
+	std::function<bool(std::string_view, long, long, std::uint64_t, bool, bool, std::string_view)> spell_act;
 	std::function<std::optional<ELuaSpellStageResult>(ELuaSpellStage, long)> run_stage;
 	std::function<std::optional<bool>(long, std::string_view, int)> saving;
 	std::function<std::optional<int>(long)> pk_action_type;
@@ -69,6 +90,42 @@ struct LuaSpellOperations {
 	std::function<std::optional<int>(std::string_view)> resolve_sky_argument;
 	std::function<int(std::string_view, int, int, int)> roll_precipitation;
 	std::function<bool(int, int, int, std::string_view)> apply_zone_weather;
+	std::function<std::optional<bool>(long)> is_summonable;
+	std::function<std::optional<bool>(long)> is_godscursed;
+	std::function<std::optional<bool>(long)> is_charmice;
+	std::function<std::optional<int>(long)> remort;
+	std::function<std::optional<int>(long)> portal_target_room;
+	std::function<std::optional<std::string>(long)> pk_action_type_summon;
+	std::function<std::optional<bool>(long)> increment_pk_revenge;
+	std::function<std::optional<bool>(long)> is_arena_master_here;
+	std::function<std::optional<bool>(long, bool)> open_portal;
+	std::function<bool(std::string_view, long)> send_raw_text;
+	std::function<std::optional<bool>(long)> has_descriptor;
+	std::function<std::optional<long>(long)> master_uid;
+	std::function<std::optional<bool>(long)> is_no_rentable;
+	std::function<std::optional<bool>(long)> has_enemy;
+	std::function<std::optional<int>(long)> get_wait;
+	std::function<std::optional<std::string>(long, long)> summon_rooms_check;
+	std::function<std::optional<bool>(long)> prepare_summon_arrival;
+	std::function<std::optional<bool>(long, int)> finish_summon_arrival;
+	std::function<std::optional<bool>(long)> has_valid_room;
+	std::function<std::optional<LuaLocateObjectResult>(std::string_view, int, int)> locate_object_candidates;
+	std::function<std::optional<LuaLocateChestResult>(std::string_view, int, int)> locate_clan_chest_candidates;
+	std::function<std::optional<bool>(std::uint64_t)> is_corpse;
+	std::function<std::optional<int>(std::uint64_t)> corpse_mob_vnum;
+	std::function<std::optional<LuaMobPrototypeStats>(int)> mob_prototype_stats;
+	std::function<std::optional<int>(long)> cast_success;
+	std::function<std::optional<bool>(long, std::string_view)> has_feat;
+	std::function<std::optional<std::uint64_t>(int)> create_necro_mob;
+	std::function<bool(std::uint64_t)> extract_corpse_object;
+	std::function<bool(std::uint64_t)> rename_as_undead;
+	std::function<std::optional<bool>(std::uint64_t)> check_summon_protection;
+	std::function<bool(std::uint64_t)> boost_necro_damage;
+	std::function<std::optional<bool>(std::uint64_t)> check_charmice_limit;
+	std::function<bool(std::uint64_t, std::uint64_t)> abort_necro_mob;
+	std::function<std::optional<int>(std::uint64_t)> finalize_necro_mob;
+	std::function<bool(std::uint64_t, int, int)> enhance_animate_dead;
+	std::function<bool(std::uint64_t, std::uint64_t)> finish_necro_mob;
 };
 
 struct LuaSpellEventContext {

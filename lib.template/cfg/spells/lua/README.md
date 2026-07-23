@@ -104,6 +104,84 @@ Entity-view предоставляют только операции чтени�
 - `ctx:applyZoneWeather(skyType, weatherType, duration, message)` атомарно
   применяет погоду ко всем открытым комнатам текущей зоны и оповещает занятые
   комнаты;
+- `ctx:sendRawText(text, recipient)` отправляет уже готовую строку получателю
+  (для сообщений, которые формируются по месту, а не берутся из каталога);
+- `ctx:isSummonable(target)`, `ctx:isGodscursed(target)`,
+  `ctx:isCharmice(target)` и `ctx:remort(target)` -- точечные аксессоры
+  summon/portal (флаг `KSummonable`, `EGf::kGodscurse`, `IsCharmice`,
+  `GetRealRemort`);
+- `ctx:portalTargetRoom(target)` проверяет ловушки/секретный
+  сектор/godsroom для комнаты цели портала (без доступа в дом клана -- в
+  отличие от `relocateTargetRoom`) и возвращает vnum либо `nil`;
+- `ctx:pkActionTypeSummon(target)` -- вариант `pkActionType` для
+  summon/portal, тот же набор строк;
+- `ctx:incrementPkRevenge(target)` учитывает месть при агрессивном
+  portal/summon;
+- `ctx:isArenaMasterHere(actor)` проверяет флаг арена-мастера и то, что
+  комната отмечена как арена;
+- `ctx:openPortal(target, pkPortal)` атомарно открывает/переоткрывает
+  портальные врата (снятие старых, простановка обеих сторон,
+  пентаграм-сообщения, `CheckAutoNosummon`) -- решение открывать портал и
+  выбор `pkPortal` остаются за вызывающим Lua-кодом;
+- `ctx:hasDescriptor(target)`, `ctx:masterUid(target)`,
+  `ctx:isNoRentable(target)`, `ctx:hasEnemy(target)`, `ctx:getWait(target)` и
+  `ctx:hasValidRoom(target)` -- точечные аксессоры для summon (наличие
+  дескриптора, uid хозяина чармиса или `nil`, `NORENTABLE`, наличие врага,
+  тайм-аут действия, `in_room ~= kNowhere`);
+- `ctx:summonRoomsCheck(caster, target)` повторяет двусторонние проверки
+  room-flags и доступа в дом клана для summon и возвращает `"ok"`,
+  `"blocked"` (kSummonFail) или `"notice"` (kCustomMsgOne для
+  NPC-заклинателя) -- сам выбор сообщения остаётся в Lua;
+- `ctx:prepareSummonArrival(target)` выполняет `CheckAutoNosummon` и ставит
+  цель на ноги перед появлением; `ctx:finishSummonArrival(target,
+  oldRoomVnum)` деманчивает, осматривает новую комнату и подтягивает
+  зачарованных последователей цели из `oldRoomVnum`;
+- `ctx:locateObjectCandidates(name, chance, budget)` -- проход по объектам
+  мира в порядке C++ fallback (`spell_locate_object.cpp`): шанс `chance`
+  бросается на каждый объект до фильтра по имени/privacy, ровно как в
+  fallback, а проход останавливается, как только найдено `budget`
+  совпадений. Возвращает `{candidates = {{message, isCorpse, bloody}, ...},
+  remainingBudget}`. `remainingBudget` воспроизводит легаси-особенность
+  `world_objects.cpp::find_if_and_dec_number` (используется в
+  `spell_locate_object.cpp`): если совпадений нашлось меньше, чем `budget`,
+  остаток -- обычная разность `budget - найдено`; но если совпадений нашлось
+  ровно `budget`, легаси-цикл (`while (... && number > 1)`) оставляет
+  счётчик равным **1**, а не 0 -- поэтому `remainingBudget` в этом случае
+  тоже 1, и `if (j > 0)` на стороне вызова (spell_locate_object.cpp:172)
+  всё равно даёт ещё одну попытку по клановым сундукам, даже когда мировой
+  лимит формально исчерпан. Сами `chance` (40 + max((INT-25)*2, 0), 100 для
+  богов) и `budget` (уровень каста или 300 для богов) вычисляются в Lua --
+  в C++ остаётся только бросок, порядок обхода и это легаси-округление
+  бюджета, которые обязаны совпадать с fallback для parity под управляемым
+  RNG;
+- `ctx:locateClanChest(name, chance, budget)` -- тот же подход для клановых
+  сундуков: тот же `chance` (без пересчёта в C++, чтобы формула не
+  дублировалась) и общий с мировым поиском остаток `budget`. Возвращает
+  `{candidates = {message, ...}, remainingBudget}`;
+- `ctx:isCorpse(object)` и `ctx:corpseMobVnum(object)` проверяют, что
+  объект -- труп, и читают его сохранённый vnum моба;
+- `ctx:mobPrototypeStats(vnum)` заглядывает в прототип моба без его
+  создания и возвращает `{level, con}` либо `nil`;
+- `ctx:castSuccess(target)` и `ctx:hasFeat(target, name)` читают
+  `GET_CAST_SUCCESS` и `CanUseFeat`;
+- `ctx:createNecroMob(vnum)` создаёт моба через `ReadMobile` (моб сразу
+  попадает в `character_list` и получает обычный `uid`) и возвращает
+  временный числовой handle -- он не заменяет uid, а служит удобной
+  ссылкой на этого же моба для всех последующих вызовов этой группы в
+  рамках одного каста, не заставляя Lua каждый раз заново искать моба по
+  контексту каста;
+- `ctx:extractCorpseObject(object)` удаляет труп при провале, который
+  "держится" ещё до создания моба;
+- `ctx:renameAsUndead(handle)` (только resurrection), `ctx:checkSummonProtection(handle)`,
+  `ctx:boostNecroDamage(handle)` (только animate dead, тир
+  necrodamager..lastNecroMob), `ctx:checkCharmiceLimit(handle)`,
+  `ctx:abortNecroMob(handle, object)` (очистка при провале
+  charmice-лимита), `ctx:finalizeSummonedMob(handle)` (возвращает
+  duration), `ctx:enhanceAnimateDead(handle, mobNum, duration)` (только
+  animate dead) и `ctx:finishNecroMob(handle, object)` (флаг
+  `kNoSkillTrain`, высыпание содержимого трупа, копирование alignment) --
+  обёртки над штатной механикой создания/защиты/финализации моба; формулы
+  выбора тира и шанс провала (`pfail`) остаются в Lua;
 - `ctx:setStageResult("success" | "break")` задаёт итог ручной стадии.
 
 В качестве персонажа принимаются `ctx.caster`, `ctx.cvict` либо строки
@@ -129,9 +207,10 @@ API пространства имён `mud`, включая функцию ож�
 
 Lua overrides реализованы для `SpellCreateWater`, `SpellIdentify`,
 `SpellFullIdentify`, `SpellFear`, `SpellEnergydrain`, `SpellTeleport`,
-`SpellRecall`, `SpellRelocate` и `SpellControlWeather`. Их C++-версии
-сохраняются и используются в сборке без Lua либо при отсутствии
-соответствующего Lua-файла.
+`SpellRecall`, `SpellRelocate`, `SpellControlWeather`, `SpellPortal`,
+`SpellSummon`, `SpellLocateObject`, `SpellAnimateDead` и
+`SpellResurrection`. Их C++-версии сохраняются и используются в сборке без
+Lua либо при отсутствии соответствующего Lua-файла.
 
 Строковые литералы, используемые игрой, должны храниться в кодировке KOI8-R, как
 и остальные файлы игровых данных. Исходный код Lua читается побайтово, без

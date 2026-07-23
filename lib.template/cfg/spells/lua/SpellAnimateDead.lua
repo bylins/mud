@@ -1,0 +1,101 @@
+-- Necro mob vnums (see gameplay/magic/magic.h)
+local kMobSkeleton = 3001
+local kMobZombie = 3002
+local kMobBonedog = 3003
+local kMobBonedragon = 3004
+local kMobBonespirit = 3005
+local kMobNecrodamager = 3007
+local kMobNecrotank = 3008
+local kMobNecrobreather = 3009
+local kLastNecroMob = 3010
+
+return function(ctx)
+	local ch = ctx.caster
+	if ch == nil then
+		return true
+	end
+
+	if ch:hasAffect("kCharmed") then
+		ctx:sendSpellMessage("kSummonCharmed", ch)
+		return true
+	end
+
+	local obj = ctx.ovict
+	if obj == nil or not ctx:isCorpse(obj) then
+		ctx:spellAct("kSummonNoCorpse", ch, nil, nil, false, false, "toChar")
+		return true
+	end
+
+	local corpse_mob_num = ctx:corpseMobVnum(obj)
+	local pfail = 0
+	local mob_num
+
+	if corpse_mob_num <= 0 then
+		mob_num = kMobSkeleton
+	else
+		local stats = ctx:mobPrototypeStats(corpse_mob_num)
+		local corpse_level = 0
+		if stats then
+			pfail = 10 + stats.con * 2 - ctx:roll(1, ch:level()) - ctx:castSuccess(ch) - ctx:remort(ch) * 5
+			corpse_level = stats.level
+		end
+
+		if corpse_level <= 5 then
+			mob_num = kMobSkeleton
+		elseif corpse_level <= 10 then
+			mob_num = kMobZombie
+		elseif corpse_level <= 15 then
+			mob_num = kMobBonedog
+		elseif corpse_level <= 20 then
+			mob_num = kMobBonedragon
+		elseif corpse_level <= 25 then
+			mob_num = kMobBonespirit
+		elseif corpse_level <= 34 then
+			mob_num = kMobNecrotank
+		else
+			mob_num = (ctx:roll(1, 100) > 50) and kMobNecrobreather or kMobNecrodamager
+		end
+
+		local cap = ch:level() + ctx:remort(ch) + 4
+		if cap < 15 and mob_num > kMobZombie then
+			mob_num = kMobZombie
+		elseif cap < 25 and mob_num > kMobBonedog then
+			mob_num = kMobBonedog
+		elseif cap < 32 and mob_num > kMobBonedragon then
+			mob_num = kMobBonedragon
+		end
+	end
+
+	if not ch:isImmortal() and ctx:roll(0, 101) < pfail then
+		local fail_sticks = not ctx:hasFeat(ch, "kFavorOfDarkness") or ctx:roll(0, 3) == 0
+		if fail_sticks then
+			ctx:sendSpellMessage("kSummonFail", ch)
+			ctx:extractCorpseObject(obj)
+			return true
+		end
+	end
+
+	local mob = ctx:createNecroMob(mob_num)
+	if mob == nil then
+		ctx:sendSpellMessage("kSummonNoProto", ch)
+		return true
+	end
+
+	if ctx:checkSummonProtection(mob) then
+		return true
+	end
+
+	if mob_num >= kMobNecrodamager and mob_num <= kLastNecroMob then
+		ctx:boostNecroDamage(mob)
+	end
+
+	if not ctx:checkCharmiceLimit(mob) then
+		ctx:abortNecroMob(mob, obj)
+		return true
+	end
+
+	local duration = ctx:finalizeSummonedMob(mob)
+	ctx:enhanceAnimateDead(mob, mob_num, duration)
+	ctx:finishNecroMob(mob, obj)
+	return true
+end

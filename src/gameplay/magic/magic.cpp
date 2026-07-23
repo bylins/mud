@@ -1417,7 +1417,7 @@ EStageResult CastAffect(ActionContext &ctx) {
 // Pick the necro-mob VNUM to spawn for kAnimateDead, given the source corpse's mob level. The
 // upper tier (>34) is a 50/50 between damager/breather. The caster's own (level + remort + 4)
 // then caps the result: very low-level necromancers can never spawn higher-tier undead.
-static MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level) {
+MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level) {
 	MobVnum mob_num;
 	if (corpse_mob_level <= 5) {
 		mob_num = kMobSkeleton;
@@ -1454,7 +1454,7 @@ static MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level) {
 // Rename a freshly-spawned resurrection mob as "умертвие <его_имя>" across all six grammatical
 // cases. Also clears the long-description, sets neutral gender, marks it kResurrected, and
 // optionally boosts dam/hit/HR by 20% for the kFuryOfDarkness feat.
-static void RenameAsUndead(CharData *ch, CharData *mob) {
+void RenameAsUndead(CharData *ch, CharData *mob) {
 	ClearMinionTalents(mob);
 	if (mob->IsFlagged(EMobFlag::kNoGroup)) {
 		mob->UnsetFlag(EMobFlag::kNoGroup);
@@ -1497,7 +1497,7 @@ static void RenameAsUndead(CharData *ch, CharData *mob) {
 // For the top-tier kAnimateDead spawns (kMobNecrodamager..kLastNecroMob): bump max HP by 10% per
 // remort, then crank up damnodice until the mob's reformed-charm value matches the caster's
 // charm-points budget (or hits the 255 cap, which means damsize is too small for this caster).
-static void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id) {
+void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id) {
 	// add 10% mob health by remort
 	mob->set_max_hit(mob->get_max_hit() * (1.0 + remort::GetRealRemort(ch) / 10.0));
 	mob->set_hit(mob->get_max_hit());
@@ -1531,7 +1531,7 @@ static void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id) {
 // kAnimateDead post-spawn: mark undead + per-tier rescue grants for the kLoyalAssist /
 // kHauntingSpirit feats; high-wisdom (75+) casters also gift an ice shield. The wis>=65 magic-
 // glass grant is left commented out as a "if we ever want it back" hook.
-static void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num,
+void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num,
 							   ESpell spell_id, int charm_duration) {
 	// issue.unstable-hotfixes: animate dead must NOT set kResurrected -- that flag marks a corpse
 	// revived by the kResurrection spell (which reuses the original mob's vnum). Animate-dead
@@ -1585,7 +1585,7 @@ static void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num,
 // Spill the source corpse's contents into the caster's room (decay-checking each item) and
 // extract the corpse itself. Used post-spawn whenever SummonParams::handle_corpse is set.
 // А надо ли это вообще делать???
-static void SpillCorpseContents(CharData *ch, ObjData *obj) {
+void SpillCorpseContents(CharData *ch, ObjData *obj) {
 	for (ObjData *tobj = obj->get_contains(); tobj; ) {
 		ObjData *next_obj = tobj->get_next_content();
 		RemoveObjFromObj(tobj);

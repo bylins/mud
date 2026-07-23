@@ -358,7 +358,8 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::object message_key,
 					sol::object actor_arg, sol::object target_arg, sol::object object_arg,
-					sol::optional<bool> hide_invisible, sol::optional<bool> arena_listen) -> bool {
+					sol::optional<bool> hide_invisible, sol::optional<bool> arena_listen,
+					sol::optional<std::string> recipient) -> bool {
 				if (!source->operations || !source->operations->spell_act || !message_key.is<std::string>()) {
 					return luaL_error(call_state, "spellAct: unavailable API or invalid key");
 				}
@@ -367,7 +368,8 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto object = ResolveSpellObjArgument(object_arg, *source);
 				if (!actor || !object || !source->operations->spell_act(
 						message_key.as<std::string>(), *actor, target.value_or(0), *object,
-						hide_invisible.value_or(false), arena_listen.value_or(false))) {
+						hide_invisible.value_or(false), arena_listen.value_or(false),
+						recipient.value_or(std::string()))) {
 					return luaL_error(call_state, "spellAct: invalid arguments or message key");
 				}
 				return true;
@@ -855,6 +857,522 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				if (!source->operations->apply_zone_weather(
 						sky_type, weather_type, duration, message.value_or(std::string()))) {
 					return luaL_error(call_state, "applyZoneWeather: inactive spell context");
+				}
+				return true;
+			}));
+		}
+		if (key == "isSummonable") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->is_summonable) {
+					return luaL_error(call_state, "isSummonable: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->is_summonable(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isSummonable: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "isGodscursed") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->is_godscursed) {
+					return luaL_error(call_state, "isGodscursed: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->is_godscursed(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isGodscursed: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "isCharmice") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->is_charmice) {
+					return luaL_error(call_state, "isCharmice: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto result = target ? source->operations->is_charmice(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isCharmice: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "remort") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> int {
+				if (!source->operations || !source->operations->remort) {
+					return luaL_error(call_state, "remort: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto result = target ? source->operations->remort(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "remort: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "portalTargetRoom") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->portal_target_room) {
+					luaL_error(call_state, "portalTargetRoom: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->portal_target_room(*target) : std::nullopt;
+				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
+			}));
+		}
+		if (key == "pkActionTypeSummon") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> std::string {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->pk_action_type_summon) {
+					luaL_error(call_state, "pkActionTypeSummon: API is unavailable");
+					return "none";
+				}
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->pk_action_type_summon(*target) : std::nullopt;
+				if (!result) {
+					luaL_error(call_state, "pkActionTypeSummon: invalid target");
+					return "none";
+				}
+				return *result;
+			}));
+		}
+		if (key == "incrementPkRevenge") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->increment_pk_revenge) {
+					return luaL_error(call_state, "incrementPkRevenge: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->increment_pk_revenge(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "incrementPkRevenge: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "isArenaMasterHere") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> actor_arg) -> bool {
+				if (!source->operations || !source->operations->is_arena_master_here) {
+					return luaL_error(call_state, "isArenaMasterHere: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto actor = ResolveSpellCharArgument(actor_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto result = actor ? source->operations->is_arena_master_here(*actor) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isArenaMasterHere: invalid actor");
+				return *result;
+			}));
+		}
+		if (key == "openPortal") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::object target_arg,
+					sol::optional<bool> pk_portal) -> bool {
+				if (!source->operations || !source->operations->open_portal) {
+					return luaL_error(call_state, "openPortal: API is unavailable");
+				}
+				const auto target = ResolveSpellCharArgument(target_arg, *source, source->cvict_uid);
+				const auto result = target
+						? source->operations->open_portal(*target, pk_portal.value_or(false)) : std::nullopt;
+				if (!result) return luaL_error(call_state, "openPortal: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "sendRawText") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &text,
+					sol::optional<sol::object> recipient_arg) -> bool {
+				if (!source->operations || !source->operations->send_raw_text) {
+					return luaL_error(call_state, "sendRawText: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto recipient = ResolveSpellCharArgument(recipient_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				if (!recipient || !source->operations->send_raw_text(text, *recipient)) {
+					return luaL_error(call_state, "sendRawText: invalid recipient or empty text");
+				}
+				return true;
+			}));
+		}
+		if (key == "hasDescriptor") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->has_descriptor) {
+					return luaL_error(call_state, "hasDescriptor: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->has_descriptor(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "hasDescriptor: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "masterUid") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->master_uid) {
+					luaL_error(call_state, "masterUid: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->master_uid(*target) : std::nullopt;
+				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
+			}));
+		}
+		if (key == "isNoRentable") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->is_no_rentable) {
+					return luaL_error(call_state, "isNoRentable: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->is_no_rentable(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isNoRentable: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "hasEnemy") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->has_enemy) {
+					return luaL_error(call_state, "hasEnemy: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->has_enemy(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "hasEnemy: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "getWait") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> int {
+				if (!source->operations || !source->operations->get_wait) {
+					return luaL_error(call_state, "getWait: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->get_wait(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "getWait: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "summonRoomsCheck") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> caster_arg,
+					sol::optional<sol::object> target_arg) -> std::string {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->summon_rooms_check) {
+					luaL_error(call_state, "summonRoomsCheck: API is unavailable");
+					return "blocked";
+				}
+				const auto caster = ResolveSpellCharArgument(caster_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = (caster && target)
+						? source->operations->summon_rooms_check(*caster, *target) : std::nullopt;
+				if (!result) {
+					luaL_error(call_state, "summonRoomsCheck: invalid caster or target");
+					return "blocked";
+				}
+				return *result;
+			}));
+		}
+		if (key == "prepareSummonArrival") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->prepare_summon_arrival) {
+					return luaL_error(call_state, "prepareSummonArrival: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->prepare_summon_arrival(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "prepareSummonArrival: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "finishSummonArrival") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::object target_arg, int old_room_vnum) -> bool {
+				if (!source->operations || !source->operations->finish_summon_arrival) {
+					return luaL_error(call_state, "finishSummonArrival: API is unavailable");
+				}
+				const auto target = ResolveSpellCharArgument(target_arg, *source, source->cvict_uid);
+				const auto result = target
+						? source->operations->finish_summon_arrival(*target, old_room_vnum) : std::nullopt;
+				if (!result) return luaL_error(call_state, "finishSummonArrival: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "hasValidRoom") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
+				if (!source->operations || !source->operations->has_valid_room) {
+					return luaL_error(call_state, "hasValidRoom: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
+				const auto result = target ? source->operations->has_valid_room(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "hasValidRoom: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "locateObjectCandidates") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &name, int chance, int budget) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->locate_object_candidates) {
+					luaL_error(call_state, "locateObjectCandidates: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto result = source->operations->locate_object_candidates(name, chance, budget);
+				if (!result) {
+					luaL_error(call_state, "locateObjectCandidates: inactive spell context");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				sol::table array = call_lua.create_table();
+				int index = 1;
+				for (const auto &candidate : result->candidates) {
+					sol::table entry = call_lua.create_table();
+					entry["message"] = candidate.message;
+					entry["isCorpse"] = candidate.is_corpse;
+					entry["bloody"] = candidate.bloody;
+					array[index++] = entry;
+				}
+				sol::table out = call_lua.create_table();
+				out["candidates"] = array;
+				out["remainingBudget"] = result->remaining_budget;
+				return sol::make_object(call_lua, out);
+			}));
+		}
+		if (key == "locateClanChest") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &name, int chance, int budget) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->locate_clan_chest_candidates) {
+					luaL_error(call_state, "locateClanChest: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto result = source->operations->locate_clan_chest_candidates(name, chance, budget);
+				if (!result) {
+					luaL_error(call_state, "locateClanChest: inactive spell context");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				sol::table array = call_lua.create_table();
+				int index = 1;
+				for (const auto &message : result->candidates) {
+					array[index++] = message;
+				}
+				sol::table out = call_lua.create_table();
+				out["candidates"] = array;
+				out["remainingBudget"] = result->remaining_budget;
+				return sol::make_object(call_lua, out);
+			}));
+		}
+		if (key == "isCorpse") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::object object_arg) -> bool {
+				if (!source->operations || !source->operations->is_corpse) {
+					return luaL_error(call_state, "isCorpse: API is unavailable");
+				}
+				const auto object = ResolveSpellObjArgument(object_arg, *source);
+				const auto result = (object && *object != 0) ? source->operations->is_corpse(*object) : std::nullopt;
+				if (!result) return luaL_error(call_state, "isCorpse: invalid object");
+				return *result;
+			}));
+		}
+		if (key == "corpseMobVnum") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::object object_arg) -> int {
+				if (!source->operations || !source->operations->corpse_mob_vnum) {
+					return luaL_error(call_state, "corpseMobVnum: API is unavailable");
+				}
+				const auto object = ResolveSpellObjArgument(object_arg, *source);
+				const auto result = (object && *object != 0)
+						? source->operations->corpse_mob_vnum(*object) : std::nullopt;
+				if (!result) return luaL_error(call_state, "corpseMobVnum: invalid object");
+				return *result;
+			}));
+		}
+		if (key == "mobPrototypeStats") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, int vnum) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->mob_prototype_stats) {
+					luaL_error(call_state, "mobPrototypeStats: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto result = source->operations->mob_prototype_stats(vnum);
+				if (!result) return sol::make_object(call_lua, sol::lua_nil);
+				sol::table stats = call_lua.create_table();
+				stats["level"] = result->level;
+				stats["con"] = result->con;
+				return sol::make_object(call_lua, stats);
+			}));
+		}
+		if (key == "castSuccess") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> int {
+				if (!source->operations || !source->operations->cast_success) {
+					return luaL_error(call_state, "castSuccess: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto result = target ? source->operations->cast_success(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "castSuccess: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "hasFeat") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::object target_arg,
+					const std::string &feat_name) -> bool {
+				if (!source->operations || !source->operations->has_feat) {
+					return luaL_error(call_state, "hasFeat: API is unavailable");
+				}
+				const auto target = ResolveSpellCharArgument(target_arg, *source, source->caster_uid);
+				const auto result = target ? source->operations->has_feat(*target, feat_name) : std::nullopt;
+				if (!result) return luaL_error(call_state, "hasFeat: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "createNecroMob") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, int vnum) -> sol::object {
+				sol::state_view call_lua(call_state);
+				if (!source->operations || !source->operations->create_necro_mob) {
+					luaL_error(call_state, "createNecroMob: API is unavailable");
+					return sol::make_object(call_lua, sol::lua_nil);
+				}
+				const auto result = source->operations->create_necro_mob(vnum);
+				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
+			}));
+		}
+		if (key == "extractCorpseObject") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::object object_arg) -> bool {
+				if (!source->operations || !source->operations->extract_corpse_object) {
+					return luaL_error(call_state, "extractCorpseObject: API is unavailable");
+				}
+				const auto object = ResolveSpellObjArgument(object_arg, *source);
+				if (!object || *object == 0 || !source->operations->extract_corpse_object(*object)) {
+					return luaL_error(call_state, "extractCorpseObject: invalid object");
+				}
+				return true;
+			}));
+		}
+		if (key == "renameAsUndead") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
+				if (!source->operations || !source->operations->rename_as_undead
+						|| !source->operations->rename_as_undead(handle)) {
+					return luaL_error(call_state, "renameAsUndead: invalid handle or unavailable API");
+				}
+				return true;
+			}));
+		}
+		if (key == "checkSummonProtection") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
+				if (!source->operations || !source->operations->check_summon_protection) {
+					return luaL_error(call_state, "checkSummonProtection: API is unavailable");
+				}
+				const auto result = source->operations->check_summon_protection(handle);
+				if (!result) return luaL_error(call_state, "checkSummonProtection: invalid handle");
+				return *result;
+			}));
+		}
+		if (key == "boostNecroDamage") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
+				if (!source->operations || !source->operations->boost_necro_damage
+						|| !source->operations->boost_necro_damage(handle)) {
+					return luaL_error(call_state, "boostNecroDamage: invalid handle or unavailable API");
+				}
+				return true;
+			}));
+		}
+		if (key == "checkCharmiceLimit") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
+				if (!source->operations || !source->operations->check_charmice_limit) {
+					return luaL_error(call_state, "checkCharmiceLimit: API is unavailable");
+				}
+				const auto result = source->operations->check_charmice_limit(handle);
+				if (!result) return luaL_error(call_state, "checkCharmiceLimit: invalid handle");
+				return *result;
+			}));
+		}
+		if (key == "abortNecroMob") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle,
+					sol::object object_arg) -> bool {
+				if (!source->operations || !source->operations->abort_necro_mob) {
+					return luaL_error(call_state, "abortNecroMob: API is unavailable");
+				}
+				const auto object = ResolveSpellObjArgument(object_arg, *source);
+				if (!object || *object == 0 || !source->operations->abort_necro_mob(handle, *object)) {
+					return luaL_error(call_state, "abortNecroMob: invalid handle or object");
+				}
+				return true;
+			}));
+		}
+		if (key == "finalizeSummonedMob") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle) -> int {
+				if (!source->operations || !source->operations->finalize_necro_mob) {
+					return luaL_error(call_state, "finalizeSummonedMob: API is unavailable");
+				}
+				const auto result = source->operations->finalize_necro_mob(handle);
+				if (!result) return luaL_error(call_state, "finalizeSummonedMob: invalid handle");
+				return *result;
+			}));
+		}
+		if (key == "enhanceAnimateDead") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle, int mob_num,
+					int duration) -> bool {
+				if (!source->operations || !source->operations->enhance_animate_dead
+						|| !source->operations->enhance_animate_dead(handle, mob_num, duration)) {
+					return luaL_error(call_state, "enhanceAnimateDead: invalid handle or unavailable API");
+				}
+				return true;
+			}));
+		}
+		if (key == "finishNecroMob") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle,
+					sol::object object_arg) -> bool {
+				if (!source->operations || !source->operations->finish_necro_mob) {
+					return luaL_error(call_state, "finishNecroMob: API is unavailable");
+				}
+				const auto object = ResolveSpellObjArgument(object_arg, *source);
+				if (!object || *object == 0 || !source->operations->finish_necro_mob(handle, *object)) {
+					return luaL_error(call_state, "finishNecroMob: invalid handle or object");
 				}
 				return true;
 			}));
