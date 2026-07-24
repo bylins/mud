@@ -104,6 +104,30 @@ Entity-view предоставляют только операции чтени�
 - `ctx:applyZoneWeather(skyType, weatherType, duration, message)` атомарно
   применяет погоду ко всем открытым комнатам текущей зоны и оповещает занятые
   комнаты;
+- `ctx:castSelfSpell(spellName, level)` запускает полный вложенный
+  `CallMagic(caster, nil, nil, nil, spellId, level)` без цели (например,
+  программный каст `kControlWeather` из `HandleThunderstormTick`) и
+  возвращает `false`, если каст не состоялся (`ECastResult::kNotCast`);
+- `ctx:castAreaInRoom(spellName, level)` запускает полный вложенный
+  `CastAreaInRoom(caster, spellId, level)` (заклинание по всем врагам в
+  комнате) и так же возвращает `false` при `kNotCast`;
+  оба примитива разрешают заклинание по строковому имени и защищены той же
+  цепочкой кастов, что и обычный `<side_spell>`: `ActionContext::casting`
+  текущего ручного обработчика (она уже содержит его собственный `spellId` --
+  `BuildActionContext` кладёт его туда для любого каста) проверяется перед
+  вложенным вызовом, а затем передаётся внутрь как унаследованная цепочка.
+  Поэтому обработчик, вызывающий сам себя, отклоняется немедленно, а цепочка
+  A -> B -> A отклоняется, когда B (унаследовавший цепочку A) пытается снова
+  войти в A -- ровно то же поведение, что `ctx.casting` даёт `CastSideSpell`;
+- `ctx:sendRoomAffectMessage(spellName, key)` -- то же самое, что дал бы
+  `sendSpellMessage`, но для room-affect обработчиков (`ctx.spellId` там
+  всегда `kUndefined`, так как room-affect -- не заклинание): явно принимает
+  имя заклинания, чей `spell_msg.xml`-лист использовать, и рассылает
+  сообщение сразу и касту, и комнате (`kToRoom|kToChar|kToArenaListen`), как
+  старый файловый хелпер `EmitThunderstormMsg`;
+- `ctx:setSky(value)` пишет глобальное состояние неба (`what_sky`, те же
+  значения, что возвращает `resolveSkyArgument`: `0` = ясно, `1` = облачно,
+  `2` = дождь, `3` = гроза), ограничивая его диапазоном `kSkyCloudless`..`kSkyLightning`;
 - `ctx:sendRawText(text, recipient)` отправляет уже готовую строку получателю
   (для сообщений, которые формируются по месту, а не берутся из каталога);
 - `ctx:isSummonable(target)`, `ctx:isGodscursed(target)`,
@@ -317,6 +341,16 @@ SpellMentalShadow / SummonTutelar: универсальные, диспетче�
 
 - `ctx:setStageResult("success" | "break")` задаёт итог ручной стадии.
 
+`HandleThunderstormTick`: единственный ручной обработчик не заклинания, а
+room-affect тика (`room_affects.xml`, `kThunderstorm`). Диспетчер и
+`RunSpellHandler` для него те же самые -- `CastManual` вызывается из
+`RunRoomCycledAction` точно так же, как из per-target пайплайна заклинания --
+но `ctx.spellId` здесь всегда `kUndefined` (room-affect -- не каст), поэтому
+файл использует `sendRoomAffectMessage` вместо `sendSpellMessage`/`spellAct`,
+и вложенные заклинания (программный `kControlWeather`, ежетиковые
+`kDeafness`/`kColdWind`/`kAcid`/`kLightingBolt`/`kCallLighting`/`kWhirlwind`)
+идут через новые `castSelfSpell`/`castAreaInRoom` (`HandleThunderstormTick.lua`).
+
 В качестве персонажа принимаются `ctx.caster`, `ctx.cvict` либо строки
 `"caster"` и `"cvict"`. Аргументы stage-методов можно опустить: тогда используется
 `ctx.cvict`. Для `spellAct` объектом может быть `ctx.ovict`, строка `"ovict"` или
@@ -342,9 +376,9 @@ Lua overrides реализованы для `SpellCreateWater`, `SpellIdentify`,
 `SpellFullIdentify`, `SpellFear`, `SpellEnergydrain`, `SpellTeleport`,
 `SpellRecall`, `SpellRelocate`, `SpellControlWeather`, `SpellPortal`,
 `SpellSummon`, `SpellLocateObject`, `SpellAnimateDead`, `SpellResurrection`,
-`SpellMentalShadow`, `SummonTutelar`, `SpellHolystrike` и `SpellCharm`. Их
-C++-версии сохраняются и используются в сборке без Lua либо при отсутствии
-соответствующего Lua-файла.
+`SpellMentalShadow`, `SummonTutelar`, `SpellHolystrike`, `SpellCharm` и (room-affect
+тик, не заклинание) `HandleThunderstormTick`. Их C++-версии сохраняются и
+используются в сборке без Lua либо при отсутствии соответствующего Lua-файла.
 
 Строковые литералы, используемые игрой, должны храниться в кодировке KOI8-R, как
 и остальные файлы игровых данных. Исходный код Lua читается побайтово, без

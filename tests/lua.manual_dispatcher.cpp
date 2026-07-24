@@ -25,6 +25,9 @@
 #include <fstream>
 #include <map>
 #include <set>
+#include <string>
+#include <tuple>
+#include <vector>
 
 TEST(LuaManualDispatcher, EmptyRegistrySelectsCppFallback) {
 	ActionContext ctx(nullptr, ESpell::kUndefined, 0, {});
@@ -141,6 +144,7 @@ TEST(LuaManualRegistry, MesonSmallWorldIncludesHandlerDirectory) {
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SummonTutelar.lua"));
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellHolystrike.lua"));
 	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellCharm.lua"));
+	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/HandleThunderstormTick.lua"));
 }
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
@@ -494,10 +498,10 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
 	ASSERT_EQ((std::vector<std::string>{
-			"SpellAnimateDead", "SpellCharm", "SpellControlWeather", "SpellCreateWater", "SpellEnergydrain",
-			"SpellFear", "SpellFullIdentify", "SpellHolystrike", "SpellIdentify", "SpellLocateObject",
-			"SpellMentalShadow", "SpellPortal", "SpellRecall", "SpellRelocate", "SpellResurrection",
-			"SpellSummon", "SpellTeleport", "SummonTutelar"}),
+			"HandleThunderstormTick", "SpellAnimateDead", "SpellCharm", "SpellControlWeather",
+			"SpellCreateWater", "SpellEnergydrain", "SpellFear", "SpellFullIdentify", "SpellHolystrike",
+			"SpellIdentify", "SpellLocateObject", "SpellMentalShadow", "SpellPortal", "SpellRecall",
+			"SpellRelocate", "SpellResurrection", "SpellSummon", "SpellTeleport", "SummonTutelar"}),
 			loaded.handler_names);
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
@@ -1108,6 +1112,226 @@ TEST_F(LuaManualRegistryTest, ControlWeatherRejectsUnknownArgument) {
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
 	EXPECT_TRUE(result.success);
 	EXPECT_TRUE(fail_message);
+}
+
+// issue.spellhandlers (stage 10): HandleThunderstormTick is a room-affect tick, not a spell cast --
+// ctx.caster_uid is set directly (no ActionContext/cvict involved) and ctx.spellId stays kUndefined,
+// matching how RunRoomCycledAction actually builds the context (magic.cpp: CastRoomTickActionFromActions
+// is always called with ESpell::kUndefined for room-affect ticks). These parity tests mock
+// castSelfSpell/castAreaInRoom/sendRoomAffectMessage/setSky exactly like the other stage tests mock
+// their handlers' primitives; the real CallMagic/CastAreaInRoom wiring in lua_manual_dispatcher.cpp
+// needs a fully loaded spell registry that this unit test binary does not have (the same boundary
+// noted for stage 9's ApplyAnimalMaster/affect_total).
+TEST_F(LuaManualRegistryTest, ThunderstormControlWeatherTickMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75341, "ThunderstormCaster");
+	caster->set_level(30);
+
+	bool cast_called = false;
+	int observed_level = 0;
+	bool sky_set_to_cloudy = false;
+	bool message_sent = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->cast_self_spell = [&](std::string_view spell_name, int level) -> std::optional<bool> {
+		cast_called = spell_name == "kControlWeather";
+		observed_level = level;
+		return true;
+	};
+	operations->set_sky = [&sky_set_to_cloudy](int value) {
+		sky_set_to_cloudy = value == 1;
+		return true;
+	};
+	operations->send_room_affect_message = [&message_sent](
+			std::string_view spell_name, std::string_view key) -> std::optional<bool> {
+		message_sent = spell_name == "kThunderstorm" && key == "kCustomMsgOne";
+		return true;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.tick_duration = 7;
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("HandleThunderstormTick", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_EQ(7, result.tick_duration);
+	EXPECT_TRUE(cast_called);
+	EXPECT_EQ(GetRealLevel(caster), observed_level);
+	EXPECT_TRUE(sky_set_to_cloudy);
+	EXPECT_TRUE(message_sent);
+}
+
+TEST_F(LuaManualRegistryTest, ThunderstormAbortsWhenControlWeatherFizzlesMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75342, "ThunderstormFizzleCaster");
+	caster->set_level(20);
+
+	bool message_sent = false;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->cast_self_spell = [](std::string_view, int) -> std::optional<bool> {
+		return false;
+	};
+	operations->send_room_affect_message = [&message_sent](
+			std::string_view, std::string_view) -> std::optional<bool> {
+		message_sent = true;
+		return true;
+	};
+	// No setSky stub: reaching it would surface as a runtime error, proving the break happens
+	// before the sky/message calls that only follow a successful nested cast.
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.tick_duration = 7;
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("HandleThunderstormTick", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_FALSE(result.success);
+	EXPECT_EQ(0, result.tick_duration);
+	EXPECT_FALSE(message_sent);
+}
+
+TEST_F(LuaManualRegistryTest, ThunderstormAreaTicksCastCorrectSpellsMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75343, "ThunderstormAreaCaster");
+	caster->set_level(25);
+
+	const std::vector<std::tuple<int, std::string, std::string>> ticks = {
+			{6, "kDeafness", "kCustomMsgTwo"},
+			{5, "kColdWind", "kCustomMsgThree"},
+			{4, "kAcid", "kCustomMsgFour"},
+			{3, "kLightingBolt", "kCustomMsgFive"},
+			{2, "kCallLighting", "kCustomMsgSix"},
+			{1, "kWhirlwind", "kCustomMsgSeven"},
+	};
+
+	for (const auto &[tick, expected_spell, expected_key] : ticks) {
+		std::string cast_spell;
+		int cast_level = 0;
+		std::string sent_key;
+		auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+		operations->cast_area_in_room = [&](std::string_view spell_name, int level) -> std::optional<bool> {
+			cast_spell = std::string(spell_name);
+			cast_level = level;
+			return true;
+		};
+		operations->send_room_affect_message = [&](
+				std::string_view, std::string_view key) -> std::optional<bool> {
+			sent_key = std::string(key);
+			return true;
+		};
+
+		lua_scripting::LuaSpellContext ctx;
+		ctx.caster_uid = caster->get_uid();
+		ctx.tick_duration = tick;
+		ctx.operations = operations;
+		const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("HandleThunderstormTick", ctx);
+		EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status) << "tick=" << tick;
+		EXPECT_TRUE(result.success) << "tick=" << tick;
+		EXPECT_EQ(expected_spell, cast_spell) << "tick=" << tick;
+		EXPECT_EQ(GetRealLevel(caster), cast_level) << "tick=" << tick;
+		EXPECT_EQ(expected_key, sent_key) << "tick=" << tick;
+	}
+}
+
+TEST_F(LuaManualRegistryTest, ThunderstormFinalTickClearsSkyMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75344, "ThunderstormEndCaster");
+
+	bool sky_cleared = false;
+	std::string sent_key;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->set_sky = [&sky_cleared](int value) {
+		sky_cleared = value == 0;
+		return true;
+	};
+	operations->send_room_affect_message = [&sent_key](
+			std::string_view, std::string_view key) -> std::optional<bool> {
+		sent_key = std::string(key);
+		return true;
+	};
+
+	lua_scripting::LuaSpellContext ctx;
+	ctx.caster_uid = caster->get_uid();
+	ctx.tick_duration = 0;
+	ctx.operations = operations;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("HandleThunderstormTick", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+	EXPECT_TRUE(sky_cleared);
+	EXPECT_EQ("kCustomMsgEight", sent_key);
+}
+
+TEST_F(LuaManualRegistryTest, ThunderstormNoCasterIsNoopMatchesCppFallbackSemantics) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	// caster_uid left at its default (0, resolves to no character): reaching any primitive would
+	// surface as a runtime error (no operations stubbed), proving the nil-caster guard returns
+	// before ctx.caster:level()/castSelfSpell/castAreaInRoom/setSky are ever touched.
+	lua_scripting::LuaSpellContext ctx;
+	ctx.tick_duration = 7;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("HandleThunderstormTick", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
+	EXPECT_TRUE(result.success);
+}
+
+// issue.spellhandlers (stage 10) P1 fix regression tests: castSelfSpell/castAreaInRoom must be
+// guarded by the CURRENT manual handler's own ActionContext::casting (already seeded with its own
+// spell_id by BuildActionContext for any real cast -- see magic_utils.cpp), not a guard that only
+// starts tracking once one of these two primitives is first called. The earlier version left that
+// chain empty until the FIRST nested call, so a handler could cast itself once (A -> A allowed), and
+// a two-hop A -> B -> A cycle was never checked against the outermost ancestor from B's own context.
+// These tests seed ctx.casting exactly as BuildActionContext seeds it for a real top-level cast, then
+// exercise the real (non-mocked) cast_self_spell lambda in lua_manual_dispatcher.cpp via
+// LuaManualDispatcher::Run -- CallMagic itself is never reached because the guard must reject before
+// calling it, so this needs no loaded spell registry data.
+TEST_F(LuaManualRegistryTest, NestedCastRejectsDirectSelfRepeat) {
+	Write("SelfCastingHandler.lua", "return function(ctx) return ctx:castSelfSpell(\"kCreateWater\", 10) end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75351, "SelfRepeatCaster");
+	ActionContext ctx(caster, ESpell::kCreateWater, 10, {});
+	ctx.casting.insert(ESpell::kCreateWater);   // as BuildActionContext seeds for a real top-level cast
+
+	const auto result = LuaManualDispatcher::Run("SelfCastingHandler", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
+	EXPECT_EQ(EStageResult::kBreak, result.stage_result);
+}
+
+TEST_F(LuaManualRegistryTest, NestedCastRejectsIndirectAncestorTwoHopsUp) {
+	// Simulates the "B" step of an A -> B -> A cycle: this handler's own spell is kIdentify (B), but
+	// its ActionContext.casting has already inherited kCreateWater (A) from the outer cast -- exactly
+	// what CallMagic/CastAreaInRoom's new ancestor_casting parameter produces for a real nested cast.
+	// B trying to cast A again must be refused even though A is not B's own spell_id.
+	Write("ReentersAncestorHandler.lua",
+			"return function(ctx) return ctx:castSelfSpell(\"kCreateWater\", 10) end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	auto *caster = MakeCharacter(75352, "IndirectCycleCaster");
+	ActionContext ctx(caster, ESpell::kIdentify, 10, {});
+	ctx.casting.insert(ESpell::kCreateWater);   // A: the outer entry spell
+	ctx.casting.insert(ESpell::kIdentify);      // B: this handler's own spell
+
+	const auto result = LuaManualDispatcher::Run("ReentersAncestorHandler", ctx);
+	EXPECT_EQ(ELuaManualStatus::kExecuted, result.status);
+	EXPECT_EQ(EStageResult::kBreak, result.stage_result);
 }
 
 TEST_F(LuaManualRegistryTest, PortalOpensGateForGroupMemberMatchesCppFallbackSemantics) {

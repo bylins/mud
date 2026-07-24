@@ -117,6 +117,26 @@ struct LuaSpellOperations {
 	std::function<std::optional<int>(std::string_view)> resolve_sky_argument;
 	std::function<int(std::string_view, int, int, int)> roll_precipitation;
 	std::function<bool(int, int, int, std::string_view)> apply_zone_weather;
+
+	// issue.spellhandlers (stage 10): nested-cast primitives for HandleThunderstormTick, the room-
+	// affect manual handler. Both are guarded by the CURRENT manual handler's own ActionContext::casting
+	// (the same cast-chain set CastSideSpell already uses for <side_spell>, seeded with the handler's
+	// own spell_id by BuildActionContext) -- so a Lua handler casting itself is refused immediately, and
+	// an A -> B -> A cycle is refused when B (having inherited A's chain) tries to re-enter A. The
+	// ancestry is passed down to the nested CallMagic/CastAreaInRoom call so a THIRD level sees it too.
+	// nullopt means an unknown spell name (a Lua bug -> caller raises luaL_error); the bool payload
+	// is the real ECastResult (false = kNotCast, a normal "fizzled/blocked" outcome for Lua to handle).
+	std::function<std::optional<bool>(std::string_view, int)> cast_self_spell;
+	std::function<std::optional<bool>(std::string_view, int)> cast_area_in_room;
+	// A room-affect tick's ActionContext carries spell_id() == kUndefined (it is not itself a spell
+	// cast), so the generic sendSpellMessage/spellAct primitives -- which key off ctx.spellId -- can't
+	// reach a room-affect's own message sheaf (e.g. kThunderstorm's spell_msg.xml entries). This takes
+	// an explicit spell name instead, and broadcasts kToRoom|kToChar|kToArenaListen like the original
+	// EmitThunderstormMsg helper.
+	std::function<std::optional<bool>(std::string_view, std::string_view)> send_room_affect_message;
+	// Raw write of the global `what_sky` (HandleThunderstormTick's clear-sky / storm-cloud edges),
+	// clamped to the valid kSkyCloudless..kSkyLightning range.
+	std::function<bool(int)> set_sky;
 	std::function<std::optional<bool>(long)> is_summonable;
 	std::function<std::optional<bool>(long)> is_godscursed;
 	std::function<std::optional<bool>(long)> is_charmice;

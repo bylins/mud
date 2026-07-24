@@ -29,7 +29,10 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry);
 ECastResult CastSpell(ActionContext &ctx, ECastTargets scope);
 
 // Forced area-fanout of a spell over the caster's room (room-affect ticks); see magic.cpp.
-ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level);
+// issue.spellhandlers (stage 10): ancestor_casting is merged into the fresh ActionContext's own
+// casting set (see CallMagic), so a Lua-driven nested area cast is seen by CastSideSpell's existing
+// loop guard as part of the caller's chain. Empty for every existing call site (unaffected).
+ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level, const std::set<ESpell> &ancestor_casting = {});
 // issue.affect-migration: run an affect's own (trigger-filtered) actions on the room each tick, cycled
 // by phase. Context from ctx_spell; tick_duration (when non-null) carries the affect's current duration
 // in/out so a manual_cast handler can branch on / modify it.

@@ -4580,8 +4580,11 @@ bool room_spells::DispelExitAffects(CharData *caster, int dir, ESpell spell_id) 
 // cast `spell_id` as an area attack on every foe in the caster's room,
 // regardless of the spell's own targeting flags. Used by the room-affect ticks (deadly fog /
 // thunderstorm). Replaces the old direct CallMagicToArea callers.
-ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level) {
+ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level, const std::set<ESpell> &ancestor_casting) {
 	auto ctx = BuildActionContext(ch, spell_id, level);
+	for (const auto ancestor : ancestor_casting) {
+		ctx.casting.insert(ancestor);
+	}
 	return CastSpell(ctx, ECastTargets::kFoes);
 }
 

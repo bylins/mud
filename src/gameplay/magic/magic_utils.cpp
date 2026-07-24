@@ -540,7 +540,8 @@ ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, f
 }
 
 ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomData *rvict, ESpell spell_id, int level,
-		float fixed_potency, double fixed_noise_z, int fixed_skill, int dir, std::string_view argument) {
+		float fixed_potency, double fixed_noise_z, int fixed_skill, int dir, std::string_view argument,
+		const std::set<ESpell> &ancestor_casting) {
 	SpellCastMetrics metrics(spell_id, caster, level, cvict, ovict, rvict);
 	utils::CSteppedProfiler profiler("Spell Cast", 0.030);
 
@@ -620,6 +621,11 @@ ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomDat
 	// Compute both rolls once, now that we know the spell is actually being cast.
 	ActionContext ctx = BuildActionContext(caster, spell_id, level, fixed_potency, -1.0f,
 			fixed_noise_z, fixed_skill, std::string(argument));
+	// issue.spellhandlers (stage 10): inherit the caller's own cast chain (e.g. a Lua manual handler's
+	// nested self-cast) so CastSideSpell's existing loop guard (ctx.casting) sees the whole ancestry.
+	for (const auto ancestor : ancestor_casting) {
+		ctx.casting.insert(ancestor);
+	}
 	ctx.cvict = cvict;
 	ctx.ovict = ovict;
 	ctx.rvict = rvict;

@@ -64,7 +64,9 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
+#include <vector>
 
 extern const char *what_sky_type[];   // defined in magic_utils.cpp (shared with dg scripts)
 
@@ -115,6 +117,14 @@ CharData *FindPendingMob(const std::shared_ptr<LuaManualRuntime> &runtime, std::
 std::optional<ESpellMsg> ParseSpellMessageKey(std::string_view key) {
 	try {
 		return ITEM_BY_NAME<ESpellMsg>(std::string(key));
+	} catch (const std::out_of_range &) {
+		return std::nullopt;
+	}
+}
+
+std::optional<ESpell> ParseSpellIdArgument(std::string_view name) {
+	try {
+		return ITEM_BY_NAME<ESpell>(std::string(name));
 	} catch (const std::out_of_range &) {
 		return std::nullopt;
 	}
@@ -497,6 +507,64 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 					act(text, false, world[i]->first_character(), nullptr, nullptr, kToChar);
 				}
 			}
+		}
+		return true;
+	};
+	operations->cast_self_spell = [runtime](std::string_view spell_name, int level) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		if (!caster) return std::nullopt;
+		const auto spell_id = ParseSpellIdArgument(spell_name);
+		if (!spell_id) return std::nullopt;
+		// issue.spellhandlers (stage 10): runtime->context->casting is the CURRENT manual handler's
+		// own cast chain (seeded with its own spell_id by BuildActionContext, exactly like
+		// CastSideSpell's ctx.casting). Checking it here -- and passing it down as ancestor_casting --
+		// makes a Lua-driven nested cast subject to the same loop guard as an ordinary <side_spell>:
+		// A calling itself is refused immediately (its own id is already in its own chain), and
+		// A -> B -> A is refused when B (having inherited A's chain) tries to re-enter A.
+		if (runtime->context->casting.count(*spell_id) > 0) {
+			err_log("Lua manual handler: nested cast loop -- %s already in chain; aborted.",
+					std::string(spell_name).c_str());
+			return false;
+		}
+		cast_argument[0] = '\0';   // programmatic cast: the nested handler must not parse a stale argument
+		return CallMagic(caster, nullptr, nullptr, nullptr, *spell_id, level, -1.0f,
+				std::numeric_limits<double>::quiet_NaN(), -1, -1, std::string_view{},
+				runtime->context->casting) != ECastResult::kNotCast;
+	};
+	operations->cast_area_in_room = [runtime](std::string_view spell_name, int level) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		if (!caster) return std::nullopt;
+		const auto spell_id = ParseSpellIdArgument(spell_name);
+		if (!spell_id) return std::nullopt;
+		if (runtime->context->casting.count(*spell_id) > 0) {
+			err_log("Lua manual handler: nested cast loop -- %s already in chain; aborted.",
+					std::string(spell_name).c_str());
+			return false;
+		}
+		return CastAreaInRoom(caster, *spell_id, level, runtime->context->casting) != ECastResult::kNotCast;
+	};
+	operations->send_room_affect_message = [runtime](
+			std::string_view spell_name, std::string_view key) -> std::optional<bool> {
+		if (!runtime->context) return std::nullopt;
+		auto *caster = runtime->context->caster();
+		if (!caster) return std::nullopt;
+		const auto spell_id = ParseSpellIdArgument(spell_name);
+		const auto message_key = ParseSpellMessageKey(key);
+		if (!spell_id || !message_key) return std::nullopt;
+		const auto &message = MUD::SpellMessages().GetMessage(*spell_id, *message_key);
+		if (!IsUsableSpellMessage(message)) return false;
+		act(message, false, caster, nullptr, nullptr, kToRoom | kToChar | kToArenaListen);
+		return true;
+	};
+	operations->set_sky = [](int value) {
+		what_sky = value;
+		if (what_sky > kSkyLightning) {
+			what_sky = kSkyLightning;
+		}
+		if (what_sky < kSkyCloudless) {
+			what_sky = kSkyCloudless;
 		}
 		return true;
 	};

@@ -920,6 +920,55 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return true;
 			}));
 		}
+		if (key == "castSelfSpell") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &spell_name, int level) -> bool {
+				if (!source->operations || !source->operations->cast_self_spell) {
+					return luaL_error(call_state, "castSelfSpell: API is unavailable");
+				}
+				const auto result = source->operations->cast_self_spell(spell_name, level);
+				if (!result) {
+					return luaL_error(call_state, "castSelfSpell: unknown spell name or inactive spell context");
+				}
+				return *result;
+			}));
+		}
+		if (key == "castAreaInRoom") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &spell_name, int level) -> bool {
+				if (!source->operations || !source->operations->cast_area_in_room) {
+					return luaL_error(call_state, "castAreaInRoom: API is unavailable");
+				}
+				const auto result = source->operations->cast_area_in_room(spell_name, level);
+				if (!result) {
+					return luaL_error(call_state, "castAreaInRoom: unknown spell name or inactive spell context");
+				}
+				return *result;
+			}));
+		}
+		if (key == "sendRoomAffectMessage") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, const std::string &spell_name,
+					const std::string &message_key) -> bool {
+				if (!source->operations || !source->operations->send_room_affect_message) {
+					return luaL_error(call_state, "sendRoomAffectMessage: API is unavailable");
+				}
+				const auto result = source->operations->send_room_affect_message(spell_name, message_key);
+				if (!result) {
+					return luaL_error(call_state, "sendRoomAffectMessage: invalid spell name or message key");
+				}
+				return *result;
+			}));
+		}
+		if (key == "setSky") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, int value) -> bool {
+				if (!source->operations || !source->operations->set_sky) {
+					return luaL_error(call_state, "setSky: API is unavailable");
+				}
+				return source->operations->set_sky(value);
+			}));
+		}
 		if (key == "isSummonable") {
 			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
