@@ -342,10 +342,16 @@ std::optional<std::uint64_t> ResolveSpellObjArgument(const sol::object &value,
 		// GCC false positive: with the sibling "uid" lookup above inlined into the same unity
 		// translation unit, sol2's stack_field.hpp getter for this 2-char key is misread as
 		// indexing past a 3-char array (-Warray-bounds); the actual lua_getfield call is fine.
+		// Guarded to GCC/Clang only -- MSVC doesn't know "#pragma GCC diagnostic" and would
+		// warn C4068 (unknown pragma) instead.
+#if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
 		const auto id = value.as<sol::table>().get<sol::optional<std::uint64_t>>("id");
+#if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic pop
+#endif
 		if (id && *id == source.ovict_id) return *id;
 	}
 	return std::nullopt;
