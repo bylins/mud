@@ -63,6 +63,7 @@
 #include "engine/ui/cmd_god/do_godtest.h"
 #include "engine/ui/cmd_god/do_luainfo.h"
 #include "engine/ui/cmd_god/do_luaspells.h"
+#include "engine/ui/cmd_god/do_luaspelledit.h"
 #include "engine/ui/cmd_god/do_sdemigods.h"
 #include "engine/ui/cmd_god/do_restore.h"
 #include "engine/ui/cmd_god/do_sanitize.h"
@@ -980,6 +981,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"godtest", EPosition::kDead, do_godtest, kLvlGreatGod, 0, 0},
 		{"luainfo", EPosition::kDead, DoLuaInfo, kLvlGreatGod, 0, 0},
 		{"luaspells", EPosition::kDead, DoLuaSpells, kLvlGreatGod, 0, 0},
+		{"luaspelledit", EPosition::kDead, DoLuaSpellEdit, kLvlImplementator, 0, 0},
 		{"armor", EPosition::kDead, DoPrintArmor, kLvlImplementator, 0, 0},
 
 		// Команды крафтинга - для тестига пока уровня имма
