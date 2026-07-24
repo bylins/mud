@@ -5,6 +5,7 @@
 		<misc pos="kStand" violent="N" danger="0" />
 		<mana max="40" min="30" change="1" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 	</spell>
 	<spell id="kArmor" element="kLight" mode="kEnabled">
 		<name val="armor" />
@@ -2319,6 +2320,7 @@
 		<misc pos="kStand" violent="N" danger="0" />
 		<mana max="0" min="0" change="0" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 	</spell>
 	<spell id="kPowerBlindness" element="kDark" mode="kEnabled">
 		<name val="power blind" />
@@ -2838,12 +2840,14 @@
 		<misc pos="kStand" violent="N" danger="0" />
 		<mana max="0" min="0" change="0" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 	</spell>
 	<spell id="kSneak" element="kUndefined" mode="kService">
 		<name val="!set by skill!" />
 		<misc pos="kStand" violent="N" danger="0" />
 		<mana max="0" min="0" change="0" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 	</spell>
 	<spell id="kFullFeed" element="kLife" mode="kEnabled">
 		<name val="full" />
@@ -2908,12 +2912,14 @@
 		<misc pos="kStand" violent="N" danger="0" />
 		<mana max="0" min="0" change="0" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 	</spell>
 	<spell id="kFrenzy" element="kUndefined" mode="kService">
 		<name val="!set by programm!" />
 		<misc pos="kFight" violent="N" danger="0" />
 		<mana max="5" min="0" change="0" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 	</spell>
 	<spell id="kWaterbreath" element="kWater" mode="kEnabled">
 		<name val="waterbreath" />
@@ -4513,6 +4519,7 @@
 		<misc pos="kStand" violent="N" danger="0" />
 		<mana max="0" min="0" change="0" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 	</spell>
 	<spell id="kStoneBones" element="kEarth" mode="kEnabled">
 		<name val="stone bones" />
@@ -4624,6 +4631,7 @@
 		<misc pos="kStand" violent="N" danger="0" />
 		<mana max="0" min="0" change="0" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 		<talent_actions>
 			<action>
 				<target_conditions>
@@ -5340,6 +5348,7 @@
 		<misc pos="kStand" violent="N" danger="0" />
 		<mana max="0" min="0" change="0" />
 		<targets val="kTarNone" />
+		<flags val="kMagManual" />
 	</spell>
 	<spell id="kHypnoticPattern" element="kMind" mode="kEnabled">
 		<name val="hypnotic pattern" />
