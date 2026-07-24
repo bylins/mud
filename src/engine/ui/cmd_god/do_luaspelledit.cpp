@@ -109,7 +109,14 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		return;
 	}
 
-	if (ch->desc->lua_spell_edit_session && ch->desc->lua_spell_edit_session->handler_name != handler_name) {
+	if (ch->desc->lua_spell_edit_session) {
+		if (ch->desc->lua_spell_edit_session->handler_name == handler_name) {
+			// issue.lua-spells-admin: same handler as the pending (e.g. failed-save) session --
+			// resume it as-is instead of falling through and re-reading the file/template below,
+			// which would silently discard whatever hasn't been saved yet.
+			EnterLuaSpellEditSession(ch, ch->desc->lua_spell_edit_session);
+			return;
+		}
 		SendMsgToChar(fmt::format(
 				"У вас уже есть незавершённая правка обработчика '{}' -- она будет отброшена.\r\n",
 				ch->desc->lua_spell_edit_session->handler_name), ch);
