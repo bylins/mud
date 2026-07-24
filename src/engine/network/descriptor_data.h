@@ -28,6 +28,9 @@ namespace NamedStuff {
 namespace vedun {
 	struct Session;
 }
+namespace lua_scripting {
+	struct LuaSpellEditSession;
+}
 namespace MapSystem {
 	struct Options;
 }
@@ -94,7 +97,8 @@ enum class EConState : uint8_t {
   kRandomNumber = 56,    // Verification code entry: where player enter the game from new location
   kInit = 57,               // just connected
   kAdminAPI = 58,           // Admin API connection
-  kVedun = 59               // Vedun data editor (issue.vedun-editor)
+  kVedun = 59,              // Vedun data editor (issue.vedun-editor)
+  kLuaSpellEdit = 60        // Lua manual-cast spell handler editor (issue.lua-spells-admin)
 };
 // Номера оставлены, чтобы было удобней ориентироваться в списке описаний -- Svent
 // не забываем отражать новые состояния в connection_descriptions -- Krodo
@@ -159,6 +163,7 @@ struct DescriptorData {
 	std::weak_ptr<Boards::Board> board; // редактируемая доска
 	Message::shared_ptr message; // редактируемое сообщение
 	std::shared_ptr<vedun::Session> vedun_session; // Vedun editor session (issue.vedun-editor)
+	std::shared_ptr<lua_scripting::LuaSpellEditSession> lua_spell_edit_session; // issue.lua-spells-admin
 	std::shared_ptr<struct ClanOLC> clan_olc; // редактирование привилегий клана
 	std::shared_ptr<struct ClanInvite> clan_invite; // приглашение в дружину
 	bool registered_email; // чтобы не шарить каждую секунду по списку мыл
