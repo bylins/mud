@@ -24,8 +24,6 @@ std::map<ESpell, SpellCreate> spell_create;
 
 namespace {
 
-const std::filesystem::path kLuaManualHandlerDirectory{"cfg/spells/lua"};
-
 bool ValidateManualHandlerNode(parser_wrapper::DataNode node,
 		const std::set<std::string> &known_handlers,
 		std::string spell_id,
@@ -61,7 +59,7 @@ bool ValidateManualHandlerNames(parser_wrapper::DataNode root,
 void LogLuaRegistryLoaded(std::size_t count, const char *operation) {
 #if defined(WITH_LUAJIT_PROTOTYPE)
 	log("Lua manual handler registry %s: %zu handler(s) loaded from %s",
-			operation, count, kLuaManualHandlerDirectory.string().c_str());
+			operation, count, lua_scripting::LuaScriptEngine::SpellHandlerDirectory().string().c_str());
 #else
 	(void)count;
 	(void)operation;
@@ -75,7 +73,8 @@ namespace spells {
 using ItemPtr = SpellInfoBuilder::ItemPtr;
 
 void SpellsLoader::Load(DataNode data) {
-	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(kLuaManualHandlerDirectory);
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(
+			lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
 	if (!lua_registry.success) {
 		err_log("Lua manual handler registry load failed: %s. C++ fallback remains active.",
 				lua_registry.error.c_str());
@@ -94,7 +93,8 @@ void SpellsLoader::Load(DataNode data) {
 }
 
 void SpellsLoader::Reload(DataNode data) {
-	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(kLuaManualHandlerDirectory);
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(
+			lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
 	if (!lua_registry.success) {
 		err_log("Reloading spells was canceled: %s", lua_registry.error.c_str());
 		return;

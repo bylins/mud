@@ -3020,6 +3020,12 @@ std::vector<std::string> LuaScriptEngine::SpellHandlerNames()
 #endif
 }
 
+const std::filesystem::path &LuaScriptEngine::SpellHandlerDirectory()
+{
+	static const std::filesystem::path directory{"cfg/spells/lua"};
+	return directory;
+}
+
 void LuaScriptEngine::CancelWaitsForOwner(CharData *owner)
 {
 #if defined(WITH_LUAJIT_PROTOTYPE)

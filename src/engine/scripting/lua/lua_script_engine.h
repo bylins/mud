@@ -43,6 +43,7 @@ class LuaScriptEngine {
 	static LuaSpellRegistryLoadResult BuildSpellHandlerRegistry(const std::filesystem::path &directory);
 	static void CommitSpellHandlerRegistry(LuaSpellRegistryCandidate candidate);
 	static std::vector<std::string> SpellHandlerNames();
+	static const std::filesystem::path &SpellHandlerDirectory();
 	static void CancelWaitsForOwner(CharData *owner);
 	static void CancelWaitsForObject(ObjData *obj);
 	static void CancelWaitsForTrigger(Trigger *trigger);
