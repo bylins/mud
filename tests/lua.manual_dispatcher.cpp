@@ -2786,6 +2786,38 @@ TEST_F(LuaManualRegistryTest, RejectsMissingEntrypoint) {
 	EXPECT_NE(std::string::npos, loaded.error.find("must return a function"));
 }
 
+// issue.lua-spells-admin: LuaScriptEngine::ValidateSpellHandlerSource validates a single source
+// string (e.g. from the in-game luaspelledit editor) without touching the live registry or any
+// directory -- it reuses the same compile+entrypoint checks as BuildSpellHandlerRegistry, refactored
+// into CompileSpellHandlerSource, so these results must stay consistent with the directory-scan
+// tests above.
+TEST(LuaSpellHandlerValidation, AcceptsValidSource) {
+	const auto result = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(
+			"TestValidateOk", "return function(ctx) return true end\n");
+	EXPECT_TRUE(result.success) << result.error;
+}
+
+TEST(LuaSpellHandlerValidation, RejectsSyntaxError) {
+	const auto result = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(
+			"TestValidateSyntaxError", "return function(\n");
+	EXPECT_FALSE(result.success);
+	EXPECT_FALSE(result.error.empty());
+}
+
+TEST(LuaSpellHandlerValidation, RejectsNonFunctionEntrypoint) {
+	const auto result = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(
+			"TestValidateNotFunction", "return true\n");
+	EXPECT_FALSE(result.success);
+	EXPECT_NE(std::string::npos, result.error.find("must return a function"));
+}
+
+TEST(LuaSpellHandlerValidation, RejectsInvalidHandlerName) {
+	const auto result = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(
+			"invalid-name", "return function(ctx) return true end\n");
+	EXPECT_FALSE(result.success);
+	EXPECT_NE(std::string::npos, result.error.find("invalid Lua manual handler name"));
+}
+
 #endif // WITH_LUAJIT_PROTOTYPE
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
