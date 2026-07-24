@@ -24,6 +24,31 @@
 
 namespace lua_scripting {
 
+namespace {
+
+// issue.lua-spells-admin: pure file/name helpers with no Lua-state dependency, kept unconditionally
+// compiled so LuaScriptEngine::IsValidSpellHandlerName/ReadSpellHandlerSource work the same whether
+// or not this build has LuaJIT (only actually *running* a handler needs WITH_LUAJIT_PROTOTYPE).
+std::string ReadLuaFile(const std::filesystem::path &path, std::string &error)
+{
+	std::ifstream input(path, std::ios::binary);
+	if (!input)
+	{
+		error = "cannot open file '" + path.string() + "'";
+		return {};
+	}
+	std::ostringstream buffer;
+	buffer << input.rdbuf();
+	if (input.bad())
+	{
+		error = "cannot read file '" + path.string() + "'";
+		return {};
+	}
+	return buffer.str();
+}
+
+} // namespace
+
 #if defined(WITH_LUAJIT_PROTOTYPE)
 
 namespace {
@@ -116,47 +141,12 @@ std::shared_ptr<LuaSpellRegistryState> &LiveSpellRegistry()
 	return registry;
 }
 
-bool IsValidSpellHandlerName(const std::string &name)
-{
-	const auto is_ascii_alpha = [](unsigned char ch) {
-		return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
-	};
-	const auto is_ascii_digit = [](unsigned char ch) {
-		return ch >= '0' && ch <= '9';
-	};
-	if (name.empty() || (!is_ascii_alpha(static_cast<unsigned char>(name.front())) && name.front() != '_'))
-	{
-		return false;
-	}
-	return std::all_of(name.begin() + 1, name.end(), [&](unsigned char ch) {
-		return is_ascii_alpha(ch) || is_ascii_digit(ch) || ch == '_';
-	});
-}
-
 std::string AsciiLower(std::string value)
 {
 	std::transform(value.begin(), value.end(), value.begin(), [](unsigned char ch) {
 		return static_cast<char>(std::tolower(ch));
 	});
 	return value;
-}
-
-std::string ReadLuaFile(const std::filesystem::path &path, std::string &error)
-{
-	std::ifstream input(path, std::ios::binary);
-	if (!input)
-	{
-		error = "cannot open file '" + path.string() + "'";
-		return {};
-	}
-	std::ostringstream buffer;
-	buffer << input.rdbuf();
-	if (input.bad())
-	{
-		error = "cannot read file '" + path.string() + "'";
-		return {};
-	}
-	return buffer.str();
 }
 
 std::string LuaErrorText(const std::filesystem::path &path, std::string_view phase, const sol::error &error)
@@ -2875,6 +2865,66 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 #endif
 }
 
+#if defined(WITH_LUAJIT_PROTOTYPE)
+namespace {
+
+struct LuaSpellHandlerCompileResult {
+	bool success = false;
+	std::string error;
+	sol::protected_function function;
+};
+
+// issue.lua-spells-admin: the "compile + run entrypoint under a sandboxed budget + confirm it
+// returned a function" logic, shared between the directory-scan build (BuildSpellHandlerRegistry)
+// and a single-source validation call (LuaScriptEngine::ValidateSpellHandlerSource) so an in-game
+// edit can never be checked by a path that behaves differently from the real load path.
+LuaSpellHandlerCompileResult CompileSpellHandlerSource(sol::state &lua, const std::string &source,
+		const std::filesystem::path &display_path)
+{
+	LuaSpellHandlerCompileResult result;
+	const auto chunk_name = "@" + display_path.generic_string();
+	const sol::load_result load_result = lua.load(source, chunk_name);
+	if (!load_result.valid())
+	{
+		const sol::error error = load_result;
+		result.error = LuaErrorText(display_path, "compile", error);
+		return result;
+	}
+
+	sol::protected_function chunk = load_result;
+	sol::environment environment(lua, sol::create, lua.globals());
+	environment["mud"] = BuildSpellMudNamespace(lua);
+	sol::set_environment(environment, chunk);
+	LuaExecutionBudget budget;
+	InstallLuaRuntimeLimits(lua, budget);
+	const auto entrypoint_result = chunk();
+	ClearLuaRuntimeLimits(lua);
+	if (!entrypoint_result.valid())
+	{
+		const sol::error error = entrypoint_result;
+		result.error = LuaErrorText(display_path, "entrypoint", error);
+		return result;
+	}
+	if (entrypoint_result.return_count() == 0)
+	{
+		result.error = "Lua manual handler file must return a function: '" + display_path.string() + "'";
+		return result;
+	}
+	const sol::object entrypoint_object = entrypoint_result.get<sol::object>(0);
+	if (entrypoint_object.get_type() != sol::type::function)
+	{
+		result.error = "Lua manual handler file must return a function: '" + display_path.string() + "'";
+		return result;
+	}
+
+	result.success = true;
+	result.function = entrypoint_object.as<sol::protected_function>();
+	return result;
+}
+
+} // namespace
+#endif
+
 LuaSpellRegistryLoadResult LuaScriptEngine::BuildSpellHandlerRegistry(const std::filesystem::path &directory)
 {
 	LuaSpellRegistryLoadResult result;
@@ -2950,42 +3000,14 @@ LuaSpellRegistryLoadResult LuaScriptEngine::BuildSpellHandlerRegistry(const std:
 			result.error = std::move(read_error);
 			return result;
 		}
-		const auto chunk_name = "@" + path.generic_string();
-		const sol::load_result load_result = lua.load(source, chunk_name);
-		if (!load_result.valid())
+		const auto compiled = CompileSpellHandlerSource(lua, source, path);
+		if (!compiled.success)
 		{
-			const sol::error error = load_result;
-			result.error = LuaErrorText(path, "compile", error);
+			result.error = compiled.error;
 			return result;
 		}
 
-		sol::protected_function chunk = load_result;
-		sol::environment environment(lua, sol::create, lua.globals());
-		environment["mud"] = BuildSpellMudNamespace(lua);
-		sol::set_environment(environment, chunk);
-		LuaExecutionBudget budget;
-		InstallLuaRuntimeLimits(lua, budget);
-		const auto entrypoint_result = chunk();
-		ClearLuaRuntimeLimits(lua);
-		if (!entrypoint_result.valid())
-		{
-			const sol::error error = entrypoint_result;
-			result.error = LuaErrorText(path, "entrypoint", error);
-			return result;
-		}
-		if (entrypoint_result.return_count() == 0)
-		{
-			result.error = "Lua manual handler file must return a function: '" + path.string() + "'";
-			return result;
-		}
-		const sol::object entrypoint_object = entrypoint_result.get<sol::object>(0);
-		if (entrypoint_object.get_type() != sol::type::function)
-		{
-			result.error = "Lua manual handler file must return a function: '" + path.string() + "'";
-			return result;
-		}
-
-		candidate->handlers.emplace(name, LuaSpellHandlerEntry{entrypoint_object.as<sol::protected_function>(), path});
+		candidate->handlers.emplace(name, LuaSpellHandlerEntry{compiled.function, path});
 		candidate->handler_names.push_back(name);
 	}
 
@@ -3024,6 +3046,67 @@ const std::filesystem::path &LuaScriptEngine::SpellHandlerDirectory()
 {
 	static const std::filesystem::path directory{"cfg/spells/lua"};
 	return directory;
+}
+
+bool LuaScriptEngine::IsValidSpellHandlerName(std::string_view name)
+{
+	const auto is_ascii_alpha = [](unsigned char ch) {
+		return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+	};
+	const auto is_ascii_digit = [](unsigned char ch) {
+		return ch >= '0' && ch <= '9';
+	};
+	if (name.empty() || (!is_ascii_alpha(static_cast<unsigned char>(name.front())) && name.front() != '_'))
+	{
+		return false;
+	}
+	return std::all_of(name.begin() + 1, name.end(), [&](unsigned char ch) {
+		return is_ascii_alpha(static_cast<unsigned char>(ch)) || is_ascii_digit(static_cast<unsigned char>(ch))
+				|| ch == '_';
+	});
+}
+
+std::optional<std::string> LuaScriptEngine::ReadSpellHandlerSource(std::string_view name, std::string &error)
+{
+	if (!IsValidSpellHandlerName(name))
+	{
+		error = "invalid Lua manual handler name '" + std::string(name) + "'";
+		return std::nullopt;
+	}
+	const auto path = SpellHandlerDirectory() / (std::string(name) + ".lua");
+	std::string read_error;
+	auto source = ReadLuaFile(path, read_error);
+	if (!read_error.empty())
+	{
+		error = std::move(read_error);
+		return std::nullopt;
+	}
+	return source;
+}
+
+LuaSpellHandlerValidationResult LuaScriptEngine::ValidateSpellHandlerSource(std::string_view name,
+		const std::string &source)
+{
+	LuaSpellHandlerValidationResult result;
+	if (!IsValidSpellHandlerName(name))
+	{
+		result.error = "invalid Lua manual handler name '" + std::string(name) + "'";
+		return result;
+	}
+#if defined(WITH_LUAJIT_PROTOTYPE)
+	const auto display_path = SpellHandlerDirectory() / (std::string(name) + ".lua");
+	const auto compiled = CompileSpellHandlerSource(LuaVm(), source, display_path);
+	if (!compiled.success)
+	{
+		result.error = compiled.error;
+		return result;
+	}
+	result.success = true;
+#else
+	(void)source;
+	result.error = "Lua is unavailable in this build (WITH_LUAJIT_PROTOTYPE not defined)";
+#endif
+	return result;
 }
 
 void LuaScriptEngine::CancelWaitsForOwner(CharData *owner)

@@ -291,6 +291,14 @@ struct LuaSpellRegistryLoadResult {
 	LuaSpellRegistryCandidate candidate;
 };
 
+// issue.lua-spells-admin: result of validating a single handler's source text (e.g. from an
+// in-game editor) against the same compile+entrypoint checks BuildSpellHandlerRegistry runs,
+// without touching the live registry.
+struct LuaSpellHandlerValidationResult {
+	bool success{false};
+	std::string error;
+};
+
 } // namespace lua_scripting
 
 #endif // BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_SPELL_HANDLER_H_
