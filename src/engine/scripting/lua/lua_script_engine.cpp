@@ -339,7 +339,13 @@ std::optional<std::uint64_t> ResolveSpellObjArgument(const sol::object &value,
 	}
 	if (value.get_type() == sol::type::table)
 	{
+		// GCC false positive: with the sibling "uid" lookup above inlined into the same unity
+		// translation unit, sol2's stack_field.hpp getter for this 2-char key is misread as
+		// indexing past a 3-char array (-Warray-bounds); the actual lua_getfield call is fine.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
 		const auto id = value.as<sol::table>().get<sol::optional<std::uint64_t>>("id");
+#pragma GCC diagnostic pop
 		if (id && *id == source.ovict_id) return *id;
 	}
 	return std::nullopt;
