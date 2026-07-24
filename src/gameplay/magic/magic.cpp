@@ -1452,9 +1452,14 @@ MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level) {
 // spell_id reaching the default case).
 
 // Rename a freshly-spawned resurrection mob as "умертвие <его_имя>" across all six grammatical
-// cases. Also clears the long-description, sets neutral gender, marks it kResurrected, and
-// optionally boosts dam/hit/HR by 20% for the kFuryOfDarkness feat.
-void RenameAsUndead(CharData *ch, CharData *mob) {
+// cases. Also clears the long-description, sets neutral gender, and marks it kResurrected/kUndead.
+//
+// issue.spellhandlers: pure grammar/flag mechanics only -- not a tunable formula, so this stays a
+// shared atomic primitive called from both the C++ fallback and the Lua bridge. The kFuryOfDarkness
+// +20% dr/hp/hr bonus that used to live here is spell policy, not plumbing: the C++ fallback below
+// (CorpseSummon) applies it inline right after calling this, and SpellResurrection.lua applies its
+// own equivalent via hasFeat/getMobStat/setMobStat.
+void RenameAsUndead(CharData *mob) {
 	ClearMinionTalents(mob);
 	if (mob->IsFlagged(EMobFlag::kNoGroup)) {
 		mob->UnsetFlag(EMobFlag::kNoGroup);
@@ -1480,12 +1485,6 @@ void RenameAsUndead(CharData *ch, CharData *mob) {
 	mob->set_sex(EGender::kNeutral);
 	mob->SetFlag(EMobFlag::kResurrected);
 	mob->SetFlag(EMobFlag::kUndead);	// issue.npc-races: resurrected => undead
-	if (CanUseFeat(ch, EFeat::kFuryOfDarkness)) {
-		GET_DR(mob) = GET_DR(mob) + GET_DR(mob) * 0.20;
-		mob->set_max_hit(mob->get_max_hit() + mob->get_max_hit() * 0.20);
-		mob->set_hit(mob->get_max_hit());
-		GET_HR(mob) = GET_HR(mob) + GET_HR(mob) * 0.20;
-	}
 }
 
 // True if the freshly-loaded `mob` can't be summoned by `ch` (sanctuary / mob spec / world flag /
@@ -1497,7 +1496,11 @@ void RenameAsUndead(CharData *ch, CharData *mob) {
 // For the top-tier kAnimateDead spawns (kMobNecrodamager..kLastNecroMob): bump max HP by 10% per
 // remort, then crank up damnodice until the mob's reformed-charm value matches the caster's
 // charm-points budget (or hits the 255 cap, which means damsize is too small for this caster).
-void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id) {
+//
+// issue.spellhandlers: this formula moved to SpellAnimateDead.lua (charmPointBudget/
+// reformedCharmiceHp/setMobStat drive the same search there); kept here, `static` again, only as
+// the C++ fallback's own copy of the logic.
+static void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id) {
 	// add 10% mob health by remort
 	mob->set_max_hit(mob->get_max_hit() * (1.0 + remort::GetRealRemort(ch) / 10.0));
 	mob->set_hit(mob->get_max_hit());
@@ -1531,7 +1534,11 @@ void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id) {
 // kAnimateDead post-spawn: mark undead + per-tier rescue grants for the kLoyalAssist /
 // kHauntingSpirit feats; high-wisdom (75+) casters also gift an ice shield. The wis>=65 magic-
 // glass grant is left commented out as a "if we ever want it back" hook.
-void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num,
+//
+// issue.spellhandlers: this formula moved to SpellAnimateDead.lua (setMobFlag/hasFeat/setMobSkill/
+// effectiveWis/addMobAffect drive the same logic there); kept here, `static` again, only as the
+// C++ fallback's own copy of the logic.
+static void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num,
 							   ESpell spell_id, int charm_duration) {
 	// issue.unstable-hotfixes: animate dead must NOT set kResurrected -- that flag marks a corpse
 	// revived by the kResurrection spell (which reuses the original mob's vnum). Animate-dead
@@ -1733,7 +1740,17 @@ static EStageResult CorpseSummon(ActionContext &ctx, bool resurrection) {
 		return EStageResult::kSuccess;
 	}
 	if (resurrection) {
-		RenameAsUndead(ch, mob);
+		RenameAsUndead(mob);
+		// issue.spellhandlers: kFuryOfDarkness's +20% dr/hp/hr bonus used to live inside
+		// RenameAsUndead itself; it is spell policy, not naming/flag plumbing, so the C++ fallback
+		// applies it inline here (SpellResurrection.lua applies the same bonus via hasFeat/
+		// getMobStat/setMobStat).
+		if (CanUseFeat(ch, EFeat::kFuryOfDarkness)) {
+			GET_DR(mob) = GET_DR(mob) + GET_DR(mob) * 0.20;
+			mob->set_max_hit(mob->get_max_hit() + mob->get_max_hit() * 0.20);
+			mob->set_hit(mob->get_max_hit());
+			GET_HR(mob) = GET_HR(mob) + GET_HR(mob) * 0.20;
+		}
 	}
 	if (IsSummonTargetProtected(ch, mob, spell_id)) {
 		return EStageResult::kSuccess;

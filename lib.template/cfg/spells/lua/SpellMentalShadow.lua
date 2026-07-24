@@ -23,7 +23,7 @@ return function(ctx)
 
 	local durationBase = 5 + math.max(0, math.min(50, (effInt - 16.0) / 2))
 	local duration = ctx:calcMobDuration(handle, durationBase)
-	ctx:addMobAffect(handle, "kHelper", duration)
+	ctx:addMobAffect(handle, "kHelper", duration, true)
 
 	ctx:setMobStat(handle, "hp", 100 + 15 * (effInt - 20) + math.floor(ch.hp / 4))
 	ctx:setMobStat(handle, "ac", 100 + (-1.5) * effInt)
@@ -47,11 +47,11 @@ return function(ctx)
 		ctx:setMobSpellMemory(handle, "kRemoveSilence", rank)
 	end
 	if cloak then
-		ctx:addMobAffect(handle, "kShadowCloak", duration)
+		ctx:addMobAffect(handle, "kShadowCloak", duration, true)
 		ctx:setMobHaveSpell(handle)
 	end
 	if chains then
-		ctx:addMobAffect(handle, "kBrokenChains", duration)
+		ctx:addMobAffect(handle, "kBrokenChains", duration, true)
 	end
 
 	ctx:syncAwakePreference(handle)

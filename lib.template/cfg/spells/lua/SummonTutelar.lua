@@ -56,22 +56,22 @@ return function(ctx)
 
 	local durationBase = math.floor(10.0 + 0.25 * effCha)  -- 14 min at 16 charisma, 22 min at 50 charisma.
 	local duration = ctx:calcMobDuration(handle, durationBase)
-	ctx:addMobAffect(handle, "kHelper", duration)
-	ctx:addMobAffect(handle, "kFly", duration)
-	ctx:addMobAffect(handle, "kInfravision", duration)
-	ctx:addMobAffect(handle, "kSanctuary", duration)
+	ctx:addMobAffect(handle, "kHelper", duration, true)
+	ctx:addMobAffect(handle, "kFly", duration, true)
+	ctx:addMobAffect(handle, "kInfravision", duration, true)
+	ctx:addMobAffect(handle, "kSanctuary", duration, true)
 
 	-- 0.72 shield at 16 charisma, 1 shield at 23 charisma, 45 for 2 shields.
 	local shieldsCount = math.floor(effCha * 0.0454)
 	if shieldsCount > 0 then
 		ctx:setMobFlag(handle, "kNoHold")
-		ctx:addMobAffect(handle, "kAirShield", duration)
+		ctx:addMobAffect(handle, "kAirShield", duration, true)
 	end
 	if shieldsCount > 1 then
-		ctx:addMobAffect(handle, "kIceShield", duration)
+		ctx:addMobAffect(handle, "kIceShield", duration, true)
 	end
 	if shieldsCount > 2 then
-		ctx:addMobAffect(handle, "kFireShield", duration)
+		ctx:addMobAffect(handle, "kFireShield", duration, true)
 	end
 
 	local casterIsFemale = ctx:isFemale(ch)

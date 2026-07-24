@@ -70,13 +70,12 @@
 
 extern const char *what_sky_type[];   // defined in magic_utils.cpp (shared with dg scripts)
 
-// Necromancy mob-construction helpers (defined in magic.cpp; used to be file-static there,
-// un-static'd so the Lua bridge can drive AnimateDead/Resurrection's post-spawn mechanics
-// while keeping the tier-selection formula and pfail roll in Lua).
-MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level);
-void RenameAsUndead(CharData *ch, CharData *mob);
-void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id);
-void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num, ESpell spell_id, int charm_duration);
+// Necromancy mob-construction helper (defined in magic.cpp; used to be file-static there,
+// un-static'd so the Lua bridge can drive AnimateDead/Resurrection's post-spawn naming). The
+// tier-selection formula, pfail roll, damnodice search and feat/wis-conditioned bonuses all live
+// in Lua now (SpellAnimateDead.lua / SpellResurrection.lua) -- RenameAsUndead itself is left as
+// pure grammar/flag plumbing, not a tunable formula, so it stays a shared atomic primitive.
+void RenameAsUndead(CharData *mob);
 void SpillCorpseContents(CharData *ch, ObjData *obj);
 
 namespace {
@@ -1001,10 +1000,10 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		return true;
 	};
 	operations->rename_as_undead = [runtime](std::uint64_t handle) {
-		if (!runtime->context || !runtime->context->caster()) return false;
+		if (!runtime->context) return false;
 		auto *mob = FindPendingMob(runtime, handle);
 		if (!mob) return false;
-		RenameAsUndead(runtime->context->caster(), mob);
+		RenameAsUndead(mob);
 		return true;
 	};
 	operations->check_summon_protection = [runtime](std::uint64_t handle) -> std::optional<bool> {
@@ -1020,12 +1019,20 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		}
 		return protected_target;
 	};
-	operations->boost_necro_damage = [runtime](std::uint64_t handle) {
-		if (!runtime->context || !runtime->context->caster()) return false;
+	// issue.spellhandlers: charm-point budget primitives for AnimateDead's damnodice search (Lua
+	// now runs the search loop itself; these two just expose the existing generic CalcCharmPoint/
+	// GetReformedCharmiceHp formulas, already shared with CheckCharmices, per live mob state).
+	operations->charm_point_budget = [runtime](long caster_uid) -> std::optional<int> {
+		if (!runtime->context) return std::nullopt;
+		auto *caster = FindRuntimeCharacter(caster_uid);
+		if (!caster) return std::nullopt;
+		return CalcCharmPoint(caster, runtime->context->spell_id());
+	};
+	operations->reformed_charmice_hp = [runtime](std::uint64_t handle) -> std::optional<int> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
 		auto *mob = FindPendingMob(runtime, handle);
-		if (!mob) return false;
-		BoostNecroDamage(runtime->context->caster(), mob, runtime->context->spell_id());
-		return true;
+		if (!mob) return std::nullopt;
+		return GetReformedCharmiceHp(runtime->context->caster(), mob, runtime->context->spell_id());
 	};
 	operations->check_charmice_limit = [runtime](std::uint64_t handle) -> std::optional<bool> {
 		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
@@ -1049,14 +1056,6 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!mob) return std::nullopt;
 		return FinalizeSummonedMob(runtime->context->caster(), mob, runtime->context->spell_id(), false);
 	};
-	operations->enhance_animate_dead = [runtime](std::uint64_t handle, int mob_num, int duration) {
-		if (!runtime->context || !runtime->context->caster()) return false;
-		auto *mob = FindPendingMob(runtime, handle);
-		if (!mob) return false;
-		EnhanceAnimateDead(runtime->context->caster(), mob, static_cast<MobVnum>(mob_num),
-				runtime->context->spell_id(), duration);
-		return true;
-	};
 	operations->finish_necro_mob = [runtime](std::uint64_t handle, std::uint64_t object_id) {
 		if (!runtime->context || !runtime->context->caster()) return false;
 		auto *caster = runtime->context->caster();
@@ -1067,6 +1066,17 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		SpillCorpseContents(caster, object);
 		mob->char_specials.saved.alignment = caster->char_specials.saved.alignment;
 		runtime->pending_mobs.erase(handle);
+		return true;
+	};
+	// issue.spellhandlers: room-wide raw broadcast used by AnimateDead's damnodice outcome message
+	// (matches the original C++ SendMsgToRoom(text, ch->in_room, 0) -- connected PCs, no act()
+	// hide_invisible/arena-listen semantics -- so behavior is unchanged now that the "did we hit
+	// the 255-dice cap" branch decides the text in Lua).
+	operations->send_room_text = [runtime](long actor_uid, std::string_view text) {
+		if (!runtime->context) return false;
+		auto *actor = FindRuntimeCharacter(actor_uid);
+		if (!actor || actor->in_room == kNowhere) return false;
+		SendMsgToRoom(std::string(text).c_str(), actor->in_room, 0);
 		return true;
 	};
 	operations->drink_container = [runtime](std::uint64_t object_id)
@@ -1118,6 +1128,12 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		auto *target = FindRuntimeCharacter(uid);
 		if (!target) return std::nullopt;
 		return static_cast<double>(get_effective_cha(target));
+	};
+	operations->effective_wis = [runtime](long uid) -> std::optional<double> {
+		if (!runtime->context) return std::nullopt;
+		auto *target = FindRuntimeCharacter(uid);
+		if (!target) return std::nullopt;
+		return static_cast<double>(CalcEffectiveWis(target, runtime->context->spell_id()));
 	};
 	operations->real_int = [runtime](long uid) -> std::optional<int> {
 		if (!runtime->context) return std::nullopt;
@@ -1446,11 +1462,41 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		else if (name == "likes") { GET_LIKES(mob) = int_value; }
 		else if (name == "level") { mob->set_level(int_value); }
 		else if (name == "exp") { mob->set_exp(int_value); }
+		// issue.spellhandlers: AnimateDead's damnodice search (formerly BoostNecroDamage) writes
+		// this on every iteration; damsizedice/extra_attack are left at the prototype default.
+		else if (name == "damnodice") { mob->mob_specials.damnodice = int_value; }
 		else return std::nullopt;
 		return true;
 	};
+	// issue.spellhandlers: read-back counterpart of set_mob_stat, same field names. Needed by
+	// SpellResurrection's kFuryOfDarkness bonus (formerly hidden in RenameAsUndead), which scales
+	// the mob's own already-set dr/hp/hr rather than writing a formula constant.
+	operations->get_mob_stat = [runtime](std::uint64_t handle, std::string_view name) -> std::optional<double> {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob) return std::nullopt;
+		if (name == "hp") return static_cast<double>(mob->get_max_hit());
+		if (name == "ac") return static_cast<double>(GET_AC(mob));
+		if (name == "dr") return static_cast<double>(GET_DR(mob));
+		if (name == "armour") return static_cast<double>(GET_ARMOUR(mob));
+		if (name == "hr") return static_cast<double>(GET_HR(mob));
+		if (name == "str") return static_cast<double>(mob->get_str());
+		if (name == "dex") return static_cast<double>(mob->get_dex());
+		if (name == "con") return static_cast<double>(mob->get_con());
+		if (name == "intel") return static_cast<double>(mob->get_int());
+		if (name == "wis") return static_cast<double>(mob->get_wis());
+		if (name == "cha") return static_cast<double>(mob->get_cha());
+		if (name == "weight") return static_cast<double>(GET_WEIGHT(mob));
+		if (name == "height") return static_cast<double>(GET_HEIGHT(mob));
+		if (name == "size") return static_cast<double>(GET_SIZE(mob));
+		if (name == "likes") return static_cast<double>(GET_LIKES(mob));
+		if (name == "level") return static_cast<double>(GetRealLevel(mob));
+		if (name == "exp") return static_cast<double>(mob->get_exp());
+		if (name == "damnodice") return static_cast<double>(mob->mob_specials.damnodice);
+		return std::nullopt;
+	};
 	operations->add_mob_affect = [runtime](
-			std::uint64_t handle, std::string_view affect_name, int duration) -> std::optional<bool> {
+			std::uint64_t handle, std::string_view affect_name, int duration,
+			bool charm_bonded) -> std::optional<bool> {
 		auto *mob = FindPendingMob(runtime, handle);
 		if (!mob) return std::nullopt;
 		try {
@@ -1458,7 +1504,10 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 			af.duration = duration;
 			af.modifier = 0;
 			af.location = EApply::kNone;
-			af.battleflag = kAfCharmBond;
+			af.battleflag = 0;
+			if (charm_bonded) {
+				af.battleflag = kAfCharmBond;
+			}
 			af.affect_type = ITEM_BY_NAME<EAffect>(std::string(affect_name));
 			affect_to_char(mob, af);
 		} catch (const std::out_of_range &) {

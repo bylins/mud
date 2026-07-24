@@ -1418,12 +1418,49 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return *result;
 			}));
 		}
-		if (key == "boostNecroDamage") {
+		if (key == "charmPointBudget") {
 			return sol::make_object(lua, sol::as_function([source](
-					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
-				if (!source->operations || !source->operations->boost_necro_damage
-						|| !source->operations->boost_necro_damage(handle)) {
-					return luaL_error(call_state, "boostNecroDamage: invalid handle or unavailable API");
+					sol::this_state call_state, sol::object, sol::optional<sol::object> caster_arg) -> int {
+				if (!source->operations || !source->operations->charm_point_budget) {
+					luaL_error(call_state, "charmPointBudget: API is unavailable");
+					return 0;
+				}
+				sol::state_view call_lua(call_state);
+				const auto caster = ResolveSpellCharArgument(caster_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto result = caster ? source->operations->charm_point_budget(*caster) : std::nullopt;
+				if (!result) {
+					luaL_error(call_state, "charmPointBudget: invalid caster");
+					return 0;
+				}
+				return *result;
+			}));
+		}
+		if (key == "reformedCharmiceHp") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle) -> int {
+				if (!source->operations || !source->operations->reformed_charmice_hp) {
+					luaL_error(call_state, "reformedCharmiceHp: API is unavailable");
+					return 0;
+				}
+				const auto result = source->operations->reformed_charmice_hp(handle);
+				if (!result) {
+					luaL_error(call_state, "reformedCharmiceHp: invalid handle");
+					return 0;
+				}
+				return *result;
+			}));
+		}
+		if (key == "sendRoomText") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::object actor_arg,
+					const std::string &text) -> bool {
+				if (!source->operations || !source->operations->send_room_text) {
+					return luaL_error(call_state, "sendRoomText: API is unavailable");
+				}
+				const auto actor = ResolveSpellCharArgument(actor_arg, *source, source->caster_uid);
+				if (!actor || !source->operations->send_room_text(*actor, text)) {
+					return luaL_error(call_state, "sendRoomText: invalid actor");
 				}
 				return true;
 			}));
@@ -1464,17 +1501,6 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return *result;
 			}));
 		}
-		if (key == "enhanceAnimateDead") {
-			return sol::make_object(lua, sol::as_function([source](
-					sol::this_state call_state, sol::object, std::uint64_t handle, int mob_num,
-					int duration) -> bool {
-				if (!source->operations || !source->operations->enhance_animate_dead
-						|| !source->operations->enhance_animate_dead(handle, mob_num, duration)) {
-					return luaL_error(call_state, "enhanceAnimateDead: invalid handle or unavailable API");
-				}
-				return true;
-			}));
-		}
 		if (key == "finishNecroMob") {
 			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
@@ -1504,6 +1530,20 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
 				const auto result = target ? op(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "effectiveInt/effectiveCha: invalid target");
+				return *result;
+			}));
+		}
+		if (key == "effectiveWis") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> double {
+				if (!source->operations || !source->operations->effective_wis) {
+					return luaL_error(call_state, "effectiveWis: API is unavailable");
+				}
+				sol::state_view call_lua(call_state);
+				const auto target = ResolveSpellCharArgument(target_arg.value_or(
+						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
+				const auto result = target ? source->operations->effective_wis(*target) : std::nullopt;
+				if (!result) return luaL_error(call_state, "effectiveWis: invalid target");
 				return *result;
 			}));
 		}
@@ -1956,14 +1996,30 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return *result;
 			}));
 		}
+		if (key == "getMobStat") {
+			return sol::make_object(lua, sol::as_function([source](
+					sol::this_state call_state, sol::object, std::uint64_t handle,
+					const std::string &name) -> double {
+				if (!source->operations || !source->operations->get_mob_stat) {
+					luaL_error(call_state, "getMobStat: API is unavailable");
+					return 0.0;
+				}
+				const auto result = source->operations->get_mob_stat(handle, name);
+				if (!result) {
+					luaL_error(call_state, "getMobStat: invalid handle or unknown stat '%s'", name.c_str());
+					return 0.0;
+				}
+				return *result;
+			}));
+		}
 		if (key == "addMobAffect") {
 			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
-					const std::string &affect_name, int duration) -> bool {
+					const std::string &affect_name, int duration, bool charm_bonded) -> bool {
 				if (!source->operations || !source->operations->add_mob_affect) {
 					return luaL_error(call_state, "addMobAffect: API is unavailable");
 				}
-				const auto result = source->operations->add_mob_affect(handle, affect_name, duration);
+				const auto result = source->operations->add_mob_affect(handle, affect_name, duration, charm_bonded);
 				if (!result) {
 					return luaL_error(call_state, "addMobAffect: invalid handle or unknown affect '%s'",
 							affect_name.c_str());

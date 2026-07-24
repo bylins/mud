@@ -44,6 +44,17 @@ return function(ctx)
 
 	ctx:renameAsUndead(mob)
 
+	-- kFuryOfDarkness: flat +20% dr/hp/hr on the resurrected mob (formerly folded into
+	-- RenameAsUndead's C++ body; RenameAsUndead itself is grammar/flag plumbing only now).
+	if ctx:hasFeat(ch, "kFuryOfDarkness") then
+		local dr = ctx:getMobStat(mob, "dr")
+		local hp = ctx:getMobStat(mob, "hp")
+		local hr = ctx:getMobStat(mob, "hr")
+		ctx:setMobStat(mob, "dr", dr + dr * 0.20)
+		ctx:setMobStat(mob, "hp", hp + hp * 0.20)
+		ctx:setMobStat(mob, "hr", hr + hr * 0.20)
+	end
+
 	if ctx:checkSummonProtection(mob) then
 		return true
 	end

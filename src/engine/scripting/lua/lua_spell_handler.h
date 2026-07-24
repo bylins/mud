@@ -167,17 +167,27 @@ struct LuaSpellOperations {
 	std::function<bool(std::uint64_t)> extract_corpse_object;
 	std::function<bool(std::uint64_t)> rename_as_undead;
 	std::function<std::optional<bool>(std::uint64_t)> check_summon_protection;
-	std::function<bool(std::uint64_t)> boost_necro_damage;
+	// issue.spellhandlers: charm-point budget primitives for the AnimateDead damnodice search
+	// (formerly hidden inside the C++-only BoostNecroDamage). Both key off the current cast's
+	// spell_id, like CalcCharmPoint/GetReformedCharmiceHp themselves.
+	std::function<std::optional<int>(long)> charm_point_budget;
+	std::function<std::optional<int>(std::uint64_t)> reformed_charmice_hp;
 	std::function<std::optional<bool>(std::uint64_t)> check_charmice_limit;
 	std::function<bool(std::uint64_t, std::uint64_t)> abort_necro_mob;
 	std::function<std::optional<int>(std::uint64_t)> finalize_necro_mob;
-	std::function<bool(std::uint64_t, int, int)> enhance_animate_dead;
 	std::function<bool(std::uint64_t, std::uint64_t)> finish_necro_mob;
+	// issue.spellhandlers: room-wide raw broadcast (SendMsgToRoom semantics -- connected PCs only,
+	// no act()-style hide_invisible/arena-listen), used by AnimateDead's damnodice outcome message.
+	std::function<bool(long, std::string_view)> send_room_text;
 
 	// issue.spellhandlers (stage 9): universal atomic accessors, shared across SpellHolystrike,
 	// SpellMentalShadow, SummonTutelar and SpellCharm's manual-cast handlers.
 	std::function<std::optional<double>(long)> effective_int;
 	std::function<std::optional<double>(long)> effective_cha;
+	// issue.spellhandlers: wis-based counterpart of effective_int/effective_cha, keyed off the
+	// current cast's spell_id like CalcEffectiveWis itself (kResurrection/kAnimateDead only --
+	// zero for every other spell). Shared by SpellAnimateDead/SpellResurrection's Lua handlers.
+	std::function<std::optional<double>(long)> effective_wis;
 	std::function<std::optional<int>(long)> real_int;
 	std::function<std::optional<int>(long)> real_cha;
 	std::function<std::optional<bool>(long)> is_female;
@@ -214,7 +224,12 @@ struct LuaSpellOperations {
 	std::function<bool(std::uint64_t)> clear_minion_talents;
 	std::function<bool(std::uint64_t)> zero_summoned_mob_resources;
 	std::function<std::optional<bool>(std::uint64_t, std::string_view, double)> set_mob_stat;
-	std::function<std::optional<bool>(std::uint64_t, std::string_view, int)> add_mob_affect;
+	// issue.spellhandlers: read-back counterpart of set_mob_stat (same field names), needed by
+	// SpellResurrection's kFuryOfDarkness bonus, which scales the mob's own already-set dr/hp/hr.
+	std::function<std::optional<double>(std::uint64_t, std::string_view)> get_mob_stat;
+	// charm_bonded selects af.battleflag: true = kAfCharmBond (every existing summon affect),
+	// false = 0 (SpellAnimateDead's kIceShield, which must not unravel when the charm bond breaks).
+	std::function<std::optional<bool>(std::uint64_t, std::string_view, int, bool)> add_mob_affect;
 	std::function<std::optional<bool>(std::uint64_t, std::string_view)> set_mob_flag;
 	std::function<std::optional<bool>(std::uint64_t, std::string_view, int)> set_mob_skill;
 	std::function<std::optional<bool>(std::uint64_t, std::string_view, int)> set_mob_spell_memory;

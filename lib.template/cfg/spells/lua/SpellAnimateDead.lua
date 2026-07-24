@@ -86,7 +86,31 @@ return function(ctx)
 	end
 
 	if mob_num >= kMobNecrodamager and mob_num <= kLastNecroMob then
-		ctx:boostNecroDamage(mob)
+		-- Boost HP by 10% per remort, then search for the damnodice value whose "reformed charm"
+		-- value matches the caster's charm-point budget (255 cap = damsize too small for this
+		-- caster). Formerly boostNecroDamage; now driven from Lua via atomic get/set primitives.
+		local hp = ctx:getMobStat(mob, "hp")
+		ctx:setMobStat(mob, "hp", hp * (1.0 + ctx:remort(ch) / 10.0))
+
+		local budget = ctx:charmPointBudget(ch)
+		-- Read the mob's reformed-charm value BEFORE overriding damnodice to 1 (matches the C++
+		-- fallback, which reads it against the freshly-read mob's prototype damnodice first).
+		local mobCharms = ctx:reformedCharmiceHp(mob)
+		local numDice = 1
+		ctx:setMobStat(mob, "damnodice", numDice)
+		while budget > mobCharms and numDice <= 255 do
+			numDice = numDice + 1
+			ctx:setMobStat(mob, "damnodice", numDice)
+			mobCharms = ctx:reformedCharmiceHp(mob)
+		end
+		numDice = numDice - 1
+		ctx:setMobStat(mob, "damnodice", numDice)
+
+		if numDice == 255 then
+			ctx:sendRoomText(ch, "Темные искры пробежали по земле... И исчезли...")
+		else
+			ctx:sendRoomText(ch, "Темные искры пробежали по земле. Кажется сама СМЕРТЬ наполняет это тело силой!")
+		end
 	end
 
 	if not ctx:checkCharmiceLimit(mob) then
@@ -95,7 +119,22 @@ return function(ctx)
 	end
 
 	local duration = ctx:finalizeSummonedMob(mob)
-	ctx:enhanceAnimateDead(mob, mob_num, duration)
+
+	-- Formerly enhanceAnimateDead: mark undead, per-tier rescue grants for kLoyalAssist/
+	-- kHauntingSpirit, and a high-wisdom (75+) IceShield -- not charm-bonded, since this affect
+	-- must not unravel when/if the mob's charm bond breaks.
+	ctx:setMobFlag(mob, "kUndead")
+	if mob_num == kMobSkeleton and ctx:hasFeat(ch, "kLoyalAssist") then
+		ctx:setMobSkill(mob, "kRescue", 100)
+	end
+	if mob_num == kMobBonespirit and ctx:hasFeat(ch, "kHauntingSpirit") then
+		ctx:setMobSkill(mob, "kRescue", 120)
+	end
+	local effWis = ctx:effectiveWis(ch)
+	if effWis >= 75 then
+		ctx:addMobAffect(mob, "kIceShield", duration * (1 + ctx:remort(ch)), false)
+	end
+
 	ctx:finishNecroMob(mob, obj)
 	return true
 end

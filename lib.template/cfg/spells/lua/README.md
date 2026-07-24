@@ -196,19 +196,33 @@ Entity-view предоставляют только операции чтени�
   контексту каста;
 - `ctx:extractCorpseObject(object)` удаляет труп при провале, который
   "держится" ещё до создания моба;
-- `ctx:renameAsUndead(handle)` (только resurrection), `ctx:checkSummonProtection(handle)`,
-  `ctx:boostNecroDamage(handle)` (только animate dead, тир
-  necrodamager..lastNecroMob), `ctx:checkCharmiceLimit(handle)`,
+- `ctx:renameAsUndead(handle)` (только resurrection) переименовывает моба по
+  всем шести падежам, снимает long_descr, ставит нейтральный пол и флаги
+  `kResurrected`/`kUndead` -- чистая грамматика/флаги, не формула;
+  `ctx:checkSummonProtection(handle)`, `ctx:checkCharmiceLimit(handle)`,
   `ctx:abortNecroMob(handle, object)` (очистка при провале
   charmice-лимита), `ctx:finalizeSummonedMob(handle)` (возвращает
-  duration), `ctx:enhanceAnimateDead(handle, mobNum, duration)` (только
-  animate dead) и `ctx:finishNecroMob(handle, object)` (флаг
+  duration) и `ctx:finishNecroMob(handle, object)` (флаг
   `kNoSkillTrain`, высыпание содержимого трупа, копирование alignment) --
   обёртки над штатной механикой создания/защиты/финализации моба; формулы
   выбора тира и шанс провала (`pfail`) остаются в Lua;
-- `ctx:effectiveInt(target)` и `ctx:effectiveCha(target)` возвращают
-  level-масштабированные `get_effective_int`/`get_effective_cha` (по умолчанию
-  цель -- caster);
+- `ctx:charmPointBudget(caster)` и `ctx:reformedCharmiceHp(handle)` -- обёртки
+  над уже общими `CalcCharmPoint`/`GetReformedCharmiceHp` (теми же, что
+  использует `CheckCharmices`); AnimateDead.lua гоняет ими собственный поиск
+  `damnodice` (раньше -- `boostNecroDamage`, единственный C++-примитив на весь
+  подбор), читая текущее значение через `getMobStat`/`setMobStat(handle,
+  "damnodice", n)`;
+- `ctx:sendRoomText(actor, text)` -- то же самое, что `SendMsgToRoom(text,
+  actor->in_room, 0)`: подключённым PC в комнате `actor`, без
+  hide_invisible/arena-listen семантики `act()`; используется AnimateDead.lua
+  для выбора текста по исходу подбора `damnodice` (раньше это решение было
+  зашито в C++ `boostNecroDamage`);
+- `ctx:effectiveInt(target)`, `ctx:effectiveCha(target)` и `ctx:effectiveWis(target)`
+  возвращают level-масштабированные `get_effective_int`/`get_effective_cha`/
+  `CalcEffectiveWis` (по умолчанию цель -- caster); `effectiveWis` зависит от
+  `ctx.spellId` текущего каста, как и сама `CalcEffectiveWis` (ненулевой
+  результат только для `kResurrection`/`kAnimateDead`) -- AnimateDead.lua
+  использует её для порога IceShield (раньше -- внутри `enhanceAnimateDead`);
 - `ctx:realInt(target)` и `ctx:realCha(target)` возвращают "сырые"
   `GetRealInt`/`GetRealCha` без масштабирования по уровню (по умолчанию цель --
   caster);
@@ -304,9 +318,16 @@ SpellMentalShadow / SummonTutelar: универсальные, диспетче�
 - `ctx:setMobStat(handle, name, value)` пишет одну характеристику по имени:
   `hp` (одновременно max/current), `ac`, `dr`, `armour`, `hr`, `str`, `dex`,
   `con`, `intel`, `wis`, `cha`, `weight`, `height`, `size`, `likes`, `level`,
-  `exp`; неизвестное имя -- ошибка, а не тихий no-op;
-- `ctx:addMobAffect(handle, affectName, duration)` накладывает affect со
-  стандартными `modifier=0`/`location=kNone`/`battleflag=kAfCharmBond`;
+  `exp`, `damnodice`; неизвестное имя -- ошибка, а не тихий no-op;
+- `ctx:getMobStat(handle, name)` -- обратное чтение, те же имена, что и
+  `setMobStat`; нужен там, где формула масштабирует уже установленное
+  значение (например, AnimateDead/Resurrection дают моба, а не читают его
+  прототип заново) вместо того, чтобы Lua дублировал константу;
+- `ctx:addMobAffect(handle, affectName, duration, charmBonded)` накладывает
+  affect со стандартными `modifier=0`/`location=kNone`; `charmBonded=true`
+  ставит `battleflag=kAfCharmBond` (все обычные summon-affects), `false` --
+  `battleflag=0` (AnimateDead's kIceShield, который не должен исчезать при
+  разрыве чарм-связи);
 - `ctx:setMobFlag(handle, flagName)` выставляет произвольный `EMobFlag`;
 - `ctx:setMobSkill(handle, skillName, value)` вызывает штатный `SetSkill`;
 - `ctx:setMobSpellMemory(handle, spellName, value)` пишет `SET_SPELL_MEM`;
