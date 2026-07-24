@@ -2091,6 +2091,17 @@ void close_socket(DescriptorData * d, int direct)
 			d->writer.reset();
 		}
 
+		// issue.lua-spells-admin: an abrupt disconnect mid-edit never reaches string_add's
+		// terminator handling (which normally clears these), so do it here explicitly -- the
+		// unfinished buffer is simply discarded, exactly like /a would have done.
+		if (d->state == EConState::kLuaSpellEdit) {
+			if (d->writer) {
+				d->writer->clear();
+				d->writer.reset();
+			}
+			d->lua_spell_edit_session.reset();
+		}
+
 		if (d->state == EConState::kWriteboard
 			|| d->state == EConState::kClanedit
 			|| d->state == EConState::kSpendGlory
@@ -2099,7 +2110,8 @@ void close_socket(DescriptorData * d, int direct)
 			|| d->state == EConState::kGloryConst
 			|| d->state == EConState::kNamedStuff
 			|| d->state == EConState::kMapMenu
-			|| d->state == EConState::kSedit || d->state == EConState::kConsole) {
+			|| d->state == EConState::kSedit || d->state == EConState::kConsole
+			|| d->state == EConState::kLuaSpellEdit) {
 			d->state = EConState::kPlaying;
 		}
 
