@@ -47,8 +47,8 @@ order** for each target. Any stage can short-circuit the whole cast.
    fire keeper / clone); runs once per action, not per target.
 10. **Create object** — if the action carries an `<obj_creation>` (§3.8.6:
     conjure food / light / weapon / armor); runs once per action.
-11. **`CastManual`** — if `kMagManual` flag set (hand-coded handler in
-    `spells.cpp`).
+11. **`CastManual`** — if `kMagManual` flag set (Lua handler with a C++
+    fallback, §3.8.4).
 12. **Victim reaction** — NPC hostility / auto-cast of detection.
 
 Stages 4–11 are gated by the spell's `<flags val="kMag…">` bitset, so a single
@@ -226,7 +226,7 @@ gameplay metadata** (PK / agro / damage-type).
 | `kMagAffects` | Run `CastAffect`. |
 | `kMagUnaffects` | Run `CastUnaffects`. |
 | `kMagPoints` | Run `CastToPoints` (HP/MV restore). |
-| `kMagManual` | Run hand-coded handler in `spells.cpp` (also covers movement spells like teleport, recall, portal, relocate). |
+| `kMagManual` | Run a Lua handler with a C++ fallback (§3.8.4); also covers movement spells like teleport, recall, portal, relocate. |
 | `kMagGroups` | Spell targets a group. |
 | `kMagMasses` | Mass cast — every NPC in the room (excluding allies). |
 | `kMagAreas` | Area cast — every hostile in the room with decay. |
@@ -423,16 +423,75 @@ so `A → B → A` (and deeper loops) can't recurse infinitely. The nested cast
 inherits the outer per-target area coefficient, so mass-falloff still reaches the
 delegated effect.
 
-#### 3.8.4 `<manual_cast handler="…"/>` — data-driven manual handler
+#### 3.8.4 `<manual_cast handler="…"/>` — Lua-first manual handler with a C++ fallback
 
 ```xml
 <manual_cast handler="SpellMentalShadow"/>
 ```
 
-Names a hand-coded handler registered in `spells.cpp` (the handler name must match
-the registry, or boot logs `unknown <manual_cast> handler`). It runs as the
-**Manual** stage of the action, so a manual handler is now gated and ordered like
-any other stage instead of being dispatched only by the old `kMagManual` flag.
+Names a **logical** handler name — it no longer has to be an exact reference to a
+C++ function. It runs as the **Manual** stage of the action (gated and ordered
+like any other stage, not dispatched only by the old `kMagManual` flag), but the
+stage first tries to find and run a Lua handler with that name
+(`LuaManualDispatcher::Run`, `magic.cpp`), and only falls back to the
+identically-named C++ handler if Lua didn't run it:
+
+| Lua result | What happens next |
+|---|---|
+| `kExecuted` | the Lua script's result is used; C++ is not called |
+| `kNotFound` (no Lua file with that name) | the C++ handler from `kManualHandlers` (`magic.cpp`) runs |
+| `kUnavailable` (build without LuaJIT, `WITH_LUAJIT_PROTOTYPE` undefined) | same — the C++ handler runs |
+| `kRuntimeError` (Lua raised at runtime) | the stage ends as successful (`kSuccess`); **C++ is not called** |
+
+The last row matters: by the time a runtime error happens the Lua script may
+already have dealt damage, moved a character, spawned a mob, or sent messages —
+re-running the C++ handler would duplicate those effects. So C++ only backstops
+"no handler yet" and "Lua unavailable in this build", never "Lua crashed
+partway through".
+
+The `handler` name is validated at load time and on `reload spells` against the
+**union** of the Lua registry (`cfg/spells/lua/*.lua`) and the C++ one
+(`kManualHandlers`); if it's in neither, the load is rejected with `Spell <id>:
+unknown <manual_cast> handler '<name>'.`; being in either one is enough. The
+same union is exposed to the Vedun editor as the `ManualHandler` pick-list, so
+it rejects a nonexistent value at edit time too.
+
+**The Lua handler file** lives at `cfg/spells/lua/<HandlerName>.lua` (the file's
+base name matches the `handler` value), stored in KOI8-R (read byte-for-byte,
+no re-encoding, like the rest of the game data). Its chunk must return a
+function:
+
+```lua
+return function(ctx)
+    -- ...
+    return true  -- or "break"; no return is equivalent to true
+end
+```
+
+`ctx` never exposes the raw `ActionContext` — only a safe projection: read-only
+`ctx.caster/cvict/ovict/rvict/spellId/level/baseLevel/argument/potency/
+areaCoefficient/isEntryAction/event`, read-write `ctx.tickDuration` and
+`ctx.triggerReturn`, plus methods such as `ctx:sendSpellMessage`,
+`ctx:spellAct`, `ctx:runDamage/runAffects/runUnaffects/runPoints`,
+`ctx:saving`, `ctx:moveCharacter`, `ctx:castSelfSpell`, `ctx:createNecroMob`,
+etc. The full, always-current method list and semantics live in
+`cfg/spells/lua/README.md` next to the handlers themselves.
+
+The handler runs in a separate hardened environment, not through `RunTrigger`:
+the whole `mud.*` namespace is blocked (any access is a Lua error), `mud.wait`
+is unavailable by design (a manual cast is always synchronous), an instruction
+budget applies to execution (reset per cast) and a nested-call depth limit
+applies (`ctx:castSelfSpell`/`ctx:castAreaInRoom`, up to 16 levels), and
+re-entering a spell id already present in the current cast chain is rejected by
+the same cycle guard as `<side_spell>` (§3.8.3).
+
+`reload spells` is atomic: every `*.lua` file is compiled at once into a
+candidate registry, which is then validated together with the new XML
+(compilation + `<manual_cast>` names + the schema itself); only if everything
+succeeds does the live Lua registry and XML get swapped in as one snapshot. An
+error in any Lua file, or in the XML itself, cancels the whole reload — the
+previous working registry and the current XML are left untouched, so there's
+no half-applied state.
 
 #### 3.8.5 `<summon>` — spawn a charmed minion *(issue.summon-pipeline)*
 
@@ -1202,9 +1261,12 @@ These stages run dedicated logic in `magic.cpp`. They are **partly data-driven**
   for the corpse and non-mob ones (animate dead, resurrection, guardian angel,
   mental shadow). Messages stay in `spell_msg.xml` (`kSummonToRoom`, `kSummonFail`,
   `kSummonNoCorpse`, etc.). The old `kMagSummons` flag is gone.
-* `CastManual` runs a hand-coded handler, but **which** handler is now data-driven:
+* `CastManual` runs a hand-coded handler, but **which** handler is data-driven:
   name it with `<manual_cast handler="SpellX"/>` inside the action (§3.8.4). The
-  handler still lives in `spells.cpp`; the XML just selects and stage-gates it.
+  handler itself can live in Lua (`cfg/spells/lua/SpellX.lua`) and/or C++
+  (`kManualHandlers`, `magic.cpp`) — the dispatcher tries Lua first and only
+  falls back to C++ if there's no Lua version or the build has no LuaJIT
+  (§3.8.4); the XML just names the logical handler and stage-gates it.
 
 The data-driven parts you can tune for these stages are: `<flags>`,
 `<targets>`, `<misc>`, `<mana>`, and the spell's messages.
@@ -1418,11 +1480,15 @@ should change a stat *without* imposing an affect flag.
 
 ## 16. What this manual does **not** cover (yet)
 
-* **Hand-coded handler *bodies*** (the `<alter_obj>` / `<obj_creation>` / `<summon>`
-  post-spawn handlers, and the `<manual_cast>` handlers themselves) — those still
-  live in `spells.cpp` and `magic.cpp`. Their *selection and ordering* are now
-  data-driven (§3.8.4–§3.8.7), but the logic inside is still code. Migrating it
-  piece by piece into the data-driven system is ongoing work.
+* **Handler *bodies* for `<alter_obj>` / `<obj_creation>` / `<summon>`
+  post-spawn** still live in `spells.cpp` and `magic.cpp`. Their *selection and
+  ordering* are data-driven (§3.8.5–§3.8.7), but the logic inside stays C++;
+  migrating these three groups to Lua isn't currently planned.
+* **`<manual_cast>` handler bodies**, unlike those, are being migrated to Lua
+  with the C++ implementation kept as a fallback (§3.8.4, `cfg/spells/lua/`) —
+  as of this writing all 18 handlers from `spells.xml` have been migrated, and
+  the C++ versions are kept for builds without LuaJIT or for disabling an
+  individual script.
 * **Success roll consumption** — `<success_roll>` is parsed and evaluated
   at cast time but is not yet wired into the cast-success decision. The
   classical percent-based `CalcCastSuccess` still gates landing.
