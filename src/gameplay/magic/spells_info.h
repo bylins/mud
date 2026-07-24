@@ -48,6 +48,16 @@ class SpellsLoader : virtual public cfg_manager::IEditableCfgLoader {
 	[[nodiscard]] parser_wrapper::DataNode CreateElementNode(parser_wrapper::DataNode root, const std::string &id) const final;
 };
 
+// issue.lua-spells-admin: result of a single in-game Lua manual-cast handler edit-and-save
+// (do_luaspelledit / string_add's EConState::kLuaSpellEdit branch). Distinct from the full
+// `reload spells` path (SpellsLoader::Reload): this never re-parses spells.xml, it only
+// recompiles+commits the Lua registry after writing one file to disk.
+struct LuaHandlerSaveResult {
+	bool success{false};
+	std::string error;
+};
+LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source);
+
 /**
  * Класс-описание конкретного заклинания.
  */

@@ -12,8 +12,13 @@
 #include "gameplay/mechanics/groups.h"
 
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <string_view>
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
 
 /*
  * Эта структура и все с ней связанное - часть нерабочей, но недовырезанной системы то ли создания свитков,
@@ -64,6 +69,56 @@ void LogLuaRegistryLoaded(std::size_t count, const char *operation) {
 	(void)count;
 	(void)operation;
 #endif
+}
+
+// issue.lua-spells-admin: same house .new+rename(+chmod) idiom as trigedit_save_to_disk /
+// CfgManager::Save -- never edit the live file in place, so a crash mid-write can't corrupt it.
+bool WriteLuaHandlerFile(const std::filesystem::path &path, const std::string &source, std::string &error) {
+	const auto tmp_path = path.string() + ".new";
+	std::ofstream output(tmp_path, std::ios::binary | std::ios::trunc);
+	if (!output) {
+		error = "cannot open '" + tmp_path + "' for writing";
+		return false;
+	}
+	output.write(source.data(), static_cast<std::streamsize>(source.size()));
+	output.close();
+	if (!output) {
+		error = "failed writing '" + tmp_path + "'";
+		return false;
+	}
+	std::error_code rename_error;
+	std::filesystem::rename(tmp_path, path, rename_error);
+	if (rename_error) {
+		error = "failed renaming '" + tmp_path + "' to '" + path.string() + "': " + rename_error.message();
+		return false;
+	}
+#if !defined(_WIN32)
+	if (chmod(path.c_str(), S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP) < 0) {
+		err_log("Cannot chmod Lua manual handler file '%s'.", path.string().c_str());
+	}
+#endif
+	return true;
+}
+
+// issue.lua-spells-admin: after a single-file Lua-only reload, confirm every currently loaded
+// spell's <manual_cast handler="..."> still resolves against (new Lua names) union (C++ names).
+// Mirrors ValidateManualHandlerNames's intent, but checks the already-loaded MUD::Spells() instead
+// of re-parsing spells.xml, since this path never touches the XML at all.
+bool ManualHandlerReferencesAreCovered(const std::vector<std::string> &lua_handler_names, std::string &error) {
+	std::set<std::string> known_handlers(lua_handler_names.begin(), lua_handler_names.end());
+	const auto cpp_handlers = CppManualHandlerNames();
+	known_handlers.insert(cpp_handlers.begin(), cpp_handlers.end());
+	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
+		for (const auto &action : MUD::Spell(spell_id).actions.list()) {
+			const auto &handler = action.GetManualHandler();
+			if (!handler.empty() && !known_handlers.contains(handler)) {
+				error = "spell " + NAME_BY_ITEM<ESpell>(spell_id) + ": manual_cast handler '"
+						+ handler + "' would become unresolved";
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 } // namespace
@@ -117,6 +172,45 @@ void SpellsLoader::Reload(DataNode data) {
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
 	vedun::RegisterEditorEnums();
 	LogLuaRegistryLoaded(handler_count, "reloaded");
+}
+
+// issue.lua-spells-admin: save+apply a single Lua manual-cast handler edited in-game
+// (do_luaspelledit). Unlike Reload() above, this never touches spells.xml -- only the one
+// .lua file changes, and only the Lua registry is rebuilt+committed, checked against the
+// already-loaded spell data instead of a freshly parsed DataNode.
+LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source) {
+	LuaHandlerSaveResult result;
+	const auto validation = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(name, source);
+	if (!validation.success) {
+		result.error = validation.error;
+		return result;
+	}
+
+	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerDirectory() / (name + ".lua");
+	std::string write_error;
+	if (!WriteLuaHandlerFile(path, source, write_error)) {
+		result.error = write_error;
+		return result;
+	}
+
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(
+			lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
+	if (!lua_registry.success) {
+		result.error = "saved to '" + path.string() + "', but rebuilding the Lua registry failed: "
+				+ lua_registry.error;
+		return result;
+	}
+	std::string coverage_error;
+	if (!ManualHandlerReferencesAreCovered(lua_registry.handler_names, coverage_error)) {
+		result.error = "saved to '" + path.string() + "', but not applied: " + coverage_error;
+		return result;
+	}
+
+	const auto handler_count = lua_registry.handler_names.size();
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
+	LogLuaRegistryLoaded(handler_count, "hot-reloaded (single handler)");
+	result.success = true;
+	return result;
 }
 
 // issue.vedun-editor: editor discovery + safe-commit validation.
