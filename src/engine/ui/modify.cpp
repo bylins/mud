@@ -41,7 +41,6 @@
 #include "engine/core/conf.h"
 #include "gameplay/skills/skills_info.h"
 #include "gameplay/magic/spells_info.h"
-#include "engine/scripting/lua/lua_spell_edit_session.h"
 #include "gameplay/magic/magic_temp_spells.h"
 #include "engine/db/global_objects.h"
 #include "table_wrapper.h"
@@ -687,6 +686,7 @@ void string_add(DescriptorData *d, char *str) {
 		extern void redit_disp_exit_menu(DescriptorData *d);
 		extern void medit_disp_menu(DescriptorData *d);
 		extern void trigedit_disp_menu(DescriptorData *d);
+		extern void FinishLuaSpellEditSession(DescriptorData *d, int terminator);
 
 #if defined(OASIS_MPROG)
 		extern void medit_change_mprog(DescriptorData * d);
@@ -816,31 +816,10 @@ void string_add(DescriptorData *d, char *str) {
 			}
 			d->state = EConState::kPlaying;
 		} else if (d->state == EConState::kLuaSpellEdit) {
-			// issue.lua-spells-admin: single-file Lua manual-cast handler save. Unlike the OLC/board/
-			// mod branches above, a failed compile keeps the session (d->lua_spell_edit_session) alive
-			// on the descriptor so the player can resume editing the same buffer via 'luaspelledit'
-			// with no arguments -- d->writer itself is unconditionally reset below regardless of what
-			// we do here, so there's no way to keep the actual editor open past this single call.
-			auto session = d->lua_spell_edit_session;
-			if (terminator == 1 && session) {
-				const auto save_result = spells::SaveAndReloadLuaSpellHandler(session->handler_name, session->buffer);
-				if (save_result.success) {
-					iosystem::write_to_output(fmt::format(
-							"Обработчик '{}' сохранён и применён немедленно.\r\n",
-							session->handler_name).c_str(), d);
-					d->lua_spell_edit_session.reset();
-				} else {
-					iosystem::write_to_output(fmt::format(
-							"Ошибка сохранения обработчика '{}': {}\r\n"
-							"Текст сохранён в буфере правки -- наберите 'luaspelledit' без аргументов,"
-							" чтобы продолжить редактирование.\r\n",
-							session->handler_name, save_result.error).c_str(), d);
-				}
-			} else {
-				iosystem::write_to_output("Редактирование Lua-обработчика отменено.\r\n", d);
-				d->lua_spell_edit_session.reset();
-			}
-			d->state = EConState::kPlaying;
+			// issue.lua-spells-admin: single-file Lua manual-cast handler save. All of this
+			// feature's logic (including the format-before-save step) lives in do_luaspelledit.cpp,
+			// not here -- this is a thin dispatch, matching medit_disp_menu/trigedit_disp_menu above.
+			FinishLuaSpellEditSession(d, terminator);
 		} else if (d->state == EConState::kPlaying && (d->character->IsFlagged(EPlrFlag::kMailing))) {
 			if ((terminator == 1) && d->writer->get_string()) {
 				mail::add(d->mail_to, d->character->get_uid(), d->writer->get_string());

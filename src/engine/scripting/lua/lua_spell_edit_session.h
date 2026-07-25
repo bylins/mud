@@ -1,6 +1,7 @@
 #ifndef BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_SPELL_EDIT_SESSION_H_
 #define BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_SPELL_EDIT_SESSION_H_
 
+#include <cstdint>
 #include <string>
 
 namespace lua_scripting {
@@ -13,6 +14,10 @@ struct LuaSpellEditSession {
 	std::string handler_name;
 	std::string buffer;
 	bool creating_new = false;
+	// issue.lua-spells-autoformat: non-zero while an async EmmyLua format-before-save request
+	// (queued via lua_scripting::QueueLuaFormat) is in flight; matched against
+	// LuaFormatResult::request_id by ProcessLuaSpellEditFormatterResults. 0 means no pending format.
+	std::uint64_t lua_format_request_id = 0;
 };
 
 } // namespace lua_scripting

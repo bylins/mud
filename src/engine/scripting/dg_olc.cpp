@@ -28,6 +28,7 @@
 #include <sys/stat.h>
 #include "engine/db/world_characters.h"
 #include "engine/scripting/lua/lua_formatter.h"
+#include "engine/ui/cmd_god/do_luaspelledit.h"
 #include "engine/db/global_objects.h"
 #include "engine/db/world_data_source_manager.h"
 #include "dg_db_scripts.h"
@@ -252,6 +253,11 @@ void TrigeditSavePendingLuaOnCleanup(DescriptorData *d)
 
 void ProcessLuaFormatterResults()
 {
+	// issue.lua-spells-autoformat: the Lua formatter's result queue is a single shared SPSC queue,
+	// so this is its one and only consumer -- luaspelledit's format-before-save shares it and must
+	// NOT run its own independent TryPopLuaFormatResult loop (two pollers draining the same queue
+	// would race each other and silently drop whichever result the other one doesn't recognize).
+	// Any result that isn't a pending trigedit session is offered to ApplyLuaSpellEditFormatResult.
 	lua_scripting::LuaFormatResult result;
 	while (lua_scripting::TryPopLuaFormatResult(result)) {
 		DescriptorData *d = descriptor_list;
@@ -261,6 +267,7 @@ void ProcessLuaFormatterResults()
 			d = d->next;
 		}
 		if (!d) {
+			ApplyLuaSpellEditFormatResult(result);
 			continue;
 		}
 		d->olc->lua_format_request_id = 0;
