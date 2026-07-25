@@ -17,8 +17,7 @@
 
 namespace {
 
-// issue.lua-spells-admin: which spell(s) currently carry <manual_cast handler="name">,
-// keyed by the logical handler name -- independent of whether it resolves to Lua or C++.
+// Which spell(s) currently carry <manual_cast handler="name">, keyed by handler name.
 std::unordered_map<std::string, std::vector<ESpell>> BuildHandlerToSpellsIndex() {
 	std::unordered_map<std::string, std::vector<ESpell>> index;
 	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {

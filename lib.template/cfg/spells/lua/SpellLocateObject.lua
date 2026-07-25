@@ -8,10 +8,8 @@ return function(ctx)
 	local tmp_lvl = is_god and 300 or math.abs(ctx.level)
 	local chance = is_god and 100 or (40 + math.max((ch:intellect() - 25) * 2, 0))
 
-	-- The chance/budget formulas are computed here in Lua, but the roll itself and the
-	-- find-budget bookkeeping happen inside the primitives, per object/item, in the same
-	-- order as the C++ fallback (spell_locate_object.cpp, house.cpp) -- this keeps a
-	-- controlled/seeded RNG producing identical results to the fallback.
+	-- The roll and find-budget bookkeeping happen per-item inside the primitives, in the same
+	-- order as the C++ fallback, to keep a seeded RNG in parity with it.
 	local world_result = ctx:locateObjectCandidates(ctx.argument, chance, tmp_lvl)
 	for _, candidate in ipairs(world_result.candidates) do
 		ctx:sendRawText(candidate.message, ch)

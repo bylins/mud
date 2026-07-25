@@ -26,9 +26,7 @@ namespace lua_scripting {
 
 namespace {
 
-// issue.lua-spells-admin: pure file/name helpers with no Lua-state dependency, kept unconditionally
-// compiled so LuaScriptEngine::IsValidSpellHandlerName/ReadSpellHandlerSource work the same whether
-// or not this build has LuaJIT (only actually *running* a handler needs WITH_LUAJIT_PROTOTYPE).
+// Compiled unconditionally (no LuaJIT dependency), unlike actually running a handler.
 std::string ReadLuaFile(const std::filesystem::path &path, std::string &error)
 {
 	std::ifstream input(path, std::ios::binary);
@@ -278,15 +276,8 @@ std::optional<long> ResolveSpellCharArgument(const sol::object &value,
 	return std::nullopt;
 }
 
-// issue.spellhandlers (stage 9): SpellHolystrike's room-wide eligibility check needs to query
-// (read-only) any character currently in the caster's room, not just caster/cvict -- unlike
-// ResolveSpellCharArgument, this accepts a bare uid (as returned by roomCharacters()) or any
-// table's `.uid` unconditionally. This is safe for read-only accessors (hasMobFlag, npcRace,
-// hasFeat): FindRuntimeCharacter on the C++ side still validates the uid resolves to a live
-// character regardless of where the number came from, and reading a flag/race/feat carries no
-// side effects. Any operation that *acts* on the resolved uid (runHolystrikeHit) independently
-// re-checks room co-location in its own C++ implementation before doing anything, so a
-// fabricated/guessed uid still can't be used to affect an unrelated character.
+// Unlike ResolveSpellCharArgument, accepts any live uid, not just caster/cvict -- safe for
+// read-only accessors; mutating operations independently re-check room co-location themselves.
 std::optional<long> ResolveAnyCharArgument(const sol::object &value,
 		const LuaSpellContext &source,
 		long default_uid)
@@ -329,11 +320,8 @@ std::optional<std::uint64_t> ResolveSpellObjArgument(const sol::object &value,
 	}
 	if (value.get_type() == sol::type::table)
 	{
-		// GCC false positive: with the sibling "uid" lookup above inlined into the same unity
-		// translation unit, sol2's stack_field.hpp getter for this 2-char key is misread as
-		// indexing past a 3-char array (-Warray-bounds); the actual lua_getfield call is fine.
-		// Guarded to GCC/Clang only -- MSVC doesn't know "#pragma GCC diagnostic" and would
-		// warn C4068 (unknown pragma) instead.
+		// GCC false positive: sol2's getter for this key is misread as an out-of-bounds array
+		// access (-Warray-bounds); the actual lua_getfield call is fine. MSVC lacks this pragma.
 #if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Warray-bounds"
@@ -371,11 +359,8 @@ const char *LuaSpellPkActionName(int action)
 	return "none";
 }
 
-// issue.spellhandlers (stage 9): table -> LuaMobIdentity reader for setMobIdentity (SummonTutelar's
-// two guardian-mob name/description templates). Every field is a plain sol::optional read -- a
-// missing/mistyped key becomes an empty string rather than a silent zero, and the operation itself
-// (lua_manual_dispatcher.cpp's set_mob_identity) rejects any empty required field or an unrecognized
-// `sex` value, so a typo surfaces as a loud runtime error instead of a mis-configured mob.
+// A missing/mistyped key reads as an empty string; set_mob_identity rejects empty required
+// fields, so a typo surfaces as a runtime error instead of a mis-configured mob.
 LuaMobIdentity ParseMobIdentity(const sol::table &t)
 {
 	LuaMobIdentity identity;
@@ -1364,8 +1349,7 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				if (!source->operations || !source->operations->has_feat) {
 					return luaL_error(call_state, "hasFeat: API is unavailable");
 				}
-				// Read-only: resolves any live uid (issue.spellhandlers stage 9 -- SpellHolystrike
-				// checks a PC room member's kZombieDrover feat, not just caster/cvict).
+				// Read-only: resolves any live uid, not just caster/cvict.
 				const auto target = ResolveAnyCharArgument(target_arg, *source, source->caster_uid);
 				const auto result = target ? source->operations->has_feat(*target, feat_name) : std::nullopt;
 				if (!result) return luaL_error(call_state, "hasFeat: invalid target");
@@ -1515,8 +1499,6 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return true;
 			}));
 		}
-		// --- issue.spellhandlers (stage 9): SpellHolystrike, SpellMentalShadow, SummonTutelar,
-		// SpellCharm bindings. ------------------------------------------------------------------
 		if (key == "effectiveInt" || key == "effectiveCha") {
 			const bool is_cha = key == "effectiveCha";
 			return sol::make_object(lua, sol::as_function([source, is_cha](
@@ -1583,8 +1565,7 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					const std::string &flag_name) -> bool {
 				sol::state_view call_lua(call_state);
-				// hasMobFlag is read-only, so it resolves any live uid (e.g. a SpellHolystrike room
-				// member from roomCharacters()), not just caster/cvict; unsetMobFlag mutates, so it
+				// hasMobFlag is read-only so it resolves any live uid; unsetMobFlag mutates, so it
 				// keeps the narrower caster/cvict-only resolver.
 				const auto target = is_unset
 						? ResolveSpellCharArgument(target_arg.value_or(sol::make_object(call_lua, sol::lua_nil)),
@@ -1713,8 +1694,6 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return true;
 			}));
 		}
-		// --- SpellCharm: one binding per atomic mechanical primitive; SpellCharm.lua sequences and
-		// branches on them itself. ---------------------------------------------------------------
 		if (key == "releasePreviousMaster") {
 			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
@@ -1903,7 +1882,6 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return *result;
 			}));
 		}
-		// --- SpellHolystrike: room enumeration + one atomic per-target hit primitive. -----------
 		if (key == "roomCharacters") {
 			return sol::make_object(lua, sol::as_function([&lua, source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> actor_arg) -> sol::object {
@@ -1944,8 +1922,6 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				return true;
 			}));
 		}
-		// --- SpellMentalShadow / SummonTutelar: generic, name-dispatched summoned-mob configuration
-		// primitives operating on a createSummonedMob() handle. ----------------------------------
 		if (key == "createSummonedMob") {
 			return sol::make_object(lua, sol::as_function([source](
 					sol::this_state call_state, sol::object, int vnum) -> sol::object {
@@ -2930,10 +2906,8 @@ struct LuaSpellHandlerCompileResult {
 	sol::protected_function function;
 };
 
-// issue.lua-spells-admin: the "compile + run entrypoint under a sandboxed budget + confirm it
-// returned a function" logic, shared between the directory-scan build (BuildSpellHandlerRegistry)
-// and a single-source validation call (LuaScriptEngine::ValidateSpellHandlerSource) so an in-game
-// edit can never be checked by a path that behaves differently from the real load path.
+// Shared by BuildSpellHandlerRegistry and ValidateSpellHandlerSource so an in-game edit is
+// checked by the same path as the real load.
 LuaSpellHandlerCompileResult CompileSpellHandlerSource(sol::state &lua, const std::string &source,
 		const std::filesystem::path &display_path)
 {

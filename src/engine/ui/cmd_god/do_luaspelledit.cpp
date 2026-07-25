@@ -21,14 +21,10 @@
 
 namespace {
 
-// issue.lua-spells-admin: default body for a brand-new handler, matching the shape every existing
-// cfg/spells/lua/*.lua file already follows (chunk returns a function taking ctx).
 const char kNewHandlerTemplate[] = "return function(ctx)\n\treturn true\nend\n";
 
-// issue.lua-spells-admin: one_argument()/two_arguments() lowercase every character they copy
-// (a_lcc, mud_string.cpp) -- fine for ordinary case-insensitive commands, but it would silently
-// mangle a case-sensitive handler name like "SpellCreateWater" into "spellcreatewater", which
-// then can never match the real file on disk. Split on whitespace ourselves instead, case intact.
+// one_argument()/two_arguments() lowercase everything they copy, which would mangle a
+// case-sensitive handler name like "SpellCreateWater" -- split on whitespace ourselves instead.
 struct TwoCaseSensitiveArgs {
 	std::string first;
 	std::string second;
@@ -79,12 +75,8 @@ void EnterLuaSpellEditSession(CharData *ch, const std::shared_ptr<lua_scripting:
 	}
 }
 
-// issue.lua-spells-autoformat: the actual compile+write+registry-reload step, plus the outcome
-// message. Shared by FinishLuaSpellEditSession's no-formatter/queue-full fallback and by
-// ApplyLuaSpellEditFormatResult once an async format result (or failure) has been applied.
-// On success the session is done: `d->lua_spell_edit_session` is cleared. On failure the session
-// (and its buffer) is kept alive so 'luaspelledit' with no arguments resumes the same edit,
-// matching the pre-formatter save behavior exactly.
+// The actual compile+write+registry-reload step. On failure the session is kept alive so
+// 'luaspelledit' with no arguments resumes the same edit.
 void CommitLuaSpellEditSave(DescriptorData *d, const std::shared_ptr<lua_scripting::LuaSpellEditSession> &session) {
 	const auto save_result = spells::SaveAndReloadLuaSpellHandler(session->handler_name, session->buffer);
 	if (save_result.success) {
@@ -108,12 +100,8 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		return;
 	}
 
-	// issue.lua-spells-autoformat (review fix): a pending session (lua_format_request_id != 0) is
-	// still owned by the in-flight format+save -- ApplyLuaSpellEditFormatResult matches it later by
-	// that id. Resuming it here (bare 'luaspelledit') would re-attach d->writer to session->buffer
-	// while the save can still overwrite/clear that same session out from under it (dangling
-	// d->writer once the session is freed); switching to a different handler would reset() it
-	// outright and silently orphan the pending save. Block all three until the format/save settles.
+	// Re-attaching d->writer to a session whose format+save is still in flight would risk a
+	// dangling d->writer once that save completes and frees the session -- block until it settles.
 	if (ch->desc->lua_spell_edit_session && ch->desc->lua_spell_edit_session->lua_format_request_id != 0) {
 		SendMsgToChar(fmt::format(
 				"Дождитесь завершения проверки/форматирования и сохранения обработчика '{}'.\r\n",
@@ -149,9 +137,7 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 
 	if (ch->desc->lua_spell_edit_session) {
 		if (ch->desc->lua_spell_edit_session->handler_name == handler_name) {
-			// issue.lua-spells-admin: same handler as the pending (e.g. failed-save) session --
-			// resume it as-is instead of falling through and re-reading the file/template below,
-			// which would silently discard whatever hasn't been saved yet.
+			// Resume the pending session instead of re-reading the file, or unsaved edits are lost.
 			EnterLuaSpellEditSession(ch, ch->desc->lua_spell_edit_session);
 			return;
 		}
@@ -228,31 +214,23 @@ void FinishLuaSpellEditSession(DescriptorData *d, int terminator) {
 		return;
 	}
 
-	// issue.lua-spells-autoformat: `session` (and therefore its buffer) stays alive on
-	// `d->lua_spell_edit_session` while the format runs in the background -- ProcessLuaSpellEdit-
-	// FormatterResults matches it by request_id and finishes the save once the result arrives.
-	// d->writer/d->max_str/d->backstr are unconditionally reset by string_add right after this
-	// call regardless, so there's nothing left to keep alive there.
+	// session stays on d->lua_spell_edit_session; ApplyLuaSpellEditFormatResult matches it later
+	// by request_id and finishes the save once the result arrives.
 	session->lua_format_request_id = request_id;
 	iosystem::write_to_output(
 			"Проверка и форматирование Lua-скрипта перед сохранением запущены. Дождитесь результата.\r\n", d);
 }
 
 bool ApplyLuaSpellEditFormatResult(const lua_scripting::LuaFormatResult &result) {
-	// issue.lua-spells-autoformat (review fix): the Lua formatter's result queue is a single
-	// shared SPSC queue -- there is exactly one consumer of it (dg_olc.cpp's trigedit poller,
-	// ProcessLuaFormatterResults), which calls this function as its fallback for any result that
-	// doesn't belong to a pending trigedit session. This function must NOT call
-	// TryPopLuaFormatResult itself: a second independent poller draining the same queue would
-	// race the trigedit one and silently steal or drop each other's results.
+	// The Lua formatter's result queue is a single shared SPSC queue with exactly one consumer
+	// (dg_olc.cpp's trigedit poller, which calls this as its fallback) -- must not call
+	// TryPopLuaFormatResult itself, or a second poller would race it for the same queue.
 	DescriptorData *d = descriptor_list;
 	while (d && (!d->lua_spell_edit_session
 			|| d->lua_spell_edit_session->lua_format_request_id != result.request_id)) {
 		d = d->next;
 	}
 	if (!d) {
-		// The descriptor disconnected, or switched to a different edit, while the format was in
-		// flight -- its session, if any, is long gone with it. Nothing to apply.
 		return false;
 	}
 

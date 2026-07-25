@@ -1,8 +1,5 @@
--- issue.spellhandlers (stage 10): room-affect manual handler for kThunderstorm. tickDuration is the
--- affect's remaining duration (7 down to 0); each step matches the C++ fallback in
--- handle_thunderstorm_tick.cpp exactly. This is not a spell cast (ctx.spellId is kUndefined here), so
--- messages go through sendRoomAffectMessage with an explicit "kThunderstorm" name rather than
--- sendSpellMessage/spellAct, which key off ctx.spellId.
+-- Room-affect handler for kThunderstorm. tickDuration counts down 7 to 0. Not a spell cast
+-- (ctx.spellId is kUndefined), so messages go through sendRoomAffectMessage, not sendSpellMessage.
 return function(ctx)
 	if ctx.caster == nil then
 		return true

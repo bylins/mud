@@ -320,9 +320,8 @@ ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomDat
 		int fixed_skill = -1,  // >=0 (potion): the MAKER skill used for buff DURATION
 		int dir = -1,  // issue.room-affect-trigger-improve: dir>=0 + kMagRoom -> cast on EXIT(caster,dir) (door affect)
 		std::string_view argument = {},   // player/item argument; programmatic casts default to empty
-		// issue.spellhandlers (stage 10): the caller's own cast chain (ActionContext::casting), merged
-		// into this nested cast's fresh ActionContext so CastSideSpell's existing loop guard sees the
-		// whole ancestry, not just spell_id. Empty for every ordinary top-level cast (unaffected).
+		// Caller's cast chain, merged into this nested cast so the loop guard sees the whole
+		// ancestry. Empty for every ordinary top-level cast.
 		const std::set<ESpell> &ancestor_casting = {});
 ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id, ESpell spell_subst,
 		int dir = -1);  // dir>=0: kTarDirection cast on the exit in that direction

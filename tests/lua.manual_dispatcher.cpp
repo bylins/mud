@@ -41,12 +41,8 @@ TEST(LuaManualDispatcher, EmptyRegistrySelectsCppFallback) {
 	EXPECT_EQ(EStageResult::kSuccess, result.stage_result);
 }
 
-// issue.spellhandlers (stage 9) regression test: the original inline cleanup loop declared its
-// "found a corpse" sentinel as `ObjData *o = nullptr;` and then re-declared `o` as the for-range
-// loop variable, shadowing the sentinel -- so the outer `o` stayed nullptr, `while (o)` was always
-// false, and the loop ran exactly once, removing at most one corpse per cast. This test exercises
-// the real (non-mocked) function against a real room with several real corpse objects, so it would
-// have caught that bug directly instead of only through a mocked Lua call sequence.
+// Regression test: the original loop shadowed its "found a corpse" sentinel with the for-range
+// loop variable, so it always stopped after removing at most one corpse.
 TEST(ExtractCorpsesFromRoom, RemovesEveryCorpseNotJustOne) {
 	const auto saved_world_size = world.size();
 	const auto saved_zone_table_size = zone_table.size();
@@ -779,10 +775,8 @@ TEST_F(LuaManualRegistryTest, EnergyDrainMatchesCppFallbackSemantics) {
 }
 
 TEST_F(LuaManualRegistryTest, SpellActForwardsHideAndArenaFlagsPastNilPlaceholders) {
-	// Regression test: sol::optional<sol::object> mis-tracks the Lua stack position when an
-	// explicit nil is passed for target/object, which used to shift the trailing hide/arena
-	// bool arguments off by two. actor/target/object are now plain sol::object parameters
-	// specifically so this nil,nil,true,true call shape resolves correctly.
+	// Regression test: explicit nil for target/object used to shift the trailing hide/arena
+	// bool arguments off by two.
 	Write("SpellActProbe.lua",
 			"return function(ctx)\n\tctx:spellAct(\"kCastDisappearToRoom\", ctx.caster, nil, nil, true, true)\n\treturn true\nend\n");
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
@@ -868,8 +862,6 @@ TEST_F(LuaManualRegistryTest, TeleportStopsWhenEnterTriggerRefuses) {
 	operations->enter_room_allowed = [](long, int) -> std::optional<bool> {
 		return false;
 	};
-	// No spellAct/moveCharacter/lookAtRoom/runGreetTriggers stubs: any call would surface
-	// as a runtime error (missing operation), proving the script stopped after the refusal.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -963,8 +955,6 @@ TEST_F(LuaManualRegistryTest, RecallRejectsNonGroupPlayerCaster) {
 		fail_message = key == "kSummonFail" && uid == caster->get_uid();
 		return fail_message;
 	};
-	// No recallLoadRoom/etc. stubs: reaching them would surface as a runtime error,
-	// proving the group-bypass rejection stopped the handler before any room lookup.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1041,8 +1031,6 @@ TEST_F(LuaManualRegistryTest, RelocateSilentlyStopsWithoutVictim) {
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
 	auto *caster = MakeCharacter(75323, "RelocateNoVictimCaster");
-	// No operations stubbed at all: any call would surface as a runtime error,
-	// proving the missing-victim guard returns before touching any primitive.
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
 
 	lua_scripting::LuaSpellContext ctx;
@@ -1101,8 +1089,6 @@ TEST_F(LuaManualRegistryTest, ControlWeatherRejectsUnknownArgument) {
 		fail_message = key == "kNoTarget" && uid == caster->get_uid();
 		return fail_message;
 	};
-	// No currentMonth/rollPrecipitation/applyZoneWeather stubs: reaching them would
-	// surface as a runtime error, proving the invalid-argument branch stops first.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1114,14 +1100,8 @@ TEST_F(LuaManualRegistryTest, ControlWeatherRejectsUnknownArgument) {
 	EXPECT_TRUE(fail_message);
 }
 
-// issue.spellhandlers (stage 10): HandleThunderstormTick is a room-affect tick, not a spell cast --
-// ctx.caster_uid is set directly (no ActionContext/cvict involved) and ctx.spellId stays kUndefined,
-// matching how RunRoomCycledAction actually builds the context (magic.cpp: CastRoomTickActionFromActions
-// is always called with ESpell::kUndefined for room-affect ticks). These parity tests mock
-// castSelfSpell/castAreaInRoom/sendRoomAffectMessage/setSky exactly like the other stage tests mock
-// their handlers' primitives; the real CallMagic/CastAreaInRoom wiring in lua_manual_dispatcher.cpp
-// needs a fully loaded spell registry that this unit test binary does not have (the same boundary
-// noted for stage 9's ApplyAnimalMaster/affect_total).
+// HandleThunderstormTick is a room-affect tick, not a spell cast: ctx.spellId stays kUndefined,
+// matching how RunRoomCycledAction builds the context.
 TEST_F(LuaManualRegistryTest, ThunderstormControlWeatherTickMatchesCppFallbackSemantics) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
@@ -1182,8 +1162,6 @@ TEST_F(LuaManualRegistryTest, ThunderstormAbortsWhenControlWeatherFizzlesMatches
 		message_sent = true;
 		return true;
 	};
-	// No setSky stub: reaching it would surface as a runtime error, proving the break happens
-	// before the sky/message calls that only follow a successful nested cast.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1278,9 +1256,7 @@ TEST_F(LuaManualRegistryTest, ThunderstormNoCasterIsNoopMatchesCppFallbackSemant
 	ASSERT_TRUE(loaded.success) << loaded.error;
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
-	// caster_uid left at its default (0, resolves to no character): reaching any primitive would
-	// surface as a runtime error (no operations stubbed), proving the nil-caster guard returns
-	// before ctx.caster:level()/castSelfSpell/castAreaInRoom/setSky are ever touched.
+	// caster_uid left at default (0, no character); no operations stubbed.
 	lua_scripting::LuaSpellContext ctx;
 	ctx.tick_duration = 7;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("HandleThunderstormTick", ctx);
@@ -1288,16 +1264,8 @@ TEST_F(LuaManualRegistryTest, ThunderstormNoCasterIsNoopMatchesCppFallbackSemant
 	EXPECT_TRUE(result.success);
 }
 
-// issue.spellhandlers (stage 10) P1 fix regression tests: castSelfSpell/castAreaInRoom must be
-// guarded by the CURRENT manual handler's own ActionContext::casting (already seeded with its own
-// spell_id by BuildActionContext for any real cast -- see magic_utils.cpp), not a guard that only
-// starts tracking once one of these two primitives is first called. The earlier version left that
-// chain empty until the FIRST nested call, so a handler could cast itself once (A -> A allowed), and
-// a two-hop A -> B -> A cycle was never checked against the outermost ancestor from B's own context.
-// These tests seed ctx.casting exactly as BuildActionContext seeds it for a real top-level cast, then
-// exercise the real (non-mocked) cast_self_spell lambda in lua_manual_dispatcher.cpp via
-// LuaManualDispatcher::Run -- CallMagic itself is never reached because the guard must reject before
-// calling it, so this needs no loaded spell registry data.
+// Regression: the loop guard used to only start tracking once first called, so a handler could
+// cast itself once (A -> A allowed) and a two-hop A -> B -> A cycle went unchecked.
 TEST_F(LuaManualRegistryTest, NestedCastRejectsDirectSelfRepeat) {
 	Write("SelfCastingHandler.lua", "return function(ctx) return ctx:castSelfSpell(\"kCreateWater\", 10) end\n");
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
@@ -1314,10 +1282,8 @@ TEST_F(LuaManualRegistryTest, NestedCastRejectsDirectSelfRepeat) {
 }
 
 TEST_F(LuaManualRegistryTest, NestedCastRejectsIndirectAncestorTwoHopsUp) {
-	// Simulates the "B" step of an A -> B -> A cycle: this handler's own spell is kIdentify (B), but
-	// its ActionContext.casting has already inherited kCreateWater (A) from the outer cast -- exactly
-	// what CallMagic/CastAreaInRoom's new ancestor_casting parameter produces for a real nested cast.
-	// B trying to cast A again must be refused even though A is not B's own spell_id.
+	// Simulates the "B" step of an A -> B -> A cycle: own spell is kIdentify (B), but casting has
+	// already inherited kCreateWater (A) from the outer cast.
 	Write("ReentersAncestorHandler.lua",
 			"return function(ctx) return ctx:castSelfSpell(\"kCreateWater\", 10) end\n");
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
@@ -1363,8 +1329,6 @@ TEST_F(LuaManualRegistryTest, PortalOpensGateForGroupMemberMatchesCppFallbackSem
 		sequence.emplace_back("openPortal");
 		return uid == victim->get_uid() && !pk_portal ? std::optional{true} : std::nullopt;
 	};
-	// No incrementPkRevenge stub: reaching it would surface as a runtime error,
-	// proving the non-pk group-member path never triggers PK revenge accounting.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1393,8 +1357,6 @@ TEST_F(LuaManualRegistryTest, PortalRejectsHigherLevelNonSummonableSoloVictim) {
 		fail_message = key == "kSummonFail" && uid == caster->get_uid();
 		return fail_message;
 	};
-	// No portalTargetRoom/pkActionTypeSummon/openPortal stubs: reaching them would
-	// surface as a runtime error, proving the level/summonable/group gate stops first.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1467,8 +1429,6 @@ TEST_F(LuaManualRegistryTest, PortalSendsRawTextWhenTargetingOwnRoom) {
 		sent_raw = uid == caster->get_uid() && !text.empty();
 		return sent_raw;
 	};
-	// No pkActionTypeSummon/openPortal stubs: reaching them would surface as a
-	// runtime error, proving the "same room" short-circuit stops before opening a gate.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1559,8 +1519,6 @@ TEST_F(LuaManualRegistryTest, SummonRejectsWhenBothCasterAndVictimAreNpcs) {
 		fail_message = key == "kSummonFail" && uid == caster->get_uid();
 		return fail_message;
 	};
-	// No further stubs: reaching them would surface as a runtime error, proving the
-	// NPC-vs-NPC rejection stops the handler immediately.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1589,8 +1547,6 @@ TEST_F(LuaManualRegistryTest, SummonRejectsCharmieNotMasteredByCaster) {
 		fail_message = key == "kSummonFail" && uid == caster->get_uid();
 		return fail_message;
 	};
-	// No further stubs: reaching them would surface as a runtime error, proving the
-	// master-mismatch rejection stops the handler before any room/state checks.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1623,8 +1579,6 @@ TEST_F(LuaManualRegistryTest, SummonSendsNoticeForNpcCasterBlockedRoom) {
 		notice_message = key == "kCustomMsgOne" && uid == caster->get_uid();
 		return notice_message;
 	};
-	// No enterRoomAllowed/moveCharacter stubs: reaching them would surface as a
-	// runtime error, proving the "notice" room outcome stops the handler first.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1679,13 +1633,8 @@ TEST_F(LuaManualRegistryTest, LocateObjectSendsMatchesAndConsultsClanChestWithLe
 }
 
 TEST_F(LuaManualRegistryTest, LocateObjectStillConsultsClanChestWhenWorldQuotaExactlyFilled) {
-	// Legacy quirk (world_objects.cpp:279, find_if_and_dec_number): once the world walk finds
-	// exactly as many matches as the budget allows, the decrement loop's `number > 1` guard
-	// leaves the caller's count at 1, not 0 -- so spell_locate_object.cpp:172's `if (j > 0)`
-	// still probes the clan chests once more even though the world quota was fully spent. This
-	// pins that behavior down: with tmp_lvl == 3 and exactly three world matches found, the
-	// remaining budget must come back as 1 (not 0), and the clan-chest phase must still run
-	// with that leftover budget of 1.
+	// Legacy quirk: once the world walk finds exactly `budget` matches, the leftover bottoms out
+	// at 1, not 0, so the clan-chest phase still runs once more with that leftover.
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
@@ -1777,8 +1726,6 @@ TEST_F(LuaManualRegistryTest, LocateObjectReturnsImmediatelyWithoutOvict) {
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
 	auto *caster = MakeCharacter(75404, "LocateNoObjectCaster");
-	// No operations stubbed at all: any call would surface as a runtime error,
-	// proving the missing-ovict guard returns before touching any primitive.
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
 
 	lua_scripting::LuaSpellContext ctx;
@@ -1822,19 +1769,13 @@ TEST_F(LuaManualRegistryTest, AnimateDeadSpawnsSkeletonFromEmptyCorpseMatchesCpp
 		sequence.emplace_back("setMobFlag");
 		return true;
 	};
-	// kMobSkeleton has no kLoyalAssist/kHauntingSpirit rescue grant of its own; false here proves
-	// the has_feat gate is actually checked (a stub returning nullopt would surface as a runtime
-	// error instead).
 	operations->has_feat = [](long, std::string_view) -> std::optional<bool> { return false; };
-	// Below the wis>=75 IceShield threshold, so addMobAffect is never reached here.
+	// Below the wis>=75 IceShield threshold.
 	operations->effective_wis = [](long) -> std::optional<double> { return 0.0; };
 	operations->finish_necro_mob = [&sequence](std::uint64_t handle, std::uint64_t) {
 		sequence.emplace_back("finishNecroMob");
 		return handle == 42;
 	};
-	// No charmPointBudget/reformedCharmiceHp/sendRoomText/addMobAffect stubs: kMobSkeleton (3001)
-	// is outside the necrodamager..lastNecroMob range and below the IceShield wis threshold, so
-	// reaching any of them would surface as a runtime error.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1872,8 +1813,6 @@ TEST_F(LuaManualRegistryTest, AnimateDeadAbortsWhenCharmiceLimitFails) {
 		aborted = handle == 7;
 		return aborted;
 	};
-	// No finalizeSummonedMob/setMobFlag/effectiveWis/finishNecroMob stubs: reaching them would
-	// surface as a runtime error, proving the charmice-limit failure aborts first.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1900,8 +1839,6 @@ TEST_F(LuaManualRegistryTest, ResurrectionRejectsCorpseWithoutMobVnum) {
 		bad_corpse_message = key == "kResurrectBadCorpse" && uid == caster->get_uid();
 		return bad_corpse_message;
 	};
-	// No further stubs: reaching them would surface as a runtime error, proving the
-	// missing-mob-vnum rejection stops the handler immediately.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1960,9 +1897,6 @@ TEST_F(LuaManualRegistryTest, ResurrectionHappyPathMatchesCppFallbackSemantics) 
 		sequence.emplace_back("finishNecroMob");
 		return handle == 9;
 	};
-	// No charmPointBudget/reformedCharmiceHp/setMobFlag/effectiveWis/addMobAffect stubs:
-	// resurrection never calls any of AnimateDead's damnodice-search/tier-bonus primitives, so
-	// reaching them would surface as a runtime error.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1975,10 +1909,8 @@ TEST_F(LuaManualRegistryTest, ResurrectionHappyPathMatchesCppFallbackSemantics) 
 			"checkCharmiceLimit", "finalizeSummonedMob", "finishNecroMob"}), sequence);
 }
 
-// issue.spellhandlers: parity test for the damnodice search that used to live entirely inside the
-// C++-only BoostNecroDamage. reformedCharmiceHp is mocked to track the handle's *last written*
-// damnodice (via setMobStat), so the loop actually exercises the same read-after-write dependency
-// the real GetReformedCharmiceHp has on the mob's live damnodice -- not just a fixed return value.
+// reformedCharmiceHp is mocked to track the handle's last-written damnodice, so the loop
+// exercises the same read-after-write dependency the real primitive has.
 TEST_F(LuaManualRegistryTest, AnimateDeadNecrodamagerTierRunsDamnodiceSearchMatchesCppFallbackSemantics) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
@@ -2070,8 +2002,6 @@ TEST_F(LuaManualRegistryTest, AnimateDeadNecrodamagerTierRunsDamnodiceSearchMatc
 	EXPECT_FALSE(room_text_vanished);
 }
 
-// issue.spellhandlers: parity test for the per-tier feat rescue grant + high-wisdom IceShield that
-// used to live entirely inside the C++-only EnhanceAnimateDead.
 TEST_F(LuaManualRegistryTest, AnimateDeadSkeletonGrantsLoyalAssistRescueAndIceShieldMatchesCppFallbackSemantics) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
@@ -2134,8 +2064,6 @@ TEST_F(LuaManualRegistryTest, AnimateDeadSkeletonGrantsLoyalAssistRescueAndIceSh
 	EXPECT_EQ(54, *ice_shield_duration);
 }
 
-// issue.spellhandlers: parity test for the kFuryOfDarkness +20% dr/hp/hr bonus that used to live
-// inside RenameAsUndead's C++ body; RenameAsUndead itself is grammar/flag plumbing only now.
 TEST_F(LuaManualRegistryTest, ResurrectionFuryOfDarknessBoostsDrHpHrMatchesCppFallbackSemantics) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
@@ -2282,8 +2210,6 @@ TEST_F(LuaManualRegistryTest, MentalShadowRejectsLowIntellectMatchesCppFallbackS
 		rejected = key == "kCustomMsgOne" && uid == caster->get_uid();
 		return rejected;
 	};
-	// No createSummonedMob stub: reaching it would surface as a runtime error, proving the
-	// low-Int rejection returns before any mob is created.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -2421,8 +2347,6 @@ TEST_F(LuaManualRegistryTest, TutelarFailedRollMatchesCppFallbackSemantics) {
 		sequence.emplace_back(std::string(key) + "/" + std::string(recipient));
 		return true;
 	};
-	// No createSummonedMob stub: reaching it would surface as a runtime error, proving the
-	// failed success-roll returns before any mob is created.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -2737,8 +2661,6 @@ TEST_F(LuaManualRegistryTest, CharmHappyPathSequencesAtomicPrimitivesMatchesCppF
 		return (uid == victim->get_uid() && skill_name == "kUndefined" && percent == 0)
 				? std::optional{true} : std::nullopt;
 	};
-	// pkAgroAction/hasAffect("kCharmed")/etc. are all only reached on branches this test's stat
-	// stubs steer away from; missing stubs there would surface as runtime errors.
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -3019,11 +2941,8 @@ TEST_F(LuaManualRegistryTest, RejectsMissingEntrypoint) {
 	EXPECT_NE(std::string::npos, loaded.error.find("must return a function"));
 }
 
-// issue.lua-spells-admin: LuaScriptEngine::ValidateSpellHandlerSource validates a single source
-// string (e.g. from the in-game luaspelledit editor) without touching the live registry or any
-// directory -- it reuses the same compile+entrypoint checks as BuildSpellHandlerRegistry, refactored
-// into CompileSpellHandlerSource, so these results must stay consistent with the directory-scan
-// tests above.
+// ValidateSpellHandlerSource validates a single source string without touching the live registry;
+// results must stay consistent with the directory-scan tests above.
 TEST(LuaSpellHandlerValidation, AcceptsValidSource) {
 	const auto result = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(
 			"TestValidateOk", "return function(ctx) return true end\n");

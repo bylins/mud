@@ -53,9 +53,7 @@ struct LuaMobPrototypeStats {
 	int con{0};
 };
 
-// issue.spellhandlers (stage 9): free-form identity fields for a freshly created summoned mob
-// (SummonTutelar's two guardian templates). The lore text itself is data supplied by Lua, not a
-// tunable formula, but the C++ side still owns the mechanics of writing it onto a CharData.
+// Free-form identity fields for a freshly created summoned mob (SummonTutelar's two guardians).
 struct LuaMobIdentity {
 	std::string sex;  // "male" or "female"
 	std::string aliases;
@@ -70,10 +68,7 @@ struct LuaMobIdentity {
 	std::string description;
 };
 
-// issue.spellhandlers (stage 9): SpellCharm's AnimalMaster transformation output. `skill_name`
-// is "kUndefined" and `percent` is 0 when AnimalMaster did not apply (not a CanUseFeat(kAnimalMaster)
-// kAnimal victim) -- callers pass these straight through to refresh_charmice_stuff unconditionally,
-// matching the C++ fallback's skill_id/k_skills locals defaulting the same way.
+// skill_name is "kUndefined" and percent is 0 when AnimalMaster did not apply.
 struct LuaAnimalMasterResult {
 	bool applied{false};
 	std::string skill_name;
@@ -118,24 +113,14 @@ struct LuaSpellOperations {
 	std::function<int(std::string_view, int, int, int)> roll_precipitation;
 	std::function<bool(int, int, int, std::string_view)> apply_zone_weather;
 
-	// issue.spellhandlers (stage 10): nested-cast primitives for HandleThunderstormTick, the room-
-	// affect manual handler. Both are guarded by the CURRENT manual handler's own ActionContext::casting
-	// (the same cast-chain set CastSideSpell already uses for <side_spell>, seeded with the handler's
-	// own spell_id by BuildActionContext) -- so a Lua handler casting itself is refused immediately, and
-	// an A -> B -> A cycle is refused when B (having inherited A's chain) tries to re-enter A. The
-	// ancestry is passed down to the nested CallMagic/CastAreaInRoom call so a THIRD level sees it too.
-	// nullopt means an unknown spell name (a Lua bug -> caller raises luaL_error); the bool payload
-	// is the real ECastResult (false = kNotCast, a normal "fizzled/blocked" outcome for Lua to handle).
+	// Nested-cast primitives for HandleThunderstormTick; guarded by the same cast-chain loop
+	// guard as <side_spell>. nullopt means an unknown spell name; the bool is the real ECastResult.
 	std::function<std::optional<bool>(std::string_view, int)> cast_self_spell;
 	std::function<std::optional<bool>(std::string_view, int)> cast_area_in_room;
-	// A room-affect tick's ActionContext carries spell_id() == kUndefined (it is not itself a spell
-	// cast), so the generic sendSpellMessage/spellAct primitives -- which key off ctx.spellId -- can't
-	// reach a room-affect's own message sheaf (e.g. kThunderstorm's spell_msg.xml entries). This takes
-	// an explicit spell name instead, and broadcasts kToRoom|kToChar|kToArenaListen like the original
-	// EmitThunderstormMsg helper.
+	// Room-affect ticks carry spell_id() == kUndefined, so sendSpellMessage/spellAct can't reach
+	// their own message sheaf; this takes an explicit spell name instead.
 	std::function<std::optional<bool>(std::string_view, std::string_view)> send_room_affect_message;
-	// Raw write of the global `what_sky` (HandleThunderstormTick's clear-sky / storm-cloud edges),
-	// clamped to the valid kSkyCloudless..kSkyLightning range.
+	// Raw write of the global `what_sky`, clamped to kSkyCloudless..kSkyLightning.
 	std::function<bool(int)> set_sky;
 	std::function<std::optional<bool>(long)> is_summonable;
 	std::function<std::optional<bool>(long)> is_godscursed;
@@ -167,26 +152,18 @@ struct LuaSpellOperations {
 	std::function<bool(std::uint64_t)> extract_corpse_object;
 	std::function<bool(std::uint64_t)> rename_as_undead;
 	std::function<std::optional<bool>(std::uint64_t)> check_summon_protection;
-	// issue.spellhandlers: charm-point budget primitives for the AnimateDead damnodice search
-	// (formerly hidden inside the C++-only BoostNecroDamage). Both key off the current cast's
-	// spell_id, like CalcCharmPoint/GetReformedCharmiceHp themselves.
 	std::function<std::optional<int>(long)> charm_point_budget;
 	std::function<std::optional<int>(std::uint64_t)> reformed_charmice_hp;
 	std::function<std::optional<bool>(std::uint64_t)> check_charmice_limit;
 	std::function<bool(std::uint64_t, std::uint64_t)> abort_necro_mob;
 	std::function<std::optional<int>(std::uint64_t)> finalize_necro_mob;
 	std::function<bool(std::uint64_t, std::uint64_t)> finish_necro_mob;
-	// issue.spellhandlers: room-wide raw broadcast (SendMsgToRoom semantics -- connected PCs only,
-	// no act()-style hide_invisible/arena-listen), used by AnimateDead's damnodice outcome message.
+	// SendMsgToRoom semantics: connected PCs only, no act()-style hide/arena-listen.
 	std::function<bool(long, std::string_view)> send_room_text;
 
-	// issue.spellhandlers (stage 9): universal atomic accessors, shared across SpellHolystrike,
-	// SpellMentalShadow, SummonTutelar and SpellCharm's manual-cast handlers.
 	std::function<std::optional<double>(long)> effective_int;
 	std::function<std::optional<double>(long)> effective_cha;
-	// issue.spellhandlers: wis-based counterpart of effective_int/effective_cha, keyed off the
-	// current cast's spell_id like CalcEffectiveWis itself (kResurrection/kAnimateDead only --
-	// zero for every other spell). Shared by SpellAnimateDead/SpellResurrection's Lua handlers.
+	// Zero for every spell except kResurrection/kAnimateDead (matches CalcEffectiveWis itself).
 	std::function<std::optional<double>(long)> effective_wis;
 	std::function<std::optional<int>(long)> real_int;
 	std::function<std::optional<int>(long)> real_cha;
@@ -211,24 +188,18 @@ struct LuaSpellOperations {
 	std::function<std::optional<LuaAnimalMasterResult>(long, long, int)> apply_animal_master_if_eligible;
 	std::function<std::optional<bool>(long, std::string_view, int)> refresh_charmice_stuff;
 
-	// issue.spellhandlers (stage 9): SpellHolystrike -- room enumeration + one atomic per-target
-	// hit primitive; the eligibility loop itself is Lua-driven (see lib.template's SpellHolystrike.lua).
 	std::function<std::optional<std::vector<long>>(long)> room_character_uids;
 	std::function<bool(long)> extract_corpses_in_room;
 	std::function<bool(long, long)> run_holystrike_hit;
 
-	// issue.spellhandlers (stage 9): SpellMentalShadow / SummonTutelar -- generic, name-dispatched
-	// summoned-mob configuration primitives operating on a create_summoned_mob() handle. Each is a
-	// single atomic write; the formulas/branch choices that decide what to write stay in Lua.
 	std::function<std::optional<std::uint64_t>(int)> create_summoned_mob;
 	std::function<bool(std::uint64_t)> clear_minion_talents;
 	std::function<bool(std::uint64_t)> zero_summoned_mob_resources;
 	std::function<std::optional<bool>(std::uint64_t, std::string_view, double)> set_mob_stat;
-	// issue.spellhandlers: read-back counterpart of set_mob_stat (same field names), needed by
-	// SpellResurrection's kFuryOfDarkness bonus, which scales the mob's own already-set dr/hp/hr.
+	// Read-back counterpart of set_mob_stat, same field names.
 	std::function<std::optional<double>(std::uint64_t, std::string_view)> get_mob_stat;
-	// charm_bonded selects af.battleflag: true = kAfCharmBond (every existing summon affect),
-	// false = 0 (SpellAnimateDead's kIceShield, which must not unravel when the charm bond breaks).
+	// charm_bonded: true sets af.battleflag = kAfCharmBond, false leaves it 0 (SpellAnimateDead's
+	// kIceShield, which must not unravel when the charm bond breaks).
 	std::function<std::optional<bool>(std::uint64_t, std::string_view, int, bool)> add_mob_affect;
 	std::function<std::optional<bool>(std::uint64_t, std::string_view)> set_mob_flag;
 	std::function<std::optional<bool>(std::uint64_t, std::string_view, int)> set_mob_skill;
@@ -306,9 +277,8 @@ struct LuaSpellRegistryLoadResult {
 	LuaSpellRegistryCandidate candidate;
 };
 
-// issue.lua-spells-admin: result of validating a single handler's source text (e.g. from an
-// in-game editor) against the same compile+entrypoint checks BuildSpellHandlerRegistry runs,
-// without touching the live registry.
+// Validates a single handler's source (e.g. from the in-game editor) without touching the
+// live registry.
 struct LuaSpellHandlerValidationResult {
 	bool success{false};
 	std::string error;

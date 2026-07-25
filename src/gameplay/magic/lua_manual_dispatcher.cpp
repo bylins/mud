@@ -70,11 +70,7 @@
 
 extern const char *what_sky_type[];   // defined in magic_utils.cpp (shared with dg scripts)
 
-// Necromancy mob-construction helper (defined in magic.cpp; used to be file-static there,
-// un-static'd so the Lua bridge can drive AnimateDead/Resurrection's post-spawn naming). The
-// tier-selection formula, pfail roll, damnodice search and feat/wis-conditioned bonuses all live
-// in Lua now (SpellAnimateDead.lua / SpellResurrection.lua) -- RenameAsUndead itself is left as
-// pure grammar/flag plumbing, not a tunable formula, so it stays a shared atomic primitive.
+// Defined in magic.cpp; shared between the Lua bridge and the C++ fallback.
 void RenameAsUndead(CharData *mob);
 void SpillCorpseContents(CharData *ch, ObjData *obj);
 
@@ -82,11 +78,8 @@ namespace {
 
 struct LuaManualRuntime {
 	ActionContext *context{nullptr};
-	// ReadMobile() places the mob into character_list and assigns a real uid immediately, so
-	// this is not a workaround for a missing identity -- it is a scratch handle that lets Lua
-	// refer to the same freshly-created mob across several primitive calls (protection/charmice
-	// checks, finalize) during a single necromancy cast without having to look the uid back up
-	// through the caster's surrounding context each time.
+	// Scratch handle so Lua can refer to the same freshly-created mob across several calls
+	// (protection/charmice checks, finalize) within a single necromancy cast.
 	std::unordered_map<std::uint64_t, CharData *> pending_mobs;
 	std::uint64_t next_pending_handle{1};
 };
@@ -129,10 +122,8 @@ std::optional<ESpell> ParseSpellIdArgument(std::string_view name) {
 	}
 }
 
-// issue.spellhandlers (stage 9): static_cast<int>(double) is undefined behavior when the source
-// isn't finite or doesn't fit in an int (NaN, +-inf, math.huge, or an out-of-range magnitude from
-// Lua). setMobStat and friends take an arbitrary Lua number, so this must be checked -- an invalid
-// value becomes a Lua runtime error (nullopt -> luaL_error at the binding), never UB.
+// static_cast<int>(double) is UB when the value isn't finite or doesn't fit an int; Lua can pass
+// either, so this turns that case into nullopt (-> luaL_error) instead.
 std::optional<int> SafeDoubleToInt(double value) {
 	if (!std::isfinite(value)) return std::nullopt;
 	if (value < static_cast<double>(std::numeric_limits<int>::min())
@@ -515,12 +506,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!caster) return std::nullopt;
 		const auto spell_id = ParseSpellIdArgument(spell_name);
 		if (!spell_id) return std::nullopt;
-		// issue.spellhandlers (stage 10): runtime->context->casting is the CURRENT manual handler's
-		// own cast chain (seeded with its own spell_id by BuildActionContext, exactly like
-		// CastSideSpell's ctx.casting). Checking it here -- and passing it down as ancestor_casting --
-		// makes a Lua-driven nested cast subject to the same loop guard as an ordinary <side_spell>:
-		// A calling itself is refused immediately (its own id is already in its own chain), and
-		// A -> B -> A is refused when B (having inherited A's chain) tries to re-enter A.
+		// Same cast-chain loop guard as <side_spell>: refuses A->A and A->B->A.
 		if (runtime->context->casting.count(*spell_id) > 0) {
 			err_log("Lua manual handler: nested cast loop -- %s already in chain; aborted.",
 					std::string(spell_name).c_str());
@@ -784,12 +770,8 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!target) return std::nullopt;
 		return target->in_room != kNowhere;
 	};
-	// The roll happens inside this primitive, before any other check, matching the C++
-	// fallback's find_if_and_dec_number iteration order (spell_locate_object.cpp:43) exactly --
-	// including its early stop once `budget` matches have been found. `chance` and `budget` are
-	// computed in Lua from the caster's stats (the formula stays in Lua); only the walk over
-	// world_objects -- which only C++ can do in the fallback's exact order/short-circuit shape --
-	// lives here. This keeps a controlled/seeded RNG in parity with the fallback.
+	// Rolls happen inside this walk, in world_objects order, matching the C++ fallback
+	// (spell_locate_object.cpp) exactly so a seeded RNG stays in parity with it.
 	operations->locate_object_candidates = [runtime](std::string_view name, int chance, int budget)
 			-> std::optional<lua_scripting::LuaLocateObjectResult> {
 		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
@@ -895,22 +877,12 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 			out.candidates.push_back({message, is_corpse, bloody_corpse});
 			++found;
 		}
-		// Legacy quirk (world_objects.cpp:279, find_if_and_dec_number): the decrement loop's
-		// `number > 1` guard means the caller's count bottoms out at 1, not 0, once the walk
-		// finds exactly `budget` matches -- so spell_locate_object.cpp:172 (`if (j > 0)`) still
-		// probes the clan chests once more even after the world quota is fully spent. Only when
-		// the walk runs out of matches before reaching budget does the leftover equal the plain
-		// `budget - found`. Replicated here (rather than a flat `budget - found`) so a
-		// controlled/seeded RNG stays in parity with the fallback in this branch too.
+		// Legacy quirk (world_objects.cpp find_if_and_dec_number): the leftover bottoms out at 1,
+		// not 0, once the walk finds exactly `budget` matches, so a clan-chest probe still happens
+		// once more even after the world quota is spent. Kept for parity with the fallback.
 		out.remaining_budget = (found < budget) ? (budget - found) : (budget > 0 ? 1 : 0);
 		return out;
 	};
-	// Same budget/order-parity approach as locate_object_candidates above: the fallback's
-	// clan-chest walk (house.cpp, Clan::print_spell_locate_object) rolls the identical chance
-	// formula per-item, before the name/kNolocate filters, and shares the caster's leftover
-	// find-budget with the world-object walk. `chance` is passed in from Lua rather than
-	// recomputed here so the formula itself still lives in exactly one place (Lua), matching
-	// the plan's note that the C++ fallback duplicates this formula across three call sites.
 	operations->locate_clan_chest_candidates = [runtime](std::string_view name, int chance, int budget)
 			-> std::optional<lua_scripting::LuaLocateChestResult> {
 		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
@@ -1019,9 +991,6 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		}
 		return protected_target;
 	};
-	// issue.spellhandlers: charm-point budget primitives for AnimateDead's damnodice search (Lua
-	// now runs the search loop itself; these two just expose the existing generic CalcCharmPoint/
-	// GetReformedCharmiceHp formulas, already shared with CheckCharmices, per live mob state).
 	operations->charm_point_budget = [runtime](long caster_uid) -> std::optional<int> {
 		if (!runtime->context) return std::nullopt;
 		auto *caster = FindRuntimeCharacter(caster_uid);
@@ -1068,10 +1037,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		runtime->pending_mobs.erase(handle);
 		return true;
 	};
-	// issue.spellhandlers: room-wide raw broadcast used by AnimateDead's damnodice outcome message
-	// (matches the original C++ SendMsgToRoom(text, ch->in_room, 0) -- connected PCs, no act()
-	// hide_invisible/arena-listen semantics -- so behavior is unchanged now that the "did we hit
-	// the 255-dice cap" branch decides the text in Lua).
+	// Matches SendMsgToRoom(text, room, 0): connected PCs only, no act() hide/arena semantics.
 	operations->send_room_text = [runtime](long actor_uid, std::string_view text) {
 		if (!runtime->context) return false;
 		auto *actor = FindRuntimeCharacter(actor_uid);
@@ -1115,8 +1081,6 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		GET_COND(target, condition::kThirst) = value;
 		return true;
 	};
-	// --- issue.spellhandlers (stage 9): SpellHolystrike, SpellMentalShadow, SummonTutelar,
-	// SpellCharm primitives. ---------------------------------------------------------------------
 	operations->effective_int = [runtime](long uid) -> std::optional<double> {
 		if (!runtime->context) return std::nullopt;
 		auto *target = FindRuntimeCharacter(uid);
@@ -1232,8 +1196,6 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!target) return std::nullopt;
 		return static_cast<double>(CalcDuration(target, target, ESkill::kUndefined, base, 0, 0, 0));
 	};
-	// --- SpellCharm: one atomic primitive per mechanical step of the success path; the
-	// gating/branching (charmice limit, master-release, int-vs-int, isNpc) stays in Lua. ----------
 	operations->release_previous_master = [runtime](long uid) -> std::optional<bool> {
 		if (!runtime->context) return std::nullopt;
 		auto *target = FindRuntimeCharacter(uid);
@@ -1343,9 +1305,8 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!caster || !target) return std::nullopt;
 		lua_scripting::LuaAnimalMasterResult result;
 		if (CanUseFeat(caster, EFeat::kAnimalMaster) && GET_RACE(target) == ENpcRace::kAnimal) {
-			// Matches spell_charm.cpp's scratch `af` exactly: ApplyAnimalMaster reuses af.duration
-			// for the affects it applies (kFly, kInfravision, shields, ...), so modifier/location/
-			// battleflag must be set here too, or those affects lose kAfCharmBond.
+			// ApplyAnimalMaster reuses af.duration/battleflag for the affects it applies, so they
+			// must be set here too or those affects lose kAfCharmBond.
 			Affect<EApply> af;
 			af.duration = duration;
 			af.modifier = 0;
@@ -1364,10 +1325,8 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		}
 		return result;
 	};
-	// Mirrors SpellCharm's trailing `if (victim->get_type_charmice() != 0) create_charmice_stuff(...)`,
-	// which fires after every branch of the reject/success chain (not just on success) -- reject
-	// branches call this with skill_name="kUndefined"/percent=0, matching the function-level
-	// skill_id/k_skills locals those branches never touch.
+	// Called after every branch of the reject/success chain, not just on success -- reject
+	// branches pass skill_name="kUndefined"/percent=0.
 	operations->refresh_charmice_stuff = [runtime](
 			long uid, std::string_view skill_name, int percent) -> std::optional<bool> {
 		if (!runtime->context) return std::nullopt;
@@ -1382,8 +1341,6 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		}
 		return true;
 	};
-	// --- SpellHolystrike: room enumeration + one atomic per-target hit primitive; the eligibility
-	// loop is Lua-driven (see lib.template/cfg/spells/lua/SpellHolystrike.lua). -------------------
 	operations->room_character_uids = [runtime](long uid) -> std::optional<std::vector<long>> {
 		if (!runtime->context) return std::nullopt;
 		auto *actor = FindRuntimeCharacter(uid);
@@ -1405,19 +1362,14 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!runtime->context) return false;
 		auto *caster = FindRuntimeCharacter(caster_uid);
 		auto *target = FindRuntimeCharacter(target_uid);
-		// Room co-location is re-checked here (not just trusted from the caller's room walk) --
-		// this primitive is reachable with any live uid Lua supplies, so it independently enforces
-		// that a hit can only land on someone actually in the caster's room right now.
+		// Re-checked here (not just trusted from the caller's room walk): reachable with any
+		// live uid, so it must independently enforce room co-location.
 		if (!caster || !target || caster->in_room == kNowhere || target->in_room != caster->in_room) {
 			return false;
 		}
 		handlers::ApplyHolystrikeHit(caster, target);
 		return true;
 	};
-	// --- SpellMentalShadow / SummonTutelar: generic, name-dispatched configuration primitives for
-	// a mob created via create_summoned_mob(). Each write is atomic; formulas/branch choices that
-	// decide *what* to write stay in Lua (see lib.template/cfg/spells/lua/SpellMentalShadow.lua and
-	// SummonTutelar.lua). -------------------------------------------------------------------------
 	operations->create_summoned_mob = [runtime](int vnum) -> std::optional<std::uint64_t> {
 		if (!runtime->context) return std::nullopt;
 		CharData *mob = ReadMobile(vnum, kVirtual);
@@ -1462,15 +1414,12 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		else if (name == "likes") { GET_LIKES(mob) = int_value; }
 		else if (name == "level") { mob->set_level(int_value); }
 		else if (name == "exp") { mob->set_exp(int_value); }
-		// issue.spellhandlers: AnimateDead's damnodice search (formerly BoostNecroDamage) writes
-		// this on every iteration; damsizedice/extra_attack are left at the prototype default.
+		// damsizedice/extra_attack are left at the prototype default.
 		else if (name == "damnodice") { mob->mob_specials.damnodice = int_value; }
 		else return std::nullopt;
 		return true;
 	};
-	// issue.spellhandlers: read-back counterpart of set_mob_stat, same field names. Needed by
-	// SpellResurrection's kFuryOfDarkness bonus (formerly hidden in RenameAsUndead), which scales
-	// the mob's own already-set dr/hp/hr rather than writing a formula constant.
+	// Read-back counterpart of set_mob_stat, same field names.
 	operations->get_mob_stat = [runtime](std::uint64_t handle, std::string_view name) -> std::optional<double> {
 		auto *mob = FindPendingMob(runtime, handle);
 		if (!mob) return std::nullopt;
@@ -1688,10 +1637,8 @@ LuaManualResult LuaManualDispatcher::Run(std::string_view handler_name, ActionCo
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler(handler_name, spell_ctx);
 	runtime->context = nullptr;
 
-	// Safety net: a Lua runtime error (or a buggy script) between createNecroMob and its
-	// matching abortNecroMob/finishNecroMob leaves a mob in character_list (ReadMobile
-	// registers it immediately) with no owner and no room. Extract anything still pending
-	// rather than leak it into the world permanently.
+	// Safety net: a runtime error between createNecroMob and its matching abort/finish call
+	// would otherwise leak the mob into the world permanently.
 	if (!runtime->pending_mobs.empty()) {
 		err_log("Lua manual handler '%s' left %zu necro mob(s) unfinished; extracting",
 				std::string(handler_name).c_str(), runtime->pending_mobs.size());

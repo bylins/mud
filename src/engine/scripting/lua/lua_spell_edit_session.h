@@ -6,17 +6,13 @@
 
 namespace lua_scripting {
 
-// issue.lua-spells-admin: per-descriptor state for the in-game Lua manual-cast handler editor
-// (do_luaspelledit / EConState::kLuaSpellEdit). Unlike classic OLC (struct olc_data) or Vedun
-// (vedun::Session), a Lua spell handler is a single global file keyed by its logical handler name,
-// not a zone/vnum-locked entity, so this session carries only what that save path needs.
+// Per-descriptor state for the in-game Lua manual-cast handler editor (do_luaspelledit).
 struct LuaSpellEditSession {
 	std::string handler_name;
 	std::string buffer;
 	bool creating_new = false;
-	// issue.lua-spells-autoformat: non-zero while an async EmmyLua format-before-save request
-	// (queued via lua_scripting::QueueLuaFormat) is in flight; matched against
-	// LuaFormatResult::request_id by ProcessLuaSpellEditFormatterResults. 0 means no pending format.
+	// Non-zero while an async format-before-save request is in flight; matched against
+	// LuaFormatResult::request_id by ApplyLuaSpellEditFormatResult.
 	std::uint64_t lua_format_request_id = 0;
 };
 

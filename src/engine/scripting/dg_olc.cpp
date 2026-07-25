@@ -253,10 +253,8 @@ void TrigeditSavePendingLuaOnCleanup(DescriptorData *d)
 
 void ProcessLuaFormatterResults()
 {
-	// issue.lua-spells-autoformat: the Lua formatter's result queue is a single shared SPSC queue,
-	// so this is its one and only consumer -- luaspelledit's format-before-save shares it and must
-	// NOT run its own independent TryPopLuaFormatResult loop (two pollers draining the same queue
-	// would race each other and silently drop whichever result the other one doesn't recognize).
+	// This is the Lua formatter's one and only queue consumer -- luaspelledit's format-before-save
+	// shares it and must not run its own independent poll loop, or the two would race each other.
 	// Any result that isn't a pending trigedit session is offered to ApplyLuaSpellEditFormatResult.
 	lua_scripting::LuaFormatResult result;
 	while (lua_scripting::TryPopLuaFormatResult(result)) {

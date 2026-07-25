@@ -71,8 +71,8 @@ void LogLuaRegistryLoaded(std::size_t count, const char *operation) {
 #endif
 }
 
-// issue.lua-spells-admin: same house .new+rename(+chmod) idiom as trigedit_save_to_disk /
-// CfgManager::Save -- never edit the live file in place, so a crash mid-write can't corrupt it.
+// .new+rename idiom, matching trigedit_save_to_disk/CfgManager::Save: never edit the live file
+// in place, so a crash mid-write can't corrupt it.
 bool WriteLuaHandlerFile(const std::filesystem::path &path, const std::string &source, std::string &error) {
 	const auto tmp_path = path.string() + ".new";
 	std::ofstream output(tmp_path, std::ios::binary | std::ios::trunc);
@@ -100,10 +100,9 @@ bool WriteLuaHandlerFile(const std::filesystem::path &path, const std::string &s
 	return true;
 }
 
-// issue.lua-spells-admin: after a single-file Lua-only reload, confirm every currently loaded
-// spell's <manual_cast handler="..."> still resolves against (new Lua names) union (C++ names).
-// Mirrors ValidateManualHandlerNames's intent, but checks the already-loaded MUD::Spells() instead
-// of re-parsing spells.xml, since this path never touches the XML at all.
+// Confirms every currently loaded spell's <manual_cast handler> still resolves against
+// (Lua names) union (C++ names), checking the already-loaded MUD::Spells() rather than
+// re-parsing spells.xml.
 bool ManualHandlerReferencesAreCovered(const std::vector<std::string> &lua_handler_names, std::string &error) {
 	std::set<std::string> known_handlers(lua_handler_names.begin(), lua_handler_names.end());
 	const auto cpp_handlers = CppManualHandlerNames();
@@ -174,10 +173,8 @@ void SpellsLoader::Reload(DataNode data) {
 	LogLuaRegistryLoaded(handler_count, "reloaded");
 }
 
-// issue.lua-spells-admin: save+apply a single Lua manual-cast handler edited in-game
-// (do_luaspelledit). Unlike Reload() above, this never touches spells.xml -- only the one
-// .lua file changes, and only the Lua registry is rebuilt+committed, checked against the
-// already-loaded spell data instead of a freshly parsed DataNode.
+// Unlike Reload() above, this never touches spells.xml -- only the one .lua file changes, and
+// only the Lua registry is rebuilt+committed.
 LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source) {
 	LuaHandlerSaveResult result;
 	const auto validation = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(name, source);

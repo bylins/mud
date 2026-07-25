@@ -87,14 +87,12 @@ return function(ctx)
 
 	if mob_num >= kMobNecrodamager and mob_num <= kLastNecroMob then
 		-- Boost HP by 10% per remort, then search for the damnodice value whose "reformed charm"
-		-- value matches the caster's charm-point budget (255 cap = damsize too small for this
-		-- caster). Formerly boostNecroDamage; now driven from Lua via atomic get/set primitives.
+		-- matches the caster's charm-point budget (255 cap = damsize too small for this caster).
 		local hp = ctx:getMobStat(mob, "hp")
 		ctx:setMobStat(mob, "hp", hp * (1.0 + ctx:remort(ch) / 10.0))
 
 		local budget = ctx:charmPointBudget(ch)
-		-- Read the mob's reformed-charm value BEFORE overriding damnodice to 1 (matches the C++
-		-- fallback, which reads it against the freshly-read mob's prototype damnodice first).
+		-- Read before overriding damnodice to 1, matching the C++ fallback's read order.
 		local mobCharms = ctx:reformedCharmiceHp(mob)
 		local numDice = 1
 		ctx:setMobStat(mob, "damnodice", numDice)
@@ -120,9 +118,7 @@ return function(ctx)
 
 	local duration = ctx:finalizeSummonedMob(mob)
 
-	-- Formerly enhanceAnimateDead: mark undead, per-tier rescue grants for kLoyalAssist/
-	-- kHauntingSpirit, and a high-wisdom (75+) IceShield -- not charm-bonded, since this affect
-	-- must not unravel when/if the mob's charm bond breaks.
+	-- Per-tier rescue grants, and a high-wisdom (75+) IceShield not tied to the charm bond.
 	ctx:setMobFlag(mob, "kUndead")
 	if mob_num == kMobSkeleton and ctx:hasFeat(ch, "kLoyalAssist") then
 		ctx:setMobSkill(mob, "kRescue", 100)

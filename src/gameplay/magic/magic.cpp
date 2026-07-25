@@ -1453,12 +1453,8 @@ MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level) {
 
 // Rename a freshly-spawned resurrection mob as "умертвие <его_имя>" across all six grammatical
 // cases. Also clears the long-description, sets neutral gender, and marks it kResurrected/kUndead.
-//
-// issue.spellhandlers: pure grammar/flag mechanics only -- not a tunable formula, so this stays a
-// shared atomic primitive called from both the C++ fallback and the Lua bridge. The kFuryOfDarkness
-// +20% dr/hp/hr bonus that used to live here is spell policy, not plumbing: the C++ fallback below
-// (CorpseSummon) applies it inline right after calling this, and SpellResurrection.lua applies its
-// own equivalent via hasFeat/getMobStat/setMobStat.
+// Pure grammar/flag mechanics, shared by the C++ fallback and the Lua bridge; the kFuryOfDarkness
+// bonus applies separately, right after calling this (CorpseSummon below / SpellResurrection.lua).
 void RenameAsUndead(CharData *mob) {
 	ClearMinionTalents(mob);
 	if (mob->IsFlagged(EMobFlag::kNoGroup)) {
@@ -1496,10 +1492,7 @@ void RenameAsUndead(CharData *mob) {
 // For the top-tier kAnimateDead spawns (kMobNecrodamager..kLastNecroMob): bump max HP by 10% per
 // remort, then crank up damnodice until the mob's reformed-charm value matches the caster's
 // charm-points budget (or hits the 255 cap, which means damsize is too small for this caster).
-//
-// issue.spellhandlers: this formula moved to SpellAnimateDead.lua (charmPointBudget/
-// reformedCharmiceHp/setMobStat drive the same search there); kept here, `static` again, only as
-// the C++ fallback's own copy of the logic.
+// Also lives in SpellAnimateDead.lua; kept here only for the C++ fallback.
 static void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id) {
 	// add 10% mob health by remort
 	mob->set_max_hit(mob->get_max_hit() * (1.0 + remort::GetRealRemort(ch) / 10.0));
@@ -1534,10 +1527,7 @@ static void BoostNecroDamage(CharData *ch, CharData *mob, ESpell spell_id) {
 // kAnimateDead post-spawn: mark undead + per-tier rescue grants for the kLoyalAssist /
 // kHauntingSpirit feats; high-wisdom (75+) casters also gift an ice shield. The wis>=65 magic-
 // glass grant is left commented out as a "if we ever want it back" hook.
-//
-// issue.spellhandlers: this formula moved to SpellAnimateDead.lua (setMobFlag/hasFeat/setMobSkill/
-// effectiveWis/addMobAffect drive the same logic there); kept here, `static` again, only as the
-// C++ fallback's own copy of the logic.
+// Also lives in SpellAnimateDead.lua; kept here only for the C++ fallback.
 static void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num,
 							   ESpell spell_id, int charm_duration) {
 	// issue.unstable-hotfixes: animate dead must NOT set kResurrected -- that flag marks a corpse
@@ -1741,10 +1731,7 @@ static EStageResult CorpseSummon(ActionContext &ctx, bool resurrection) {
 	}
 	if (resurrection) {
 		RenameAsUndead(mob);
-		// issue.spellhandlers: kFuryOfDarkness's +20% dr/hp/hr bonus used to live inside
-		// RenameAsUndead itself; it is spell policy, not naming/flag plumbing, so the C++ fallback
-		// applies it inline here (SpellResurrection.lua applies the same bonus via hasFeat/
-		// getMobStat/setMobStat).
+		// Also lives in SpellResurrection.lua.
 		if (CanUseFeat(ch, EFeat::kFuryOfDarkness)) {
 			GET_DR(mob) = GET_DR(mob) + GET_DR(mob) * 0.20;
 			mob->set_max_hit(mob->get_max_hit() + mob->get_max_hit() * 0.20);
@@ -1904,9 +1891,8 @@ void ApplyHeal(CharData *victim, int hit, int extra_percent) {
 		return;
 	}
 	const int cap = max_hp + max_hp * extra_percent / 100;
-	// HP уже выше оверхил-капа (накопилось прошлыми кастами или упал max_hp) -- лечить нечем и
-	// нельзя урезать. Без этой проверки std::clamp получал lo(get_hit) > hi(cap) и падал по
-	// glibc-ассерту (issue #3631).
+	// HP уже выше оверхил-капа -- без этой проверки std::clamp получал lo(get_hit) > hi(cap)
+	// и падал по glibc-ассерту.
 	if (victim->get_hit() >= cap) {
 		return;
 	}
@@ -3458,9 +3444,7 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry) {
 	if (run_manual && !stop_stages && CastManual(ctx) != EStageResult::kSuccess) {
 		stop_stages = true;
 	}
-	// A Lua manual handler can invoke CastDamage itself. Propagate a lethal result
-	// into the outer per-target bookkeeping so a dead victim is not queued for
-	// reaction and does not reach the alter-object stage.
+	// A Lua manual handler can invoke CastDamage itself; propagate a lethal result outward.
 	if (ctx.is_vict_dead) {
 		target_died = true;
 		stop_stages = true;
