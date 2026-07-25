@@ -16,8 +16,8 @@ class DescriptorData;
 
 void DoLuaSpellEdit(CharData *ch, char *argument, int cmd, int subcmd);
 
-// Called from string_add's EConState::kLuaSpellEdit dispatch (modify.cpp) on editor exit.
-// terminator: 1 = save ('/s'), anything else = abort ('/a').
+// Called from string_add's EConState::kLuaSpellEdit dispatch (modify.cpp) on editor exit; returns
+// to the menu, does not save. terminator: 1 = keep this pass's edits ('/s'), else = discard ('/a').
 void FinishLuaSpellEditSession(DescriptorData *d, int terminator);
 
 // The Lua formatter's result queue is a single shared SPSC queue: dg_olc.cpp's trigedit poller

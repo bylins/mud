@@ -816,9 +816,9 @@ void string_add(DescriptorData *d, char *str) {
 			}
 			d->state = EConState::kPlaying;
 		} else if (d->state == EConState::kLuaSpellEdit) {
-			// issue.lua-spells-admin: single-file Lua manual-cast handler save. All of this
-			// feature's logic (including the format-before-save step) lives in do_luaspelledit.cpp,
-			// not here -- this is a thin dispatch, matching medit_disp_menu/trigedit_disp_menu above.
+			// issue.lua-spells-admin: only ends the '3) edit' pass and returns to the menu in
+			// do_luaspelledit.cpp, which drives format-check and save-on-quit -- this is a thin
+			// dispatch, matching medit_disp_menu/trigedit_disp_menu above.
 			FinishLuaSpellEditSession(d, terminator);
 		} else if (d->state == EConState::kPlaying && (d->character->IsFlagged(EPlrFlag::kMailing))) {
 			if ((terminator == 1) && d->writer->get_string()) {

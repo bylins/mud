@@ -21,6 +21,8 @@
 
 namespace {
 
+using lua_scripting::LuaSpellEditSession;
+
 const char kNewHandlerTemplate[] = "return function(ctx)\n\treturn true\nend\n";
 
 // one_argument()/two_arguments() lowercase everything they copy, which would mangle a
@@ -55,42 +57,99 @@ TwoCaseSensitiveArgs SplitTwoArgumentsPreservingCase(const char *argument) {
 	return result;
 }
 
-void EnterLuaSpellEditSession(CharData *ch, const std::shared_ptr<lua_scripting::LuaSpellEditSession> &session) {
-	DescriptorData *d = ch->desc;
-	d->lua_spell_edit_session = session;
+void LuaSpellEditDispMenu(DescriptorData *d) {
+	auto session = d->lua_spell_edit_session;
+	if (!session) {
+		return;
+	}
+	session->mode = LuaSpellEditSession::Mode::kMenu;
+	iosystem::write_to_output(fmt::format(
+			"Редактирование Lua-обработчика '{}' ({}{}).\r\n"
+			"&g1)&n показать текущий текст\r\n"
+			"&g2)&n проверить синтаксис и отформатировать\r\n"
+			"&g3)&n редактировать\r\n"
+			"&gQ)&n выйти\r\n"
+			"Выберите действие : ",
+			session->handler_name,
+			session->creating_new ? "новый файл" : "существующий файл",
+			session->dirty ? ", есть несохранённые изменения" : "").c_str(), d);
+}
+
+void EnterLuaSpellEditSession(DescriptorData *d, const std::shared_ptr<LuaSpellEditSession> &session) {
+	session->mode = LuaSpellEditSession::Mode::kEditing;
+	session->edit_snapshot = session->buffer;
 	d->writer = std::make_shared<utils::DelegatedStdStringWriter>(session->buffer);
 	d->max_str = kMaxStringLength;
 	d->mail_to = 0;
 	d->backstr = nullptr;
-	d->state = EConState::kLuaSpellEdit;
 
-	SendMsgToChar(fmt::format(
-			"Редактирование Lua-обработчика '{}' ({}).\r\n"
-			"/s -- проверить, отформатировать (если форматтер доступен) и сохранить"
-			" (обработчик применяется, как только сохранение завершится), /a -- отменить,\r\n"
+	iosystem::write_to_output(fmt::format(
+			"Редактирование Lua-обработчика '{}'.\r\n"
+			"/s -- закончить ввод и вернуться в меню, /a -- отменить правки этого захода"
+			" (текст останется таким, каким был до входа в редактор),\r\n"
 			"/l -- показать буфер, /c -- очистить буфер, /h -- справка по редактору.\r\n",
-			session->handler_name, session->creating_new ? "новый файл" : "существующий файл"), ch);
+			session->handler_name).c_str(), d);
 	if (!session->buffer.empty()) {
-		SendMsgToChar(fmt::format("&SТекущий текст:&s\r\n{}", session->buffer), ch);
+		iosystem::write_to_output(fmt::format("&SТекущий текст:&s\r\n{}", session->buffer).c_str(), d);
 	}
 }
 
-// The actual compile+write+registry-reload step. On failure the session is kept alive so
-// 'luaspelledit' with no arguments resumes the same edit.
-void CommitLuaSpellEditSave(DescriptorData *d, const std::shared_ptr<lua_scripting::LuaSpellEditSession> &session) {
+// The actual compile+write+registry-reload step. On failure the session is kept alive and the
+// menu redrawn so the admin can fix the buffer and retry.
+void CommitLuaSpellEditSave(DescriptorData *d, const std::shared_ptr<LuaSpellEditSession> &session) {
 	const auto save_result = spells::SaveAndReloadLuaSpellHandler(session->handler_name, session->buffer);
 	if (save_result.success) {
 		iosystem::write_to_output(fmt::format(
 				"Обработчик '{}' сохранён и применён немедленно.\r\n",
 				session->handler_name).c_str(), d);
 		d->lua_spell_edit_session.reset();
+		d->state = EConState::kPlaying;
 	} else {
 		iosystem::write_to_output(fmt::format(
 				"Ошибка сохранения обработчика '{}': {}\r\n"
-				"Текст сохранён в буфере правки -- наберите 'luaspelledit' без аргументов,"
-				" чтобы продолжить редактирование.\r\n",
+				"Текст остался в буфере правки -- поправьте его и повторите выход.\r\n",
 				session->handler_name, save_result.error).c_str(), d);
+		session->mode = LuaSpellEditSession::Mode::kMenu;
+		LuaSpellEditDispMenu(d);
 	}
+}
+
+bool LuaSpellEditQueueFormat(DescriptorData *d, const std::shared_ptr<LuaSpellEditSession> &session,
+		bool save_on_completion) {
+	if (!lua_scripting::LuaFormatterAvailable()) {
+		if (save_on_completion) {
+			CommitLuaSpellEditSave(d, session);
+			return false;
+		}
+		const auto validation = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(
+				session->handler_name, session->buffer);
+		if (validation.success) {
+			iosystem::write_to_output(
+					"Синтаксис в порядке (автоформатирование в этой сборке недоступно).\r\n", d);
+		} else {
+			iosystem::write_to_output(fmt::format("Ошибка синтаксиса: {}\r\n", validation.error).c_str(), d);
+		}
+		LuaSpellEditDispMenu(d);
+		return false;
+	}
+
+	const auto request_id = lua_scripting::QueueLuaFormat(session->buffer);
+	if (request_id == 0) {
+		iosystem::write_to_output("Очередь форматтера Lua переполнена, попробуйте позже.\r\n", d);
+		if (save_on_completion) {
+			CommitLuaSpellEditSave(d, session);
+		} else {
+			LuaSpellEditDispMenu(d);
+		}
+		return false;
+	}
+
+	session->lua_format_request_id = request_id;
+	session->format_save_on_completion = save_on_completion;
+	iosystem::write_to_output(save_on_completion
+			? "Проверка и форматирование Lua-текста перед сохранением запущены. Дождитесь результата.\r\n"
+			: "Проверка и форматирование Lua-текста запущены. Дождитесь результата.\r\n", d);
+	return true;
 }
 
 } // namespace
@@ -100,11 +159,11 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		return;
 	}
 
-	// Re-attaching d->writer to a session whose format+save is still in flight would risk a
-	// dangling d->writer once that save completes and frees the session -- block until it settles.
+	// Re-attaching to a session whose format is still in flight would risk a dangling d->writer
+	// once that request completes and frees the session -- block until it settles.
 	if (ch->desc->lua_spell_edit_session && ch->desc->lua_spell_edit_session->lua_format_request_id != 0) {
 		SendMsgToChar(fmt::format(
-				"Дождитесь завершения проверки/форматирования и сохранения обработчика '{}'.\r\n",
+				"Дождитесь завершения проверки/форматирования обработчика '{}'.\r\n",
 				ch->desc->lua_spell_edit_session->handler_name), ch);
 		return;
 	}
@@ -113,7 +172,8 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 
 	if (args.first.empty()) {
 		if (ch->desc->lua_spell_edit_session) {
-			EnterLuaSpellEditSession(ch, ch->desc->lua_spell_edit_session);
+			ch->desc->state = EConState::kLuaSpellEdit;
+			LuaSpellEditDispMenu(ch->desc);
 			return;
 		}
 		SendMsgToChar(
@@ -138,7 +198,8 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	if (ch->desc->lua_spell_edit_session) {
 		if (ch->desc->lua_spell_edit_session->handler_name == handler_name) {
 			// Resume the pending session instead of re-reading the file, or unsaved edits are lost.
-			EnterLuaSpellEditSession(ch, ch->desc->lua_spell_edit_session);
+			ch->desc->state = EConState::kLuaSpellEdit;
+			LuaSpellEditDispMenu(ch->desc);
 			return;
 		}
 		SendMsgToChar(fmt::format(
@@ -152,7 +213,7 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	std::error_code exists_error;
 	const bool exists = std::filesystem::exists(path, exists_error);
 
-	auto session = std::make_shared<lua_scripting::LuaSpellEditSession>();
+	auto session = std::make_shared<LuaSpellEditSession>();
 	session->handler_name = handler_name;
 
 	if (exists) {
@@ -188,37 +249,101 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		session->creating_new = true;
 	}
 
-	EnterLuaSpellEditSession(ch, session);
+	session->dirty = session->creating_new;
+	ch->desc->lua_spell_edit_session = session;
+	ch->desc->state = EConState::kLuaSpellEdit;
+	LuaSpellEditDispMenu(ch->desc);
+}
+
+void LuaSpellEditParse(DescriptorData *d, char *argument) {
+	auto session = d->lua_spell_edit_session;
+	if (!session) {
+		d->state = EConState::kPlaying;
+		return;
+	}
+
+	// A format request is in flight; letting '3' or another '2'/'y' through here would race
+	// ApplyLuaSpellEditFormatResult (overwrite 'buffer' out from under an edit, or replace
+	// lua_format_request_id and orphan the pending result).
+	if (session->lua_format_request_id != 0) {
+		iosystem::write_to_output("Дождитесь завершения проверки/форматирования.\r\n", d);
+		return;
+	}
+
+	using Mode = LuaSpellEditSession::Mode;
+
+	if (session->mode == Mode::kConfirmQuit) {
+		switch (tolower(static_cast<unsigned char>(*argument))) {
+			case 'y':
+				LuaSpellEditQueueFormat(d, session, /*save_on_completion=*/true);
+				return;
+			case 'n':
+				iosystem::write_to_output("Изменения отброшены, редактирование прекращено.\r\n", d);
+				d->lua_spell_edit_session.reset();
+				d->state = EConState::kPlaying;
+				return;
+			case 'a':
+				LuaSpellEditDispMenu(d);
+				return;
+			default:
+				iosystem::write_to_output("Сохранить изменения перед выходом? (y/n/a) : ", d);
+				return;
+		}
+	}
+
+	switch (tolower(static_cast<unsigned char>(*argument))) {
+		case '1':
+			if (session->buffer.empty()) {
+				iosystem::write_to_output("Буфер пуст.\r\n", d);
+			} else {
+				iosystem::write_to_output(fmt::format("&SТекущий текст:&s\r\n{}", session->buffer).c_str(), d);
+			}
+			LuaSpellEditDispMenu(d);
+			return;
+
+		case '2':
+			LuaSpellEditQueueFormat(d, session, /*save_on_completion=*/false);
+			return;
+
+		case '3':
+			EnterLuaSpellEditSession(d, session);
+			return;
+
+		case 'q':
+			if (session->dirty) {
+				session->mode = Mode::kConfirmQuit;
+				iosystem::write_to_output(
+						"Есть несохранённые изменения. Сохранить перед выходом? (y/n/a) : ", d);
+			} else {
+				iosystem::write_to_output("Редактирование Lua-обработчика завершено.\r\n", d);
+				d->lua_spell_edit_session.reset();
+				d->state = EConState::kPlaying;
+			}
+			return;
+
+		default:
+			LuaSpellEditDispMenu(d);
+			return;
+	}
 }
 
 void FinishLuaSpellEditSession(DescriptorData *d, int terminator) {
 	auto session = d->lua_spell_edit_session;
-	d->state = EConState::kPlaying;
-
-	if (terminator != 1 || !session) {
-		iosystem::write_to_output("Редактирование Lua-обработчика отменено.\r\n", d);
-		d->lua_spell_edit_session.reset();
+	if (!session) {
+		d->state = EConState::kPlaying;
 		return;
 	}
 
-	if (!lua_scripting::LuaFormatterAvailable()) {
-		CommitLuaSpellEditSave(d, session);
-		return;
+	if (terminator == 1) {
+		if (session->buffer != session->edit_snapshot) {
+			session->dirty = true;
+		}
+	} else {
+		session->buffer = session->edit_snapshot;
+		iosystem::write_to_output("Правки отменены.\r\n", d);
 	}
-
-	const auto request_id = lua_scripting::QueueLuaFormat(session->buffer);
-	if (request_id == 0) {
-		iosystem::write_to_output(
-				"Очередь форматтера Lua переполнена, сохраняю без форматирования.\r\n", d);
-		CommitLuaSpellEditSave(d, session);
-		return;
-	}
-
-	// session stays on d->lua_spell_edit_session; ApplyLuaSpellEditFormatResult matches it later
-	// by request_id and finishes the save once the result arrives.
-	session->lua_format_request_id = request_id;
-	iosystem::write_to_output(
-			"Проверка и форматирование Lua-скрипта перед сохранением запущены. Дождитесь результата.\r\n", d);
+	session->edit_snapshot.clear();
+	LuaSpellEditDispMenu(d);
 }
 
 bool ApplyLuaSpellEditFormatResult(const lua_scripting::LuaFormatResult &result) {
@@ -236,15 +361,32 @@ bool ApplyLuaSpellEditFormatResult(const lua_scripting::LuaFormatResult &result)
 
 	auto session = d->lua_spell_edit_session;
 	session->lua_format_request_id = 0;
+	const bool save_on_completion = session->format_save_on_completion;
+	session->format_save_on_completion = false;
+
 	if (result.success) {
-		session->buffer = result.formatted;
-		iosystem::write_to_output("Lua-скрипт отформатирован.\r\n", d);
+		if (session->buffer != result.formatted) {
+			session->buffer = result.formatted;
+			session->dirty = true;
+		}
+		iosystem::write_to_output("Lua-текст отформатирован.\r\n", d);
 	} else {
-		iosystem::write_to_output(fmt::format(
-				"Ошибка форматирования: {}\r\nСохраняю исходный текст без форматирования.\r\n",
-				result.error).c_str(), d);
+		iosystem::write_to_output(fmt::format("Ошибка форматирования: {}\r\n", result.error).c_str(), d);
 	}
-	CommitLuaSpellEditSave(d, session);
+
+	if (save_on_completion) {
+		if (!result.success) {
+			iosystem::write_to_output(
+					"Сохранение отменено из-за ошибки форматирования -- исправьте текст и повторите.\r\n", d);
+			session->mode = LuaSpellEditSession::Mode::kMenu;
+			LuaSpellEditDispMenu(d);
+			return true;
+		}
+		CommitLuaSpellEditSave(d, session);
+		return true;
+	}
+
+	LuaSpellEditDispMenu(d);
 	return true;
 }
 

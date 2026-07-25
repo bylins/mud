@@ -8,12 +8,23 @@ namespace lua_scripting {
 
 // Per-descriptor state for the in-game Lua manual-cast handler editor (do_luaspelledit).
 struct LuaSpellEditSession {
+	enum class Mode {
+		kMenu,
+		kEditing,
+		kConfirmQuit,
+	};
+
 	std::string handler_name;
 	std::string buffer;
 	bool creating_new = false;
-	// Non-zero while an async format-before-save request is in flight; matched against
+	// Non-zero while an async format request is in flight; matched against
 	// LuaFormatResult::request_id by ApplyLuaSpellEditFormatResult.
 	std::uint64_t lua_format_request_id = 0;
+	bool format_save_on_completion = false;
+
+	Mode mode = Mode::kMenu;
+	bool dirty = false;
+	std::string edit_snapshot;
 };
 
 } // namespace lua_scripting
