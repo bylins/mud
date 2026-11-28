@@ -1,85 +1,66 @@
 /**
  \file group_formation.cpp - a part of the Bylins engine.
- \brief Строй: кривая силы, шанс перехвата и раздача мест по пирамиде.
+ \brief Строй: емкость, равное покрытие тех, кто за спиной, и выбор принимающего удар.
 */
 
 #include "group_formation.h"
 
+#include "gameplay/abilities/ability_chance.h"
+
 #include <algorithm>
-#include <cmath>
 
 namespace group_formation {
 
-double ApplySkillCurve(double strength) {
-	if (strength < kKnee) {
-		return kKnee - (kKnee - strength) * kBelowKneeFactor;
-	}
-	return kKnee + (strength - kKnee) * kAboveKneeFactor;
+namespace {
+
+int Capacity(const Member &member) {
+	return member.is_guard ? kGuardCoverCapacity : kOtherCoverCapacity;
 }
 
-double CalcDefence(int saving) {
-	return std::abs(saving) / 2.0;
-}
-
-double CalcRawChance(double strength, double defence) {
-	return kEvenChance + (ApplySkillCurve(strength) - defence) / kPointsPerPercent;
-}
+} // namespace
 
 double CalcLeaderBonus(double leader_strength) {
-	const double quality = std::clamp(CalcRawChance(leader_strength, kLeaderDifficulty),
-		static_cast<double>(kMinChance), static_cast<double>(kMaxChance));
+	const double quality = std::clamp(abilities::chance::CalcRawChance(leader_strength, kLeaderDifficulty),
+		static_cast<double>(abilities::chance::kMinChance), static_cast<double>(abilities::chance::kMaxChance));
 	return (quality - kLeaderPivot) / kLeaderDivider;
 }
 
-int CalcChance(double strength, double defence, double leader_bonus) {
-	const double chance = CalcRawChance(strength, defence) + leader_bonus;
-	return std::clamp(static_cast<int>(std::lround(chance)), kMinChance, kMaxChance);
+bool IsBehind(const Member &member) {
+	return !member.excluded && !member.in_formation && !member.personally_protected;
 }
 
-std::vector<int> AssignCover(const std::vector<Member> &members) {
-	const int amount = static_cast<int>(members.size());
-	std::vector<int> cover(amount, kNoCover);
-
-	std::vector<int> formation;
-	std::vector<int> behind;
-	for (int i = 0; i < amount; ++i) {
+Formation Summarize(const std::vector<Member> &members) {
+	Formation formation;
+	for (int i = 0; i < static_cast<int>(members.size()); ++i) {
 		const auto &member = members[i];
 		if (member.excluded) {
 			continue;
 		}
 		if (member.in_formation) {
-			formation.push_back(i);
-		} else if (!member.personally_protected) {
-			behind.push_back(i);
+			formation.skirmishers.push_back(i);
+			formation.capacity += Capacity(member);
+		} else if (IsBehind(member)) {
+			++formation.behind;
 		}
 	}
+	return formation;
+}
 
-	// Пирамида: дружинники раньше прочих, внутри -- по "спасти", затем по запасу жизни.
-	std::stable_sort(formation.begin(), formation.end(), [&members](int a, int b) {
-		const auto &lhs = members[a];
-		const auto &rhs = members[b];
-		if (lhs.is_guard != rhs.is_guard) {
-			return lhs.is_guard;
-		}
-		if (lhs.rescue != rhs.rescue) {
-			return lhs.rescue > rhs.rescue;
-		}
-		return lhs.max_hp > rhs.max_hp;
-	});
-	// За спиной первыми закрывают самых хрупких: не хватит мест -- без строя останутся
-	// самые крепкие.
-	std::stable_sort(behind.begin(), behind.end(), [&members](int a, int b) {
-		return members[a].max_hp < members[b].max_hp;
-	});
+int CalcCoverage(const Formation &formation) {
+	if (formation.behind == 0 || formation.capacity == 0) {
+		return 0;
+	}
+	return std::min(100, formation.capacity * 100 / formation.behind);
+}
 
-	auto next = behind.begin();
-	for (const int skirmisher : formation) {
-		const int capacity = members[skirmisher].is_guard ? kGuardCoverCapacity : kOtherCoverCapacity;
-		for (int taken = 0; taken < capacity && next != behind.end(); ++taken, ++next) {
-			cover[*next] = skirmisher;
+int PickSkirmisher(const std::vector<Member> &members, const Formation &formation, int roll) {
+	for (const int skirmisher : formation.skirmishers) {
+		roll -= Capacity(members[skirmisher]);
+		if (roll <= 0) {
+			return skirmisher;
 		}
 	}
-	return cover;
+	return formation.skirmishers.empty() ? -1 : formation.skirmishers.back();
 }
 
 } // namespace group_formation

@@ -459,6 +459,7 @@ main_sources = files(
   'src/engine/core/heartbeat.cpp',
   'src/engine/core/heartbeat_commands.cpp',
   'src/gameplay/abilities/abilities_rollsystem.cpp',
+  'src/gameplay/abilities/ability_chance.cpp',
   'src/administration/accounts.cpp',
   'src/engine/core/target_resolver.cpp',
   'src/engine/ui/cmd/do_sign.cpp',

@@ -25,6 +25,7 @@ class AbilityRoll {
 	abilities::EAbility ability_{abilities::EAbility::kUndefined};
 	ESkill base_skill_{ESkill::kUndefined};
 	int actor_rating_{0};
+	int chance_{0};
 	int success_degree_{0};
 	bool success_{false};
 	bool critical_fail_{false};
@@ -47,6 +48,8 @@ class AbilityRoll {
 	virtual int CalcRollBonus() = 0;
 	virtual int CalcBaseSkillRating() = 0;
 	virtual int CalcActorRating();
+	// Внешняя надбавка к шансу в процентных пунктах (у строя -- от лидера).
+	virtual double CalcChanceBonus() { return 0.0; };
 	virtual int CalcBaseDamage();
 	virtual int CalcAddDamage();
 	virtual int CalcAbilityDamageBonus(int dmg);
@@ -62,6 +65,7 @@ class AbilityRoll {
 	//[[nodiscard]] ESkill GetBaseSkill() const { return base_skill_; };
 	[[nodiscard]] int GetSuccessDegree() const { return success_degree_; };
 	[[nodiscard]] int GetActorRating() const { return actor_rating_; };
+	[[nodiscard]] int GetChance() const { return chance_; };
 	[[nodiscard]] abilities::EAbility GetAbilityId() { return ability_; };
 	[[nodiscard]] CharData *GetActor() { return actor_; };
 	void SendDenyMsgToActor();
@@ -91,19 +95,17 @@ class AgainstRivalRoll : public AbilityRoll {
 
 //  -------------------------------------------------------
 
-// Бросок "держать строй": один бросок строевика против защиты моба по кривой строя
-// (gameplay/fight/group_formation.h). Надбавку лидера считает вызывающий и передает готовой.
+// Бросок "держать строй": обычный бросок против защиты моба плюс надбавка лидера
+// (gameplay/fight/group_formation.h), которую считает вызывающий и передает готовой.
 class FormationRoll : public AgainstRivalRoll {
  protected:
-	void PerformAbilityTest() override;
+	double CalcChanceBonus() override { return leader_bonus_; };
 
  private:
 	double leader_bonus_{0.0};
-	int chance_{0};
 
  public:
 	explicit FormationRoll(double leader_bonus) : leader_bonus_(leader_bonus) {};
-	[[nodiscard]] int GetChance() const { return chance_; };
 };
 
 // Только рейтинг способности, без броска и без прокачки: так лидер дает строю надбавку, не

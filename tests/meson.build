@@ -76,6 +76,7 @@ test_sources = files(
     'text_semantics.cpp',
     'fight.penalties.cpp',
     'group_formation.cpp',
+    'ability_chance.cpp',
     'bonus.command.parser.cpp',
     'quested.cpp',
     'top.chart.gods.cpp',

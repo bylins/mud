@@ -1,16 +1,16 @@
 /**
  \file group_formation.h - a part of the Bylins engine.
- \brief Строй ("держать строй"): кто кого закрывает и с каким шансом перехватывает удар.
+ \brief Строй ("держать строй"): с каким шансом строй перехватывает удар по тому, кто за спиной.
 
- Строевик закрывает не всю группу, а свой список людей: дружинник до шести, прочие строевые
- классы до трех, себя строевик в список не пишет. Списки раздаются по пирамиде -- сначала
- дружинники с лучшим "спасти", потом остальные, -- а за спиной первыми закрывают самых
- хрупких. Кого держит "прикрыть", в списки не попадает: его закрывает прикрывающий.
+ Все, кто за спиной, прикрыты на равных: шанс один и тот же у кастера и у воина. Шанс растет с
+ емкостью строя и падает с числом тех, кого надо закрыть. Дружинник весит в строю 6, прочие
+ строевые классы по 3; себя строевик не считает. Кого держит "прикрыть", строй не забирает --
+ его закрывает прикрывающий, поэтому богатырь в строю закрывает свои 3 и сверх них прикрытого.
 
- Шанс перехвата -- один бросок строевика против защиты моба (половина спасброска реакции по
- модулю). Сила умения проходит через кривую с коленом на 200: слабый строевик заметно
- слабее, к 30-40 перевоплощениям сила почти у потолка, дальше растет медленно. Лидер с
- "десяцким" не бросает отдельно, а слегка сдвигает шанс строевика.
+ Удар по тому, кто за спиной, перехватывается так: сначала проверка покрытия (емкость строя
+ против числа людей за спиной), затем один строевик, выбранный с весом по емкости, бросает
+ "держать строй" (abilities/ability_chance.h). Провал удар дальше по строю не передает. Лидер
+ с "десяцким" не бросает отдельно, а слегка сдвигает шанс строевика.
 */
 
 #ifndef BYLINS_SRC_GAMEPLAY_FIGHT_GROUP_FORMATION_H_
@@ -20,51 +20,40 @@
 
 namespace group_formation {
 
-// Колено кривой силы: ниже каждое недостающее очко отнимает kBelowKneeFactor очков, выше
-// каждое очко считается за kAboveKneeFactor.
-constexpr double kKnee = 200.0;
-constexpr double kBelowKneeFactor = 1.75;
-constexpr double kAboveKneeFactor = 0.3;
-// Шанс при равенстве силы и защиты, и сколько очков перевеса дают один процент.
-constexpr double kEvenChance = 50.0;
-constexpr double kPointsPerPercent = 5.0;
-constexpr int kMinChance = 5;
-constexpr int kMaxChance = 95;
-// Лидер: качество команды считается той же кривой против постоянной сложности, без защиты
-// моба -- командует он своими. Надбавка к шансу строя = (качество - kLeaderPivot) / kLeaderDivider.
+// Емкость строевика -- сколько человек за спиной он закрывает (себя он не считает).
+constexpr int kGuardCoverCapacity = 6;
+constexpr int kOtherCoverCapacity = 3;
+// Лидер: качество команды -- шанс по той же кривой против постоянной сложности, без защиты
+// моба (командует он своими). Надбавка к шансу строя = (качество - kLeaderPivot) / kLeaderDivider.
 constexpr double kLeaderDifficulty = 100.0;
 constexpr double kLeaderPivot = 40.0;
 constexpr double kLeaderDivider = 5.0;
-// Сколько человек за спиной закрывает строевик (себя он не считает).
-constexpr int kGuardCoverCapacity = 6;
-constexpr int kOtherCoverCapacity = 3;
 
-// Сила умения после кривой с коленом.
-double ApplySkillCurve(double strength);
-// Защита моба: половина его спасброска по модулю. Положительный спасбросок -- ошибка данных,
-// он читается так же, как отрицательный того же размера.
-double CalcDefence(int saving);
-// Шанс строя в процентах до учета лидера, не обрезанный пределами.
-double CalcRawChance(double strength, double defence);
-// Надбавка лидера в процентных пунктах (может быть отрицательной у слабого лидера).
+// Надбавка лидера в процентных пунктах (у слабого лидера бывает отрицательной).
 double CalcLeaderBonus(double leader_strength);
-// Итоговый шанс перехвата в процентах, в пределах [kMinChance, kMaxChance].
-int CalcChance(double strength, double defence, double leader_bonus);
 
 struct Member {
-	bool in_formation{false};		// стоит в строю и способен прикрыть прямо сейчас
-	bool is_guard{false};			// дружинник
-	int rescue{0};					// умение "спасти"
-	int max_hp{0};
+	bool in_formation{false};			// стоит в строю и способен прикрыть прямо сейчас
+	bool is_guard{false};				// дружинник
 	bool personally_protected{false};	// его прямо сейчас держит "прикрыть"
-	bool excluded{false};			// лошадь или компаньон: строй их не закрывает
+	bool excluded{false};				// лошадь или компаньон: строй их не закрывает
 };
 
-inline constexpr int kNoCover = -1;
+// За спиной строя: не в строю, не под "прикрыть" и не лошадь с компаньоном.
+bool IsBehind(const Member &member);
 
-// Для каждого участника -- индекс строевика, который его закрывает, или kNoCover.
-// Строевики, прикрытые "прикрыть", исключенные и не влезшие в списки остаются kNoCover.
-std::vector<int> AssignCover(const std::vector<Member> &members);
+struct Formation {
+	std::vector<int> skirmishers;	// индексы строевиков
+	int capacity{0};				// суммарная емкость строя
+	int behind{0};					// сколько человек за спиной
+};
+
+Formation Summarize(const std::vector<Member> &members);
+// Покрытие строя в процентах: емкость против числа людей за спиной, не больше 100. Если за
+// спиной никого нет или строя нет -- 0.
+int CalcCoverage(const Formation &formation);
+// Строевик, принимающий удар, с весом по емкости: roll в [1, formation.capacity].
+int PickSkirmisher(const std::vector<Member> &members, const Formation &formation, int roll);
 
 } // namespace group_formation
 

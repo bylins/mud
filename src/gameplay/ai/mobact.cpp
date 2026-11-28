@@ -341,39 +341,52 @@ int npc_track(CharData *ch) {
 }
 
 // Лошадь и компаньон (чармис, поднятый, призванный) числятся в группе хозяина, но строй их не
-// закрывает и мест в списках строевиков на них не тратит.
+// закрывает и в число тех, кого надо закрыть, не входят.
 static bool IsOutOfFormation(const CharData *ch) {
 	return ch->IsNpc() && ch->has_master() && (mount::IsHorse(ch) || ch->IsFlagged(EMobFlag::kCompanion));
 }
 
-// Строевик, в чей список попал initialVictim, или nullptr. Списки раздаются по пирамиде
-// (group_formation::AssignCover); сам строевик, прикрытый "прикрыть" и не влезший в списки
-// не закрыт никем. Если в строю все, за спиной никого нет и перехвата нет.
+// Строевик, который встает под удар по initialVictim, или nullptr. Все за спиной строя прикрыты
+// на равных: сначала проверка покрытия (емкость строя против числа людей за спиной), потом
+// строевик с весом по емкости. Сам строевик, прикрытый "прикрыть", лошадь и компаньон строем
+// не закрываются. Если в строю все, за спиной никого нет и перехвата нет.
 static CharData *FindFormationCover(CharData *initialVictim) {
 	target_resolver::FriendsRosterType roster{initialVictim};
 	std::vector<CharData *> group;
 	std::vector<group_formation::Member> members;
+	int victim = -1;
 	for (const auto ch : roster) {
 		group_formation::Member member;
 		member.excluded = IsOutOfFormation(ch);
 		member.in_formation = !member.excluded && IsActiveSkirmisher(ch);
 		member.is_guard = ch->GetClass() == ECharClass::kGuard;
-		member.rescue = GetSkill(ch, ESkill::kRescue);
-		member.max_hp = ch->get_real_max_hit();
 		member.personally_protected = IsProtectedNow(ch);
+		if (ch == initialVictim) {
+			victim = static_cast<int>(group.size());
+		}
 		group.push_back(ch);
 		members.push_back(member);
 	}
-	const auto victim = std::find(group.begin(), group.end(), initialVictim);
-	if (victim == group.end()) {
+	if (victim < 0 || !group_formation::IsBehind(members[victim])) {
 		return nullptr;
 	}
-	const auto cover = group_formation::AssignCover(members);
-	const int skirmisher = cover[std::distance(group.begin(), victim)];
-	return skirmisher == group_formation::kNoCover ? nullptr : group[skirmisher];
+	const auto formation = group_formation::Summarize(members);
+	const int coverage = group_formation::CalcCoverage(formation);
+	if (coverage <= 0 || number(1, 100) > coverage) {
+		return nullptr;
+	}
+	const int skirmisher = group_formation::PickSkirmisher(members, formation, number(1, formation.capacity));
+	if (skirmisher < 0) {
+		return nullptr;
+	}
+	if (group[skirmisher]->IsFlagged(EPrf::kTester)) {
+		SendMsgToChar(group[skirmisher], "&CСтрой: емкость %d, за спиной %d, покрытие %d%%.&n\r\n",
+					  formation.capacity, formation.behind, coverage);
+	}
+	return group[skirmisher];
 }
 
-// Перехват удара строем: один бросок строевика, в чьем списке цель. Провал проверку дальше по
+// Перехват удара строем: покрытие и один бросок выбранного строевика. Провал проверку дальше по
 // строю не передает -- иначе шансы складываются и один строй снова закрывает всех. Лидер с
 // "десяцким" рядом не бросает отдельно, а слегка сдвигает шанс строевика.
 CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *initialVictim) {

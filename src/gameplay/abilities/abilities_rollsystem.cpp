@@ -3,8 +3,8 @@
 */
 
 #include "abilities_rollsystem.h"
+#include "ability_chance.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/fight/group_formation.h"
 #include "gameplay/magic/magic.h"
 
 namespace abilities_roll {
@@ -25,20 +25,24 @@ void AbilityRoll::Init(CharData *actor, abilities::EAbility ability_id) {
 };
 
 //TODO добавить возможность прописывать автоуспех навыка
+// Шанс считает abilities/ability_chance.h: сила способности против защиты цели. Запас
+// (шанс - бросок) по-прежнему дает степень успеха, от нее зависит урон техник.
 void AbilityRoll::PerformAbilityTest() {
 	actor_rating_ = CalcActorRating();
-	int target_rating = CalcTargetRating();
-	int roll = number(1, abilities::kMainDiceSize);
-	int difficulty = actor_rating_ - target_rating;
-	int roll_result = difficulty - roll;
+	const int target_rating = CalcTargetRating();
+	const double bonus = CalcChanceBonus();
+	chance_ = abilities::chance::CalcChance(actor_rating_, target_rating, bonus);
+	const int roll = number(1, abilities::kMainDiceSize);
+	const int roll_result = chance_ - roll;
 	ProcessingResult(roll_result, roll);
 	if (actor_->IsFlagged(EPrf::kTester)) {
 		SendMsgToChar(actor_,
-					  "&CНавык: %s, Рейтинг навыка: %d, Рейтинг цели: %d, Сложность: %d Бросок d100: %d, Итог: %d (%s)&n\r\n",
+					  "&CНавык: %s, Сила: %d, Защита цели: %d, Надбавка: %.1f, Шанс: %d, Бросок d100: %d, Итог: %d (%s)&n\r\n",
 					  MUD::Ability(ability_).GetCName(),
 					  actor_rating_,
 					  target_rating,
-					  difficulty,
+					  bonus,
+					  chance_,
 					  roll,
 					  roll_result,
 					  success_ ? "успех" : "провал");
@@ -177,8 +181,10 @@ void AgainstRivalRoll::TrainBaseSkill(bool success) {
 	TrainSkill(actor_, base_skill_, success, rival_);
 };
 
+// Защита цели -- половина спасброска по модулю. Прежний max(0, спасбросок) обнулял хороший
+// (отрицательный) спасбросок, и сильный моб не сопротивлялся вовсе.
 int AgainstRivalRoll::CalcTargetRating() {
-	return std::max(0, CalcSaving(actor_, rival_, MUD::Ability(ability_).GetSaving(), false));
+	return abilities::chance::CalcDefence(CalcSaving(actor_, rival_, MUD::Ability(ability_).GetSaving(), false));
 };
 
 //TODO: избавиться от target в calculate_skill и убрать обертку
@@ -202,29 +208,6 @@ int AgainstRivalRoll::CalcRollBonus() {
 	bonus += MUD::Ability(ability_).CalcSituationalRollBonus(actor_, rival_);
 
 	return std::clamp(bonus, abilities::kMinRollBonus, abilities::kMaxRollBonus);
-};
-
-// Защита моба здесь берется по модулю спасброска: общий CalcTargetRating обнуляет хороший
-// (отрицательный) спасбросок, и строй ему не следует.
-void FormationRoll::PerformAbilityTest() {
-	actor_rating_ = CalcActorRating();
-	const int saving = CalcSaving(actor_, rival_, MUD::Ability(ability_).GetSaving(), false);
-	const double defence = group_formation::CalcDefence(saving);
-	chance_ = group_formation::CalcChance(actor_rating_, defence, leader_bonus_);
-	const int roll = number(1, abilities::kMainDiceSize);
-	success_ = roll <= chance_;
-	if (actor_->IsFlagged(EPrf::kTester)) {
-		SendMsgToChar(actor_,
-					  "&CНавык: %s, Сила: %d, Защита цели: %d, Надбавка лидера: %.1f, Шанс: %d, Бросок d100: %d (%s)&n\r\n",
-					  MUD::Ability(ability_).GetCName(),
-					  actor_rating_,
-					  static_cast<int>(defence),
-					  leader_bonus_,
-					  chance_,
-					  roll,
-					  success_ ? "успех" : "провал");
-	}
-	TrainBaseSkill(success_);
 };
 
 void AbilityRatingProbe::PerformAbilityTest() {
