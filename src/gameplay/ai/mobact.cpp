@@ -31,6 +31,7 @@
 #include "gameplay/skills/kick.h"
 
 #include "gameplay/abilities/abilities_rollsystem.h"
+#include "gameplay/fight/group_formation.h"
 #include "engine/core/target_resolver.h"
 #include "engine/core/comm.h"
 #include "engine/observability/helpers.h"
@@ -339,45 +340,69 @@ int npc_track(CharData *ch) {
 	return kBfsError;
 }
 
-// A random group member standing in formation who is able to take the blow. When everyone stands in
-// formation, no one is behind it to cover.
-CharData *selectRandomSkirmisherFromGroup(CharData *leader) {
-	target_resolver::FriendsRosterType roster{leader};
-	auto isSkirmisher = [](CharData *ch) { return ch->IsFlagged(EPrf::kSkirmisher); };
-	int skirmishers = roster.count(isSkirmisher);
-	if (skirmishers == 0 || skirmishers == roster.amount()) {
-		return nullptr;
-	}
-	return roster.getRandomItem(IsActiveSkirmisher);
+// Лошадь и компаньон (чармис, поднятый, призванный) числятся в группе хозяина, но строй их не
+// закрывает и мест в списках строевиков на них не тратит.
+static bool IsOutOfFormation(const CharData *ch) {
+	return ch->IsNpc() && ch->has_master() && (mount::IsHorse(ch) || ch->IsFlagged(EMobFlag::kCompanion));
 }
 
+// Строевик, в чей список попал initialVictim, или nullptr. Списки раздаются по пирамиде
+// (group_formation::AssignCover); сам строевик, прикрытый "прикрыть" и не влезший в списки
+// не закрыт никем. Если в строю все, за спиной никого нет и перехвата нет.
+static CharData *FindFormationCover(CharData *initialVictim) {
+	target_resolver::FriendsRosterType roster{initialVictim};
+	std::vector<CharData *> group;
+	std::vector<group_formation::Member> members;
+	for (const auto ch : roster) {
+		group_formation::Member member;
+		member.excluded = IsOutOfFormation(ch);
+		member.in_formation = !member.excluded && IsActiveSkirmisher(ch);
+		member.is_guard = ch->GetClass() == ECharClass::kGuard;
+		member.rescue = GetSkill(ch, ESkill::kRescue);
+		member.max_hp = ch->get_real_max_hit();
+		member.personally_protected = IsProtectedNow(ch);
+		group.push_back(ch);
+		members.push_back(member);
+	}
+	const auto victim = std::find(group.begin(), group.end(), initialVictim);
+	if (victim == group.end()) {
+		return nullptr;
+	}
+	const auto cover = group_formation::AssignCover(members);
+	const int skirmisher = cover[std::distance(group.begin(), victim)];
+	return skirmisher == group_formation::kNoCover ? nullptr : group[skirmisher];
+}
+
+// Перехват удара строем: один бросок строевика, в чьем списке цель. Провал проверку дальше по
+// строю не передает -- иначе шансы складываются и один строй снова закрывает всех. Лидер с
+// "десяцким" рядом не бросает отдельно, а слегка сдвигает шанс строевика.
 CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *initialVictim) {
 	if ((initialVictim == nullptr) || !AFF_FLAGGED(initialVictim, EAffect::kGroup)
 		|| assaulter->IsFlagged(EMobFlag::kIgnoresFormation)) {
 		return initialVictim;
 	}
 
-	CharData *leader = initialVictim;
-	CharData *newVictim = initialVictim;
-
-	if (initialVictim->has_master()) {
-		leader = initialVictim->get_master();
-	}
-	if (!assaulter->isInSameRoom(leader)) {
-		return initialVictim;
-	}
-
-	newVictim = selectRandomSkirmisherFromGroup(leader);
+	CharData *newVictim = FindFormationCover(initialVictim);
 	if (!newVictim) {
 		return initialVictim;
 	}
 
-	abilities_roll::AgainstRivalRoll abilityRoll;
-	abilityRoll.Init(leader, abilities::EAbility::kTactician, assaulter);
-	bool tacticianFail = !abilityRoll.IsSuccess();
-	abilities_roll::AgainstRivalRoll abilityRoll2;
-	abilityRoll2.Init(newVictim, abilities::EAbility::kScirmisher, assaulter);
-	if (tacticianFail || !abilityRoll2.IsSuccess()) {
+	CharData *leader = initialVictim->has_master() ? initialVictim->get_master() : initialVictim;
+	abilities_roll::AbilityRatingProbe leadership;
+	double leader_bonus = 0.0;
+	if (assaulter->isInSameRoom(leader)) {
+		leadership.Init(leader, abilities::EAbility::kTactician, assaulter);
+		if (leadership.IsSuccess()) {
+			leader_bonus = group_formation::CalcLeaderBonus(leadership.GetActorRating());
+		}
+	}
+
+	abilities_roll::FormationRoll formationRoll{leader_bonus};
+	formationRoll.Init(newVictim, abilities::EAbility::kScirmisher, assaulter);
+	if (leadership.IsSuccess()) {
+		leadership.Train(formationRoll.IsSuccess());
+	}
+	if (!formationRoll.IsSuccess()) {
 		return initialVictim;
 	}
 

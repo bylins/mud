@@ -5,11 +5,9 @@
 #include "abilities_info.h"
 
 #include "engine/entities/char_data.h"
-#include "engine/core/target_resolver.h"
 #include "engine/ui/color.h"
 //#include "utils/parser_wrapper.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/fight/common.h"
 //#include "gameplay/mechanics/weather.h"
 
 
@@ -220,20 +218,13 @@ void AbilityInfoBuilder::TemporarySetStat(ItemPtr &info) {
 }
 
 /*
-* Ситуативный бонус броска для "tactician feat" и "skirmisher feat":
-* Каждый персонаж в строю прикрывает двух, третий дает штраф.
-* Избыток "строевиков" повышает шанс на удачное срабатывание.
-* Считаются только те, кто сейчас способен прикрыть (IsActiveSkirmisher); остальные идут в непокрытые.
+* Ситуативный бонус броска для "tactician feat" и "skirmisher feat": только слепота.
+* Штрафа за число людей за спиной больше нет: сколько закрывает строевик, решает его список
+* (gameplay/fight/group_formation.h), а не бросок.
 * Svent TODO: Придумать более универсальный механизм бонусов/штрафов в зависимости от данных абилки
 */
 int CalcRollBonusOfGroupFormation(CharData *ch, CharData * /* enemy */) {
-	target_resolver::FriendsRosterType roster{ch};
-	int skirmishers = roster.count(IsActiveSkirmisher);
-	int uncoveredSquadMembers = roster.amount() - skirmishers;
-	if (AFF_FLAGGED(ch, EAffect::kBlind)) {
-		return (skirmishers * 5 - uncoveredSquadMembers) * abilities::kCircumstanceFactor - 40;
-	};
-	return (skirmishers * 5 - uncoveredSquadMembers) * abilities::kCircumstanceFactor;
+	return AFF_FLAGGED(ch, EAffect::kBlind) ? -40 : 0;
 };
 
 void AbilityInfo::Print(CharData * /*ch*/, std::ostringstream &buffer) const {

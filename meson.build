@@ -746,6 +746,7 @@ main_sources = files(
   'src/engine/ui/cmd/do_kill.cpp',
   'src/engine/ui/cmd/do_style.cpp',
   'src/gameplay/fight/common.cpp',
+  'src/gameplay/fight/group_formation.cpp',
   'src/engine/ui/cmd/do_retreat.cpp',
   'src/engine/ui/cmd/do_order.cpp',
   'src/engine/ui/cmd/do_mercenary.cpp',

@@ -91,6 +91,35 @@ class AgainstRivalRoll : public AbilityRoll {
 
 //  -------------------------------------------------------
 
+// Бросок "держать строй": один бросок строевика против защиты моба по кривой строя
+// (gameplay/fight/group_formation.h). Надбавку лидера считает вызывающий и передает готовой.
+class FormationRoll : public AgainstRivalRoll {
+ protected:
+	void PerformAbilityTest() override;
+
+ private:
+	double leader_bonus_{0.0};
+	int chance_{0};
+
+ public:
+	explicit FormationRoll(double leader_bonus) : leader_bonus_(leader_bonus) {};
+	[[nodiscard]] int GetChance() const { return chance_; };
+};
+
+// Только рейтинг способности, без броска и без прокачки: так лидер дает строю надбавку, не
+// бросая отдельно. IsSuccess() здесь значит "способность доступна".
+class AbilityRatingProbe : public AgainstRivalRoll {
+ protected:
+	void PerformAbilityTest() override;
+
+ public:
+	void Train(bool success) { TrainBaseSkill(success); };
+
+	AbilityRatingProbe() = default;
+};
+
+//  -------------------------------------------------------
+
 class TechniqueRoll : public AgainstRivalRoll {
  protected:
 	EEquipPos weapon_equip_position_{EEquipPos::kWield};

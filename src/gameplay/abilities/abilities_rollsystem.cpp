@@ -4,6 +4,7 @@
 
 #include "abilities_rollsystem.h"
 #include "engine/db/global_objects.h"
+#include "gameplay/fight/group_formation.h"
 #include "gameplay/magic/magic.h"
 
 namespace abilities_roll {
@@ -201,6 +202,34 @@ int AgainstRivalRoll::CalcRollBonus() {
 	bonus += MUD::Ability(ability_).CalcSituationalRollBonus(actor_, rival_);
 
 	return std::clamp(bonus, abilities::kMinRollBonus, abilities::kMaxRollBonus);
+};
+
+// Защита моба здесь берется по модулю спасброска: общий CalcTargetRating обнуляет хороший
+// (отрицательный) спасбросок, и строй ему не следует.
+void FormationRoll::PerformAbilityTest() {
+	actor_rating_ = CalcActorRating();
+	const int saving = CalcSaving(actor_, rival_, MUD::Ability(ability_).GetSaving(), false);
+	const double defence = group_formation::CalcDefence(saving);
+	chance_ = group_formation::CalcChance(actor_rating_, defence, leader_bonus_);
+	const int roll = number(1, abilities::kMainDiceSize);
+	success_ = roll <= chance_;
+	if (actor_->IsFlagged(EPrf::kTester)) {
+		SendMsgToChar(actor_,
+					  "&CНавык: %s, Сила: %d, Защита цели: %d, Надбавка лидера: %.1f, Шанс: %d, Бросок d100: %d (%s)&n\r\n",
+					  MUD::Ability(ability_).GetCName(),
+					  actor_rating_,
+					  static_cast<int>(defence),
+					  leader_bonus_,
+					  chance_,
+					  roll,
+					  success_ ? "успех" : "провал");
+	}
+	TrainBaseSkill(success_);
+};
+
+void AbilityRatingProbe::PerformAbilityTest() {
+	actor_rating_ = CalcActorRating();
+	success_ = true;
 };
 
 void TechniqueRoll::DetermineBaseSkill() {
