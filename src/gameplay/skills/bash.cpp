@@ -52,11 +52,7 @@ void do_bash(CharData *ch, CharData *vict) {
 		return;
 	}
 
-	if (mount::IsOnHorse(ch)) {
-		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kBash, ESkillMsg::kCantWhileMounted) + "\r\n", ch);
-		return;
-	}
-
+	// Сбить со щитом работает и верхом (Ярило): запрет глушил и завал, и удар щитом.
 	if (vict == ch) {
 		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kBash, ESkillMsg::kCantTargetSelf) + "\r\n", ch);
 		return;
@@ -99,10 +95,6 @@ void go_bash(CharData *ch, CharData *vict) {
 	}
 	if (ch->IsFlagged(EPrf::kIronWind)) {
 		SendMsgToChar("Вы не можете применять этот прием в таком состоянии!\r\n", ch);
-		return;
-	}
-	if (mount::IsBlockedByHorse(ch)) {
-		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kBash, ESkillMsg::kCantWhileMounted) + "\r\n", ch);
 		return;
 	}
 	if (ch == vict) {
