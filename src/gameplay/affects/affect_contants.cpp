@@ -124,6 +124,7 @@ void init_EAffectFlag_ITEM_NAMES() {
 	EAffectFlag_name_by_value[EAffect::kNicholasGrace] = "kNicholasGrace";
 	EAffectFlag_name_by_value[EAffect::kElijahGrace] = "kElijahGrace";
 	EAffectFlag_name_by_value[EAffect::kGeorgeGrace] = "kGeorgeGrace";
+	EAffectFlag_name_by_value[EAffect::kClawWounds] = "kClawWounds";
 	EAffectFlag_name_by_value[EAffect::kBelenaPoison] = "kBelenaPoison";
 	EAffectFlag_name_by_value[EAffect::kNoTeleport] = "kNoTeleport";
 	EAffectFlag_name_by_value[EAffect::kCombatLuck] = "kCombatLuck";
