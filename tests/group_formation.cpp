@@ -63,6 +63,30 @@ TEST(GroupFormation, CoverageGrowsWithFormation) {
 	EXPECT_EQ(33, CalcCoverage(Summarize(GroupOf20(0, 2))));
 }
 
+// Бросок строевика с надбавкой строя против сильного моба (реакция -239, защита 119): дружинник
+// на 35, 70 и 99 перевоплощениях (сила 202, 326, 402) и богатырь на 35 (194). На обычном мобе
+// (защита 19) у 99 перевоплощений потолок, на сильном -- нет.
+TEST(GroupFormation, FormationBonusRaisesSkirmisherRoll) {
+	const int strong = abilities::chance::CalcDefence(-239);
+	const double bonus = group_formation::kFormationChanceBonus;
+	EXPECT_EQ(81, abilities::chance::CalcChance(202.0, strong, bonus));
+	EXPECT_EQ(89, abilities::chance::CalcChance(326.0, strong, bonus));
+	EXPECT_EQ(93, abilities::chance::CalcChance(402.0, strong, bonus));
+	EXPECT_EQ(79, abilities::chance::CalcChance(194.0, strong, bonus));
+	EXPECT_EQ(abilities::chance::kMaxChance, abilities::chance::CalcChance(402.0, abilities::chance::CalcDefence(-39), bonus));
+}
+
+// Полный строй (2 дружинника + 3 полутанка, покрытие 100%) против одного дружинника: итог
+// перехвата = покрытие * бросок.
+TEST(GroupFormation, FullFormationInterceptsFarMoreThanOneGuard) {
+	const int strong = abilities::chance::CalcDefence(-239);
+	const int roll = abilities::chance::CalcChance(202.0, strong, group_formation::kFormationChanceBonus);
+	const int one_guard = CalcCoverage(Summarize(GroupOf20(1, 0))) * roll / 100;
+	const int full = CalcCoverage(Summarize(GroupOf20(2, 3))) * roll / 100;
+	EXPECT_EQ(25, one_guard);
+	EXPECT_EQ(81, full);
+}
+
 // Покрытие одно на всех за спиной: в нем нет ни имени, ни запаса жизни.
 TEST(GroupFormation, EveryoneBehindIsEqual) {
 	const auto formation = Summarize(GroupOf20(1, 2));

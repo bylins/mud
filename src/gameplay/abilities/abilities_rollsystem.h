@@ -95,17 +95,17 @@ class AgainstRivalRoll : public AbilityRoll {
 
 //  -------------------------------------------------------
 
-// Бросок "держать строй": обычный бросок против защиты моба плюс надбавка лидера
+// Бросок "держать строй": обычный бросок против защиты моба плюс надбавка строя и лидера
 // (gameplay/fight/group_formation.h), которую считает вызывающий и передает готовой.
 class FormationRoll : public AgainstRivalRoll {
  protected:
-	double CalcChanceBonus() override { return leader_bonus_; };
+	double CalcChanceBonus() override { return bonus_; };
 
  private:
-	double leader_bonus_{0.0};
+	double bonus_{0.0};
 
  public:
-	explicit FormationRoll(double leader_bonus) : leader_bonus_(leader_bonus) {};
+	explicit FormationRoll(double bonus) : bonus_(bonus) {};
 };
 
 // Только рейтинг способности, без броска и без прокачки: так лидер дает строю надбавку, не

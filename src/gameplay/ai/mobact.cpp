@@ -410,7 +410,7 @@ CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *i
 		}
 	}
 
-	abilities_roll::FormationRoll formationRoll{leader_bonus};
+	abilities_roll::FormationRoll formationRoll{group_formation::kFormationChanceBonus + leader_bonus};
 	formationRoll.Init(newVictim, abilities::EAbility::kScirmisher, assaulter);
 	if (leadership.IsSuccess()) {
 		leadership.Train(formationRoll.IsSuccess());
