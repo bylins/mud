@@ -63,12 +63,20 @@ TEST(GroupFormation, CoverageGrowsWithFormation) {
 	EXPECT_EQ(33, CalcCoverage(Summarize(GroupOf20(0, 2))));
 }
 
-// Бросок строевика с надбавкой строя против сильного моба (реакция -239, защита 119): дружинник
-// на 35, 70 и 99 перевоплощениях (сила 202, 326, 402) и богатырь на 35 (194). На обычном мобе
-// (защита 19) у 99 перевоплощений потолок, на сильном -- нет.
-TEST(GroupFormation, FormationBonusRaisesSkirmisherRoll) {
+// Надбавка строя растет с числом строевиков в клетке: +15 одному и +9 за каждого следующего.
+TEST(GroupFormation, FormationBonusGrowsWithLine) {
+	EXPECT_DOUBLE_EQ(0.0, group_formation::CalcFormationBonus(0));
+	EXPECT_DOUBLE_EQ(15.0, group_formation::CalcFormationBonus(1));
+	EXPECT_DOUBLE_EQ(24.0, group_formation::CalcFormationBonus(2));
+	EXPECT_DOUBLE_EQ(42.0, group_formation::CalcFormationBonus(4));
+}
+
+// Одинокий строевик против сильного моба (реакция -239, защита 119): дружинник на 35, 70 и 99
+// перевоплощениях (сила 202, 326, 402) и богатырь на 35 (194). На обычном мобе (защита 19) у 99
+// перевоплощений потолок, на сильном -- нет.
+TEST(GroupFormation, SingleSkirmisherRoll) {
 	const int strong = abilities::chance::CalcDefence(-239);
-	const double bonus = group_formation::kFormationChanceBonus;
+	const double bonus = group_formation::CalcFormationBonus(1);
 	EXPECT_EQ(81, abilities::chance::CalcChance(202.0, strong, bonus));
 	EXPECT_EQ(89, abilities::chance::CalcChance(326.0, strong, bonus));
 	EXPECT_EQ(93, abilities::chance::CalcChance(402.0, strong, bonus));
@@ -76,15 +84,18 @@ TEST(GroupFormation, FormationBonusRaisesSkirmisherRoll) {
 	EXPECT_EQ(abilities::chance::kMaxChance, abilities::chance::CalcChance(402.0, abilities::chance::CalcDefence(-39), bonus));
 }
 
-// Полный строй (2 дружинника + 3 полутанка, покрытие 100%) против одного дружинника: итог
-// перехвата = покрытие * бросок.
-TEST(GroupFormation, FullFormationInterceptsFarMoreThanOneGuard) {
-	const int strong = abilities::chance::CalcDefence(-239);
-	const int roll = abilities::chance::CalcChance(202.0, strong, group_formation::kFormationChanceBonus);
-	const int one_guard = CalcCoverage(Summarize(GroupOf20(1, 0))) * roll / 100;
-	const int full = CalcCoverage(Summarize(GroupOf20(2, 3))) * roll / 100;
-	EXPECT_EQ(25, one_guard);
-	EXPECT_EQ(81, full);
+// Полный строй на Люцифере (реакция -358, защита 179): дружинники 70 и 30 перевоплощений (сила
+// 326 и 181) и два витязя по 30 (177), лидер 70 перевоплощений с лидерством на пределе (сила 290).
+// С лидером все четверо бросают потолок 95%, без лидера самый слабый -- 88%.
+TEST(GroupFormation, FullLineOnLucifer) {
+	const int lucifer = abilities::chance::CalcDefence(-358);
+	const double line = group_formation::CalcFormationBonus(4);
+	const double leader = CalcLeaderBonus(290.0);
+	for (const double strength : {326.0, 181.0, 177.0}) {
+		EXPECT_EQ(abilities::chance::kMaxChance, abilities::chance::CalcChance(strength, lucifer, line + leader)) << strength;
+	}
+	EXPECT_EQ(88, abilities::chance::CalcChance(177.0, lucifer, line));
+	EXPECT_EQ(100, CalcCoverage(Summarize(GroupOf20(2, 2))));
 }
 
 // Покрытие одно на всех за спиной: в нем нет ни имени, ни запаса жизни.

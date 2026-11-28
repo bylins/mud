@@ -350,7 +350,7 @@ static bool IsOutOfFormation(const CharData *ch) {
 // на равных: сначала проверка покрытия (емкость строя против числа людей за спиной), потом
 // строевик с весом по емкости. Сам строевик, прикрытый "прикрыть", лошадь и компаньон строем
 // не закрываются. Если в строю все, за спиной никого нет и перехвата нет.
-static CharData *FindFormationCover(CharData *initialVictim) {
+static CharData *FindFormationCover(CharData *initialVictim, int &skirmishers) {
 	target_resolver::FriendsRosterType roster{initialVictim};
 	std::vector<CharData *> group;
 	std::vector<group_formation::Member> members;
@@ -371,6 +371,7 @@ static CharData *FindFormationCover(CharData *initialVictim) {
 		return nullptr;
 	}
 	const auto formation = group_formation::Summarize(members);
+	skirmishers = static_cast<int>(formation.skirmishers.size());
 	const int coverage = group_formation::CalcCoverage(formation);
 	if (coverage <= 0 || number(1, 100) > coverage) {
 		return nullptr;
@@ -395,7 +396,8 @@ CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *i
 		return initialVictim;
 	}
 
-	CharData *newVictim = FindFormationCover(initialVictim);
+	int skirmishers = 0;
+	CharData *newVictim = FindFormationCover(initialVictim, skirmishers);
 	if (!newVictim) {
 		return initialVictim;
 	}
@@ -410,7 +412,7 @@ CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *i
 		}
 	}
 
-	abilities_roll::FormationRoll formationRoll{group_formation::kFormationChanceBonus + leader_bonus};
+	abilities_roll::FormationRoll formationRoll{group_formation::CalcFormationBonus(skirmishers) + leader_bonus};
 	formationRoll.Init(newVictim, abilities::EAbility::kScirmisher, assaulter);
 	if (leadership.IsSuccess()) {
 		leadership.Train(formationRoll.IsSuccess());

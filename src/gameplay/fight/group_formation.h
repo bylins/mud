@@ -28,9 +28,15 @@ constexpr int kOtherCoverCapacity = 3;
 constexpr double kLeaderDifficulty = 100.0;
 constexpr double kLeaderPivot = 40.0;
 constexpr double kLeaderDivider = 5.0;
-// Строй держится плечом к плечу: бросок "держать строй" получает постоянную надбавку в процентных
-// пунктах сверх общей кривой. Только строй -- порез, метание и прочие броски ее не видят.
+// Строй держится плечом к плечу: бросок "держать строй" получает надбавку в процентных пунктах
+// сверх общей кривой -- kFormationChanceBonus одному строевику и kFormationStepBonus за каждого
+// следующего в клетке (двое -- +24, четверо -- +42). Только строй: порез, метание и прочие
+// броски ее не видят.
 constexpr double kFormationChanceBonus = 15.0;
+constexpr double kFormationStepBonus = 9.0;
+
+// Надбавка строя к броску "держать строй" при skirmishers активных строевиках в клетке.
+double CalcFormationBonus(int skirmishers);
 
 // Надбавка лидера в процентных пунктах (у слабого лидера бывает отрицательной).
 double CalcLeaderBonus(double leader_strength);

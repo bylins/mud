@@ -25,6 +25,13 @@ double CalcLeaderBonus(double leader_strength) {
 	return (quality - kLeaderPivot) / kLeaderDivider;
 }
 
+double CalcFormationBonus(int skirmishers) {
+	if (skirmishers <= 0) {
+		return 0.0;
+	}
+	return kFormationChanceBonus + kFormationStepBonus * (skirmishers - 1);
+}
+
 bool IsBehind(const Member &member) {
 	return !member.excluded && !member.in_formation && !member.personally_protected;
 }
