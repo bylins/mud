@@ -164,6 +164,10 @@ void go_bash(CharData *ch, CharData *vict) {
 		if (!can_shield_bash || (!shield_bash_success && !still_stands)) {
 			if (!ch->GetEnemy()) SetFighting(ch, vict);
 			if (!vict->GetEnemy()) SetFighting(vict, ch);
+			// Верхом полный фейл роняет с коня: сидеть в седле нельзя.
+			if (mount::IsOnHorse(ch)) {
+				mount::DropFromHorse(ch);
+			}
 			ch->SetPosition(EPosition::kSit);
 			SetWait(ch, 2, true);
 			act("&WВы попытались сбить $N3, но упали сами. Учитесь.&n",
