@@ -4,8 +4,8 @@
  \details У прототипов скелетов есть врождённый аффект kBoneServant, его действие стреляет на
 		  kPostHit и зовёт отсюда SkeletonHit. По виду скелета (ярус из animate_dead.xml) удар
 		  кладёт на жертву свой дебафф: свирепый разъедает доспех (физ. защита), зловонный --
-		  оберег (маг. защита), ловкий раздирает когтями (kClawWounds, после порога жертва не
-		  переключается).
+		  оберег (маг. защита), ловкий раздирает когтями (kClawWounds, раны кровоточат ядовитым
+		  тиком и после порога жертва не переключается).
 		  Сила дебаффа считается в момент наложения по числу живых скелетов хозяина: один скелет --
 		  12%, два -- 10%, три -- 8%; порогов ран соответственно 4, 6 и 8. Пересчитывать уже
 		  поднятых не нужно -- погиб один, у остальных дебафф сразу крепче.
@@ -155,7 +155,22 @@ EStageResult SkeletonHit(ActionContext &ctx) {
 			act("Когти $n1 раздирают тело $N1.",
 				false, mob, nullptr, victim, kToRoom | kToArenaListen);
 		}
-		if (CountClawWounds(victim) >= cuts_needed && !AFF_FLAGGED(victim, EAffect::kNoBattleSwitch)) {
+		// "Кровоточащие" раны из задания -- готовой механикой яда, без своего урона со временем:
+		// аффект kPoisoned уже тикает раз в боевой раунд (<damage source="poison"> в affects.xml),
+		// а размер тика берется из GET_POISON, который и наращиваем по числу ран. Автором ставим
+		// хозяина: иначе добитый кровотечением моб не засчитается никому -- скелет не игрок.
+		// Слияние по максимуму (ImposeAffect без флагов стакинга): чужой яд -- татев или с оружия --
+		// бывает сильнее нашего, затирать его своим числом ран нельзя.
+		const int wounds = CountClawWounds(victim);
+		Affect<EApply> bleed;
+		bleed.affect_type = EAffect::kPoisoned;
+		bleed.location = EApply::kPoison;
+		bleed.modifier = wounds;
+		bleed.duration = duration;
+		bleed.caster_id = mob->get_master() ? mob->get_master()->get_uid() : mob->get_uid();
+		ImposeAffect(victim, bleed);
+
+		if (wounds >= cuts_needed && !AFF_FLAGGED(victim, EAffect::kNoBattleSwitch)) {
 			Affect<EApply> af;
 			af.affect_type = EAffect::kNoBattleSwitch;
 			af.location = EApply::kNone;
