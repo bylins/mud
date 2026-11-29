@@ -64,8 +64,8 @@ they live in `cfg/economics/shops.xml`.
    old number through. Symptom: `SYSERR: zone file <N>.zon: room in arg2 not found, command
    omited`, or no error at all and a silently empty container when the old number happens to be a
    real room vnum. The whole world uses `0`.
-2. **A `L` line in a `.zon` is dropped without a word.** The engine's reset commands are exactly
-   **M O E G P D R Q F T V** (see the `zedit` menu) — there is no `L`. BZEditor writes
+2. **A `L` line in a `.zon` is dropped without a word.** The reset commands a zone may use are
+   **M O E G P D R Q F T** — there is no `L`. BZEditor writes
    `L <obj_vnum> <prob> 0 0` right after an `M` line to mean loot-on-death, and that is now a field
    on the mob, not a reset command: `dead_load: [{obj_vnum, load_prob, load_type, spec_param}]`
    (legacy `.mob` files carried it as a `D` line; `dead_load::ParseDeadLoadLine`). Grep the incoming
@@ -74,7 +74,9 @@ they live in `cfg/economics/shops.xml`.
    so moving the `L` lines onto the mob is the right fix rather than a workaround; a death trigger
    with `load obj` does the same job and both are in use. Still say in the commit message what the
    `L` lines were, so the author can check the drop rates. A zone with no `dead_load` at all is
-   equally normal, so never read that as missing loot.
+   equally normal, so never read that as missing loot. A `V` line (a trigger variable set from a
+   reset) goes the same way: that command is retired, so drop the line and set the variable from
+   the zone's `WLD_RESET` trigger instead.
 3. **Retired equipment-affect bits.** `EEquipmentAffect` bits 11-12 (`kProtectFromDark`,
    `kProtectFromMind`) are gone for good — they were never on/off affects but resist parameters.
    Symptom: `SYSERR: unknown EEquipmentAffect 'kProtectFromMind' on obj vnum N, skipped`. Grant the
@@ -202,7 +204,7 @@ zone's vnums before believing anything.
 3. **Выходы.** Все `to_room` указывают на существующие комнаты; внутри комплекса переходы
    парные; отдельно выписываются выходы в старый мир и **входы из старого мира** -- у новой
    зоны их обычно нет вовсе, и тогда зона недостижима (решает владелец мира).
-4. **Ссылки сущностей.** Каждая reset-команда (`M O E G P D R Q F T V`) бьёт в существующие
+4. **Ссылки сущностей.** Каждая reset-команда (`M O E G P D R Q F T`) бьёт в существующие
    моба/предмет/комнату; каждый прикреплённый триггер существует и его `attach_type` совпадает
    с носителем; триггеры, которых никто не использует (с поправкой на вызов через `exec`/`run`).
 5. **Команды в скриптах.** Аудит по таблицам движка: `wld_cmd_info` / `obj_cmd_info` /

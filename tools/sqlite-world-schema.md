@@ -458,7 +458,9 @@ Zone reset commands.
 | arg_leader_mob_vnum | INTEGER | | Leader mob VNUM |
 | arg_follower_mob_vnum | INTEGER | | Follower mob VNUM |
 
-`cmd_type` values: `LOAD_MOB`, `LOAD_OBJ`, `GIVE_OBJ`, `EQUIP_MOB`, `PUT_OBJ`, `DOOR`, `REMOVE_OBJ`, `FOLLOW`, `TRIGGER`, `VARIABLE`, `EXTRACT_MOB`. The engine also writes and reads `DISABLED` for a disabled command.
+`cmd_type` values: `LOAD_MOB`, `LOAD_OBJ`, `GIVE_OBJ`, `EQUIP_MOB`, `PUT_OBJ`, `DOOR`, `REMOVE_OBJ`, `FOLLOW`, `TRIGGER`, `EXTRACT_MOB`. The engine also writes and reads `DISABLED` for a disabled command.
+
+`VARIABLE` (zone command `V`) is retired: a zone must not set trigger variables from a reset. The columns `arg_context`, `arg_var_name` and `arg_var_value` stay in the schema for old databases, and no zone in the world uses them. Set the variables from the zone's `WLD_RESET` trigger instead.
 
 ### mob_flags
 

@@ -356,18 +356,21 @@ void ZoneDataCopy(ZoneRnum zrn_from, ZoneRnum zrn_to, std::vector<ZrnComplexList
 		for (count = 0; zone_from.cmd[count].command != 'S'; ++count);
 		CREATE(zone_to.cmd, count + 1); //почистить
 		for (subcmd = 0; zone_from.cmd[subcmd].command != 'S'; ++subcmd) {
+			// Команда зоны V (переменная триггера прямо из ресета) ретирована: в мире её нет ни
+			// разу, переменные зоны задаются из WLD_RESET-триггера. В данж её не переносим --
+			// слот остаётся на своём месте, чтобы не сдвигать нумерацию остальных команд, и
+			// помечается отключённым. Строковые аргументы (имя и значение переменной) были
+			// только у V, поэтому здесь больше нечего копировать и нечего освобождать.
+			if (zone_from.cmd[subcmd].command == 'V') {
+				zone_to.cmd[subcmd].command = '*';
+				continue;
+			}
 			zone_to.cmd[subcmd].command = zone_from.cmd[subcmd].command;
 			zone_to.cmd[subcmd].if_flag = zone_from.cmd[subcmd].if_flag;
 			zone_to.cmd[subcmd].arg1 = zone_from.cmd[subcmd].arg1;
 			zone_to.cmd[subcmd].arg2 = zone_from.cmd[subcmd].arg2;
 			zone_to.cmd[subcmd].arg3 = zone_from.cmd[subcmd].arg3;
 			zone_to.cmd[subcmd].arg4 = zone_from.cmd[subcmd].arg4;
-			if (zone_from.cmd[subcmd].sarg1) {
-				zone_to.cmd[subcmd].sarg1 = str_dup(zone_from.cmd[subcmd].sarg1); //почистить
-			}
-			if (zone_from.cmd[subcmd].sarg2) {
-				zone_to.cmd[subcmd].sarg1 = str_dup(zone_from.cmd[subcmd].sarg2); //почистить
-			}
 		}
 		zone_to.cmd[subcmd].command = 'S';
 	}
@@ -947,12 +950,8 @@ void TrigDataFree(ZoneRnum zrn) {
 }
 
 void ZoneDataFree(ZoneRnum zrn) {
-	for (int subcmd = 0; zone_table[zrn].cmd != nullptr && zone_table[zrn].cmd[subcmd].command != 'S'; ++subcmd) {
-		if (zone_table[zrn].cmd[subcmd].command == 'V') {
-			free(zone_table[zrn].cmd[subcmd].sarg1);
-			free(zone_table[zrn].cmd[subcmd].sarg2);
-		}
-	}
+	// Строковые аргументы команд зоны были только у V, а её ZoneDataCopy в данж не переносит,
+	// так что освобождать здесь нечего, кроме самого массива команд.
 	if (zone_table[zrn].cmd) {
 		free(zone_table[zrn].cmd);
 		zone_table[zrn].cmd = nullptr;
@@ -1059,11 +1058,7 @@ void ZoneTransformCMD(ZoneRnum zrn_to, ZoneRnum zrn_from, std::vector<ZrnComplex
 					TRANS_ROOM(arg3)
 				}
 				break;
-			case 'V':
-				if (zone_table[zrn_to].cmd[subcmd].arg1 == WLD_TRIGGER) {
-					TRANS_ROOM(arg2)
-				}
-				break;
+			// V сюда не доходит: ZoneDataCopy её не переносит, а помечает слот '*'.
 			default: break;
 		}
 	}
