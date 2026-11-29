@@ -40,7 +40,7 @@
 #include "utils/random.h"
 #include "engine/entities/char_player.h"
 #include "gameplay/magic/magic.h"
-#include "gameplay/magic/magic_rooms.h"  // ClassifyRoomAffectAccess
+#include "gameplay/affects/room_affects.h"  // ClassifyRoomAffectAccess
 #include "engine/olc/olc.h"
 #include "engine/network/msdp/msdp_constants.h"
 #include "gameplay/magic/magic_items.h"
@@ -800,7 +800,7 @@ bool HasHostileRoomWard(CharData *ch) {
 	}
 	for (const auto &aff : world[ch->in_room]->affected) {
 		if (aff && IS_SET(aff->battleflag, kAfDispellable)
-			&& !room_spells::ClassifyRoomAffectAccess(ch, aff->caster_id).free) {
+			&& !room_affects::ClassifyRoomAffectAccess(ch, aff->caster_id).free) {
 			return true;
 		}
 	}
@@ -1351,6 +1351,34 @@ void summon_mob_helpers(CharData *ch) {
 	ch->summon_helpers.clear();
 }
 
+// issue #2648: the enemy has left the room -- turn to someone here who is still fighting ch. Whatever was
+// aimed at the old enemy (a queued skill or spell, the touch) is dropped. false: nobody is fighting ch.
+static bool SwitchToRemainingAttacker(CharData *ch) {
+	if (ch->in_room == kNowhere) {
+		return false;
+	}
+	for (const auto attacker : world[ch->in_room]->people) {
+		if (attacker == ch || attacker->purged() || attacker->GetEnemy() != ch) {
+			continue;
+		}
+		const auto *old_enemy = ch->GetEnemy();
+		if (ch->GetExtraVictim() == old_enemy) {
+			ch->SetExtraAttack(kExtraAttackUnused, nullptr);
+		}
+		if (ch->GetCastChar() == old_enemy) {
+			ch->SetCast(ESpell::kUndefined, ESpell::kUndefined, nullptr, nullptr, nullptr);
+		}
+		if (ch->get_touching() == old_enemy) {
+			ch->set_touching(nullptr);
+			ch->battle_affects.unset(kEafTouch);
+		}
+		act("Вы переключили внимание на $N3.", false, ch, nullptr, attacker, kToChar);
+		ch->SetEnemy(attacker);
+		return true;
+	}
+	return false;
+}
+
 void check_mob_helpers() {
 	for (auto &it : combat_list) {
 		if (it.deleted)
@@ -1359,7 +1387,9 @@ void check_mob_helpers() {
 		if (it.ch->GetEnemy() == nullptr
 			|| it.ch->in_room != it.ch->GetEnemy()->in_room
 			|| it.ch->in_room == kNowhere) {
-			stop_fighting(it.ch, true);
+			if (!SwitchToRemainingAttacker(it.ch)) {
+				stop_fighting(it.ch, true);
+			}
 			continue;
 		}
 		if (AFF_FLAGGED(it.ch, EAffect::kHold)
@@ -1974,7 +2004,7 @@ void process_player_attack(CharData *ch, int min_init) {
 			ch->SetCast(ESpell::kUndefined, ESpell::kUndefined, 0, 0, 0);
 		} else {
 			CastSpell(ch, ch->GetCastChar(), ch->GetCastObj(), 0, queued_spell, ch->GetCastSubst(), -1,
-					  ch->GetCastExtra());
+					  ch->GetCastArgs());
 			if (!(privilege::IsImmortal(ch) || GET_GOD_FLAG(ch, EGf::kGodsLike) || ch->get_wait() > 0)) {
 				SetBattleLag(ch, 1);
 			}
@@ -2022,8 +2052,16 @@ void process_player_attack(CharData *ch, int min_init) {
 			&& CanUseFeat(ch, EFeat::kTwohandsFocus)
 			&& CanUseFeat(ch, EFeat::kSlashMaster)
 			&& (static_cast<ESkill>(GET_EQ(ch, EEquipPos::kBoths)->get_spec_param()) == ESkill::kTwohands)) {
-			if (GetSkill(ch, ESkill::kTwohands) > (number(1, 500)))
-				hit(ch, ch->GetEnemy(), ESkill::kUndefined, fight::AttackType::kMainHand);
+			// Цель могли добить доп.атаки, отработавшие строкой выше: ProcessExtrahits
+			// проверяет это перед своим главным ударом, ProcessMultyShotHits -- перед залпом,
+			// а здесь проверки не было. Враг у бойца остается прежним: raw_kill зовет
+			// stop_fighting только если убитый сам с кем-то дрался, а чистит чужие указатели
+			// на покойника именно stop_fighting. Так что удар двуручем уходил по бойцу, уже
+			// выбывшему из мира, и hit() писал на каждое такое добивание SYSERROR.
+			auto *enemy = ch->GetEnemy();
+			if (enemy && enemy->in_room != kNowhere
+				&& GetSkill(ch, ESkill::kTwohands) > (number(1, 500)))
+				hit(ch, enemy, ESkill::kUndefined, fight::AttackType::kMainHand);
 		}
 		ch->battle_affects.unset(kEafFirst);
 		ch->battle_affects.set(kEafSecond);

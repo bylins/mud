@@ -713,7 +713,14 @@ void beat_points_update(int pulse) {
 //			return;
 
 		if (d->character->in_room == kNowhere) {
-			log("SYSERR: Pulse character in kNowhere.");
+			// Смерть вынимает чара из комнаты и ставит в очередь на удаление, а дескриптор до конца
+			// пульса остается kPlaying -- так что сюда попадает каждый утопленник, и это не ошибка.
+			// Ругаться надо на чара вне комнаты, которого никто не удаляет: вот он действительно
+			// потерялся, и без имени в строке его не найти.
+			if (!d->character->purged()) {
+				log("SYSERR: Pulse character %s in kNowhere, nobody is extracting him.",
+					GET_NAME(d->character.get()));
+			}
 			continue;
 		}
 		
@@ -960,7 +967,7 @@ void check_idling(CharData *ch) {
 				PlaceCharToRoom(ch, kStrangeRoom);
 				d_move = tmr.delta().count();
 				tmr.restart();
-				room_spells::RemoveSingleAffectFromWorld(ch, room_spells::ERoomAffect::kRuneLabel);
+				room_affects::RemoveSingleAffectFromWorld(ch, room_affects::ERoomAffect::kRuneLabel);
 				d_aff = tmr.delta().count();
 				log("idle-void %s: crashsave=%.4f move=%.4f rune_aff=%.4f",
 					GET_NAME(ch), d_crash, d_move, d_aff);

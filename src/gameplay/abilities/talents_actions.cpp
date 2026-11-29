@@ -5,10 +5,11 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/magic/spells_constants.h"
 #include "gameplay/fight/fight_constants.h"   // issue.damage-change: fight::DmgType + hit-flag values
-#include "gameplay/magic/magic_rooms.h"  // ERoomAffect, ITEM_BY_NAME/NAME_BY_ITEM<ERoomAffect>
+#include "gameplay/affects/room_affects.h"  // ERoomAffect, ITEM_BY_NAME/NAME_BY_ITEM<ERoomAffect>
 #include "gameplay/skills/skills.h"  // NAME_BY_ITEM<ESkill>
 #include "fmt/format.h"
 #include "utils/random.h"
+#include "utils/utils_string.h"
 
 #include <algorithm>
 #include <cmath>
@@ -72,12 +73,18 @@ const std::map<std::string, EMobFlag> kBlockingFlagByName{
 	{"kNoSummon", EMobFlag::kNoSummon},
 	{"kNoFear", EMobFlag::kNoFear},
 	{"kCorpse", EMobFlag::kCorpse},
-	{"kResurrected", EMobFlag::kResurrected},
 	{"kMounting", EMobFlag::kMounting},
 	{"kHelper", EMobFlag::kHelper},
 	{"kClone", EMobFlag::kClone},
 	{"kIgnoreForbidden", EMobFlag::kIgnoreForbidden},   // issue.room-affect-trigger-improve: kForbidden seal exempts these
 	{"kCompanion", EMobFlag::kCompanion},   // any NPC ally (charm/summon/clone/keeper); kForbidden lets minions follow
+};
+
+// Runtime character marks (ECharExtraFlag, kept in CharData::Temporary, never saved) that a
+// gate may ask about. Only code sets these, so a world prototype can never carry one --
+// kResurrected is what tells a corpse revived by kResurrection from an ordinary animated one.
+const std::map<std::string, ECharExtraFlag> kBlockingExtraFlagByName{
+	{"kResurrected", ECharExtraFlag::kResurrected},
 };
 
 // issue.room-affect-trigger-improve: <trigger val=...> token -> event flag. Single source of truth for
@@ -221,7 +228,7 @@ void ParseAffectRefs(const char *value, TalentUnaffect::AffectRefs &out) {
 			continue;
 		} catch (const std::out_of_range &) {}
 		try {
-			out.rooms.push_back(ITEM_BY_NAME<room_spells::ERoomAffect>(name));
+			out.rooms.push_back(ITEM_BY_NAME<room_affects::ERoomAffect>(name));
 		} catch (const std::out_of_range &) {
 			err_log("TalentUnaffect: unknown affect '%s' in <unaffect>.", name.c_str());
 		}
@@ -710,14 +717,14 @@ TalentAffect::TalentAffect(parser_wrapper::DataNode &node) {
 			// may fire before it is removed. -1 (or absent) = unlimited. Modelled on <hits max=>; the
 			// count is deterministic (decremented by one per trigger execution), so no prob attr.
 			const char *mx = child.GetValue("max");
-			charges_max_ = (mx && *mx) ? parse::ReadAsInt(mx) : -1;
+			charges_max_ = (mx && *mx) ? parse::ReadAsInt(mx) : kUnlimitedAffectCharges;
 		} else if (strcmp(name, "affect") == 0) {
 			// issue.affects-improve (P3e): a bare affect reference -- the canonical grammar. The affect
 			// OWNS its applies (affects.xml); the spell only names which affect(s) to impose, plus an
 			// optional `random` flag marking it a member of the spell's random-one-of pool. The id may
 			// resolve as an EAffect (char affect -> applies_) and/or an ERoomAffect (room affect ->
 			// room_affect_); kForbidden is intentionally BOTH, so we try both enums and let each cast
-			// path (magic.cpp / magic_rooms.cpp) consume the kind it understands.
+			// path (action_affect.cpp / action_room_affect.cpp) consume the kind it understands.
 			const char *idv = child.GetValue("id");
 			if (!idv || !*idv) {
 				err_log("talent_actions <affect>: missing id attribute.");
@@ -733,7 +740,7 @@ TalentAffect::TalentAffect(parser_wrapper::DataNode &node) {
 					resolved = true;
 				} catch (const std::out_of_range &) {}
 				try {
-					room_affect_ = ITEM_BY_NAME<room_spells::ERoomAffect>(idv);
+					room_affect_ = ITEM_BY_NAME<room_affects::ERoomAffect>(idv);
 					resolved = true;
 				} catch (const std::out_of_range &) {}
 				if (!resolved) {
@@ -866,7 +873,7 @@ void TalentUnaffect::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 		} else if (!set.any_of.empty()) {
 			buffer << " any_of=" << kColorGrn;
 			for (const auto a: set.any_of.chars) buffer << NAME_BY_ITEM<EAffect>(a) << " ";
-			for (const auto r: set.any_of.rooms) buffer << NAME_BY_ITEM<room_spells::ERoomAffect>(r) << " ";
+			for (const auto r: set.any_of.rooms) buffer << NAME_BY_ITEM<room_affects::ERoomAffect>(r) << " ";
 			buffer << kColorNrm;
 		}
 		if (set.wildcard_all) {
@@ -874,7 +881,7 @@ void TalentUnaffect::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 		} else if (!set.all_of.empty()) {
 			buffer << " all_of=" << kColorGrn;
 			for (const auto a: set.all_of.chars) buffer << NAME_BY_ITEM<EAffect>(a) << " ";
-			for (const auto r: set.all_of.rooms) buffer << NAME_BY_ITEM<room_spells::ERoomAffect>(r) << " ";
+			for (const auto r: set.all_of.rooms) buffer << NAME_BY_ITEM<room_affects::ERoomAffect>(r) << " ";
 			buffer << kColorNrm;
 		}
 		if (set.breaking_by_failure) {
@@ -894,7 +901,7 @@ void TalentUnaffect::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 }
 
 namespace {
-// Print one FlagCondition (mob flags by their kBlockingFlagByName name, affect flags by NAME_BY_ITEM).
+// Print one FlagCondition (mob and extra flags by their kBlocking*ByName name, affect flags by NAME_BY_ITEM).
 void PrintFlagCondition(const char *label, const FlagCondition &cond, std::ostringstream &buffer) {
 	if (cond.empty()) {
 		return;
@@ -903,6 +910,16 @@ void PrintFlagCondition(const char *label, const FlagCondition &cond, std::ostri
 	for (const auto flag : cond.mob_flags) {
 		std::string flag_name = "?";
 		for (const auto &[name, value] : kBlockingFlagByName) {
+			if (value == flag) {
+				flag_name = name;
+				break;
+			}
+		}
+		buffer << " " << kColorGrn << flag_name << kColorNrm;
+	}
+	for (const auto flag : cond.extra_flags) {
+		std::string flag_name = "?";
+		for (const auto &[name, value] : kBlockingExtraFlagByName) {
 			if (value == flag) {
 				flag_name = name;
 				break;
@@ -944,6 +961,13 @@ void Action::Print(CharData *ch, std::ostringstream &buffer) const {
 	buffer << "  Target: " << kColorGrn << ActionTargetName(target_) << kColorNrm
 		   << " Base: " << kColorGrn << ActionBaseName(base_) << kColorNrm
 		   << " Reset: " << kColorGrn << (reset_ ? "Y" : "N") << kColorNrm << "\r\n";
+	if (!choices_.empty()) {
+		buffer << "  Choice:";
+		for (const auto &choice : choices_) {
+			buffer << " " << kColorGrn << choice << kColorNrm;
+		}
+		buffer << "\r\n";
+	}
 	PrintFlagCondition("Blocking", blocking_, buffer);
 	PrintFlagCondition("Required", required_, buffer);
 	if (!reflection_.empty()) {
@@ -963,6 +987,55 @@ void Action::Print(CharData *ch, std::ostringstream &buffer) const {
 	for (const auto &effect: manifestations_) {
 		effect.second->Print(ch, buffer);
 	}
+}
+
+const std::string &Action::GetChoiceName() const {
+	static const std::string kNoChoice;
+	return choices_.empty() ? kNoChoice : choices_.front();
+}
+
+const Action *FindChoice(const std::vector<const Action *> &actions, const std::string &arg) {
+	if (arg.empty()) {
+		return nullptr;
+	}
+	for (const auto *action : actions) {
+		for (const auto &choice : action->GetChoices()) {
+			if (str_cmp(arg, choice.c_str()) == 0) {
+				return action;
+			}
+		}
+	}
+	for (const auto *action : actions) {
+		for (const auto &choice : action->GetChoices()) {
+			if (utils::IsAbbr(arg, choice)) {
+				return action;
+			}
+		}
+	}
+	return nullptr;
+}
+
+bool Actions::HasChoices() const {
+	return std::any_of(list_.begin(), list_.end(), [](const Action &action) { return action.IsChoice(); });
+}
+
+const Action *Actions::FindChoice(const std::string &arg) const {
+	std::vector<const Action *> actions;
+	actions.reserve(list_.size());
+	for (const auto &action : list_) {
+		actions.push_back(&action);
+	}
+	return talents_actions::FindChoice(actions, arg);
+}
+
+std::vector<std::string> Actions::ChoiceNames() const {
+	std::vector<std::string> names;
+	for (const auto &action : list_) {
+		if (action.IsChoice()) {
+			names.push_back(action.GetChoiceName());
+		}
+	}
+	return names;
 }
 
 void Actions::Print(CharData *ch, std::ostringstream &buffer) const {
@@ -994,7 +1067,7 @@ void Actions::Build(parser_wrapper::DataNode &node) {
  */
 
 // Parse a <blocking>/<required>/<caster_blocking> tag. Schema: child tags <mob_flags val=>,
-// <affect_flags val=>, <room_flags val=>, <align val=>, each with a `|`-separated value
+// <extra_flags val=>, <affect_flags val=>, <room_flags val=>, <align val=>, each with a `|`-separated value
 // (or a single token for <align>). Accumulates into the given condition. The child-tag
 // form replaced the previous attribute-list form so the line
 // stays readable when several axes are combined (kNoMagic blocking now lives on most spells).
@@ -1012,6 +1085,16 @@ void Actions::ParseFlagCondition(FlagCondition &cond, parser_wrapper::DataNode &
 					cond.mob_flags.push_back(it->second);
 				} else {
 					err_log("Actions: unknown EMobFlag '%s' in <mob_flags>.", flag_name.c_str());
+				}
+			}
+		} else if (strcmp(name, "extra_flags") == 0) {
+			// ECharExtraFlag: рантаймовая метка, поставленная кодом (CharData::Temporary).
+			for (const auto &flag_name : utils::Split(val, '|')) {
+				const auto it = kBlockingExtraFlagByName.find(flag_name);
+				if (it != kBlockingExtraFlagByName.end()) {
+					cond.extra_flags.push_back(it->second);
+				} else {
+					err_log("Actions: unknown ECharExtraFlag '%s' in <extra_flags>.", flag_name.c_str());
 				}
 			}
 		} else if (strcmp(name, "affect_flags") == 0) {
@@ -1105,6 +1188,14 @@ void Actions::ParseAction(Action &out, parser_wrapper::DataNode node) {
 	out.reset_ = (rs && (strcmp(rs, "true") == 0 || strcmp(rs, "Y") == 0 || strcmp(rs, "1") == 0));
 	// issue.perk-action-patching: optional <action id="Name"> -- the block's stable id for perk patches.
 	if (const char *idv = node.GetValue("id"); idv && *idv) { out.id_ = idv; }
+	// issue #2689: optional <action choice="word|word"> -- the words that select this action.
+	if (const char *choice = node.GetValue("choice"); choice && *choice) {
+		for (const auto &word : utils::SplitAny(choice, "|")) {
+			if (!word.empty()) {
+				out.choices_.push_back(word);
+			}
+		}
+	}
 	for (auto &manifestation: node.Children()) {
 		if (strcmp(manifestation.GetName(), "damage") == 0) {
 			ParseDamage(out, manifestation);

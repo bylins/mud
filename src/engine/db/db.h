@@ -36,6 +36,7 @@
 
 struct RoomData;    // forward declaration to avoid inclusion of room.hpp and any dependencies of that header.
 class CharData;    // forward declaration to avoid inclusion of char.hpp and any dependencies of that header.
+class LegacyFiles;
 
 // public procedures in db.cpp
 RoomRnum GetRoomRnum(RoomVnum vnum);
@@ -77,6 +78,24 @@ struct combat_list_element {
 	CharData *ch;
 	bool deleted;
 };
+
+// Индекс "внум предмета -> где его грузит ресет зоны" для команды 'vnum reset'. Строится
+// один раз при загрузке мира, после того как команды зон переведены на рнумы. Нужен затем,
+// что иначе место загрузки предмета ищется только текстовым просмотром всех зон.
+struct ObjResetPlace {
+	ZoneVnum zone;        // зона, чей ресет грузит
+	char command;         // O (в комнату), G (мобу в руки), E (мобу в экипировку), P (в предмет)
+	int where_vnum;       // комната, моб или предмет-вместилище; -1, если определить не удалось
+	int max;              // макс самой команды (второй аргумент), не путать с MIW прототипа
+	int chance;           // процент загрузки; <= 0 означает "всегда"
+	int line;             // строка в файле зоны
+};
+
+using obj2resets_t = std::unordered_map<ObjVnum, std::vector<ObjResetPlace>>;
+extern obj2resets_t obj2resets;
+
+// Собрать индекс заново по текущей zone_table.
+void IndexZoneObjLoads();
 
 struct reset_com {
 	/**
@@ -225,7 +244,8 @@ class GameLoader {
 	GameLoader() = default;
 
 	static void BootWorld(std::unique_ptr<world_loader::IWorldDataSource> data_source = nullptr);
-	static void BootIndex(EBootType mode);
+	// Legacy-загрузка файлов типа mode; где они лежат, знает files (#3301).
+	static void BootIndex(EBootType mode, const LegacyFiles &files);
 
 	// Diagnostic: re-emit loaded world via the current backend's Save* APIs
 	// into a fresh directory. Used by `circle -S <out_dir>` for the

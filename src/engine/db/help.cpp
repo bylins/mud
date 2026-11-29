@@ -3,6 +3,7 @@
 // Part of Bylins http://www.mud.ru
 
 #include "help.h"
+#include "engine/boot/legacy_files.h"
 
 #include <algorithm>
 #include <fmt/format.h>
@@ -613,8 +614,9 @@ std::string OutAllSkillsHelp() {
 
 	out << "Список возможных умений:\r\n";
 	for (const auto &skill : MUD::Skills()) {
-		if (skill.IsInvalid())
+		if (skill.IsInvalid() || skill.IsFlagged(ESkillFlag::kHidden)) {
 			continue;
+		}
 		skills_list.push_back(skill.GetName());
 	}
 	utils::SortKoiString(skills_list);
@@ -703,7 +705,7 @@ std::string OutSkillsHelp(ECharClass ch_class) {
 
 	out2 << "\r\n&GУникальные умения:&n\r\n";
 	for (const auto &skill : MUD::Skills()) {
-		if (MUD::Class(ch_class).skills[skill.GetId()].IsInvalid()) {
+		if (MUD::Class(ch_class).skills[skill.GetId()].IsInvalid() || skill.IsFlagged(ESkillFlag::kHidden)) {
 			continue;
 		}
 		int num = 0;
@@ -1325,7 +1327,7 @@ void check_update_dynamic() {
 void reload(Flags flag) {
 	switch (flag) {
 		case STATIC: static_help.clear();
-			game_loader.BootIndex(DB_BOOT_HLP);
+			game_loader.BootIndex(DB_BOOT_HLP, LegacyFiles::Help(LIB_HELP));
 			init_group_zones();
 			init_zone_all();
 			ClassRecipiesHelp();

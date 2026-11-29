@@ -20,7 +20,7 @@
 
 class CharData;
 enum class ESpell;
-namespace room_spells { enum class ERoomAffect : Bitvector; }
+namespace room_affects { enum class ERoomAffect : Bitvector; }
 
 namespace talents_actions {
 
@@ -136,13 +136,18 @@ enum class EActionBase { kCompetence, kDamage, kPoints, kAffects, kDispelled, kT
 // cast; for <required> the target must have ALL of them. Mob flags are meaningful only on
 // NPCs. align kAny means "no alignment check on this side". The room_flags check examines
 // the CASTER's current room and is what drives the kNoMagic blocking for non-warcry spells.
+// extra_flags -- рантаймовые метки персонажа (ECharExtraFlag, живут в CharData::Temporary и
+// не сохраняются). Отдельная ось нужна потому, что такую метку ставит только код: прототип
+// мира ее нести не может, а гейту она при этом нужна (kResurrected отличает оживленный труп
+// от обычного умертвия, см. <extra_flags> у kStoneBones).
 struct FlagCondition {
 	std::vector<EMobFlag> mob_flags;
+	std::vector<ECharExtraFlag> extra_flags;
 	std::vector<EAffect> affect_flags;
 	std::vector<ERoomFlag> room_flags;
 	EAlign align{EAlign::kAny};
 	[[nodiscard]] bool empty() const {
-		return mob_flags.empty() && affect_flags.empty() && room_flags.empty()
+		return mob_flags.empty() && extra_flags.empty() && affect_flags.empty() && room_flags.empty()
 				&& align == EAlign::kAny;
 	}
 };
@@ -370,15 +375,13 @@ struct Material {
 	// parser when the attribute is absent; 0 here means "explicitly empty" and
 	// triggers a kBreak at consume time.
 	Bitvector where{0};
-	// Charge cost per cast, applied to each matched item's m_vals[2] (the
-	// "charges remaining" field used by magic ingredients):
-	//   cost  > 0 : val[2] -= cost; destroy the item when val[2] < 1.
-	//   cost == 0 : presence required, but no charge spent (focus/catalyst).
-	//   cost == -1: destroy the matched item in this single cast regardless
-	//               of val[2] ("consumed whole" semantics).
-	// Default 1 preserves the legacy dec_val(2) behaviour (one charge per
-	// cast, destroy at zero). Game designers opt in to other behaviours via
-	// the cost="N" attribute on <material>.
+	// Presence required, but no charge spent (focus/catalyst).
+	static constexpr int kCostNone = 0;
+	// Destroy the matched item in this single cast regardless of its remaining charges.
+	static constexpr int kCostConsumeWhole = -1;
+	// Charge cost per cast (cost="N" on <material>), applied to each matched item's m_vals[2] -- the
+	// "charges remaining" field of magic ingredients. A positive cost is subtracted and the item is
+	// destroyed when val[2] < 1; kCostNone and kCostConsumeWhole are the special values above.
 	int cost{1};
 };
 
@@ -646,7 +649,7 @@ class TalentAffect : public IAction {
 	// issue.affects-improve: the room affect this block imposes (room-target spells only),
 	// declared by <affects id=...>; kUndefined for char-affect spells. The room cast path uses
 	// this instead of deriving the affect from the spell id.
-	[[nodiscard]] room_spells::ERoomAffect GetRoomAffect() const { return room_affect_; }
+	[[nodiscard]] room_affects::ERoomAffect GetRoomAffect() const { return room_affect_; }
 	[[nodiscard]] int GetProb() const { return prob_; }
 	// Duration parameters (issue.calc-duration): base (flat duration in hours, PC unit-converted to
 	// ticks) plus a skill-scaled bonus = min(skill, kNoviceSkillThreshold)/skill_divisor, optionally
@@ -685,14 +688,14 @@ class TalentAffect : public IAction {
  private:
 	ESaving saving_{ESaving::kReflex};
 	EResist resist_{EResist::kFire};
-	room_spells::ERoomAffect room_affect_{};  // issue.affects-improve: see GetRoomAffect()
+	room_affects::ERoomAffect room_affect_{};  // issue.affects-improve: see GetRoomAffect()
 	int prob_{100};                         // percent chance the affect block fires (default always)
 	int dur_base_{0};
 	int dur_skill_divisor_{0};
 	ESkill dur_skill_{ESkill::kUndefined};
 	int dur_min_{0};
 	int dur_max_{0};
-	int charges_max_{-1};   // issue.room-affect-trigger-improve: trigger charges; -1 = unlimited
+	int charges_max_{kUnlimitedAffectCharges};   // trigger charges
 	std::vector<Apply> applies_;
 	// Battle lag applied to the victim when the affect lands (the <lag> tag,
 	// issue.cast-spell-lag): lag = base + skill_bonus/bonus_divisor battle rounds, or just
@@ -728,7 +731,7 @@ class TalentUnaffect : public IAction {
 	// the list for their target type.
 	struct AffectRefs {
 		std::vector<EAffect> chars;
-		std::vector<room_spells::ERoomAffect> rooms;
+		std::vector<room_affects::ERoomAffect> rooms;
 		[[nodiscard]] bool empty() const { return chars.empty() && rooms.empty(); }
 	};
 	// One <blocking>/<breaking>/<remove_anyway>/<remove> entry: its any_of/all_of affect lists.
@@ -798,6 +801,11 @@ class Action {
 	// issue.perk-action-patching: optional stable id (<action id=>) -- the action's "vnum" within the
 	// spell; lets a perk patch address this block (insert/replace/remove). Empty = append/replace_all only.
 	std::string id_;
+	// issue #2689: <action choice="Перуну|Перун"> -- the words that select this action. A spell whose
+	// actions carry choices runs every action WITHOUT one plus exactly the one whose choice matches
+	// the caster's words after the target (ActionContext::cast_args). The first word is the canonical one
+	// ({choice} in messages, the list shown when nothing matched). Empty = always runs.
+	std::vector<std::string> choices_;
 	// Target gates (issue.cast-affect): the cast is refused on this action unless the target has
 	// none of blocking_ and all of required_. Checked in CastToSingleTarget, not inside a stage.
 	FlagCondition blocking_;
@@ -863,6 +871,10 @@ class Action {
 	[[nodiscard]] const DamageChange &GetDamageChange() const { return damage_change_; }
 	[[nodiscard]] const Retaliation &GetRetaliation() const { return retaliation_; }
 	[[nodiscard]] const std::string &GetId() const { return id_; }
+	[[nodiscard]] const std::vector<std::string> &GetChoices() const { return choices_; }
+	[[nodiscard]] bool IsChoice() const { return !choices_.empty(); }
+	// The canonical choice word (the first one), or an empty string for an unconditional action.
+	[[nodiscard]] const std::string &GetChoiceName() const;
 	// issue.perk-action-patching: manifestation-level patch helpers, applied ONLY to per-cast scratch
 	// COPIES of a block (the shared spell blocks stay const). They copy the shared_ptr leaves, so no
 	// deep copy of the manifestation objects happens.
@@ -907,6 +919,11 @@ struct CasterConditions {
 	[[nodiscard]] bool empty() const { return blocking.empty() && required.empty(); }
 };
 
+// issue #2689: the action among `actions` that `arg` selects -- an exact (case-insensitive) match of
+// one of its choice words first, then the first action (in order) one of whose words starts with
+// `arg`. nullptr if `arg` is empty or selects nothing. Actions without choices are never returned.
+[[nodiscard]] const Action *FindChoice(const std::vector<const Action *> &actions, const std::string &arg);
+
 class Actions {
 	// Ordered list of <action> blocks, in XML order. Empty for spells with no
 	// <talent_actions> (flag-only spells: summon / creation / manual / ...).
@@ -947,6 +964,11 @@ class Actions {
 	// Ordered access to the action list (issue.spell-pipeline). The cast loop
 	// walks this in order.
 	[[nodiscard]] const std::vector<Action> &list() const { return list_; }
+	// issue #2689: selectable actions (<action choice=>). HasChoices -- whether there are any;
+	// FindChoice -- see the free FindChoice above; ChoiceNames -- the canonical word of each, in order.
+	[[nodiscard]] bool HasChoices() const;
+	[[nodiscard]] const Action *FindChoice(const std::string &arg) const;
+	[[nodiscard]] std::vector<std::string> ChoiceNames() const;
 
 	// The action a single-action (or bypass / room) caller should use: the first
 	// action, or a static empty one when the spell has none. Underpins the

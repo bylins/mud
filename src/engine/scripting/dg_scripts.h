@@ -421,6 +421,9 @@ void print_worlds_vars(CharData *ch, std::optional<long> context);
 void script_log(const char *msg,
 				LogMode type = LogMode::OFF);//type нужен чтоб не спамить мессаги тем у кого errlog не полный а краткий например
 void trig_log(Trigger *trig, std::string msg, LogMode type = LogMode::OFF);
+// issue #4207: то же, но только в файл сислога, без потока богам -- для диагностики,
+// которая пишет строку на каждое исполнение.
+void trig_log_quiet(Trigger *trig, const std::string &msg);
 
 // issue #4163: называет место, где цель команды задана текстом, а не UID. Пишет по одной строке
 // на место (внум триггера плюс номер строки) за загрузку -- иначе лог заливает, потому что те же
@@ -541,6 +544,11 @@ extern int top_of_trigt;
 extern int last_trig_vnum;//последний триг в котором произошла ошибка
 extern int last_trig_line_num;
 
+// Вся строка -- один вызов поля с аргументом, "%цель.поле(...)%"? Такая строка исполняется
+// ради действия поля, а подставленное значение командой не считается. Открыта для теста:
+// границы правила (простая переменная, поле без скобок, вложенные подстановки) надо держать.
+bool IsFieldCallStatement(const char *line);
+
 void save_char_vars(CharData *ch);
 
 // списки сущностей с триггерами смены времени - для быстрой итерации
@@ -550,6 +558,10 @@ extern std::unordered_set<ObjData *> timechange_objs;
 extern std::unordered_set<RoomData *> timechange_rooms;
 
 // регистрация/снятие при attach/detach триггера
+// Это служебный прототип (rnum 0 -- заготовка для трупов, денег, писем)? Триггерам его
+// грузить нельзя: команды load отказывают и называют место в сислоге.
+bool IsServiceObjVnum(ObjVnum vnum);
+
 void timechange_register_mob(CharData *ch);
 void timechange_unregister_mob(CharData *ch);
 void timechange_register_obj(ObjData *obj);

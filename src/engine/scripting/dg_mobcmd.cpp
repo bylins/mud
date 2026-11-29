@@ -32,6 +32,8 @@
 #include "engine/ui/cmd/do_follow.h"
 #include "gameplay/fight/fight.h"
 #include "gameplay/fight/fight_hit.h"
+#include "gameplay/fight/common.h"
+#include "gameplay/skills/protect.h"
 #include "engine/core/char_equip_flags.h"
 #include "engine/core/char_handler.h"
 #include "engine/ui/cmd/do_stand.h"
@@ -44,6 +46,7 @@
 #include "engine/core/target_resolver.h"
 #include "engine/db/obj_prototypes.h"
 #include "gameplay/magic/magic_utils.h"
+#include "gameplay/communication/social.h"   // find_action: социалы лежат не в cmd_info
 #include "gameplay/skills/townportal.h"
 #include "utils/id_converter.h"
 #include "engine/db/global_objects.h"
@@ -207,8 +210,19 @@ void do_mkill(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 		return;
 	}
 
+	// Переключение цели в бою. Игроцкая "убить" это умеет (do_kill.cpp), а циркулевский mkill
+	// отказывал дважды: позицией kStand (дерущийся моб стоит в kFight) и этой проверкой. Боевым
+	// триггерам перевести моба на другого было нечем. Делаем, как у игрока: заслон, разрыв
+	// текущего боя, новый противник и та же задержка -- без игроцкого ограничения "переключаться
+	// можно только на того, кто уже бьет тебя": мобу в триггере цель называет билдер.
 	if (ch->GetEnemy()) {
-		mob_log(ch, trig, "mkill: already fighting");
+		if (victim == ch->GetEnemy()) {
+			return;
+		}
+		victim = TryToFindProtector(victim, ch);
+		stop_fighting(ch, 2);
+		SetFighting(ch, victim);
+		SetWait(ch, 2, true);
 		return;
 	}
 
@@ -364,6 +378,10 @@ void do_mload(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 		PlaceCharToRoom(mob, ch->in_room);
 		load_mtrigger(mob);
 	} else if (utils::IsAbbr(arg1, "obj")) {
+		if (IsServiceObjVnum(number)) {
+			mob_log(ch, trig, fmt::format("mload: #{} -- служебный прототип (трупы, деньги, письма), грузить нельзя", number));
+			return;
+		}
 		const auto object = world_objects.create_from_prototype_by_vnum(number);
 		if (!object) {
 			mob_log(ch, trig, "mload: bad object vnum");
@@ -1481,6 +1499,46 @@ void do_mgive(CharData *ch, char *argument, Trigger *trig) {
 	});
 }
 
+// Знает ли общий интерпретатор такое начало строки: команду (по началу слова, как в
+// command_interpreter) или социал. Нужна только для сислога, поэтому разбор повторяет
+// command_interpreter лишь в том, от чего зависит само существование команды:
+//   - строка, начинающаяся не с буквы, -- команда из одного знака ("'" это "сказать");
+//   - хвостовой "!" у билдеров значит точное написание, на существование не влияет;
+//   - социалы лежат в своей таблице (find_action), в cmd_info их нет.
+static bool IsKnownCharCommand(const char *argument) {
+	if (!argument) {
+		return false;
+	}
+	while (*argument && a_isspace(*argument)) {
+		++argument;
+	}
+	if (!*argument) {
+		return false;
+	}
+
+	std::string word;
+	if (!a_isalpha(*argument)) {
+		word.assign(1, *argument);
+	} else {
+		char buf[kMaxInputLength];
+		one_argument(const_cast<char *>(argument), buf);
+		word = buf;
+	}
+	if (word.size() > 1 && word.back() == '!') {
+		word.pop_back();
+	}
+	if (word.empty()) {
+		return false;
+	}
+
+	for (int cmd = 0; *cmd_info[cmd].command != '\n'; ++cmd) {
+		if (!strncmp(cmd_info[cmd].command, word.c_str(), word.size())) {
+			return true;
+		}
+	}
+	return find_action(word.data()) >= 0;
+}
+
 // Команда триггера -- это "дать" в любом написании? Сокращения и английское "give" разбирает
 // сам interpreter (префиксом по cmd_info), поэтому и спрашиваем у него: в мире встречаются
 // "дать", "дат", "да" и "give", и список написаний не наш, чтобы держать его копию.
@@ -1503,7 +1561,9 @@ const struct mob_command_info mob_cmd_info[] =
 		// this must be first -- for specprocs
 		{"RESERVED", EPosition::kDead, nullptr, 0, false},
 		{"masound", EPosition::kDead, do_masound, -1, false},
-		{"mkill", EPosition::kStand, do_mkill, -1, false},
+		// Порог как у игроцкой "убить"/"ударить" (cmd_info: kFight). Циркулевский kStand был
+		// на ступеньку выше: дерущийся моб (kFight) не доходил до обработчика вовсе.
+		{"mkill", EPosition::kFight, do_mkill, -1, false},
 		// issue #3646: cleanup command -- must run in ANY position (paired with mpurge=kDead),
 		// else a stun-lagged mob skips mjunk but still mpurges and leaks worn gear to the room.
 		{"mjunk", EPosition::kDead, do_mjunk, -1, true},
@@ -1531,7 +1591,7 @@ const struct mob_command_info mob_cmd_info[] =
 		{"mportal", EPosition::kDead, do_mportal, -1, false},
 		{"mzoneecho", EPosition::kDead, do_mzoneecho, -1, false},
 		{"asound", EPosition::kDead, do_masound, -1, false},
-		{"kill", EPosition::kStand, do_mkill, -1, false},
+		{"kill", EPosition::kFight, do_mkill, -1, false},
 		{"junk", EPosition::kDead, do_mjunk, -1, true},
 		{"damage", EPosition::kDead, do_mdamage, -1, false},
 		{"door", EPosition::kDead, do_mdoor, -1, false},
@@ -1597,7 +1657,12 @@ bool mob_script_command_interpreter(CharData *ch, char *argument, Trigger *trig)
 				|| AFF_FLAGGED(ch, EAffect::kStopFight)
 				|| AFF_FLAGGED(ch, EAffect::kMagicStopFight)
 				|| AFF_FLAGGED(ch, EAffect::kSleep)
-				|| ch->get_wait() > 0)) {
+				// Лаг без контроля -- повод стряхнуть его только пока бой идет. Иначе
+				// триггер вида "flee / flee" ломает мобу его же лаг побега: первая
+				// команда уводит моба из боя, GoFlee вешает SetBattleLag, а вторая
+				// снова входит сюда и делает zero_wait. Под контролем противника может
+				// не быть вовсе (моб ни разу не ударил в ответ) -- это ветки выше.
+				|| (ch->get_wait() > 0 && ch->GetEnemy()))) {
 		// issue #3658: RemoveAffectFromChar убирает аффект из списка ch->affected, но сводный
 		// битвектор affected_by не трогает -- его пересобирает affect_total (отработает в конце
 		// боевого раунда, гонять его отдельно тут незачем). До пересчета AFF_FLAGGED продолжает
@@ -1667,9 +1732,38 @@ bool mob_script_command_interpreter(CharData *ch, char *argument, Trigger *trig)
 	}
 }
 
+// Лежит ли первое слово строки в таблице мобьих команд. Нужна потому, что
+// mob_script_command_interpreter отвечает "false" на две разные вещи: команды он не знает --
+// и команду знает, но сейчас ее не выполнить (моб в стане, строка отложена через
+// hang_trig_wait до отпускания; позиция ниже нужной). По его ответу их не различить, а
+// кричать в сислог надо только про первое.
+static bool IsMobScriptCommand(const char *argument) {
+	char word[kMaxInputLength];
+	one_argument(const_cast<char *>(argument), word);
+	// Ведущий "!" у билдеров означает "выполнять и в стане" -- на существование не влияет.
+	const char *name = (word[0] == '!') ? word + 1 : word;
+	if (!*name) {
+		return false;
+	}
+	for (int cmd = 0; *mob_cmd_info[cmd].command != '\n'; ++cmd) {
+		if (!strcmp(mob_cmd_info[cmd].command, name)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 // *  This is the command interpreter used by mob, include common interpreter's commands
 void mob_command_interpreter(CharData *ch, char *argument, Trigger *trig) {
 	if (mob_script_command_interpreter(ch, argument, trig)) {
+		return;
+	}
+
+	// Команда своя, мобья, просто сейчас не выполнилась: не повод кричать "неизвестная" и не
+	// повод отдавать строку игроцкому интерпретатору -- там такой команды тем более нет.
+	// Так в 731 зоне "mload obj 73165" из боевого триггера оглушенного моба попадал в сислог
+	// неизвестной командой, хотя строка всего лишь ждала, когда моба отпустят.
+	if (IsMobScriptCommand(argument)) {
 		return;
 	}
 
@@ -1691,6 +1785,15 @@ void mob_command_interpreter(CharData *ch, char *argument, Trigger *trig) {
 		check_hiding_cmd(ch, cmd_info[give_cmd].unhide_percent);
 		do_mgive(ch, rest, trig);
 		return;
+	}
+
+	// Комнатные и предметные триггеры про неизвестную команду давно пишут в сислог
+	// ("Unknown world cmd", "Unknown object cmd"), а мобий отдавал такую строку общему
+	// интерпретатору, и она тонула в "Чаво?", которое мобу никто не читает. Теперь
+	// неизвестное слово видно с номером триггера и строки. Привилегии и позицию не
+	// смотрим: "нельзя" -- это не "не существует".
+	if (!IsKnownCharCommand(argument)) {
+		mob_log(ch, trig, fmt::format("Unknown mob cmd: '{}'", argument), LGH);
 	}
 
 	command_interpreter(ch, argument);
