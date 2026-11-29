@@ -11,6 +11,8 @@ struct RoomData;
 
 namespace lua_scripting {
 
+struct LuaProcedureFrame;
+
 struct LuaTriggerContext {
 	Trigger *trigger = nullptr;
 	CharData *owner = nullptr;
@@ -33,7 +35,8 @@ struct LuaTriggerContext {
 
 class LuaScriptEngine {
  public:
-	static int RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, int exec_depth = 1);
+	static int RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, int exec_depth = 1,
+		LuaProcedureFrame *procedure = nullptr);
 	static void CancelWaitsForOwner(CharData *owner);
 	static void CancelWaitsForObject(ObjData *obj);
 	static void CancelWaitsForTrigger(Trigger *trigger);

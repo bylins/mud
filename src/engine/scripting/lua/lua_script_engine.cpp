@@ -1,4 +1,5 @@
 #include "engine/scripting/lua/lua_internal.h"
+#include "engine/scripting/lua/lua_trigger_exec.h"
 
 #include "engine/scripting/dg_scripts.h"
 #include "utils/logger.h"
@@ -29,6 +30,7 @@ struct LuaWaitState {
 	TriggerEventObserver::shared_ptr trigger_observer;
 	LuaTriggerContext ctx;
 	LuaRuntimeContext runtime;
+	LuaProcedureFrame procedure;
 	long owner_uid = 0;
 	object_id_t owner_obj_id = 0;
 	long actor_uid = 0;
@@ -73,28 +75,6 @@ Script *ResolveExecCloneOwner(const DeferredExecCloneCleanup &cleanup);
 void RemoveExecClone(const std::shared_ptr<LuaWaitState> &state);
 void RemoveExecClone(const DeferredExecCloneCleanup &cleanup);
 void MarkLuaTriggerFinished(Trigger *trigger);
-
-bool CanTriggerWait(Trigger *trigger)
-{
-	if (!trigger)
-	{
-		return false;
-	}
-	if (trigger->get_attach_type() == MOB_TRIGGER && IS_SET(GET_TRIG_TYPE(trigger), MTRIG_DEATH))
-	{
-		return false;
-	}
-	if (trigger->get_attach_type() == OBJ_TRIGGER && IS_SET(GET_TRIG_TYPE(trigger), OTRIG_PURGE))
-	{
-		return false;
-	}
-	return true;
-}
-
-bool ShouldRunFunctionInCoroutine(Trigger *trigger)
-{
-	return CanTriggerWait(trigger);
-}
 
 sol::state &LuaVm()
 {
@@ -190,6 +170,30 @@ void RetireLuaState(const std::shared_ptr<LuaWaitState> &state)
 	state->runtime = LuaRuntimeContext{};
 }
 
+void ReleaseLuaReferences(const std::shared_ptr<LuaWaitState> &state)
+{
+	if (state->thread_ref != LUA_NOREF)
+	{
+		if (state->thread)
+		{
+			lua_settop(state->thread, 0);
+		}
+		luaL_unref(LuaVm().lua_state(), LUA_REGISTRYINDEX, state->thread_ref);
+		state->thread_ref = LUA_NOREF;
+		state->thread = nullptr;
+	}
+	if (state->entrypoint_ref != LUA_NOREF)
+	{
+		luaL_unref(LuaVm().lua_state(), LUA_REGISTRYINDEX, state->entrypoint_ref);
+		state->entrypoint_ref = LUA_NOREF;
+	}
+	if (state->ctx_ref != LUA_NOREF)
+	{
+		luaL_unref(LuaVm().lua_state(), LUA_REGISTRYINDEX, state->ctx_ref);
+		state->ctx_ref = LUA_NOREF;
+	}
+}
+
 void FinishUnregisteredLuaState(const std::shared_ptr<LuaWaitState> &state)
 {
 	if (!state)
@@ -258,26 +262,7 @@ class LuaWaitRegistry {
 			trigger_list.unregister_remove_observer(state->runtime.trigger, state->trigger_observer);
 		}
 		state->trigger_observer.reset();
-		if (state->thread_ref != LUA_NOREF)
-		{
-			if (state->thread)
-			{
-				lua_settop(state->thread, 0);
-			}
-			luaL_unref(LuaVm().lua_state(), LUA_REGISTRYINDEX, state->thread_ref);
-			state->thread_ref = LUA_NOREF;
-			state->thread = nullptr;
-		}
-		if (state->entrypoint_ref != LUA_NOREF)
-		{
-			luaL_unref(LuaVm().lua_state(), LUA_REGISTRYINDEX, state->entrypoint_ref);
-			state->entrypoint_ref = LUA_NOREF;
-		}
-		if (state->ctx_ref != LUA_NOREF)
-		{
-			luaL_unref(LuaVm().lua_state(), LUA_REGISTRYINDEX, state->ctx_ref);
-			state->ctx_ref = LUA_NOREF;
-		}
+		ReleaseLuaReferences(state);
 		state->finished = true;
 		m_state_ids.erase(state.get());
 		m_waits.erase(it);
@@ -684,7 +669,7 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 	const auto status = (lua_resume)(state->thread, 1);
 	if (status == LUA_YIELD)
 	{
-		return 1;
+		return state->runtime.default_result;
 	}
 	if (status != 0)
 	{
@@ -695,13 +680,13 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 	}
 	if (lua_gettop(state->thread) == 0)
 	{
-		return 1;
+		return state->runtime.default_result;
 	}
 
 	sol::object first(sol::stack_object(state->thread, 1));
 	if (first.get_type() == sol::type::lua_nil)
 	{
-		return 1;
+		return state->runtime.default_result;
 	}
 	if (first.is<bool>())
 	{
@@ -717,6 +702,13 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 
 } // namespace
 
+bool CanLuaTriggerWait(Trigger *trigger)
+{
+	return trigger
+		&& !(trigger->get_attach_type() == MOB_TRIGGER && IS_SET(GET_TRIG_TYPE(trigger), MTRIG_DEATH))
+		&& !(trigger->get_attach_type() == OBJ_TRIGGER && IS_SET(GET_TRIG_TYPE(trigger), OTRIG_PURGE));
+}
+
 bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses)
 {
 	return LuaWaitRegistry::Instance().Schedule(runtime, pulses);
@@ -724,7 +716,7 @@ bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses)
 
 #endif // WITH_LUAJIT_PROTOTYPE
 
-int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, int exec_depth)
+int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, int exec_depth, LuaProcedureFrame *procedure)
 {
 	if (!trigger)
 	{
@@ -740,6 +732,11 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 	auto &lua = LuaVm();
 	auto state = MakeLuaState();
 	state->ctx = ctx;
+	if (procedure)
+	{
+		state->procedure = *procedure;
+	}
+	state->runtime.procedure = &state->procedure;
 	state->owner_uid = ctx.owner ? ctx.owner->get_uid() : 0;
 	state->owner_obj_id = ctx.owner_obj ? ctx.owner_obj->get_id() : 0;
 	state->actor_uid = ctx.actor ? ctx.actor->get_uid() : 0;
@@ -773,6 +770,8 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 	GET_TRIG_DEPTH(trigger) = 1;
 
 	sol::table lua_ctx = BuildLuaContext(lua, ctx, state->runtime);
+	lua_ctx["args"] = BuildProcedureValuesView(lua, state->procedure.args);
+	lua_ctx["out"] = BuildProcedureValuesView(lua, state->procedure.out);
 	sol::environment environment(lua, sol::create, lua.globals());
 	InstallLuaContextGlobals(lua, environment, lua_ctx);
 	environment["ctx"] = lua_ctx;
@@ -800,21 +799,20 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 		return 1;
 	}
 	sol::protected_function entrypoint = entrypoint_object;
-	if (!ShouldRunFunctionInCoroutine(trigger))
-	{
-		int result = 1;
-		{
-			LuaExecutionBudget budget;
-			LuaRuntimeLimitsScope limits(lua, budget);
-			result = ConvertLuaResult(entrypoint(lua_ctx), state->runtime, lua_ctx, false);
-		}
-		FinishUnregisteredLuaState(state);
-		return result;
-	}
 	entrypoint.push();
 	state->entrypoint_ref = luaL_ref(lua.lua_state(), LUA_REGISTRYINDEX);
 	lua_ctx.push();
 	state->ctx_ref = luaL_ref(lua.lua_state(), LUA_REGISTRYINDEX);
+
+	// Death and purge callbacks finish synchronously. Keep them out of the
+	// wait registry while still allowing run() to terminate their coroutine.
+	if (!CanLuaTriggerWait(trigger))
+	{
+		const auto result = StartCoroutine(state);
+		ReleaseLuaReferences(state);
+		FinishUnregisteredLuaState(state);
+		return result;
+	}
 
 	LuaWaitRegistry::Instance().Add(state);
 	const auto result = StartCoroutine(state);
@@ -827,6 +825,7 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 #else
 	(void) ctx;
 	(void) exec_depth;
+	(void) procedure;
 	const auto trigger_rnum = trigger->get_rnum();
 	const auto trigger_vnum = trigger_rnum >= 0 && trigger_rnum < top_of_trigt && trig_index && trig_index[trigger_rnum]
 		? trig_index[trigger_rnum]->vnum

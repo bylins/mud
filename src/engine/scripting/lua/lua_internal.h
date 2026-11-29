@@ -9,7 +9,10 @@
 #include "engine/entities/obj_data.h"
 #include "engine/scripting/dg_scripts.h"
 
+#include <map>
+#include <memory>
 #include <optional>
+#include <variant>
 
 #include <sol/sol.hpp>
 
@@ -52,6 +55,12 @@ struct LuaTriggerTarget {
 	RoomVnum room_vnum = 0;
 };
 
+using LuaProcedureValues = std::map<std::string, std::variant<bool, double, std::string>>;
+struct LuaProcedureFrame {
+	std::shared_ptr<LuaProcedureValues> args = std::make_shared<LuaProcedureValues>();
+	std::shared_ptr<LuaProcedureValues> out = std::make_shared<LuaProcedureValues>();
+};
+
 struct LuaRuntimeContext {
 	Trigger *trigger = nullptr;
 	CharData *owner = nullptr;
@@ -59,6 +68,8 @@ struct LuaRuntimeContext {
 	RoomRnum owner_room = kNowhere;
 	const LuaTriggerContext *trigger_context = nullptr;
 	int exec_depth = 0;
+	LuaProcedureFrame *procedure = nullptr;
+	int default_result = 1;
 	void *wait_state = nullptr;
 };
 
@@ -133,6 +144,7 @@ sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext ru
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime);
 RoomRnum GetRoomFromLua(const sol::object &room);
 bool MudDamage(LuaRuntimeContext runtime, const sol::object &victim, const sol::object &amount, const sol::object &type);
+bool CanLuaTriggerWait(Trigger *trigger);
 int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args args);
 bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses);
 bool PushLuaLiveCollectionIpairs(lua_State *state);
@@ -140,7 +152,6 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime);
 sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol::table ctx);
-int ConvertLuaResult(const sol::protected_function_result &result, LuaRuntimeContext runtime, sol::table ctx, bool call_function);
 
 } // namespace lua_scripting
 

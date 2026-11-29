@@ -7,7 +7,8 @@
 
 namespace lua_scripting {
 
-bool MudExec(LuaRuntimeContext runtime, const sol::object &vnum, const sol::object &target);
+void BindLuaProcedures(sol::state &lua, sol::table mud, LuaRuntimeContext *runtime);
+sol::table BuildProcedureValuesView(sol::state &lua, std::shared_ptr<LuaProcedureValues> values);
 
 // One-shot test seam for the rollback between owner-list registration and
 // global trigger registration. It is deliberately not exposed to Lua.

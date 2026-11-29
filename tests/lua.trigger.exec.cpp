@@ -432,6 +432,83 @@ TEST_F(LuaTriggerExecTest, GlobalRebindDefersWaitingCloneCleanupSafely) {
 	EXPECT_EQ(trig_index[child]->total_online, 1);
 }
 
+TEST_F(LuaTriggerExecTest, ExecCopiesArgumentsAndReturnsPerCallOutputAcrossWait) {
+	const int child = AddPrototype(7581, R"(
+		ctx.out.before = ctx.args.base + ctx.args.delta
+		ctx.args.base = 99
+		mud.wait(1)
+		ctx.out.after = ctx.args.base
+	)");
+	Attach(owner_->script.get(), child);
+	const int parent = AddPrototype(7580, R"(
+		ctx.args.base = 10
+		local a, first = mud.exec(7581, ctx.owner, {delta = 1})
+		local b, second = mud.exec(7581, ctx.owner, {base = 20, delta = 2})
+		if not a or not b or first.before ~= 11 or second.before ~= 22 then return 0 end
+		if ctx.args.base ~= 10 or first.after ~= nil then return 0 end
+		mud.wait(2)
+		if first.after == 99 and second.after == 99 then mud.world.set(80, "outputs", 1) end
+	)");
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.owner = owner_.get();
+	ASSERT_EQ(Run(parent, context), 1);
+	for (int i = 0; i < 4; ++i) process_events();
+	EXPECT_EQ(Eval("mud.world.get(80, 'outputs', 0)"), 1);
+	EXPECT_EQ(trig_index[child]->total_online, 1);
+}
+
+TEST_F(LuaTriggerExecTest, RunContinuesOnZeroAndStopsNestedCallerOnNonzero) {
+	const int child = AddPrototype(7591, "ctx.out.seen = ctx.args.code; return ctx.args.code");
+	Attach(owner_->script.get(), child);
+	const int parent = AddPrototype(7590, R"(
+		local ok, out = mud.run(7591, ctx.owner, {code = 0})
+		if not ok or out.seen ~= 0 then return 15 end
+		local function nested() mud.run(7591, ctx.owner, {code = 7}) end
+		nested()
+		return 16
+	)");
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.owner = owner_.get();
+	EXPECT_EQ(Run(parent, context), 7);
+	EXPECT_EQ(trig_index[child]->total_online, 1);
+}
+
+TEST_F(LuaTriggerExecTest, RunOnDeathStopsWithoutWaitingAndRejectsInvalidArguments) {
+	const int child = AddPrototype(7595, "return ctx.args.code");
+	Attach(owner_->script.get(), child);
+	const int parent = AddPrototype(7594, R"(
+		local ok, out = mud.exec(7595, ctx.owner, {bad = function() end})
+		if ok or out ~= nil then return 14 end
+		mud.run(7595, ctx.owner, {code = 0})
+		if mud.run(999999, ctx.owner) then return 15 end
+		mud.run(7595, ctx.owner, {code = 3})
+		return 16
+	)");
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.trigger->set_trigger_type(MTRIG_DEATH);
+	context.owner = owner_.get();
+	EXPECT_EQ(Run(parent, context), 3);
+	EXPECT_EQ(trig_index[child]->total_online, 1);
+}
+
+TEST_F(LuaTriggerExecTest, WaitingRunChildSurvivesStoppedParent) {
+	const int child = AddPrototype(7593, "mud.wait(1); mud.world.set(80, 'resumed', 1)");
+	Attach(owner_->script.get(), child);
+	const int parent = AddPrototype(7592, "mud.run(7593, ctx.owner); return 19");
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.owner = owner_.get();
+	EXPECT_EQ(Run(parent, context), 1);
+	EXPECT_EQ(trig_index[child]->total_online, 2);
+	process_events();
+	process_events();
+	EXPECT_EQ(Eval("mud.world.get(80, 'resumed', 0)"), 1);
+	EXPECT_EQ(trig_index[child]->total_online, 1);
+}
+
 TEST_F(LuaTriggerExecTest, MutualRecursionStopsAtDepthLimitAndCleansEveryClone) {
 	const int a = AddPrototype(7601, "return mud.exec(7602, ctx.owner)");
 	const int b = AddPrototype(7602, "return mud.exec(7601, ctx.owner)");
