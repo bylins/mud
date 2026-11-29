@@ -515,6 +515,9 @@
 	<msg_sheaf id="kBoneServant">
 		<message type="kShortDesc" val="костяной прислужник" />
 	</msg_sheaf>
+	<msg_sheaf id="kClawWounds">
+		<message type="kShortDesc" val="раны от когтей" />
+	</msg_sheaf>
 	<msg_sheaf id="kCorrodedArmor">
 		<message type="kShortDesc" val="разъеденный доспех" />
 	</msg_sheaf>

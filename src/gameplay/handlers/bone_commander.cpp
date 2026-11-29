@@ -4,9 +4,10 @@
  \details У прототипов скелетов есть врождённый аффект kBoneServant, его действие стреляет на
 		  kPostHit и зовёт отсюда SkeletonHit. По виду скелета (ярус из animate_dead.xml) удар
 		  кладёт на жертву свой дебафф: свирепый разъедает доспех (физ. защита), зловонный --
-		  оберег (маг. защита), ловкий режет (порезы, после порога жертва не переключается).
+		  оберег (маг. защита), ловкий раздирает когтями (kClawWounds, раны кровоточат ядовитым
+		  тиком и после порога жертва не переключается).
 		  Сила дебаффа считается в момент наложения по числу живых скелетов хозяина: один скелет --
-		  12%, два -- 10%, три -- 8%; порогов порезов соответственно 4, 6 и 8. Пересчитывать уже
+		  12%, два -- 10%, три -- 8%; порогов ран соответственно 4, 6 и 8. Пересчитывать уже
 		  поднятых не нужно -- погиб один, у остальных дебафф сразу крепче.
 */
 
@@ -81,14 +82,35 @@ EDebuffStep StackDebuff(CharData *mob, CharData *victim, EAffect type, EApply lo
 	return max_stacks > 1 ? EDebuffStep::kFirst : EDebuffStep::kCapped;
 }
 
-// Сколько стаков порезов уже на жертве.
-int CountLacerations(CharData *victim) {
+// Сколько ран от когтей уже на жертве. Считаем свой тип, а не kLacerations: тот принадлежит
+// умению "порез" (только у татя), и на общем стаке порог набегал от чужих ударов.
+int CountClawWounds(CharData *victim) {
 	for (const auto &affect : victim->affected) {
-		if (affect->affect_type == EAffect::kLacerations) {
+		if (affect->affect_type == EAffect::kClawWounds) {
 			return affect->stacks;
 		}
 	}
 	return 0;
+}
+
+// Запрет переключения держится, пока скелет бьёт: срок короткий и обновляется каждым попаданием
+// (SkeletonHit зовётся на kPostHit). Отстал или погиб -- жертва отпускается через раунд-два.
+constexpr int kNoSwitchRounds = 2;
+
+// Продлить СВОЙ запрет переключения, не касаясь чужих. Тот же аффект кладут яды -- белена, дурман,
+// скополия, -- и у них он несёт свою прибавку (урон, спасы). Общее слияние ImposeAffect сличает
+// только тип и, увидев нашу пустую клетку (location kNone), затёрло бы их модификатор нулём.
+// Поэтому ищем ровно свой узел: пустая клетка и наш автор.
+bool RefreshOwnNoSwitch(CharData *victim, int owner_uid, int duration) {
+	for (const auto &affect : victim->affected) {
+		if (affect->affect_type == EAffect::kNoBattleSwitch
+				&& affect->location == EApply::kNone
+				&& affect->caster_id == owner_uid) {
+			affect->duration = std::max(affect->duration, duration);
+			return true;
+		}
+	}
+	return false;
 }
 
 }  // namespace
@@ -116,7 +138,7 @@ EStageResult SkeletonHit(ActionContext &ctx) {
 	}
 
 	const int servants = CountBoneServants(mob->get_master());
-	// Один скелет бьёт глубже, трое -- слабее каждый: 12 / 10 / 8 процентов и 4 / 6 / 8 порезов.
+	// Один скелет бьёт глубже, трое -- слабее каждый: 12 / 10 / 8 процентов и 4 / 6 / 8 ран.
 	const int depth = std::max(8, 14 - 2 * servants);
 	const int cuts_needed = std::min(8, 2 + 2 * servants);
 	const int duration = 10;
@@ -146,22 +168,41 @@ EStageResult SkeletonHit(ActionContext &ctx) {
 			default: break;
 		}
 	} else if (tier->id == "kNimbleSkeleton") {
-		// Порезы копятся по удару; набралось нужное число -- жертва обессилела и не переключается.
+		// Раны копятся по удару; набралось нужное число -- жертва обессилела и не переключается.
 		// Про сам порог сообщает строка ниже, поэтому здесь говорим только о начале.
-		if (StackDebuff(mob, victim, EAffect::kLacerations, EApply::kNone, 0, cuts_needed, duration)
+		if (StackDebuff(mob, victim, EAffect::kClawWounds, EApply::kNone, 0, cuts_needed, duration)
 				== EDebuffStep::kFirst) {
-			act("Удары $n1 оставляют рваные раны на теле $N1.",
+			act("Когти $n1 раздирают тело $N1.",
 				false, mob, nullptr, victim, kToRoom | kToArenaListen);
 		}
-		if (CountLacerations(victim) >= cuts_needed && !AFF_FLAGGED(victim, EAffect::kNoBattleSwitch)) {
+		// "Кровоточащие" раны из задания -- готовой механикой яда, без своего урона со временем:
+		// аффект kPoisoned уже тикает раз в боевой раунд (<damage source="poison"> в affects.xml),
+		// а размер тика берется из GET_POISON, который и наращиваем по числу ран. Автором ставим
+		// хозяина: иначе добитый кровотечением моб не засчитается никому -- скелет не игрок.
+		// Слияние по максимуму (ImposeAffect без флагов стакинга): чужой яд -- татев или с оружия --
+		// бывает сильнее нашего, затирать его своим числом ран нельзя.
+		// Автор и кровотечения, и запрета -- хозяин свиты: по нему узнаётся свой узел, даже если
+		// бивший скелет погиб и бьёт уже следующий.
+		const int owner_uid = mob->get_master() ? mob->get_master()->get_uid() : mob->get_uid();
+		const int wounds = CountClawWounds(victim);
+		Affect<EApply> bleed;
+		bleed.affect_type = EAffect::kPoisoned;
+		bleed.location = EApply::kPoison;
+		bleed.modifier = wounds;
+		bleed.duration = duration;
+		bleed.caster_id = owner_uid;
+		ImposeAffect(victim, bleed);
+
+		if (wounds >= cuts_needed && !RefreshOwnNoSwitch(victim, owner_uid, kNoSwitchRounds)) {
 			Affect<EApply> af;
 			af.affect_type = EAffect::kNoBattleSwitch;
 			af.location = EApply::kNone;
 			af.modifier = 0;
-			af.duration = duration;
-			af.caster_id = mob->get_uid();
+			af.duration = kNoSwitchRounds;
+			af.caster_id = owner_uid;
 			af.battleflag = {kAfBattledec, kAfCurable};
 			affect_to_char(victim, af);
+			// Сообщаем только когда запрет лёг заново: продление молчит, иначе строка на каждый удар.
 			act("$n затих$q, не в силах оторваться от своего противника.",
 				false, victim, nullptr, nullptr, kToRoom | kToArenaListen);
 		}

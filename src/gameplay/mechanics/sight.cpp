@@ -630,6 +630,11 @@ void look_at_char(CharData *i, CharData *ch) {
 	if (AFF_FLAGGED(i, EAffect::kLacerations)) {
 		act("$n покрыт$a рваными ранами!", false, i, nullptr, ch, kToVict);
 	}
+	// issue #4260: раны от когтей костяной свиты -- свой аффект, но в осмотре их видно так же,
+	// как раньше, когда они делили kLacerations с умением татя.
+	if (AFF_FLAGGED(i, EAffect::kClawWounds)) {
+		act("$n покрыт$a глубокими ранами от когтей!", false, i, nullptr, ch, kToVict);
+	}
 
 	if (AFF_FLAGGED(i, EAffect::kCharmed)
 		&& i->get_master() == ch) {

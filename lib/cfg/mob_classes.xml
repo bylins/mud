@@ -91,7 +91,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -187,7 +186,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -283,7 +281,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -379,7 +376,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -475,7 +471,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -571,7 +566,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -667,7 +661,6 @@
             <feat id="kMobility" threshold_mort="100"/>
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -763,7 +756,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -859,7 +851,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
@@ -955,7 +946,6 @@
             <feat id="kInjure" threshold_mort="100"/>
             <feat id="kStrengthConcentration" threshold_mort="100"/>
 
-            <feat id="kCutting" threshold_mort="100"/>
             <feat id="kLiveShield" threshold_mort="100"/>
             <feat id="kSlashMaster" threshold_mort="100"/>
         </feats>
