@@ -533,6 +533,112 @@ TEST_F(LuaTriggerExecTest, WaitingRunChildSurvivesStoppedParent) {
 	EXPECT_EQ(trig_index[child]->total_online, 1);
 }
 
+TEST_F(LuaTriggerExecTest, OnlyLuaBindingsOfTheRightTypeCanBeChanged) {
+	auto *object = MakeObject();
+	auto *room = MakeRoom();
+	const auto mob_dg = AddPrototype(991000, "", MOB_TRIGGER, TriggerScriptLanguage::Dg);
+	AddPrototype(991001, "return 0");
+	const auto obj_dg = AddPrototype(991002, "", OBJ_TRIGGER, TriggerScriptLanguage::Dg);
+	AddPrototype(991003, "return 0", OBJ_TRIGGER);
+	const auto room_dg = AddPrototype(991004, "", WLD_TRIGGER, TriggerScriptLanguage::Dg);
+	AddPrototype(991005, "return 0", WLD_TRIGGER);
+	const int parent = AddPrototype(991006, R"(
+		local function check(owner, dg, lua, wrong)
+			assert(not owner:attachTrigger(dg))
+			assert(not owner:detachTrigger(dg))
+			assert(not owner:attachTrigger(wrong))
+			assert(not owner:detachTrigger(lua))
+			assert(owner:attachTrigger(lua))
+			assert(not owner:attachTrigger(lua))
+			assert(owner:detachTrigger(lua))
+			assert(not owner:detachTrigger(lua))
+		end
+		check(ctx.owner, 991000, 991001, 991003)
+		check(ctx.object, 991002, 991003, 991005)
+		check(mud.room(930001), 991004, 991005, 991001)
+		return 42
+	)");
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.owner = owner_.get();
+	context.object = object;
+	// Try with absent DG bindings first, then with existing ones.
+	EXPECT_EQ(Run(parent, context), 42);
+	Attach(owner_->script.get(), mob_dg);
+	Attach(object->get_script().get(), obj_dg);
+	Attach(room->script.get(), room_dg);
+	EXPECT_EQ(Run(parent, context), 42);
+	EXPECT_EQ(trig_index[mob_dg]->total_online, 1);
+	EXPECT_EQ(trig_index[obj_dg]->total_online, 1);
+	EXPECT_EQ(trig_index[room_dg]->total_online, 1);
+}
+
+TEST_F(LuaTriggerExecTest, SelfDetachFinishesInsideRoomResetDispatch) {
+	auto *room = MakeRoom();
+	const int child = AddPrototype(991009, R"(
+		assert(ctx.owner:detachTrigger(991009))
+		mud.world.set(80, "resets", tonumber(mud.world.get(80, "resets", 0)) + 1)
+	)", WLD_TRIGGER);
+	auto *prototype = trig_index[child]->proto;
+	prototype->set_trigger_type(WTRIG_RESET);
+	GET_TRIG_NARG(prototype) = 100;
+	Attach(room->script.get(), child);
+	reset_wtrigger(room);
+	reset_wtrigger(room);
+	EXPECT_EQ(Eval("mud.world.get(80, 'resets', 0)"), 1);
+	EXPECT_EQ(trig_index[child]->total_online, 0);
+	EXPECT_EQ(room->script->types, 0);
+}
+
+TEST_F(LuaTriggerExecTest, ActiveBindingCanDetachItselfAndFinishAfterWait) {
+	const int child = AddPrototype(991010, R"(
+		assert(ctx.owner:detachTrigger(991010))
+		assert(not mud.exec(991010, ctx.owner))
+		mud.wait(1)
+		mud.world.set(80, "self_finished", 1)
+	)");
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = Attach(owner_->script.get(), child);
+	context.owner = owner_.get();
+	lua_scripting::LuaScriptEngine::RunTrigger(context.trigger, context);
+	EXPECT_EQ(owner_->script->script_trig_list.find_by_vnum(991010), nullptr);
+	EXPECT_EQ(trig_index[child]->total_online, 1);
+	process_events();
+	process_events();
+	EXPECT_EQ(Eval("mud.world.get(80, 'self_finished', 0)"), 1);
+	EXPECT_EQ(trig_index[child]->total_online, 0);
+}
+
+TEST_F(LuaTriggerExecTest, ReattachAndRunWhilePreviousInvocationWaits) {
+	const int child = AddPrototype(991020, R"(
+		if ctx.args.fresh then
+			mud.world.set(80, "new_runs", tonumber(mud.world.get(80, "new_runs", 0)) + 1)
+			return 0
+		end
+		mud.wait(1)
+		mud.world.set(80, "old_runs", tonumber(mud.world.get(80, "old_runs", 0)) + 1)
+	)");
+	const int parent = AddPrototype(991021, R"(
+		assert(mud.exec(991020, ctx.owner))
+		assert(ctx.owner:detachTrigger(991020))
+		assert(not mud.exec(991020, ctx.owner))
+		assert(ctx.owner:attachTrigger(991020))
+		assert(mud.run(991020, ctx.owner, {fresh = true}))
+		return 42
+	)");
+	Attach(owner_->script.get(), child);
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.owner = owner_.get();
+	EXPECT_EQ(Run(parent, context), 42);
+	EXPECT_EQ(trig_index[child]->total_online, 2);
+	process_events();
+	process_events();
+	EXPECT_EQ(Eval("mud.world.get(80, 'old_runs', 0)"), 1);
+	EXPECT_EQ(Eval("mud.world.get(80, 'new_runs', 0)"), 1);
+	EXPECT_EQ(trig_index[child]->total_online, 1);
+}
+
 TEST_F(LuaTriggerExecTest, MutualRecursionStopsAtDepthLimitAndCleansEveryClone) {
 	const int a = AddPrototype(7601, "return mud.exec(7602, ctx.owner)");
 	const int b = AddPrototype(7602, "return mud.exec(7601, ctx.owner)");

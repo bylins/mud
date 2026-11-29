@@ -36,10 +36,7 @@ struct LuaWaitState {
 	long actor_uid = 0;
 	long victim_uid = 0;
 	object_id_t object_id = 0;
-	bool is_exec_clone = false;
-	Trigger *exec_clone = nullptr;
-	LuaTriggerOwnerType exec_owner_type = LuaTriggerOwnerType::Mob;
-	RoomVnum exec_owner_room_vnum = 0;
+	std::weak_ptr<Script> owner_script;
 	bool waiting = false;
 	bool finished = false;
 	bool cancelled = false;
@@ -52,10 +49,7 @@ struct LuaWaitEventData {
 
 struct DeferredExecCloneCleanup {
 	Trigger *clone = nullptr;
-	LuaTriggerOwnerType owner_type = LuaTriggerOwnerType::Mob;
-	long owner_uid = 0;
-	object_id_t owner_obj_id = 0;
-	RoomVnum owner_room_vnum = 0;
+	std::weak_ptr<Script> owner_script;
 };
 
 class LuaWaitTriggerObserver : public TriggerEventObserver {
@@ -71,7 +65,6 @@ CharData *ResolveCharacterByUid(long uid);
 ObjData *ResolveObjectById(object_id_t id);
 RoomRnum ResolveObjectRoom(ObjData *obj, int depth = 0);
 RoomRnum ResolveOwnerRoom(const LuaTriggerContext &ctx);
-Script *ResolveExecCloneOwner(const DeferredExecCloneCleanup &cleanup);
 void RemoveExecClone(const std::shared_ptr<LuaWaitState> &state);
 void RemoveExecClone(const DeferredExecCloneCleanup &cleanup);
 void MarkLuaTriggerFinished(Trigger *trigger);
@@ -202,8 +195,8 @@ void FinishUnregisteredLuaState(const std::shared_ptr<LuaWaitState> &state)
 	}
 
 	MarkLuaTriggerFinished(state->runtime.trigger);
-	RetireLuaState(state);
 	RemoveExecClone(state);
+	RetireLuaState(state);
 }
 
 void MarkLuaTriggerFinished(Trigger *trigger)
@@ -266,11 +259,11 @@ class LuaWaitRegistry {
 		state->finished = true;
 		m_state_ids.erase(state.get());
 		m_waits.erase(it);
-		RetireLuaState(state);
 		if (remove_exec_clone)
 		{
 			RemoveExecClone(state);
 		}
+		RetireLuaState(state);
 	}
 
 	void Cancel(unsigned long long id,
@@ -355,21 +348,18 @@ class LuaWaitRegistry {
 		}
 
 		const auto &state = it->second;
-		if (state->is_exec_clone && state->exec_clone)
+		auto *instance = state->runtime.trigger;
+		if (instance && instance->is_runned)
 		{
 			// GlobalTriggersStorage may remove and immediately re-add the same instance
 			// during OLC updates or rnum rebinding. Deleting it from this observer would
 			// recursively enter GlobalTriggersStorage::remove, so defer owner-list cleanup.
 			const auto already_queued = std::find_if(m_deferred_exec_clones.begin(),
 				m_deferred_exec_clones.end(),
-				[clone = state->exec_clone](const auto &cleanup) { return cleanup.clone == clone; });
+				[instance](const auto &cleanup) { return cleanup.clone == instance; });
 			if (already_queued == m_deferred_exec_clones.end())
 			{
-				m_deferred_exec_clones.push_back({state->exec_clone,
-					state->exec_owner_type,
-					state->owner_uid,
-					state->owner_obj_id,
-					state->exec_owner_room_vnum});
+				m_deferred_exec_clones.push_back({instance, state->owner_script});
 			}
 		}
 
@@ -574,50 +564,13 @@ RoomRnum ResolveOwnerRoom(const LuaTriggerContext &ctx)
 	return kNowhere;
 }
 
-Script *ResolveExecCloneOwner(const DeferredExecCloneCleanup &cleanup)
-{
-	switch (cleanup.owner_type)
-	{
-		case LuaTriggerOwnerType::Mob:
-		{
-			auto *owner = ResolveCharacterByUid(cleanup.owner_uid);
-			return owner && owner->script && !owner->script->is_purged() ? owner->script.get() : nullptr;
-		}
-		case LuaTriggerOwnerType::Object:
-		{
-			auto *owner = ResolveObjectById(cleanup.owner_obj_id);
-			auto script = owner ? owner->get_script() : nullptr;
-			return script && !script->is_purged() ? script.get() : nullptr;
-		}
-		case LuaTriggerOwnerType::Room:
-		{
-			const auto room = GetRoomRnum(cleanup.owner_room_vnum);
-			if (!IsValidRoom(LuaRoomView{room}) || !world[room]->script || world[room]->script->is_purged())
-			{
-				return nullptr;
-			}
-			return world[room]->script.get();
-		}
-	}
-
-	return nullptr;
-}
-
 void RemoveExecClone(const std::shared_ptr<LuaWaitState> &state)
 {
-	if (!state || !state->is_exec_clone || !state->exec_clone)
+	auto *instance = state->runtime.trigger;
+	if (instance && instance->is_runned)
 	{
-		return;
+		RemoveExecClone({instance, state->owner_script});
 	}
-
-	const DeferredExecCloneCleanup cleanup{state->exec_clone,
-		state->exec_owner_type,
-		state->owner_uid,
-		state->owner_obj_id,
-		state->exec_owner_room_vnum};
-	state->is_exec_clone = false;
-	state->exec_clone = nullptr;
-	RemoveExecClone(cleanup);
 }
 
 void RemoveExecClone(const DeferredExecCloneCleanup &cleanup)
@@ -627,7 +580,7 @@ void RemoveExecClone(const DeferredExecCloneCleanup &cleanup)
 		return;
 	}
 
-	auto *script = ResolveExecCloneOwner(cleanup);
+	auto script = cleanup.owner_script.lock();
 	if (!script)
 	{
 		return;
@@ -741,23 +694,17 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 	state->actor_uid = ctx.actor ? ctx.actor->get_uid() : 0;
 	state->victim_uid = ctx.victim ? ctx.victim->get_uid() : 0;
 	state->object_id = ctx.object ? ctx.object->get_id() : 0;
-	state->is_exec_clone = trigger->is_runned && exec_depth > 1;
-	state->exec_clone = state->is_exec_clone ? trigger : nullptr;
-	if (state->is_exec_clone)
+	if (ctx.owner)
 	{
-		if (ctx.owner_obj)
-		{
-			state->exec_owner_type = LuaTriggerOwnerType::Object;
-		}
-		else if (ctx.owner_room)
-		{
-			state->exec_owner_type = LuaTriggerOwnerType::Room;
-			state->exec_owner_room_vnum = ctx.owner_room->vnum;
-		}
-		else
-		{
-			state->exec_owner_type = LuaTriggerOwnerType::Mob;
-		}
+		state->owner_script = ctx.owner->script;
+	}
+	else if (ctx.owner_obj)
+	{
+		state->owner_script = ctx.owner_obj->get_script();
+	}
+	else if (ctx.owner_room)
+	{
+		state->owner_script = ctx.owner_room->script;
 	}
 	state->runtime.trigger = trigger;
 	state->runtime.owner = ctx.owner;

@@ -72,9 +72,8 @@ int DispatchTrigger(void *go, Trigger *trigger, int type, const lua_scripting::L
 {
 	if (trigger->get_script_language() == TriggerScriptLanguage::Lua) {
 		trigger->clear_var_list();
-		const auto result = lua_scripting::LuaScriptEngine::RunTrigger(trigger, ctx);
-		trigger->clear_var_list();
-		return result;
+		// The Lua callback can detach itself and release this instance.
+		return lua_scripting::LuaScriptEngine::RunTrigger(trigger, ctx);
 	}
 
 	return script_driver(go, trigger, type, TRIG_NEW);

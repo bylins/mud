@@ -325,7 +325,9 @@ bool RemoveObjFromCurrentLocation(ObjData *obj)
 bool AttachTriggerToScript(Script *script, int vnum, int attach_type)
 {
 	const auto rnum = GetTriggerRnum(vnum);
-	if (rnum < 0 || trig_index[rnum]->proto->get_attach_type() != attach_type)
+	if (!script || script->is_purged() || rnum < 0
+		|| trig_index[rnum]->proto->get_script_language() != TriggerScriptLanguage::Lua
+		|| trig_index[rnum]->proto->get_attach_type() != attach_type)
 	{
 		return false;
 	}
@@ -342,6 +344,28 @@ bool AttachTriggerToScript(Script *script, int vnum, int attach_type)
 	}
 
 	return true;
+}
+
+bool DetachLuaTrigger(Script *script, int vnum)
+{
+	if (!script || script->is_purged())
+	{
+		return false;
+	}
+	auto *binding = script->script_trig_list.find_by_vnum(vnum);
+	if (!binding || binding->get_script_language() != TriggerScriptLanguage::Lua)
+	{
+		return false;
+	}
+	if (GET_TRIG_DEPTH(binding))
+	{
+		// Keep the active instance alive just like an exec/run instance. Lookup
+		// skips it immediately; the Lua engine releases it when the call ends.
+		binding->is_runned = true;
+		script->types = script->script_trig_list.get_type();
+		return true;
+	}
+	return script->remove_trigger(vnum);
 }
 
 ObjData *LoadObjToRoom(ObjVnum vnum, RoomRnum room)
@@ -936,7 +960,16 @@ bool AttachTriggerToChar(const LuaEntityHandle &handle, const sol::object &vnum)
 bool DetachTriggerFromChar(const LuaEntityHandle &handle, const sol::object &vnum)
 {
 	auto *ch = ResolveChar(handle);
-	return ch && ch->IsNpc() && vnum.is<int>() && SCRIPT(ch)->remove_trigger(vnum.as<int>());
+	if (!ch || !ch->IsNpc() || !vnum.is<int>()
+		|| !DetachLuaTrigger(SCRIPT(ch).get(), vnum.as<int>()))
+	{
+		return false;
+	}
+	if (!IS_SET(SCRIPT(ch)->types, MTRIG_TIMECHANGE))
+	{
+		timechange_unregister_mob(ch);
+	}
+	return true;
 }
 
 bool SendToChar(const LuaEntityHandle &handle, const sol::object &message)
@@ -1552,7 +1585,16 @@ bool AttachTriggerToRoom(const LuaRoomView &view, const sol::object &vnum)
 
 bool DetachTriggerFromRoom(const LuaRoomView &view, const sol::object &vnum)
 {
-	return IsValidRoom(view) && vnum.is<int>() && SCRIPT(world[view.room])->remove_trigger(vnum.as<int>());
+	if (!IsValidRoom(view) || !vnum.is<int>()
+		|| !DetachLuaTrigger(SCRIPT(world[view.room]).get(), vnum.as<int>()))
+	{
+		return false;
+	}
+	if (!IS_SET(SCRIPT(world[view.room])->types, WTRIG_TIMECHANGE))
+	{
+		timechange_unregister_room(world[view.room]);
+	}
+	return true;
 }
 
 int GetObjVnum(const LuaEntityHandle &handle)
@@ -1795,7 +1837,17 @@ bool AttachTriggerToObj(const LuaEntityHandle &handle, const sol::object &vnum)
 bool DetachTriggerFromObj(const LuaEntityHandle &handle, const sol::object &vnum)
 {
 	auto *obj = ResolveObj(handle);
-	return obj && vnum.is<int>() && obj->get_script()->remove_trigger(vnum.as<int>());
+	if (!obj || !vnum.is<int>()
+		|| !DetachLuaTrigger(obj->get_script().get(), vnum.as<int>()))
+	{
+		return false;
+	}
+	if (!IS_SET(obj->get_script()->types, OTRIG_TIMECHANGE))
+	{
+		timechange_unregister_obj(obj);
+	}
+	world_objects.update_obj_indices(obj);
+	return true;
 }
 
 bool ParseLuaDamageType(const sol::object &type, fight::DmgType &damage_type)
