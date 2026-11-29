@@ -482,6 +482,7 @@ main_sources = files(
   'src/engine/boot/boot_constants.cpp',
   'src/engine/boot/boot_data_files.cpp',
   'src/engine/boot/boot_index.cpp',
+  'src/engine/boot/legacy_files.cpp',
   'src/utils/cache.cpp',
   'src/gameplay/mechanics/celebrates.cpp',
   'src/engine/entities/char_data.cpp',
@@ -837,6 +838,7 @@ main_sources = files(
   'src/engine/ui/cmd_god/do_reload.cpp',
   'src/gameplay/mechanics/mob_races.cpp',
   'src/engine/ui/cmd_god/do_set.cpp',
+  'src/gameplay/mechanics/piety.cpp',
   'src/gameplay/mechanics/stable_objs.cpp',
   'src/gameplay/mechanics/treasure_cases.cpp',
   'src/gameplay/mechanics/cities.cpp',
@@ -1017,6 +1019,7 @@ main_sources = files(
   'src/engine/observability/file_event_sink.cpp',
   # World Data Sources
   'src/engine/db/world_checksum.cpp',
+  'src/engine/db/world_revision.cpp',
   'src/engine/db/world_data_source_manager.cpp',
   'src/engine/db/zone_reload.cpp',
   'src/engine/db/legacy_world_data_source.cpp',
@@ -1051,7 +1054,6 @@ if admin_api_opt
         'src/engine/network/admin_api/serializers.cpp',
         'src/engine/network/admin_api/parsers.cpp',
         'src/engine/network/admin_api/crud_handlers.cpp',
-        'src/engine/network/admin_api/command_registry.cpp',
     )
 endif
 

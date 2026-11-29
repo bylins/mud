@@ -8,6 +8,8 @@
 #include "spell_trace.h"
 #include "gameplay/mechanics/antisaving.h"
 #include "gameplay/mechanics/poison.h"
+#include "gameplay/fight/common.h"
+#include "gameplay/mechanics/resist.h"
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/abilities/abilities_rollsystem.h"
@@ -103,7 +105,7 @@ static int CalcTotalSpellDmg(CharData *ch, CharData *victim, ESpell spell_id,
 		}
 
 		total_dmg = static_cast<int>(dmg * elem_coeff);
-		total_dmg += static_cast<int>(total_dmg * bonus_mod);
+		total_dmg = RollDamagePercent(total_dmg, ch->add_abils.percent_spellpower_add);
 		int complex_mod = total_dmg;
 		total_dmg = CalcComplexSpellMod(ch, spell_id, GAPPLY_SPELL_EFFECT, total_dmg);
 		complex_mod = total_dmg - complex_mod;
@@ -278,7 +280,7 @@ EStageResult CastDamage(ActionContext &ctx) {
 			int hit_dmg = total_dmg;
 			// 2) global magic-resist gate (skipped if an MR ward already spent this hit's MR roll).
 			if (!ctx.MrApplied()) {
-				const int mr = std::min(ch->IsNpc() ? kMaxNpcResist : kMaxPcResist, GET_MR(victim));
+				const int mr = CapResist(victim, GET_MR(victim));
 				if (number(1, 100) <= mr) {
 					hit_dmg = 0;
 					if (tc) {

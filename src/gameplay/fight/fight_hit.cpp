@@ -1,4 +1,7 @@
 #include "fight_hit.h"
+
+#include <fmt/format.h>
+
 #include "utils/logger.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/condition.h"
@@ -6,6 +9,7 @@
 #include "gameplay/mechanics/animate_dead.h"
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/resist.h"
+#include "gameplay/fight/common.h"
 
 #include "engine/observability/event_sink.h"
 #include "engine/ui/color.h"
@@ -813,17 +817,13 @@ int HitData::CalcDmg(CharData *ch, bool need_dice) {
 
 	mount::ApplyRiderDamageMult(ch, dam);
 
-	if (ch->add_abils.percent_physdam_add > 0) {
-		int tmp;
-		if (need_dice) {
-			tmp = dam * (number(1, ch->add_abils.percent_physdam_add * 2) / 100.0); 
-			dam += tmp;
-		} else {
-			tmp = dam * (ch->add_abils.percent_physdam_add / 100.0);
-			dam += tmp;
-		}
+	if (ch->add_abils.percent_physdam_add != 0) {
+		dam = need_dice
+			? RollDamagePercent(dam, ch->add_abils.percent_physdam_add)
+			: AverageDamagePercent(dam, ch->add_abils.percent_physdam_add);
 		if (ch->IsFlagged(EPrf::kExecutor))
-			SendMsgToChar(ch, "&YДамага c + процентами дамаги== %d, добавили = %d процентов &n\r\n", dam, tmp);
+			SendMsgToChar(ch, "&YДамага c процентами дамаги == %d, процент = %d&n\r\n",
+				dam, ch->add_abils.percent_physdam_add);
 	}
 	//режем дамаг от голода
 	dam *= condition::GetCondPenalty(ch, condition::kDamroll);
@@ -879,8 +879,7 @@ int DealBreathDamage(CharData *ch, CharData *victim, const BreathAttack &breath,
 		return 0;
 	}
 	int dam = 0;
-	const int max_resist = ch->IsNpc() ? kMaxNpcResist : kMaxPcResist;
-	if (number(1, 100) > std::min(max_resist, GET_MR(victim))) {
+	if (number(1, 100) > CapResist(victim, GET_MR(victim))) {
 		dam = RollDices(ch->mob_specials.damnodice, ch->mob_specials.damsizedice)
 			+ GetRealDamroll(ch) + str_bonus(GetRealStr(ch), STR_TO_DAM);
 		dam = std::clamp(dam, 0, kMaxHits);
@@ -925,6 +924,20 @@ void EmitMissEvent(CharData *ch, CharData *victim, const char *reason) {
 	observability::EmitToAllSinks(ev);
 }
 
+// "имя #внум" для моба и просто имя для игрока. Номер читается только у NPC: GET_MOB_VNUM на
+// игроке лезет в mob_index по отрицательному индексу (то же предостережение стоит ниже, в расчете
+// предела damroll для поднятых).
+std::string DescribeFighter(CharData *ch) {
+	if (!ch) {
+		return "отсутствует";
+	}
+	const char *name = GET_NAME(ch) ? GET_NAME(ch) : "безымянный";
+	if (ch->IsNpc()) {
+		return fmt::format("{} #{}", name, GET_MOB_VNUM(ch));
+	}
+	return name;
+}
+
 }  // namespace
 
 void hit(CharData *ch, CharData *victim, ESkill type, fight::AttackType weapon) {
@@ -932,9 +945,18 @@ void hit(CharData *ch, CharData *victim, ESkill type, fight::AttackType weapon) 
 		return;
 	}
 	if (!ch || ch->purged() || victim->purged()) {
-		log("SYSERROR: ch = %s, victim = %s (%s:%d)",
+		// Удаленный бьющий и жертва, умершая в этом же пульсе, -- разные беды, а строка была на
+		// обе одна и не называла никого. Жертва тут обычное дело: в групповом бою первый удар
+		// убивает, остальные замахи того же пульса приходят в пустоту, и возврат правильный.
+		// Удаленный бьющий -- настоящая ошибка, кто-то держит указатель на мертвого. Пока в
+		// строке не было ни имен, ни умения, одно пряталось за потоком другого: замах двуручника
+		// по убитому давал под две с половиной тысячи строк в сутки и перекрывал все остальное
+		// (#4242). Начало строки оставлено прежним, чтобы не ломать уже настроенные выборки.
+		log("SYSERROR: ch = %s, victim = %s, бьющий %s, жертва %s, умение %s (%s:%d)",
 			ch ? (ch->purged() ? "purged" : "true") : "false",
-			victim->purged() ? "purged" : "true", __FILE__, __LINE__);
+			victim->purged() ? "purged" : "true",
+			DescribeFighter(ch).c_str(), DescribeFighter(victim).c_str(),
+			MUD::Skill(type).GetName(), __FILE__, __LINE__);
 		return;
 	}
 

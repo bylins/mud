@@ -40,8 +40,12 @@ abilities::EAbility FixNameAndFindAbilityId(const std::string &name);
 
 ESpell FindSpellIdWithName(const std::string &name);
 
+// target_word_used (if given) -- whether `t` named the target (a character, an object, a direction):
+// false when the spell ignores targets (kTarIgnore, kTarRoomThis) or `t` is empty, so the word is
+// left to the spell (CastArgs::target_words).
 int FindCastTarget(ESpell spell_id, const char *t, CharData *ch, CharData **tch, ObjData **tobj, RoomData **troom,
-		int *dir = nullptr);  // kTarDirection -> *dir = parsed direction
+		int *dir = nullptr,  // kTarDirection -> *dir = parsed direction
+		bool *target_word_used = nullptr);
 void SaySpell(CharData *ch, ESpell spell_id, CharData *tch, ObjData *tobj);
 
 // True if `caster` bypasses the spell's room-level <blocking> (kNoMagic etc.).
@@ -96,6 +100,11 @@ int CalcNoisyAmount(double floor_val, double scaled, double sigma, int cap,
 // the item acts on its own.
 [[nodiscard]] int MagicItemSkill(const ObjData *item);
 [[nodiscard]] int MagicItemStat(const ObjData *item);
+
+// One brew-luck draw for a crafted potion, encoded for kPotionBrewRoll. It is a standard-normal z,
+// frozen at brewing so every quaff is identical; each of the potion's spells scales it by its own
+// sigma at cast. Stored as (z + kBrewRollBias) * kBrewRollScale, always > 0.
+[[nodiscard]] int RollPotionBrewLuck();
 
 // Сила вещи, которую сделал игрок, посчитана по его умению (kMakerSkill/kMakerStat) и
 // записана в самой вещи. У вещи из прототипа этих ключей нет, MagicItemPotency берет зашитые

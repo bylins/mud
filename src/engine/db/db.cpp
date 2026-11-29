@@ -21,6 +21,7 @@
 #include "gameplay/communication/boards/boards.h"
 #include "engine/boot/boot_data_files.h"
 #include "engine/boot/boot_index.h"
+#include "engine/boot/legacy_files.h"
 #include "gameplay/communication/social.h"
 #include "gameplay/crafting/jewelry.h"
 #include "gameplay/crafting/mining.h"
@@ -85,6 +86,7 @@
 #include "gameplay/communication/social.h"
 #include "player_index.h"
 #include "world_checksum.h"
+#include "world_revision.h"
 #include "legacy_world_data_source.h"
 #include "world_data_source_base.h"
 #ifdef HAVE_SQLITE
@@ -520,7 +522,7 @@ std::unique_ptr<world_loader::IWorldDataSource> CreateWorldSourceByName(const st
 #endif
 	}
 	if (name == "legacy") {
-		return world_loader::CreateLegacyDataSource();
+		return world_loader::CreateLegacyDataSource(LIB_WORLD);
 	}
 	log("SYSERR: unknown world source '%s' in <world_loader><sources>", name.c_str());
 	return nullptr;
@@ -769,10 +771,43 @@ void GameLoader::BootWorld(std::unique_ptr<world_loader::IWorldDataSource> data_
 	// конфиг спеллов грузит BootMudDataBase для боевого сервера, но путь `-S`
 	// resave / scheck его пропускает -- иначе имена спеллов остаются "!undefined!".
 	// Guarded, чтобы обычный boot не перезагружал уже загруженное.
+	// Способности мобов (строки Feat:): legacy-загрузчик отбрасывает неизвестные
+	// способности, а medit пишет их, обходя реестр. Без конфига -S терял все способности
+	// мобов. Тот же случай, что со skills/spells выше.
+	if (!MUD::Feats().IsInitizalized())
+	{
+		MUD::CfgManager().LoadCfg("feat_msg");   // issue.thing-names: names before feats
+		MUD::CfgManager().LoadCfg("feats");
+	}
+
 	if (!MUD::Spells().IsInitizalized())
 	{
 		MUD::CfgManager().LoadCfg("spell_msg");   // имена спеллов (spell_msg.xml), читаются при загрузке spells
 		MUD::CfgManager().LoadCfg("spells");
+	}
+
+	// То же, что со спеллами выше, но для трех оставшихся источников подписей:
+	// тип атаки оружия (GetAttackTypeDescription -> hit_msg.xml), название валюты
+	// (MUD::Currency().GetName()) и названия способностей мобов (MUD::Feat().GetName()).
+	// Без них `circle -S` писал "ERROR: message not found", "тип валюты" и пустую
+	// подпись вместо слова -- на весь мир это 2841, 192 и больше 14 тысяч подписей,
+	// то есть любая конвертация мира стирала их начисто. Данные при этом не страдают:
+	// теряется только читаемая подпись рядом со значением.
+	if (!MUD::FightMessages().IsInitizalized())
+	{
+		MUD::CfgManager().LoadCfg("hit_msg");
+	}
+	if (!MUD::Feats().IsInitizalized())
+	{
+		MUD::CfgManager().LoadCfg("feat_msg");   // issue.thing-names: названия до самих способностей
+		MUD::CfgManager().LoadCfg("feats");
+	}
+	if (!MUD::Currencies().IsInitizalized())
+	{
+		// issue.thing-names: название валюты лежит в currency_msg.xml, и читают его
+		// при загрузке currencies.xml -- порядок тот же, что в BootMudDataBase.
+		MUD::CfgManager().LoadCfg("currency_msg");
+		MUD::CfgManager().LoadCfg("currencies");
 	}
 
 	// Create data source if none provided. Runtime selection comes from
@@ -810,10 +845,26 @@ void GameLoader::BootWorld(std::unique_ptr<world_loader::IWorldDataSource> data_
 #elif defined(HAVE_SQLITE)
 		data_source = world_loader::CreateSqliteDataSource("worlddata/world.db");
 #else
-		data_source = world_loader::CreateLegacyDataSource();
+		data_source = world_loader::CreateLegacyDataSource(LIB_WORLD);
 #endif
 	}
 	log("Using data source: %s", data_source->GetName().c_str());
+
+	// Ревизия мира читается здесь, а не впечатывается в бинарь: мир -- отдельный
+	// репозиторий, он выкладывается независимо от сборки, и один бинарь за свою
+	// жизнь видит несколько ревизий мира (см. world_revision.h). К этому месту
+	// каталог мира уже известен.
+	world_revision::Load(LIB_WORLD, MUD::StateManager().Path(state::EStateFile::kWorldEdits));
+	if (world_revision::Get().empty()) {
+		log("World revision: unknown (neither %s.git nor %sREVISION)", LIB_WORLD, LIB_WORLD);
+	} else if (world_revision::Date().empty()) {
+		log("World revision: %s", world_revision::Get().c_str());
+	} else {
+		log("World revision: %s, deployed %s", world_revision::Get().c_str(), world_revision::Date().c_str());
+	}
+	if (const std::string world_edits = world_revision::FormatEdits(); !world_edits.empty()) {
+		log("World changed on disk since that revision: %s", world_edits.c_str());
+	}
 
 	// Register data source in manager for OLC access
 	auto* ds_ptr = data_source.get();
@@ -1255,6 +1306,10 @@ void BootMudDataBase() {
 	log("Loading undecayable object criterions.");
 	MUD::CfgManager().LoadCfg("stable_objs");
 
+	boot_profiler.next_step("Loading piety rules");
+	log("Loading piety rules.");
+	MUD::CfgManager().LoadCfg("piety");   // issue #2689: cfg/mechanics/piety.xml
+
 	boot_profiler.next_step("Loading ingredients magic");
 	log("Booting IM");
 	initIngredientsMagic();
@@ -1295,7 +1350,7 @@ void BootMudDataBase() {
 
 	boot_profiler.next_step("Loading help entries");
 	log("Loading help entries.");
-	GameLoader::BootIndex(DB_BOOT_HLP);
+	GameLoader::BootIndex(DB_BOOT_HLP, LegacyFiles::Help(LIB_HELP));
 
 	boot_profiler.next_step("Loading socials");
 	log("Loading socials.");
@@ -1343,6 +1398,15 @@ void BootMudDataBase() {
 	log("Reading banned site, proxy, privileges and invalid-name list.");
 	ban = new BanList();
 	ReadCharacterInvalidNamesList();
+
+	// Названия племен нужны раньше самих племен: сейв игрока пишет в .player строку
+	// "Race: <номер> <название>" (char_player.cpp, SaveChar), а на буте игроки
+	// сохраняются уже здесь -- роспуск клана ниже удаляет из него участников и пишет
+	// их файлы. Пока RaceMessages пуст, в файл уезжает "Race: 2 ERROR: message not
+	// found": движку это не мешает (обратно читается номер), но строка остается в
+	// файле игрока до следующего сейва уже в игре. Сам реестр племен (pc_races)
+	// грузится позже, там, где для него уже готовы города и области.
+	MUD::CfgManager().LoadCfg("pc_race_msg");   // issue.player-races-rework: names before races
 
 	boot_profiler.next_step("Loading rented objects info");
 	log("Booting rented objects info");
@@ -1409,7 +1473,8 @@ void BootMudDataBase() {
 	MUD::CfgManager().LoadCfg("region_msg");   // issue.regions: messages before regions
 	MUD::CfgManager().LoadCfg("regions");
 	MUD::CfgManager().LoadCfg("animate_dead");   // issue.animate-dead: cfg/mechanics/animate_dead.xml
-	MUD::CfgManager().LoadCfg("pc_race_msg");   // issue.player-races-rework: names before races
+	// pc_race_msg прочитан выше, перед загрузкой кланов -- названия племен нужны сейву
+	// игрока, а он случается до этого места.
 	MUD::CfgManager().LoadCfg("pc_races");
 
 	boot_profiler.next_step("Loading runestones for 'town portal' spell");
@@ -1736,12 +1801,11 @@ int GameLoader::ResaveWorld(const std::string &target_dir, const std::string &ta
 		return 1;
 #endif
 	} else if (fmt == "legacy") {
-		// Legacy save uses OLC functions that write to "world/{wld,mob,...}/"
-		// relative to cwd. LegacyWorldDataSource owns its world_dir and
-		// chdir's into it for each Save* call (creating the layout first), so
-		// the saved tree lands under <target_dir>/world/. Symmetric with the
-		// YAML/SQLite factories below.
-		saver = world_loader::CreateLegacyDataSource(target_dir);
+		// The tree lands in <target_dir>/{wld,mob,obj,zon,trg}/, like the YAML
+		// export puts <target_dir>/zones/ (#3301). rebuild_indexes: the OLC
+		// save routines don't maintain the boot indexes, FinalizeResave()
+		// regenerates them for the fresh tree.
+		saver = world_loader::CreateLegacyDataSource(target_dir, true);
 	} else {
 		log("SYSERR: ResaveWorld: unknown target format '%s'", fmt.c_str());
 		return 1;
@@ -1781,10 +1845,10 @@ int GameLoader::ResaveWorld(const std::string &target_dir, const std::string &ta
 	return errors;
 }
 
-void GameLoader::BootIndex(const EBootType mode) {
+void GameLoader::BootIndex(const EBootType mode, const LegacyFiles &files) {
 	log("Index booting %d", mode);
 
-	auto index = IndexFileFactory::get_index(mode);
+	auto index = IndexFileFactory::get_index(mode, files);
 	if (!index->open()) {
 		fatal_log("Failed to open index file (mode=%d)", static_cast<int>(mode));
 	}
@@ -1794,7 +1858,7 @@ void GameLoader::BootIndex(const EBootType mode) {
 
 	const auto data_file_factory = DataFileFactory::create();
 	for (const auto &entry : *index) {
-		auto data_file = data_file_factory->get_file(mode, entry);
+		auto data_file = data_file_factory->get_file(mode, files.Entry(mode, entry).string());
 		if (!data_file->open()) {
 			continue;    // TODO: we need to react somehow.
 		}
@@ -2169,12 +2233,25 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 			// только когда два предмета попадают в один слот и сталкиваются там
 			// ("Char is already equipped"), как было у сестрицы-мавки в 422. Говорим о таком
 			// один раз на буте; надевать продолжаем как раньше -- правка данных за автором зоны.
+			// У двух слотов своего флага надевания нет (WearFlagByEquipPos отдает на них
+			// kUndefined), и проверка молчала как раз там, куда можно засунуть что угодно:
+			// в нулевой слот зоны кладут ключи, воду и еду. Правила берем те же, по которым
+			// предмет туда попадает у игрока: в kLight пускают только kLightSource
+			// (do_equip.cpp, perform_wear), в kChest -- как и в kNeck, по флагу kNeck
+			// (auto_equip, obj_save.cpp).
 			const auto &proto = obj_proto[reset_cmd.arg1];
 			const bool pos_in_range = reset_cmd.arg3 >= 0 && reset_cmd.arg3 < EEquipPos::kNumEquipPos;
-			const auto required = pos_in_range
-								  ? WearFlagByEquipPos(static_cast<EEquipPos>(reset_cmd.arg3))
-								  : EWearFlag::kUndefined;
-			if (proto && required != EWearFlag::kUndefined && !CAN_WEAR(proto.get(), required)) {
+			const auto pos = pos_in_range
+							 ? static_cast<EEquipPos>(reset_cmd.arg3)
+							 : EEquipPos::kNumEquipPos;
+			const auto required = (pos == EEquipPos::kChest)
+								  ? EWearFlag::kNeck
+								  : (pos_in_range ? WearFlagByEquipPos(pos) : EWearFlag::kUndefined);
+			if (proto && pos == EEquipPos::kLight && proto->get_type() != EObjType::kLightSource) {
+				sprintf(local_buf, "obj #%d on mob #%d is not worn in slot %d, it is not a light source",
+						proto->get_vnum(), last_mob, reset_cmd.arg3);
+				LogZoneError(zone_data, cmd_no, local_buf);
+			} else if (proto && required != EWearFlag::kUndefined && !CAN_WEAR(proto.get(), required)) {
 				sprintf(local_buf, "obj #%d on mob #%d is not worn in slot %d, its wear flags forbid it",
 						proto->get_vnum(), last_mob, reset_cmd.arg3);
 				LogZoneError(zone_data, cmd_no, local_buf);
