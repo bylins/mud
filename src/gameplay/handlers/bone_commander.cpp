@@ -93,6 +93,26 @@ int CountClawWounds(CharData *victim) {
 	return 0;
 }
 
+// Запрет переключения держится, пока скелет бьёт: срок короткий и обновляется каждым попаданием
+// (SkeletonHit зовётся на kPostHit). Отстал или погиб -- жертва отпускается через раунд-два.
+constexpr int kNoSwitchRounds = 2;
+
+// Продлить СВОЙ запрет переключения, не касаясь чужих. Тот же аффект кладут яды -- белена, дурман,
+// скополия, -- и у них он несёт свою прибавку (урон, спасы). Общее слияние ImposeAffect сличает
+// только тип и, увидев нашу пустую клетку (location kNone), затёрло бы их модификатор нулём.
+// Поэтому ищем ровно свой узел: пустая клетка и наш автор.
+bool RefreshOwnNoSwitch(CharData *victim, int owner_uid, int duration) {
+	for (const auto &affect : victim->affected) {
+		if (affect->affect_type == EAffect::kNoBattleSwitch
+				&& affect->location == EApply::kNone
+				&& affect->caster_id == owner_uid) {
+			affect->duration = std::max(affect->duration, duration);
+			return true;
+		}
+	}
+	return false;
+}
+
 }  // namespace
 
 namespace handlers {
@@ -161,24 +181,28 @@ EStageResult SkeletonHit(ActionContext &ctx) {
 		// хозяина: иначе добитый кровотечением моб не засчитается никому -- скелет не игрок.
 		// Слияние по максимуму (ImposeAffect без флагов стакинга): чужой яд -- татев или с оружия --
 		// бывает сильнее нашего, затирать его своим числом ран нельзя.
+		// Автор и кровотечения, и запрета -- хозяин свиты: по нему узнаётся свой узел, даже если
+		// бивший скелет погиб и бьёт уже следующий.
+		const int owner_uid = mob->get_master() ? mob->get_master()->get_uid() : mob->get_uid();
 		const int wounds = CountClawWounds(victim);
 		Affect<EApply> bleed;
 		bleed.affect_type = EAffect::kPoisoned;
 		bleed.location = EApply::kPoison;
 		bleed.modifier = wounds;
 		bleed.duration = duration;
-		bleed.caster_id = mob->get_master() ? mob->get_master()->get_uid() : mob->get_uid();
+		bleed.caster_id = owner_uid;
 		ImposeAffect(victim, bleed);
 
-		if (wounds >= cuts_needed && !AFF_FLAGGED(victim, EAffect::kNoBattleSwitch)) {
+		if (wounds >= cuts_needed && !RefreshOwnNoSwitch(victim, owner_uid, kNoSwitchRounds)) {
 			Affect<EApply> af;
 			af.affect_type = EAffect::kNoBattleSwitch;
 			af.location = EApply::kNone;
 			af.modifier = 0;
-			af.duration = duration;
-			af.caster_id = mob->get_uid();
+			af.duration = kNoSwitchRounds;
+			af.caster_id = owner_uid;
 			af.battleflag = {kAfBattledec, kAfCurable};
 			affect_to_char(victim, af);
+			// Сообщаем только когда запрет лёг заново: продление молчит, иначе строка на каждый удар.
 			act("$n затих$q, не в силах оторваться от своего противника.",
 				false, victim, nullptr, nullptr, kToRoom | kToArenaListen);
 		}
