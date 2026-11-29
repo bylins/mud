@@ -112,7 +112,7 @@ bool StartProcedure(LuaRuntimeContext runtime, const sol::object &vnum, const so
 		return LogLuaApiError(runtime, "Lua procedure: attached trigger is not Lua");
 	}
 
-	if (!runtime.trigger_context || !runtime.procedure)
+	if (!runtime.trigger_context)
 	{
 		return LogLuaApiError(runtime, "Lua procedure: current trigger context is unavailable");
 	}
@@ -128,7 +128,6 @@ bool StartProcedure(LuaRuntimeContext runtime, const sol::object &vnum, const so
 		return LogLuaApiError(runtime, "Lua procedure: attached trigger prototype is unavailable");
 	}
 
-	*frame.args = *runtime.procedure->args;
 	if (args && args->valid())
 	{
 		if (!args->is<sol::table>())

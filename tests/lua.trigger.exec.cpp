@@ -432,6 +432,30 @@ TEST_F(LuaTriggerExecTest, GlobalRebindDefersWaitingCloneCleanupSafely) {
 	EXPECT_EQ(trig_index[child]->total_online, 1);
 }
 
+TEST_F(LuaTriggerExecTest, ExecAndRunReceiveOnlyExplicitArguments) {
+	const int child = AddPrototype(7583, R"(
+		ctx.out.quest = ctx.args.quest
+		ctx.out.delta = ctx.args.delta
+		return 0
+	)");
+	Attach(owner_->script.get(), child);
+	const int parent = AddPrototype(7582, R"(
+		ctx.args.quest = 206
+		ctx.args.delta = 3
+		for _, call in ipairs({mud.exec, mud.run}) do
+			local ok, empty = call(7583, ctx.owner)
+			if not ok or empty.quest ~= nil or empty.delta ~= nil then return 0 end
+			local started, out = call(7583, ctx.owner, {delta = ctx.args.delta})
+			if not started or out.quest ~= nil or out.delta ~= 3 then return 0 end
+		end
+		return 42
+	)");
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.owner = owner_.get();
+	EXPECT_EQ(Run(parent, context), 42);
+}
+
 TEST_F(LuaTriggerExecTest, ExecCopiesArgumentsAndReturnsPerCallOutputAcrossWait) {
 	const int child = AddPrototype(7581, R"(
 		ctx.out.before = ctx.args.base + ctx.args.delta
@@ -442,7 +466,7 @@ TEST_F(LuaTriggerExecTest, ExecCopiesArgumentsAndReturnsPerCallOutputAcrossWait)
 	Attach(owner_->script.get(), child);
 	const int parent = AddPrototype(7580, R"(
 		ctx.args.base = 10
-		local a, first = mud.exec(7581, ctx.owner, {delta = 1})
+		local a, first = mud.exec(7581, ctx.owner, {base = ctx.args.base, delta = 1})
 		local b, second = mud.exec(7581, ctx.owner, {base = 20, delta = 2})
 		if not a or not b or first.before ~= 11 or second.before ~= 22 then return 0 end
 		if ctx.args.base ~= 10 or first.after ~= nil then return 0 end

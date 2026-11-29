@@ -736,7 +736,6 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 	{
 		state->procedure = *procedure;
 	}
-	state->runtime.procedure = &state->procedure;
 	state->owner_uid = ctx.owner ? ctx.owner->get_uid() : 0;
 	state->owner_obj_id = ctx.owner_obj ? ctx.owner_obj->get_id() : 0;
 	state->actor_uid = ctx.actor ? ctx.actor->get_uid() : 0;

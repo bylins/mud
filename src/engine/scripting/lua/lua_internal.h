@@ -68,7 +68,6 @@ struct LuaRuntimeContext {
 	RoomRnum owner_room = kNowhere;
 	const LuaTriggerContext *trigger_context = nullptr;
 	int exec_depth = 0;
-	LuaProcedureFrame *procedure = nullptr;
 	int default_result = 1;
 	void *wait_state = nullptr;
 };
