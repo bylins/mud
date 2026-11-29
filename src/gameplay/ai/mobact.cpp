@@ -42,7 +42,7 @@
 #include "engine/core/char_equip_flags.h"
 #include "engine/core/obj_handler.h"
 #include "engine/entities/char_data.h"
-#include "gameplay/magic/magic_rooms.h"  // room_spells::ERoomAffect
+#include "gameplay/affects/room_affects.h"  // room_affects::ERoomAffect
 #include "gameplay/abilities/timed_abilities.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
@@ -51,6 +51,7 @@
 #include "gameplay/fight/pk.h"
 #include "utils/random.h"
 #include "gameplay/clans/house.h"
+#include "gameplay/fight/common.h"
 #include "gameplay/fight/fight.h"
 #include "gameplay/fight/fight_hit.h"
 #include "gameplay/ai/mob_memory.h"
@@ -65,8 +66,6 @@
 #include <vector>
 
 // external structs
-extern int no_specials;
-
 int npc_scavenge(CharData *ch);
 int npc_loot(CharData *ch);
 int npc_move(CharData *ch, int dir, int need_specials_check);
@@ -91,6 +90,13 @@ const short kCharacterHpForMobPriorityAttack{100};
 // kGreatHelper ("помогает издали") -- три ближайших.
 const int kHelperRange{1};
 const int kGreatHelperRange{3};
+
+// Через сколько пульсов помощник с пометкой "иду на помощь" делает шаг. Считать надо
+// кратно десяти: mobile_activity зарегистрирована в хербите с модулем 10, то есть зовется
+// раз в 10 пульсов, а пульс -- 40 мс. Отсюда 10 -> 0,4 с на клетку, 20 -> 0,8 с,
+// 30 -> 1,2 с. Ровно секунда не выражается: 25 пульсов не кратно десяти, поэтому берем
+// ближайшее в сторону "успеет" -- 0,8 с на клетку, три клетки за 2,4 секунды.
+const int kHelpStepPulses{20};
 
 // Сколько времени и клеток ушло на поиск драки за весь обход character_list. Счетчики
 // сбрасываются в начале mobile_activity и печатаются в ее же итоговый лог.
@@ -333,6 +339,8 @@ int npc_track(CharData *ch) {
 	return kBfsError;
 }
 
+// A random group member standing in formation who is able to take the blow. When everyone stands in
+// formation, no one is behind it to cover.
 CharData *selectRandomSkirmisherFromGroup(CharData *leader) {
 	target_resolver::FriendsRosterType roster{leader};
 	auto isSkirmisher = [](CharData *ch) { return ch->IsFlagged(EPrf::kSkirmisher); };
@@ -340,7 +348,7 @@ CharData *selectRandomSkirmisherFromGroup(CharData *leader) {
 	if (skirmishers == 0 || skirmishers == roster.amount()) {
 		return nullptr;
 	}
-	return roster.getRandomItem(isSkirmisher);
+	return roster.getRandomItem(IsActiveSkirmisher);
 }
 
 CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *initialVictim) {
@@ -836,14 +844,14 @@ void do_aggressive_mob(CharData *ch, bool respect_sneak, bool respect_hide_and_c
 	if (extra_aggressive(ch, nullptr)) {
 		const auto &room = world[ch->in_room];
 		for (auto affect_it = room->affected.begin(); affect_it != room->affected.end(); ++affect_it) {
-			if (affect_it->get()->affect_type == room_spells::ERoomAffect::kRuneLabel && (affect_it != room->affected.end())) {
+			if (affect_it->get()->affect_type == room_affects::ERoomAffect::kRuneLabel && (affect_it != room->affected.end())) {
 				act("$n шаркнул$g несколько раз по светящимся рунам, полностью их уничтожив.",
 					false,
 					ch,
 					nullptr,
 					nullptr,
 					kToRoom | kToArenaListen);
-				room_spells::RoomRemoveAffect(world[ch->in_room], affect_it);
+				room_affects::RoomRemoveAffect(world[ch->in_room], affect_it);
 				break;
 			}
 		}
@@ -922,6 +930,17 @@ bool WorthHelping(CharData *helper, CharData *fighter) {
 		&& !mount::IsHorse(fighter)
 		&& fighter->GetEnemy()
 		&& alignment::SameAlign(helper, fighter);
+}
+
+// Условия, при которых моб вообще ходит на помощь. Вынесены из блока помощи, потому что
+// те же условия проверяются раньше -- на пометке "иду на помощь": моб, которого захармили,
+// усадили, ослепили или сделали kSentinel, должен вернуться к общему ритму сразу.
+bool CanRunToHelp(CharData *ch) {
+	return ch->IsFlagged(EMobFlag::kHelper)
+		&& !ch->IsFlagged(EMobFlag::kSentinel)
+		&& !AFF_FLAGGED(ch, EAffect::kBlind)
+		&& !ch->has_master()
+		&& ch->GetPosition() == EPosition::kStand;
 }
 
 // Есть ли в комнате драка, из которой помощнику уходить не следует.
@@ -1076,7 +1095,18 @@ void mobile_activity(int activity_level, int missed_pulses) {
 	  if (ch_activity - activity_lev < missed_pulses && ch_activity - activity_lev >= 0) {
 		  ch_activity = activity_lev;
 	  }
-	  if (ch_activity != activity_lev
+	  // Помощник, идущий на драку, ходит каждый проход, а не раз в свой слот: слот
+	  // приходит раз в kPulseMobile (10 секунд), и три клетки заняли бы полминуты --
+	  // дольше самой драки, отчего помощь и не доходила. Пометка держится только пока
+	  // условия помощи в силе: моб захарменный, усаженный, ослеплённый или ставший
+	  // kSentinel возвращается к общему ритму сразу, не дожидаясь блока помощи.
+	  if (ch->Temporary.get(ECharExtraFlag::kGoesToHelp) && !CanRunToHelp(ch.get())) {
+		  ch->Temporary.unset(ECharExtraFlag::kGoesToHelp);
+	  }
+	  const bool goes_to_help = ch->Temporary.get(ECharExtraFlag::kGoesToHelp)
+		  && (activity_level % kHelpStepPulses == 0);
+
+	  if ((ch_activity != activity_lev && !goes_to_help)
 		  || (was_in = ch->in_room) == kNowhere
 		  || GET_ROOM_VNUM(ch->in_room) % 100 == 99) {
 		  continue;
@@ -1084,19 +1114,6 @@ void mobile_activity(int activity_level, int missed_pulses) {
 	  ++processed_mobs;
 	  character_list.mark_active(ch.get());    // #3414: запомнить активного моба для point_update
 
-	  // Examine call for special procedure
-	  if (ch->IsFlagged(EMobFlag::kSpec) && !no_specials) {
-		  if (mob_index[ch->get_rnum()].func == nullptr) {
-			  log("SYSERR: %s (#%d): Attempting to call non-existing mob function.",
-				  GET_NAME(ch), GET_MOB_VNUM(ch));
-			  ch->UnsetFlag(EMobFlag::kSpec);
-		  } else {
-			  char empty_arg[kMaxStringLength] = "";
-			  if ((mob_index[ch->get_rnum()].func)(ch.get(), ch.get(), 0, empty_arg)) {
-				  continue;    // go to next char
-			  }
-		  }
-	  }
 	  // Extract free horses
 	if (AFF_FLAGGED(ch, EAffect::kHorse) && ch->IsFlagged(EMobFlag::kMounting) && !ch->has_master()) {
 		act("Возникший как из-под земли цыган ловко вскочил на $n3 и унесся прочь.",
@@ -1286,17 +1303,25 @@ void mobile_activity(int activity_level, int missed_pulses) {
 	  // GET_DEST/npc_walk и npc_track работают только при door == kBfsError, то есть
 	  // когда помогать некому.
 	  bool holds_room = false;
-	  if (ch->IsFlagged(EMobFlag::kHelper)
-		  && !ch->IsFlagged(EMobFlag::kSentinel)
-		  && !AFF_FLAGGED(ch, EAffect::kBlind)
-		  && !ch->has_master()
-		  && ch->GetPosition() == EPosition::kStand) {
+	  if (CanRunToHelp(ch.get())) {
 		  holds_room = HoldsRoomForHelp(ch.get(), ch->in_room);
 
 		  if (!holds_room) {
 			  door = FindHelpDirection(ch.get(),
 									   ch->IsFlagged(EMobFlag::kGreatHelper)
 										   ? kGreatHelperRange : kHelperRange);
+		  }
+
+		  // Пометка "иду на помощь" -- только для kGreatHelper: обычному помощнику идти
+		  // некуда, драка у него в соседней клетке и доходит за один шаг.
+		  if (ch->IsFlagged(EMobFlag::kGreatHelper)) {
+			  if (!holds_room && door != kBfsError) {
+				  ch->Temporary.set(ECharExtraFlag::kGoesToHelp);
+			  } else {
+				  // Либо дошёл (драка в своей клетке), либо помогать больше некому:
+				  // цель убили, пока он шёл, или драка кончилась сама.
+				  ch->Temporary.unset(ECharExtraFlag::kGoesToHelp);
+			  }
 		  }
 	  }
 

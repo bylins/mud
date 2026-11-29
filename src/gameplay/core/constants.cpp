@@ -303,11 +303,12 @@ const char *action_bits[] = {"*спец",
 							 "открывает двери",
 							 "игнорирует !моб",
 							 "игнорирует мирные",
-							 "*оживлен",
-							 // issue.mob-flag-names: в EMobFlag между kResurrected (бит 13) и
-							 // kNoResurrection (бит 20) пропуск -- шесть битов никем не заняты.
-							 // Без этих заполнителей имена съезжали на шесть позиций, и три
+							 // issue.mob-flag-names: в EMobFlag между kIgnoresPeaceRoom (бит 12) и
+							 // kNoResurrection (бит 20) пропуск -- семь битов никем не заняты
+							 // (бит 13 освободил kResurrected, уехавший в ECharExtraFlag).
+							 // Без этих заполнителей имена съезжали на семь позиций, и три
 							 // последних флага печатались в stat как UNDEF.
+							 "*",
 							 "*",
 							 "*",
 							 "*",
@@ -323,6 +324,7 @@ const char *action_bits[] = {"*спец",
 							 "помогает издали",
 							 "\n"
 };
+
 
 const char *function_bits[] = {"!север",
 							   "!восток",
@@ -450,12 +452,6 @@ const char *preference_bits[] = {"краткий",
 								 "воровская заточка",
 								 "\n"
 };
-
-// Room-affect description arrays retired (issue.sight-fmt): per-spell sheaves in
-// lib/cfg/spell_msg.xml now carry kRoomAffectVisible / kRoomAffectInvisible /
-// kRoomAffectSelfInvisible. show_room_affects() in sight.cpp picks the variant
-// from the viewer's kDetectMagic flag and caster id. The previously-unused
-// `int xdfa = 11;` companion symbol is gone with them.
 
 /*
  * WEAR_x - for eq list
@@ -831,6 +827,14 @@ struct WeaponApplies weapon_app[kBaseStatTableSize] = {};
 
 namespace {
 
+// Имена ролей моба для показа. Порядок здесь -- это НОМЕРА БИТ в CharData::role_ (бит 0 =
+// "босс"), а не значения EMobClass: в перечислении первым стоит kUndefined, и значение роли
+// на единицу больше её бита. Печать (stat, liblist, medit, админ-API) ходит по битам и берёт
+// имя по тому же номеру, а код, которому нужна конкретная роль, обязан брать индекс через
+// RoleBit(EMobClass). Две нумерации по одним и тем же девяти битам уже разошлись однажды --
+// так боссы на год перестали быть боссами для механик; свести их к одному источнику
+// (mob_classes.xml) -- отдельная задача.
+// Имя переменной досталось от рас копипастой, к расам таблица отношения не имеет.
 const char *tmp_npc_race_types[] =
 	{
 		"босс",
@@ -1004,42 +1008,6 @@ const char *month_name_o[] = {"месяц Зимы",
 							  "месяц Древней Тьмы",
 							  "месяц Великого Зла"
 };
-
-
-const char *pray_metter[] = {"- Яриле",
-							 "- Макоши",
-							 "- Перуну",
-							 "- Велесу",
-							 "* Пресвятой-Богородице",
-							 "* Николе-Угоднику",
-							 "* Илие-Пророку",
-							 "* Георгию-Победоносцу",
-							 "\n"
-};
-
-const char *pray_whom[] = {"Яриле",
-						   "Макоши",
-						   "Перуну",
-						   "Велесу",
-						   "Пресвятой-Богородице",
-						   "Николе-Угоднику",
-						   "Илие-Пророку",
-						   "Георгию-Победоносцу",
-						   "\n"
-};
-
-// Fields : whom location modifier bitvector battleflag
-std::vector<PrayAffect> pray_affect =
-	{
-		{0, EApply::kNone, 0, to_underlying(EAffect::kInfravision), 0},    // Ярило
-		{1, EApply::kHpRegen, 50, 0, 0},    // Мокошь
-		{2, EApply::kStr, 1, 0, 0},    // Перун
-		{3, EApply::kDex, 1, 0, 0},    // Велес
-		{4, EApply::kMorale, 5, 0, 0},    // Дева Мария
-		{5, EApply::kInt, 1, 0, 0},    // Никола Угодник
-		{6, EApply::kHitroll, 2, 0, 0},    // Илия Пророк
-		{7, EApply::kDamroll, 1, 0, 0}    // Григорий Победоносец
-	};
 
 // Количество маны волхва
 int mana[kBaseStatTableSize] = {};

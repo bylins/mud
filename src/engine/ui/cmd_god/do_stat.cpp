@@ -309,6 +309,13 @@ void do_stat_character(CharData *ch, CharData *k, const int virt) {
 		SendMsgToChar(sline, ch);
 	}
 
+	// Рантаймовые метки (CharData::Temporary): в MOB-флагах их нет и в файл они не попадают,
+	// так что иначе их не увидеть вовсе. Строка идёт и на игроке -- половина меток про него
+	// (скрытность, подкрадывание, маскировка).
+	const auto extra_marks = NamesOfCharExtraFlags(k->Temporary);
+	SendMsgToChar(fmt::format("Рантайм-метки: &y{}&n\r\n",
+							  extra_marks.empty() ? "ничего" : extra_marks), ch);
+
 	if (k->IsNpc()) {
 		SendMsgToChar(fmt::format("MOB флаги: &c{}&n\r\n",
 								  k->char_specials.saved.mob_flags.sprintbits(action_bits, ",", 4)), ch);
@@ -1227,9 +1234,9 @@ void do_stat_room(CharData *ch, const int rnum = 0) {
 		std::string affects_line("&GАффекты на комнате:\r\n&n");
 		for (const auto &aff : rm->affected) {
 			affects_line += fmt::format("       Заклинание \"{}\" (длит: {}, модиф: {}, сила: {:.1f}) - {}.\r\n",
-										NAME_BY_ITEM<room_spells::ERoomAffect>(aff->affect_type),
+										NAME_BY_ITEM<room_affects::ERoomAffect>(aff->affect_type),
 										aff->duration,
-										room_spells::IsPortalAffect(aff->affect_type)
+										room_affects::IsPortalAffect(aff->affect_type)
 											? world[aff->modifier]->vnum : aff->modifier,
 										aff->potency,
 										(k = find_char(aff->caster_id)) ? GET_NAME(k) : "неизвестно");
@@ -1247,9 +1254,9 @@ void do_stat_room(CharData *ch, const int rnum = 0) {
 		for (const auto &aff : ex->affected) {
 			exit_affects += fmt::format("       Заклинание \"{}\" (длит: {}, модиф: {}, сила: {:.1f}, "
 										"заряды: {}) - {}.\r\n",
-										NAME_BY_ITEM<room_spells::ERoomAffect>(aff->affect_type),
+										NAME_BY_ITEM<room_affects::ERoomAffect>(aff->affect_type),
 										aff->duration, aff->modifier, aff->potency,
-										(aff->charges == -1 ? "беск" : std::to_string(aff->charges)),
+										(aff->charges == kUnlimitedAffectCharges ? "беск" : std::to_string(aff->charges)),
 										(k = find_char(aff->caster_id)) ? GET_NAME(k) : "неизвестно");
 		}
 		SendMsgToChar(exit_affects, ch);

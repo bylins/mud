@@ -1,6 +1,7 @@
 #include "do_inspect.h"
 #include "administration/privilege.h"
 
+#include <ctime>
 #include <memory>
 #include <iostream>
 
@@ -25,6 +26,21 @@ const char *kUndefined{"undefined"};
 // Адрес последнего входа не сохранялся до 2008 года -- у старых персонажей его нет вовсе.
 const char *kIpNotTracked{"НеВедется"};
 const std::set<std::string_view> kIgnoredIpChecklist = {"135.181.219.76"};
+
+// fmt печатает system_clock::time_point в UTC, а весь остальной мад показывает местное время
+// (`last` -- через ctime, `stat ip` -- через localtime, лог -- тоже местное). Из-за этого отчёт
+// inspect отставал на час зимой и на два летом, а у входов сразу после полуночи съезжала дата.
+// std::tm fmt форматирует теми же спецификаторами, так что строки формата не меняются.
+std::tm LocalTime(time_t moment) {
+	return *std::localtime(&moment);
+}
+
+// Запрос адресом, а не именем: в адресе только цифры и точки, в имени персонажа -- буквы.
+// Неполный адрес ("185.209.") тоже считаем адресом -- поиск идёт подстрокой.
+bool IsLikeIp(std::string_view text) {
+	return (text.find('.') != std::string_view::npos
+		&& text.find_first_not_of("0123456789.") == std::string_view::npos);
+}
 
 const PlayerIndexElement &GetCharIndex(std::string_view char_name) {
 	std::string name {char_name};
@@ -96,7 +112,6 @@ class ExtractedCharacterInfo {
   void PrintBaseInfo(std::ostringstream &report);
   void PrintPunishmentsInfo(std::ostringstream &report) const;
   void PrintExtraInfo(std::ostringstream &report) const;
-  static void PrintSeparator(std::ostringstream &report);
 };
 
 void ExtractedCharacterInfo::ExtractDataFromIndex(const PlayerIndexElement &index) {
@@ -148,30 +163,29 @@ void ExtractedCharacterInfo::ExtractPunishmentInfo(std::string_view punish_text,
 	if (punish.duration) {
 		punishments_ << fmt::format(" {}{}{} until {:%R %e-%b-%Y} [{}].\r\n",
 									kColorBoldRed, punish_text, kColorNrm,
-									std::chrono::system_clock::from_time_t(punish.duration),
+									LocalTime(punish.duration),
 									(punish.reason.empty() ? "-" : punish.reason.c_str()));
 	}
 }
 
 void ExtractedCharacterInfo::PrintReport(std::ostringstream &report) {
-	PrintSeparator(report);
 	PrintBaseInfo(report);
 	PrintPunishmentsInfo(report);
 	PrintExtraInfo(report);
 }
 
-void ExtractedCharacterInfo::PrintSeparator(std::ostringstream &report) {
-	report << fmt::format("{:-^132}\r\n", "");
-}
-
 void ExtractedCharacterInfo::PrintBaseInfo(std::ostringstream &report) {
+	// Почту печатаем через RawText, как это делает tstat для текста триггера: иначе proc_color
+	// превратит '_' в пробел и адрес вида some_name@example.com уедет к богу как
+	// "some name@example.com" -- чужой адрес, по которому уже не найти ни владельца, ни его
+	// остальных персонажей.
 	report << fmt::format(
-		"Name: {color_on}{name:<12}{color_off} Mail: {mail:<30} Last: {time:%e-%b-%Y} from {ip}, Lvl {level}, Rmt {remort}, Cls: {class}, Clan: {clan}.\r\n",
+		"Name: {color_on}{name:<12}{color_off} Mail: {mail} Last: {time:%e-%b-%Y} from {ip}, Lvl {level}, Rmt {remort}, Cls: {class}, Clan: {clan}.\r\n",
 		fmt::arg("color_on", (online_ ? kColorBoldGrn : kColorBoldWht)),
 		fmt::arg("name", name_),
 		fmt::arg("color_off", kColorNrm),
-		fmt::arg("mail", mail_),
-		fmt::arg("time", std::chrono::system_clock::from_time_t(last_logon_time_)),
+		fmt::arg("mail", RawText(fmt::format("{:<30}", mail_))),
+		fmt::arg("time", LocalTime(last_logon_time_)),
 		fmt::arg("ip", last_ip_),
 		fmt::arg("level", level_),
 		fmt::arg("remort", remort_),
@@ -386,26 +400,136 @@ void InspectRequest::CheckCompletion(DescriptorData *author) {
 	}
 }
 
-// =======================================  INSPECT IP  ============================================
+// =================================  ПОИСК ПО СПИСКУ АДРЕСОВ  =====================================
 
-class InspectRequestIp : public InspectRequest {
- public:
-  explicit InspectRequestIp(const CharData *author, const std::vector<std::string> &args);
+// В индексе у персонажа хранится один адрес -- last_ip, с которого он зашёл в последний раз.
+// Поиск только по нему пропускал всё остальное: игрок, две недели ходивший с одного адреса и
+// потом сменивший его, по старому не находился вовсе. Поэтому и 'ip', и 'all' читают весь
+// список логонов из пфайла, а в отчёт по найденному персонажу выписывают ВСЕ его адреса,
+// помечая звёздочкой те, что совпали с запросом. Цена -- чтение всех пфайлов, поэтому запрос
+// идёт порциями по пульсам, как это и было устроено у 'all'.
+class InspectRequestByLogons : public InspectRequest {
+ protected:
+  explicit InspectRequestByLogons(const CharData *author, const std::vector<std::string> &args)
+	  : InspectRequest(author, args) {}
+
+  long skip_uid_{0};					///< чей отчёт уже напечатан отдельно (0 -- печатать всех)
+  std::set<std::string> wanted_ips_;	///< адреса (или их части), по которым идёт поиск
+
+  void NoteIpsOfChar(const CharData::shared_ptr &vict);
+  void GenerateReportFor(const PlayerIndexElement &index, const CharData::shared_ptr &vict);
 
  private:
+  std::ostringstream current_char_logons_;
+
+  bool IsIpMatched(const std::string &ip) const;
+  bool CollectMatchedLogons(const CharData::shared_ptr &player);
+  void NoteLogonInfo(const network::Logon &logon, bool matched);
+  void FlushLogonsBufferToReportGenerator();
+
   bool IsIndexMatched(const PlayerIndexElement &index) final;
+  void ProcessMatchedIndex(const PlayerIndexElement &index) final;
+};
+
+void InspectRequestByLogons::NoteIpsOfChar(const CharData::shared_ptr &vict) {
+	for (const auto &logon : LOGON_LIST(vict)) {
+		if (!logon.ip.empty() && !kIgnoredIpChecklist.contains(logon.ip)) {
+			wanted_ips_.insert(logon.ip);
+		}
+	}
+}
+
+bool InspectRequestByLogons::IsIpMatched(const std::string &ip) const {
+	if (ip.empty()) {
+		return false;
+	}
+	for (const auto &wanted : wanted_ips_) {
+		if (ip.find(wanted) != std::string::npos) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool InspectRequestByLogons::CollectMatchedLogons(const CharData::shared_ptr &player) {
+	bool result{false};
+	for (const auto &logon : LOGON_LIST(player)) {
+		const bool matched = IsIpMatched(logon.ip);
+		result = (result || matched);
+		NoteLogonInfo(logon, matched);
+	}
+	if (!result) {
+		ClearBuffer(current_char_logons_);
+	}
+	return result;
+}
+
+void InspectRequestByLogons::NoteLogonInfo(const network::Logon &logon, bool matched) {
+	current_char_logons_
+		<< fmt::format(" {}IP: {}{:<16}{} Logons: {}. Last: {:%R %e-%b-%Y}.{}\r\n",
+					   (matched ? "*" : " "),
+					   kColorBoldCyn, logon.ip, kColorNrm, logon.count,
+					   LocalTime(logon.lasttime),
+					   (logon.is_first ? " (создание)" : ""));
+}
+
+void InspectRequestByLogons::FlushLogonsBufferToReportGenerator() {
+	report_generator_.AddCharacterExtraInfo(current_char_logons_.str());
+	ClearBuffer(current_char_logons_);
+}
+
+bool InspectRequestByLogons::IsIndexMatched(const PlayerIndexElement &index) {
+	if (skip_uid_ != 0 && skip_uid_ == index.uid()) {
+		return false;
+	}
+	// Удалённая запись индекса (uid сброшен в 0, уровень -1) пфайла уже не имеет -- не дёргаем
+	// загрузку, иначе на каждый такой слот в errlog уедет «не удалось загрузить файл персонажа».
+	if (index.uid() <= 0 || index.level < 0) {
+		return false;
+	}
+
+	const auto player_ptr = GetCharPtr(index);
+	if (player_ptr && CollectMatchedLogons(player_ptr)) {
+		report_generator_.ExtractDataFromPtr(player_ptr);
+		return true;
+	}
+	report_generator_.ProcessLoadingCharError();
+	return false;
+}
+
+void InspectRequestByLogons::ProcessMatchedIndex(const PlayerIndexElement &index) {
+	report_generator_.ExtractDataFromIndex(index);
+	FlushLogonsBufferToReportGenerator();
+	report_generator_.GenerateCharacterReport();
+}
+
+// Отчёт по самому фигуранту: его адреса печатаем все, без отбора по совпадению -- раньше
+// их не было видно вовсе, потому что его строка шла мимо блока логонов.
+void InspectRequestByLogons::GenerateReportFor(const PlayerIndexElement &index,
+											   const CharData::shared_ptr &vict) {
+	report_generator_.ExtractDataFromIndex(index);
+	report_generator_.ExtractDataFromPtr(vict);
+	for (const auto &logon : LOGON_LIST(vict)) {
+		NoteLogonInfo(logon, IsIpMatched(logon.ip));
+	}
+	FlushLogonsBufferToReportGenerator();
+	report_generator_.GenerateCharacterReport();
+}
+
+// =======================================  INSPECT IP  ============================================
+
+class InspectRequestIp : public InspectRequestByLogons {
+ public:
+  explicit InspectRequestIp(const CharData *author, const std::vector<std::string> &args);
 };
 
 InspectRequestIp::InspectRequestIp(const CharData *author, const std::vector<std::string> &args)
-	: InspectRequest(author, args) {
-	report_generator_.SetReportHeader(fmt::format("Inspecting IP (last logon): {}{}{}\r\n",
+	: InspectRequestByLogons(author, args) {
+	wanted_ips_.insert(std::string(GetRequestText()));
+	report_generator_.SetReportHeader(fmt::format("Inspecting IP (все входы, * -- совпавший адрес): {}{}{}\r\n",
 												  kColorWht,
 												  GetRequestText(),
 												  kColorNrm));
-}
-
-bool InspectRequestIp::IsIndexMatched(const PlayerIndexElement &index) {
-	return (!index.last_ip.empty() && index.last_ip.find(GetRequestText()) != std::string::npos);
 }
 
 // =======================================  INSPECT MAIL  ============================================
@@ -420,7 +544,8 @@ class InspectRequestMail : public InspectRequest {
 
 InspectRequestMail::InspectRequestMail(const CharData *author, const std::vector<std::string> &args)
 	: InspectRequest(author, args) {
-	report_generator_.SetReportHeader(fmt::format("Inspecting e-mail: {}{}{}\r\n", kColorWht, GetRequestText(), kColorNrm));
+	report_generator_.SetReportHeader(
+		fmt::format("Inspecting e-mail: {}{}{}\r\n", kColorWht, RawText(GetRequestText()), kColorNrm));
 	if ((args.size() > kMinArgsNumber) && (args.back() == "send_mail")) {
 		report_generator_.SetDestinationEmail(GetRequestText());
 	}
@@ -461,9 +586,9 @@ void InspectRequestChar::NoteVictimInfo(const PlayerIndexElement &index) {
 	report_generator_.SetReportHeader(fmt::format(
 		"Incpecting character (e-mail or last IP): {}{}{}. E-mail: {} Last IP: {}\r\n",
 		kColorWht,
-		GetRequestText(),
+		RawText(GetRequestText()),
 		kColorNrm,
-		mail_,
+		RawText(mail_),
 		last_ip_));
 }
 
@@ -473,109 +598,43 @@ bool InspectRequestChar::IsIndexMatched(const PlayerIndexElement &index) {
 
 // =======================================  INSPECT ALL  ============================================
 
-class InspectRequestAll : public InspectRequest {
+class InspectRequestAll : public InspectRequestByLogons {
  public:
   explicit InspectRequestAll(const CharData *author, const std::vector<std::string> &args);
-
- private:
-  long vict_uid_{0};
-  std::set<std::string> victim_ip_log_;
-  std::ostringstream current_char_intercesting_logons_;
-
-  void NoteVictimInfo(const CharData::shared_ptr &vict);
-  bool IsIpMatched(const std::string &ip);
-  bool IsLogonsIntersect(const CharData::shared_ptr &player);
-  void NoteLogonInfo(const network::Logon &logon);
-  void FlushLogonsBufferToReportGenerator();
-
-  bool IsIndexMatched(const PlayerIndexElement &index) final;
-  void ProcessMatchedIndex(const PlayerIndexElement &index) final;
-  void ForceGenerateReport(const PlayerIndexElement &index, const CharData::shared_ptr &vict);
 };
 
 InspectRequestAll::InspectRequestAll(const CharData *author, const std::vector<std::string> &args)
-	: InspectRequest(author, args) {
+	: InspectRequestByLogons(author, args) {
 	if (!privilege::IsGrGod(author)) {
 		SendMsgToChar("Вы не столь божественны, как вам кажется.\r\n", author);
 		status_ = kFinished;
 		return;
 	}
+
+	// Аргументом может быть и адрес (хоть неполный): тогда ищем всех, кто с него заходил,
+	// а не пересечение с адресами одного персонажа.
+	if (IsLikeIp(GetRequestText())) {
+		wanted_ips_.insert(std::string(GetRequestText()));
+		report_generator_.SetReportHeader(
+			fmt::format("Inspecting all (адрес, * -- совпавший): {}{}{}\r\n",
+						kColorBoldWht, GetRequestText(), kColorNrm));
+		return;
+	}
+
 	const auto &vict_index = GetCharIndex(GetRequestText());
 	const auto vict_ptr = GetCharPtr(vict_index);
-	if (vict_ptr) {
-		NoteVictimInfo(vict_ptr);
-		ForceGenerateReport(vict_index, vict_ptr);
-	} else {
+	if (!vict_ptr) {
 		SendMsgToChar(fmt::format("Не удалось загрузить файл персонажа '{}'.\r\n", GetRequestText()), author);
 		status_ = kFinished;
-	}
-}
-
-void InspectRequestAll::NoteVictimInfo(const CharData::shared_ptr &vict) {
-	report_generator_.SetReportHeader(fmt::format("Inspecting all (IP intersection): {}{}{}\r\n",
-												  kColorBoldWht,
-												  GetRequestText(),
-												  kColorNrm));
-	vict_uid_ = vict->get_uid();
-	for (const auto &logon : LOGON_LIST(vict)) {
-		if (!logon.ip.empty() && !kIgnoredIpChecklist.contains(logon.ip)) {
-			victim_ip_log_.insert(logon.ip);
-		}
-	}
-}
-
-void InspectRequestAll::ForceGenerateReport(const PlayerIndexElement &index, const CharData::shared_ptr &vict) {
-	report_generator_.ExtractDataFromIndex(index);
-	report_generator_.ExtractDataFromPtr(vict);
-	report_generator_.GenerateCharacterReport();
-}
-
-void InspectRequestAll::ProcessMatchedIndex(const PlayerIndexElement &index) {
-	report_generator_.ExtractDataFromIndex(index);
-	FlushLogonsBufferToReportGenerator();
-	report_generator_.GenerateCharacterReport();
-}
-
-void InspectRequestAll::FlushLogonsBufferToReportGenerator() {
-	report_generator_.AddCharacterExtraInfo(current_char_intercesting_logons_.str());
-	ClearBuffer(current_char_intercesting_logons_);
-}
-
-bool InspectRequestAll::IsIndexMatched(const PlayerIndexElement &index) {
-	if (vict_uid_ == index.uid()) {
-		return false;
+		return;
 	}
 
-	const auto player_ptr = GetCharPtr(index);
-	if (player_ptr && IsLogonsIntersect(player_ptr)) {
-		report_generator_.ExtractDataFromPtr(player_ptr);
-		return true;
-	} else {
-		report_generator_.ProcessLoadingCharError();
-		return false;
-	}
-}
-
-bool InspectRequestAll::IsLogonsIntersect(const CharData::shared_ptr &player) {
-	bool result{false};
-	for (const auto &logon : player->player_specials->logons) {
-		if (IsIpMatched(logon.ip)) {
-			result = true;
-			NoteLogonInfo(logon);
-		}
-	}
-	return result;
-}
-
-bool InspectRequestAll::IsIpMatched(const std::string &ip) {
-	return (!ip.empty() && !kIgnoredIpChecklist.contains(ip) && victim_ip_log_.contains(ip));
-}
-
-void InspectRequestAll::NoteLogonInfo(const network::Logon &logon) {
-	current_char_intercesting_logons_
-		<< fmt::format(" IP: {}{:<16}{} Logons: {}. Last: {:%R %e-%b-%Y}.\r\n",
-					   kColorBoldCyn, logon.ip, kColorNrm, logon.count,
-					   std::chrono::system_clock::from_time_t(logon.lasttime));
+	report_generator_.SetReportHeader(
+		fmt::format("Inspecting all (пересечение по адресам): {}{}{}\r\n",
+					kColorBoldWht, GetRequestText(), kColorNrm));
+	skip_uid_ = vict_ptr->get_uid();
+	NoteIpsOfChar(vict_ptr);
+	GenerateReportFor(vict_index, vict_ptr);
 }
 
 // ================================= IsExecuting Request Deque =======================================

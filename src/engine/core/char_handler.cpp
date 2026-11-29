@@ -35,7 +35,7 @@
 #include "gameplay/mechanics/cities.h"
 #include "gameplay/mechanics/player_races.h"
 #include "gameplay/core/remort.h"
-#include "gameplay/magic/magic_rooms.h"
+#include "gameplay/affects/room_affects.h"
 #include "gameplay/mechanics/weather.h"
 #include "gameplay/core/base_stats.h"
 #include "utils/utils_time.h"
@@ -153,7 +153,7 @@ void PlaceCharToRoom(CharData *ch, RoomRnum room, bool process_entry_affects) {
 	} else if (process_entry_affects) {
 		//sventovit: здесь обрабатываются только неписи, чтобы игрок успел увидеть комнату
 		//как сделать красивей я не придумал, т.к. look_at_room вызывается в act.movement а не тут
-		room_spells::ProcessRoomAffectsOnEntry(ch, ch->in_room);
+		room_affects::ProcessRoomAffectsOnEntry(ch, ch->in_room);
 	}
 	// issue.mob-flag-affect-materialization: a mob placed into an ALREADY-AWAKE zone (script mobload,
 	// summon, reset under a present player) materializes its intrinsic buff flags here -- the wake-hook
@@ -224,13 +224,6 @@ void ExtractCharFromWorld(CharData *ch, int clear_objs, bool zone_reset) {
 	log("[charlife] ExtractCharFromWorld %s #%d room %d", GET_NAME(ch), static_cast<int>(ch->IsNpc() ? mob_index[ch->get_rnum()].vnum : -1), GET_ROOM_VNUM(ch->in_room));
 	if (ch->IsFlagged(EMobFlag::kMobFreed) || ch->IsFlagged(EMobFlag::kMobDeleted)) {
 		return;
-	}
-
-	// issue.npc-races: every resurrected mob must also be marked undead (kResurrected => kUndead).
-	// A kResurrected mob without kUndead means a game designer set the flag by mistake -- log it.
-	if (ch->IsFlagged(EMobFlag::kResurrected) && !ch->IsFlagged(EMobFlag::kUndead)) {
-		log("SYSERR: mob VNUM %d has kResurrected without kUndead (designer error: resurrected mobs must be undead).",
-			GET_MOB_VNUM(ch));
 	}
 
 	std::string name = GET_NAME(ch);
@@ -317,7 +310,7 @@ void ExtractCharFromWorld(CharData *ch, int clear_objs, bool zone_reset) {
 		// а на нём держатся резеты зон: оживление того же зонного босса ломало бы его респаун.
 		if ((ch->get_rnum() >= 0)
 			&& !ch->IsUncountedInstance()
-			&& !ch->IsFlagged(EMobFlag::kResurrected)) {
+			&& !ch->Temporary.get(ECharExtraFlag::kResurrected)) {
 			mob_index[ch->get_rnum()].total_online--;
 		}
 	}

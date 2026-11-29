@@ -9,6 +9,7 @@
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/mechanics/follow.h"
 #include "gameplay/mechanics/mount.h"
+#include "gameplay/mechanics/resist.h"
 #include "engine/observability/event_sink.h"
 #include "gameplay/affects/mobile_affect_update_profiler.h"
 #include "gameplay/affects/player_affect_update_profiler.h"
@@ -62,6 +63,19 @@ void EmitAffectEvent(const char *kind, const CharData *ch,
 	ev.attrs["location"] = static_cast<std::int64_t>(af.location);
 	ev.attrs["affect_type"] = static_cast<std::int64_t>(af.affect_type);
 	observability::EmitToAllSinks(ev);
+}
+
+// Аффект выполняет свои <actions> двумя путями: тиком (RunCharAffectTick) и событием истечения
+// (RunCharAffectTrigger/kExpired). Внутри них носителя можно убить -- и он при этом ОСТАЁТСЯ в
+// игре: смерть игрока (raw_kill -> reset_affects_no_recalc), камень возрождения и смерть тестера
+// чистят ch->affected целиком, не пуржа самого персонажа. Проверки ch->purged() такой случай не
+// ловят, а и итератор обхода, и элемент списка к этому моменту уже освобождены -- обращение к
+// ним роняет сервер (SIGSEGV в shared_ptr::get из battle_affect_update).
+// Поэтому после каждого такого вызова итератор ищется заново по живой копии аффекта: нашёлся --
+// идём дальше, не нашёлся -- список перебрали за нас, обход прерываем.
+[[nodiscard]] CharData::char_affects_list_t::iterator FindAffectInList(CharData *ch,
+		const Affect<EApply>::shared_ptr &af) {
+	return std::find(ch->affected.begin(), ch->affected.end(), af);
 }
 
 // issue.affect-migration: an affect announces its natural expiry if it has an IDENTITY -- its
@@ -264,7 +278,7 @@ void UpdateAffectOnPulse(CharData *ch, int pulse_number, int count) {
 		const bool battle_scale = IS_SET(affect->battleflag, kAfBattledec);
 		pulse_aff = true;
 
-		if (affect->duration == 0) { //-1 вечный таймер по задумке
+		if (affect->duration == 0) {
 			// issue.character-affect-triggers: kExpired -- timer ran out; fire the affect's kExpired
 			// <actions> on the bearer before the strip (natural end -> no dispeller actor).
 			RunCharAffectTrigger(ch, affect->affect_type, talents_actions::EActionTrigger::kExpired);
@@ -302,7 +316,7 @@ void ApplyOfflineTimerAging(CharData *ch, time_t now) {
 	const long slow_ticks = elapsed / kSecsPerPlayerAffect;
 
 	for (const auto &aff : ch->affected) {
-		if (aff->duration <= 0) {   // permanent (-1) or already expired -- leave alone
+		if (aff->duration <= 0) {   // permanent or already expired -- leave alone
 			continue;
 		}
 		if (IS_SET(aff->battleflag, kAfPulsedec)) {
@@ -399,7 +413,9 @@ void player_affect_update() {
 		while (affect_i != i->affected.end()) {
 			utils::CExecutionTimer affect_timer;
 			++profile.counters[static_cast<std::size_t>(Counter::kAffectEntries)];
-			const auto &affect = *affect_i;
+			// Копия, а не ссылка на элемент списка: тик и kExpired могут вычистить i->affected
+			// целиком, оставив носителя в игре (см. FindAffectInList).
+			const auto affect = *affect_i;
 
 			// нечего тикать аффектам вне раунда боя
 			if (IS_SET(affect->battleflag, kAfBattledec) && i->GetEnemy()) {
@@ -433,6 +449,15 @@ void player_affect_update() {
 				// now data: its <trigger val="kExpired"> action imposes kAbstinent (was hardcoded set_abstinent).
 				if (expired_types.insert(affect->affect_type).second) {
 					RunCharAffectTrigger(i.get(), affect->affect_type, talents_actions::EActionTrigger::kExpired);
+					if (i->purged()) {
+						was_purged = true;
+						++profile.counters[static_cast<std::size_t>(Counter::kPurgedPlayers)];
+						break;
+					}
+					affect_i = FindAffectInList(i.get(), affect);
+					if (affect_i == i->affected.end()) {
+						break;
+					}
 				}
 				affect_i = RemoveAffect(i.get(), affect_i);
 				need_recalc = true;
@@ -451,6 +476,10 @@ void player_affect_update() {
 						if (i->purged()) {
 							was_purged = true;
 							++profile.counters[static_cast<std::size_t>(Counter::kPurgedPlayers)];
+							break;
+						}
+						affect_i = FindAffectInList(i.get(), affect);
+						if (affect_i == i->affected.end()) {
 							break;
 						}
 					}
@@ -534,7 +563,9 @@ void battle_affect_update(CharData *ch) {
 	}
 	auto affect_i = ch->affected.begin();
 	while (affect_i != ch->affected.end()) {
-		const auto &affect = *affect_i;
+		// Копия, а не ссылка на элемент списка: и тик аффекта, и его kExpired выполняют <actions>,
+		// а те могут вычистить ch->affected целиком, оставив носителя в игре (см. FindAffectInList).
+		const auto affect = *affect_i;
 
 		if (!IS_SET((*affect_i)->battleflag, kAfBattledec) && !IS_SET((*affect_i)->battleflag, kAfSameTime)) {
 			++affect_i;
@@ -556,6 +587,13 @@ void battle_affect_update(CharData *ch) {
 			}
 			// issue.character-affect-triggers: kExpired (see UpdateAffectOnPulse) -- natural timeout in combat.
 			RunCharAffectTrigger(ch, affect->affect_type, talents_actions::EActionTrigger::kExpired);
+			if (ch->purged()) {
+				return;
+			}
+			affect_i = FindAffectInList(ch, affect);
+			if (affect_i == ch->affected.end()) {
+				break;
+			}
 			affect_i = RemoveAffect(ch, affect_i);
 			need_recalc = true;
 		} else {
@@ -573,6 +611,10 @@ void battle_affect_update(CharData *ch) {
 						// issue #3544: the bearer can be killed/purged by its own affect tick this round --
 						// that is normal, so just stop (the implementor-log message here was pure spam).
 						return;
+					}
+					affect_i = FindAffectInList(ch, affect);
+					if (affect_i == ch->affected.end()) {
+						break;
 					}
 				}
 				if (ch->IsNpc())
@@ -633,7 +675,9 @@ void mobile_affect_update() {
 		while (affect_i != ch->affected.end()) {
 			utils::CExecutionTimer affect_timer;
 			++profile.counters[static_cast<std::size_t>(Counter::kAffectEntries)];
-			const auto &affect = *affect_i;
+			// Копия, а не ссылка на элемент списка: тик и kExpired могут вычистить ch->affected
+			// целиком, оставив носителя в игре (см. FindAffectInList).
+			const auto affect = *affect_i;
 
 			if (affect->duration == 0) {
 				if (AffectHasIdentity(affect)) {
@@ -647,6 +691,15 @@ void mobile_affect_update() {
 				}
 				// issue.character-affect-triggers: kExpired (see UpdateAffectOnPulse) -- natural timeout (mob).
 				RunCharAffectTrigger(ch, affect->affect_type, talents_actions::EActionTrigger::kExpired);
+				if (ch->purged()) {
+					was_purged = true;
+					++profile.counters[static_cast<std::size_t>(Counter::kPurgedMobs)];
+					break;
+				}
+				affect_i = FindAffectInList(ch, affect);
+				if (affect_i == ch->affected.end()) {
+					break;
+				}
 				affect_i = RemoveAffect(ch, affect_i);
 				need_recalc = true;
 			} else {
@@ -663,6 +716,10 @@ void mobile_affect_update() {
 							if (ch->purged()) {
 								was_purged = true;
 								++profile.counters[static_cast<std::size_t>(Counter::kPurgedMobs)];
+								break;
+							}
+							affect_i = FindAffectInList(ch, affect);
+							if (affect_i == ch->affected.end()) {
 								break;
 							}
 						}
@@ -736,11 +793,11 @@ void mobile_affect_update() {
 
 		// issue.mob-flag-affect-materialization: drop the mob from affected_mobs once none of its
 		// surviving affects need per-tick processing (all permanent -1, or none left) -- so a mob left
-		// with only materialized buffs after a timed affect expired stops being scanned. The -1 affects
+		// with only materialized buffs after a timed affect expired stops being scanned. The permanent affects
 		// remain on ch->affected (the damage system reads that), and a future timed affect re-registers it.
 		bool needs_update = false;
 		for (const auto &a : ch->affected) {
-			if (a && a->duration != -1) {
+			if (a && a->duration != kPermanentAffectDuration) {
 				needs_update = true;
 				break;
 			}
@@ -1342,8 +1399,10 @@ void affect_total(CharData *ch) {
 	}
 
 	//капы
-	ch->add_abils.mresist = std::min(ch->IsNpc() ? kMaxNpcResist : kMaxPcResist, ch->add_abils.mresist);
-	ch->add_abils.presist = std::min(ch->IsNpc() ? kMaxNpcResist : kMaxPcResist, ch->add_abils.presist);
+	ch->add_abils.mresist = CapResist(ch, ch->add_abils.mresist);
+	ch->add_abils.presist = CapResist(ch, ch->add_abils.presist);
+	// #3644: AR капается так же -- без капа игрок с AR >= 100 неуязвим для любых дебаффов.
+	ch->add_abils.aresist = CapResist(ch, ch->add_abils.aresist);
 
 	{
 		// Calculate CASTER value
@@ -1463,7 +1522,7 @@ void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &e
 	// A permanent (duration -1) affect -- e.g. a materialized intrinsic buff -- never ticks or expires,
 	// so it does not belong in the per-tick affected_mobs set (the damage system reads ch->affected
 	// directly, so the buff still works). A later timed/pulsing affect re-registers the mob here.
-	if (ch->IsNpc() && af.duration != -1) {
+	if (ch->IsNpc() && af.duration != kPermanentAffectDuration) {
 		affected_mobs.insert(ch);
 	}
 	ch->affected.push_front(affected_alloc);
@@ -1492,7 +1551,7 @@ void affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af) {
 	// A permanent (duration -1) affect -- e.g. a materialized intrinsic buff -- never ticks or expires,
 	// so it does not belong in the per-tick affected_mobs set (the damage system reads ch->affected
 	// directly, so the buff still works). A later timed/pulsing affect re-registers the mob here.
-	if (ch->IsNpc() && af.duration != -1) {
+	if (ch->IsNpc() && af.duration != kPermanentAffectDuration) {
 		affected_mobs.insert(ch);
 	}
 	ch->affected.push_front(affected_alloc);

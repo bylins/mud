@@ -167,6 +167,24 @@ void trig_log(Trigger *trig, std::string msg, LogMode type) {
 			   type);
 }
 
+// issue #4207: тихий близнец trig_log -- пишет только в файл сислога, без потока богам.
+// Нужен для диагностики, которая выдаёт строку на каждое исполнение: в ERRLOG такое уходит
+// богам на экран и забивает его.
+void trig_log_quiet(Trigger *trig, const std::string &msg) {
+	if (!trig) {
+		return;
+	}
+	std::string text = fmt::format("SCRIPT LOG (Trigger: {}, VNum: {}) : {} [строка: {}]",
+								   GET_TRIG_NAME(trig), GET_TRIG_VNUM(trig), msg, last_trig_line_num);
+	// Метки UID -- управляющие байты, в лог их писать нельзя (см. script_log).
+	std::replace_if(text.begin(), text.end(),
+					[](char c) {
+						return c == UID_OBJ || c == UID_ROOM || c == UID_CHAR || c == UID_CHAR_ALL;
+					},
+					' ');
+	log("%s", text.c_str());
+}
+
 // issue #4163: цель в триггере положено указывать UID'ом (%actor%, %self%, %obj%), а не текстом
 // (.%actor.iname%). Текст движок ищет заново и сравнивает по началу слова, поэтому имя игрока
 // совпадает с алиасом моба, который с этого имени начинается, а в списке комнаты чужие и ведомые
@@ -253,7 +271,13 @@ void GlobalTriggersStorage::shift_rnums_from(const Rnum rnum) {
 	//       Actually we need to get rid of rnums at all.
 	std::list<Trigger *> to_rebind;
 	for (const auto trigger : m_triggers) {
-		if (trigger->get_rnum() > rnum) {
+		// Граница включающая: прототип, стоявший РОВНО на rnum, тоже уезжает на rnum+1
+		// (см. цикл пересборки trig_index в trigedit_save), а новый триггер занимает его
+		// место. Живой экземпляр с таким же rnum надо сдвинуть вместе с прототипом, иначе
+		// он начинает указывать на чужую строку индекса. Остальные поправки на том же
+		// месте вызова (команды 'T' в зонах, триги в чужих trigedit'ах) давно считают
+		// границу по >=.
+		if (trigger->get_rnum() >= rnum) {
 			to_rebind.push_back(trigger);
 		}
 	}
@@ -1842,7 +1866,7 @@ void find_replacement(void *go,
 				return;
 			}
 			ZoneRnum zrn = GetZoneRnum(atoi(param[0].c_str()));
-			if (zrn == 0) {
+			if (zrn <= 0) {
 				trig_log(trig, "recalc: нет такой зоны");
 				return;
 			}
@@ -1881,14 +1905,18 @@ void find_replacement(void *go,
 					snprintf(str, str_size, "%s", "0");
 				}
 			} else if (!str_cmp(field, "isdungeon") && num > 0) {
-				snprintf(str, str_size, "%d", zone_table[GetZoneRnum(num)].copy_from_zone);
+				// Номер зоны берется из триггера: для несуществующей GetZoneRnum() вернет
+				// kNoZone (-1), а zone_table[-1] роняет сервер.
+				ZoneRnum zrn = GetZoneRnum(num);
+				snprintf(str, str_size, "%d", zrn < 0 ? 0 : zone_table[zrn].copy_from_zone);
 			} else if (!str_cmp(field, "zoneentrance") && num > 0) {
-				snprintf(str, str_size, "%d", zone_table[GetZoneRnum(num)].entrance);
+				ZoneRnum zrn = GetZoneRnum(num);
+				snprintf(str, str_size, "%d", zrn < 0 ? 0 : zone_table[zrn].entrance);
 			} else if (!str_cmp(field, "deletedungeon") && num > 0) {
 				dungeons::DungeonReset(GetZoneRnum(num));
 			} else if (!str_cmp(field, "zonename") && num > 0) {
 				ZoneRnum zrn = GetZoneRnum(num);
-				if (zrn == 0) {
+				if (zrn <= 0) {
 					snprintf(str, str_size, "0");
 				} else {
 					snprintf(str, str_size, "%s", zone_table[zrn].name.c_str());
@@ -1926,7 +1954,13 @@ void find_replacement(void *go,
 			} else if (!str_cmp(field, "CanBeLoaded") && num > 0) {
 				const auto rnum = GetObjRnum(num);
 
-				if (rnum <= 0) {
+				if (rnum == 0) {
+					// rnum 0 -- служебный прототип, из него движок делает трупы и деньги.
+					trig_log(trig, fmt::format("#{} -- служебный прототип, грузить нельзя (canbeloaded)", num).c_str());
+					snprintf(str, str_size, "0");
+					return;
+				}
+				if (rnum < 0) {
 					trig_log(trig, fmt::format("Указан неверный параметр vnum ({}) в canbeloaded", num).c_str());
 					snprintf(str, str_size, "0");
 					return;
@@ -1947,7 +1981,13 @@ void find_replacement(void *go,
 				// %LoadedUid% (выставляет load-команда).
 				const auto rnum = GetObjRnum(num);
 
-				if (rnum <= 0) {
+				if (rnum == 0) {
+					// rnum 0 -- служебный прототип, из него движок делает трупы и деньги.
+					trig_log(trig, fmt::format("#{} -- служебный прототип, грузить нельзя (loadobj)", num).c_str());
+					snprintf(str, str_size, "0");
+					return;
+				}
+				if (rnum < 0) {
 					trig_log(trig, fmt::format("Указан неверный параметр vnum ({}) в loadobj", num).c_str());
 					snprintf(str, str_size, "0");
 					return;
@@ -3387,6 +3427,27 @@ void find_replacement(void *go,
 			}
 		} else if (!str_cmp(field, "name")) {
 			snprintf(str, str_size, "%s", obj->get_aliases().c_str());
+		} else if (!str_cmp(field, "alias")) {
+			// Вещь, названная так, чтобы ее можно было подставить аргументом в команду.
+			// %object.name% для этого не годится: там весь список алиасов, а команды
+			// разбирают аргументы по словам -- "дать %object.name% %actor%" на вещи
+			// "шкура волка" уходит как "дать шкура волка <uid>", и получателем
+			// оказывается слово "волка".
+			// Отдаем первое слово, а если их несколько -- первые два через точку:
+			// isname понимает такой запрос ("шкура.волка" находит "шкура волка"), а
+			// get_number нечисловую часть до точки не трогает. Двух слов хватает,
+			// чтобы отличить "шкура волка" от "шкура медведя", и они остаются одним
+			// аргументом команды.
+			std::istringstream is(obj->get_aliases());
+			std::string first;
+			std::string second;
+			is >> first;
+			is >> second;
+			if (second.empty()) {
+				snprintf(str, str_size, "%s", first.c_str());
+			} else {
+				snprintf(str, str_size, "%s.%s", first.c_str(), second.c_str());
+			}
 		} else if (!str_cmp(field, "id")) {
 			snprintf(str, str_size, "%c%ld", UID_OBJ, obj->get_id());
 		} else if (!str_cmp(field, "unique")) {
@@ -4023,6 +4084,76 @@ void find_replacement(void *go,
 	}
 }
 
+// Строка-одиночка вида "%цель.поле(...)%" -- это вызов поля ради его действия, а не команда.
+// Такие поля ставят ожидание, переносят по комнатам, начисляют куны, грузят предметы, и
+// некоторые при этом еще возвращают значение: world.loadobj отдает "1" или "0". После
+// подстановки в строке остается только это значение, и интерпретатор команд триггера
+// принимает его за команду -- в комнатном триггере получается "Unknown world cmd: '0'".
+// Действие к этому моменту уже сделано внутри var_subst, исполнять нечего.
+//
+// Границу выражения ищем так же, как var_subst: закрывающий процент -- первый, что встретился
+// вне круглых скобок, потому что внутри них живут вложенные подстановки, вида
+// "%world.loadobj(%vnum%, 200)%".
+//
+// Обязательны и точка, и скобки: именно "поле(аргумент)" -- форма действия. Строки без скобок
+// ("%char.dispel%", "%cmd.mudcommand%") и простые переменные ("%dir%", "%purge%", "%echo%")
+// под правило не подпадают -- там подставленное значение как раз и есть команда или слово
+// для нее, и исполнять его надо по-прежнему.
+bool IsFieldCallStatement(const char *line) {
+	const char *p = line;
+	while (*p && a_isspace(*p)) {
+		++p;
+	}
+	if (*p != '%' || p[1] == '%') {
+		return false;
+	}
+	++p;
+	const char *dot = nullptr;
+	int paren = 0;
+	for (; *p; ++p) {
+		if (*p == '.' && !paren && !dot) {
+			dot = p;
+		} else if (*p == '(') {
+			++paren;
+		} else if (*p == ')') {
+			if (paren > 0) {
+				--paren;
+			}
+		} else if (*p == '%' && !paren) {
+			break;
+		}
+	}
+	// Закрывающий процент на месте, перед ним закрытая скобка, а точка была до скобок.
+	if (*p != '%' || !dot || p == line || p[-1] != ')' || dot > p) {
+		return false;
+	}
+	++p;
+	while (*p && a_isspace(*p)) {
+		++p;
+	}
+	return !*p;
+}
+
+// Подстановка может не оставить от строки ничего. Поле без скобок делает свое дело прямо в
+// var_subst и возвращает пустоту: "%pc.dispel%" снимает чары и ничего не печатает (таких строк
+// в мире 11, в зонах 150, 152, 972 и 973). Так же подставляется переменная, которой не
+// оказалось. Исполнять тут нечего, а до сих пор такая строка доезжала до интерпретатора
+// команд, и в сислог на каждое исполнение шло "Unknown mob cmd: ''" -- на одном бое Клеопатры
+// (97235, foreach по комнате) девятнадцать строк за секунду.
+//
+// Правило IsFieldCallStatement выше сюда не дотягивается: оно требует скобок, а форма без них
+// ("%char.dispel%", "%cmd.mudcommand%") под него не подпадает намеренно -- там подставленное
+// значение обычно и есть команда. Проверка #4187 тоже мимо: она смотрит строку триггера до
+// подстановки, а эта строка непустая.
+bool IsBlankAfterSubst(const char *cmd) {
+	for (const char *p = cmd; *p; ++p) {
+		if (!a_isspace(*p)) {
+			return false;
+		}
+	}
+	return true;
+}
+
 // substitutes any variables into line and returns it as buf
 void var_subst(void *go, Script *sc, Trigger *trig, int type, const char *line, char *buf, size_t buf_size) {
 	char tmp[kMaxTrglineLength], repl_str[kMaxTrglineLength], *var, *field, *p;
@@ -4104,6 +4235,15 @@ void var_subst(void *go, Script *sc, Trigger *trig, int type, const char *line, 
 			left -= len;
 		}
 	}
+}
+
+// Служебный прототип -- это rnum 0: из него движок делает трупы, кучки кун и прочие
+// безымянные заготовки (WorldObjects::create_blank зовет create_from_prototype_by_rnum(0)).
+// В данных мира это объект #100 с именем "служебный объект". Триггеру его грузить нечего:
+// копия такой заготовки -- мусор, который вдобавок наследует чужой внум, и в логе ее потом
+// не отличить от настоящего трупа или кучки монет.
+bool IsServiceObjVnum(ObjVnum vnum) {
+	return GetObjRnum(vnum) == 0;
 }
 
 // returns 1 if string is all digits, else 0
@@ -4759,6 +4899,58 @@ void process_eval(void *go, Script *sc, Trigger *trig, int type, char *cmd) {
 	add_var_cntx(trig->var_list, name, result, 0);
 }
 
+// issue #4207: диагностика attach/exec. В бою attach молча не прикреплял триггер, а следом exec
+// сообщал «Не найден триггер», и по логу было не отличить «цель не та» от «прикрепление не
+// состоялось». Эти две функции описывают цель и перечисляют уже висящие на ней триггеры, чтобы
+// обе команды писали в сислог, что именно они видели. Временная диагностика -- см. issue.
+namespace {
+
+std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
+	if (c) {
+		return fmt::format("{} '{}' #{} uid {}",
+						   c->IsNpc() ? "моб" : "игрок",
+						   GET_NAME(c) ? GET_NAME(c) : "?",
+						   c->IsNpc() ? GET_MOB_VNUM(c) : -1,
+						   c->get_uid());
+	}
+	if (o) {
+		return fmt::format("предмет '{}' #{} uid {}", o->get_short_description(), GET_OBJ_VNUM(o), o->get_id());
+	}
+	if (r) {
+		return fmt::format("комната #{}", r->vnum);
+	}
+	return "цель не определена";
+}
+
+std::string ListAttachedTriggers(Script *sc) {
+	if (!sc) {
+		return "у цели нет script";
+	}
+	std::string out;
+	for (auto t : sc->script_trig_list) {
+		if (!out.empty()) {
+			out += ", ";
+		}
+		out += std::to_string(GET_TRIG_VNUM(t));
+	}
+	return out.empty() ? "список пуст" : out;
+}
+
+Script *ScriptOfTarget(CharData *c, ObjData *o, RoomData *r) {
+	if (c) {
+		return SCRIPT(c).get();
+	}
+	if (o) {
+		return o->get_script().get();
+	}
+	if (r) {
+		return SCRIPT(r).get();
+	}
+	return nullptr;
+}
+
+}  // namespace
+
 // script attaching a trigger to something
 void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/, char *cmd) {
 	char arg[kMaxInputLength], trignum_s[kMaxInputLength];
@@ -4825,7 +5017,15 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (c) {
 		if (add_trigger(SCRIPT(c).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_MOB_VNUM(c));
+			// issue #4207: временная диагностика, тихо -- только в файл сислога
+			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+									   trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
+									   ListAttachedTriggers(SCRIPT(c).get())));
 		} else {
+			// issue #4207: единственная ветка, которая раньше уходила молча
+			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+									   trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
+									   ListAttachedTriggers(SCRIPT(c).get())));
 			ExtractTrigger(newtrig);
 		}
 
@@ -4836,7 +5036,14 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 		if (add_trigger(o->get_script().get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_OBJ_VNUM(o));
 			world_objects.update_obj_indices(o);
+			// issue #4207: временная диагностика, тихо -- только в файл сислога
+			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
+									   ListAttachedTriggers(o->get_script().get())));
 		} else {
+			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
+									   ListAttachedTriggers(o->get_script().get())));
 			ExtractTrigger(newtrig);
 		}
 		return;
@@ -4845,7 +5052,14 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (r) {
 		if (add_trigger(SCRIPT(r).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, r->vnum);
+			// issue #4207: временная диагностика, тихо -- только в файл сислога
+			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
+									   ListAttachedTriggers(SCRIPT(r).get())));
 		} else {
+			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
+									   ListAttachedTriggers(SCRIPT(r).get())));
 			ExtractTrigger(newtrig);
 		}
 		return;
@@ -5020,6 +5234,10 @@ int process_run(void * /*go*/, Script ** /*sc*/, Trigger **trig, int /*type*/, c
 		trig_log(*trig, fmt::format("run invalid trignum, команда: '{}'", cmd));
 		return (false);
 	}
+	// issue #4207: временная диагностика -- по строке на каждый exec: что за цель и что на ней
+	// висит. Тихо, только в файл сислога: строка на каждое исполнение богам в поток не нужна.
+	trig_log_quiet(*trig, fmt::format("exec {}: цель {}, на цели: {}",
+								num, DescribeTriggerTarget(c, o, r), ListAttachedTriggers(ScriptOfTarget(c, o, r))));
 	if (c && SCRIPT(c)->has_triggers()) {
 		auto tmp = SCRIPT(c)->script_trig_list.find_by_vnum(num);
 		if (tmp) {
@@ -5049,7 +5267,10 @@ int process_run(void * /*go*/, Script ** /*sc*/, Trigger **trig, int /*type*/, c
 		}
 	}
 	if (!runtrig) {
-		trig_log(*trig, fmt::format("Не найден триггер, команда: '{}'", cmd));
+		// issue #4207: к сообщению добавлены цель и её список триггеров -- иначе не отличить
+		// «цель не та» от «attach не прикрепил»
+		trig_log(*trig, fmt::format("Не найден триггер, команда: '{}' (цель {}, на цели: {})",
+									cmd, DescribeTriggerTarget(c, o, r), ListAttachedTriggers(ScriptOfTarget(c, o, r))));
 		return false;
 	}
 	// copy variables
@@ -5830,13 +6051,21 @@ int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
 //		log("Drive go <%s>",cl->cmd.c_str());
 		last_trig_line_num = cl->line_num;
 		trig->curr_line = cl;
+		// Скрипт тронул игрока, ушедшего в ЛД (флаг ставит разбор его UID, см.
+		// find_replacement) -- дальше не идем. Записи об этом нет намеренно: условие
+		// штатное и частое, любой случайный триггер на вещи такого игрока дает его на
+		// каждом ходу DG, а errlog -- место для беды. Прежние строки оставлены ниже
+		// закомментированными во всех семи проверках: нужна отладка -- раскомментировать.
 		if (CharacterLinkDrop) {
-			mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop in 'Drive go'.", last_trig_vnum), BRF, -1, ERRLOG, true);
+			//mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop in 'Drive go'.", last_trig_vnum), BRF, -1, ERRLOG, true);
 			break;
 		}
 		const char *p = nullptr;
 		for (p = cl->cmd.c_str(); !stop && trig && *p && isspace(*p); p++);
-		if (*p == '*' || *p == '/')    // comment
+		// Пустая строка -- не команда. Триггер без тела (в мире такие есть: 75303 "[m03]
+		// родился коварный карлик") дает ровно одну такую строку, и она доезжала до
+		// интерпретатора команд -- в сислог на каждый ресет шло "Unknown mob cmd: ''".
+		if (!*p || *p == '*' || *p == '/')    // empty line or comment
 		{
 			continue;
 		} else if (!strncmp(p, "if ", 3)) {
@@ -5846,14 +6075,14 @@ int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
 				cl = find_else_end(trig, cl, go, sc, type);
 			}
 			if (CharacterLinkDrop) {
-				mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
+				//mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
 				break;
 			}
 		} else if (!strncmp(p, "elseif ", 7) || !strncmp(p, "else", 4)) {
 			cl = find_end(trig, cl);
 			GET_TRIG_DEPTH(trig)--;
 			if (CharacterLinkDrop) {
-				mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
+				//mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
 				break;
 			}
 		} else if (!strncmp(p, "while ", 6)) {
@@ -5866,7 +6095,7 @@ int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
 				cl = temp;
 			}
 			if (CharacterLinkDrop) {
-				mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
+				//mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
 				break;
 			}
 		} else if (!strncmp(p, "foreach ", 8)) {
@@ -5879,13 +6108,13 @@ int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
 				cl = temp;
 			}
 			if (CharacterLinkDrop) {
-				mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
+				//mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
 				break;
 			}
 		} else if (!strncmp(p, "switch ", 7)) {
 			cl = find_case(trig, cl, go, sc, type, p + 7);
 			if (CharacterLinkDrop) {
-				mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
+				//mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
 				break;
 			}
 		} else if (!strncmp(p, "end", 3)) {
@@ -5933,17 +6162,28 @@ int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
 			cl = find_done(trig, cl);
 		} else if (!strncmp(p, "continue", 8)) {
 			cl = find_continue_done(trig, cl);
-		} else if (!strncmp(p, "case", 4))    // Do nothing, this allows multiple cases to a single instance
+		} else if (!strncmp(p, "case", 4) || !strncmp(p, "default", 7))
+			// Do nothing, this allows multiple cases to a single instance.
+			// "default" попал сюда вместе с "case": прыжок по switch его понимает
+			// (find_case), но провал из предыдущей ветки без break доводил саму строку
+			// до интерпретатора команд -- в комнатном триггере это "Unknown world cmd:
+			// 'default'". Таких строк в мире 811, и мобий лог ниже закричал бы на каждой.
 		{
 		} else {
 			var_subst(go, sc, trig, type, p, cmd, sizeof(cmd));
 			if (CharacterLinkDrop) {
-				mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
+				//mudlog(fmt::format("[TrigVnum: {}] Character in LinkDrop.\r\n", last_trig_vnum), BRF, -1, ERRLOG, true);
 				break;
 			}
-			if (!strncmp(cmd, "eval ", 5)) {
+			if (IsFieldCallStatement(p)) {
+				// Поле уже отработало внутри var_subst; возвращенное значение не команда.
+			} else if (IsBlankAfterSubst(cmd)) {
+				// После подстановки от строки ничего не осталось -- исполнять нечего.
+			} else if (!strncmp(cmd, "eval ", 5)) {
 				process_eval(go, sc, trig, type, cmd);
-			} else if (!strncmp(cmd, "nop ", 4)) { ;    // nop: do nothing
+			} else if (!strncmp(cmd, "nop ", 4) || !str_cmp(cmd, "nop")) { ;
+				// nop: do nothing. Пробел в образце требовал аргумента, и одинокий "nop"
+				// (в мире три таких) проваливался в интерпретатор как неизвестная команда.
 			} else if (!strncmp(cmd, "add_stuf_zone ", 14)) {
 				add_stuf_zone(trig, cmd);
 			} else if (!strncmp(cmd, "extract ", 8)) {

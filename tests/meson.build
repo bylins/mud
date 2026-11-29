@@ -18,6 +18,13 @@ test_sources = files(
     'vedun.element_find.cpp',
     'msg_container.cdata.cpp',
     'guilds.loader.cpp',
+    'feats.conditions.cpp',
+    'feats.categories.cpp',
+    'feats.timer.cpp',
+    'feats.toggles.cpp',
+    'piety.rules.cpp',
+    'skills.flags.cpp',
+    'spell.action_choice.cpp',
     'interpreter.command_shadowing.cpp',
     'socials.loader.cpp',
     'subcmd_resolver.cpp',
@@ -31,10 +38,13 @@ test_sources = files(
     'msdp.builder.cpp',
     'char.affects.cpp',
     'glory.const.cpp',
+    'mobact.great_helper.cpp',
+    'dg.field_call_statement.cpp',
     'dispellable.affects.cpp',
     'affect.flag.planes.cpp',
     'affect.duration.cpp',
     'appear.equipment.stealth.cpp',
+    'fight.switch_on_leave.cpp',
     'register.by_email.cpp',
     'charm.bond.extend.cpp',
     'char.offline_timer.cpp',
@@ -53,8 +63,10 @@ test_sources = files(
     'password.encoding.cpp',
     'act.makefood.cpp',
     'charmice.damroll.cpp',
+    'resist.cap.cpp',
     'shop.sale_price.cpp',
     'slight_defence.damage.cpp',
+    'damage_percent.cpp',
     'utils.editor.cpp',
     'utils.string.cpp',
     'utils.parse.search_block_by_words.cpp',
@@ -65,6 +77,7 @@ test_sources = files(
     'parser_wrapper.comments.cpp',
     'alias.encoding.cpp',
     'state_manager.encoding.cpp',
+    'legacy_files.cpp',
     'utf8.cpp',
     'native_text.cpp',
     'text_semantics.cpp',
@@ -73,6 +86,7 @@ test_sources = files(
     'quested.cpp',
     'top.chart.gods.cpp',
     'mob.flag.great.helper.cpp',
+    'char.extra.flag.names.cpp',
     'feat.inborn_skill_base.cpp',
     'mob.give.intercept.cpp',
     'target_resolver.pet_master.cpp',
@@ -96,6 +110,7 @@ test_sources = files(
     'trigger_obj_load_index.cpp',
     'yaml_mob_saves_resistances.cpp',
     'world_checksum_serialization.cpp',
+    'world_revision.cpp',
     'dg_string_matching.cpp',
     'dg_apply_names.cpp',
     'affect_short_desc_lookup.cpp',
@@ -104,6 +119,7 @@ test_sources = files(
     'trigger_type_names.cpp',
     'lua.trigger.exec.cpp',
     'naws.parse.cpp',
+    'output.pass.cpp',
     'yaml_error_context.cpp',
     'map.sign.cpp',
     'mob_classes.loader.cpp',
@@ -116,6 +132,7 @@ test_sources = files(
     'exit_is_empty.cpp',
     'msg_container.cpp',
     'spell_messages.cpp',
+    'common_messages.cpp',
     'skill_messages.cpp',
     'fight_messages.cpp',
     'file_crc.cpp',
@@ -132,6 +149,13 @@ test_sources = files(
     '../src/simulator/character_builder.cpp',
 )
 
+# output.tail.cpp говорит с настоящим сокетом через socketpair(2) и <sys/socket.h>; в
+# Windows-сборках (MSVC, Clang, MinGW) этого нет, и проверять там нечего -- сервер под
+# нативной Windows не поднимается. Cygwin meson считает отдельной системой, и там всё есть.
+if host_machine.system() != 'windows'
+    test_sources += files('output.tail.cpp')
+endif
+
 # scenario_loader parses YAML -- test + source only when yaml is enabled.
 if yaml_opt != 'disabled'
     test_sources += files(
@@ -144,6 +168,26 @@ fs = import('fs')
 
 files_to_copy = [
     ['../lib/cfg/mechanics/group_exp_handicap.xml', 'cfg/mechanics/group_exp_handicap.xml'],
+    ['../lib/cfg/feats.xml', 'cfg/feats.xml'],
+    ['../lib/cfg/skills.xml', 'cfg/skills.xml'],
+    ['../lib/cfg/spells.xml', 'cfg/spells.xml'],
+    ['../lib/cfg/mechanics/piety.xml', 'cfg/mechanics/piety.xml'],
+    ['../lib/cfg/affects/affects.xml', 'cfg/affects/affects.xml'],
+    ['../lib/cfg/classes/pc_assasine.xml', 'cfg/classes/pc_assasine.xml'],
+    ['../lib/cfg/classes/pc_charmer.xml', 'cfg/classes/pc_charmer.xml'],
+    ['../lib/cfg/classes/pc_conjurer.xml', 'cfg/classes/pc_conjurer.xml'],
+    ['../lib/cfg/classes/pc_guard.xml', 'cfg/classes/pc_guard.xml'],
+    ['../lib/cfg/classes/pc_magus.xml', 'cfg/classes/pc_magus.xml'],
+    ['../lib/cfg/classes/pc_merchant.xml', 'cfg/classes/pc_merchant.xml'],
+    ['../lib/cfg/classes/pc_necromancer.xml', 'cfg/classes/pc_necromancer.xml'],
+    ['../lib/cfg/classes/pc_paladine.xml', 'cfg/classes/pc_paladine.xml'],
+    ['../lib/cfg/classes/pc_ranger.xml', 'cfg/classes/pc_ranger.xml'],
+    ['../lib/cfg/classes/pc_sorcerer.xml', 'cfg/classes/pc_sorcerer.xml'],
+    ['../lib/cfg/classes/pc_thief.xml', 'cfg/classes/pc_thief.xml'],
+    ['../lib/cfg/classes/pc_vigilant.xml', 'cfg/classes/pc_vigilant.xml'],
+    ['../lib/cfg/classes/pc_warrior.xml', 'cfg/classes/pc_warrior.xml'],
+    ['../lib/cfg/classes/pc_wizard.xml', 'cfg/classes/pc_wizard.xml'],
+    ['../lib/cfg/messages/ru/common_msg.xml', 'cfg/messages/ru/common_msg.xml'],
     ['data/boards/changelog.sample',  'data/boards/changelog.sample'],
     ['data/boards/news.sample',       'data/boards/news.sample'],
     ['data/mob_classes/test_initial.xml', 'data/mob_classes/test_initial.xml'],

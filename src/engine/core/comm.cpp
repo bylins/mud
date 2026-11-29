@@ -79,6 +79,7 @@
 #endif
 #include "engine/db/world_data_source_manager.h"
 #include "utils/utils.h"
+#include "utils/utils_string.h"
 #include <cstring>
 #include <cerrno>
 #ifndef _WIN32
@@ -569,10 +570,6 @@ sigfunc *my_signal(int signo, sigfunc *func);
 #endif
 
 void show_string(DescriptorData *d, char *input);
-void redit_save_to_disk(int zone_num);
-void oedit_save_to_disk(int zone_num);
-void medit_save_to_disk(int zone_num);
-void zedit_save_to_disk(int zone_num);
 void Crash_ldsave(CharData *ch);
 void Crash_save_all_rent();
 unsigned long TxtToIp(const char *text);
@@ -1247,11 +1244,20 @@ int shutting_down(void) {
 
 	if (wait == 10 || wait == 30 || wait == 60 || wait == 120 || wait % 300 == 0) {
 		remove("../.crash");
-		const char *what = shutdown_parameters.reboot_after_shutdown() ? "ПЕРЕЗАГРУЗКА" : "ОСТАНОВКА";
+		const bool reboot = shutdown_parameters.reboot_after_shutdown();
 		const std::string left = wait < 60
 			? fmt::format("{} {}", wait, grammar::GetDeclensionInNumber(wait, grammar::EWhat::kSec))
 			: fmt::format("{} {}", wait / 60, grammar::GetDeclensionInNumber(wait / 60, grammar::EWhat::kMinU));
-		SendMsgToAll(fmt::format("{} через {}.\r\n", what, left).c_str());
+		std::string countdown = CommonMsg(reboot ? ECommonMsg::kRebootCountdown : ECommonMsg::kShutdownCountdown);
+		utils::ReplaceAll(countdown, "{left}", left);
+		SendMsgToAll((countdown + "\r\n").c_str());
+		// issue #3467: one random flavor line at the last mark of a reboot.
+		if (reboot && wait == 10) {
+			const auto &flavor = CommonMsg(ECommonMsg::kRebootFlavor);
+			if (!flavor.empty()) {
+				SendMsgToAll(fmt::format("&W{}&n\r\n", flavor).c_str());
+			}
+		}
 		lastmessage = time(nullptr);
 		// на десятой секунде засейвим нужное нам в сислог
 		if (wait == 10)
@@ -1439,27 +1445,58 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 		d = (DescriptorData *) events[i].data.ptr;
 		if (d == nullptr)
 			continue;
-		if ((events[i].events & EPOLLOUT) && (!d->has_prompt || *(d->output))) {
-			if (iosystem::process_output(d) < 0) // сокет умер
-				close_socket(d, false, epoll, events, n);
-			else
-				d->has_prompt = 1;   // признак того, что промпт уже выводил
-			// следующий после команды или очередной
-			// порции вывода
+		if (events[i].events & EPOLLOUT) {
+			switch (iosystem::ChooseOutputPass(d->has_prompt, *(d->output) != '\0',
+											   !d->pending_output.empty())) {
+				case iosystem::EOutputPass::kFull:
+					if (iosystem::process_output(d) < 0) // сокет умер
+						close_socket(d, false, epoll, events, n);
+					else
+						d->has_prompt = 1;   // признак того, что промпт уже выводил
+					// следующий после команды или очередной
+					// порции вывода
+					break;
+
+				case iosystem::EOutputPass::kTailOnly:
+					// Хвост от прошлого захода надо дослать, иначе он залежится до следующей
+					// порции вывода (см. pending_output). Но только дослать -- промпт при
+					// этом не печатается и has_prompt не меняется.
+					if (iosystem::FlushOutputTail(d) < 0)
+						close_socket(d, false, epoll, events, n);
+					break;
+
+				case iosystem::EOutputPass::kNothing:
+					break;
+			}
 		}
 	}
 #else
 	for (d = descriptor_list; d; d = next_d)
 	{
 		next_d = d->next;
-		if ((!d->has_prompt || *(d->output)) && FD_ISSET(d->descriptor, &output_set))
+		// То же и в ветке без epoll -- решение об этом принимает та же ChooseOutputPass.
+		if (FD_ISSET(d->descriptor, &output_set))
 		{
-			if (iosystem::process_output(d) < 0)
-				close_socket(d, false);	// закрыл соединение
-			else
-				d->has_prompt = 1;	// признак того, что промпт уже выводил
-			// следующий после команды или очередной
-			// порции вывода
+			switch (iosystem::ChooseOutputPass(d->has_prompt, *(d->output) != '\0',
+											   !d->pending_output.empty()))
+			{
+				case iosystem::EOutputPass::kFull:
+					if (iosystem::process_output(d) < 0)
+						close_socket(d, false);	// закрыл соединение
+					else
+						d->has_prompt = 1;	// признак того, что промпт уже выводил
+					// следующий после команды или очередной
+					// порции вывода
+					break;
+
+				case iosystem::EOutputPass::kTailOnly:
+					if (iosystem::FlushOutputTail(d) < 0)
+						close_socket(d, false);	// закрыл соединение
+					break;
+
+				case iosystem::EOutputPass::kNothing:
+					break;
+			}
 		}
 	}
 #endif

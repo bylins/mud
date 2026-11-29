@@ -21,6 +21,7 @@
 #include "gameplay/communication/boards/boards.h"
 #include "engine/boot/boot_data_files.h"
 #include "engine/boot/boot_index.h"
+#include "engine/boot/legacy_files.h"
 #include "gameplay/communication/social.h"
 #include "gameplay/crafting/jewelry.h"
 #include "gameplay/crafting/mining.h"
@@ -85,6 +86,7 @@
 #include "gameplay/communication/social.h"
 #include "player_index.h"
 #include "world_checksum.h"
+#include "world_revision.h"
 #include "legacy_world_data_source.h"
 #include "world_data_source_base.h"
 #ifdef HAVE_SQLITE
@@ -171,6 +173,7 @@ void LogZoneError(const ZoneData &zone_data, int cmd_no, const char *message);
 void ResetGameWorldTime();
 int CountMobsInRoom(int m_num, int r_num);
 void SetZoneRnumForObjects();
+void WarnAboutUnloadableObjects();
 void SetZoneRnumForMobiles();
 void SetZoneRnumForTriggers();
 int ReadCrashTimerFile(std::size_t index, int temp);
@@ -519,7 +522,7 @@ std::unique_ptr<world_loader::IWorldDataSource> CreateWorldSourceByName(const st
 #endif
 	}
 	if (name == "legacy") {
-		return world_loader::CreateLegacyDataSource();
+		return world_loader::CreateLegacyDataSource(LIB_WORLD);
 	}
 	log("SYSERR: unknown world source '%s' in <world_loader><sources>", name.c_str());
 	return nullptr;
@@ -768,10 +771,43 @@ void GameLoader::BootWorld(std::unique_ptr<world_loader::IWorldDataSource> data_
 	// конфиг спеллов грузит BootMudDataBase для боевого сервера, но путь `-S`
 	// resave / scheck его пропускает -- иначе имена спеллов остаются "!undefined!".
 	// Guarded, чтобы обычный boot не перезагружал уже загруженное.
+	// Способности мобов (строки Feat:): legacy-загрузчик отбрасывает неизвестные
+	// способности, а medit пишет их, обходя реестр. Без конфига -S терял все способности
+	// мобов. Тот же случай, что со skills/spells выше.
+	if (!MUD::Feats().IsInitizalized())
+	{
+		MUD::CfgManager().LoadCfg("feat_msg");   // issue.thing-names: names before feats
+		MUD::CfgManager().LoadCfg("feats");
+	}
+
 	if (!MUD::Spells().IsInitizalized())
 	{
 		MUD::CfgManager().LoadCfg("spell_msg");   // имена спеллов (spell_msg.xml), читаются при загрузке spells
 		MUD::CfgManager().LoadCfg("spells");
+	}
+
+	// То же, что со спеллами выше, но для трех оставшихся источников подписей:
+	// тип атаки оружия (GetAttackTypeDescription -> hit_msg.xml), название валюты
+	// (MUD::Currency().GetName()) и названия способностей мобов (MUD::Feat().GetName()).
+	// Без них `circle -S` писал "ERROR: message not found", "тип валюты" и пустую
+	// подпись вместо слова -- на весь мир это 2841, 192 и больше 14 тысяч подписей,
+	// то есть любая конвертация мира стирала их начисто. Данные при этом не страдают:
+	// теряется только читаемая подпись рядом со значением.
+	if (!MUD::FightMessages().IsInitizalized())
+	{
+		MUD::CfgManager().LoadCfg("hit_msg");
+	}
+	if (!MUD::Feats().IsInitizalized())
+	{
+		MUD::CfgManager().LoadCfg("feat_msg");   // issue.thing-names: названия до самих способностей
+		MUD::CfgManager().LoadCfg("feats");
+	}
+	if (!MUD::Currencies().IsInitizalized())
+	{
+		// issue.thing-names: название валюты лежит в currency_msg.xml, и читают его
+		// при загрузке currencies.xml -- порядок тот же, что в BootMudDataBase.
+		MUD::CfgManager().LoadCfg("currency_msg");
+		MUD::CfgManager().LoadCfg("currencies");
 	}
 
 	// Create data source if none provided. Runtime selection comes from
@@ -809,10 +845,26 @@ void GameLoader::BootWorld(std::unique_ptr<world_loader::IWorldDataSource> data_
 #elif defined(HAVE_SQLITE)
 		data_source = world_loader::CreateSqliteDataSource("worlddata/world.db");
 #else
-		data_source = world_loader::CreateLegacyDataSource();
+		data_source = world_loader::CreateLegacyDataSource(LIB_WORLD);
 #endif
 	}
 	log("Using data source: %s", data_source->GetName().c_str());
+
+	// Ревизия мира читается здесь, а не впечатывается в бинарь: мир -- отдельный
+	// репозиторий, он выкладывается независимо от сборки, и один бинарь за свою
+	// жизнь видит несколько ревизий мира (см. world_revision.h). К этому месту
+	// каталог мира уже известен.
+	world_revision::Load(LIB_WORLD, MUD::StateManager().Path(state::EStateFile::kWorldEdits));
+	if (world_revision::Get().empty()) {
+		log("World revision: unknown (neither %s.git nor %sREVISION)", LIB_WORLD, LIB_WORLD);
+	} else if (world_revision::Date().empty()) {
+		log("World revision: %s", world_revision::Get().c_str());
+	} else {
+		log("World revision: %s, deployed %s", world_revision::Get().c_str(), world_revision::Date().c_str());
+	}
+	if (const std::string world_edits = world_revision::FormatEdits(); !world_edits.empty()) {
+		log("World changed on disk since that revision: %s", world_edits.c_str());
+	}
 
 	// Register data source in manager for OLC access
 	auto* ds_ptr = data_source.get();
@@ -927,9 +979,17 @@ void GameLoader::BootWorld(std::unique_ptr<world_loader::IWorldDataSource> data_
 	log("Renumbering zone table.");
 	ResolveZoneTableCmdVnumArgsToRnums();
 
+	boot_profiler.next_step("Indexing zone object loads");
+	log("Indexing zone object loads.");
+	IndexZoneObjLoads();
+
 	boot_profiler.next_step("Renumbering Obj_zone");
 	log("Renumbering Obj_zone.");
 	SetZoneRnumForObjects();
+
+	boot_profiler.next_step("Checking objects for zero max_in_world");
+	log("Checking objects for zero max_in_world.");
+	WarnAboutUnloadableObjects();
 
 	boot_profiler.next_step("Renumbering Mob_zone");
 	log("Renumbering Mob_zone.");
@@ -1246,6 +1306,10 @@ void BootMudDataBase() {
 	log("Loading undecayable object criterions.");
 	MUD::CfgManager().LoadCfg("stable_objs");
 
+	boot_profiler.next_step("Loading piety rules");
+	log("Loading piety rules.");
+	MUD::CfgManager().LoadCfg("piety");   // issue #2689: cfg/mechanics/piety.xml
+
 	boot_profiler.next_step("Loading ingredients magic");
 	log("Booting IM");
 	initIngredientsMagic();
@@ -1286,7 +1350,7 @@ void BootMudDataBase() {
 
 	boot_profiler.next_step("Loading help entries");
 	log("Loading help entries.");
-	GameLoader::BootIndex(DB_BOOT_HLP);
+	GameLoader::BootIndex(DB_BOOT_HLP, LegacyFiles::Help(LIB_HELP));
 
 	boot_profiler.next_step("Loading socials");
 	log("Loading socials.");
@@ -1334,6 +1398,15 @@ void BootMudDataBase() {
 	log("Reading banned site, proxy, privileges and invalid-name list.");
 	ban = new BanList();
 	ReadCharacterInvalidNamesList();
+
+	// Названия племен нужны раньше самих племен: сейв игрока пишет в .player строку
+	// "Race: <номер> <название>" (char_player.cpp, SaveChar), а на буте игроки
+	// сохраняются уже здесь -- роспуск клана ниже удаляет из него участников и пишет
+	// их файлы. Пока RaceMessages пуст, в файл уезжает "Race: 2 ERROR: message not
+	// found": движку это не мешает (обратно читается номер), но строка остается в
+	// файле игрока до следующего сейва уже в игре. Сам реестр племен (pc_races)
+	// грузится позже, там, где для него уже готовы города и области.
+	MUD::CfgManager().LoadCfg("pc_race_msg");   // issue.player-races-rework: names before races
 
 	boot_profiler.next_step("Loading rented objects info");
 	log("Booting rented objects info");
@@ -1400,7 +1473,8 @@ void BootMudDataBase() {
 	MUD::CfgManager().LoadCfg("region_msg");   // issue.regions: messages before regions
 	MUD::CfgManager().LoadCfg("regions");
 	MUD::CfgManager().LoadCfg("animate_dead");   // issue.animate-dead: cfg/mechanics/animate_dead.xml
-	MUD::CfgManager().LoadCfg("pc_race_msg");   // issue.player-races-rework: names before races
+	// pc_race_msg прочитан выше, перед загрузкой кланов -- названия племен нужны сейву
+	// игрока, а он случается до этого места.
 	MUD::CfgManager().LoadCfg("pc_races");
 
 	boot_profiler.next_step("Loading runestones for 'town portal' spell");
@@ -1727,12 +1801,11 @@ int GameLoader::ResaveWorld(const std::string &target_dir, const std::string &ta
 		return 1;
 #endif
 	} else if (fmt == "legacy") {
-		// Legacy save uses OLC functions that write to "world/{wld,mob,...}/"
-		// relative to cwd. LegacyWorldDataSource owns its world_dir and
-		// chdir's into it for each Save* call (creating the layout first), so
-		// the saved tree lands under <target_dir>/world/. Symmetric with the
-		// YAML/SQLite factories below.
-		saver = world_loader::CreateLegacyDataSource(target_dir);
+		// The tree lands in <target_dir>/{wld,mob,obj,zon,trg}/, like the YAML
+		// export puts <target_dir>/zones/ (#3301). rebuild_indexes: the OLC
+		// save routines don't maintain the boot indexes, FinalizeResave()
+		// regenerates them for the fresh tree.
+		saver = world_loader::CreateLegacyDataSource(target_dir, true);
 	} else {
 		log("SYSERR: ResaveWorld: unknown target format '%s'", fmt.c_str());
 		return 1;
@@ -1772,10 +1845,10 @@ int GameLoader::ResaveWorld(const std::string &target_dir, const std::string &ta
 	return errors;
 }
 
-void GameLoader::BootIndex(const EBootType mode) {
+void GameLoader::BootIndex(const EBootType mode, const LegacyFiles &files) {
 	log("Index booting %d", mode);
 
-	auto index = IndexFileFactory::get_index(mode);
+	auto index = IndexFileFactory::get_index(mode, files);
 	if (!index->open()) {
 		fatal_log("Failed to open index file (mode=%d)", static_cast<int>(mode));
 	}
@@ -1785,7 +1858,7 @@ void GameLoader::BootIndex(const EBootType mode) {
 
 	const auto data_file_factory = DataFileFactory::create();
 	for (const auto &entry : *index) {
-		auto data_file = data_file_factory->get_file(mode, entry);
+		auto data_file = data_file_factory->get_file(mode, files.Entry(mode, entry).string());
 		if (!data_file->open()) {
 			continue;    // TODO: we need to react somehow.
 		}
@@ -2004,6 +2077,21 @@ void SetZoneRnumForObjects() {
 	}
 }
 
+// max_in_world = 0 означает "ни одной в мире": такой предмет не возьмётся ни ресетом зоны,
+// ни load'ом из триггера, ни дроп-листом -- проверки ограничения стоят на каждом пути.
+// Молча это никак не видно: билдер правит прототип, кладёт команду загрузки и не понимает,
+// почему вещи в игре нет. Поэтому говорим об этом на загрузке мира, по одной строке на прототип.
+void WarnAboutUnloadableObjects() {
+	for (size_t i = 0; i < obj_proto.size(); ++i) {
+		if (obj_proto[i]->get_max_in_world() != 0) {
+			continue;
+		}
+		mudlog(fmt::format("Предмет {} #{}: max_in_world = 0, в мир он загружаться не будет",
+						   obj_proto[i]->get_PName(grammar::ECase::kNom), obj_proto[i]->get_vnum()),
+			   CMP, kLvlGreatGod, SYSLOG, true);
+	}
+}
+
 void SetZoneRnumForMobiles() {
 	int i;
 	for (i = 0; i <= top_of_mobt; ++i) {
@@ -2069,8 +2157,13 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 	if (!zone_data.cmd) {
 		return;
 	}
+	// Номер команды нужен уже здесь: LogZoneError печатает его как line, а заполнялся он
+	// раньше только в ZoneReset::Reset -- поэтому все жалобы этого прохода уходили в лог
+	// с "line 0" и найти команду по ним было нельзя.
+	MobVnum last_mob = -1;
 	for (cmd_no = 0; zone_data.cmd[cmd_no].command != 'S'; cmd_no++) {
 		auto &reset_cmd = zone_data.cmd[cmd_no];
+		reset_cmd.line = cmd_no + 1;
 		a = b = c = 0;
 		olda = reset_cmd.arg1;
 		oldb = reset_cmd.arg2;
@@ -2090,6 +2183,10 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 						mob_index[reset_cmd.arg1].stored = reset_cmd.arg2;
 					}
 					c = reset_cmd.arg3 = GetRoomRnum(reset_cmd.arg3);
+					// Команды G и E своей цели не называют -- они грузят последнему
+					// загруженному мобу. Запоминаем его внум, чтобы жалоба по E говорила,
+					// на кого вещь надевали. olda -- внум до перевода в рнум.
+					last_mob = olda;
 				}
 				break;
 			case 'F': a = reset_cmd.arg1 = GetRoomRnum(reset_cmd.arg1);
@@ -2130,6 +2227,35 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 			sprintf(local_buf, "Invalid vnum %d, cmd disabled", (a < 0) ? olda : ((b < 0) ? oldb : oldc));
 			LogZoneError(zone_data, cmd_no, local_buf);
 			reset_cmd.command = '*';
+		} else if (reset_cmd.command == 'E') {
+			// Слот у команды E задан числом, и указать не тот легко: EquipObj флаги надевания не
+			// смотрит вовсе, поэтому платье молча оказывается на плечах. Видно это становится
+			// только когда два предмета попадают в один слот и сталкиваются там
+			// ("Char is already equipped"), как было у сестрицы-мавки в 422. Говорим о таком
+			// один раз на буте; надевать продолжаем как раньше -- правка данных за автором зоны.
+			// У двух слотов своего флага надевания нет (WearFlagByEquipPos отдает на них
+			// kUndefined), и проверка молчала как раз там, куда можно засунуть что угодно:
+			// в нулевой слот зоны кладут ключи, воду и еду. Правила берем те же, по которым
+			// предмет туда попадает у игрока: в kLight пускают только kLightSource
+			// (do_equip.cpp, perform_wear), в kChest -- как и в kNeck, по флагу kNeck
+			// (auto_equip, obj_save.cpp).
+			const auto &proto = obj_proto[reset_cmd.arg1];
+			const bool pos_in_range = reset_cmd.arg3 >= 0 && reset_cmd.arg3 < EEquipPos::kNumEquipPos;
+			const auto pos = pos_in_range
+							 ? static_cast<EEquipPos>(reset_cmd.arg3)
+							 : EEquipPos::kNumEquipPos;
+			const auto required = (pos == EEquipPos::kChest)
+								  ? EWearFlag::kNeck
+								  : (pos_in_range ? WearFlagByEquipPos(pos) : EWearFlag::kUndefined);
+			if (proto && pos == EEquipPos::kLight && proto->get_type() != EObjType::kLightSource) {
+				sprintf(local_buf, "obj #%d on mob #%d is not worn in slot %d, it is not a light source",
+						proto->get_vnum(), last_mob, reset_cmd.arg3);
+				LogZoneError(zone_data, cmd_no, local_buf);
+			} else if (proto && required != EWearFlag::kUndefined && !CAN_WEAR(proto.get(), required)) {
+				sprintf(local_buf, "obj #%d on mob #%d is not worn in slot %d, its wear flags forbid it",
+						proto->get_vnum(), last_mob, reset_cmd.arg3);
+				LogZoneError(zone_data, cmd_no, local_buf);
+			}
 		}
 	}
 }
@@ -2138,6 +2264,59 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 void ResolveZoneTableCmdVnumArgsToRnums() {
 	for (auto &zone : zone_table) {
 		ResolveZoneCmdVnumArgsToRnums(zone);
+	}
+}
+
+obj2resets_t obj2resets;
+
+// Собирает "внум предмета -> места загрузки в ресетах". Зовется после
+// ResolveZoneTableCmdVnumArgsToRnums, поэтому аргументы команд уже рнумы и их надо
+// переводить обратно во внумы -- в выдаче богу нужны именно они.
+//
+// G и E грузят последнему загруженному мобу, своего аргумента с целью у них нет, поэтому
+// моба запоминаем по ходу обхода, как это делает и сам ресет.
+void IndexZoneObjLoads() {
+	obj2resets.clear();
+
+	for (const auto &zone : zone_table) {
+		if (!zone.cmd) {
+			continue;
+		}
+		MobVnum last_mob = -1;
+		for (int cmd_no = 0; zone.cmd[cmd_no].command != 'S'; ++cmd_no) {
+			const auto &cmd = zone.cmd[cmd_no];
+			if (cmd.command == 'M') {
+				last_mob = (cmd.arg1 >= 0 && cmd.arg1 <= top_of_mobt) ? mob_index[cmd.arg1].vnum : -1;
+				continue;
+			}
+			if (cmd.command != 'O' && cmd.command != 'G' && cmd.command != 'E' && cmd.command != 'P') {
+				continue;
+			}
+			// Отрицательный рнум -- команду отключили при загрузке ("Invalid vnum, cmd disabled").
+			if (cmd.arg1 < 0 || static_cast<std::size_t>(cmd.arg1) >= obj_proto.size()) {
+				continue;
+			}
+
+			ObjResetPlace place{};
+			place.zone = zone.vnum;
+			place.command = cmd.command;
+			place.max = cmd.arg2;
+			place.chance = cmd.arg4;
+			place.line = cmd.line;
+			switch (cmd.command) {
+				case 'O':
+					place.where_vnum = (cmd.arg3 >= 0 && cmd.arg3 <= top_of_world) ? world[cmd.arg3]->vnum : -1;
+					break;
+				case 'P':
+					place.where_vnum = (cmd.arg3 >= 0 && static_cast<std::size_t>(cmd.arg3) < obj_proto.size())
+									   ? obj_proto[cmd.arg3]->get_vnum() : -1;
+					break;
+				default:
+					place.where_vnum = last_mob;
+					break;
+			}
+			obj2resets[obj_proto[cmd.arg1]->get_vnum()].push_back(place);
+		}
 	}
 }
 
@@ -2199,7 +2378,7 @@ int test_levels[] = {
 } // namespace
 
 int calc_boss_value(CharData *mob, int num) {
-	if (mob->get_role(static_cast<unsigned>(EMobClass::kBoss))) {
+	if (mob->get_role(RoleBit(EMobClass::kBoss))) {
 		num += num * 25 / 100;
 	}
 	return num;
@@ -2909,7 +3088,7 @@ bool ZoneReset::HandleZoneCmdQ(const MobRnum rnum) const {
 
 	utils::CExecutionTimer extract_timer;
 	for (const auto &mob : mobs) {
-		if (!mob->IsFlagged(EMobFlag::kResurrected)) {
+		if (!mob->Temporary.get(ECharExtraFlag::kResurrected)) {
 			ExtractCharFromWorld(mob.get(), false, true);
 			extracted = true;
 		}
@@ -3366,7 +3545,7 @@ void ZoneReset::ResetZoneEssential() {
 			if (!(sect == ESector::kWaterSwim || sect == ESector::kWaterNoswim || sect == ESector::kOnlyFlying)) {
 				im_reset_room(room, zone_table[m_zone_rnum].level, zone_table[m_zone_rnum].type);
 			}
-			while (room_spells::RoomHasPortal(world[rnum])) {
+			while (room_affects::RoomHasPortal(world[rnum])) {
 				RemovePortalGate(rnum);
 			}
 			paste_on_reset(room);
@@ -3397,6 +3576,14 @@ void ResetZone(ZoneRnum zone) {
 // Ищет RNUM первой и последней комнаты зоны
 // Еси возвращает 0 - комнат в зоне нету
 int GetZoneRooms(ZoneRnum zrn, int *first, int *last) {
+	// Сюда почти всегда передают результат GetZoneRnum(), а он на несуществующей зоне
+	// возвращает kNoZone (-1). zone_table[-1] -- выход за границы вектора: с проверками
+	// стандартной библиотеки это падение сервера, без них -- чтение чужой памяти.
+	if (zrn < 0 || zrn >= static_cast<ZoneRnum>(zone_table.size())) {
+		*first = 0;
+		*last = -1;
+		return 0;
+	}
 	*first = zone_table[zrn].RnumRoomsLocation.first;
 	*last = zone_table[zrn].RnumRoomsLocation.second;
 
@@ -3449,7 +3636,7 @@ bool IsZoneEmpty(ZoneRnum zone_nr, bool debug) {
 		return false;
 	}
 
-	if (room_spells::IsZoneRoomAffected(zone_nr, room_spells::ERoomAffect::kRuneLabel)) {
+	if (room_affects::IsZoneRoomAffected(zone_nr, room_affects::ERoomAffect::kRuneLabel)) {
 		return false;
 	}
 	if (debug) {
@@ -3464,7 +3651,7 @@ int CountMobsInRoom(int m_num, int r_num) {
 
 	for (const auto &ch : world[r_num]->people) {
 		if (m_num == ch->get_rnum()
-			&& !ch->IsFlagged(EMobFlag::kResurrected)) {
+			&& !ch->Temporary.get(ECharExtraFlag::kResurrected)) {
 			count++;
 		}
 	}
