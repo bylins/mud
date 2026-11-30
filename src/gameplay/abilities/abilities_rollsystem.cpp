@@ -181,7 +181,7 @@ void AgainstRivalRoll::TrainBaseSkill(bool success) {
 	TrainSkill(actor_, base_skill_, success, rival_);
 };
 
-// Защита цели -- половина спасброска по модулю. Прежний max(0, спасбросок) обнулял хороший
+// Защита цели -- половина отрицательного спасброска, положительный дает 0. Прежний max(0, спасбросок) обнулял хороший
 // (отрицательный) спасбросок, и сильный моб не сопротивлялся вовсе.
 int AgainstRivalRoll::CalcTargetRating() {
 	return abilities::chance::CalcDefence(CalcSaving(actor_, rival_, MUD::Ability(ability_).GetSaving(), false));

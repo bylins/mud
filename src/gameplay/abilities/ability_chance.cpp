@@ -18,7 +18,7 @@ double ApplySkillCurve(double strength) {
 }
 
 int CalcDefence(int saving) {
-	return std::abs(saving) / 2;
+	return std::max(0, -saving) / 2;
 }
 
 double CalcRawChance(double strength, double defence) {

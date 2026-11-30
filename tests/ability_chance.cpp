@@ -20,10 +20,14 @@ constexpr int kMinus400Reflex = -439;
 
 } // namespace
 
-TEST(AbilityChance, DefenceIgnoresSavingSign) {
+// Отрицательный спасбросок дает половину модуля, ноль и положительный -- нулевую защиту.
+TEST(AbilityChance, DefenceIsHalfOfNegativeSaving) {
 	EXPECT_EQ(179, CalcDefence(kLuciferReflex));
-	EXPECT_EQ(179, CalcDefence(-kLuciferReflex));
+	EXPECT_EQ(100, CalcDefence(-200));
 	EXPECT_EQ(0, CalcDefence(0));
+	EXPECT_EQ(0, CalcDefence(100));
+	EXPECT_EQ(0, CalcDefence(-kLuciferReflex));
+	EXPECT_EQ(0, CalcDefence(400));
 }
 
 TEST(AbilityChance, SkillCurveHasKneeAt200) {
