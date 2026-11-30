@@ -29,7 +29,10 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry);
 ECastResult CastSpell(ActionContext &ctx, ECastTargets scope);
 
 // Forced area-fanout of a spell over the caster's room (room-affect ticks); see magic.cpp.
-ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level);
+// issue.spellhandlers (stage 10): ancestor_casting is merged into the fresh ActionContext's own
+// casting set (see CallMagic), so a Lua-driven nested area cast is seen by CastSideSpell's existing
+// loop guard as part of the caller's chain. Empty for every existing call site (unaffected).
+ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level, const std::set<ESpell> &ancestor_casting = {});
 
 // RunRoomEntryTriggers (the on-entry dispatcher) is declared in room_affects.h, since the movement code
 // calls it; it is defined in affect_triggers.cpp with the other affect-owned actions.
@@ -38,7 +41,8 @@ ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level);
 // (CallMagic is the public entry).
 ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, float fixed_potency = -1.0f,
 								 float fixed_competence = -1.0f,
-								 double fixed_noise_z = std::numeric_limits<double>::quiet_NaN(), int fixed_skill = -1);
+								 double fixed_noise_z = std::numeric_limits<double>::quiet_NaN(), int fixed_skill = -1,
+								 std::string argument = {});
 
 // Spell-level caster gate: true if the caster fails the
 // spell's <caster_conditions> -- carries a <blocking> flag/affect/align, or lacks a
@@ -49,6 +53,7 @@ bool CasterBlocked(CharData *caster, const talents_actions::CasterConditions &cc
 EStageResult CastUnaffects(ActionContext &ctx);
 EStageResult CastToPoints(ActionContext &ctx);
 EStageResult CastToAlterObjs(ActionContext &ctx);
+EStageResult RunCppManualHandler(const std::string &name, ActionContext &ctx);
 EStageResult CastManual(ActionContext &ctx);
 
 EStageResult ProcessMatComponents(CharData *caster, CharData *victim, ESpell spell_id);

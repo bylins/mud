@@ -19,7 +19,9 @@
 #include <limits>
 #include <optional>
 #include <set>
-#include <string_view>
+#include <string>
+#include <string_view>   // issue.character-affect-triggers: EventContext::GetTag
+#include <utility>
 #include <vector>
 #include <deque>
 
@@ -120,6 +122,8 @@ class ActionContext {
 	[[nodiscard]] ESpell spell_id() const { return spell_id_; }
 	[[nodiscard]] int base_level() const { return base_level_; }
 	[[nodiscard]] const RollResult &potency() const { return potency_; }
+	[[nodiscard]] const std::string &argument() const { return argument_; }
+	void SetArgument(std::string argument) { argument_ = std::move(argument); }
 
 	// --- Mutable working state ---
 	// Working level: starts at base_level, decays per target in area casts.
@@ -192,6 +196,7 @@ class ActionContext {
 	// return value. The <trigger return="N"/> tag is the default; a handler that calls this wins.
 	// std::nullopt = handler set nothing -> the tag/default applies. Threaded like tick_duration_.
 	void SetTriggerReturn(int v) { trigger_return_ = v; }
+	void ClearTriggerReturn() { trigger_return_.reset(); }
 	[[nodiscard]] std::optional<int> GetTriggerReturn() const { return trigger_return_; }
 	// The trigger event that launched this action chain (default = an
 	// invalid/kCount event = ordinary cast). Threaded so manual_cast handlers can read the event's rich
@@ -270,7 +275,8 @@ class ActionContext {
 	CharData *caster_{nullptr};
 	ESpell spell_id_{ESpell::kUndefined};
 	int base_level_{0};
-	RollResult potency_;
+	RollResult potency_;        // from SpellInfo::GetPotencyRoll()
+	std::string argument_;      // snapshot of cast_argument for this cast (safe for nested casts)
 	// Cursor state: the spell's action list + current index (set by RewindActions).
 	const std::vector<talents_actions::Action> *actions_{nullptr};
 	// Affect-owned actions; when set, override the spell's action list.
@@ -351,7 +357,8 @@ ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomDat
 		double fixed_noise_z = std::numeric_limits<double>::quiet_NaN(),  // not-NaN (brewed potion): frozen brew-luck z replayed at cast
 		int fixed_skill = -1,  // >=0 (potion): the MAKER skill used for buff DURATION
 		int dir = -1,  // dir>=0 + kMagRoom -> cast on EXIT(caster,dir) (door affect)
-		const CastArgs &cast_args = {});   // слова каста после имени заклинания
+		const CastArgs &cast_args = {}, std::string_view argument = {},
+		const std::set<ESpell> &ancestor_casting = {});   // слова каста после имени заклинания
 ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id, ESpell spell_subst,
 		int dir = -1,  // dir>=0: kTarDirection cast on the exit in that direction
 		const CastArgs &cast_args = {});   // слова каста после имени заклинания
@@ -395,7 +402,10 @@ EStageResult CastAffect(ActionContext &ctx);
 std::vector<std::string> SummonHandlerNames();
 std::vector<std::string> AlterObjHandlerNames();
 std::vector<std::string> ObjCreationHandlerNames();
+std::vector<std::string> CppManualHandlerNames();
 std::vector<std::string> ManualHandlerNames();
+bool IsCppManualHandlerRegistered(const std::string &name);
+bool IsManualHandlerRegistered(const std::string &name);
 
 #endif // MAGIC_H_
 

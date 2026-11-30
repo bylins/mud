@@ -44,11 +44,16 @@ struct LuaRuntimeContext {
 struct LuaExecutionBudget {
 	int instructions_left = 0;
 	bool exhausted = false;
+	LuaExecutionBudget *previous = nullptr;
+	lua_Hook previous_hook = nullptr;
+	int previous_hook_mask = 0;
+	int previous_hook_count = 0;
 };
 
 constexpr int kLuaMaxTriggerDamage = 1000000;
 constexpr int kLuaInstructionBudget = 200000;
 constexpr int kLuaInstructionHookStep = 1000;
+constexpr int kLuaMaxSpellHandlerDepth = 16;
 constexpr int kLuaGcPause = 110;
 constexpr int kLuaGcStepMul = 200;
 inline constexpr const char *kLuaDisabledGlobals[] = {

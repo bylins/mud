@@ -46,7 +46,15 @@ class SpellsLoader : virtual public cfg_manager::IEditableCfgLoader {
 	[[nodiscard]] parser_wrapper::DataNode CreateElementNode(parser_wrapper::DataNode root, const std::string &id) const final;
 };
 
-// One talent patch that targets a spell (which feat + the patch payload).
+// Result of a single in-game Lua handler edit-and-save; unlike SpellsLoader::Reload, this
+// never re-parses spells.xml.
+struct LuaHandlerSaveResult {
+	bool success{false};
+	std::string error;
+};
+LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source);
+
+// issue.perk-action-patching: one talent patch that targets a spell (which feat + the patch payload).
 struct TalentPatchRef {
 	EFeat feat{EFeat::kUndefined};
 	const feats::TalentPatch *patch{nullptr};

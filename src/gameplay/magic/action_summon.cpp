@@ -21,9 +21,8 @@ static MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level) {
 	return static_cast<MobVnum>(animate_dead::PickTier(ch, corpse_mob_level));
 }
 
-// Rename a resurrection mob as "умертвие <его_имя>" in all six cases; kFuryOfDarkness adds +20%
-// dam/hit/HR.
-static void RenameAsUndead(CharData *ch, CharData *mob) {
+// Rename a resurrection mob as "умертвие <его_имя>" in all six cases.
+void RenameAsUndead(CharData *mob) {
 	ClearMinionTalents(mob);
 	if (mob->IsFlagged(EMobFlag::kNoGroup)) {
 		mob->UnsetFlag(EMobFlag::kNoGroup);
@@ -41,12 +40,6 @@ static void RenameAsUndead(CharData *ch, CharData *mob) {
 	mob->set_sex(EGender::kNeutral);
 	mob->Temporary.set(ECharExtraFlag::kResurrected);
 	mob->SetFlag(EMobFlag::kUndead);
-	if (CanUseFeat(ch, EFeat::kFuryOfDarkness)) {
-		GET_DR(mob) = GET_DR(mob) + GET_DR(mob) * 0.20;
-		mob->set_max_hit(mob->get_max_hit() + mob->get_max_hit() * 0.20);
-		mob->set_hit(mob->get_max_hit());
-		GET_HR(mob) = GET_HR(mob) + GET_HR(mob) * 0.20;
-	}
 }
 
 // kAnimateDead post-spawn: undead flag, per-tier rescue for kLoyalAssist / kHauntingSpirit,
@@ -81,7 +74,7 @@ static void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num,
 }
 
 // Spill the corpse's contents into the caster's room (decay-checking each item) and extract it.
-static void SpillCorpseContents(CharData *ch, ObjData *obj) {
+void SpillCorpseContents(CharData *ch, ObjData *obj) {
 	for (ObjData *tobj = obj->get_contains(); tobj; ) {
 		ObjData *next_obj = tobj->get_next_content();
 		RemoveObjFromObj(tobj);
@@ -220,7 +213,13 @@ static EStageResult CorpseSummon(ActionContext &ctx, bool resurrection) {
 		return EStageResult::kSuccess;
 	}
 	if (resurrection) {
-		RenameAsUndead(ch, mob);
+		RenameAsUndead(mob);
+		if (CanUseFeat(ch, EFeat::kFuryOfDarkness)) {
+			GET_DR(mob) = GET_DR(mob) + GET_DR(mob) * 0.20;
+			mob->set_max_hit(mob->get_max_hit() + mob->get_max_hit() * 0.20);
+			mob->set_hit(mob->get_max_hit());
+			GET_HR(mob) = GET_HR(mob) + GET_HR(mob) * 0.20;
+		}
 	}
 	if (IsSummonTargetProtected(ch, mob, spell_id)) {
 		return EStageResult::kSuccess;

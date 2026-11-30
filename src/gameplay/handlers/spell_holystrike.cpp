@@ -1,6 +1,6 @@
 /**
  \file spell_holystrike.cpp - a part of the Bylins engine.
- \brief issue.spellhandlers: SpellHolystrike manual-cast handler (extracted from spells.cpp).
+ \brief SpellHolystrike manual-cast handler.
 */
 
 #include "gameplay/handlers/spell_handlers.h"
@@ -13,14 +13,42 @@
 
 namespace handlers {
 
-EStageResult SpellHolystrike(ActionContext &ctx) {
-	CharData *ch = ctx.caster();
-	const char *msg1 = "Земля под вами засветилась и всех поглотил плотный туман.";
-	const char *msg2 = "Вдруг туман стал уходить обратно в землю, забирая с собой тела поверженных.";
+// Shared per-target hit, also driven by the Lua manual dispatcher. Order is Damage -> Unaffect ->
+// Affect; kHolystrike's <unaffect> dispels kEviless and returns kBreak, skipping the hold for a
+// just-dispelled minion. Runs in a fresh per-target ActionContext at ch's real level, not the
+// outer cast's ctx.
+void ApplyHolystrikeHit(CharData *ch, CharData *target) {
+	ActionContext hs_ctx(ch, ESpell::kHolystrike, GetRealLevel(ch), {});
+	hs_ctx.cvict = target;
+	CastDamage(hs_ctx);
+	if (CastUnaffects(hs_ctx) == EStageResult::kBreak) {
+		return;
+	}
+	CastAffect(hs_ctx);
+}
 
-	act(msg1, false, ch, nullptr, nullptr, kToChar);
-	act(msg1, false, ch, nullptr, nullptr, kToRoom | kToArenaListen);
+// Extracts every corpse object from `room` (SpellHolystrike's post-cast battlefield cleanup).
+// The original inline loop shadowed its "found a corpse" sentinel with the for-range loop
+// variable, so it always stopped after removing at most one corpse; fixed here.
+void ExtractCorpsesFromRoom(RoomData *room) {
+	bool found_corpse;
+	do {
+		found_corpse = false;
+		for (auto obj : room->contents) {
+			if (!IS_CORPSE(obj)) {
+				continue;
+			}
 
+			ExtractObjFromWorld(obj);
+			found_corpse = true;
+			break;
+		}
+	} while (found_corpse);
+}
+
+// Fixed structural eligibility check (undead-ish NPCs, or PCs with kZombieDrover); not a tunable
+// formula, so it stays in C++ rather than crossing into Lua.
+void RunHolystrikeOverRoom(CharData *ch) {
 	const auto people_copy = world[ch->in_room]->people;
 	for (const auto tch : people_copy) {
 		if (tch->IsNpc()) {
@@ -37,35 +65,24 @@ EStageResult SpellHolystrike(ActionContext &ctx) {
 			}
 		}
 
-		// per-target order is Damage -> Unaffect -> Affect (matches
-		// CallMagic's stage order). kHolystrike's <unaffect> dispels kEviless on the target and
-		// returns kBreak, which skips the hold imposition for that just-dispelled minion. Damage
-		// always lands first, so the high-damage replacement for the old instant_death still
-		// bites kEviless minions on the way through.
-		ActionContext hs_ctx(ch, ESpell::kHolystrike, GetRealLevel(ch), {});
-		hs_ctx.cvict = tch;
-		CastDamage(hs_ctx);
-		if (CastUnaffects(hs_ctx) == EStageResult::kBreak) {
-			continue;
-		}
-		CastAffect(hs_ctx);
+		ApplyHolystrikeHit(ch, tch);
 	}
+}
+
+EStageResult SpellHolystrike(ActionContext &ctx) {
+	CharData *ch = ctx.caster();
+	const char *msg1 = "Земля под вами засветилась и всех поглотил плотный туман.";
+	const char *msg2 = "Вдруг туман стал уходить обратно в землю, забирая с собой тела поверженных.";
+
+	act(msg1, false, ch, nullptr, nullptr, kToChar);
+	act(msg1, false, ch, nullptr, nullptr, kToRoom | kToArenaListen);
+
+	RunHolystrikeOverRoom(ch);
 
 	act(msg2, false, ch, nullptr, nullptr, kToChar);
 	act(msg2, false, ch, nullptr, nullptr, kToRoom | kToArenaListen);
 
-	ObjData *o = nullptr;
-	do {
-		for (auto o : world[ch->in_room]->contents) {
-			if (!IS_CORPSE(o)) {
-				continue;
-			}
-
-			ExtractObjFromWorld(o);
-
-			break;
-		}
-	} while (o);
+	ExtractCorpsesFromRoom(world[ch->in_room]);
 	return EStageResult::kSuccess;
 }
 

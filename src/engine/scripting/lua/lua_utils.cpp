@@ -258,6 +258,13 @@ void InstallLuaRuntimeLimits(lua_State *state, LuaExecutionBudget &budget)
 	budget.instructions_left = kLuaInstructionBudget;
 	budget.exhausted = false;
 	lua_pushlightuserdata(state, &kLuaExecutionBudgetRegistryKey);
+	lua_rawget(state, LUA_REGISTRYINDEX);
+	budget.previous = static_cast<LuaExecutionBudget *>(lua_touserdata(state, -1));
+	lua_pop(state, 1);
+	budget.previous_hook = lua_gethook(state);
+	budget.previous_hook_mask = lua_gethookmask(state);
+	budget.previous_hook_count = lua_gethookcount(state);
+	lua_pushlightuserdata(state, &kLuaExecutionBudgetRegistryKey);
 	lua_pushlightuserdata(state, &budget);
 	lua_rawset(state, LUA_REGISTRYINDEX);
 	lua_sethook(state, LuaInstructionHook, LUA_MASKCOUNT, kLuaInstructionHookStep);
@@ -270,9 +277,19 @@ void ClearLuaRuntimeLimits(sol::state &lua)
 
 void ClearLuaRuntimeLimits(lua_State *state)
 {
-	lua_sethook(state, nullptr, 0, 0);
 	lua_pushlightuserdata(state, &kLuaExecutionBudgetRegistryKey);
-	lua_pushnil(state);
+	lua_rawget(state, LUA_REGISTRYINDEX);
+	auto *budget = static_cast<LuaExecutionBudget *>(lua_touserdata(state, -1));
+	lua_pop(state, 1);
+	if (!budget)
+	{
+		lua_sethook(state, nullptr, 0, 0);
+		return;
+	}
+	lua_sethook(state, budget->previous_hook, budget->previous_hook_mask, budget->previous_hook_count);
+	lua_pushlightuserdata(state, &kLuaExecutionBudgetRegistryKey);
+	if (budget->previous) lua_pushlightuserdata(state, budget->previous);
+	else lua_pushnil(state);
 	lua_rawset(state, LUA_REGISTRYINDEX);
 }
 
