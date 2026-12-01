@@ -3,11 +3,11 @@ return function(ctx)
 		return true
 	end
 
+	local modifier = ctx:antiSavingModifier(ctx.cvict)
 	if ctx.caster.uid ~= ctx.cvict.uid and not ctx:pkAgroAction(ctx.cvict) then
 		return true
 	end
 
-	local modifier = ctx:antiSavingModifier(ctx.cvict)
 	if ctx.cvict:hasAffect("kBless") then
 		modifier = modifier - 25
 	end

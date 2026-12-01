@@ -15,6 +15,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <set>
 #include <sstream>
@@ -378,6 +379,15 @@ LuaMobIdentity ParseMobIdentity(const sol::table &t)
 	return identity;
 }
 
+// sol2 keys a callable's Lua finalizer by its type name. GCC can give lambdas
+// with different captures the same printed name. Use one concrete callable
+// type per signature so every userdata sharing a finalizer has the same layout.
+template <typename F>
+sol::object BindSpellMethod(sol::state &lua, F method)
+{
+	return sol::make_object(lua, sol::as_function(std::function(std::move(method))));
+}
+
 sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext> source)
 {
 	sol::table ctx = lua.create_table();
@@ -385,7 +395,7 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 	metatable[sol::meta_function::index] = [&lua, source](
 			sol::this_state, sol::object, const std::string &key) -> sol::object {
 		if (key == "sendSpellMessage") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object message_key,
 					sol::optional<sol::object> recipient) -> bool {
 				if (!source->operations || !source->operations->send_spell_message || !message_key.is<std::string>()) {
@@ -398,10 +408,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "sendSpellMessage: invalid recipient or message key");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "spellAct") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object message_key,
 					sol::object actor_arg, sol::object target_arg, sol::object object_arg,
 					sol::optional<bool> hide_invisible, sol::optional<bool> arena_listen,
@@ -419,10 +429,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "spellAct: invalid arguments or message key");
 				}
 				return true;
-			}));
+			});
 		}
 		auto build_stage = [&lua, source](ELuaSpellStage stage) {
-			return sol::make_object(lua, sol::as_function([source, stage](
+			return BindSpellMethod(lua, [source, stage](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> std::string {
 				if (!source->operations || !source->operations->run_stage) {
 					luaL_error(call_state, "spell stage API is unavailable");
@@ -441,14 +451,14 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return "fail";
 				}
 				return LuaSpellStageResultName(*result);
-			}));
+			});
 		};
 		if (key == "runDamage") return build_stage(ELuaSpellStage::kDamage);
 		if (key == "runAffects") return build_stage(ELuaSpellStage::kAffects);
 		if (key == "runUnaffects") return build_stage(ELuaSpellStage::kUnaffects);
 		if (key == "runPoints") return build_stage(ELuaSpellStage::kPoints);
 		if (key == "saving") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					sol::object saving_name, sol::optional<int> modifier) -> bool {
 				if (!source->operations || !source->operations->saving || !saving_name.is<std::string>()) {
@@ -461,10 +471,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						*target, saving_name.as<std::string>(), modifier.value_or(0)) : std::nullopt;
 				if (!result) return luaL_error(call_state, "saving: invalid target or saving name");
 				return *result;
-			}));
+			});
 		}
 		if (key == "pkActionType") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> std::string {
 				if (!source->operations || !source->operations->pk_action_type) {
 					luaL_error(call_state, "pkActionType: API is unavailable");
@@ -479,10 +489,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return "none";
 				}
 				return LuaSpellPkActionName(*result);
-			}));
+			});
 		}
 		if (key == "pkAgroAction") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->pk_agro_action) {
 					return luaL_error(call_state, "pkAgroAction: API is unavailable");
@@ -493,10 +503,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->pk_agro_action(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "pkAgroAction: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "antiSavingModifier") {
-			return sol::make_object(lua, sol::as_function([source](sol::this_state call_state, sol::object,
+			return BindSpellMethod(lua, [source](sol::this_state call_state, sol::object,
 					sol::optional<sol::object> target_arg) -> int {
 				if (!source->operations || !source->operations->anti_saving_modifier) {
 					luaL_error(call_state, "antiSavingModifier: API is unavailable");
@@ -511,10 +521,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return 0;
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "isFearImmune") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->fear_immune) {
 					return luaL_error(call_state, "isFearImmune: API is unavailable");
@@ -525,10 +535,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->fear_immune(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isFearImmune: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "flee") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->flee) {
 					return luaL_error(call_state, "flee: API is unavailable");
@@ -540,10 +550,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "flee: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "forgetSpells") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->forget_spells) {
 					return luaL_error(call_state, "forgetSpells: API is unavailable");
@@ -555,10 +565,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "forgetSpells: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "identifyObject") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> object_arg, int power) -> bool {
 				if (!source->operations || !source->operations->identify_object) {
 					return luaL_error(call_state, "identifyObject: API is unavailable");
@@ -570,11 +580,11 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "identifyObject: invalid object or power");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "identifyCharacter" || key == "testerIdentifyCharacter") {
 			const bool tester = key == "testerIdentifyCharacter";
-			return sol::make_object(lua, sol::as_function([source, tester](
+			return BindSpellMethod(lua, [source, tester](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					sol::optional<int> power) -> bool {
 				sol::state_view call_lua(call_state);
@@ -594,10 +604,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "identifyCharacter: invalid target or power");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "drinkContainer") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> object_arg) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->drink_container) {
@@ -622,12 +632,12 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				view["liquid"] = result->liquid;
 				view["isWater"] = result->is_water;
 				return sol::make_object(call_lua, view);
-			}));
+			});
 		}
 		if (key == "fillDrinkContainer") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> object_arg,
-					const std::string &liquid, int amount) -> bool {
+					const std::string &liquid, int amount, sol::optional<bool> announce) -> bool {
 				if (!source->operations || !source->operations->fill_drink_container) {
 					return luaL_error(call_state, "fillDrinkContainer: API is unavailable");
 				}
@@ -635,14 +645,14 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto object = ResolveSpellObjArgument(object_arg.value_or(
 						sol::make_object(call_lua, sol::lua_nil)), *source);
 				if (!object || *object == 0
-						|| !source->operations->fill_drink_container(*object, liquid, amount)) {
+						|| !source->operations->fill_drink_container(*object, liquid, amount, announce.value_or(false))) {
 					return luaL_error(call_state, "fillDrinkContainer: invalid arguments");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "setThirst") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					int value) -> bool {
 				if (!source->operations || !source->operations->set_thirst) {
@@ -655,10 +665,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "setThirst: invalid target or value");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "enterRoomAllowed") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> actor_arg,
 					int room_vnum) -> bool {
 				if (!source->operations || !source->operations->enter_room_allowed) {
@@ -670,25 +680,25 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = actor ? source->operations->enter_room_allowed(*actor, room_vnum) : std::nullopt;
 				if (!result) return luaL_error(call_state, "enterRoomAllowed: invalid actor or room");
 				return *result;
-			}));
+			});
 		}
 		if (key == "moveCharacter") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
-					int room_vnum) -> bool {
+					int room_vnum, sol::optional<bool> dismount) -> bool {
 				if (!source->operations || !source->operations->move_character) {
 					return luaL_error(call_state, "moveCharacter: API is unavailable");
 				}
 				sol::state_view call_lua(call_state);
 				const auto target = ResolveSpellCharArgument(target_arg.value_or(
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
-				const auto result = target ? source->operations->move_character(*target, room_vnum) : std::nullopt;
+				const auto result = target ? source->operations->move_character(*target, room_vnum, dismount.value_or(true)) : std::nullopt;
 				if (!result) return luaL_error(call_state, "moveCharacter: invalid target or room");
 				return *result;
-			}));
+			});
 		}
 		if (key == "lookAtRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->look_at_room) {
 					return luaL_error(call_state, "lookAtRoom: API is unavailable");
@@ -700,10 +710,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "lookAtRoom: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "runGreetTriggers") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->run_greet_triggers) {
 					return luaL_error(call_state, "runGreetTriggers: API is unavailable");
@@ -715,10 +725,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "runGreetTriggers: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "randomZoneRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					int room_vnum) -> sol::object {
 				sol::state_view call_lua(call_state);
@@ -730,10 +740,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				const auto result = target ? source->operations->random_zone_room(*target, room_vnum) : std::nullopt;
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "closeRentRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, int room_vnum) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->close_rent_room) {
@@ -742,10 +752,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				}
 				const auto result = source->operations->close_rent_room(room_vnum);
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "recallLoadRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->recall_load_room) {
@@ -756,10 +766,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				const auto result = target ? source->operations->recall_load_room(*target) : std::nullopt;
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "relocateTargetRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->relocate_target_room) {
@@ -770,10 +780,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				const auto result = target ? source->operations->relocate_target_room(*target) : std::nullopt;
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "sameGroup") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object first_arg,
 					sol::object second_arg) -> bool {
 				if (!source->operations || !source->operations->same_group) {
@@ -785,10 +795,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						? source->operations->same_group(*first, *second) : std::nullopt;
 				if (!result) return luaL_error(call_state, "sameGroup: invalid characters");
 				return *result;
-			}));
+			});
 		}
 		if (key == "recallEnemyAgroAllowed") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->recall_enemy_agro_allowed) {
 					return luaL_error(call_state, "recallEnemyAgroAllowed: API is unavailable");
@@ -800,10 +810,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						? source->operations->recall_enemy_agro_allowed(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "recallEnemyAgroAllowed: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "setBattleLag") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					int pulses) -> bool {
 				if (!source->operations || !source->operations->set_battle_lag) {
@@ -816,10 +826,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "setBattleLag: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "isAutonomousNpc") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->is_autonomous_npc) {
 					return luaL_error(call_state, "isAutonomousNpc: API is unavailable");
@@ -830,10 +840,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->is_autonomous_npc(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isAutonomousNpc: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "isAtLeastImmortalLevel") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->is_at_least_immortal_level) {
 					return luaL_error(call_state, "isAtLeastImmortalLevel: API is unavailable");
@@ -844,35 +854,43 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->is_at_least_immortal_level(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isAtLeastImmortalLevel: invalid target");
 				return *result;
-			}));
+			});
+		}
+		if (key == "floorScaled") {
+			// Spell formulas use float intermediates; rounding a double instead can lose
+			// a skill point or change the result of a summon roll at an integer boundary.
+			return BindSpellMethod(lua, [](sol::object, float base, float coefficient,
+					float stat, sol::optional<float> bonus) {
+				return std::floor(base + coefficient * stat + bonus.value_or(0.0f));
+			});
 		}
 		if (key == "roll") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, int from, int to) -> int {
 				if (!source->operations || !source->operations->roll) {
 					return luaL_error(call_state, "roll: API is unavailable");
 				}
 				return source->operations->roll(from, to);
-			}));
+			});
 		}
 		if (key == "currentMonth") {
-			return sol::make_object(lua, sol::as_function([source](sol::this_state call_state, sol::object) -> int {
+			return BindSpellMethod(lua, [source](sol::this_state call_state, sol::object) -> int {
 				if (!source->operations || !source->operations->current_month) {
 					return luaL_error(call_state, "currentMonth: API is unavailable");
 				}
 				return source->operations->current_month();
-			}));
+			});
 		}
 		if (key == "currentTemperature") {
-			return sol::make_object(lua, sol::as_function([source](sol::this_state call_state, sol::object) -> int {
+			return BindSpellMethod(lua, [source](sol::this_state call_state, sol::object) -> int {
 				if (!source->operations || !source->operations->current_temperature) {
 					return luaL_error(call_state, "currentTemperature: API is unavailable");
 				}
 				return source->operations->current_temperature();
-			}));
+			});
 		}
 		if (key == "resolveSkyArgument") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &argument) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->resolve_sky_argument) {
@@ -881,20 +899,20 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				}
 				const auto result = source->operations->resolve_sky_argument(argument);
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "rollPrecipitation") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &flag_name, int chance1,
 					int chance2, int chance3) -> int {
 				if (!source->operations || !source->operations->roll_precipitation) {
 					return luaL_error(call_state, "rollPrecipitation: API is unavailable");
 				}
 				return source->operations->roll_precipitation(flag_name, chance1, chance2, chance3);
-			}));
+			});
 		}
 		if (key == "applyZoneWeather") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, int sky_type, int weather_type, int duration,
 					sol::optional<std::string> message) -> bool {
 				if (!source->operations || !source->operations->apply_zone_weather) {
@@ -905,10 +923,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "applyZoneWeather: inactive spell context");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "castSelfSpell") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &spell_name, int level) -> bool {
 				if (!source->operations || !source->operations->cast_self_spell) {
 					return luaL_error(call_state, "castSelfSpell: API is unavailable");
@@ -918,10 +936,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "castSelfSpell: unknown spell name or inactive spell context");
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "castAreaInRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &spell_name, int level) -> bool {
 				if (!source->operations || !source->operations->cast_area_in_room) {
 					return luaL_error(call_state, "castAreaInRoom: API is unavailable");
@@ -931,10 +949,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "castAreaInRoom: unknown spell name or inactive spell context");
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "sendRoomAffectMessage") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &spell_name,
 					const std::string &message_key) -> bool {
 				if (!source->operations || !source->operations->send_room_affect_message) {
@@ -945,19 +963,19 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "sendRoomAffectMessage: invalid spell name or message key");
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "setSky") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, int value) -> bool {
 				if (!source->operations || !source->operations->set_sky) {
 					return luaL_error(call_state, "setSky: API is unavailable");
 				}
 				return source->operations->set_sky(value);
-			}));
+			});
 		}
 		if (key == "isSummonable") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->is_summonable) {
 					return luaL_error(call_state, "isSummonable: API is unavailable");
@@ -968,10 +986,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->is_summonable(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isSummonable: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "isGodscursed") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->is_godscursed) {
 					return luaL_error(call_state, "isGodscursed: API is unavailable");
@@ -982,10 +1000,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->is_godscursed(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isGodscursed: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "isCharmice") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->is_charmice) {
 					return luaL_error(call_state, "isCharmice: API is unavailable");
@@ -996,10 +1014,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->is_charmice(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isCharmice: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "remort") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> int {
 				if (!source->operations || !source->operations->remort) {
 					return luaL_error(call_state, "remort: API is unavailable");
@@ -1010,10 +1028,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->remort(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "remort: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "portalTargetRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->portal_target_room) {
@@ -1024,10 +1042,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				const auto result = target ? source->operations->portal_target_room(*target) : std::nullopt;
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "pkActionTypeSummon") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> std::string {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->pk_action_type_summon) {
@@ -1042,10 +1060,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return "none";
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "incrementPkRevenge") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->increment_pk_revenge) {
 					return luaL_error(call_state, "incrementPkRevenge: API is unavailable");
@@ -1056,10 +1074,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->increment_pk_revenge(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "incrementPkRevenge: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "isArenaMasterHere") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> actor_arg) -> bool {
 				if (!source->operations || !source->operations->is_arena_master_here) {
 					return luaL_error(call_state, "isArenaMasterHere: API is unavailable");
@@ -1070,10 +1088,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = actor ? source->operations->is_arena_master_here(*actor) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isArenaMasterHere: invalid actor");
 				return *result;
-			}));
+			});
 		}
 		if (key == "openPortal") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object target_arg,
 					sol::optional<bool> pk_portal) -> bool {
 				if (!source->operations || !source->operations->open_portal) {
@@ -1084,10 +1102,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						? source->operations->open_portal(*target, pk_portal.value_or(false)) : std::nullopt;
 				if (!result) return luaL_error(call_state, "openPortal: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "sendRawText") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &text,
 					sol::optional<sol::object> recipient_arg) -> bool {
 				if (!source->operations || !source->operations->send_raw_text) {
@@ -1100,10 +1118,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "sendRawText: invalid recipient or empty text");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "hasDescriptor") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->has_descriptor) {
 					return luaL_error(call_state, "hasDescriptor: API is unavailable");
@@ -1114,10 +1132,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->has_descriptor(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "hasDescriptor: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "masterUid") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->master_uid) {
@@ -1128,10 +1146,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->cvict_uid);
 				const auto result = target ? source->operations->master_uid(*target) : std::nullopt;
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "isNoRentable") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->is_no_rentable) {
 					return luaL_error(call_state, "isNoRentable: API is unavailable");
@@ -1142,10 +1160,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->is_no_rentable(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isNoRentable: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "hasEnemy") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->has_enemy) {
 					return luaL_error(call_state, "hasEnemy: API is unavailable");
@@ -1156,10 +1174,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->has_enemy(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "hasEnemy: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "getWait") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> int {
 				if (!source->operations || !source->operations->get_wait) {
 					return luaL_error(call_state, "getWait: API is unavailable");
@@ -1170,10 +1188,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->get_wait(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "getWait: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "summonRoomsCheck") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> caster_arg,
 					sol::optional<sol::object> target_arg) -> std::string {
 				sol::state_view call_lua(call_state);
@@ -1192,10 +1210,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return "blocked";
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "prepareSummonArrival") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->prepare_summon_arrival) {
 					return luaL_error(call_state, "prepareSummonArrival: API is unavailable");
@@ -1206,10 +1224,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->prepare_summon_arrival(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "prepareSummonArrival: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "finishSummonArrival") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object target_arg, int old_room_vnum) -> bool {
 				if (!source->operations || !source->operations->finish_summon_arrival) {
 					return luaL_error(call_state, "finishSummonArrival: API is unavailable");
@@ -1219,10 +1237,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						? source->operations->finish_summon_arrival(*target, old_room_vnum) : std::nullopt;
 				if (!result) return luaL_error(call_state, "finishSummonArrival: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "hasValidRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->has_valid_room) {
 					return luaL_error(call_state, "hasValidRoom: API is unavailable");
@@ -1233,10 +1251,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->has_valid_room(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "hasValidRoom: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "locateObjectCandidates") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &name, int chance, int budget) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->locate_object_candidates) {
@@ -1262,10 +1280,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				out["matched"] = result->matched;
 				out["remainingBudget"] = result->remaining_budget;
 				return sol::make_object(call_lua, out);
-			}));
+			});
 		}
 		if (key == "locateClanChest") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &name, int chance, int budget) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->locate_clan_chest_candidates) {
@@ -1286,10 +1304,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				out["candidates"] = array;
 				out["remainingBudget"] = result->remaining_budget;
 				return sol::make_object(call_lua, out);
-			}));
+			});
 		}
 		if (key == "isCorpse") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object object_arg) -> bool {
 				if (!source->operations || !source->operations->is_corpse) {
 					return luaL_error(call_state, "isCorpse: API is unavailable");
@@ -1298,10 +1316,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = (object && *object != 0) ? source->operations->is_corpse(*object) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isCorpse: invalid object");
 				return *result;
-			}));
+			});
 		}
 		if (key == "corpseMobVnum") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object object_arg) -> int {
 				if (!source->operations || !source->operations->corpse_mob_vnum) {
 					return luaL_error(call_state, "corpseMobVnum: API is unavailable");
@@ -1311,10 +1329,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						? source->operations->corpse_mob_vnum(*object) : std::nullopt;
 				if (!result) return luaL_error(call_state, "corpseMobVnum: invalid object");
 				return *result;
-			}));
+			});
 		}
 		if (key == "mobPrototypeStats") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, int vnum) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->mob_prototype_stats) {
@@ -1327,10 +1345,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				stats["level"] = result->level;
 				stats["con"] = result->con;
 				return sol::make_object(call_lua, stats);
-			}));
+			});
 		}
 		if (key == "castSuccess") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> int {
 				if (!source->operations || !source->operations->cast_success) {
 					return luaL_error(call_state, "castSuccess: API is unavailable");
@@ -1341,10 +1359,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->cast_success(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "castSuccess: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "hasFeat") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object target_arg,
 					const std::string &feat_name) -> bool {
 				if (!source->operations || !source->operations->has_feat) {
@@ -1355,10 +1373,52 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->has_feat(*target, feat_name) : std::nullopt;
 				if (!result) return luaL_error(call_state, "hasFeat: invalid target");
 				return *result;
-			}));
+			});
+		}
+		if (key == "pickUndeadTier") {
+			return BindSpellMethod(lua, [source](
+					sol::this_state call_state, sol::object, int level) -> int {
+				if (!source->operations || !source->operations->pick_undead_tier) {
+					return luaL_error(call_state, "pickUndeadTier: API is unavailable");
+				}
+				const auto result = source->operations->pick_undead_tier(level);
+				if (!result) return luaL_error(call_state, "inactive spell context");
+				return *result;
+			});
+		}
+		if (key == "fitUndeadTier") {
+			return BindSpellMethod(lua, [source](
+					sol::this_state call_state, sol::object, int desired) -> int {
+				if (!source->operations || !source->operations->fit_undead_tier) {
+					return luaL_error(call_state, "fitUndeadTier: API is unavailable");
+				}
+				const auto result = source->operations->fit_undead_tier(desired);
+				if (!result) return luaL_error(call_state, "inactive spell context");
+				return *result;
+			});
+		}
+		if (key == "setupUndeadStats") {
+			return BindSpellMethod(lua, [source](
+					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
+				if (!source->operations || !source->operations->setup_undead_stats) {
+					return luaL_error(call_state, "setupUndeadStats: API is unavailable");
+				}
+				if (!source->operations->setup_undead_stats(handle)) return luaL_error(call_state, "setupUndeadStats: invalid mob");
+				return true;
+			});
+		}
+		if (key == "applyUndeadGrants") {
+			return BindSpellMethod(lua, [source](
+					sol::this_state call_state, sol::object, std::uint64_t handle, int duration) -> bool {
+				if (!source->operations || !source->operations->apply_undead_grants) {
+					return luaL_error(call_state, "applyUndeadGrants: API is unavailable");
+				}
+				if (!source->operations->apply_undead_grants(handle, duration)) return luaL_error(call_state, "applyUndeadGrants: invalid mob");
+				return true;
+			});
 		}
 		if (key == "createNecroMob") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, int vnum) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->create_necro_mob) {
@@ -1367,10 +1427,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				}
 				const auto result = source->operations->create_necro_mob(vnum);
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "extractCorpseObject") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object object_arg) -> bool {
 				if (!source->operations || !source->operations->extract_corpse_object) {
 					return luaL_error(call_state, "extractCorpseObject: API is unavailable");
@@ -1380,20 +1440,20 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "extractCorpseObject: invalid object");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "renameAsUndead") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
 				if (!source->operations || !source->operations->rename_as_undead
 						|| !source->operations->rename_as_undead(handle)) {
 					return luaL_error(call_state, "renameAsUndead: invalid handle or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "checkSummonProtection") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
 				if (!source->operations || !source->operations->check_summon_protection) {
 					return luaL_error(call_state, "checkSummonProtection: API is unavailable");
@@ -1401,10 +1461,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = source->operations->check_summon_protection(handle);
 				if (!result) return luaL_error(call_state, "checkSummonProtection: invalid handle");
 				return *result;
-			}));
+			});
 		}
 		if (key == "charmPointBudget") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> caster_arg) -> int {
 				if (!source->operations || !source->operations->charm_point_budget) {
 					luaL_error(call_state, "charmPointBudget: API is unavailable");
@@ -1419,10 +1479,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return 0;
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "reformedCharmiceHp") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> int {
 				if (!source->operations || !source->operations->reformed_charmice_hp) {
 					luaL_error(call_state, "reformedCharmiceHp: API is unavailable");
@@ -1434,24 +1494,33 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return 0;
 				}
 				return *result;
-			}));
+			});
+		}
+		if (key == "sendToTesters") {
+			return BindSpellMethod(lua, [source](
+					sol::this_state state, sol::object, const std::string &text) -> bool {
+				if (!source->operations || !source->operations->send_to_testers || !source->operations->send_to_testers(text)) {
+					return luaL_error(state, "sendToTesters: inactive spell context");
+				}
+				return true;
+			});
 		}
 		if (key == "sendRoomText") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object actor_arg,
-					const std::string &text) -> bool {
+					const std::string &text, sol::optional<bool> awake_only) -> bool {
 				if (!source->operations || !source->operations->send_room_text) {
 					return luaL_error(call_state, "sendRoomText: API is unavailable");
 				}
 				const auto actor = ResolveSpellCharArgument(actor_arg, *source, source->caster_uid);
-				if (!actor || !source->operations->send_room_text(*actor, text)) {
+				if (!actor || !source->operations->send_room_text(*actor, text, awake_only.value_or(false))) {
 					return luaL_error(call_state, "sendRoomText: invalid actor");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "checkCharmiceLimit") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
 				if (!source->operations || !source->operations->check_charmice_limit) {
 					return luaL_error(call_state, "checkCharmiceLimit: API is unavailable");
@@ -1459,10 +1528,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = source->operations->check_charmice_limit(handle);
 				if (!result) return luaL_error(call_state, "checkCharmiceLimit: invalid handle");
 				return *result;
-			}));
+			});
 		}
 		if (key == "abortNecroMob") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					sol::object object_arg) -> bool {
 				if (!source->operations || !source->operations->abort_necro_mob) {
@@ -1473,10 +1542,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "abortNecroMob: invalid handle or object");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "finalizeSummonedMob") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> int {
 				if (!source->operations || !source->operations->finalize_necro_mob) {
 					return luaL_error(call_state, "finalizeSummonedMob: API is unavailable");
@@ -1484,10 +1553,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = source->operations->finalize_necro_mob(handle);
 				if (!result) return luaL_error(call_state, "finalizeSummonedMob: invalid handle");
 				return *result;
-			}));
+			});
 		}
 		if (key == "finishNecroMob") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					sol::object object_arg) -> bool {
 				if (!source->operations || !source->operations->finish_necro_mob) {
@@ -1498,11 +1567,11 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "finishNecroMob: invalid handle or object");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "effectiveInt" || key == "effectiveCha") {
 			const bool is_cha = key == "effectiveCha";
-			return sol::make_object(lua, sol::as_function([source, is_cha](
+			return BindSpellMethod(lua, [source, is_cha](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> double {
 				if (!source->operations || !(is_cha ? source->operations->effective_cha : source->operations->effective_int)) {
 					return luaL_error(call_state, "effectiveInt/effectiveCha: API is unavailable");
@@ -1514,10 +1583,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? op(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "effectiveInt/effectiveCha: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "effectiveWis") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> double {
 				if (!source->operations || !source->operations->effective_wis) {
 					return luaL_error(call_state, "effectiveWis: API is unavailable");
@@ -1528,11 +1597,11 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->effective_wis(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "effectiveWis: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "realInt" || key == "realCha") {
 			const bool is_cha = key == "realCha";
-			return sol::make_object(lua, sol::as_function([source, is_cha](
+			return BindSpellMethod(lua, [source, is_cha](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> int {
 				if (!source->operations || !(is_cha ? source->operations->real_cha : source->operations->real_int)) {
 					return luaL_error(call_state, "realInt/realCha: API is unavailable");
@@ -1544,10 +1613,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? op(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "realInt/realCha: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "isFemale") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->is_female) {
 					return luaL_error(call_state, "isFemale: API is unavailable");
@@ -1558,11 +1627,11 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->is_female(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isFemale: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "hasMobFlag" || key == "unsetMobFlag") {
 			const bool is_unset = key == "unsetMobFlag";
-			return sol::make_object(lua, sol::as_function([source, is_unset](
+			return BindSpellMethod(lua, [source, is_unset](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					const std::string &flag_name) -> bool {
 				sol::state_view call_lua(call_state);
@@ -1586,10 +1655,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->has_mob_flag(*target, flag_name) : std::nullopt;
 				if (!result) return luaL_error(call_state, "hasMobFlag: invalid target or flag name");
 				return *result;
-			}));
+			});
 		}
 		if (key == "npcRace") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object target_arg) -> std::string {
 				if (!source->operations || !source->operations->npc_race_name) {
 					luaL_error(call_state, "npcRace: API is unavailable");
@@ -1602,10 +1671,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return std::string();
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "isHorse") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->is_horse) {
 					return luaL_error(call_state, "isHorse: API is unavailable");
@@ -1616,10 +1685,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->is_horse(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "isHorse: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "circleFollow") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object victim_arg,
 					sol::object leader_arg) -> bool {
 				if (!source->operations || !source->operations->circle_follow) {
@@ -1631,10 +1700,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						? source->operations->circle_follow(*victim, *leader) : std::nullopt;
 				if (!result) return luaL_error(call_state, "circleFollow: invalid victim or leader");
 				return *result;
-			}));
+			});
 		}
 		if (key == "charmiceLimitOk") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->charmice_limit_ok) {
 					return luaL_error(call_state, "charmiceLimitOk: API is unavailable");
@@ -1646,10 +1715,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 						? source->operations->charmice_limit_ok(source->caster_uid, *target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "charmiceLimitOk: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "stopFollowersWithFlag") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> caster_arg,
 					const std::string &flag_name, sol::optional<std::string> mode_name) -> bool {
 				if (!source->operations || !source->operations->stop_followers_with_flag) {
@@ -1663,10 +1732,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "stopFollowersWithFlag: invalid caster, flag, or mode name");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "calcDuration") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					int base) -> double {
 				if (!source->operations || !source->operations->calc_duration) {
@@ -1678,10 +1747,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->calc_duration(*target, base) : std::nullopt;
 				if (!result) return luaL_error(call_state, "calcDuration: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "extractCorpsesInRoom") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> actor_arg) -> bool {
 				if (!source->operations || !source->operations->extract_corpses_in_room) {
 					return luaL_error(call_state, "extractCorpsesInRoom: API is unavailable");
@@ -1693,10 +1762,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "extractCorpsesInRoom: invalid actor");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "releasePreviousMaster") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->release_previous_master) {
 					return luaL_error(call_state, "releasePreviousMaster: API is unavailable");
@@ -1707,10 +1776,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = target ? source->operations->release_previous_master(*target) : std::nullopt;
 				if (!result) return luaL_error(call_state, "releasePreviousMaster: invalid target");
 				return *result;
-			}));
+			});
 		}
 		if (key == "rememberCasterIfVisible") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::object target_arg,
 					sol::optional<sol::object> caster_arg) -> bool {
 				if (!source->operations || !source->operations->remember_caster_if_visible) {
@@ -1724,10 +1793,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "rememberCasterIfVisible: invalid target or caster");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "removeCharmBond") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->remove_charm_bond) {
 					return luaL_error(call_state, "removeCharmBond: API is unavailable");
@@ -1739,10 +1808,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "removeCharmBond: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "clearSummonHelpers") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->clear_summon_helpers) {
 					return luaL_error(call_state, "clearSummonHelpers: API is unavailable");
@@ -1754,10 +1823,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "clearSummonHelpers: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "markAsCompanion") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->mark_as_companion) {
 					return luaL_error(call_state, "markAsCompanion: API is unavailable");
@@ -1769,10 +1838,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "markAsCompanion: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "setupCharmeeEquipment") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->setup_charmee_equipment) {
 					return luaL_error(call_state, "setupCharmeeEquipment: API is unavailable");
@@ -1784,10 +1853,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "setupCharmeeEquipment: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "recordCharmeeAndSave") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> caster_arg,
 					sol::optional<sol::object> target_arg) -> bool {
 				if (!source->operations || !source->operations->record_charmee_and_save) {
@@ -1802,10 +1871,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "recordCharmeeAndSave: invalid caster or target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "addCharmedAffect") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					int duration) -> bool {
 				if (!source->operations || !source->operations->add_charmed_affect) {
@@ -1818,10 +1887,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "addCharmedAffect: invalid target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "addFollower") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> leader_arg,
 					sol::optional<sol::object> follower_arg) -> bool {
 				if (!source->operations || !source->operations->add_follower) {
@@ -1836,10 +1905,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "addFollower: invalid leader or follower");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "applyAnimalMasterIfEligible") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> caster_arg,
 					sol::optional<sol::object> target_arg, int duration) -> sol::table {
 				sol::state_view call_lua(call_state);
@@ -1863,10 +1932,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				view["skillName"] = result->skill_name;
 				view["percent"] = result->percent;
 				return view;
-			}));
+			});
 		}
 		if (key == "refreshCharmiceStuff") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> target_arg,
 					sol::optional<std::string> skill_name, sol::optional<int> percent) -> bool {
 				if (!source->operations || !source->operations->refresh_charmice_stuff) {
@@ -1881,10 +1950,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "refreshCharmiceStuff: invalid target, skill name, or percent");
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "roomCharacters") {
-			return sol::make_object(lua, sol::as_function([&lua, source](
+			return BindSpellMethod(lua, [&lua, source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> actor_arg) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->room_character_uids) {
@@ -1904,10 +1973,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					array[index++] = BuildSpellCharView(lua, uid);
 				}
 				return sol::make_object(call_lua, array);
-			}));
+			});
 		}
 		if (key == "runHolystrikeHit") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, sol::optional<sol::object> caster_arg,
 					sol::object target_arg) -> bool {
 				if (!source->operations || !source->operations->run_holystrike_hit) {
@@ -1921,10 +1990,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "runHolystrikeHit: invalid caster or target");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "createSummonedMob") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, int vnum) -> sol::object {
 				sol::state_view call_lua(call_state);
 				if (!source->operations || !source->operations->create_summoned_mob) {
@@ -1933,30 +2002,30 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				}
 				const auto result = source->operations->create_summoned_mob(vnum);
 				return result ? sol::make_object(call_lua, *result) : sol::make_object(call_lua, sol::lua_nil);
-			}));
+			});
 		}
 		if (key == "clearMinionTalents") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
 				if (!source->operations || !source->operations->clear_minion_talents
 						|| !source->operations->clear_minion_talents(handle)) {
 					return luaL_error(call_state, "clearMinionTalents: invalid handle or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "zeroSummonedMobResources") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
 				if (!source->operations || !source->operations->zero_summoned_mob_resources
 						|| !source->operations->zero_summoned_mob_resources(handle)) {
 					return luaL_error(call_state, "zeroSummonedMobResources: invalid handle or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "setMobStat") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					const std::string &name, double value) -> bool {
 				if (!source->operations || !source->operations->set_mob_stat) {
@@ -1971,10 +2040,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 							"setMobStat: invalid handle, unknown stat '%s', or value out of range", name.c_str());
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "getMobStat") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					const std::string &name) -> double {
 				if (!source->operations || !source->operations->get_mob_stat) {
@@ -1987,10 +2056,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return 0.0;
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "addMobAffect") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					const std::string &affect_name, int duration, bool charm_bonded) -> bool {
 				if (!source->operations || !source->operations->add_mob_affect) {
@@ -2002,10 +2071,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 							affect_name.c_str());
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "setMobFlag") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					const std::string &flag_name) -> bool {
 				if (!source->operations || !source->operations->set_mob_flag) {
@@ -2017,10 +2086,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 							flag_name.c_str());
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "setMobSkill") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					const std::string &skill_name, int value) -> bool {
 				if (!source->operations || !source->operations->set_mob_skill) {
@@ -2032,10 +2101,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 							skill_name.c_str());
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "setMobSpellMemory") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					const std::string &spell_name, int value) -> bool {
 				if (!source->operations || !source->operations->set_mob_spell_memory) {
@@ -2047,30 +2116,30 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 							spell_name.c_str());
 				}
 				return *result;
-			}));
+			});
 		}
 		if (key == "setMobHaveSpell") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
 				if (!source->operations || !source->operations->set_mob_have_spell
 						|| !source->operations->set_mob_have_spell(handle)) {
 					return luaL_error(call_state, "setMobHaveSpell: invalid handle or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "syncAwakePreference") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
 				if (!source->operations || !source->operations->sync_awake_preference
 						|| !source->operations->sync_awake_preference(handle)) {
 					return luaL_error(call_state, "syncAwakePreference: invalid handle or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "setMobDamageDice") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					int num_dice, int size_dice, int extra_attacks) -> bool {
 				if (!source->operations || !source->operations->set_mob_damage_dice
@@ -2078,20 +2147,20 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "setMobDamageDice: invalid handle or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "setMobStandingPosition") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
 				if (!source->operations || !source->operations->set_mob_standing_position
 						|| !source->operations->set_mob_standing_position(handle)) {
 					return luaL_error(call_state, "setMobStandingPosition: invalid handle or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "setMobIdentity") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					const sol::table &identity) -> bool {
 				if (!source->operations || !source->operations->set_mob_identity
@@ -2099,10 +2168,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "setMobIdentity: invalid handle or incomplete identity table");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "setMobProtecting") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					sol::optional<sol::object> caster_arg) -> bool {
 				if (!source->operations || !source->operations->set_mob_protecting) {
@@ -2115,26 +2184,26 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "setMobProtecting: invalid handle or caster");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "placeSummonedMob") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
-					sol::optional<sol::object> caster_arg) -> bool {
+					sol::optional<sol::object> caster_arg, sol::optional<bool> follow) -> bool {
 				if (!source->operations || !source->operations->place_summoned_mob) {
 					return luaL_error(call_state, "placeSummonedMob: API is unavailable");
 				}
 				sol::state_view call_lua(call_state);
 				const auto caster = ResolveSpellCharArgument(caster_arg.value_or(
 						sol::make_object(call_lua, sol::lua_nil)), *source, source->caster_uid);
-				if (!caster || !source->operations->place_summoned_mob(handle, *caster)) {
+				if (!caster || !source->operations->place_summoned_mob(handle, *caster, follow.value_or(true))) {
 					return luaL_error(call_state, "placeSummonedMob: invalid handle or caster");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "mobSpellAct") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle,
 					const std::string &message_key, sol::optional<bool> hide, sol::optional<bool> arena) -> bool {
 				if (!source->operations || !source->operations->mob_spell_act
@@ -2143,20 +2212,20 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return luaL_error(call_state, "mobSpellAct: invalid handle, message key, or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "finishSummonedMob") {
-			return sol::make_object(lua, sol::as_function([source](
-					sol::this_state call_state, sol::object, std::uint64_t handle) -> bool {
+			return BindSpellMethod(lua, [source](
+					sol::this_state call_state, sol::object, std::uint64_t handle, sol::optional<bool> follow) -> bool {
 				if (!source->operations || !source->operations->finish_summoned_mob
-						|| !source->operations->finish_summoned_mob(handle)) {
+						|| !source->operations->finish_summoned_mob(handle, follow.value_or(false))) {
 					return luaL_error(call_state, "finishSummonedMob: invalid handle or unavailable API");
 				}
 				return true;
-			}));
+			});
 		}
 		if (key == "calcMobDuration") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, std::uint64_t handle, int base) -> double {
 				if (!source->operations || !source->operations->calc_mob_duration) {
 					return luaL_error(call_state, "calcMobDuration: API is unavailable");
@@ -2164,10 +2233,10 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 				const auto result = source->operations->calc_mob_duration(handle, base);
 				if (!result) return luaL_error(call_state, "calcMobDuration: invalid handle");
 				return *result;
-			}));
+			});
 		}
 		if (key == "setStageResult") {
-			return sol::make_object(lua, sol::as_function([source](
+			return BindSpellMethod(lua, [source](
 					sol::this_state call_state, sol::object, const std::string &result) -> bool {
 				if (source->operations && source->operations->is_active && !source->operations->is_active()) {
 					return luaL_error(call_state, "setStageResult: spell context is inactive");
@@ -2180,7 +2249,7 @@ sol::table BuildSpellLuaContext(sol::state &lua, std::shared_ptr<LuaSpellContext
 					return true;
 				}
 				return luaL_error(call_state, "setStageResult expects 'success' or 'break'");
-			}));
+			});
 		}
 		if (key == "caster") return BuildSpellCharView(lua, source->caster_uid);
 		if (key == "cvict") return BuildSpellCharView(lua, source->cvict_uid);

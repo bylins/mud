@@ -24,6 +24,8 @@
 #include "gameplay/core/remort.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/handlers/spell_handlers.h"
+#include "gameplay/handlers/bone_commander.h"
+#include "gameplay/mechanics/animate_dead.h"
 #include "gameplay/mechanics/antisaving.h"
 #include <fmt/format.h>
 #include "gameplay/magic/magic.h"
@@ -72,8 +74,8 @@
 
 extern const char *what_sky_type[];   // defined in magic_utils.cpp (shared with dg scripts)
 
-// Defined in magic.cpp; shared between the Lua bridge and the C++ fallback.
-void RenameAsUndead(CharData *mob);
+// Defined in action_summon.cpp; shared between the Lua bridge and the C++ fallback.
+void RenameAsUndead(CharData *ch, CharData *mob);
 void SpillCorpseContents(CharData *ch, ObjData *obj);
 
 namespace {
@@ -184,7 +186,9 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		auto *recipient = FindRuntimeCharacter(recipient_uid);
 		const auto message_key = ParseSpellMessageKey(key);
 		if (!recipient || !message_key) return false;
-		const auto &message = MUD::SpellMessages().GetMessage(runtime->context->spell_id(), *message_key);
+		const auto spell = runtime->context->spell_id();
+		const auto &message = MUD::SpellMessages().GetMessage(
+				spell == ESpell::kGroupRecall ? ESpell::kWorldOfRecall : spell, *message_key);
 		if (!IsUsableSpellMessage(message)) return false;
 		SendMsgToChar(message + "\r\n", recipient);
 		return true;
@@ -207,7 +211,9 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		else if (EndsWith(key, "ToChar")) recipient = kToChar;
 		else return false;
 		if (recipient == kToVict && !target) return false;
-		const auto &message = MUD::SpellMessages().GetMessage(runtime->context->spell_id(), *message_key);
+		const auto spell = runtime->context->spell_id();
+		const auto &message = MUD::SpellMessages().GetMessage(
+				spell == ESpell::kGroupRecall ? ESpell::kWorldOfRecall : spell, *message_key);
 		if (!IsUsableSpellMessage(message)) return false;
 		act(message, hide_invisible, actor, object, target, recipient);
 		return true;
@@ -265,7 +271,8 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		int modifier = 0;
 		if (caster != target) {
 			modifier = antisaving::CalcAntiSavings(caster);
-			modifier += antisaving::CalcClassAntiSavingsMod(caster, runtime->context->spell_id());
+			modifier += antisaving::CalcClassAntiSavingsMod(caster, runtime->context->spell_id() == ESpell::kMassFear
+					? ESpell::kFear : runtime->context->spell_id());
 		}
 		if (!caster->IsNpc() && GetRealLevel(caster) > 10) {
 			modifier += GetRealLevel(caster) - 10;
@@ -333,7 +340,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (room == kNowhere) return std::nullopt;
 		return enter_wtrigger(world[room], actor, -1) != 0;
 	};
-	operations->move_character = [runtime](long target_uid, int room_vnum) -> std::optional<bool> {
+	operations->move_character = [runtime](long target_uid, int room_vnum, bool dismount) -> std::optional<bool> {
 		if (!runtime->context) return std::nullopt;
 		auto *target = FindRuntimeCharacter(target_uid);
 		if (!target) return std::nullopt;
@@ -341,7 +348,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (room == kNowhere) return std::nullopt;
 		RemoveCharFromRoom(target);
 		PlaceCharToRoom(target, room);
-		mount::Dismount(target);
+		if (dismount) mount::Dismount(target);
 		return true;
 	};
 	operations->look_at_room = [runtime](long target_uid) {
@@ -713,9 +720,11 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 				|| ROOM_FLAGGED(ch_room, ERoomFlag::kGodsRoom)
 				|| SECT(ch_room) == ESector::kSecret
 				|| (!grouped && (ROOM_FLAGGED(ch_room, ERoomFlag::kPeaceful) || ROOM_FLAGGED(ch_room, ERoomFlag::kArena)))) {
+			SendToTC(caster, true, true, true, "Чармис в носуммоне\r\n");
 			return std::string("blocked");
 		}
 		if (!Clan::MayEnter(target, ch_room, kHousePortal) && !target->has_master() && target->get_master() != caster) {
+			SendToTC(caster, true, true, true, "Чармис доступ в замок запрещен\r\n");
 			return std::string("blocked");
 		}
 		if (!caster->IsNpc()) {
@@ -724,6 +733,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 					|| !Clan::MayEnter(caster, vic_room, kHousePortal)
 					|| AFF_FLAGGED(target, EAffect::kNoTeleport)
 					|| (!grouped && (ROOM_FLAGGED(vic_room, ERoomFlag::kTunnel) || ROOM_FLAGGED(vic_room, ERoomFlag::kArena)))) {
+				SendToTC(caster, true, true, true, "Чармис в носуммоне\r\n");
 				return std::string("blocked");
 			}
 		} else {
@@ -854,6 +864,29 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 			return std::nullopt;
 		}
 	};
+	operations->pick_undead_tier = [runtime](int corpse_level) -> std::optional<int> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		return animate_dead::PickTier(runtime->context->caster(), corpse_level);
+	};
+	operations->fit_undead_tier = [runtime](int desired) -> std::optional<int> {
+		if (!runtime->context || !runtime->context->caster()) return std::nullopt;
+		return animate_dead::FitUndeadTier(runtime->context->caster(), desired);
+	};
+	operations->setup_undead_stats = [runtime](std::uint64_t handle) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob || !runtime->context) return false;
+		animate_dead::SetupUndeadStats(runtime->context->caster(), mob, runtime->context->CompetenceBase());
+		return true;
+	};
+	operations->apply_undead_grants = [runtime](std::uint64_t handle, int duration) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob || !runtime->context) return false;
+		auto &ctx = *runtime->context;
+		animate_dead::ApplyVolatileUndeadStats(mob, ctx.CompetenceBase(), duration);
+		animate_dead::ApplyGrantedAffects(ctx.caster(), mob, ctx.spell_id(), duration);
+		bone_commander::RefreshLevy(ctx.caster());
+		return true;
+	};
 	operations->create_necro_mob = [runtime](int vnum) -> std::optional<std::uint64_t> {
 		if (!runtime->context) return std::nullopt;
 		CharData *mob = ReadMobile(-vnum, kVirtual);
@@ -873,7 +906,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!runtime->context) return false;
 		auto *mob = FindPendingMob(runtime, handle);
 		if (!mob) return false;
-		RenameAsUndead(mob);
+		RenameAsUndead(runtime->context->caster(), mob);
 		return true;
 	};
 	operations->check_summon_protection = [runtime](std::uint64_t handle) -> std::optional<bool> {
@@ -935,12 +968,16 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		runtime->pending_mobs.erase(handle);
 		return true;
 	};
-	// Matches SendMsgToRoom(text, room, 0): connected PCs only, no act() hide/arena semantics.
-	operations->send_room_text = [runtime](long actor_uid, std::string_view text) {
+	operations->send_to_testers = [runtime](std::string_view text) {
+		if (!runtime->context || !runtime->context->caster()) return false;
+		SendToTC(runtime->context->caster(), true, true, true, "%s\r\n", std::string(text).c_str());
+		return true;
+	};
+	operations->send_room_text = [runtime](long actor_uid, std::string_view text, bool awake_only) {
 		if (!runtime->context) return false;
 		auto *actor = FindRuntimeCharacter(actor_uid);
 		if (!actor || actor->in_room == kNowhere) return false;
-		SendMsgToRoom(std::string(text).c_str(), actor->in_room, 0);
+		SendMsgToRoom(std::string(text).c_str(), actor->in_room, awake_only);
 		return true;
 	};
 	operations->drink_container = [runtime](std::uint64_t object_id)
@@ -952,7 +989,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 			object->get_val(0), object->get_val(1), object->get_val(2), object->get_val(2) == LIQ_WATER};
 	};
 	operations->fill_drink_container = [runtime](
-			std::uint64_t object_id, std::string_view liquid, int amount) {
+			std::uint64_t object_id, std::string_view liquid, int amount, bool announce) {
 		if (!runtime->context || liquid != "water" || amount <= 0) return false;
 		auto *object = FindRuntimeObject(object_id);
 		if (!object || object->get_type() != EObjType::kLiquidContainer) return false;
@@ -968,6 +1005,10 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		}
 		object->set_val(2, LIQ_WATER);
 		object->add_val(1, amount);
+		if (announce) {
+			const auto &message = MUD::SpellMessages().GetMessage(runtime->context->spell_id(), ESpellMsg::kItemCreatedToChar);
+			act(message, false, runtime->context->caster(), object, nullptr, kToChar);
+		}
 		name_to_drinkcon(object, LIQ_WATER);
 		weight_change_object(object, amount);
 		return true;
@@ -1132,10 +1173,6 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		auto *target = FindRuntimeCharacter(uid);
 		if (!target) return false;
 		target->SetFlag(EMobFlag::kCompanion);
-		target->UnsetFlag(EMobFlag::kAgressive);
-		target->UnsetFlag(EMobFlag::kSpec);
-		target->UnsetFlag(EPrf::kPunctual);
-		target->SetFlag(EMobFlag::kNoSkillTrain);
 		return true;
 	};
 	operations->setup_charmee_equipment = [runtime](long uid) {
@@ -1148,7 +1185,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 					if (!remove_otrigger(GET_EQ(target, i), target)) {
 						continue;
 					}
-					act("$n п©я─п╣п╨я─п╟я┌п╦п╩$g п╦я│п©п╬п╩я▄п╥п╬п╡п╟я┌я▄ $o3.", true, target, GET_EQ(target, i), nullptr, kToRoom);
+					act("$n прекратил$g использовать $o3.", true, target, GET_EQ(target, i), nullptr, kToRoom);
 					PlaceObjToInventory(UnequipChar(target, i, CharEquipFlag::show_msg), target);
 				}
 			}
@@ -1156,6 +1193,10 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 			target->UnsetFlag(ENpcFlag::kWielding);
 			target->UnsetFlag(ENpcFlag::kArmoring);
 		}
+		target->UnsetFlag(EMobFlag::kAgressive);
+		target->UnsetFlag(EMobFlag::kSpec);
+		target->UnsetFlag(EPrf::kPunctual);
+		target->SetFlag(EMobFlag::kNoSkillTrain);
 		return true;
 	};
 	operations->record_charmee_and_save = [runtime](long caster_uid, long target_uid) {
@@ -1253,7 +1294,7 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!runtime->context) return false;
 		auto *actor = FindRuntimeCharacter(uid);
 		if (!actor || actor->in_room == kNowhere) return false;
-		handlers::ExtractCorpsesFromRoom(world[actor->in_room]);
+		handlers::ExtractFirstCorpseFromRoom(world[actor->in_room]);
 		return true;
 	};
 	operations->run_holystrike_hit = [runtime](long caster_uid, long target_uid) {
@@ -1454,12 +1495,12 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		mob->set_protecting(caster);
 		return true;
 	};
-	operations->place_summoned_mob = [runtime](std::uint64_t handle, long caster_uid) {
+	operations->place_summoned_mob = [runtime](std::uint64_t handle, long caster_uid, bool follow_now) {
 		auto *mob = FindPendingMob(runtime, handle);
 		auto *caster = FindRuntimeCharacter(caster_uid);
 		if (!mob || !caster) return false;
 		PlaceCharToRoom(mob, caster->in_room);
-		follow::AddFollower(caster, mob);
+		if (follow_now) follow::AddFollower(caster, mob);
 		return true;
 	};
 	operations->mob_spell_act = [runtime](std::uint64_t handle, std::string_view key, bool hide, bool arena) {
@@ -1473,8 +1514,14 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		act(message, hide, mob, nullptr, nullptr, kToRoom | (arena ? kToArenaListen : 0));
 		return true;
 	};
-	operations->finish_summoned_mob = [runtime](std::uint64_t handle) {
-		if (!FindPendingMob(runtime, handle)) return false;
+	operations->finish_summoned_mob = [runtime](std::uint64_t handle, bool follow_now) {
+		auto *mob = FindPendingMob(runtime, handle);
+		if (!mob || !runtime->context) return false;
+		if (follow_now) {
+			auto *caster = runtime->context->caster();
+			if (!caster || mob->in_room == kNowhere || mob->in_room != caster->in_room || mob->has_master()) return false;
+			follow::AddFollower(caster, mob);
+		}
 		runtime->pending_mobs.erase(handle);
 		return true;
 	};

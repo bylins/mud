@@ -1,11 +1,11 @@
 return function(ctx)
 	local ch = ctx.caster
 	local victim = ctx.cvict
-	if ch == nil or victim == nil then
+	if ch == nil then
 		return true
 	end
 
-	if victim.isNpc or ch.roomVnum ~= victim.roomVnum or ctx:isAtLeastImmortalLevel(victim) then
+	if victim == nil or victim.isNpc or ch.roomVnum ~= victim.roomVnum or ctx:isAtLeastImmortalLevel(victim) then
 		ctx:sendSpellMessage("kSummonFail", ch)
 		return true
 	end

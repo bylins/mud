@@ -21,8 +21,9 @@ static MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level) {
 	return static_cast<MobVnum>(animate_dead::PickTier(ch, corpse_mob_level));
 }
 
-// Rename a resurrection mob as "умертвие <его_имя>" in all six cases.
-void RenameAsUndead(CharData *mob) {
+// Rename a resurrection mob as "умертвие <его_имя>" in all six cases; kFuryOfDarkness adds +20%
+// dam/hit/HR.
+void RenameAsUndead(CharData *ch, CharData *mob) {
 	ClearMinionTalents(mob);
 	if (mob->IsFlagged(EMobFlag::kNoGroup)) {
 		mob->UnsetFlag(EMobFlag::kNoGroup);
@@ -40,6 +41,12 @@ void RenameAsUndead(CharData *mob) {
 	mob->set_sex(EGender::kNeutral);
 	mob->Temporary.set(ECharExtraFlag::kResurrected);
 	mob->SetFlag(EMobFlag::kUndead);
+	if (CanUseFeat(ch, EFeat::kFuryOfDarkness)) {
+		GET_DR(mob) = GET_DR(mob) + GET_DR(mob) * 0.20;
+		mob->set_max_hit(mob->get_max_hit() + mob->get_max_hit() * 0.20);
+		mob->set_hit(mob->get_max_hit());
+		GET_HR(mob) = GET_HR(mob) + GET_HR(mob) * 0.20;
+	}
 }
 
 // kAnimateDead post-spawn: undead flag, per-tier rescue for kLoyalAssist / kHauntingSpirit,
@@ -213,13 +220,7 @@ static EStageResult CorpseSummon(ActionContext &ctx, bool resurrection) {
 		return EStageResult::kSuccess;
 	}
 	if (resurrection) {
-		RenameAsUndead(mob);
-		if (CanUseFeat(ch, EFeat::kFuryOfDarkness)) {
-			GET_DR(mob) = GET_DR(mob) + GET_DR(mob) * 0.20;
-			mob->set_max_hit(mob->get_max_hit() + mob->get_max_hit() * 0.20);
-			mob->set_hit(mob->get_max_hit());
-			GET_HR(mob) = GET_HR(mob) + GET_HR(mob) * 0.20;
-		}
+		RenameAsUndead(ch, mob);
 	}
 	if (IsSummonTargetProtected(ch, mob, spell_id)) {
 		return EStageResult::kSuccess;

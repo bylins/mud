@@ -1,13 +1,5 @@
--- Necro mob vnums (see gameplay/magic/magic.h)
 local kMobSkeleton = 3001
-local kMobZombie = 3002
-local kMobBonedog = 3003
-local kMobBonedragon = 3004
 local kMobBonespirit = 3005
-local kMobNecrodamager = 3007
-local kMobNecrotank = 3008
-local kMobNecrobreather = 3009
-local kLastNecroMob = 3010
 
 return function(ctx)
 	local ch = ctx.caster
@@ -40,30 +32,7 @@ return function(ctx)
 			corpse_level = stats.level
 		end
 
-		if corpse_level <= 5 then
-			mob_num = kMobSkeleton
-		elseif corpse_level <= 10 then
-			mob_num = kMobZombie
-		elseif corpse_level <= 15 then
-			mob_num = kMobBonedog
-		elseif corpse_level <= 20 then
-			mob_num = kMobBonedragon
-		elseif corpse_level <= 25 then
-			mob_num = kMobBonespirit
-		elseif corpse_level <= 34 then
-			mob_num = kMobNecrotank
-		else
-			mob_num = (ctx:roll(1, 100) > 50) and kMobNecrobreather or kMobNecrodamager
-		end
-
-		local cap = ch:level() + ctx:remort(ch) + 4
-		if cap < 15 and mob_num > kMobZombie then
-			mob_num = kMobZombie
-		elseif cap < 25 and mob_num > kMobBonedog then
-			mob_num = kMobBonedog
-		elseif cap < 32 and mob_num > kMobBonedragon then
-			mob_num = kMobBonedragon
-		end
+		mob_num = ctx:pickUndeadTier(corpse_level)
 	end
 
 	if not ch:isImmortal() and ctx:roll(0, 101) < pfail then
@@ -73,6 +42,13 @@ return function(ctx)
 			ctx:extractCorpseObject(obj)
 			return true
 		end
+	end
+
+	mob_num = ctx:fitUndeadTier(mob_num)
+	if mob_num == 0 then
+		ctx:sendRawText("Вы не сможете управлять столькими последователями.\r\n", ch)
+		ctx:extractCorpseObject(obj)
+		return true
 	end
 
 	local mob = ctx:createNecroMob(mob_num)
@@ -85,31 +61,7 @@ return function(ctx)
 		return true
 	end
 
-	if mob_num >= kMobNecrodamager and mob_num <= kLastNecroMob then
-		-- Boost HP by 10% per remort, then search for the damnodice value whose "reformed charm"
-		-- matches the caster's charm-point budget (255 cap = damsize too small for this caster).
-		local hp = ctx:getMobStat(mob, "hp")
-		ctx:setMobStat(mob, "hp", hp * (1.0 + ctx:remort(ch) / 10.0))
-
-		local budget = ctx:charmPointBudget(ch)
-		-- Read before overriding damnodice to 1, matching the C++ fallback's read order.
-		local mobCharms = ctx:reformedCharmiceHp(mob)
-		local numDice = 1
-		ctx:setMobStat(mob, "damnodice", numDice)
-		while budget > mobCharms and numDice <= 255 do
-			numDice = numDice + 1
-			ctx:setMobStat(mob, "damnodice", numDice)
-			mobCharms = ctx:reformedCharmiceHp(mob)
-		end
-		numDice = numDice - 1
-		ctx:setMobStat(mob, "damnodice", numDice)
-
-		if numDice == 255 then
-			ctx:sendRoomText(ch, "Темные искры пробежали по земле... И исчезли...")
-		else
-			ctx:sendRoomText(ch, "Темные искры пробежали по земле. Кажется сама СМЕРТЬ наполняет это тело силой!")
-		end
-	end
+	ctx:setupUndeadStats(mob)
 
 	if not ctx:checkCharmiceLimit(mob) then
 		ctx:abortNecroMob(mob, obj)
@@ -118,7 +70,7 @@ return function(ctx)
 
 	local duration = ctx:finalizeSummonedMob(mob)
 
-	-- Per-tier rescue grants, and a high-wisdom (75+) IceShield not tied to the charm bond.
+	-- Per-tier rescue grants, and a high-wisdom (75+) IceShield tied to the charm bond.
 	ctx:setMobFlag(mob, "kUndead")
 	if mob_num == kMobSkeleton and ctx:hasFeat(ch, "kLoyalAssist") then
 		ctx:setMobSkill(mob, "kRescue", 100)
@@ -128,9 +80,10 @@ return function(ctx)
 	end
 	local effWis = ctx:effectiveWis(ch)
 	if effWis >= 75 then
-		ctx:addMobAffect(mob, "kIceShield", duration * (1 + ctx:remort(ch)), false)
+		ctx:addMobAffect(mob, "kIceShield", duration * (1 + ctx:remort(ch)), true)
 	end
 
+	ctx:applyUndeadGrants(mob, duration)
 	ctx:finishNecroMob(mob, obj)
 	return true
 end

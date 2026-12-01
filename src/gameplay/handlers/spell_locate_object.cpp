@@ -221,7 +221,7 @@ EStageResult SpellLocateObject(ActionContext &ctx) {
 	const int budget = privilege::IsGod(ch) ? 300 : abs(ctx.level);
 	const int chance = 40 + std::max((GetRealInt(ch) - 25) * 2, 0);
 	int shown = 0;
-	const int matched = LocateObjects(ch, ctx.argument(), chance, budget,
+	const int matched = LocateObjects(ch, cast_argument, chance, budget,
 			[&](const std::string &message, bool, bool) {
 				SendMsgToChar(message, ch);
 				++shown;

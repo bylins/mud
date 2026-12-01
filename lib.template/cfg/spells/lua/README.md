@@ -61,18 +61,18 @@ Entity-view предоставляют только операции чтени�
   возвращает `true` только в разрешённом tester-режиме подземелья;
 - `ctx:drinkContainer(object)` возвращает `nil` для объекта другого типа либо
   таблицу с полями `capacity`, `amount`, `liquid` и `isWater`;
-- `ctx:fillDrinkContainer(object, "water", amount)` атомарно добавляет воду,
+- `ctx:fillDrinkContainer(object, "water", amount[, announce])` атомарно добавляет воду,
   обновляя тип содержимого, имя объекта и его вес; переполнение и смешивание с
-  другой жидкостью запрещены;
+  другой жидкостью запрещены. При `announce=true` заклинатель видит сообщение о наполнении до добавления названия жидкости к имени предмета;
 - `ctx:setThirst(target, value)` устанавливает жажду обычного игрового
   персонажа в диапазоне от `0` до `48`; NPC и бессмертные не изменяются;
 - `ctx:enterRoomAllowed(actor, roomVnum)` запускает enter-триггер целевой
   комнаты от имени `actor` и сообщает, разрешён ли вход; вызывать перед
   перемещением ровно один раз, отдельно от `moveCharacter`, чтобы сообщение об
   исчезновении можно было отправить, пока персонаж ещё в старой комнате;
-- `ctx:moveCharacter(target, roomVnum)` атомарно перемещает персонажа
-  (`RemoveCharFromRoom` + `PlaceCharToRoom` + спешивание), не проверяя триггер
-  входа повторно;
+- `ctx:moveCharacter(target, roomVnum[, dismount])` атомарно перемещает персонажа
+  (`RemoveCharFromRoom` + `PlaceCharToRoom` + спешивание по умолчанию), не проверяя триггер
+  входа повторно. При призыве спешивание выполняет `finishSummonArrival` после сообщения о появлении;
 - `ctx:lookAtRoom(target)` и `ctx:runGreetTriggers(target)` выполняют штатный
   осмотр новой комнаты и greet-триггеры моба/предметов;
 - `ctx:randomZoneRoom(target, roomVnum)` возвращает vnum случайной подходящей
@@ -185,25 +185,26 @@ Entity-view предоставляют только операции чтени�
   "держится" ещё до создания моба;
 - `ctx:renameAsUndead(handle)` (только resurrection) переименовывает моба по
   всем шести падежам, снимает long_descr, ставит нейтральный пол и флаги
-  `kResurrected`/`kUndead` -- чистая грамматика/флаги, не формула;
+  `kResurrected`/`kUndead` -- при наличии способности `kFuryOfDarkness` применяет её бонус;
   `ctx:checkSummonProtection(handle)`, `ctx:checkCharmiceLimit(handle)`,
   `ctx:abortNecroMob(handle, object)` (очистка при провале
   charmice-лимита), `ctx:finalizeSummonedMob(handle)` (возвращает
   duration) и `ctx:finishNecroMob(handle, object)` (флаг
   `kNoSkillTrain`, высыпание содержимого трупа, копирование alignment) --
-  обёртки над штатной механикой создания/защиты/финализации моба; формулы
-  выбора тира и шанс провала (`pfail`) остаются в Lua;
-- `ctx:charmPointBudget(caster)` и `ctx:reformedCharmiceHp(handle)` -- обёртки
-  над уже общими `CalcCharmPoint`/`GetReformedCharmiceHp` (теми же, что
-  использует `CheckCharmices`); AnimateDead.lua гоняет ими собственный поиск
-  `damnodice` (раньше -- `boostNecroDamage`, единственный C++-примитив на весь
-  подбор), читая текущее значение через `getMobStat`/`setMobStat(handle,
-  "damnodice", n)`;
-- `ctx:sendRoomText(actor, text)` -- то же самое, что `SendMsgToRoom(text,
-  actor->in_room, 0)`: подключённым PC в комнате `actor`, без
-  hide_invisible/arena-listen семантики `act()`; используется AnimateDead.lua
-  для выбора текста по исходу подбора `damnodice` (раньше это решение было
-  зашито в C++ `boostNecroDamage`);
+  обёртки над штатной механикой создания/защиты/финализации моба; шанс провала рассчитывается в Lua;
+- `ctx:pickUndeadTier(corpseLevel)` и `ctx:fitUndeadTier(vnum)` выбирают вид нежити
+  по конфигурации и оставшемуся бюджету контроля. Нулевой результат подбора по бюджету означает отказ.
+  `ctx:setupUndeadStats(handle)` масштабирует характеристики по компетенции каста,
+  а `ctx:applyUndeadGrants(handle, duration)` выдаёт временные характеристики и аффекты
+  и пересчитывает подать костяной свиты;
+- `ctx:charmPointBudget(caster)` и `ctx:reformedCharmiceHp(handle)` вызывают
+  `CalcCharmPoint` и `GetReformedCharmiceHp`;
+- `ctx:sendRoomText(actor, text[, awakeOnly])` отправляет текст подключённым игрокам
+  в комнате. При `awakeOnly=true` сообщение получают только бодрствующие;
+- `ctx:sendToTesters(text)` отправляет диагностику через штатный канал `SendToTC`.
+- `ctx:floorScaled(base, coefficient, stat[, bonus])` округляет вниз сумму
+  `base + coefficient * stat + bonus` с точностью C++ `float`. Применяется для
+  характеристик призванных существ и шанса призыва ангела;
 - `ctx:effectiveInt(target)`, `ctx:effectiveCha(target)` и `ctx:effectiveWis(target)`
   возвращают level-масштабированные `get_effective_int`/`get_effective_cha`/
   `CalcEffectiveWis` (по умолчанию цель -- caster); `effectiveWis` зависит от
@@ -284,7 +285,7 @@ SpellHolystrike: перечисление комнаты + один атомар
   `ActionContext` на реальном уровне caster'а; независимо перепроверяет, что
   `target` сейчас в одной комнате с `caster`, поэтому даже переданный из Lua
   произвольный uid не может задеть персонажа в другой комнате;
-- `ctx:extractCorpsesInRoom(actor)` удаляет все трупы из комнаты `actor`а (по
+- `ctx:extractCorpsesInRoom(actor)` удаляет первый найденный труп из комнаты `actor`а (по
   умолчанию -- caster).
 
 SpellMentalShadow / SummonTutelar: универсальные, диспетчеризуемые по имени
@@ -313,8 +314,7 @@ SpellMentalShadow / SummonTutelar: универсальные, диспетче�
 - `ctx:addMobAffect(handle, affectName, duration, charmBonded)` накладывает
   affect со стандартными `modifier=0`/`location=kNone`; `charmBonded=true`
   ставит `battleflag=kAfCharmBond` (все обычные summon-affects), `false` --
-  `battleflag=0` (AnimateDead's kIceShield, который не должен исчезать при
-  разрыве чарм-связи);
+  `battleflag=0`;
 - `ctx:setMobFlag(handle, flagName)` выставляет произвольный `EMobFlag`;
 - `ctx:setMobSkill(handle, skillName, value)` вызывает штатный `SetSkill`;
 - `ctx:setMobSpellMemory(handle, spellName, value)` пишет `SET_SPELL_MEM`;
@@ -333,14 +333,14 @@ SpellMentalShadow / SummonTutelar: универсальные, диспетче�
   поле пусто -- опечатка в имени поля видна сразу, а не тихо создаёт
   недо-настроенного моба;
 - `ctx:setMobProtecting(handle, caster)` вызывает `set_protecting`;
-- `ctx:placeSummonedMob(handle, caster)` размещает моба в комнате caster'а и
+- `ctx:placeSummonedMob(handle, caster[, followNow])` размещает моба в комнате caster'а и
   добавляет его в follow-граф (`PlaceCharToRoom` + `follow::AddFollower`), не
-  освобождая handle;
+  освобождая handle. При `followNow=false` связь откладывается. Для ангела-хранителя связь с хозяином устанавливает `finishSummonedMob` после сообщения о появлении;
 - `ctx:mobSpellAct(handle, key, hideInvisible, arenaListen)` вызывает `act`
   для комнаты (`kToRoom`), где актёром выступает сам призванный моб -- нужно
   для наративов вида "Небесный защитник появился...", где $n должен
   ссылаться на моба, а не на caster'а;
-- `ctx:finishSummonedMob(handle)` освобождает handle после того, как моб
+- `ctx:finishSummonedMob(handle[, followNow])` освобождает handle после того, как моб
   размещён и настроен -- без этого вызова аварийная защита в
   `LuaManualDispatcher::Run` принудительно извлечёт моба из мира;
 - `ctx:calcMobDuration(handle, base)` -- обёртка над `CalcDuration(mob, mob,

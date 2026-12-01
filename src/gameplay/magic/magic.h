@@ -20,7 +20,7 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <string_view>   // issue.character-affect-triggers: EventContext::GetTag
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <deque>
@@ -275,7 +275,7 @@ class ActionContext {
 	CharData *caster_{nullptr};
 	ESpell spell_id_{ESpell::kUndefined};
 	int base_level_{0};
-	RollResult potency_;        // from SpellInfo::GetPotencyRoll()
+	RollResult potency_;
 	std::string argument_;      // snapshot of cast_argument for this cast (safe for nested casts)
 	// Cursor state: the spell's action list + current index (set by RewindActions).
 	const std::vector<talents_actions::Action> *actions_{nullptr};

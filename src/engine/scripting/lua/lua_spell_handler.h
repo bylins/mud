@@ -92,10 +92,10 @@ struct LuaSpellOperations {
 	std::function<bool(long, int)> identify_character;
 	std::function<std::optional<bool>(long)> tester_identify_character;
 	std::function<std::optional<LuaDrinkContainerState>(std::uint64_t)> drink_container;
-	std::function<bool(std::uint64_t, std::string_view, int)> fill_drink_container;
+	std::function<bool(std::uint64_t, std::string_view, int, bool)> fill_drink_container;
 	std::function<bool(long, int)> set_thirst;
 	std::function<std::optional<bool>(long, int)> enter_room_allowed;
-	std::function<std::optional<bool>(long, int)> move_character;
+	std::function<std::optional<bool>(long, int, bool)> move_character;
 	std::function<bool(long)> look_at_room;
 	std::function<bool(long)> run_greet_triggers;
 	std::function<std::optional<int>(long, int)> random_zone_room;
@@ -149,6 +149,10 @@ struct LuaSpellOperations {
 	std::function<std::optional<LuaMobPrototypeStats>(int)> mob_prototype_stats;
 	std::function<std::optional<int>(long)> cast_success;
 	std::function<std::optional<bool>(long, std::string_view)> has_feat;
+	std::function<std::optional<int>(int)> pick_undead_tier;
+	std::function<std::optional<int>(int)> fit_undead_tier;
+	std::function<bool(std::uint64_t)> setup_undead_stats;
+	std::function<bool(std::uint64_t, int)> apply_undead_grants;
 	std::function<std::optional<std::uint64_t>(int)> create_necro_mob;
 	std::function<bool(std::uint64_t)> extract_corpse_object;
 	std::function<bool(std::uint64_t)> rename_as_undead;
@@ -160,7 +164,8 @@ struct LuaSpellOperations {
 	std::function<std::optional<int>(std::uint64_t)> finalize_necro_mob;
 	std::function<bool(std::uint64_t, std::uint64_t)> finish_necro_mob;
 	// SendMsgToRoom semantics: connected PCs only, no act()-style hide/arena-listen.
-	std::function<bool(long, std::string_view)> send_room_text;
+	std::function<bool(std::string_view)> send_to_testers;
+	std::function<bool(long, std::string_view, bool)> send_room_text;
 
 	std::function<std::optional<double>(long)> effective_int;
 	std::function<std::optional<double>(long)> effective_cha;
@@ -211,9 +216,9 @@ struct LuaSpellOperations {
 	std::function<bool(std::uint64_t)> set_mob_standing_position;
 	std::function<bool(std::uint64_t, const LuaMobIdentity &)> set_mob_identity;
 	std::function<bool(std::uint64_t, long)> set_mob_protecting;
-	std::function<bool(std::uint64_t, long)> place_summoned_mob;
+	std::function<bool(std::uint64_t, long, bool)> place_summoned_mob;
 	std::function<bool(std::uint64_t, std::string_view, bool, bool)> mob_spell_act;
-	std::function<bool(std::uint64_t)> finish_summoned_mob;
+	std::function<bool(std::uint64_t, bool)> finish_summoned_mob;
 	std::function<std::optional<double>(std::uint64_t, int)> calc_mob_duration;
 };
 

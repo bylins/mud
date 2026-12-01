@@ -13,8 +13,7 @@ return function(ctx)
 
 			local water = math.max(container.capacity - container.amount, 0)
 			if water > 0 then
-				ctx:fillDrinkContainer(ctx.ovict, "water", water)
-				ctx:spellAct("kItemCreatedToChar", ctx.caster, nil, ctx.ovict)
+				ctx:fillDrinkContainer(ctx.ovict, "water", water, true)
 			end
 		end
 	end

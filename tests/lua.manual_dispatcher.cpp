@@ -41,9 +41,7 @@ TEST(LuaManualDispatcher, EmptyRegistrySelectsCppFallback) {
 	EXPECT_EQ(EStageResult::kSuccess, result.stage_result);
 }
 
-// Regression test: the original loop shadowed its "found a corpse" sentinel with the for-range
-// loop variable, so it always stopped after removing at most one corpse.
-TEST(ExtractCorpsesFromRoom, RemovesEveryCorpseNotJustOne) {
+TEST(Holystrike, RemovesOnlyFirstCorpse) {
 	const auto saved_world_size = world.size();
 	const auto saved_zone_table_size = zone_table.size();
 	const auto saved_top_of_world = top_of_world;
@@ -86,7 +84,7 @@ TEST(ExtractCorpsesFromRoom, RemovesEveryCorpseNotJustOne) {
 
 	ASSERT_EQ(4u, world[room_rn]->contents.size()) << "setup: objects were not placed in the room";
 
-	handlers::ExtractCorpsesFromRoom(world[room_rn]);
+	handlers::ExtractFirstCorpseFromRoom(world[room_rn]);
 
 	int remaining_corpses = 0;
 	bool keepsake_survived = false;
@@ -98,9 +96,12 @@ TEST(ExtractCorpsesFromRoom, RemovesEveryCorpseNotJustOne) {
 			keepsake_survived = true;
 		}
 	}
-	EXPECT_EQ(0, remaining_corpses);
+	EXPECT_EQ(2, remaining_corpses);
 	EXPECT_TRUE(keepsake_survived);
 
+	for (auto &obj : corpses) {
+		if (obj->get_in_room() != kNowhere) ExtractObjFromWorld(obj.get());
+	}
 	for (auto &obj : non_corpses) {
 		if (obj->get_in_room() != kNowhere) {
 			ExtractObjFromWorld(obj.get());
@@ -525,8 +526,9 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 		EXPECT_EQ(static_cast<std::uint64_t>(object->get_id()), id);
 		return lua_scripting::LuaDrinkContainerState{10, lua_amount, lua_liquid, lua_liquid == LIQ_WATER};
 	};
-	operations->fill_drink_container = [object, &filled, &lua_amount, &lua_liquid, &lua_weight](
-			std::uint64_t id, std::string_view liquid, int amount) {
+	operations->fill_drink_container = [object, &filled, &lua_amount, &lua_liquid, &lua_weight, &fill_message](
+			std::uint64_t id, std::string_view liquid, int amount, bool announce) {
+		fill_message = announce;
 		filled = id == static_cast<std::uint64_t>(object->get_id())
 				&& liquid == "water" && amount == 7;
 		if (filled) {
@@ -535,13 +537,6 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 			lua_weight += amount;
 		}
 		return filled;
-	};
-	operations->spell_act = [caster, target, object, &fill_message](
-			std::string_view key, long actor, long victim, std::uint64_t object_id, bool, bool, std::string_view) {
-		fill_message = key == "kItemCreatedToChar" && actor == caster->get_uid()
-				&& victim == target->get_uid()
-				&& object_id == static_cast<std::uint64_t>(object->get_id());
-		return fill_message;
 	};
 	operations->set_thirst = [target, &thirst_reset, &lua_thirst](long uid, int value) {
 		thirst_reset = uid == target->get_uid() && value == 0;
@@ -593,7 +588,7 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterRejectsMixedLiquidBeforeThirst) {
 		failure_message = key == "kItemCreationFailToChar" && uid == caster->get_uid();
 		return failure_message;
 	};
-	operations->fill_drink_container = [&mutated](std::uint64_t, std::string_view, int) {
+	operations->fill_drink_container = [&mutated](std::uint64_t, std::string_view, int, bool) {
 		mutated = true;
 		return true;
 	};
@@ -826,7 +821,8 @@ TEST_F(LuaManualRegistryTest, TeleportMatchesCppFallbackSemantics) {
 		}
 		return true;
 	};
-	operations->move_character = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+	operations->move_character = [caster, &sequence](long uid, int room, bool dismount) -> std::optional<bool> {
+		EXPECT_TRUE(dismount);
 		sequence.emplace_back("moveCharacter");
 		return uid == caster->get_uid() && room == 9950 ? std::optional{true} : std::nullopt;
 	};
@@ -908,7 +904,8 @@ TEST_F(LuaManualRegistryTest, RecallSelfCastMatchesCppFallbackSemantics) {
 		}
 		return true;
 	};
-	operations->move_character = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+	operations->move_character = [caster, &sequence](long uid, int room, bool dismount) -> std::optional<bool> {
+		EXPECT_TRUE(dismount);
 		sequence.emplace_back("moveCharacter");
 		return uid == caster->get_uid() && room == 3002 ? std::optional{true} : std::nullopt;
 	};
@@ -996,7 +993,8 @@ TEST_F(LuaManualRegistryTest, RelocateMatchesCppFallbackSemantics) {
 		if (key == "kCustomMsgOne" && uid == caster->get_uid()) sequence.emplace_back(key);
 		return true;
 	};
-	operations->move_character = [caster, &sequence](long uid, int room) -> std::optional<bool> {
+	operations->move_character = [caster, &sequence](long uid, int room, bool dismount) -> std::optional<bool> {
+		EXPECT_TRUE(dismount);
 		sequence.emplace_back("moveCharacter");
 		return uid == caster->get_uid() && room == 4002 ? std::optional{true} : std::nullopt;
 	};
@@ -1473,7 +1471,8 @@ TEST_F(LuaManualRegistryTest, SummonMovesVictimForGroupMemberMatchesCppFallbackS
 		if (actor == caster->get_uid() || actor == victim->get_uid()) sequence.emplace_back(key);
 		return true;
 	};
-	operations->move_character = [victim, &sequence](long uid, int) -> std::optional<bool> {
+	operations->move_character = [victim, &sequence](long uid, int, bool dismount) -> std::optional<bool> {
+		EXPECT_FALSE(dismount);
 		sequence.emplace_back("moveCharacter");
 		return uid == victim->get_uid() ? std::optional{true} : std::nullopt;
 	};
@@ -1513,6 +1512,7 @@ TEST_F(LuaManualRegistryTest, SummonRejectsWhenBothCasterAndVictimAreNpcs) {
 	victim->SetNpcAttribute(true);
 	bool fail_message = false;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->send_to_testers = [](std::string_view text) { return text == "Да ты МОБ!!!!!"; };
 	operations->has_descriptor = [](long) -> std::optional<bool> { return true; };
 	operations->has_valid_room = [](long) -> std::optional<bool> { return true; };
 	operations->send_spell_message = [caster, &fail_message](std::string_view key, long uid) {
@@ -1540,6 +1540,7 @@ TEST_F(LuaManualRegistryTest, SummonRejectsCharmieNotMasteredByCaster) {
 	victim->SetNpcAttribute(true);
 	bool fail_message = false;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->send_to_testers = [](std::string_view text) { return text == "Чармис не ваш"; };
 	operations->has_descriptor = [](long) -> std::optional<bool> { return true; };
 	operations->has_valid_room = [](long) -> std::optional<bool> { return true; };
 	operations->master_uid = [](long) -> std::optional<long> { return std::nullopt; };
@@ -1705,6 +1706,9 @@ TEST_F(LuaManualRegistryTest, AnimateDeadSpawnsSkeletonFromEmptyCorpseMatchesCpp
 	auto *corpse = MakeObject();
 	std::vector<std::string> sequence;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->fit_undead_tier = [](int tier) { EXPECT_EQ(3001, tier); return tier; };
+	operations->setup_undead_stats = [](std::uint64_t handle) { return handle == 42; };
+	operations->apply_undead_grants = [](std::uint64_t handle, int duration) { return handle == 42 && duration == 15; };
 	operations->roll = [](int, int) { return 50; };
 	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
 	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 0; };
@@ -1757,6 +1761,8 @@ TEST_F(LuaManualRegistryTest, AnimateDeadAbortsWhenCharmiceLimitFails) {
 	auto *corpse = MakeObject();
 	bool aborted = false;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->fit_undead_tier = [](int tier) { EXPECT_EQ(3001, tier); return tier; };
+	operations->setup_undead_stats = [](std::uint64_t handle) { return handle == 7; };
 	operations->roll = [](int, int) { return 50; };
 	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
 	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 0; };
@@ -1869,9 +1875,7 @@ TEST_F(LuaManualRegistryTest, ResurrectionHappyPathMatchesCppFallbackSemantics) 
 			"checkCharmiceLimit", "finalizeSummonedMob", "finishNecroMob"}), sequence);
 }
 
-// reformedCharmiceHp is mocked to track the handle's last-written damnodice, so the loop
-// exercises the same read-after-write dependency the real primitive has.
-TEST_F(LuaManualRegistryTest, AnimateDeadNecrodamagerTierRunsDamnodiceSearchMatchesCppFallbackSemantics) {
+TEST_F(LuaManualRegistryTest, AnimateDeadRejectsCorpseWhenNoConfiguredTierFits) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
 	ASSERT_TRUE(loaded.success) << loaded.error;
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
@@ -1879,14 +1883,7 @@ TEST_F(LuaManualRegistryTest, AnimateDeadNecrodamagerTierRunsDamnodiceSearchMatc
 	auto *caster = MakeCharacter(75510, "AnimateNecrodamagerCaster");
 	caster->set_level(35);
 	auto *corpse = MakeObject();
-	int last_damnodice = 0;
-	int captured_final_damnodice = -1;
-	double captured_hp = -1.0;
-	bool room_text_maximized = false;
-	bool room_text_vanished = false;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
-	// roll(1, ch:level()==35) -> pfail roll (1); roll(1, 100) -> tier-pick roll (1, so the "<= 50"
-	// branch keeps kMobNecrodamager); roll(0, 101) -> fail-check roll (100, so pfail never fires).
 	operations->roll = [](int, int max) { return max == 101 ? 100 : 1; };
 	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
 	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 500; };
@@ -1896,56 +1893,15 @@ TEST_F(LuaManualRegistryTest, AnimateDeadNecrodamagerTierRunsDamnodiceSearchMatc
 	};
 	operations->cast_success = [](long) -> std::optional<int> { return 0; };
 	operations->remort = [](long) -> std::optional<int> { return 0; };
-	operations->create_necro_mob = [](int vnum) -> std::optional<std::uint64_t> {
-		// kMobNecrodamager (3007): cap = 35 + 0 + 4 = 39 is high enough that the downgrade ladder
-		// never fires, so the tier roll's pick survives untouched.
-		return vnum == 3007 ? std::optional<std::uint64_t>{21} : std::nullopt;
+	bool refused = false;
+	bool consumed = false;
+	operations->pick_undead_tier = [](int level) { EXPECT_EQ(40, level); return 3007; };
+	operations->fit_undead_tier = [](int tier) { EXPECT_EQ(3007, tier); return 0; };
+	operations->send_raw_text = [&](std::string_view text, long uid) {
+		refused = text == "Вы не сможете управлять столькими последователями.\r\n" && uid == caster->get_uid();
+		return refused;
 	};
-	operations->check_summon_protection = [](std::uint64_t handle) -> std::optional<bool> {
-		return handle == 21 ? std::optional{false} : std::nullopt;
-	};
-	operations->get_mob_stat = [](std::uint64_t handle, std::string_view name) -> std::optional<double> {
-		return (handle == 21 && name == "hp") ? std::optional{1000.0} : std::nullopt;
-	};
-	operations->set_mob_stat = [&](std::uint64_t handle, std::string_view name,
-			double value) -> std::optional<bool> {
-		if (handle != 21) return std::nullopt;
-		if (name == "hp") { captured_hp = value; return true; }
-		if (name == "damnodice") {
-			last_damnodice = static_cast<int>(value);
-			captured_final_damnodice = last_damnodice;
-			return true;
-		}
-		return std::nullopt;
-	};
-	operations->charm_point_budget = [caster](long caster_uid) -> std::optional<int> {
-		return caster_uid == caster->get_uid() ? std::optional{400} : std::nullopt;
-	};
-	operations->reformed_charmice_hp = [&](std::uint64_t handle) -> std::optional<int> {
-		if (handle != 21) return std::nullopt;
-		return 50 + last_damnodice * 100;
-	};
-	operations->check_charmice_limit = [](std::uint64_t handle) -> std::optional<bool> {
-		return handle == 21 ? std::optional{true} : std::nullopt;
-	};
-	operations->finalize_necro_mob = [](std::uint64_t handle) -> std::optional<int> {
-		return handle == 21 ? std::optional{20} : std::nullopt;
-	};
-	operations->set_mob_flag = [](std::uint64_t handle, std::string_view flag) -> std::optional<bool> {
-		return (handle == 21 && flag == "kUndead") ? std::optional{true} : std::nullopt;
-	};
-	// mob_num is kMobNecrodamager (3007), not kMobSkeleton/kMobBonespirit, so the
-	// kLoyalAssist/kHauntingSpirit rescue grants are short-circuited without calling hasFeat.
-	operations->effective_wis = [](long) -> std::optional<double> { return 0.0; };  // below the IceShield threshold
-	operations->send_room_text = [&](long actor_uid, std::string_view text) {
-		if (actor_uid != caster->get_uid()) return false;
-		if (text == "Темные искры пробежали по земле... И исчезли...") room_text_vanished = true;
-		if (text == "Темные искры пробежали по земле. Кажется сама СМЕРТЬ наполняет это тело силой!") {
-			room_text_maximized = true;
-		}
-		return true;
-	};
-	operations->finish_necro_mob = [](std::uint64_t handle, std::uint64_t) { return handle == 21; };
+	operations->extract_corpse_object = [&](std::uint64_t id) { return consumed = id == corpse->get_id(); };
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
@@ -1954,12 +1910,8 @@ TEST_F(LuaManualRegistryTest, AnimateDeadNecrodamagerTierRunsDamnodiceSearchMatc
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellAnimateDead", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
 	EXPECT_TRUE(result.success);
-	EXPECT_DOUBLE_EQ(1000.0, captured_hp);  // remort 0 -> no HP change from the boost formula.
-	// budget=400; reformedCharmiceHp = 50 + damnodice*100 -> 1:50, 2:250, 3:350, 4:450 (>= budget,
-	// loop stops, decrements back to 3).
-	EXPECT_EQ(3, captured_final_damnodice);
-	EXPECT_TRUE(room_text_maximized);
-	EXPECT_FALSE(room_text_vanished);
+	EXPECT_TRUE(refused);
+	EXPECT_TRUE(consumed);
 }
 
 TEST_F(LuaManualRegistryTest, AnimateDeadSkeletonGrantsLoyalAssistRescueAndIceShieldMatchesCppFallbackSemantics) {
@@ -1972,6 +1924,9 @@ TEST_F(LuaManualRegistryTest, AnimateDeadSkeletonGrantsLoyalAssistRescueAndIceSh
 	bool rescue_granted = false;
 	std::optional<int> ice_shield_duration;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->fit_undead_tier = [](int tier) { EXPECT_EQ(3001, tier); return tier; };
+	operations->setup_undead_stats = [](std::uint64_t handle) { return handle == 33; };
+	operations->apply_undead_grants = [](std::uint64_t handle, int duration) { return handle == 33 && duration == 18; };
 	operations->roll = [](int, int) { return 50; };
 	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
 	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 0; };  // -> kMobSkeleton directly, pfail=0.
@@ -2004,7 +1959,7 @@ TEST_F(LuaManualRegistryTest, AnimateDeadSkeletonGrantsLoyalAssistRescueAndIceSh
 	operations->remort = [](long) -> std::optional<int> { return 2; };
 	operations->add_mob_affect = [&](std::uint64_t handle, std::string_view affect, int duration,
 			bool charm_bonded) -> std::optional<bool> {
-		if (handle != 33 || affect != "kIceShield" || charm_bonded) return std::nullopt;
+		if (handle != 33 || affect != "kIceShield" || !charm_bonded) return std::nullopt;
 		ice_shield_duration = duration;
 		return true;
 	};
@@ -2019,67 +1974,7 @@ TEST_F(LuaManualRegistryTest, AnimateDeadSkeletonGrantsLoyalAssistRescueAndIceSh
 	EXPECT_TRUE(result.success);
 	EXPECT_TRUE(rescue_granted);
 	ASSERT_TRUE(ice_shield_duration.has_value());
-	// duration * (1 + remort) = 18 * (1 + 2) = 54; battleflag must be 0 (charm_bonded=false, above)
-	// so the affect doesn't unravel when/if the mob's charm bond ever breaks.
 	EXPECT_EQ(54, *ice_shield_duration);
-}
-
-TEST_F(LuaManualRegistryTest, ResurrectionFuryOfDarknessBoostsDrHpHrMatchesCppFallbackSemantics) {
-	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(PilotDirectory());
-	ASSERT_TRUE(loaded.success) << loaded.error;
-	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
-
-	auto *caster = MakeCharacter(75512, "ResurrectFuryCaster");
-	auto *corpse = MakeObject();
-	std::map<std::string, double> stats = {{"dr", 10.0}, {"hp", 200.0}, {"hr", 5.0}};
-	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
-	operations->roll = [](int, int max) { return max == 101 ? 100 : 1; };
-	operations->is_corpse = [](std::uint64_t) -> std::optional<bool> { return true; };
-	operations->corpse_mob_vnum = [](std::uint64_t) -> std::optional<int> { return 100; };
-	operations->mob_prototype_stats = [](int vnum) -> std::optional<lua_scripting::LuaMobPrototypeStats> {
-		return vnum == 100 ? std::optional<lua_scripting::LuaMobPrototypeStats>{{20, 15}} : std::nullopt;
-	};
-	operations->cast_success = [](long) -> std::optional<int> { return 0; };
-	operations->remort = [](long) -> std::optional<int> { return 0; };
-	operations->create_necro_mob = [](int vnum) -> std::optional<std::uint64_t> {
-		return vnum == 100 ? std::optional<std::uint64_t>{55} : std::nullopt;
-	};
-	operations->rename_as_undead = [](std::uint64_t handle) { return handle == 55; };
-	operations->has_feat = [](long, std::string_view name) -> std::optional<bool> {
-		return name == "kFuryOfDarkness" ? std::optional<bool>{true} : std::nullopt;
-	};
-	operations->get_mob_stat = [&](std::uint64_t handle, std::string_view name) -> std::optional<double> {
-		if (handle != 55) return std::nullopt;
-		const auto it = stats.find(std::string(name));
-		return it == stats.end() ? std::nullopt : std::optional{it->second};
-	};
-	operations->set_mob_stat = [&](std::uint64_t handle, std::string_view name,
-			double value) -> std::optional<bool> {
-		if (handle != 55) return std::nullopt;
-		stats[std::string(name)] = value;
-		return true;
-	};
-	operations->check_summon_protection = [](std::uint64_t handle) -> std::optional<bool> {
-		return handle == 55 ? std::optional{false} : std::nullopt;
-	};
-	operations->check_charmice_limit = [](std::uint64_t handle) -> std::optional<bool> {
-		return handle == 55 ? std::optional{true} : std::nullopt;
-	};
-	operations->finalize_necro_mob = [](std::uint64_t handle) -> std::optional<int> {
-		return handle == 55 ? std::optional{10} : std::nullopt;
-	};
-	operations->finish_necro_mob = [](std::uint64_t handle, std::uint64_t) { return handle == 55; };
-
-	lua_scripting::LuaSpellContext ctx;
-	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = corpse->get_id();
-	ctx.operations = operations;
-	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellResurrection", ctx);
-	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
-	EXPECT_TRUE(result.success);
-	EXPECT_DOUBLE_EQ(12.0, stats["dr"]);   // 10 + 10*0.20
-	EXPECT_DOUBLE_EQ(240.0, stats["hp"]);  // 200 + 200*0.20
-	EXPECT_DOUBLE_EQ(6.0, stats["hr"]);    // 5 + 5*0.20
 }
 
 TEST_F(LuaManualRegistryTest, HolystrikeHitsEligibleRoomMembersOnlyMatchesCppFallbackSemantics) {
@@ -2187,6 +2082,7 @@ TEST_F(LuaManualRegistryTest, MentalShadowAppliesShadowCloakTierMatchesCppFallba
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
 	auto *caster = MakeCharacter(75612, "ShadowTierCaster");
+	caster->set_hit(13);
 	std::vector<std::string> sequence;
 	int captured_rank = -1;
 	bool captured_cloak = false;
@@ -2195,9 +2091,9 @@ TEST_F(LuaManualRegistryTest, MentalShadowAppliesShadowCloakTierMatchesCppFallba
 	double captured_ac = 0.0;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
 	operations->stop_followers_with_flag = [](long, std::string_view, std::string_view) { return true; };
-	// eff_int = 34 -> the [32, 38) tier: removeSilenceRank = 1, shadowCloak = true, no chains.
+	// eff_int = 34.5 -> the [32, 38) tier: removeSilenceRank = 1, shadowCloak = true, no chains.
 	operations->effective_int = [caster](long uid) -> std::optional<double> {
-		return uid == caster->get_uid() ? std::optional{34.0} : std::nullopt;
+		return uid == caster->get_uid() ? std::optional{34.5} : std::nullopt;
 	};
 	operations->create_summoned_mob = [](int vnum) -> std::optional<std::uint64_t> {
 		return vnum == 3020 ? std::optional<std::uint64_t>{55} : std::nullopt;
@@ -2243,7 +2139,8 @@ TEST_F(LuaManualRegistryTest, MentalShadowAppliesShadowCloakTierMatchesCppFallba
 		sequence.emplace_back("setMobFlag:" + std::string(flag));
 		return true;
 	};
-	operations->place_summoned_mob = [caster, &sequence](std::uint64_t handle, long caster_uid) {
+	operations->place_summoned_mob = [caster, &sequence](std::uint64_t handle, long caster_uid, bool follow_now) {
+		EXPECT_TRUE(follow_now);
 		if (handle != 55 || caster_uid != caster->get_uid()) return false;
 		sequence.emplace_back("placeSummonedMob");
 		return true;
@@ -2258,7 +2155,8 @@ TEST_F(LuaManualRegistryTest, MentalShadowAppliesShadowCloakTierMatchesCppFallba
 		sequence.emplace_back("mobSpellAct");
 		return true;
 	};
-	operations->finish_summoned_mob = [&](std::uint64_t handle) {
+	operations->finish_summoned_mob = [&](std::uint64_t handle, bool follow_now) {
+		EXPECT_FALSE(follow_now);
 		if (handle != 55) return false;
 		sequence.emplace_back("finishSummonedMob");
 		return true;
@@ -2273,8 +2171,8 @@ TEST_F(LuaManualRegistryTest, MentalShadowAppliesShadowCloakTierMatchesCppFallba
 	EXPECT_EQ(1, captured_rank);
 	EXPECT_TRUE(captured_cloak);
 	EXPECT_FALSE(captured_chains);
-	// hp = 100 + 15*(34-20) + floor(ch.hp/4); ac = 100 + (-1.5)*34 = 49.
-	EXPECT_DOUBLE_EQ(49.0, captured_ac);
+	EXPECT_DOUBLE_EQ(320, captured_hp);
+	EXPECT_DOUBLE_EQ(48, captured_ac);
 	EXPECT_EQ((std::vector<std::string>{"addMobAffect:kHelper", "setMobStat:hp", "setMobStat:ac",
 			"setMobSpellMemory", "addMobAffect:kShadowCloak", "setMobHaveSpell", "syncAwakePreference",
 			"setMobStat:level", "setMobFlag:kCorpse", "setMobFlag:kMentalShadow", "setMobFlag:kSummoned",
@@ -2297,14 +2195,13 @@ TEST_F(LuaManualRegistryTest, TutelarFailedRollMatchesCppFallbackSemantics) {
 		return stopped_followers;
 	};
 	operations->effective_cha = [caster](long uid) -> std::optional<double> {
-		return uid == caster->get_uid() ? std::optional{16.0} : std::nullopt;
+		return uid == caster->get_uid() ? std::optional{static_cast<double>(56.0f / 3.0f)} : std::nullopt;
 	};
-	// Success threshold at 16 charisma is floor(26 + 1.5*16) = 50; rolling 51 always fails.
-	operations->roll = [](int, int) { return 51; };
-	operations->spell_act = [caster, &sequence](std::string_view key, long actor, long, std::uint64_t, bool,
-			bool, std::string_view recipient) {
-		if (actor != caster->get_uid()) return false;
-		sequence.emplace_back(std::string(key) + "/" + std::string(recipient));
+	// At 56.f/3 charisma native float arithmetic gives 54 (double gives 53).
+	operations->roll = [](int, int) { return 55; };
+	operations->send_room_text = [caster, &sequence](long actor, std::string_view text, bool awake_only) {
+		if (actor != caster->get_uid() || !awake_only) return false;
+		sequence.emplace_back(text);
 		return true;
 	};
 
@@ -2315,7 +2212,18 @@ TEST_F(LuaManualRegistryTest, TutelarFailedRollMatchesCppFallbackSemantics) {
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
 	EXPECT_TRUE(result.success);
 	EXPECT_TRUE(stopped_followers);
-	EXPECT_EQ((std::vector<std::string>{"kCustomMsgOne/toChar", "kCustomMsgOne/toRoom"}), sequence);
+	EXPECT_EQ((std::vector<std::string>{"Яркая вспышка света! Несколько белых перьев кружась легли на землю..."}), sequence);
+
+	operations->roll = [](int, int) { return 54; };
+	bool attempted_summon = false;
+	operations->create_summoned_mob = [&](int vnum) -> std::optional<std::uint64_t> {
+		attempted_summon = vnum == 108;
+		return std::nullopt;
+	};
+	operations->send_spell_message = [](std::string_view key, long) { return key == "kCustomMsgTwo"; };
+	EXPECT_EQ(lua_scripting::LuaScriptEngine::RunSpellHandler("SummonTutelar", ctx).status,
+			lua_scripting::ELuaSpellHandlerStatus::kExecuted);
+	EXPECT_TRUE(attempted_summon);
 }
 
 TEST_F(LuaManualRegistryTest, TutelarHappyPathMatchesCppFallbackSemantics) {
@@ -2383,13 +2291,15 @@ TEST_F(LuaManualRegistryTest, TutelarHappyPathMatchesCppFallbackSemantics) {
 		flags_set.emplace_back(flag);
 		return true;
 	};
-	operations->place_summoned_mob = [caster](std::uint64_t handle, long caster_uid) {
+	operations->place_summoned_mob = [caster](std::uint64_t handle, long caster_uid, bool follow_now) {
+		EXPECT_FALSE(follow_now);
 		return handle == 77 && caster_uid == caster->get_uid();
 	};
 	operations->mob_spell_act = [](std::uint64_t handle, std::string_view key, bool hide, bool arena) {
 		return handle == 77 && key == "kCustomMsgThree" && hide && arena;
 	};
-	operations->finish_summoned_mob = [&](std::uint64_t handle) {
+	operations->finish_summoned_mob = [&](std::uint64_t handle, bool follow_now) {
+		EXPECT_TRUE(follow_now);
 		finished = handle == 77;
 		return finished;
 	};
@@ -2697,6 +2607,30 @@ end
 	EXPECT_EQ(LIQ_WATER, object->get_val(2));
 	EXPECT_EQ(11, object->get_weight());
 	EXPECT_EQ(0, GET_COND(target, condition::kThirst));
+}
+
+TEST_F(LuaManualRegistryTest, GarbageCollectorReleasesSpellMethodsWithDifferentCaptures) {
+	Write("MethodLifetime.lua", R"(
+return function(ctx)
+	for i = 1, 32 do
+		local a, b, c = ctx.portalTargetRoom, ctx.roomCharacters, ctx.effectiveCha
+	end
+	return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	std::weak_ptr<lua_scripting::LuaSpellOperations> first;
+	for (int cast = 0; cast < 256; ++cast) {
+		lua_scripting::LuaSpellContext ctx;
+		ctx.operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+		if (cast == 0) first = ctx.operations;
+		ASSERT_EQ(lua_scripting::LuaScriptEngine::RunSpellHandler("MethodLifetime", ctx).status,
+				lua_scripting::ELuaSpellHandlerStatus::kExecuted);
+	}
+	EXPECT_TRUE(first.expired());
 }
 
 TEST_F(LuaManualRegistryTest, RetainedSpellApiRejectsInactiveRuntime) {

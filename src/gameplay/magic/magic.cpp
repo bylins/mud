@@ -356,10 +356,9 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry) {
 		target_died = true;
 		stop_stages = true;
 	}
-	// issue.obj-casting: the object transform runs here (after manual, as the old one-shot did),
-	// per target -- so an area corrode (kAcidArrow) still hits each target's item. Gated on
-	// !target_died only (NOT stop_stages): the old one-shot ran independently of an affect/unaffect
-	// break, so e.g. remove-curse still cleans the object even if the char-side dispel did nothing.
+	// Per target (after manual), so an area corrode (kAcidArrow) hits each target's item. Gated on
+	// !target_died only, NOT stop_stages: remove-curse still cleans the object even if the
+	// char-side dispel did nothing.
 	if (run_alter && !target_died) {
 		CastToAlterObjs(ctx);
 	}

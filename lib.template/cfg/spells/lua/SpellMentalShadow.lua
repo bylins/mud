@@ -21,12 +21,12 @@ return function(ctx)
 		return true
 	end
 
-	local durationBase = 5 + math.max(0, math.min(50, (effInt - 16.0) / 2))
+	local durationBase = 5 + math.floor(math.max(0, math.min(50, (effInt - 16.0) / 2)))
 	local duration = ctx:calcMobDuration(handle, durationBase)
 	ctx:addMobAffect(handle, "kHelper", duration, true)
 
-	ctx:setMobStat(handle, "hp", 100 + 15 * (effInt - 20) + math.floor(ch.hp / 4))
-	ctx:setMobStat(handle, "ac", 100 + (-1.5) * effInt)
+	ctx:setMobStat(handle, "hp", ctx:floorScaled(100, 15, effInt - 20, (math.modf(ch.hp / 4))))
+	ctx:setMobStat(handle, "ac", ctx:floorScaled(100, -1.5, effInt))
 
 	local rank, cloak, chains = 0, false, false
 	if effInt >= 28 and effInt < 32 then
