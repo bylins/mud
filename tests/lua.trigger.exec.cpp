@@ -286,6 +286,26 @@ TEST_F(LuaTriggerExecTest, RejectsMissingDetachedDgAndInvalidTargetsWithoutClone
 	owner_->set_purged(false);
 }
 
+TEST_F(LuaTriggerExecTest, ActorTargetRequiresRegisteredViewAndOriginalRoom) {
+	auto *room = MakeRoom();
+	const int child = AddPrototype(7211, "return true");
+	Attach(owner_->script.get(), child);
+	const int parent = AddPrototype(7210, R"(
+		if mud.exec(7211, { uid = ctx.actor.uid }) then return 99 end
+		return mud.exec(7211, ctx.actor) and 42 or 13
+	)", WLD_TRIGGER);
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.trigger_type = WLD_TRIGGER;
+	context.owner_room = room;
+	context.actor = owner_.get();
+
+	owner_->in_room = GetRoomRnum(room->vnum);
+	EXPECT_EQ(Run(parent, context), 42);
+	owner_->in_room = kNowhere;
+	EXPECT_EQ(Run(parent, context), 13);
+}
+
 TEST_F(LuaTriggerExecTest, WaitingCloneLivesUntilResumeThenIsRemoved) {
 	const int child = AddPrototype(7301, R"(
 		mud.world.set(79, 'phase', 1)

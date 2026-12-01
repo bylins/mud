@@ -38,9 +38,11 @@
 
 #include <algorithm>
 #include <array>
+#include <new>
 #include <optional>
 #include <sstream>
 #include <tuple>
+#include <type_traits>
 
 void ExtractTrigger(Trigger *trig);
 
@@ -48,16 +50,7 @@ namespace lua_scripting {
 
 namespace {
 
-constexpr int kLuaHandleTypeChar = 1;
-constexpr int kLuaHandleTypeObj = 2;
-constexpr int kLuaHandleTypeRoom = 3;
 char kLuaViewHandleRegistryKey;
-
-struct LuaViewHandle {
-	int type = 0;
-	long identity = 0;
-	RoomRnum required_room = kNowhere;
-};
 
 void PushViewHandleRegistry(lua_State *state)
 {
@@ -81,85 +74,42 @@ void PushViewHandleRegistry(lua_State *state)
 	lua_rawset(state, LUA_REGISTRYINDEX);
 }
 
-long GetHandleIntegerField(lua_State *state, const char *field, long default_value = 0)
-{
-	lua_getfield(state, -1, field);
-	const auto result = lua_isnumber(state, -1) ? static_cast<long>(lua_tointeger(state, -1)) : default_value;
-	lua_pop(state, 1);
-	return result;
-}
-
-void RegisterViewHandle(sol::table view, const LuaViewHandle &handle)
+void RegisterViewHandle(const sol::table &view, const LuaEntityHandle &handle)
 {
 	lua_State *state = view.lua_state();
-	const auto stack_top = lua_gettop(state);
 	PushViewHandleRegistry(state);
 	view.push();
-	lua_newtable(state);
-	lua_pushinteger(state, handle.type);
-	lua_setfield(state, -2, "type");
-	lua_pushinteger(state, handle.identity);
-	lua_setfield(state, -2, "identity");
-	lua_pushinteger(state, handle.required_room);
-	lua_setfield(state, -2, "required_room");
+	static_assert(std::is_trivially_destructible_v<LuaEntityHandle>);
+	new (lua_newuserdata(state, sizeof(handle))) LuaEntityHandle(handle);
 	lua_rawset(state, -3);
-	lua_settop(state, stack_top);
+	lua_pop(state, 1);
 }
 
-std::optional<LuaViewHandle> GetViewHandle(sol::table view)
+std::optional<LuaEntityHandle> GetViewHandle(const sol::object &view)
 {
-	lua_State *state = view.lua_state();
-	const auto stack_top = lua_gettop(state);
-	PushViewHandleRegistry(state);
-	view.push();
-	lua_rawget(state, -2);
-	if (!lua_istable(state, -1))
+	if (!view.is<sol::table>())
 	{
-		lua_settop(state, stack_top);
 		return std::nullopt;
 	}
 
-	LuaViewHandle result;
-	result.type = static_cast<int>(GetHandleIntegerField(state, "type"));
-	result.identity = GetHandleIntegerField(state, "identity");
-	result.required_room = static_cast<RoomRnum>(GetHandleIntegerField(state, "required_room", kNowhere));
-	lua_settop(state, stack_top);
+	lua_State *state = view.lua_state();
+	PushViewHandleRegistry(state);
+	view.push();
+	lua_rawget(state, -2);
+	const auto *handle = static_cast<const LuaEntityHandle *>(lua_touserdata(state, -1));
+	std::optional<LuaEntityHandle> result;
+	if (handle)
+	{
+		result = *handle;
+	}
+	lua_pop(state, 2);
 	return result;
 }
 
 CharData *GetLuaCharFromObject(const sol::object &entity, LuaRuntimeContext)
 {
-	if (!entity.is<sol::table>())
-	{
-		return nullptr;
-	}
-
-	sol::table entity_table = entity;
-	const auto stored_handle = GetViewHandle(entity_table);
-	if (!stored_handle || stored_handle->type != kLuaHandleTypeChar || stored_handle->identity == 0)
-	{
-		return nullptr;
-	}
-
-	LuaEntityHandle char_handle(LuaEntityHandle::LuaEntityType::Char);
-	char_handle.char_uid = stored_handle->identity;
-	char_handle.required_room = stored_handle->required_room;
-	return ResolveChar(char_handle);
-}
-
-void RegisterCharView(sol::state &, sol::table view, CharData *ch, RoomRnum required_room)
-{
-	RegisterViewHandle(view, LuaViewHandle{kLuaHandleTypeChar, ch ? ch->get_uid() : 0, required_room});
-}
-
-void RegisterObjView(sol::state &, sol::table view, ObjData *obj)
-{
-	RegisterViewHandle(view, LuaViewHandle{kLuaHandleTypeObj, obj ? obj->get_id() : 0, kNowhere});
-}
-
-void RegisterRoomView(sol::state &, sol::table view, RoomVnum room_vnum)
-{
-	RegisterViewHandle(view, LuaViewHandle{kLuaHandleTypeRoom, room_vnum, kNowhere});
+	const auto handle = GetViewHandle(entity);
+	return handle ? ResolveChar(*handle) : nullptr;
 }
 
 bool GetLuaSkillId(const sol::object &value, ESkill &skill_id)
@@ -2125,7 +2075,7 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 
 	auto handle = MakeCharHandle(ch, required_room);
 	sol::table view = lua.create_table();
-	RegisterCharView(lua, view, ch, required_room);
+	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
 	metatable[sol::meta_function::index] = [&lua, handle, runtime](sol::object, const std::string &key) -> sol::object {
 		if (key == "name")
@@ -2329,7 +2279,7 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		if (key == "isValid")
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object) {
-				return IsValidEntity(handle);
+				return ResolveChar(handle) != nullptr;
 			}));
 		}
 		if (key == "send")
@@ -2412,7 +2362,7 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 
 	auto handle = MakeObjHandle(obj);
 	sol::table view = lua.create_table();
-	RegisterObjView(lua, view, obj);
+	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
 	metatable[sol::meta_function::index] = [&lua, handle, runtime](sol::object, const std::string &key) -> sol::object {
 		if (key == "name")
@@ -2479,7 +2429,7 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 		if (key == "isValid")
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object) {
-				return IsValidEntity(handle);
+				return ResolveObj(handle) != nullptr;
 			}));
 		}
 		if (key == "purge")
@@ -2537,7 +2487,9 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_e
 	}
 
 	sol::table view = lua.create_table();
-	RegisterRoomView(lua, view, world[room.room]->vnum);
+	LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Room);
+	handle.room_vnum = world[room.room]->vnum;
+	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
 	metatable[sol::meta_function::index] = [&lua, room, allow_echo, runtime](sol::object, const std::string &key) -> sol::object {
 		if (key == "vnum")
@@ -2671,25 +2623,15 @@ RoomRnum GetRoomFromLua(const sol::object &room)
 
 std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &target)
 {
-	if (!target.is<sol::table>())
+	const auto handle = GetViewHandle(target);
+	if (!handle)
 	{
 		return std::nullopt;
 	}
 
-	sol::table target_table = target;
-	const auto stored_handle = GetViewHandle(target_table);
-	if (!stored_handle)
+	if (handle->type == LuaEntityHandle::LuaEntityType::Char)
 	{
-		return std::nullopt;
-	}
-
-	if (stored_handle->type == kLuaHandleTypeChar)
-	{
-		LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Char);
-		handle.char_uid = stored_handle->identity;
-		handle.required_room = stored_handle->required_room;
-
-		auto *mob = ResolveChar(handle);
+		auto *mob = ResolveChar(*handle);
 		auto *script = mob && mob->script ? mob->script.get() : nullptr;
 		if (!mob || !script || script->is_purged())
 		{
@@ -2703,12 +2645,9 @@ std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &targe
 		result.mob_uid = mob->get_uid();
 		return result;
 	}
-	if (stored_handle->type == kLuaHandleTypeObj)
+	if (handle->type == LuaEntityHandle::LuaEntityType::Obj)
 	{
-		LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Obj);
-		handle.obj_id = stored_handle->identity;
-
-		auto *object = ResolveObj(handle);
+		auto *object = ResolveObj(*handle);
 		auto *script = object && object->get_script() ? object->get_script().get() : nullptr;
 		if (!object || !script || script->is_purged())
 		{
@@ -2722,9 +2661,9 @@ std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &targe
 		result.object_id = object->get_id();
 		return result;
 	}
-	if (stored_handle->type == kLuaHandleTypeRoom)
+	if (handle->type == LuaEntityHandle::LuaEntityType::Room)
 	{
-		const auto room_vnum = static_cast<RoomVnum>(stored_handle->identity);
+		const auto room_vnum = handle->room_vnum;
 		const auto room = GetRoomRnum(room_vnum);
 		if (!IsValidRoom(LuaRoomView{room}))
 		{

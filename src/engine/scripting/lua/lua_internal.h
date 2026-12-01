@@ -27,7 +27,8 @@ struct LuaRoomView {
 struct LuaEntityHandle {
 	enum class LuaEntityType {
 		Char,
-		Obj
+		Obj,
+		Room
 	};
 
 	explicit LuaEntityHandle(LuaEntityType entity_type) : type(entity_type) {}
@@ -36,6 +37,7 @@ struct LuaEntityHandle {
 	long char_uid = 0;
 	RoomRnum required_room = kNowhere;
 	object_id_t obj_id = 0;
+	RoomVnum room_vnum = kNowhere;
 };
 
 enum class LuaTriggerOwnerType {
@@ -123,7 +125,6 @@ LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room = kNowhere);
 LuaEntityHandle MakeObjHandle(ObjData *obj);
 CharData *ResolveChar(const LuaEntityHandle &handle);
 ObjData *ResolveObj(const LuaEntityHandle &handle);
-bool IsValidEntity(const LuaEntityHandle &handle);
 bool IsValidRoom(const LuaRoomView &view);
 std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &target);
 int GetTriggerVnum(const Trigger *trigger);

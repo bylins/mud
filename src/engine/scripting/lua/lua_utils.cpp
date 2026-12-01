@@ -144,11 +144,6 @@ ObjData *ResolveObj(const LuaEntityHandle &handle)
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
 }
 
-bool IsValidEntity(const LuaEntityHandle &handle)
-{
-	return ResolveChar(handle) || ResolveObj(handle);
-}
-
 bool IsValidRoom(const LuaRoomView &view)
 {
 	return view.room != kNowhere && view.room >= 0 && view.room <= top_of_world && world[view.room];
