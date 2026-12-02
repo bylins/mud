@@ -507,6 +507,7 @@ main_sources = files(
   'src/engine/scripting/dg_db_scripts.cpp',
   'src/engine/scripting/dg_event.cpp',
   'src/engine/scripting/dg_handler.cpp',
+  'src/engine/scripting/dg_affect_args.cpp',
   'src/engine/scripting/dg_misc.cpp',
   'src/engine/scripting/dg_mobcmd.cpp',
   'src/engine/scripting/dg_objcmd.cpp',

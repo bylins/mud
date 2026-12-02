@@ -5,6 +5,7 @@
 */
 
 #include "affect_contants.h"
+#include "gameplay/affects/affect_data.h"
 #include "affects_loader.h"
 #include "affect_messages.h"
 #include "utils/utils_string.h"   // str_cmp (Vedun CanonicalElementId)
@@ -442,6 +443,8 @@ void init_EAffFlag_ITEM_NAMES() {
 	EAffFlag_name_by_value[EAffFlag::kAfBoon] = "kAfBoon";
 	EAffFlag_name_by_value[EAffFlag::kAfWarding] = "kAfWarding";
 	EAffFlag_name_by_value[EAffFlag::kAfAegis] = "kAfAegis";
+	EAffFlag_name_by_value[EAffFlag::kAfBuff] = "kAfBuff";
+	EAffFlag_name_by_value[EAffFlag::kAfDebuff] = "kAfDebuff";
 
 	for (const auto &i : EAffFlag_name_by_value) {
 		EAffFlag_value_by_name[i.second] = i.first;
@@ -481,6 +484,8 @@ const std::map<EAffFlag, std::string> kAffFlagShortNames = {
 	{EAffFlag::kAfAegis,				"aeg"},   // разряд: сильная защита
 	{EAffFlag::kAfFromEquipment,		"equ"},   // дан надетой вещью
 	{EAffFlag::kAfFromSet,				"set"},   // дан набором вещей
+	{EAffFlag::kAfBuff,					"buf"},   // природа: бафф
+	{EAffFlag::kAfDebuff,				"dbf"},   // природа: дебафф
 };
 
 const std::string &ShortName(const EAffFlag item) {
@@ -584,7 +589,6 @@ msg_container::MsgContainer<EAffect, affects::EAffectMsgType> &AffectMsgContaine
 // (EAffect is 1-based; index 0 = kUndefined = no flags).
 constexpr std::size_t kAffectFlagTableSize = flag_traits<EAffect>::count;
 std::array<AffectFlags, kAffectFlagTableSize> g_affect_flags{};
-std::array<affects::EBuff, kAffectFlagTableSize> g_affect_buff{};
 // issue.affects-improve (P2): per-affect stat-change applies (location + modifier formula) from
 // affects.xml. Built here but NOT yet read by the impose path (that switch is P3).
 std::array<std::vector<affects::AffectApply>, kAffectFlagTableSize> g_affect_applies{};
@@ -607,18 +611,8 @@ std::vector<EAffect> g_materializable_affects{};
 std::vector<EAffect> g_full_absorb_affects{};
 bool g_affect_flags_loaded = false;
 
-// Parse an <affect buff="Y|N|A"> attribute into EBuff (the affect-side analog of ParseViolent). Absent
-// or unrecognised -> kAmbiguous (classification undetermined).
-static affects::EBuff ParseAffectBuff(const char *raw) {
-	if (!raw || !*raw) return affects::EBuff::kAmbiguous;
-	if (*raw == 'Y' || *raw == 'y' || *raw == '1') return affects::EBuff::kYes;
-	if (*raw == 'N' || *raw == 'n' || *raw == '0') return affects::EBuff::kNo;
-	return affects::EBuff::kAmbiguous;
-}
-
 void BuildAffectFlagTable(parser_wrapper::DataNode data) {
 	g_affect_flags.fill(AffectFlags{});
-	g_affect_buff.fill(affects::EBuff::kAmbiguous);
 	g_affect_shield_weight.fill(0);
 	g_affect_dispel_mod.fill(0);
 	for (auto &v : g_affect_applies) { v.clear(); }
@@ -646,8 +640,17 @@ void BuildAffectFlagTable(parser_wrapper::DataNode data) {
 				g_affect_flags[idx] = parse::ReadAsConstantsFlags<EAffFlag>(flags);
 			}
 		}
-		// issue.affect-migration: the affect's own buff/debuff/ambiguous classification.
-		g_affect_buff[idx] = ParseAffectBuff(node.GetValue("buff"));
+		// #3675: природа аффекта задаётся только флагами kAfBuff/kAfDebuff. Атрибут buff= убран, чтобы
+		// одно и то же нельзя было записать двумя способами; старый конфиг должен быть замечен, а не
+		// молча сделать все аффекты неоднозначными.
+		if (const char *b = node.GetValue("buff"); b && *b) {
+			log("SYSERROR: affects.xml: <affect id=\"%s\"> uses the removed buff= attribute -- ignored; "
+				"put kAfBuff or kAfDebuff into <flags>.", id);
+		}
+		if (g_affect_flags[idx].get(EAffFlag::kAfBuff) && g_affect_flags[idx].get(EAffFlag::kAfDebuff)) {
+			log("SYSERROR: affects.xml: <affect id=\"%s\"> has both kAfBuff and kAfDebuff -- it counts as ambiguous.",
+				id);
+		}
 		// issue.random-noise-rework: additive dispel-threshold modifier (percentage points), default 0.
 		if (const char *dm = node.GetValue("dispel_mod"); dm && *dm) {
 			g_affect_dispel_mod[idx] = parse::ReadAsInt(dm);
@@ -826,10 +829,19 @@ const talents_actions::Actions &AffectActions(EAffect affect_type) {
 	return idx < kAffectFlagTableSize ? g_affect_actions[idx] : kEmpty;
 }
 
-// issue.affect-migration: the affect's buff/debuff/ambiguous classification from affects.xml.
-EBuff AffectBuffKind(EAffect affect_type) {
-	const auto idx = static_cast<std::size_t>(to_underlying(affect_type));
-	return idx < kAffectFlagTableSize ? g_affect_buff[idx] : EBuff::kAmbiguous;
+// #3675: природа аффекта -- по его флагам. Ровно один из kAfBuff/kAfDebuff -- ясна, оба или ни
+// одного -- неоднозначна.
+EBuff BuffKind(const AffectFlags &flags) {
+	const bool buff = flags.get(EAffFlag::kAfBuff);
+	const bool debuff = flags.get(EAffFlag::kAfDebuff);
+	if (buff == debuff) {
+		return EBuff::kAmbiguous;
+	}
+	return buff ? EBuff::kYes : EBuff::kNo;
+}
+
+EBuff AffectBuffKind(const Affect<EApply> &affect) {
+	return BuffKind(affect.battleflag);
 }
 
 // issue.damage-change: the affect's magic-shield selection weight (0 = not a shield).
@@ -952,13 +964,16 @@ cfg_manager::ValidationResult AffectsLoader::Validate(parser_wrapper::DataNode &
 		} catch (const std::out_of_range &) {
 			return {false, std::string("unknown affect id '") + id + "'."};
 		}
-		if (const char *b = affect.GetValue("buff"); b && *b && strcmp(b, "Y") != 0 && strcmp(b, "N") != 0) {
-			return {false, std::string("affect '") + id + "': buff must be Y or N."};
+		if (const char *b = affect.GetValue("buff"); b && *b) {
+			return {false, std::string("affect '") + id + "': buff= is removed, use the kAfBuff/kAfDebuff flags."};
 		}
 		if (auto fnode = affect; fnode.GoToChild("flags")) {
 			if (const char *fv = fnode.GetValue("val"); fv && *fv) {
 				try {
-					(void) parse::ReadAsConstantsFlags<EAffFlag>(fv);
+					const auto flags = parse::ReadAsConstantsFlags<EAffFlag>(fv);
+					if (flags.get(EAffFlag::kAfBuff) && flags.get(EAffFlag::kAfDebuff)) {
+						return {false, std::string("affect '") + id + "': both kAfBuff and kAfDebuff."};
+					}
 				} catch (const std::exception &) {
 					return {false, std::string("affect '") + id + "': unknown flag in '" + fv + "'."};
 				}

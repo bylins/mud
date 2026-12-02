@@ -161,6 +161,16 @@ void affect_modify(CharData *ch, EApply loc, int mod, EAffect bitv, bool add);
 // issue #4005: per-instance пометки передаются типизированным набором (AffectFlags), а не словом:
 // флаги аффектов живут в четырёх плоскостях, и в 32-битное слово влезает только нулевая.
 void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag = {});
+// #3675: то же, но флаги экземпляра берутся как есть, без affects.xml. Для аффекта, флаги которого
+// заданы явно: dgaffect с параметром флагов и загрузка из сейва, где флаги записаны (поле '@').
+void affect_to_char_with_own_flags(CharData *ch, const Affect<EApply> &af);
+// #3675: ImposeAffect для аффекта с явными флагами: тот же тип (и та же location у apply) уже висит --
+// берутся большие прибавка и срок и новые флаги; иначе affect_to_char_with_own_flags.
+void ImposeAffectWithOwnFlags(CharData *ch, const Affect<EApply> &af);
+// #3675: флаги экземпляра не совпадают с affects.xml для его типа -- заданы явно или вызывающий
+// добавил свои пометки. Такие флаги сейв записывает (поле '@') и загрузка берёт как есть. Пока
+// таблица affects.xml не загружена (юнит-тесты), своими считаются только флаги старших плоскостей.
+[[nodiscard]] bool AffectHasOwnFlags(const Affect<EApply> &af);
 
 // issue #4005: пометки, которые ставит ВЫЗЫВАЮЩИЙ и которые воронка обязана сохранить, в отличие от
 // свойств аффекта -- те приходят из affects.xml по affect_type. Возвращает их подмножество из

@@ -82,8 +82,8 @@ strengths, but the affect's **behaviour** is defined once, in `affects.xml`.
 ## 3. The `<affect>` element
 
 ```xml
-<affect id="kBurning" buff="N">
-    <flags val="kAfSameTime|kAfDispellable"/>
+<affect id="kBurning">
+    <flags val="kAfSameTime|kAfDispellable|kAfDebuff"/>
     <apply location="kInitiative"><modifier .../></apply>   <!-- 0..N -->
     <shield weight="10"/>                                    <!-- optional -->
     <actions> … </actions>                                   <!-- optional -->
@@ -95,7 +95,6 @@ strengths, but the affect's **behaviour** is defined once, in `affects.xml`.
 | attr | meaning |
 |---|---|
 | `id` | the `EAffect` enum name. Required. (Room affects use a separate `<room_affect id=>` element with an `ERoomAffect` name — §7.) |
-| `buff` | `Y` = beneficial, `N` = harmful. Drives dispel/cure classification (a "dispel magic" strips debuffs, a "cancellation" strips buffs) and the violent/friendly nature of anything that re-applies it. Absent (or `A`) = ambiguous; the engine checks test for `Y`, so an ambiguous affect is handled as not-a-buff. The Vedun editor only accepts `Y`/`N`. |
 | `dispel_mod` *(issue.random-noise-rework)* | Additive per-affect modifier to the **dispel-contest threshold**, in percentage points (Spell Manual §9.3). Negative = **harder** to remove, positive = easier. Default `0`. Critical buffs (fire/ice/air shield, magic glass, the elemental auras, sanctuary, prismatic aura, fly, water-breath and a few others) ship `dispel_mod="-35"` → ~15 % to dispel at competence parity, vs the ~50 % of an ordinary buff. |
 
 An affect id may exist with an **empty body** (`<affect id="kCommander"/>`) — a
@@ -131,6 +130,7 @@ Other common bits:
 | `kAfMaterialize` | the affect can be *materialised* as an intrinsic mob buff (rolled from the same-named spell). |
 | `kAfEntanglement` | movement-restriction category (footwork skills test this, not a specific spell). |
 | `kAfPoison` | poison category ("all poisons" mechanics test this flag). |
+| `kAfBuff` / `kAfDebuff` *(#3675)* | the affect's nature: beneficial / harmful. Drives dispel/cure classification (a "dispel magic" strips debuffs, a "cancellation" strips buffs) and the violent/friendly nature of anything that re-applies it. Exactly one = clear; both or neither = ambiguous, and the engine checks test for a clear buff, so an ambiguous affect is handled as not-a-buff. These flags replace the old `buff="Y\|N"` attribute, which the loader now rejects (`tools/migrate_cfg_3675_affect_buff.py` converts a config). Being flags, they live on each applied affect too, so `dgaffect` can set them per instance. |
 | `kAfBoon` / `kAfWarding` / `kAfAegis` | buff classes for the class-targeted dispels (`<unaffect affect_flags="kAfBoon">` etc.): minor utility / ordinary combat buffs / strong defensive magic. |
 | `kAfFullAbsorb` | total damage immunity (the magic cocoon, `kGodsShield`). |
 | `kAfNoPositionBonus` / `kAfNoCritBonus` | while this is the active shield, the attacker gets no low-position / crit damage bonus (air / ice shield). |
@@ -628,7 +628,7 @@ All of these headers live in `src/gameplay/affects/`, except `talents_actions.cp
 
 ## 11. Checklist for adding / migrating an affect
 
-1. **Add / find the `EAffect` id** and its `<affect id= buff=>` block.
+1. **Add / find the `EAffect` id** and its `<affect id=>` block (its nature is the `kAfBuff`/`kAfDebuff` flag).
 2. **Passive part → `<apply>`** (own the applies; leave `<duration>` on the imposer).
 3. **Pick decrement flags** (`kAfBattledec` for combat-round effects; none for
    mud-hour buffs) — this also decides which trigger loops see it.
