@@ -75,7 +75,7 @@ class CObjectPrototypes {
 	auto actual_count(const size_t rnum) const { return total_online(rnum) + stored(rnum); }
 
 	auto func(const size_t rnum) const { return is_index_safe(rnum) ? m_index[rnum].func : nullptr; }
-	void func(const size_t rnum, const decltype(SPrototypeIndex::func) function) { m_index[rnum].func = function; }
+	void func(const size_t rnum, const decltype(SPrototypeIndex::func) function);
 
 	auto spec(const size_t rnum) const { return func(rnum); }
 
