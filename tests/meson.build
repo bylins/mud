@@ -64,6 +64,7 @@ test_sources = files(
     'act.makefood.cpp',
     'charmice.damroll.cpp',
     'resist.cap.cpp',
+    'crit_hit_damage.cpp',
     'shop.sale_price.cpp',
     'slight_defence.damage.cpp',
     'damage_percent.cpp',

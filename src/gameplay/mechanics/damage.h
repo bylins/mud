@@ -56,6 +56,11 @@ struct SimpleDmg {
   fight::EDamageSource damage_source;
 };
 
+// Урон критического удара ("меткий удар", #4283): умноженный на kCritHitMultiplier, но не больше доли
+// максимума жизни жертвы (kCritHitMaxHitDivisor) и не меньше обычного. Сопротивление здоровью
+// (kVitality) режет только прибавку, а не весь удар. Константы -- в damage.cpp.
+int CritHitDamage(CharData *victim, int dam);
+
 /**
  * Процесс инициализации, обязательные поля:
  *   dam - величина урона
