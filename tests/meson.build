@@ -159,6 +159,11 @@ if host_machine.system() != 'windows'
     test_sources += files('output.tail.cpp')
 endif
 
+# Admin API sources are built only with -Dadmin_api=true.
+if admin_api_opt
+    test_sources += files('admin_api.zone_cmd_trigger.cpp')
+endif
+
 # scenario_loader parses YAML -- test + source only when yaml is enabled.
 if yaml_opt != 'disabled'
     test_sources += files(
