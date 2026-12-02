@@ -217,7 +217,15 @@ void DropInventory(CharData *ch, bool zone_reset) {
 void ExtractCharFromWorld(CharData *ch, int clear_objs, bool zone_reset) {
 	timechange_unregister_mob(ch);
 	if (ch->purged()) {
-		log("SYSERROR: double extract_char (%s:%d)", __FILE__, __LINE__);
+		// Строка была безымянной, и каждый её разбор начинался с нуля. Чаще всего это не ошибка:
+		// PurgeExtractedList снимает пометку purged только с того, кого прямо сейчас вынимает, --
+		// значит хозяин, попавший в тот же список раньше своей свиты, в DieFollower доводит
+		// ведомых до повторного extract, и они приходят сюда ещё помеченными. Через миг тот же
+		// цикл вынет их как положено. Настоящая беда -- когда имя тут чужое для текущей выемки:
+		// кто-то держит указатель на удалённого. Имя и внум отличают одно от другого.
+		log("SYSERROR: double extract_char: %s #%d (%s:%d)",
+			GET_NAME(ch) ? GET_NAME(ch) : "безымянный",
+			ch->IsNpc() ? GET_MOB_VNUM(ch) : -1, __FILE__, __LINE__);
 		return;
 	}
 

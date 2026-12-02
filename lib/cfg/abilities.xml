@@ -29,14 +29,17 @@
         <thresholds critsuccess="6" critfail="95"/>
         <penalties pvp="0" pve="0" evp="0"/>
     </ability>
+    <!-- Метнуть и змеево оружие: critfail="100" выключает критический провал (кубик d100 больше 100 не дает).
+         Единственное его следствие у броска: оружие выпадает из рук. С шансом 5..95% это стало
+         случаться примерно на каждом сороковом броске, а раньше не случалось вовсе. -->
     <ability id="kThrowWeapon" name="Метнуть" abbr="Мт" mode="kEnabled">
         <base skill="kThrow" stat ="kDex" saving="kReflex" roll_bonus="100"/>
-        <thresholds critsuccess="6" critfail="95"/>
+        <thresholds critsuccess="6" critfail="100"/>
         <penalties pvp="0" pve="0" evp="0"/>
     </ability>
     <ability id="kShadowThrower" name="Змеево оружие" abbr="Зо" mode="kEnabled">
         <base skill="kDarkMagic" stat ="kDex" saving="kWill" roll_bonus="100"/>
-        <thresholds critsuccess="6" critfail="95"/>
+        <thresholds critsuccess="6" critfail="100"/>
         <penalties pvp="0" pve="0" evp="0"/>
     </ability>
     <ability id="kShadowDagger" name="Змеев кинжал" abbr="Зк" mode="kEnabled">

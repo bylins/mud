@@ -1626,10 +1626,21 @@ void ImposeAffectNoRecalc(CharData *ch, Affect<EApply> &af, bool add_dur, bool m
 }
 
 void affect_modify(CharData *ch, EApply loc, int mod, const EAffect bitv, bool add) {
-	if (add) {
-		AFF_FLAGS(ch).set(bitv);
-	} else {
-		AFF_FLAGS(ch).unset(bitv);
+	// kUndefined здесь значит "без флага, только прибавка", а не аффект: так зовут вещевые и
+	// сетовые прибавки (`static_cast<EAffect>(0)`), слава и пометки неудачи (kAfFailed, см.
+	// affect_total). Нумерация флагов 1-based, поэтому to_index(kUndefined) = (size_t)-1, и
+	// типизированный set() честно сообщал о выходе за ёмкость -- по строке на каждый буто,
+	// потому что BitsetFlags печатает каждую пару (перечисление, индекс) один раз за запуск:
+	//   SYSERR: BitsetFlags<7EAffect>: flag index 18446744073709551615 exceeds capacity 192
+	// Бит при этом отбрасывался, то есть вели себя правильно, а в лог шла ложная тревога.
+	if (bitv != EAffect::kUndefined) {
+		if (add) {
+			AFF_FLAGS(ch).set(bitv);
+		} else {
+			AFF_FLAGS(ch).unset(bitv);
+		}
+	}
+	if (!add) {
 		mod = -mod;
 	}
 	switch (loc) {

@@ -244,7 +244,13 @@ int process_input(DescriptorData *t) {
 
 	do {
 		if (space_left <= 0) {
-			log("WARNING: process_input: about to close connection: input overflow");
+			// Строка была безымянной, а соединение она закрывает: следом в логе остаётся только
+			// "Closing link to: <имя>", и связать одно с другим можно лишь по времени. Бывает это
+			// редко -- клиент прислал строку длиннее буфера и ни одного перевода строки, -- и
+			// именно поэтому разбирать её хочется по самой строке, а не по соседям.
+			log("WARNING: process_input: about to close connection: input overflow: %s [%s], буфер %d б",
+				t->character ? GET_NAME(t->character) : "<без персонажа>",
+				*t->host ? t->host : "?", kMaxRawInputLength);
 			return (-1);
 		}
 
