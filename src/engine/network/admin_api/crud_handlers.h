@@ -16,6 +16,7 @@
 
 // Forward declarations
 struct DescriptorData;
+struct reset_com;
 
 namespace admin_api::handlers {
 
@@ -277,6 +278,33 @@ void HandleGetStats(DescriptorData* d);
  * \param d Descriptor to send response to
  */
 void HandleGetPlayers(DescriptorData* d);
+
+// ============================================================================
+// Zone commands
+// ============================================================================
+
+// vnum in a response that refers to nothing: the command's rnum points outside its table.
+// Sent back as is, it is rejected by the write path.
+constexpr int kInvalidVnum = -1;
+
+/**
+ * \brief One zone reset command as JSON, with every rnum turned into a vnum.
+ *
+ * In memory a command holds rnums (the loader resolves them); outside only vnums make sense, and the
+ * write path (HandleAddZoneCommand) expects vnums back. An rnum that points nowhere goes out as
+ * kInvalidVnum (#4274).
+ */
+json SerializeZoneCommand(const reset_com &cmd, int index);
+
+/**
+ * \brief Resolve the vnums of a T command (attach a trigger) into the rnums the zone keeps.
+ * \param trigger_type MOB_TRIGGER / OBJ_TRIGGER / WLD_TRIGGER
+ * \param trigger_vnum vnum of the trigger to attach
+ * \param room_vnum    vnum of the room; read only for WLD_TRIGGER
+ * \param cmd          its arg1..arg3 receive the type and the rnums
+ * \return nullptr on success, otherwise the error to send back
+ */
+const char *ResolveTriggerCommand(int trigger_type, int trigger_vnum, int room_vnum, reset_com &cmd);
 
 }  // namespace admin_api::handlers
 
