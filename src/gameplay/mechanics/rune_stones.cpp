@@ -193,9 +193,10 @@ RunestoneRoster::RunestoneRoster() {
 void RunestoneRoster::Load(parser_wrapper::DataNode data) {
 	clear();
 	const char *proto = data.GetValue("prototype");
-	// issue.unstable-hotfixes: default to prototype #100 when unset or unparseable (was 0). A
+	// Default to prototype #101 when unset or unparseable. Not #100: that is the blank prototype
+	// (rnum 0) corpses are made from, and the stone's spec proc would land on every corpse. A
 	// missing object is tolerated -- SpawnStones logs in English and skips, it never crashes.
-	prototype_vnum_ = 100;
+	prototype_vnum_ = 101;
 	if (proto && *proto) {
 		try {
 			prototype_vnum_ = parse::ReadAsInt(proto);
