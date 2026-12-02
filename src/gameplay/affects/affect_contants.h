@@ -70,7 +70,12 @@ enum EAffFlag : Bitvector {
   kAfWarding			= 1u << 25,	// ordinary combat/defense buffs (erode)
   kAfAegis				= 1u << 26,	// strong defensive magic: shields/auras/sanctuary (aegis rift)
   kAfFromEquipment		= 1u << 27,	// issue.equipment-affects-improve: materialized from a worn item (never saved)
-  kAfFromSet			= 1u << 28	// issue.equipment-affects-improve: materialized from an object SET (broadcast suppress)
+  kAfFromSet			= 1u << 28,	// issue.equipment-affects-improve: materialized from an object SET (broadcast suppress)
+  // #3675: природа аффекта -- бафф или дебафф. Ровно один из двух -- природа ясна; оба или ни
+  // одного -- неоднозначна. Раньше это был атрибут buff= типа аффекта в affects.xml, и отдельному
+  // наложенному аффекту (dgaffect) природу было не задать. Плоскость 1: в плоскости 0 места нет.
+  kAfBuff				= kIntOne | 1u << 0,
+  kAfDebuff				= kIntOne | 1u << 1
 };
 
 // issue.flags-migration P1e: Affect::battleflag (EAffFlag) -> BitsetFlags.

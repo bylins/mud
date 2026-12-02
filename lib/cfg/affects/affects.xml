@@ -6,32 +6,32 @@
     self-process instead of needing a marker-spell).
 -->
 <affects>
-	<affect id="kBlind" buff="N">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable" />
+	<affect id="kBlind">
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
 	</affect>
-	<affect id="kInvisible" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfWarding" />
+	<affect id="kInvisible">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfWarding|kAfBuff" />
 		<apply location="kAc">
 			<modifier min="40" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kDetectAlign" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize" />
+	<affect id="kDetectAlign">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize|kAfBuff" />
 	</affect>
-	<affect id="kDetectInvisible" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon" />
+	<affect id="kDetectInvisible">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfBuff" />
 	</affect>
-	<affect id="kDetectMagic" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize" />
+	<affect id="kDetectMagic">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize|kAfBuff" />
 	</affect>
-	<affect id="kDetectLife" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon" />
+	<affect id="kDetectLife">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfBuff" />
 	</affect>
-	<affect id="kWaterWalk" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable" />
+	<affect id="kWaterWalk">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBuff" />
 	</affect>
-	<affect id="kSanctuary" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis" />
+	<affect id="kSanctuary" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
 		<actions>
 			<action>
 				<trigger val="kWardDamage" />
@@ -56,8 +56,8 @@
 		</actions>
 	</affect>
 	<affect id="kGroup" />
-	<affect id="kCurse" buff="N">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfCurable" />
+	<affect id="kCurse">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kHitroll">
 			<modifier min="0" beta="0.1841" factor="-1" />
 		</apply>
@@ -68,11 +68,11 @@
 			<modifier min="22" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kInfravision" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon" />
+	<affect id="kInfravision">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfBuff" />
 	</affect>
-	<affect id="kPoisoned" buff="N">
-		<flags val="kAfSameTime|kAfDispellable|kAfCurable|kAfPoison" />
+	<affect id="kPoisoned">
+		<flags val="kAfSameTime|kAfDispellable|kAfCurable|kAfPoison|kAfDebuff" />
 		<actions>
 			<action target="kTarFightSelf">
 				<trigger val="kPulse" />
@@ -80,20 +80,20 @@
 			</action>
 		</actions>
 	</affect>
-	<affect id="kProtectFromDark" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis" />
+	<affect id="kProtectFromDark" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
 		<apply location="kResistDark">
 			<modifier min="5" beta="0" factor="1" />
 		</apply>
 	</affect>
 	<affect id="kProtectFromMind" />
-	<affect id="kSleep" buff="N">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable" />
+	<affect id="kSleep">
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
 	</affect>
 	<affect id="kNoTrack" />
 	<affect id="kTethered" />
-	<affect id="kBless" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfWarding" />
+	<affect id="kBless">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfWarding|kAfBuff" />
 		<apply location="kSavingStability">
 			<modifier min="0" beta="1.2889" factor="-1" />
 		</apply>
@@ -105,8 +105,8 @@
 	<affect id="kHide" />
 	<affect id="kCourage" />
 	<affect id="kCharmed" />
-	<affect id="kHold" buff="N">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfEntanglement" />
+	<affect id="kHold">
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfEntanglement|kAfDebuff" />
 		<actions>
 			<action>
 				<trigger val="kWardDamage" />
@@ -119,37 +119,37 @@
 			</action>
 		</actions>
 	</affect>
-	<affect id="kFly" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable" />
+	<affect id="kFly" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBuff" />
 	</affect>
-	<affect id="kSilence" buff="N">
-		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable" />
+	<affect id="kSilence">
+		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfDebuff" />
 	</affect>
-	<affect id="kAwarness" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize" />
+	<affect id="kAwarness">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize|kAfBuff" />
 		<apply location="kSavingReflex">
 			<modifier min="0" beta="0.5524" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kBlink" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding" />
+	<affect id="kBlink">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kSpelledBlinkPhys">
 			<modifier min="0" beta="3.2222" factor="1" />
 		</apply>
 	</affect>
 	<affect id="kHorse" />
-	<affect id="kNoFlee" buff="N">
-		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfEntanglement" />
+	<affect id="kNoFlee">
+		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfEntanglement|kAfDebuff" />
 	</affect>
 	<affect id="kSingleLight" />
-	<affect id="kHolyLight" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon" />
+	<affect id="kHolyLight">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfBuff" />
 	</affect>
-	<affect id="kHolyDark" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize" />
+	<affect id="kHolyDark">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize|kAfBuff" />
 	</affect>
-	<affect id="kDetectPoison" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize" />
+	<affect id="kDetectPoison">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize|kAfBuff" />
 	</affect>
 	<affect id="kDrunked">
 		<actions>
@@ -162,8 +162,8 @@
 			</action>
 		</actions>
 	</affect>
-	<affect id="kAbstinent" buff="N">
-		<flags val="kAfCurable" />
+	<affect id="kAbstinent">
+		<flags val="kAfCurable|kAfDebuff" />
 		<!-- issue.drunked-migration: hangover applies (were hardcoded in condition::SetAbstinent). -->
 		<apply location="kAc">
 			<modifier min="20" beta="0" factor="1" />
@@ -188,20 +188,20 @@
 		<flags val="kAfCurable" />
 	</affect>
 	<affect id="kDisguise" />
-	<affect id="kWaterBreath" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable" />
+	<affect id="kWaterBreath" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBuff" />
 	</affect>
-	<affect id="kSlow" buff="N">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfEntanglement" />
+	<affect id="kSlow">
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfEntanglement|kAfDebuff" />
 	</affect>
-	<affect id="kHaste" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding" />
+	<affect id="kHaste">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kInitiative">
 			<modifier min="0" beta="0.4143" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kGodsShield" buff="Y">
-		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfFullAbsorb" />
+	<affect id="kGodsShield">
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfFullAbsorb|kAfBuff" />
 		<apply location="kSavingStability">
 			<modifier min="10" beta="0" factor="-1" />
 		</apply>
@@ -212,8 +212,8 @@
 			<modifier min="10" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kAirShield" buff="Y" dispel_mod="-35">
-		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfNoPositionBonus|kAfMaterialize|kAfAegis" />
+	<affect id="kAirShield" dispel_mod="-35">
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfNoPositionBonus|kAfMaterialize|kAfAegis|kAfBuff" />
 		<shield weight="10" />
 		<actions>
 			<action>
@@ -228,8 +228,8 @@
 			</action>
 		</actions>
 	</affect>
-	<affect id="kFireShield" buff="Y" dispel_mod="-35">
-		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis" />
+	<affect id="kFireShield" dispel_mod="-35">
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
 		<shield weight="10" />
 		<actions>
 			<action>
@@ -266,8 +266,8 @@
 			</action>
 		</actions>
 	</affect>
-	<affect id="kIceShield" buff="Y" dispel_mod="-35">
-		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfNoCritBonus|kAfMaterialize|kAfAegis" />
+	<affect id="kIceShield" dispel_mod="-35">
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfNoCritBonus|kAfMaterialize|kAfAegis|kAfBuff" />
 		<shield weight="10" />
 		<actions>
 			<action>
@@ -293,8 +293,8 @@
 			</action>
 		</actions>
 	</affect>
-	<affect id="kMagicGlass" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis" />
+	<affect id="kMagicGlass" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
 		<actions>
 			<action>
 				<trigger val="kWardAttack" />
@@ -314,11 +314,11 @@
 		</actions>
 	</affect>
 	<affect id="kStairs" />
-	<affect id="kStoneHands" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfWarding" />
+	<affect id="kStoneHands">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfWarding|kAfBuff" />
 	</affect>
-	<affect id="kPrismaticAura" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfNoCritBonus|kAfMaterialize|kAfAegis" />
+	<affect id="kPrismaticAura" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfNoCritBonus|kAfMaterialize|kAfAegis|kAfBuff" />
 		<actions>
 			<action>
 				<trigger val="kWardDamage" />
@@ -343,8 +343,8 @@
 		</actions>
 	</affect>
 	<affect id="kHelper" />
-	<affect id="kForcesOfEvil" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod" />
+	<affect id="kForcesOfEvil">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfBuff" />
 		<apply location="kDamroll">
 			<modifier min="10" beta="3.0" factor="1" cap="190" />
 		</apply>
@@ -367,29 +367,29 @@
 			<modifier min="10" beta="0.8" factor="-1" cap="80" />
 		</apply>
 	</affect>
-	<affect id="kAirAura" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis" />
+	<affect id="kAirAura" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
 		<apply location="kResistAir">
 			<modifier min="1" beta="4.1428" factor="1" cap="30" />
 		</apply>
 	</affect>
-	<affect id="kFireAura" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis" />
+	<affect id="kFireAura" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
 		<apply location="kResistWater">
 			<modifier min="1" beta="4.1428" factor="1" cap="30" />
 		</apply>
 	</affect>
-	<affect id="kIceAura" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis" />
+	<affect id="kIceAura" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
 		<apply location="kResistFire">
 			<modifier min="1" beta="4.1428" factor="1" cap="30" />
 		</apply>
 	</affect>
-	<affect id="kDeafness" buff="N">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable" />
+	<affect id="kDeafness">
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
 	</affect>
-	<affect id="kCrying" buff="N">
-		<flags val="kAfDispellable|kAfCurable" />
+	<affect id="kCrying">
+		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kHp">
 			<modifier min="0" beta="0.4603" factor="-1" />
 		</apply>
@@ -403,19 +403,19 @@
 			<modifier min="2" beta="0.0046" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kPeaceful" buff="N">
-		<flags val="kAfDispellable|kAfCurable" />
+	<affect id="kPeaceful">
+		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
 	</affect>
-	<affect id="kMagicStopFight" buff="N">
-		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable" />
+	<affect id="kMagicStopFight">
+		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfDebuff" />
 	</affect>
 	<affect id="kBerserk" />
 	<affect id="kLightWalk" />
-	<affect id="kBrokenChains" buff="Y" dispel_mod="-35">
-		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfAegis" />
+	<affect id="kBrokenChains" dispel_mod="-35">
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfAegis|kAfBuff" />
 	</affect>
-	<affect id="kCloudOfArrows" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding" />
+	<affect id="kCloudOfArrows">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kHitroll">
 			<modifier min="5" beta="0" factor="1" />
 		</apply>
@@ -426,8 +426,8 @@
 			</action>
 		</actions>
 	</affect>
-	<affect id="kShadowCloak" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis" />
+	<affect id="kShadowCloak" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
 		<apply location="kSavingStability">
 			<modifier min="0" beta="0.7365" factor="-1" />
 		</apply>
@@ -441,13 +441,14 @@
 			</action>
 		</actions>
 	</affect>
-	<affect id="kGlitterDust" buff="N">
+	<affect id="kGlitterDust">
+		<flags val="kAfDebuff" />
 		<apply location="kSavingReflex">
 			<modifier min="0" beta="2.0254" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kAffright" buff="N">
-		<flags val="kAfDispellable|kAfCurable" />
+	<affect id="kAffright">
+		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kSavingWill">
 			<modifier min="0" beta="3.3603" factor="1" />
 		</apply>
@@ -455,27 +456,27 @@
 			<modifier min="0" beta="1.2889" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kScopolaPoison" buff="N">
-		<flags val="kAfSameTime|kAfCurable|kAfPoison" />
+	<affect id="kScopolaPoison">
+		<flags val="kAfSameTime|kAfCurable|kAfPoison|kAfDebuff" />
 	</affect>
-	<affect id="kDaturaPoison" buff="N">
-		<flags val="kAfSameTime|kAfCurable|kAfPoison" />
+	<affect id="kDaturaPoison">
+		<flags val="kAfSameTime|kAfCurable|kAfPoison|kAfDebuff" />
 	</affect>
-	<affect id="kSkillReduce" buff="N">
-		<flags val="kAfSameTime|kAfDispellable|kAfCurable|kAfPoison" />
+	<affect id="kSkillReduce">
+		<flags val="kAfSameTime|kAfDispellable|kAfCurable|kAfPoison|kAfDebuff" />
 	</affect>
-	<affect id="kNoBattleSwitch" buff="N">
-		<flags val="kAfSameTime|kAfCurable|kAfPoison" />
+	<affect id="kNoBattleSwitch">
+		<flags val="kAfSameTime|kAfCurable|kAfPoison|kAfDebuff" />
 	</affect>
-	<affect id="kBelenaPoison" buff="N">
-		<flags val="kAfSameTime|kAfDispellable|kAfCurable|kAfPoison" />
+	<affect id="kBelenaPoison">
+		<flags val="kAfSameTime|kAfDispellable|kAfCurable|kAfPoison|kAfDebuff" />
 	</affect>
-	<affect id="kAconitumPoison" buff="N">
-		<flags val="kAfSameTime|kAfCurable|kAfPoison" />
+	<affect id="kAconitumPoison">
+		<flags val="kAfSameTime|kAfCurable|kAfPoison|kAfDebuff" />
 	</affect>
 	<affect id="kCapable" />
-	<affect id="kNoTeleport" buff="N">
-		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfEntanglement" />
+	<affect id="kNoTeleport">
+		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfEntanglement|kAfDebuff" />
 	</affect>
 	<affect id="kCombatLuck" />
 	<affect id="kBandage">
@@ -490,8 +491,8 @@
 		<flags val="kAfDeadkeep|kAfPulsedec" />
 	</affect>
 	<affect id="kNoobRegen" />
-	<affect id="kVampirism" buff="Y">
-		<flags val="kAfUpdateDuration|kAfDispellable" />
+	<affect id="kVampirism">
+		<flags val="kAfUpdateDuration|kAfDispellable|kAfBuff" />
 		<actions>
 			<action target="kTarFightSelf" base="tag" tag="amount">
 				<trigger val="kPostHit" />
@@ -543,14 +544,14 @@
 		<flags val="kAfDeadkeep" />
 	</affect>
 	<affect id="kCommander" />
-	<affect id="kEarthAura" buff="Y" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfAegis" />
+	<affect id="kEarthAura" dispel_mod="-35">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfAegis|kAfBuff" />
 		<apply location="kResistEarth">
 			<modifier min="1" beta="4.1428" factor="1" cap="30" />
 		</apply>
 	</affect>
-	<affect id="kCloudly" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding" />
+	<affect id="kCloudly">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kSpelledBlinkMag">
 			<modifier min="10" beta="0" factor="1" />
 		</apply>
@@ -568,8 +569,8 @@
 	<affect id="kFrenzy">
 		<flags val="kAfPulsedec" />
 	</affect>
-	<affect id="kMagicArmor" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding" />
+	<affect id="kMagicArmor">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kAc">
 			<modifier min="20" beta="0" factor="-1" />
 		</apply>
@@ -580,38 +581,38 @@
 			<modifier min="5" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kShivering" buff="N">
-		<flags val="kAfBattledec|kAfAccumulateDuration|kAfDispellable|kAfCurable" />
+	<affect id="kShivering">
+		<flags val="kAfBattledec|kAfAccumulateDuration|kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kStr">
 			<modifier min="0" beta="0.6444" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kDespodency" buff="N">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable" />
+	<affect id="kDespodency">
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kStr">
 			<modifier min="1.5" beta="0.3" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kMagicStrength" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding" />
+	<affect id="kMagicStrength">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kStr">
 			<modifier min="5" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kPatronage" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfMaterialize" />
+	<affect id="kPatronage">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfMaterialize|kAfBuff" />
 		<apply location="kHp">
 			<modifier min="72" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kStoneSkin" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding" />
+	<affect id="kStoneSkin">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kAbsorbe">
 			<modifier min="20" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kMagicWeaknes" buff="N">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable" />
+	<affect id="kMagicWeaknes">
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kStr">
 			<modifier min="0" beta="1.6111" factor="-1" />
 		</apply>
@@ -622,8 +623,8 @@
 			<modifier min="0" beta="3.4984" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kMagicShield" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding" />
+	<affect id="kMagicShield">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kAc">
 			<modifier min="50" beta="0" factor="-1" />
 		</apply>
@@ -634,26 +635,26 @@
 			<modifier min="6" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kForbidden" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable" />
+	<affect id="kForbidden">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBuff" />
 		<apply location="kNone">
 			<modifier min="0" beta="0.4603" factor="1" cap="100" />
 		</apply>
 	</affect>
-	<affect id="kFrostbite" buff="N">
-		<flags val="kAfDispellable|kAfCurable" />
+	<affect id="kFrostbite">
+		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kDex">
 			<modifier min="4" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kSlowdown" buff="N">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfCurable" />
+	<affect id="kSlowdown">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kInitiative">
 			<modifier min="0" beta="0.4143" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kFever" buff="N">
-		<flags val="kAfCurable" />
+	<affect id="kFever">
+		<flags val="kAfCurable|kAfDebuff" />
 		<apply location="kHpRegen">
 			<modifier min="95" beta="0" factor="-1" />
 		</apply>
@@ -679,8 +680,8 @@
 			<modifier min="0" beta="0.2762" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kFastRegeneration" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize" />
+	<affect id="kFastRegeneration">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize|kAfBuff" />
 		<apply location="kHpRegen">
 			<modifier min="0" beta="9.1142" factor="1" />
 		</apply>
@@ -694,8 +695,8 @@
 			<modifier min="15" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kMadness" buff="N">
-		<flags val="kAfDispellable|kAfCurable" />
+	<affect id="kMadness">
+		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kMadness">
 			<modifier min="30" beta="0" factor="1" />
 		</apply>
@@ -703,8 +704,8 @@
 			<modifier min="1" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kMindless" buff="N">
-		<flags val="kAfDispellable|kAfCurable" />
+	<affect id="kMindless">
+		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kManaRegen">
 			<modifier min="50" beta="0" factor="-1" />
 		</apply>
@@ -715,8 +716,8 @@
 			<modifier min="5" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kFascination" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kFascination">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kCha">
 			<modifier min="3" beta="0" factor="1" />
 		</apply>
@@ -724,8 +725,8 @@
 	<affect id="kContusion">
 		<flags val="kAfDeadkeep" />
 	</affect>
-	<affect id="kStoneBones" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kStoneBones">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kArmour">
 			<modifier min="0" beta="6.7666" factor="1" />
 		</apply>
@@ -733,8 +734,8 @@
 			<modifier min="0" beta="6.7666" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kFailure" buff="N">
-		<flags val="kAfDispellable|kAfCurable" />
+	<affect id="kFailure">
+		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kMorale">
 			<modifier min="1" beta="0.7365" factor="-1" />
 		</apply>
@@ -757,38 +758,38 @@
 			<modifier min="0" beta="0.0506" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kCatGrace" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kCatGrace">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kDex">
 			<modifier min="3" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kBullBody" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kBullBody">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kCon">
 			<modifier min="3" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kSnakeWisdom" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kSnakeWisdom">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kWis">
 			<modifier min="2" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kGimmicry" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kGimmicry">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kInt">
 			<modifier min="2" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kIndecision" buff="N">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable" />
+	<affect id="kIndecision">
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kMorale">
 			<modifier min="8" beta="0" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kInsanity" buff="N">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfCurable" />
+	<affect id="kInsanity">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfCurable|kAfDebuff" />
 		<apply location="kInt" random="Y">
 			<modifier min="4.5" beta="0.0729995" factor="-1" />
 		</apply>
@@ -799,8 +800,8 @@
 			<modifier min="15" beta="1.0952" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kRousing" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kRousing">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kSavingCritical">
 			<modifier min="0" beta="2.0254" factor="-1" />
 		</apply>
@@ -814,20 +815,20 @@
 			<modifier min="0" beta="2.0254" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kPassion" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kPassion">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kAc">
 			<modifier min="0" beta="4.419" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kSurgeOfPower" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kSurgeOfPower">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kHp">
 			<modifier min="100" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kSurgeOfValour" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kSurgeOfValour">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kSavingStability">
 			<modifier min="0" beta="1.1508" factor="-1" />
 		</apply>
@@ -835,8 +836,8 @@
 			<modifier min="0" beta="1.1508" factor="-1" />
 		</apply>
 	</affect>
-	<affect id="kBattleCourage" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kBattleCourage">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kHitroll">
 			<modifier min="0" beta="0.5524" factor="1" />
 		</apply>
@@ -844,8 +845,8 @@
 			<modifier min="0" beta="0.8746" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kInspiration" buff="Y">
-		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable" />
+	<affect id="kInspiration">
+		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfBuff" />
 		<apply location="kPhysicDamagePercent" random="Y">
 			<modifier min="0" beta="0.9206" factor="1" />
 		</apply>
@@ -859,20 +860,20 @@
 			<modifier min="0" beta="0.9206" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kConcentration" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kConcentration">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kExpPercent">
 			<modifier min="0" beta="1.0127" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kBattleLuck" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kBattleLuck">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kMorale">
 			<modifier min="0" beta="1.0127" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kPhysdamageBonus" buff="Y">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize" />
+	<affect id="kPhysdamageBonus">
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
 		<apply location="kPhysicDamagePercent">
 			<modifier min="0" beta="1.0127" factor="1" />
 		</apply>
@@ -888,38 +889,47 @@
 	     получает C около 0.2 (сила +1, попадание +1, восстановление +22%); каждые 100 набожности дают
 	     еще +1 к C. Потолка cap нет: милость растет вместе с набожностью, в том числе с перевоплощениями.
 	     Ярило дает инфразрение -- его кладет само заклинание (kInfravision). -->
-	<affect id="kYariloFavor" buff="Y" />
-	<affect id="kMakoshFavor" buff="Y">
+	<affect id="kYariloFavor">
+		<flags val="kAfBuff" />
+	</affect>
+	<affect id="kMakoshFavor">
+		<flags val="kAfBuff" />
 		<apply location="kHpRegen">
 			<modifier min="0" beta="100" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kPerunFavor" buff="Y">
+	<affect id="kPerunFavor">
+		<flags val="kAfBuff" />
 		<apply location="kStr">
 			<modifier min="0" beta="2" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kVelesFavor" buff="Y">
+	<affect id="kVelesFavor">
+		<flags val="kAfBuff" />
 		<apply location="kDex">
 			<modifier min="0" beta="2" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kTheotokosGrace" buff="Y">
+	<affect id="kTheotokosGrace">
+		<flags val="kAfBuff" />
 		<apply location="kMorale">
 			<modifier min="0" beta="10" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kNicholasGrace" buff="Y">
+	<affect id="kNicholasGrace">
+		<flags val="kAfBuff" />
 		<apply location="kInt">
 			<modifier min="0" beta="2" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kElijahGrace" buff="Y">
+	<affect id="kElijahGrace">
+		<flags val="kAfBuff" />
 		<apply location="kHitroll">
 			<modifier min="0" beta="4" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kGeorgeGrace" buff="Y">
+	<affect id="kGeorgeGrace">
+		<flags val="kAfBuff" />
 		<apply location="kDamroll">
 			<modifier min="0" beta="2" factor="1" />
 		</apply>
@@ -930,8 +940,8 @@
 	<affect id="kWitchery">
 		<flags val="kAfDispellable" />
 	</affect>
-	<affect id="kWebbed" buff="N">
-		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfEntanglement" />
+	<affect id="kWebbed">
+		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfEntanglement|kAfDebuff" />
 		<apply location="kHitroll">
 			<modifier min="0" beta="0.5524" factor="-1" />
 		</apply>
@@ -942,11 +952,11 @@
 			<modifier min="1" beta="0" factor="1" />
 		</apply>
 	</affect>
-	<affect id="kInsidiousWound" buff="N">
-		<flags val="kAfDeadkeep" />
+	<affect id="kInsidiousWound">
+		<flags val="kAfDeadkeep|kAfDebuff" />
 	</affect>
-	<affect id="kBurning" buff="N">
-		<flags val="kAfSameTime|kAfDispellable" />
+	<affect id="kBurning">
+		<flags val="kAfSameTime|kAfDispellable|kAfDebuff" />
 		<actions>
 			<action target="kTarFightSelf">
 				<trigger val="kPulse" />

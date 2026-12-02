@@ -21,7 +21,7 @@ namespace {
 
 // Что restore считает отрицательным аффектом и снимает.
 bool IsHarmfulAffect(const Affect<EApply>::shared_ptr &aff) {
-	const auto kind = affects::AffectBuffKind(aff->affect_type);
+	const auto kind = affects::AffectBuffKind(*aff);
 	if (kind == affects::EBuff::kYes) {
 		return false;
 	}

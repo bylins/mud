@@ -47,6 +47,19 @@ void TryRemoveExtrahits(CharData *ch, CharData *victim);
 
 // Estern - нужно разобраться, почему функции работы с опытом распиханы по всем углам
 //
+// Критический удар: во сколько раз растёт урон и какая доля максимума жизни жертвы -- его потолок
+// (урон крита не больше max_hit / kCritHitMaxHitDivisor).
+constexpr int kCritHitMultiplier = 2;
+constexpr int kCritHitMaxHitDivisor = 8;
+
+int CritHitDamage(CharData *victim, int dam) {
+	// С декабря 2022 года сопротивление по ошибке применялось к исходному урону, а удвоенный
+	// затирался, и крит прибавки не давал вовсе (#4283).
+	const int crit = std::min(victim->get_real_max_hit() / kCritHitMaxHitDivisor, dam * kCritHitMultiplier);
+	const int bonus = std::max(0, crit - dam);
+	return dam + ApplyResist(victim, EResist::kVitality, bonus);
+}
+
 void Damage::CalcArmorDmgAbsorption(CharData *victim) {
 	// броня на физ дамаг
 	if (dam > 0 && dmg_type == fight::kPhysDmg) {
@@ -772,9 +785,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		bool armor_full_absorb = CalcDmgAbsorption(ch, victim);
 		if (flags[fight::kCritHit] && (GetRealLevel(victim) >= 5 || !ch->IsNpc())
 			&& !VictimAffectDeclares(selected_shield_, victim, kAfNoCritBonus)) {
-			int tmpdam = std::min(victim->get_real_max_hit() / 8, dam * 2);
-			tmpdam = ApplyResist(victim, EResist::kVitality, dam);
-			dam = std::max(dam, tmpdam); //крит
+			dam = CritHitDamage(victim, dam);
 		}
 		// полное поглощение
 		if (armor_full_absorb) {

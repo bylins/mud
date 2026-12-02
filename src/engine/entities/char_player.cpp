@@ -716,14 +716,16 @@ void Player::save_char(bool update_save_time) {
 		for (auto &aff : tmp_aff) {
 			// issue.equipment-affects-improve: item-materialized affects are re-created on equip, never saved.
 			if (aff->affect_type != EAffect::kUndefined && !IS_SET(aff->battleflag, EAffFlag::kAfFromEquipment)) {
+				// #3675: поле с меткой пишется, когда у экземпляра свои флаги (AffectHasOwnFlags): их
+				// задали явно (dgaffect) или вызывающий добавил свои пометки. Тогда при загрузке они
+				// берутся как есть, а пустой набор пишется как "@0" и значит "без флагов". Флаги как в
+				// affects.xml -- поля нет, и при загрузке они снова берутся оттуда: правка конфига
+				// доходит и до уже висящих аффектов.
 				std::string upper_planes;
-				for (std::size_t plane = 1; plane < kFlagPlanes; ++plane) {
-					if (aff->battleflag.get_plane(plane) != 0) {
-						upper_planes = aff->battleflag.tascii(kFlagPlanes);
-						utils::Trim(upper_planes);   // tascii дописывает пробел в конец
-						upper_planes = std::string{kAffectFlagsMark} + upper_planes + " ";
-						break;
-					}
+				if (AffectHasOwnFlags(*aff)) {
+					upper_planes = aff->battleflag.tascii(kFlagPlanes);
+					utils::Trim(upper_planes);   // tascii дописывает пробел в конец
+					upper_planes = std::string{kAffectFlagsMark} + upper_planes + " ";
 				}
 				saved.printf("%d %d %d %d %d %f %d %s%s\n", static_cast<int>(aff->affect_type),
 						aff->duration, aff->modifier, aff->location, aff->battleflag.get_plane(0),
@@ -1266,7 +1268,10 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 							af.modifier = num3;
 							af.location = static_cast<EApply>(num4);
 							af.battleflag.set_plane(0, num6);
-							if (parsed >= 8 && af_flags[0] == kAffectFlagsMark[0]) {
+							// #3675: поле с меткой -- флаги экземпляра записаны и берутся как есть ("@0" --
+							// без флагов). Нет поля -- флаги из affects.xml, как у свежего наложения.
+							const bool own_flags = parsed >= 8 && af_flags[0] == kAffectFlagsMark[0];
+							if (own_flags) {
 								af.battleflag.from_string(af_flags + 1);
 							}
 							if (parsed >= 6) {
@@ -1275,7 +1280,11 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 							if (parsed >= 7) {
 								af.stacks = std::max(1, af_stacks);
 							}
-							affect_to_char(this, af);
+							if (own_flags) {
+								affect_to_char_with_own_flags(this, af);
+							} else {
+								affect_to_char(this, af);
+							}
 							i++;
 						}
 					} while (num != 0);

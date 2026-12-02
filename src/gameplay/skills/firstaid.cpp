@@ -134,7 +134,7 @@ Affect<EApply>::shared_ptr PickCureTarget(CharData *vict, EAffect desired) {
 	if (desired != EAffect::kUndefined) {
 		for (const auto &aff : vict->affected) {
 			if (aff && aff->affect_type == desired && IS_SET(aff->battleflag, kAfCurable)
-					&& affects::AffectBuffKind(aff->affect_type) != affects::EBuff::kYes) {
+					&& affects::AffectBuffKind(*aff) != affects::EBuff::kYes) {
 				return aff;
 			}
 		}
@@ -146,7 +146,7 @@ Affect<EApply>::shared_ptr PickCureTarget(CharData *vict, EAffect desired) {
 		// kAfCurable). The affect's own buff flag is the source of truth: cure anything that is NOT a
 		// declared buff (debuff or ambiguous). issue.spells-hotfix / issue.affect-migration.
 		if (aff && IS_SET(aff->battleflag, kAfCurable)
-				&& affects::AffectBuffKind(aff->affect_type) != affects::EBuff::kYes
+				&& affects::AffectBuffKind(*aff) != affects::EBuff::kYes
 				&& (!best || aff->potency < best->potency)) {
 			best = aff;
 		}

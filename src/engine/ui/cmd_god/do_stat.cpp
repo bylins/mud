@@ -544,7 +544,7 @@ void do_stat_character(CharData *ch, CharData *k, const int virt) {
 				seen_flags.insert(bit);
 			}
 			if (aff->potency != 0.0f) {
-				const auto bk = affects::AffectBuffKind(aff->affect_type);
+				const auto bk = affects::AffectBuffKind(*aff);
 				row.potency = fmt::format("{:.1f} {}", aff->potency,
 						bk == affects::EBuff::kYes ? "баф" : bk == affects::EBuff::kNo ? "дебаф" : "?");
 			}

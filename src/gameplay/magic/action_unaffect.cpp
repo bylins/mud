@@ -65,8 +65,32 @@ bool UnaffectConditionMet(CharData *victim, const talents_actions::TalentUnaffec
 
 // One affect queued for dispel. If the dispel of a candidate with break_on_fail is resisted, the
 // whole cast chain breaks.
+// #3675: какие экземпляры снимаемого типа трогать. Природа (бафф/дебафф) теперь у экземпляра, а
+// снятие идёт по типу: у kWitchery от dgaffect рядом могут висеть награда-бафф и проклятие-дебафф.
+// "Только дебаффы" должно оставить бафф и при самом снятии, а не только при выборе цели.
+using InstanceFilter = bool (*)(const Affect<EApply> &);
+
+bool AnyInstance(const Affect<EApply> &) {
+	return true;
+}
+
+bool NotABuff(const Affect<EApply> &affect) {
+	return affects::AffectBuffKind(affect) != affects::EBuff::kYes;
+}
+
+// Первый экземпляр типа, который снятие тронет; nullptr -- такого нет.
+const Affect<EApply> *FirstInstance(CharData *victim, EAffect affect_type, InstanceFilter instances) {
+	for (const auto &aff : victim->affected) {
+		if (aff && aff->affect_type == affect_type && instances(*aff)) {
+			return aff.get();
+		}
+	}
+	return nullptr;
+}
+
 struct RemovalCandidate {
 	bool break_on_fail{false};
+	InstanceFilter instances{AnyInstance};                              // char target: which instances
 	EAffect affect_type{EAffect::kUndefined};                          // char target: the affect to remove
 	room_affects::ERoomAffect room_affect_type{room_affects::ERoomAffect::kUndefined};  // room target: the affect to remove
 };
@@ -81,9 +105,9 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 					 std::vector<RemovalCandidate> &out, const AffectFlags &flags, bool debuff_only = false) {
 	// debuff_only skips clear buffs (EBuff::kYes), so a friendly wildcard cleanse ("unweave")
 	// removes debuffs/ambiguous affects without stripping real buffs.
+	const InstanceFilter instances = debuff_only ? NotABuff : AnyInstance;
 	const auto eligible = [&](const Affect<EApply>::shared_ptr &aff) {
-		return AffectMatchesFlags(aff, flags)
-			&& !(debuff_only && affects::AffectBuffKind(aff->affect_type) == affects::EBuff::kYes);
+		return AffectMatchesFlags(aff, flags) && instances(*aff);
 	};
 	if (set.wildcard_any) {
 		EAffect pick_at = EAffect::kUndefined;
@@ -94,7 +118,8 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 			}
 		}
 		if (pick_at != EAffect::kUndefined) {
-			out.push_back({.break_on_fail = set.breaking_by_failure, .affect_type = pick_at});
+			out.push_back({.break_on_fail = set.breaking_by_failure, .instances = instances,
+						   .affect_type = pick_at});
 		}
 	} else {
 		for (const auto affect_type : set.any_of.chars) {
@@ -107,7 +132,8 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 	if (set.wildcard_all) {
 		for (const auto &aff : victim->affected) {
 			if (eligible(aff)) {
-				out.push_back({.break_on_fail = set.breaking_by_failure, .affect_type = aff->affect_type});
+				out.push_back({.break_on_fail = set.breaking_by_failure, .instances = instances,
+							   .affect_type = aff->affect_type});
 			}
 		}
 	} else {
@@ -127,9 +153,10 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 // снимается: он подавляется на предмете (SuppressSourceEquipmentAffect) и вернётся сам.
 static const AffectFlags kDispellableInstance{kAfCurable, kAfDispellable};
 
-void ReduceStackOrRemove(CharData *victim, EAffect affect_type) {
-	const auto removable = [affect_type](const Affect<EApply>::shared_ptr &aff) {
-		return aff && aff->affect_type == affect_type && AffectMatchesFlags(aff, kDispellableInstance);
+void ReduceStackOrRemove(CharData *victim, EAffect affect_type, InstanceFilter instances = AnyInstance) {
+	const auto removable = [affect_type, instances](const Affect<EApply>::shared_ptr &aff) {
+		return aff && aff->affect_type == affect_type && AffectMatchesFlags(aff, kDispellableInstance)
+			&& instances(*aff);
 	};
 	bool any_multi = false;
 	for (const auto &aff : victim->affected) {
@@ -232,14 +259,14 @@ void SuppressSourceEquipmentAffect(CharData *victim, EAffect affect_type, double
 }
 
 void RemoveAffectAndAnnounce(CharData *ch, CharData *victim, EAffect affect_type, double competence,
-							 bool displaced = false) {
+							 bool displaced = false, InstanceFilter instances = AnyInstance) {
 	// Fire the affect's kDispell <actions> BEFORE stripping it, with the dispeller as both caster and
 	// actor: the retaliation is self-inflicted (no pk-aggro, no revenge rights, the bearer is never
 	// dragged into PvP). Only on the announced-dispel path (dispel magic / unaffect).
 	RunCharAffectTrigger(ch, affect_type, talents_actions::EActionTrigger::kDispell, ch);
 	// An item-conferred affect is suppressed on the item (auto-returns) instead of being lost.
 	SuppressSourceEquipmentAffect(victim, affect_type, competence, displaced);
-	ReduceStackOrRemove(victim, affect_type);
+	ReduceStackOrRemove(victim, affect_type, instances);
 	// Остался экземпляр этого аффекта (врождённый, пакет призванного) -- эффект никуда не делся,
 	// рассказывать про «угасло» нельзя. Истечение по таймеру проверяет то же (NoLiveTwinLeft).
 	if (IsAffected(victim, affect_type)) {
@@ -276,13 +303,16 @@ void ApplyDispelDecay(float &affect_potency, float dispel_strength, int decay) {
 // True if `dispel_spell` removes `affect_type` from victim: a non-violent dispel of a buff always
 // succeeds; anything else is a d100 contest against the affect's stored potency (see below).
 bool DispelSucceeds(CharData *ch, CharData *victim, ESpell dispel_spell, EAffect affect_type,
-					int dispel_bonus, double competence, double area_coeff = 1.0, int decay = 0) {
+					int dispel_bonus, double competence, double area_coeff = 1.0, int decay = 0,
+					InstanceFilter instances = AnyInstance) {
 	float affect_potency = 0.0f;
 	float *matched_potency = nullptr;
+	affects::EBuff buff_kind = affects::EBuff::kAmbiguous;
 	for (const auto &aff : victim->affected) {
-		if (aff && aff->affect_type == affect_type) {
+		if (aff && aff->affect_type == affect_type && instances(*aff)) {
 			affect_potency = aff->potency;
 			matched_potency = &aff->potency;
+			buff_kind = affects::AffectBuffKind(*aff);
 			break;
 		}
 	}
@@ -304,8 +334,7 @@ bool DispelSucceeds(CharData *ch, CharData *victim, ESpell dispel_spell, EAffect
 	const int threshold = std::clamp(static_cast<int>(std::lround(raw)), 5, 95);
 	// A non-violent (per-target) dispel of a buff needs no contest (ally cleansing); an enemy-hand
 	// dispel of a buff, or any dispel of a debuff, rolls.
-	if (!MUD::Spell(dispel_spell).IsViolentAgainst(ch, victim)
-			&& affects::AffectBuffKind(affect_type) == affects::EBuff::kYes) {
+	if (!MUD::Spell(dispel_spell).IsViolentAgainst(ch, victim) && buff_kind == affects::EBuff::kYes) {
 		emit_debug(threshold, "buff", true);
 		return true;
 	}
@@ -540,7 +569,9 @@ EStageResult RunCastUnaffects(CharData *ch, TTarget *target, ESpell spell_id,
 				// Classify by the dispelled affect's OWN buff flag. Stripping a buff is aggression against the
 				// target; stripping a debuff undoes the work of whoever the target fights, so it aggros that
 				// enemy; an ambiguous affect triggers no automatic PK action.
-				const auto buff = affects::AffectBuffKind(to_remove.front().affect_type);
+				const auto &first = to_remove.front();
+				const auto *instance = FirstInstance(target, first.affect_type, first.instances);
+				const auto buff = instance ? affects::AffectBuffKind(*instance) : affects::EBuff::kAmbiguous;
 				if (buff == affects::EBuff::kYes) {
 					if (!pk_agro_action(ch, target)) {
 						return EStageResult::kSuccess;
@@ -559,10 +590,10 @@ EStageResult RunCastUnaffects(CharData *ch, TTarget *target, ESpell spell_id,
 			double removed_pot = 0.0;
 			if constexpr (std::is_same_v<TTarget, CharData>) {
 				ok = DispelSucceeds(ch, target, spell_id, cand.affect_type, unaffect.GetDispelBonus(),
-								  competence, area_coeff, unaffect.GetDecay());
+								  competence, area_coeff, unaffect.GetDecay(), cand.instances);
 				if (ok) {
-					for (const auto &aff : target->affected) {
-						if (aff && aff->affect_type == cand.affect_type) { removed_pot = aff->potency; break; }
+					if (const auto *instance = FirstInstance(target, cand.affect_type, cand.instances)) {
+						removed_pot = instance->potency;
 					}
 				}
 			} else {
@@ -576,7 +607,8 @@ EStageResult RunCastUnaffects(CharData *ch, TTarget *target, ESpell spell_id,
 			}
 			if (ok) {
 				if constexpr (std::is_same_v<TTarget, CharData>) {
-					RemoveAffectAndAnnounce(ch, target, cand.affect_type, competence);
+					RemoveAffectAndAnnounce(ch, target, cand.affect_type, competence, /*displaced=*/false,
+											cand.instances);
 				} else {
 					RemoveAffectAndAnnounce(ch, target, cand.room_affect_type);
 				}

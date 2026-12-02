@@ -22,6 +22,7 @@
 // issue.character-affect-triggers: forward-decl so AffectActions can return it without pulling in the
 // (heavy) talents_actions.h here.
 namespace talents_actions { class Actions; }
+template<typename TLocation> class Affect;
 
 namespace affects {
 
@@ -106,11 +107,13 @@ enum class EAffectMsgType {
 [[nodiscard]] const talents_actions::Actions &AffectActions(EAffect affect_type);   // issue.character-affect-triggers: per-affect pulse <actions>
 [[nodiscard]] bool AffectFlagsLoaded();   // issue.affect-migration: affects.xml flags loaded yet?
 
-// issue.affect-migration: an affect's intrinsic buff classification -- the affect-side analog of a
-// spell's <misc violent>. kYes = a buff (helpful), kNo = a debuff (harmful), kAmbiguous = depends on
-// context. Declared per affect via <affect buff="Y|N|A"> in affects.xml; kAmbiguous when absent.
+// issue.affect-migration: an affect's buff classification -- the affect-side analog of a spell's
+// <misc violent>. kYes = a buff (helpful), kNo = a debuff (harmful), kAmbiguous = depends on context.
+// #3675: carried by the affect's own flags (kAfBuff / kAfDebuff), so one applied affect can differ from
+// its type: exactly one flag -> clear, both or neither -> ambiguous. affects.xml sets them per type.
 enum class EBuff { kNo, kYes, kAmbiguous };
-[[nodiscard]] EBuff AffectBuffKind(EAffect affect_type);
+[[nodiscard]] EBuff BuffKind(const AffectFlags &flags);
+[[nodiscard]] EBuff AffectBuffKind(const Affect<EApply> &affect);
 
 // issue.damage-change: the affect's magic-shield selection weight from affects.xml (<shield weight=>).
 // > 0 marks a mutually-exclusive elemental shield; 0 = not a shield. Used to weighted-randomly pick the
