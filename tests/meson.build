@@ -65,6 +65,7 @@ test_sources = files(
     'charmice.damroll.cpp',
     'resist.cap.cpp',
     'crit_hit_damage.cpp',
+    'dg_affect_flags.cpp',
     'shop.sale_price.cpp',
     'slight_defence.damage.cpp',
     'damage_percent.cpp',

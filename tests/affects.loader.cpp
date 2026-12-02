@@ -20,11 +20,11 @@ void WriteAffects() {
 	// kBlind: two applies (one full formula incl. cap/stack/random, one minimal).
 	// kSilence: flags only, no <apply> -> AffectApplies must be empty.
 	f << R"(<affects>)"
-	     R"(<affect id="kBlind" buff="N"><flags val="kAfBattledec"/>)"
+	     R"(<affect id="kBlind"><flags val="kAfBattledec|kAfDebuff"/>)"
 	     R"(<apply location="kHitroll" random="Y"><modifier min="2.0" beta="1.5" weight="0.3" factor="-1" cap="20" stack="3"/></apply>)"
 	     R"(<apply location="kAc"><modifier min="10.0" beta="0" factor="1"/></apply>)"
 	     R"(</affect>)"
-	     R"(<affect id="kSilence" buff="N"><flags val="kAfBattledec"/></affect>)"
+	     R"(<affect id="kSilence"><flags val="kAfBattledec|kAfDebuff"/></affect>)"
 	     R"(</affects>)";
 }
 } // namespace

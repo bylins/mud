@@ -69,8 +69,8 @@ label: the Russian display name and the cast messages live in
 trigger actions — a DoT while active, and the payload on natural expiry.
 
 ```xml
-<affect id="kDecayHex" buff="N">
-    <flags val="kAfDispellable|kAfCurable"/>
+<affect id="kDecayHex">
+    <flags val="kAfDispellable|kAfCurable|kAfDebuff"/>
     <actions>
         <!-- (a) WHILE ACTIVE: a mild gnawing DoT every tick. -->
         <action target="kTarFightSelf">
@@ -119,8 +119,8 @@ trigger actions — a DoT while active, and the payload on natural expiry.
 plus a stronger DoT.
 
 ```xml
-<affect id="kBlightCurse" buff="N">
-    <flags val="kAfSameTime|kAfCurable"/>
+<affect id="kBlightCurse">
+    <flags val="kAfSameTime|kAfCurable|kAfDebuff"/>
     <apply location="kStr"><modifier min="3.0" beta="0" factor="-1"/></apply>
     <apply location="kDex"><modifier min="3.0" beta="0" factor="-1"/></apply>
     <apply location="kHitroll"><modifier min="5.0" beta="0" factor="-1"/></apply>
@@ -320,8 +320,8 @@ name a real spell reproduce its current definition from `lib/cfg/spells.xml` and
 
 ```xml
 <!-- affects.xml: kSleep is a pure status flag (no numeric apply) -->
-<affect id="kSleep" buff="N">
-    <flags val="kAfBattledec|kAfDispellable|kAfCurable"/>
+<affect id="kSleep">
+    <flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff"/>
 </affect>
 ```
 
@@ -422,7 +422,8 @@ name a real spell reproduce its current definition from `lib/cfg/spells.xml` and
 
 ```xml
 <!-- affects.xml: the affect owns its saving-throw penalty -->
-<affect id="kGlitterDust" buff="N">
+<affect id="kGlitterDust">
+    <flags val="kAfDebuff"/>
     <apply location="kSavingReflex">
         <modifier min="0" beta="2.0254" factor="1"/>
     </apply>
@@ -554,8 +555,8 @@ and add `stack="3"` to show how a stacking variant would be authored.
 
 ```xml
 <!-- affects.xml: the affect owns the stacking applies (str penalty + poison level) -->
-<affect id="kPoisoned" buff="N">
-    <flags val="kAfSameTime|kAfAccumulateDuration|kAfCurable|kAfPoison"/>
+<affect id="kPoisoned">
+    <flags val="kAfSameTime|kAfAccumulateDuration|kAfCurable|kAfPoison|kAfDebuff"/>
     <apply location="kStr">
         <modifier min="2" beta="0" factor="-1" stack="3"/>
     </apply>
@@ -806,8 +807,8 @@ poison subtype and skill roll).
 natural expiry it infects the victim **and three allies** with `kSwampPlague`.
 
 ```xml
-<affect id="kPlagueTouch" buff="N">
-    <flags val="kAfSameTime|kAfDispellable|kAfCurable"/>
+<affect id="kPlagueTouch">
+    <flags val="kAfSameTime|kAfDispellable|kAfCurable|kAfDebuff"/>
     <apply location="kStr"><modifier min="2" beta="0" factor="-1"/></apply>
     <apply location="kInt"><modifier min="2" beta="0" factor="-1"/></apply>
     <actions>
@@ -841,7 +842,7 @@ natural expiry it infects the victim **and three allies** with `kSwampPlague`.
 </affect>
 ```
 
-* `buff="N"` = **debuff** — the cure system gates on this (`kAfCurable` alone is not
+* `kAfDebuff` = **debuff** — the cure system gates on this (`kAfCurable` alone is not
   enough). `kAfCurable` + `kAfDispellable` → removable by both cure and dispel.
 * Flat −2 Str/Int (`beta="0"` → potency-independent).
 * **(b) and (c)** both use `kExpired`: the victim and three of its group. The
@@ -856,8 +857,8 @@ natural expiry it infects the victim **and three allies** with `kSwampPlague`.
 each tick a 5% chance to infect an ally and a 5% chance to infect the room itself.
 
 ```xml
-<affect id="kSwampPlague" buff="N">
-    <flags val="kAfSameTime|kAfCurable"/>
+<affect id="kSwampPlague">
+    <flags val="kAfSameTime|kAfCurable|kAfDebuff"/>
     <apply location="kStr"><modifier min="4" beta="0" factor="-1"/></apply>
     <apply location="kInt"><modifier min="4" beta="0" factor="-1"/></apply>
     <actions>
