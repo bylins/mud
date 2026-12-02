@@ -6,7 +6,7 @@
     prototype= is the object vnum spawned as the physical stone (phase 3). Names/text live in
     cfg/messages/ru/rune_stone_msg.xml.
 -->
-<rune_stones prototype="100">
+<rune_stones prototype="101">
 	<stone vnum="0" id="kBegin" room_vnum="5321">
 		<skill id="kTownportal" val="5" />
 	</stone>
