@@ -309,8 +309,8 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry) {
 			return ECastResult::kSuccess;
 	}
 	// This action's data-driven stages, in the fixed order Damage -> Unaffect -> Affect -> Points.
-	// The entry action triggers on the spell's kMag* flags (so flag-only, code-driven stages such
-	// as kCallLighting still fire); later actions run only the stages they carry as data. A stage
+	// The entry action triggers on the spell's kMag* flags; later actions run only the stages they
+	// carry as data. The loader logs flags and blocks that disagree (#4220, FindStageFlagMismatches). A stage
 	// that breaks, or a target killed by the damage, stops only THIS action's remaining stages on
 	// THIS target -- never the action chain (a later heal on the group still runs) and never the
 	// action's other targets.
