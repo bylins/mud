@@ -91,6 +91,12 @@ void ReportBrokenExpTable() {
 }}  // anonymous
 
 long GetExpUntilNextLvl(CharData *ch, int level) {
+	// Порог "следующего уровня" спрашивают как GetRealLevel(ch) + 1, и для бога высшего уровня это
+	// kLvlImplementator + 1. Уровня такого нет, но вопрос законный (дележ опыта в группе, счет,
+	// MSDP): отвечаем потолком, иначе каждое убийство в группе с ним давало SYSERR.
+	if (level == kLvlImplementator + 1) {
+		return kExpImpl;
+	}
 	if (level > kLvlImplementator || level < 0) {
 		log("SYSERR: Requesting exp for invalid level %d!", level);
 		return 0;
