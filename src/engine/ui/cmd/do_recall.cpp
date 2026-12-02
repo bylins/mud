@@ -32,7 +32,9 @@ void do_recall(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
 			|| ROOM_FLAGGED(ch->in_room, ERoomFlag::kSlowDeathTrap)
 			|| ROOM_FLAGGED(ch->in_room, ERoomFlag::kTunnel)
 			|| ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoRelocateIn)
-			|| ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoTeleportIn)
+			// Уходят ИЗ комнаты, поэтому смотрим запрет телепортации наружу, как и свиток возврата.
+			// Запрет телепортации внутрь здесь ни при чем: им закрыта вся школа, и возврат там не работал.
+			|| ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoTeleportOut)
 			|| ROOM_FLAGGED(ch->in_room, ERoomFlag::kIceTrap)
 			|| ROOM_FLAGGED(ch->in_room, ERoomFlag::kGodsRoom)
 			|| !Clan::MayEnter(ch, ch->in_room, kHousePortal)
