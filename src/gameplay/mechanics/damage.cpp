@@ -217,7 +217,11 @@ void Damage::ApplyAffectDamageChanges(CharData *ch, CharData *victim, bool late_
 	// применялись дважды, и из 100 физического урона доходило 23 вместо 49.
 	BitsetFlags<EAffect> warded;
 	for (const auto &aff : victim->affected) {
-		if (!aff) {
+		// Аффект без типа (kUndefined) -- голая прибавка, например от поднятия мертвых или dgaffect:
+		// действий и веса щита у него нет. Нумерация флагов 1-based, и обращение к множеству по
+		// kUndefined уходит за его емкость: сам бит отбрасывается, а в лог раз за запуск шла ложная
+		// тревога "BitsetFlags<7EAffect>: flag index 18446744073709551615 exceeds capacity".
+		if (!aff || aff->affect_type == EAffect::kUndefined) {
 			continue;
 		}
 		// issue.damage-change: a shield affect acts only when it is the one chosen for this hit.
@@ -302,7 +306,8 @@ void Damage::ApplyRetaliations(CharData *ch, CharData *victim) {
 	// issue #3971: ответный удар тоже один на аффект, а не по экземпляру.
 	BitsetFlags<EAffect> retaliated;
 	for (const auto &aff : victim->affected) {
-		if (!aff) {
+		// Аффект без типа ответного удара не дает (см. ApplyAffectDamageChanges).
+		if (!aff || aff->affect_type == EAffect::kUndefined) {
 			continue;
 		}
 		// issue.damage-change: a shield affect retaliates only when it is the one chosen for this hit.
@@ -552,7 +557,8 @@ void Damage::SelectMagicShield(CharData *victim) {
 	BitsetFlags<EAffect> counted;
 	int total = 0;
 	for (const auto &aff : victim->affected) {
-		if (!aff || counted.get(aff->affect_type)) {
+		// Аффект без типа щитом не бывает (см. ApplyAffectDamageChanges).
+		if (!aff || aff->affect_type == EAffect::kUndefined || counted.get(aff->affect_type)) {
 			continue;
 		}
 		const int w = affects::AffectShieldWeight(aff->affect_type);
@@ -569,7 +575,7 @@ void Damage::SelectMagicShield(CharData *victim) {
 	int acc = 0;
 	BitsetFlags<EAffect> spun;
 	for (const auto &aff : victim->affected) {
-		if (!aff || spun.get(aff->affect_type)) {
+		if (!aff || aff->affect_type == EAffect::kUndefined || spun.get(aff->affect_type)) {
 			continue;
 		}
 		const int w = affects::AffectShieldWeight(aff->affect_type);
