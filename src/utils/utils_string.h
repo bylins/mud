@@ -277,16 +277,6 @@ std::string SubstKtoW(std::string s);
 std::string SubstWtoK(std::string s);
 
 /**
- * Соортировка KOI8-R строки, прямая (а-я).
- */
-void SortKoiString(std::vector<std::string> &str);
-
-/**
- * Соортировка KOI8-R строки, обратная (я-а).
- */
-void SortKoiStringReverse(std::vector<std::string> &str);
-
-/**
  * Заменить '.' и '_' на пробелы.
  */
 std::string FixDot(std::string s);
