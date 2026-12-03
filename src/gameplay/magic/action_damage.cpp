@@ -99,8 +99,8 @@ static int CalcTotalSpellDmg(CharData *ch, CharData *victim, ESpell spell_id,
 						dmg_act.GetAmountBeta() * C, dmg_act.GetAmountWeight(), /*cap*/ 0, noise_z));
 		} else {
 			// A kMagDamage spell without a <damage> action deals no direct damage but stays an aggressive act
-			// (a 0-damage hit still starts the fight) -- what taunts like kWarcryOfChallenge rely on. Real damage
-			// comes from a <damage> action or a <side_spell>.
+			// (a 0-damage hit still starts the fight). The loader logs such a spell (#4220); a taunt says it
+			// explicitly instead -- kWarcryOfChallenge carries <damage saving="kNone"><amount min="0" beta="0"/>.
 			dmg = 0.0f;
 		}
 
