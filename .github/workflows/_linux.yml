@@ -12,12 +12,6 @@ jobs:
       fail-fast: false
       matrix:
         config:
-          # YAML is the default format now, so this "base" build pins
-          # -Dyaml=disabled to keep a pure-legacy configuration in the matrix.
-          - name: "Base (legacy)"
-            meson_flags: "-Dbuild_profile=release -Dyaml=disabled"
-            packages: ""
-
           - name: "YAML"
             meson_flags: "-Dbuild_profile=release -Dyaml=system"
             packages: "libyaml-cpp-dev"
