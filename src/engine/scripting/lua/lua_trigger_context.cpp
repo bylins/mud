@@ -24,25 +24,6 @@ RoomRnum GetContextRoom(const LuaTriggerContext &source, LuaRuntimeContext runti
 	return kNowhere;
 }
 
-int ConvertLuaValue(LuaRuntimeContext runtime, const sol::object &first)
-{
-	if (first.get_type() == sol::type::lua_nil)
-	{
-		return 1;
-	}
-	if (first.is<bool>())
-	{
-		return first.as<bool>() ? 1 : 0;
-	}
-	if (first.get_type() == sol::type::number)
-	{
-		return first.as<int>();
-	}
-
-	LogLuaReturnDiagnostic(runtime, first);
-	return 1;
-}
-
 const char *GetLuaContextGlobalField(const std::string &key)
 {
 	if (key == "tgTrigger")
@@ -186,31 +167,6 @@ void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol
 		return lua.globals()[key];
 	};
 	environment[sol::metatable_key] = metatable;
-}
-
-int ConvertLuaResult(const sol::protected_function_result &result, LuaRuntimeContext runtime, sol::table ctx, bool call_function)
-{
-	if (!result.valid())
-	{
-		const sol::error err = result;
-		LogLuaError(runtime, call_function ? "script" : "return_function", err);
-		return 1;
-	}
-
-	if (result.return_count() == 0)
-	{
-		return 1;
-	}
-
-	const sol::object first = result.get<sol::object>(0);
-	if (call_function && first.get_type() == sol::type::function)
-	{
-		sol::protected_function function = first;
-		const auto function_result = function(ctx);
-		return ConvertLuaResult(function_result, runtime, ctx, false);
-	}
-
-	return ConvertLuaValue(runtime, first);
 }
 
 } // namespace lua_scripting
