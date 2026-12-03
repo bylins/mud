@@ -405,9 +405,12 @@ void InspectRequest::CheckCompletion(DescriptorData *author) {
 // В индексе у персонажа хранится один адрес -- last_ip, с которого он зашёл в последний раз.
 // Поиск только по нему пропускал всё остальное: игрок, две недели ходивший с одного адреса и
 // потом сменивший его, по старому не находился вовсе. Поэтому и 'ip', и 'all' читают весь
-// список логонов из пфайла, а в отчёт по найденному персонажу выписывают ВСЕ его адреса,
-// помечая звёздочкой те, что совпали с запросом. Цена -- чтение всех пфайлов, поэтому запрос
-// идёт порциями по пульсам, как это и было устроено у 'all'.
+// список логонов из пфайла. Цена -- чтение всех пфайлов, поэтому запрос идёт порциями по
+// пульсам, как это и было устроено у 'all'.
+//
+// Различаются они тем, что печатают у найденного персонажа. 'ip' отвечает на вопрос «кто
+// заходил с этого адреса» -- только совпавшие входы. 'all' -- «и где ещё они бывали»: все
+// адреса, совпавшие (со звёздочкой) первыми.
 class InspectRequestByLogons : public InspectRequest {
  protected:
   explicit InspectRequestByLogons(const CharData *author, const std::vector<std::string> &args)
@@ -415,12 +418,14 @@ class InspectRequestByLogons : public InspectRequest {
 
   long skip_uid_{0};					///< чей отчёт уже напечатан отдельно (0 -- печатать всех)
   std::set<std::string> wanted_ips_;	///< адреса (или их части), по которым идёт поиск
+  bool only_matched_logons_{false};		///< печатать только совпавшие входы ('ip')
 
   void NoteIpsOfChar(const CharData::shared_ptr &vict);
   void GenerateReportFor(const PlayerIndexElement &index, const CharData::shared_ptr &vict);
 
  private:
-  std::ostringstream current_char_logons_;
+  std::ostringstream matched_logons_;	///< совпавшие входы текущего персонажа -- идут первыми
+  std::ostringstream other_logons_;		///< остальные его входы
 
   bool IsIpMatched(const std::string &ip) const;
   bool CollectMatchedLogons(const CharData::shared_ptr &player);
@@ -459,13 +464,17 @@ bool InspectRequestByLogons::CollectMatchedLogons(const CharData::shared_ptr &pl
 		NoteLogonInfo(logon, matched);
 	}
 	if (!result) {
-		ClearBuffer(current_char_logons_);
+		ClearBuffer(matched_logons_);
+		ClearBuffer(other_logons_);
 	}
 	return result;
 }
 
 void InspectRequestByLogons::NoteLogonInfo(const network::Logon &logon, bool matched) {
-	current_char_logons_
+	if (!matched && only_matched_logons_) {
+		return;
+	}
+	(matched ? matched_logons_ : other_logons_)
 		<< fmt::format(" {}IP: {}{:<16}{} Logons: {}. Last: {:%R %e-%b-%Y}.{}\r\n",
 					   (matched ? "*" : " "),
 					   kColorBoldCyn, logon.ip, kColorNrm, logon.count,
@@ -474,8 +483,9 @@ void InspectRequestByLogons::NoteLogonInfo(const network::Logon &logon, bool mat
 }
 
 void InspectRequestByLogons::FlushLogonsBufferToReportGenerator() {
-	report_generator_.AddCharacterExtraInfo(current_char_logons_.str());
-	ClearBuffer(current_char_logons_);
+	report_generator_.AddCharacterExtraInfo(matched_logons_.str() + other_logons_.str());
+	ClearBuffer(matched_logons_);
+	ClearBuffer(other_logons_);
 }
 
 bool InspectRequestByLogons::IsIndexMatched(const PlayerIndexElement &index) {
@@ -526,7 +536,8 @@ class InspectRequestIp : public InspectRequestByLogons {
 InspectRequestIp::InspectRequestIp(const CharData *author, const std::vector<std::string> &args)
 	: InspectRequestByLogons(author, args) {
 	wanted_ips_.insert(std::string(GetRequestText()));
-	report_generator_.SetReportHeader(fmt::format("Inspecting IP (все входы, * -- совпавший адрес): {}{}{}\r\n",
+	only_matched_logons_ = true;
+	report_generator_.SetReportHeader(fmt::format("Inspecting IP (входы с этого адреса): {}{}{}\r\n",
 												  kColorWht,
 												  GetRequestText(),
 												  kColorNrm));
@@ -616,7 +627,7 @@ InspectRequestAll::InspectRequestAll(const CharData *author, const std::vector<s
 	if (IsLikeIp(GetRequestText())) {
 		wanted_ips_.insert(std::string(GetRequestText()));
 		report_generator_.SetReportHeader(
-			fmt::format("Inspecting all (адрес, * -- совпавший): {}{}{}\r\n",
+			fmt::format("Inspecting all (адрес; все входы, совпавшие * -- сверху): {}{}{}\r\n",
 						kColorBoldWht, GetRequestText(), kColorNrm));
 		return;
 	}
