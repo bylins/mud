@@ -19,6 +19,26 @@
 extern void get_check_money(CharData *ch, ObjData *obj, ObjData *cont);
 extern void split_or_clan_tax(CharData *ch, long amount);
 
+namespace {
+
+// Строка о передаче валюты в денежный лог (#4055). Имплементатор свою казну не тратит: его «дать»
+// создаёт валюту из ничего, и это пишется отдельной строкой, чтобы не выглядело обычной передачей.
+// Передача между игроками пишется для любой валюты, а не только для кун.
+void LogGiveCurrency(CharData *ch, CharData *vict, const currencies::CurrencyInfo &currency, int amount) {
+	const std::string money = fmt::format("{} {}", amount, currency.GetNameWithAmount(amount, grammar::ECase::kAcc));
+	if (!ch->IsNpc() && privilege::IsImpl(ch)) {
+		mudlog(fmt::format("<{}> {{{}}} создал {} и передал {}.",
+						   ch->get_name(), GET_ROOM_VNUM(ch->in_room), money, GET_PAD(vict, 2)),
+			   NRM, kLvlGreatGod, MONEY_LOG, true);
+	} else if (!ch->IsNpc() && !vict->IsNpc()) {
+		mudlog(fmt::format("<{}> {{{}}} передал {} при личной встрече c {}.",
+						   ch->get_name(), GET_ROOM_VNUM(ch->in_room), money, GET_PAD(vict, 4)),
+			   NRM, kLvlGreatGod, MONEY_LOG, true);
+	}
+}
+
+} // namespace
+
 void perform_give(CharData *ch, CharData *vict, ObjData *obj) {
 	if (!bloody::handle_transfer(ch, vict, obj))
 		return;
@@ -118,11 +138,7 @@ void perform_give_gold(CharData *ch, CharData *vict, int amount) {
 	act(fmt::format("$n дал$g {} $N2.",
 					MUD::Currency(currencies::kGoldVnum).GetObjName(amount, grammar::ECase::kAcc)),
 		true, ch, nullptr, vict, kToNotVict | kToArenaListen);
-	if (!(ch->IsNpc() || vict->IsNpc())) {
-		mudlog(fmt::format("<{}> {{{}}} передал {} кун при личной встрече c {}.",
-						   ch->get_name(), GET_ROOM_VNUM(ch->in_room), amount, GET_PAD(vict, 4)),
-			   NRM, kLvlGreatGod, MONEY_LOG, true);
-	}
+	LogGiveCurrency(ch, vict, MUD::Currency(currencies::kGoldVnum), amount);
 	if (ch->IsNpc() || !privilege::IsImpl(ch)) {
 		currencies::RemoveHand(*ch, currencies::kGold, amount);
 	}
@@ -154,10 +170,12 @@ void perform_give_currency(CharData *ch, CharData *vict, const currencies::Curre
 	act(fmt::format("Вы дали {} {} $N2.", amount, money), false, ch, nullptr, vict, kToChar);
 	act(fmt::format("$n дал$g вам {} {}.", amount, money), false, ch, nullptr, vict, kToVict);
 	act(fmt::format("$n дал$g {} {} $N2.", amount, money), true, ch, nullptr, vict, kToNotVict | kToArenaListen);
+	LogGiveCurrency(ch, vict, cur, amount);
 	if (ch->IsNpc() || !privilege::IsImpl(ch)) {
 		currencies::RemoveHand(*ch, cur.GetTextId(), amount);
 	}
-	currencies::AddHand(*vict, cur.GetTextId(), amount, true);
+	// Без уведомления: о получении получателю уже сказал act выше, второе «Вы получили» -- дубль.
+	currencies::AddHand(*vict, cur.GetTextId(), amount);
 }
 
 void PerformGiveCommand(CharData *ch, char *argument, const GiveVictFinder &find_vict) {
