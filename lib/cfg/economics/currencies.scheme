@@ -25,7 +25,8 @@
 		<attr name="transfer_tax" type="int" min="0" max="99" desc="Transfer tax, percent"/>
 		<attr name="transfer_tax_min" type="int" min="0" max="2000000000" desc="Minimum transfer tax, in the currency itself (default 5)"/>
 		<attr name="drop" type="int" min="0" max="100" desc="Percent of the amount in hand a player loses on death (it lands in the corpse only if obj allows; otherwise it vanishes)"/>
-		<attr name="clan_tax" type="int" min="0" max="100" desc="Max clan tax, percent"/>
+		<attr name="clan_tax" type="int" min="0" max="100" desc="Default clan tax for a new clan, percent (never above clan_tax_cap)"/>
+		<attr name="clan_tax_cap" type="int" min="0" max="100" desc="Max clan tax a clan may set, percent; 0 = no clan tax in this currency (the clan treasury holds kunas only)"/>
 	</tag>
 	<tag name="limits" desc="Numeric limits">
 		<attr name="max" type="int" min="0" max="2000000000" desc="Maximum amount a character may hold"/>

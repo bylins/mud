@@ -65,6 +65,7 @@ test_sources = files(
     'charmice.damroll.cpp',
     'resist.cap.cpp',
     'currencies.money_object.cpp',
+    'currencies.clan_tax.cpp',
     'currencies.transfer_tax.cpp',
     'spells.stage_flags_check.cpp',
     'crit_hit_damage.cpp',

@@ -305,7 +305,16 @@ ItemPtr CurrencyInfoBuilder::ParseCurrency(DataNode node) {
 				currency_info->transfer_tax_min_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
 			}
 			currency_info->drop_on_death_ = std::clamp(parse::ReadAsInt(node.GetValue("drop")), 0, 100);
-			currency_info->max_clan_tax_ = std::clamp(parse::ReadAsInt(node.GetValue("clan_tax")), 0, 100);
+			if (const char *v = node.GetValue("clan_tax_cap"); v && *v) {
+				currency_info->clan_tax_cap_ = std::clamp(parse::ReadAsInt(v), 0, 100);
+			}
+			currency_info->clan_tax_ = std::clamp(parse::ReadAsInt(node.GetValue("clan_tax")), 0,
+												  currency_info->clan_tax_cap_);
+			// Казна дружины хранит только куны: налог в другой валюте собрать некуда.
+			if (currency_info->clan_tax_cap_ > 0 && currency_info->GetId() != kGoldVnum) {
+				err_log("currency '%s': clan_tax_cap=%d has no effect, the clan treasury holds kunas only.",
+						currency_info->name_.c_str(), currency_info->clan_tax_cap_);
+			}
 
 		} catch (std::runtime_error &e) {
 			err_log("incorrect permits (%s) in currency '%s'.", e.what(), currency_info->name_.c_str());
@@ -339,7 +348,8 @@ void CurrencyInfo::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 		   << " Transfer tax: " << kColorGrn << transfer_tax_ << "%" << kColorNrm << "\r\n"
 		   << " Min transfer tax: " << kColorGrn << transfer_tax_min_ << kColorNrm << "\r\n"
 		   << " Drop on death: " << kColorGrn << drop_on_death_ << kColorNrm << "\r\n"
-		   << " Max clan tax: " << kColorGrn << max_clan_tax_ << kColorNrm << "\r\n"
+		   << " Clan tax: " << kColorGrn << clan_tax_ << "%" << kColorNrm << "\r\n"
+		   << " Clan tax cap: " << kColorGrn << clan_tax_cap_ << "%" << kColorNrm << "\r\n"
 		<< "\r\n";
 }
 
