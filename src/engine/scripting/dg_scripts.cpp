@@ -4907,9 +4907,10 @@ void process_eval(void *go, Script *sc, Trigger *trig, int type, char *cmd) {
 // сообщал «Не найден триггер», и по логу было не отличить «цель не та» от «прикрепление не
 // состоялось». Эти две функции описывают цель и перечисляют уже висящие на ней триггеры, чтобы
 // обе команды писали в сислог, что именно они видели. Временная диагностика -- см. issue.
+// Сейчас вызовы закомментированы, поэтому функции помечены [[maybe_unused]].
 namespace {
 
-std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
+[[maybe_unused]] std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
 	if (c) {
 		return fmt::format("{} '{}' #{} uid {}",
 						   c->IsNpc() ? "моб" : "игрок",
@@ -4926,7 +4927,7 @@ std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
 	return "цель не определена";
 }
 
-std::string ListAttachedTriggers(Script *sc) {
+[[maybe_unused]] std::string ListAttachedTriggers(Script *sc) {
 	if (!sc) {
 		return "у цели нет script";
 	}
@@ -4940,7 +4941,7 @@ std::string ListAttachedTriggers(Script *sc) {
 	return out.empty() ? "список пуст" : out;
 }
 
-Script *ScriptOfTarget(CharData *c, ObjData *o, RoomData *r) {
+[[maybe_unused]] Script *ScriptOfTarget(CharData *c, ObjData *o, RoomData *r) {
 	if (c) {
 		return SCRIPT(c).get();
 	}
@@ -5021,15 +5022,16 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (c) {
 		if (add_trigger(SCRIPT(c).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_MOB_VNUM(c));
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
-									   ListAttachedTriggers(SCRIPT(c).get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
+			//       ListAttachedTriggers(SCRIPT(c).get())));
 		} else {
 			// issue #4207: единственная ветка, которая раньше уходила молча
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
-									   ListAttachedTriggers(SCRIPT(c).get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
+			//    ListAttachedTriggers(SCRIPT(c).get())));
 			ExtractTrigger(newtrig);
 		}
 
@@ -5040,14 +5042,15 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 		if (add_trigger(o->get_script().get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_OBJ_VNUM(o));
 			world_objects.update_obj_indices(o);
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
-									   ListAttachedTriggers(o->get_script().get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
+			//       ListAttachedTriggers(o->get_script().get())));
 		} else {
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
-									   ListAttachedTriggers(o->get_script().get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
+			//    ListAttachedTriggers(o->get_script().get())));
 			ExtractTrigger(newtrig);
 		}
 		return;
@@ -5056,14 +5059,15 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (r) {
 		if (add_trigger(SCRIPT(r).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, r->vnum);
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
-									   ListAttachedTriggers(SCRIPT(r).get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
+			//       ListAttachedTriggers(SCRIPT(r).get())));
 		} else {
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
-									   ListAttachedTriggers(SCRIPT(r).get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
+			//    ListAttachedTriggers(SCRIPT(r).get())));
 			ExtractTrigger(newtrig);
 		}
 		return;
@@ -5239,9 +5243,9 @@ int process_run(void * /*go*/, Script ** /*sc*/, Trigger **trig, int /*type*/, c
 		return (false);
 	}
 	// issue #4207: временная диагностика -- по строке на каждый exec: что за цель и что на ней
-	// висит. Тихо, только в файл сислога: строка на каждое исполнение богам в поток не нужна.
-	trig_log_quiet(*trig, fmt::format("exec {}: цель {}, на цели: {}",
-								num, DescribeTriggerTarget(c, o, r), ListAttachedTriggers(ScriptOfTarget(c, o, r))));
+	// висит. Отключена: состав триггеров смотрим статом; вернуть -- раскомментировать.
+	// trig_log_quiet(*trig, fmt::format("exec {}: цель {}, на цели: {}",
+	//    num, DescribeTriggerTarget(c, o, r), ListAttachedTriggers(ScriptOfTarget(c, o, r))));
 	if (c && SCRIPT(c)->has_triggers()) {
 		auto tmp = SCRIPT(c)->script_trig_list.find_by_vnum(num);
 		if (tmp) {
