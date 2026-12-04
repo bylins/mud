@@ -33,6 +33,7 @@ test_sources = files(
     'boards.changelog.cpp',
     'boards.news.cpp',
     'bone_levy.refresh.cpp',
+    'experience.remort_rework.cpp',
     'boards.encoding.cpp',
     'msdp.parser.cpp',
     'msdp.builder.cpp',
