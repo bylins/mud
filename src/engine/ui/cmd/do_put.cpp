@@ -12,6 +12,14 @@
 #include "engine/db/global_objects.h"
 
 ObjData::shared_ptr CreateCurrencyObj(long quantity);
+ObjData::shared_ptr CreateCurrencyObj(long quantity, int currency_vnum);
+
+namespace {
+// Предмет-деньги в валюте vnum: у кун своё оформление, остальные валюты -- по реестру.
+ObjData::shared_ptr MakeMoneyObj(long amount, int vnum) {
+	return vnum == currencies::kGoldVnum ? CreateCurrencyObj(amount) : CreateCurrencyObj(amount, vnum);
+}
+} // namespace
 
 // чтобы словить невозможность положить в клан-сундук,
 // иначе при пол все сун будет спам на каждый предмет, мол низя
@@ -97,16 +105,17 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 		if (obj->get_type() == EObjType::kMoney && obj->get_rnum() == 0) {
 			ObjData *obj_next;
 			int money = GET_OBJ_VAL(obj, 0);
+			const int vnum = currencies::MoneyObjCurrency(*obj).GetId();
 
 			for (temp = cont->get_contains(); temp; temp = obj_next) {
 				obj_next = temp->get_next_content();
-				// Сливаются только куны с кунами: иначе чужая валюта в контейнере превратилась бы в куны.
+				// Сливается только одна валюта с той же: иначе чужая валюта сменила бы номинал.
 				if (temp->get_type() == EObjType::kMoney
-					&& currencies::MoneyObjCurrency(*temp).GetId() == currencies::kGoldVnum) {
+					&& currencies::MoneyObjCurrency(*temp).GetId() == vnum) {
 					// тут можно просто в поле прибавить, но там описание для кун разное от кол-ва
 					money += GET_OBJ_VAL(temp, 0);
 					ExtractObjFromWorld(temp);
-					temp = CreateCurrencyObj(money).get();
+					temp = MakeMoneyObj(money, vnum).get();
 					break;
 				}
 			}
@@ -125,6 +134,10 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 				false, ch, obj.get(), cont, kToChar);
 		} else
 			act("Вы положили $o3 в $O3.", false, ch, obj.get(), cont, kToChar);
+		// Слитые деньги легли в контейнер новым предметом, а положенный нигде не лежит -- убираем.
+		if (temp) {
+			ExtractObjFromWorld(obj.get());
+		}
 		return 0;
 	}
 	return 2;
@@ -162,18 +175,26 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	else if (isname(theplace, "экипировка equipment"))
 		where_bits = EFind::kObjEquip;
 
+	// "положить <сумма> <валюта> <контейнер>": кунам хватает и "coin"/"кун", прочие валюты -- по
+	// названию и только с суммой. Деньги в контейнере -- предмет-деньги, поэтому положить можно лишь
+	// валюту с разрешением obj (то же, что бросить на землю); слава предметом не бывает никогда.
+	const currencies::CurrencyInfo *money_cur = nullptr;
 	if (theobj && (utils::IsAbbr("coin", theobj) || utils::IsAbbr("кун", theobj))) {
+		money_cur = &MUD::Currency(currencies::kGoldVnum);
+	} else if (is_number(arg1) && theobj && *theobj) {
+		money_cur = currencies::FindBySearch(theobj);
+	}
+	if (money_cur) {
 		money_mode = true;
 		if (howmany <= 0) {
 			SendMsgToChar("Следует указать чиста конкретную сумму.\r\n", ch);
 			return;
 		}
-		// Куны в контейнере -- предмет-деньги, и они слушаются того же разрешения obj, что и бросок.
-		if (!MUD::Currency(currencies::kGoldVnum).IsObjectable()) {
+		if (money_cur->GetId() == currencies::kGloryVnum || !money_cur->IsObjectable()) {
 			SendMsgToChar("Эту валюту нельзя положить в контейнер.\r\n", ch);
 			return;
 		}
-		if (currencies::GetHand(*ch, currencies::kGold) < howmany) {
+		if (currencies::GetHand(*ch, money_cur->GetId()) < howmany) {
 			SendMsgToChar("Нет у вас такой суммы.\r\n", ch);
 			return;
 		}
@@ -207,20 +228,21 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 						return;
 					}
 
-					const auto obj = CreateCurrencyObj(howmany);
+					const int vnum = money_cur->GetId();
+					const auto obj = MakeMoneyObj(howmany, vnum);
 
 					if (!obj) {
 						return;
 					}
 
 					PlaceObjToInventory(obj.get(), ch);
-					currencies::RemoveHand(*ch, currencies::kGold, howmany);
+					currencies::RemoveHand(*ch, vnum, howmany);
 
 					// если положить не удалось - возвращаем все взад
 					if (perform_put(ch, obj, cont)) {
 						RemoveObjFromChar(obj.get());
 						ExtractObjFromWorld(obj.get());
-						currencies::AddHand(*ch, currencies::kGold, howmany);
+						currencies::AddHand(*ch, vnum, howmany);
 						return;
 					}
 				} else {
