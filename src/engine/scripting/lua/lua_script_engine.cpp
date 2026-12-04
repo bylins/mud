@@ -3286,14 +3286,43 @@ bool LuaScriptEngine::IsValidSpellHandlerName(std::string_view name)
 	});
 }
 
-std::optional<std::string> LuaScriptEngine::ReadSpellHandlerSource(std::string_view name, std::string &error)
+std::filesystem::path LuaScriptEngine::SpellHandlerPath(const std::filesystem::path &directory,
+		std::string_view name, bool disabled)
+{
+	return directory / (std::string(name) + (disabled ? ".lua.off" : ".lua"));
+}
+
+std::vector<std::string> LuaScriptEngine::DisabledSpellHandlerNames(const std::filesystem::path &directory)
+{
+	static constexpr std::string_view kDisabledSuffix = ".lua.off";
+	std::vector<std::string> names;
+	std::error_code error_code;
+	for (std::filesystem::directory_iterator it(directory, error_code), end; it != end && !error_code; it.increment(error_code))
+	{
+		const auto file_name = it->path().filename().string();
+		if (file_name.size() <= kDisabledSuffix.size() || !file_name.ends_with(kDisabledSuffix))
+		{
+			continue;
+		}
+		auto name = file_name.substr(0, file_name.size() - kDisabledSuffix.size());
+		if (IsValidSpellHandlerName(name))
+		{
+			names.push_back(std::move(name));
+		}
+	}
+	std::sort(names.begin(), names.end());
+	return names;
+}
+
+std::optional<std::string> LuaScriptEngine::ReadSpellHandlerSource(std::string_view name, std::string &error,
+		bool disabled)
 {
 	if (!IsValidSpellHandlerName(name))
 	{
 		error = "invalid Lua manual handler name '" + std::string(name) + "'";
 		return std::nullopt;
 	}
-	const auto path = SpellHandlerDirectory() / (std::string(name) + ".lua");
+	const auto path = SpellHandlerPath(SpellHandlerDirectory(), name, disabled);
 	std::string read_error;
 	auto source = ReadLuaFile(path, read_error);
 	if (!read_error.empty())

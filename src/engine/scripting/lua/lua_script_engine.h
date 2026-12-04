@@ -48,7 +48,13 @@ class LuaScriptEngine {
 	static std::vector<std::string> SpellHandlerNames();
 	static const std::filesystem::path &SpellHandlerDirectory();
 	static bool IsValidSpellHandlerName(std::string_view name);
-	static std::optional<std::string> ReadSpellHandlerSource(std::string_view name, std::string &error);
+	// <name>.lua is loaded; <name>.lua.off is a disabled handler the registry skips, so its
+	// spell falls back to the C++ handler of the same name.
+	static std::filesystem::path SpellHandlerPath(const std::filesystem::path &directory,
+		std::string_view name, bool disabled);
+	static std::vector<std::string> DisabledSpellHandlerNames(const std::filesystem::path &directory);
+	static std::optional<std::string> ReadSpellHandlerSource(std::string_view name, std::string &error,
+		bool disabled = false);
 	static LuaSpellHandlerValidationResult ValidateSpellHandlerSource(std::string_view name, const std::string &source);
 	static void CancelWaitsForOwner(CharData *owner);
 	static void CancelWaitsForObject(ObjData *obj);

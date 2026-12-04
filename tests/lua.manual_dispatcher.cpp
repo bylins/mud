@@ -4,6 +4,7 @@
 #include "gameplay/magic/lua_manual_dispatcher.h"
 #include "gameplay/magic/magic.h"
 #include "gameplay/magic/magic_internal.h"
+#include "gameplay/magic/spells_info.h"
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/mechanics/liquid.h"
 
@@ -191,6 +192,74 @@ class LuaManualRegistryTest : public testing::Test {
 	std::vector<CharData::shared_ptr> characters_;
 	std::vector<ObjData::shared_ptr> objects_;
 };
+
+TEST_F(LuaManualRegistryTest, DisableAndEnableRenameFileAndRebuildRegistry) {
+	Write("TestToggle.lua", "return function(ctx) return true end\n");
+	Write("TestKeep.lua", "return function(ctx) return true end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	const auto off = spells::SetLuaSpellHandlerEnabled("TestToggle", false, directory_);
+	ASSERT_TRUE(off.success) << off.error;
+	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestToggle.lua"));
+	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestToggle.lua.off"));
+	EXPECT_EQ(std::vector<std::string>{"TestKeep"}, lua_scripting::LuaScriptEngine::SpellHandlerNames());
+	EXPECT_EQ(std::vector<std::string>{"TestToggle"},
+			lua_scripting::LuaScriptEngine::DisabledSpellHandlerNames(directory_));
+
+	EXPECT_FALSE(spells::SetLuaSpellHandlerEnabled("TestToggle", false, directory_).success);
+
+	const auto on = spells::SetLuaSpellHandlerEnabled("TestToggle", true, directory_);
+	ASSERT_TRUE(on.success) << on.error;
+	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestToggle.lua"));
+	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestToggle.lua.off"));
+	EXPECT_EQ((std::vector<std::string>{"TestKeep", "TestToggle"}),
+			lua_scripting::LuaScriptEngine::SpellHandlerNames());
+	EXPECT_TRUE(lua_scripting::LuaScriptEngine::DisabledSpellHandlerNames(directory_).empty());
+}
+
+TEST_F(LuaManualRegistryTest, EnablingBrokenHandlerKeepsItDisabled) {
+	Write("TestKeep.lua", "return function(ctx) return true end\n");
+	Write("TestBroken.lua.off", "return function(ctx) if then end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	const auto on = spells::SetLuaSpellHandlerEnabled("TestBroken", true, directory_);
+	EXPECT_FALSE(on.success);
+	EXPECT_FALSE(on.error.empty());
+	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestBroken.lua.off"));
+	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestBroken.lua"));
+	EXPECT_EQ(std::vector<std::string>{"TestKeep"}, lua_scripting::LuaScriptEngine::SpellHandlerNames());
+}
+
+TEST_F(LuaManualRegistryTest, ToggleRefusesWhenBothVersionsExist) {
+	Write("TestDup.lua", "return function(ctx) return true end\n");
+	Write("TestDup.lua.off", "return function(ctx) return false end\n");
+
+	EXPECT_FALSE(spells::SetLuaSpellHandlerEnabled("TestDup", false, directory_).success);
+	EXPECT_FALSE(spells::SetLuaSpellHandlerEnabled("TestDup", true, directory_).success);
+	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestDup.lua"));
+	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestDup.lua.off"));
+}
+
+TEST_F(LuaManualRegistryTest, SavingDisabledHandlerWritesOffFileOnly) {
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	const auto saved = spells::SaveDisabledLuaSpellHandler(
+			"TestOff", "return function(ctx) return true end\n", directory_);
+	ASSERT_TRUE(saved.success) << saved.error;
+	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestOff.lua.off"));
+	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestOff.lua"));
+	EXPECT_TRUE(lua_scripting::LuaScriptEngine::SpellHandlerNames().empty());
+
+	EXPECT_FALSE(spells::SaveDisabledLuaSpellHandler(
+			"TestBad", "return function(ctx) if then end\n", directory_).success);
+	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestBad.lua.off"));
+}
 
 TEST_F(LuaManualRegistryTest, CompilesCachesAndExecutesHandler) {
 	Write("TestSuccess.lua", "return function(ctx) return true end\n");

@@ -124,6 +124,26 @@ bool ManualHandlerReferencesAreCovered(const std::vector<std::string> &lua_handl
 	return true;
 }
 
+// Builds the registry from `directory` and commits it only if every <manual_cast> still
+// resolves; otherwise the live registry is left untouched.
+bool RebuildAndCommitLuaRegistry(const std::filesystem::path &directory, const char *operation,
+		std::string &error) {
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory);
+	if (!lua_registry.success) {
+		error = "реестр Lua-обработчиков не собрался: " + lua_registry.error;
+		return false;
+	}
+	std::string coverage_error;
+	if (!ManualHandlerReferencesAreCovered(lua_registry.handler_names, coverage_error)) {
+		error = "заклинание осталось бы без обработчика: " + coverage_error;
+		return false;
+	}
+	const auto handler_count = lua_registry.handler_names.size();
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
+	LogLuaRegistryLoaded(handler_count, operation);
+	return true;
+}
+
 } // namespace
 
 namespace spells {
@@ -188,29 +208,79 @@ LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const
 		return result;
 	}
 
-	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerDirectory() / (name + ".lua");
+	const auto &directory = lua_scripting::LuaScriptEngine::SpellHandlerDirectory();
+	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, name, false);
 	std::string write_error;
 	if (!WriteLuaHandlerFile(path, source, write_error)) {
 		result.error = write_error;
 		return result;
 	}
 
-	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(
-			lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
-	if (!lua_registry.success) {
-		result.error = "saved to '" + path.string() + "', but rebuilding the Lua registry failed: "
-				+ lua_registry.error;
+	std::string rebuild_error;
+	if (!RebuildAndCommitLuaRegistry(directory, "hot-reloaded (single handler)", rebuild_error)) {
+		result.error = "файл '" + path.string() + "' записан, но не применен: " + rebuild_error;
 		return result;
 	}
-	std::string coverage_error;
-	if (!ManualHandlerReferencesAreCovered(lua_registry.handler_names, coverage_error)) {
-		result.error = "saved to '" + path.string() + "', but not applied: " + coverage_error;
+	result.success = true;
+	return result;
+}
+
+LuaHandlerSaveResult SaveDisabledLuaSpellHandler(const std::string &name, const std::string &source,
+		const std::filesystem::path &directory) {
+	LuaHandlerSaveResult result;
+	const auto validation = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(name, source);
+	if (!validation.success) {
+		result.error = validation.error;
+		return result;
+	}
+	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, name, true);
+	result.success = WriteLuaHandlerFile(path, source, result.error);
+	return result;
+}
+
+LuaHandlerSaveResult SetLuaSpellHandlerEnabled(const std::string &name, bool enabled,
+		const std::filesystem::path &directory) {
+	using lua_scripting::LuaScriptEngine;
+	LuaHandlerSaveResult result;
+	if (!LuaScriptEngine::IsValidSpellHandlerName(name)) {
+		result.error = "некорректное имя обработчика '" + name + "'";
+		return result;
+	}
+	const auto live_path = LuaScriptEngine::SpellHandlerPath(directory, name, false);
+	const auto disabled_path = LuaScriptEngine::SpellHandlerPath(directory, name, true);
+	const auto &from = enabled ? disabled_path : live_path;
+	const auto &to = enabled ? live_path : disabled_path;
+
+	std::error_code fs_error;
+	if (!std::filesystem::exists(from, fs_error)) {
+		result.error = enabled
+				? "выключенного обработчика '" + name + "' нет"
+				: "включенного Lua-обработчика '" + name + "' нет";
+		return result;
+	}
+	if (std::filesystem::exists(to, fs_error)) {
+		result.error = "рядом уже лежит '" + to.string() + "' -- уберите лишнюю версию файла";
+		return result;
+	}
+	std::filesystem::rename(from, to, fs_error);
+	if (fs_error) {
+		result.error = "не удалось переименовать '" + from.string() + "': " + fs_error.message();
 		return result;
 	}
 
-	const auto handler_count = lua_registry.handler_names.size();
-	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
-	LogLuaRegistryLoaded(handler_count, "hot-reloaded (single handler)");
+	std::string rebuild_error;
+	if (!RebuildAndCommitLuaRegistry(directory,
+			enabled ? "reloaded (handler enabled)" : "reloaded (handler disabled)", rebuild_error)) {
+		std::error_code undo_error;
+		std::filesystem::rename(to, from, undo_error);
+		if (undo_error) {
+			err_log("Cannot rename Lua manual handler '%s' back to '%s': %s",
+					to.string().c_str(), from.string().c_str(), undo_error.message().c_str());
+		}
+		result.error = rebuild_error;
+		return result;
+	}
+	log("Lua manual handler '%s' %s.", name.c_str(), enabled ? "enabled" : "disabled");
 	result.success = true;
 	return result;
 }

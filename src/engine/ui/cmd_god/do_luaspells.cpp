@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <set>
+#include <sstream>
 #include <unordered_map>
 #include <vector>
 
@@ -45,9 +46,62 @@ std::string JoinSpellNames(const std::vector<ESpell> &spells) {
 	return out;
 }
 
+// "off"/"on" (or the Russian forms) switch one handler between Lua and its C++ fallback by
+// renaming <name>.lua <-> <name>.lua.off; the switch survives a reboot.
+bool ParseToggle(const std::string &word, bool &enable) {
+	if (word == "off" || word == "выкл" || word == "выключить") {
+		enable = false;
+		return true;
+	}
+	if (word == "on" || word == "вкл" || word == "включить") {
+		enable = true;
+		return true;
+	}
+	return false;
+}
+
+void ToggleLuaSpellHandler(CharData *ch, const std::string &name, bool enable) {
+	if (GetRealLevel(ch) < kLvlImplementator) {
+		SendMsgToChar("Включать и выключать Lua-обработчики могут только боги 34 уровня.\r\n", ch);
+		return;
+	}
+	if (name.empty()) {
+		SendMsgToChar("Синтаксис: luaspells on|off <ИмяОбработчика>\r\n", ch);
+		return;
+	}
+	const auto result = spells::SetLuaSpellHandlerEnabled(name, enable,
+			lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
+	if (!result.success) {
+		SendMsgToChar(fmt::format("Не удалось {} обработчик '{}': {}\r\n",
+				enable ? "включить" : "выключить", name, result.error), ch);
+		return;
+	}
+	if (enable) {
+		SendMsgToChar(fmt::format("Lua-обработчик '{}' включен.\r\n", name), ch);
+	} else {
+		SendMsgToChar(fmt::format("Lua-обработчик '{}' выключен, заклинание работает на C++. "
+				"Включить: luaspells on {}\r\n", name, name), ch);
+	}
+}
+
 } // namespace
 
-void DoLuaSpells(CharData *ch, char * /*argument*/, int /*cmd*/, int /*subcmd*/) {
+void DoLuaSpells(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
+	// Handler names are case-sensitive, so no one_argument() here: it lowercases.
+	std::istringstream words(argument ? argument : "");
+	std::string action;
+	std::string name;
+	words >> action >> name;
+	if (!action.empty()) {
+		bool enable = false;
+		if (!ParseToggle(action, enable)) {
+			SendMsgToChar("Синтаксис: luaspells -- список обработчиков, luaspells on|off <ИмяОбработчика>\r\n", ch);
+			return;
+		}
+		ToggleLuaSpellHandler(ch, name, enable);
+		return;
+	}
+
 	auto lua_names = lua_scripting::LuaScriptEngine::SpellHandlerNames();
 	auto cpp_names = CppManualHandlerNames();
 	std::sort(lua_names.begin(), lua_names.end());
@@ -79,9 +133,22 @@ void DoLuaSpells(CharData *ch, char * /*argument*/, int /*cmd*/, int /*subcmd*/)
 		}
 	}
 
+	const auto disabled_names = lua_scripting::LuaScriptEngine::DisabledSpellHandlerNames(lua_directory);
+	const std::set<std::string> disabled_set(disabled_names.begin(), disabled_names.end());
+	fmt::format_to(std::back_inserter(out), "\r\nВыключенные Lua-обработчики (заклинание работает на C++):\r\n");
+	if (disabled_names.empty()) {
+		fmt::format_to(std::back_inserter(out), "  (нет)\r\n");
+	} else {
+		int index = 0;
+		for (const auto &name : disabled_names) {
+			fmt::format_to(std::back_inserter(out), "{:3}. {:<24} заклинания: {}\r\n", ++index, name,
+					JoinSpellNames(handler_to_spells.contains(name) ? handler_to_spells.at(name) : std::vector<ESpell>{}));
+		}
+	}
+
 	std::vector<std::string> cpp_only;
 	for (const auto &name : cpp_names) {
-		if (!lua_set.contains(name)) {
+		if (!lua_set.contains(name) && !disabled_set.contains(name)) {
 			cpp_only.push_back(name);
 		}
 	}
@@ -96,8 +163,9 @@ void DoLuaSpells(CharData *ch, char * /*argument*/, int /*cmd*/, int /*subcmd*/)
 		}
 	}
 
-	fmt::format_to(std::back_inserter(out), "\r\nИтого: {} на Lua, {} только на C++.\r\n",
-			lua_names.size(), cpp_only.size());
+	fmt::format_to(std::back_inserter(out), "\r\nИтого: {} на Lua, {} выключено, {} только на C++.\r\n"
+			"Выключить/включить обработчик: luaspells off|on <ИмяОбработчика>\r\n",
+			lua_names.size(), disabled_names.size(), cpp_only.size());
 
 	page_string(ch->desc, to_string(out));
 }

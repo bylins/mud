@@ -17,6 +17,9 @@ struct LuaSpellEditSession {
 	std::string handler_name;
 	std::string buffer;
 	bool creating_new = false;
+	// Opened from <name>.lua.off. Display only: where a save goes is decided by what is on disk
+	// at save time, since another god may switch the handler on or off meanwhile.
+	bool disabled = false;
 	// Non-zero while an async format request is in flight; matched against
 	// LuaFormatResult::request_id by ApplyLuaSpellEditFormatResult.
 	std::uint64_t lua_format_request_id = 0;

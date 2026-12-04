@@ -72,7 +72,8 @@ void LuaSpellEditDispMenu(DescriptorData *d) {
 			"&gQ)&n выйти\r\n"
 			"Выберите действие : ",
 			session->handler_name,
-			session->creating_new ? "новый файл" : "существующий файл",
+			session->creating_new ? "новый файл"
+					: (session->disabled ? "выключен, сохранение его не включит" : "существующий файл"),
 			session->dirty ? ", есть несохранённые изменения" : "").c_str(), d);
 }
 
@@ -98,11 +99,25 @@ void EnterLuaSpellEditSession(DescriptorData *d, const std::shared_ptr<LuaSpellE
 // The actual compile+write+registry-reload step. On failure the session is kept alive and the
 // menu redrawn so the admin can fix the buffer and retry.
 void CommitLuaSpellEditSave(DescriptorData *d, const std::shared_ptr<LuaSpellEditSession> &session) {
-	const auto save_result = spells::SaveAndReloadLuaSpellHandler(session->handler_name, session->buffer);
+	using lua_scripting::LuaScriptEngine;
+	const auto &directory = LuaScriptEngine::SpellHandlerDirectory();
+	std::error_code fs_error;
+	const bool save_disabled =
+			!std::filesystem::exists(LuaScriptEngine::SpellHandlerPath(directory, session->handler_name, false), fs_error)
+			&& std::filesystem::exists(LuaScriptEngine::SpellHandlerPath(directory, session->handler_name, true), fs_error);
+	const auto save_result = save_disabled
+			? spells::SaveDisabledLuaSpellHandler(session->handler_name, session->buffer, directory)
+			: spells::SaveAndReloadLuaSpellHandler(session->handler_name, session->buffer);
 	if (save_result.success) {
-		iosystem::write_to_output(fmt::format(
-				"Обработчик '{}' сохранён и применён немедленно.\r\n",
-				session->handler_name).c_str(), d);
+		if (save_disabled) {
+			iosystem::write_to_output(fmt::format(
+					"Обработчик '{}' сохранен, но остается выключенным. Включить: luaspells on {}\r\n",
+					session->handler_name, session->handler_name).c_str(), d);
+		} else {
+			iosystem::write_to_output(fmt::format(
+					"Обработчик '{}' сохранён и применён немедленно.\r\n",
+					session->handler_name).c_str(), d);
+		}
 		d->lua_spell_edit_session.reset();
 		d->state = EConState::kPlaying;
 	} else {
@@ -209,15 +224,34 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		ch->desc->lua_spell_edit_session.reset();
 	}
 
-	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerDirectory()
-			/ (handler_name + ".lua");
+	const auto &directory = lua_scripting::LuaScriptEngine::SpellHandlerDirectory();
+	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, handler_name, false);
 	std::error_code exists_error;
 	const bool exists = std::filesystem::exists(path, exists_error);
+	const bool disabled_exists = !exists && std::filesystem::exists(
+			lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, handler_name, true), exists_error);
 
 	auto session = std::make_shared<LuaSpellEditSession>();
 	session->handler_name = handler_name;
 
-	if (exists) {
+	if (disabled_exists) {
+		if (creating_new) {
+			SendMsgToChar(fmt::format(
+					"Обработчик '{}' выключен. Править: luaspelledit {}, включить: luaspells on {}\r\n",
+					handler_name, handler_name, handler_name), ch);
+			return;
+		}
+		std::string read_error;
+		auto source = lua_scripting::LuaScriptEngine::ReadSpellHandlerSource(handler_name, read_error, true);
+		if (!source) {
+			SendMsgToChar(fmt::format("Не удалось прочитать выключенный обработчик '{}': {}\r\n",
+					handler_name, read_error), ch);
+			return;
+		}
+		session->buffer = std::move(*source);
+		session->creating_new = false;
+		session->disabled = true;
+	} else if (exists) {
 		if (creating_new) {
 			SendMsgToChar(fmt::format(
 					"Файл '{}' уже существует -- используйте 'luaspelledit {}' для редактирования.\r\n",

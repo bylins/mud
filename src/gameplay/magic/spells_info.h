@@ -10,6 +10,7 @@
 #include "engine/structs/info_container.h"
 #include "gameplay/abilities/feats_constants.h"
 
+#include <filesystem>
 #include <set>
 #include <string>
 #include <vector>
@@ -55,6 +56,13 @@ struct LuaHandlerSaveResult {
 	std::string error;
 };
 LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source);
+// Writes <name>.lua.off without touching the registry: an edit to a disabled handler stays off.
+LuaHandlerSaveResult SaveDisabledLuaSpellHandler(const std::string &name, const std::string &source,
+		const std::filesystem::path &directory);
+// Renames <name>.lua <-> <name>.lua.off and rebuilds the registry from `directory`; on any
+// failure the rename is undone, so the handler stays as it was. Disabled = C++ fallback.
+LuaHandlerSaveResult SetLuaSpellHandlerEnabled(const std::string &name, bool enabled,
+		const std::filesystem::path &directory);
 
 // issue.perk-action-patching: one talent patch that targets a spell (which feat + the patch payload).
 struct TalentPatchRef {
