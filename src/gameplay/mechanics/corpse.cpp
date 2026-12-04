@@ -27,6 +27,7 @@ int get_virtual_race(CharData *mob);
 extern int max_npc_corpse_time, max_pc_corpse_time;
 extern void obj_to_corpse(ObjData *corpse, CharData *ch, int rnum, bool setload);
 extern ObjData::shared_ptr CreateCurrencyObj(long quantity);
+extern ObjData::shared_ptr CreateCurrencyObj(long quantity, int currency_vnum);
 
 namespace GlobalDrop {
 std::vector<table_drop> tables_drop;
@@ -388,6 +389,41 @@ void make_arena_corpse(CharData *ch, CharData *killer) {
 	PlaceObjToRoom(corpse.get(), ch->in_room);
 }
 
+// Смерть игрока: каждая валюта теряет drop процентов того, что на руках (банк не трогается).
+// Потерянное ложится в труп предметом-деньгами, только если валюте разрешено быть предметом (obj);
+// иначе оно просто пропадает. Куны от сотни, как и раньше, кладутся в кошелёк. Слава не теряется
+// никогда (зашито).
+static void DropCurrenciesOnDeath(CharData *ch, ObjData *corpse) {
+	for (const auto &[id, amounts] : currencies::HeldByChar(*ch)) {
+		const auto &cur = MUD::Currencies().FindAvailableItem(id);
+		if (cur.GetId() < 0 || cur.GetId() == currencies::kGloryVnum || amounts.hand <= 0) {
+			continue;
+		}
+		const long lost = amounts.hand * cur.GetDropOnDeath() / 100;
+		if (lost <= 0) {
+			continue;
+		}
+		currencies::RemoveHand(*ch, id, lost);
+		if (!cur.IsObjectable()) {
+			continue;
+		}
+		if (cur.GetId() != currencies::kGoldVnum) {
+			if (const auto money = CreateCurrencyObj(lost, cur.GetId())) {
+				PlaceObjIntoObj(money.get(), corpse);
+			}
+			continue;
+		}
+		const auto money = CreateCurrencyObj(lost);
+		ObjData *purse = lost >= 100 ? system_obj::create_purse(ch, lost) : nullptr;
+		if (purse) {
+			PlaceObjIntoObj(money.get(), purse);
+			PlaceObjIntoObj(purse, corpse);
+		} else {
+			PlaceObjIntoObj(money.get(), corpse);
+		}
+	}
+}
+
 ObjData *make_corpse(CharData *ch, CharData *killer) {
 	ObjData *obj, *next_obj;
 	int i;
@@ -452,26 +488,11 @@ ObjData *make_corpse(CharData *ch, CharData *killer) {
 
 	// transfer gold
 	// following 'if' clause added to fix gold duplication loophole
-	if (currencies::GetHand(*ch, currencies::kGold) > 0) {
-		if (ch->IsNpc()) {
-			const auto money = CreateCurrencyObj(currencies::GetHand(*ch, currencies::kGold));
-			PlaceObjIntoObj(money.get(), corpse.get());
-		} else {
-			const int amount = currencies::GetHand(*ch, currencies::kGold);
-			const auto money = CreateCurrencyObj(amount);
-			ObjData *purse = nullptr;
-			if (amount >= 100) {
-				purse = system_obj::create_purse(ch, amount);
-				if (purse) {
-					PlaceObjIntoObj(money.get(), purse);
-					PlaceObjIntoObj(purse, corpse.get());
-				}
-			}
-
-			if (!purse) {
-				PlaceObjIntoObj(money.get(), corpse.get());
-			}
-		}
+	if (!ch->IsNpc()) {
+		DropCurrenciesOnDeath(ch, corpse.get());
+	} else if (currencies::GetHand(*ch, currencies::kGold) > 0) {
+		const auto money = CreateCurrencyObj(currencies::GetHand(*ch, currencies::kGold));
+		PlaceObjIntoObj(money.get(), corpse.get());
 		currencies::SetHand(*ch, currencies::kGold, 0);
 	}
 

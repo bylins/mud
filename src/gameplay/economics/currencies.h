@@ -170,6 +170,8 @@ class CurrencyInfo : public info_container::BaseItem<int> {
 	[[nodiscard]] bool IsTransferableToOther() const { return transferable_to_other_; };
 	// Налог с банковского перевода суммы amount: transfer_tax процентов, но не меньше transfer_tax_min.
 	[[nodiscard]] long GetTransferTax(long amount) const;
+	// Сколько процентов того, что на руках, игрок теряет при смерти.
+	[[nodiscard]] int GetDropOnDeath() const { return drop_on_death_; };
 
 	[[nodiscard]] EGender GetGender() const { return gender_; };
 	[[nodiscard]] long GetMaxAmount() const { return max_amount_; };
