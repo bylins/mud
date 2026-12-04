@@ -5021,10 +5021,10 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (c) {
 		if (add_trigger(SCRIPT(c).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_MOB_VNUM(c));
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
-									   ListAttachedTriggers(SCRIPT(c).get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
+			//       ListAttachedTriggers(SCRIPT(c).get())));
 		} else {
 			// issue #4207: единственная ветка, которая раньше уходила молча
 			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
@@ -5041,10 +5041,10 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 		if (add_trigger(o->get_script().get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_OBJ_VNUM(o));
 			world_objects.update_obj_indices(o);
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
-									   ListAttachedTriggers(o->get_script().get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
+			//       ListAttachedTriggers(o->get_script().get())));
 		} else {
 			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
 			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
@@ -5058,10 +5058,10 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (r) {
 		if (add_trigger(SCRIPT(r).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, r->vnum);
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
-									   ListAttachedTriggers(SCRIPT(r).get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
+			//       ListAttachedTriggers(SCRIPT(r).get())));
 		} else {
 			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
 			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
