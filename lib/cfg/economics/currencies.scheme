@@ -14,6 +14,7 @@
 		<attr name="mode" type="enum" enum="EItemMode" desc="kEnabled / kDisabled"/>
 		<child tag="permits"/>
 		<child tag="limits"/>
+		<child tag="clan"/>
 		<child tag="flags"/>
 	</tag>
 	<tag name="permits" desc="What players may do with this currency">
@@ -22,9 +23,14 @@
 		<attr name="bank" type="bool" desc="May be stored in a bank"/>
 		<attr name="transfer" type="bool" desc="May be transferred"/>
 		<attr name="transfer_other" type="bool" desc="May be transferred to another account"/>
-		<attr name="transfer_tax" type="int" min="0" max="100" desc="Transfer tax, percent"/>
-		<attr name="drop" type="int" min="0" max="100" desc="Percent kept on death"/>
-		<attr name="clan_tax" type="int" min="0" max="100" desc="Max clan tax, percent"/>
+		<attr name="transfer_tax" type="int" min="0" max="99" desc="Transfer tax, percent"/>
+		<attr name="transfer_tax_min" type="int" min="0" max="2000000000" desc="Minimum transfer tax, in the currency itself (default 5)"/>
+		<attr name="drop" type="int" min="0" max="100" desc="Percent of the amount in hand a player loses on death (it lands in the corpse only if obj allows; otherwise it vanishes)"/>
+	</tag>
+	<tag name="clan" desc="Currency parameters for clans (no tag = no clan tax in this currency)">
+		<attr name="tax" type="int" min="0" max="100" desc="Default clan tax for a new clan, percent (never above tax_cap)"/>
+		<attr name="tax_cap" type="int" min="0" max="100" desc="Max clan tax a clan may set, percent; 0 = no clan tax in this currency (the clan treasury holds kunas only)"/>
+		<attr name="tax_free" type="int" min="0" max="2000000000" desc="Amounts below this are not taxed by the clan (default 100)"/>
 	</tag>
 	<tag name="limits" desc="Numeric limits">
 		<attr name="max" type="int" min="0" max="2000000000" desc="Maximum amount a character may hold"/>

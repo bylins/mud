@@ -416,7 +416,9 @@ void Clan::ClanLoadSingle(const std::string &index) {
 			file >> tempClan->pk;
 		} else if (buffer == "GoldTax:") {
 			file >> tempClan->gold_tax_pct_;
-			if (tempClan->gold_tax_pct_ > MAX_GOLD_TAX_PCT) {
+			// Предел налога задаёт конфиг валют (clan_tax_cap) и проверяется при сборе: если его
+			// понизили, сохранённый налог дружины не теряется. Отсекаем только заведомый мусор.
+			if (tempClan->gold_tax_pct_ < 0 || tempClan->gold_tax_pct_ > 100) {
 				log("Clan has invalid tax (%ld), remove from list (%s).",
 					tempClan->gold_tax_pct_, filename.c_str());
 				break;
@@ -1130,7 +1132,7 @@ void Clan::HouseInfo(CharData *ch) {
 			   << bank / total_tax << " "
 			   << grammar::GetDeclensionInNumber(bank / total_tax, grammar::EWhat::kDay) << ".\r\n";
 	}
-	buffer << "Налог для ратников дружины: " << get_gold_tax_pct() << "%\r\n";
+	buffer << "Налог для ратников дружины: " << ClanSystem::EffectiveGoldTaxPct(*this) << "%\r\n";
 
 	SendMsgToChar(buffer.str(), ch);
 	exp_history.show(ch);
@@ -2080,6 +2082,8 @@ void Clan::HcontrolBuild(CharData *ch, std::string &buffer) {
 	tempClan->out_rent = out_rent;
 	tempClan->chest_room = rent;
 	tempClan->guard = guard;
+	// налог новой дружины -- по умолчанию из конфига валют (clan_tax у кун)
+	tempClan->gold_tax_pct_ = MUD::Currency(currencies::kGoldVnum).GetClanTax();
 	// пишем воеводу
 	native_text::capitalize_first(owner);
 	tempClan->owner = owner;
@@ -2301,13 +2305,14 @@ bool Clan::PutChest(CharData *ch, ObjData *obj, ObjData *chest) {
 	}
 
 	if (obj->get_type() == EObjType::kMoney) {
+		const auto &cur = currencies::MoneyObjCurrency(*obj);
 		long gold = GET_OBJ_VAL(obj, 0);
 		if (privilege::IsImmortal(ch)) {
 			RemoveObjFromChar(obj);
 			ExtractObjFromWorld(obj);
-			currencies::AddHand(*ch, currencies::kGold, gold);
+			currencies::AddHand(*ch, cur.GetId(), gold);
 			SendMsgToChar(ch, "Вам это не положено! Вы вновь обрели %ld %s.\r\n",
-						  gold, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(gold, grammar::ECase::kNom).c_str());
+						  gold, cur.GetNameWithAmount(gold, grammar::ECase::kAcc).c_str());
 			return true;
 		}
 		// здесь и далее: в случае переполнения  - кладем сколько можем, остальное возвращаем чару
@@ -4341,11 +4346,12 @@ bool Clan::put_ingr_chest(CharData *ch, ObjData *obj, ObjData *chest) {
 					  obj->get_PName(grammar::ECase::kNom).c_str());
 
 		if (obj->get_type() == EObjType::kMoney) {
+			const auto &cur = currencies::MoneyObjCurrency(*obj);
 			int howmany = GET_OBJ_VAL(obj, 0);
 			RemoveObjFromChar(obj);
 			ExtractObjFromWorld(obj);
-			currencies::AddHand(*ch, currencies::kGold, howmany);
-			SendMsgToChar(ch, "Вы вновь обрели %d %s.\r\n", howmany, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(howmany, grammar::ECase::kNom).c_str());
+			currencies::AddHand(*ch, cur.GetId(), howmany);
+			SendMsgToChar(ch, "Вы вновь обрели %d %s.\r\n", howmany, cur.GetNameWithAmount(howmany, grammar::ECase::kAcc).c_str());
 		}
 	} else if (obj->has_flag(EObjFlag::kNodrop)
 		|| obj->has_flag(EObjFlag::kZonedecay)
@@ -4566,41 +4572,53 @@ void init_xhelp() {
 	HelpSystem::add_dynamic("INTERNETLINKS", out.str());
 }
 
-const char *GOLD_TAX_FORMAT =
-	"Формат команды: клан налог <число от 0 до 25>\r\n"
-	"Устанавливает процент автоматических отчислений в казну дружины.\r\n";
+// Налог дружины в кунах, который действует сейчас: назначенный дружиной, но не выше предела
+// из конфига валют (clan_tax_cap). Предел 0 -- налога в кунах нет вовсе.
+long EffectiveGoldTaxPct(const Clan &clan) {
+	return std::min<long>(clan.get_gold_tax_pct(), MUD::Currency(currencies::kGoldVnum).GetClanTaxCap());
+}
 
 void tax_manage(CharData *ch, std::string &buffer) {
 	if (!CLAN(ch)) return;
+
+	const int cap = MUD::Currency(currencies::kGoldVnum).GetClanTaxCap();
+	if (cap <= 0) {
+		SendMsgToChar("Дружины не собирают налог в кунах.\r\n", ch);
+		return;
+	}
+	const std::string format = fmt::format(
+		"Формат команды: клан налог <число от 0 до {}>\r\n"
+		"Устанавливает процент автоматических отчислений в казну дружины.\r\n", cap);
 
 	utils::Trim(buffer);
 	if (!buffer.empty()) {
 		try {
 			int tax = std::stoi(buffer, nullptr, 10);
-			if (tax <= MAX_GOLD_TAX_PCT) {
+			if (tax >= 0 && tax <= cap) {
 				CLAN(ch)->set_gold_tax_pct(tax);
 				SendMsgToChar(ch, "Налог для ратников дружины установлен в %d%%\r\n", tax);
 			} else {
-				SendMsgToChar(GOLD_TAX_FORMAT, ch);
+				SendMsgToChar(format, ch);
 			}
 		}
-		catch (const std::invalid_argument &) {
-			SendMsgToChar(GOLD_TAX_FORMAT, ch);
+		catch (const std::logic_error &) {
+			SendMsgToChar(format, ch);
 		}
 	} else {
-		SendMsgToChar(ch, "Текущий налог для ратников дружины: %ld%%\r\n%s",
-					  CLAN(ch)->get_gold_tax_pct(), GOLD_TAX_FORMAT);
+		SendMsgToChar(fmt::format("Текущий налог для ратников дружины: {}%\r\n{}",
+								  EffectiveGoldTaxPct(*CLAN(ch)), format), ch);
 	}
 }
 
 long do_gold_tax(CharData *ch, long gold) {
-	if (gold >= MIN_GOLD_TAX_AMOUNT
+	const long pct = CLAN(ch) ? EffectiveGoldTaxPct(*CLAN(ch)) : 0;
+	if (gold >= MUD::Currency(currencies::kGoldVnum).GetClanTaxFree()
 #ifndef TEST_BUILD
 		&& !privilege::IsImmortal(ch)
 #endif
-		&& CLAN(ch) && CLAN(ch)->get_gold_tax_pct() > 0
+		&& pct > 0
 		&& CLAN_MEMBER(ch)) {
-		const long tax = (gold * CLAN(ch)->get_gold_tax_pct()) / 100;
+		const long tax = (gold * pct) / 100;
 		if (tax <= 0) return false;
 
 		// TODO: мб вынести как в desc_count для версии с окончаниями?
