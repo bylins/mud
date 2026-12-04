@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <class id="kMerchant">
-    <experience_table id="kAssasineTable"/>
+    <experience_table id="kWarriorTable"/>
     <stats>
         <base_stats>
             <stat id="kStr"	gen_min="18"	gen_max="21"	auto="18"	cap="60"/>
