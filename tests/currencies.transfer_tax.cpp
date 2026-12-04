@@ -54,10 +54,10 @@ TEST(CurrencyTransferTax, RealConfigKeepsTheOldKunaTax) {
 TEST(CurrencyTransferTax, PercentAndMinimumComeFromConfig) {
 	const auto all = BuildFrom(
 		R"(<currency text_id="kZlatnik" vnum="8" mode="kEnabled">)"
-		R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" transfer_tax="25" transfer_tax_min="40" drop="100" clan_tax="25" />)"
+		R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" transfer_tax="25" transfer_tax_min="40" drop="100" />)"
 		R"(<flags locked="N" /></currency>)"
 		R"(<currency text_id="kNogata" vnum="7" mode="kEnabled">)"
-		R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" transfer_tax="10" transfer_tax_min="0" drop="100" clan_tax="25" />)"
+		R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" transfer_tax="10" transfer_tax_min="0" drop="100" />)"
 		R"(<flags locked="N" /></currency>)");
 	const auto &zlatnik = *all.at("kZlatnik");
 	EXPECT_EQ(zlatnik.GetTransferTax(100), 40);    // 25 меньше минимума
@@ -70,10 +70,10 @@ TEST(CurrencyTransferTax, PercentAndMinimumComeFromConfig) {
 TEST(CurrencyTransferTax, MinimumDefaultsToFiveAndIsNeverNegative) {
 	const auto all = BuildFrom(
 		R"(<currency text_id="kZlatnik" vnum="8" mode="kEnabled">)"
-		R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" transfer_tax="5" drop="100" clan_tax="25" />)"
+		R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" transfer_tax="5" drop="100" />)"
 		R"(<flags locked="N" /></currency>)"
 		R"(<currency text_id="kNogata" vnum="7" mode="kEnabled">)"
-		R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" transfer_tax="0" transfer_tax_min="-10" drop="100" clan_tax="25" />)"
+		R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" transfer_tax="0" transfer_tax_min="-10" drop="100" />)"
 		R"(<flags locked="N" /></currency>)");
 	EXPECT_EQ(all.at("kZlatnik")->GetTransferTax(10), 5);   // атрибута нет -- минимум 5
 	EXPECT_EQ(all.at("kNogata")->GetTransferTax(10), 0);    // отрицательный минимум срезан до 0

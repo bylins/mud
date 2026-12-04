@@ -305,22 +305,31 @@ ItemPtr CurrencyInfoBuilder::ParseCurrency(DataNode node) {
 				currency_info->transfer_tax_min_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
 			}
 			currency_info->drop_on_death_ = std::clamp(parse::ReadAsInt(node.GetValue("drop")), 0, 100);
-			if (const char *v = node.GetValue("clan_tax_free"); v && *v) {
-				currency_info->clan_tax_free_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
-			}
-			if (const char *v = node.GetValue("clan_tax_cap"); v && *v) {
-				currency_info->clan_tax_cap_ = std::clamp(parse::ReadAsInt(v), 0, 100);
-			}
-			currency_info->clan_tax_ = std::clamp(parse::ReadAsInt(node.GetValue("clan_tax")), 0,
-												  currency_info->clan_tax_cap_);
-			// Казна дружины хранит только куны: налог в другой валюте собрать некуда.
-			if (currency_info->clan_tax_cap_ > 0 && currency_info->GetId() != kGoldVnum) {
-				err_log("currency '%s': clan_tax_cap=%d has no effect, the clan treasury holds kunas only.",
-						currency_info->name_.c_str(), currency_info->clan_tax_cap_);
-			}
-
 		} catch (std::runtime_error &e) {
 			err_log("incorrect permits (%s) in currency '%s'.", e.what(), currency_info->name_.c_str());
+		}
+		node.GoToParent();
+	}
+
+	// Параметры валюты для дружин. Тега нет -- налога в казну дружины в этой валюте нет.
+	if (node.GoToChild("clan")) {
+		try {
+			if (const char *v = node.GetValue("tax_free"); v && *v) {
+				currency_info->clan_tax_free_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
+			}
+			if (const char *v = node.GetValue("tax_cap"); v && *v) {
+				currency_info->clan_tax_cap_ = std::clamp(parse::ReadAsInt(v), 0, 100);
+			}
+			if (const char *v = node.GetValue("tax"); v && *v) {
+				currency_info->clan_tax_ = std::clamp(parse::ReadAsInt(v), 0, currency_info->clan_tax_cap_);
+			}
+			// Казна дружины хранит только куны: налог в другой валюте собрать некуда.
+			if (currency_info->clan_tax_cap_ > 0 && currency_info->GetId() != kGoldVnum) {
+				err_log("currency '%s': clan tax_cap=%d has no effect, the clan treasury holds kunas only.",
+						currency_info->name_.c_str(), currency_info->clan_tax_cap_);
+			}
+		} catch (std::runtime_error &e) {
+			err_log("incorrect clan parameters (%s) in currency '%s'.", e.what(), currency_info->name_.c_str());
 		}
 		node.GoToParent();
 	}
