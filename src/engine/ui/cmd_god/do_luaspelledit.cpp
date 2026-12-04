@@ -23,7 +23,8 @@ namespace {
 
 using lua_scripting::LuaSpellEditSession;
 
-const char kNewHandlerTemplate[] = "return function(ctx)\n\treturn true\nend\n";
+// Two-space indent, matching what the formatter writes on save.
+const char kNewHandlerTemplate[] = "return function(ctx)\n  return true\nend\n";
 
 // one_argument()/two_arguments() lowercase everything they copy, which would mangle a
 // case-sensitive handler name like "SpellCreateWater" -- split on whitespace ourselves instead.

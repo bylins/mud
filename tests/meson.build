@@ -140,6 +140,7 @@ test_sources = files(
     'spell_messages.cpp',
     'common_messages.cpp',
     'lua.manual_dispatcher.cpp',
+    'lua.formatter.cpp',
     'skill_messages.cpp',
     'fight_messages.cpp',
     'file_crc.cpp',
