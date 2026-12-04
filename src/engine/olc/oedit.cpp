@@ -1974,13 +1974,22 @@ void oedit_parse(DescriptorData *d, char *arg) {
 							break;
 					}
 					break;
-				case EObjType::kMoney:
-					if (!currencies::CanBeMoneyObject(MUD::Currency(number))) {
+				case EObjType::kMoney: {
+					const auto &currency = MUD::Currency(number);
+					if (!currencies::CanBeMoneyObject(currency)) {
 						SendMsgToChar("Такой валюты в предмете быть не может, повторите.\r\n", d->character.get());
 						oedit_disp_val2_menu(d);
 						return;
 					}
+					// Запрет obj="0" -- про игроков: такую валюту нельзя бросить на землю, чтобы её
+					// не передавали другим (праздничные награды и т.п.). Билдеру предмет из неё
+					// сделать можно, но пусть знает, что делает.
+					if (!currency.IsObjectable()) {
+						SendMsgToChar("Эту валюту запрещено бросать на землю. Будьте внимательны, "
+									  "надеемся, вы знаете, что делаете.\r\n", d->character.get());
+					}
 					break;
+				}
 				default: break;
 			}
 			if (need_break)

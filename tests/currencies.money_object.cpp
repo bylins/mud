@@ -4,6 +4,8 @@
 // как внум валюты. По конфигу 3 -- бронзовые гривны, снежинки -- 9, так что «снежинки» давали
 // гривны; слава в списке была, хотя предметом она быть не должна, а прочих валют не было вовсе.
 // Теперь и список, и проверка ввода идут от currencies::CanBeMoneyObject по настоящему конфигу.
+// Слава отсечена в коде; разрешение obj из конфига номинал не ограничивает (оно про то, можно ли
+// игроку бросить валюту на землю), поэтому снежинки с obj="0" годятся -- OLC лишь предупреждает.
 
 #include <gtest/gtest.h>
 
@@ -56,6 +58,26 @@ TEST(CurrencyMoneyObject, DisabledCurrencyIsNotOffered) {
 	std::remove(kSrc);
 	EXPECT_FALSE(verdicts.at("kSnowflake"));
 	EXPECT_TRUE(verdicts.at("kZlatnik"));
+}
+
+TEST(CurrencyMoneyObject, DropBanDoesNotForbidTheItem) {
+	// obj="0" запрещает игроку бросать валюту на землю, а не билдеру делать из неё предмет.
+	const char *kSrc = "currencies_money_object_obj_src.xml";
+	{
+		std::ofstream f(kSrc);
+		f << R"(<currencies>)"
+			 R"(<currency text_id="kSnowflake" vnum="9" mode="kEnabled">)"
+			 R"(<permits give="0" obj="0" bank="0" transfer="0" transfer_other="0" />)"
+			 R"(<flags locked="N" /></currency>)"
+			 R"(<currency text_id="kGlory" vnum="1" mode="kEnabled">)"
+			 R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" />)"
+			 R"(<flags locked="Y" /></currency>)"
+			 R"(</currencies>)";
+	}
+	const auto verdicts = Verdicts(kSrc);
+	std::remove(kSrc);
+	EXPECT_TRUE(verdicts.at("kSnowflake"));
+	EXPECT_FALSE(verdicts.at("kGlory"));   // славу не разрешает и obj="1": она отсечена в коде
 }
 
 }  // namespace

@@ -203,7 +203,9 @@ const CurrencyInfo *FindBySearch(const std::string &word);
 // лавка. Зовётся из boot_db после загрузки мира и лавок.
 void CheckMoneyPrototypes();
 // Может ли валюта быть номиналом предмета-денег (#4296). Номинал -- внум валюты в values[1].
-// Годится любая действующая валюта, кроме славы: слава -- не деньги, предметом она не бывает.
+// Годится любая действующая валюта, кроме славы: слава -- не деньги, предметом она не бывает,
+// и это зашито в коде. Разрешение obj из конфига здесь не участвует: оно запрещает игроку
+// бросать валюту на землю, а OLC при таком запрете только предупреждает билдера.
 [[nodiscard]] bool CanBeMoneyObject(const CurrencyInfo &currency);
 
 class CurrencyInfoBuilder : public info_container::IItemBuilder<CurrencyInfo> {
