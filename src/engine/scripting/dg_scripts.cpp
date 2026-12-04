@@ -167,6 +167,21 @@ void trig_log(Trigger *trig, std::string msg, LogMode type) {
 			   type);
 }
 
+// Начисление или списание валюты триггером -- в денежный лог, как у %actor.gold% (#4055). Пишется
+// фактическое изменение кошелька: потолок валюты или отказ стража (слава) его урезают. Самому игроку
+// не пишем: сказать ему -- дело автора триггера.
+static void LogTriggerCurrency(CharData *ch, const currencies::CurrencyInfo &currency, long change, Trigger *trig) {
+	if (change == 0 || ch->IsNpc()) {
+		return;
+	}
+	const long amount = change > 0 ? change : -change;
+	mudlog(fmt::format("<{}> {{{}}} {} триггером {} {}. [Trigger: {}, Vnum: {}]",
+					   GET_PAD(ch, 0), GET_ROOM_VNUM(ch->in_room), change > 0 ? "получил" : "потерял",
+					   amount, currency.GetNameWithAmount(amount, grammar::ECase::kAcc),
+					   GET_TRIG_NAME(trig), GET_TRIG_VNUM(trig)),
+		   NRM, kLvlGreatGod, MONEY_LOG, true);
+}
+
 // issue #4207: тихий близнец trig_log -- пишет только в файл сислога, без потока богам.
 // Нужен для диагностики, которая выдаёт строку на каждое исполнение: в ERRLOG такое уходит
 // богам на экран и забивает его.
@@ -2681,11 +2696,14 @@ void find_replacement(void *go,
 				const auto &money_cur = currencies::FindByTextIdNoCase(args[0]);
 				if (money_cur.GetId() >= 0) {
 					const long amount = atol(args[1].c_str());
+					const long before = currencies::GetHand(*mob, money_cur.GetTextId());
 					if (amount >= 0) {
 						currencies::AddHand(*mob, money_cur.GetTextId(), amount);
 					} else {
 						currencies::RemoveHand(*mob, money_cur.GetTextId(), -amount);
 					}
+					LogTriggerCurrency(mob, money_cur,
+									   currencies::GetHand(*mob, money_cur.GetTextId()) - before, trig);
 				} else {
 					char errbuf[kMaxInputLength];
 					snprintf(errbuf, sizeof(errbuf), "actor.AddCurrency: unknown currency '%s'!", args[0].c_str());
@@ -5978,7 +5996,8 @@ void do_dg_add_currency(void * /*go*/, Script * /*sc*/, Trigger *trig, int/* scr
 		trig_log(trig, "dg_addcurrency: cannot locate target!");
 		return;
 	}
-	currencies::AddHand(*ch, cur->GetTextId(), atoi(value_c));
+	const long added = currencies::AddHand(*ch, cur->GetTextId(), atoi(value_c));
+	LogTriggerCurrency(ch, *cur, added, trig);
 }
 
 int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
