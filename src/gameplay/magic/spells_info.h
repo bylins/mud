@@ -63,6 +63,9 @@ LuaHandlerSaveResult SaveDisabledLuaSpellHandler(const std::string &name, const 
 // failure the rename is undone, so the handler stays as it was. Disabled = C++ fallback.
 LuaHandlerSaveResult SetLuaSpellHandlerEnabled(const std::string &name, bool enabled,
 		const std::filesystem::path &directory);
+// Deletes a stale <name>.lua.off lying next to a live <name>.lua. Refuses when there is no live
+// file, so the only copy of a handler is never thrown away. The registry is not touched.
+LuaHandlerSaveResult DropDisabledLuaSpellHandler(const std::string &name, const std::filesystem::path &directory);
 
 // issue.perk-action-patching: one talent patch that targets a spell (which feat + the patch payload).
 struct TalentPatchRef {

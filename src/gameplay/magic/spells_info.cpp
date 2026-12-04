@@ -259,7 +259,8 @@ LuaHandlerSaveResult SetLuaSpellHandlerEnabled(const std::string &name, bool ena
 		return result;
 	}
 	if (std::filesystem::exists(to, fs_error)) {
-		result.error = "рядом уже лежит '" + to.string() + "' -- уберите лишнюю версию файла";
+		result.error = "лежат обе версии, '" + live_path.string() + "' и '" + disabled_path.string()
+				+ "'. Посмотреть выключенную: luaspelledit " + name + " off, удалить ее: luaspells drop " + name;
 		return result;
 	}
 	std::filesystem::rename(from, to, fs_error);
@@ -281,6 +282,34 @@ LuaHandlerSaveResult SetLuaSpellHandlerEnabled(const std::string &name, bool ena
 		return result;
 	}
 	log("Lua manual handler '%s' %s.", name.c_str(), enabled ? "enabled" : "disabled");
+	result.success = true;
+	return result;
+}
+
+LuaHandlerSaveResult DropDisabledLuaSpellHandler(const std::string &name, const std::filesystem::path &directory) {
+	using lua_scripting::LuaScriptEngine;
+	LuaHandlerSaveResult result;
+	if (!LuaScriptEngine::IsValidSpellHandlerName(name)) {
+		result.error = "некорректное имя обработчика '" + name + "'";
+		return result;
+	}
+	const auto live_path = LuaScriptEngine::SpellHandlerPath(directory, name, false);
+	const auto disabled_path = LuaScriptEngine::SpellHandlerPath(directory, name, true);
+	std::error_code fs_error;
+	if (!std::filesystem::exists(disabled_path, fs_error)) {
+		result.error = "выключенной копии '" + name + "' нет";
+		return result;
+	}
+	if (!std::filesystem::exists(live_path, fs_error)) {
+		result.error = "это единственная версия обработчика '" + name + "', ее не удалить. Включить: luaspells on "
+				+ name;
+		return result;
+	}
+	if (!std::filesystem::remove(disabled_path, fs_error) || fs_error) {
+		result.error = "не удалось удалить '" + disabled_path.string() + "': " + fs_error.message();
+		return result;
+	}
+	log("Lua manual handler '%s': stale disabled copy removed.", name.c_str());
 	result.success = true;
 	return result;
 }

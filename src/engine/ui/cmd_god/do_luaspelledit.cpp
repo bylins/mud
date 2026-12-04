@@ -102,9 +102,9 @@ void CommitLuaSpellEditSave(DescriptorData *d, const std::shared_ptr<LuaSpellEdi
 	using lua_scripting::LuaScriptEngine;
 	const auto &directory = LuaScriptEngine::SpellHandlerDirectory();
 	std::error_code fs_error;
-	const bool save_disabled =
-			!std::filesystem::exists(LuaScriptEngine::SpellHandlerPath(directory, session->handler_name, false), fs_error)
-			&& std::filesystem::exists(LuaScriptEngine::SpellHandlerPath(directory, session->handler_name, true), fs_error);
+	const bool save_disabled = session->pinned_disabled
+			|| (!std::filesystem::exists(LuaScriptEngine::SpellHandlerPath(directory, session->handler_name, false), fs_error)
+				&& std::filesystem::exists(LuaScriptEngine::SpellHandlerPath(directory, session->handler_name, true), fs_error));
 	const auto save_result = save_disabled
 			? spells::SaveDisabledLuaSpellHandler(session->handler_name, session->buffer, directory)
 			: spells::SaveAndReloadLuaSpellHandler(session->handler_name, session->buffer);
@@ -194,6 +194,7 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		}
 		SendMsgToChar(
 				"Синтаксис: luaspelledit <ИмяОбработчика> -- редактировать существующий Lua-обработчик\r\n"
+				"           luaspelledit <ИмяОбработчика> off -- редактировать его выключенную копию\r\n"
 				"           luaspelledit new <ИмяОбработчика> -- создать новый\r\n", ch);
 		return;
 	}
@@ -204,6 +205,12 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		SendMsgToChar("Синтаксис: luaspelledit new <ИмяОбработчика>\r\n", ch);
 		return;
 	}
+	// "<name> off" opens <name>.lua.off even when a live <name>.lua is there too.
+	const bool pin_disabled = !creating_new && (args.second == "off" || args.second == "выкл");
+	if (!creating_new && !args.second.empty() && !pin_disabled) {
+		SendMsgToChar("Синтаксис: luaspelledit <ИмяОбработчика> [off]\r\n", ch);
+		return;
+	}
 
 	if (!lua_scripting::LuaScriptEngine::IsValidSpellHandlerName(handler_name)) {
 		SendMsgToChar("Некорректное имя обработчика: допустимы только латинские буквы, цифры и '_',"
@@ -212,7 +219,8 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	}
 
 	if (ch->desc->lua_spell_edit_session) {
-		if (ch->desc->lua_spell_edit_session->handler_name == handler_name) {
+		if (ch->desc->lua_spell_edit_session->handler_name == handler_name
+				&& ch->desc->lua_spell_edit_session->pinned_disabled == pin_disabled) {
 			// Resume the pending session instead of re-reading the file, or unsaved edits are lost.
 			ch->desc->state = EConState::kLuaSpellEdit;
 			LuaSpellEditDispMenu(ch->desc);
@@ -228,8 +236,13 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, handler_name, false);
 	std::error_code exists_error;
 	const bool exists = std::filesystem::exists(path, exists_error);
-	const bool disabled_exists = !exists && std::filesystem::exists(
+	const bool off_exists = std::filesystem::exists(
 			lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, handler_name, true), exists_error);
+	if (pin_disabled && !off_exists) {
+		SendMsgToChar(fmt::format("Выключенной копии обработчика '{}' нет.\r\n", handler_name), ch);
+		return;
+	}
+	const bool disabled_exists = pin_disabled || (!exists && off_exists);
 
 	auto session = std::make_shared<LuaSpellEditSession>();
 	session->handler_name = handler_name;
@@ -251,6 +264,7 @@ void DoLuaSpellEdit(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		session->buffer = std::move(*source);
 		session->creating_new = false;
 		session->disabled = true;
+		session->pinned_disabled = pin_disabled;
 	} else if (exists) {
 		if (creating_new) {
 			SendMsgToChar(fmt::format(

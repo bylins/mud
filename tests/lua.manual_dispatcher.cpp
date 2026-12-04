@@ -244,6 +244,22 @@ TEST_F(LuaManualRegistryTest, ToggleRefusesWhenBothVersionsExist) {
 	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestDup.lua.off"));
 }
 
+TEST_F(LuaManualRegistryTest, DropRemovesStaleDisabledCopyOnly) {
+	Write("TestDup.lua", "return function(ctx) return true end\n");
+	Write("TestDup.lua.off", "return function(ctx) return false end\n");
+	const auto dropped = spells::DropDisabledLuaSpellHandler("TestDup", directory_);
+	ASSERT_TRUE(dropped.success) << dropped.error;
+	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestDup.lua"));
+	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestDup.lua.off"));
+
+	EXPECT_FALSE(spells::DropDisabledLuaSpellHandler("TestDup", directory_).success);
+
+	Write("TestOnly.lua.off", "return function(ctx) return true end\n");
+	const auto only = spells::DropDisabledLuaSpellHandler("TestOnly", directory_);
+	EXPECT_FALSE(only.success);
+	EXPECT_TRUE(std::filesystem::exists(directory_ / "TestOnly.lua.off"));
+}
+
 TEST_F(LuaManualRegistryTest, SavingDisabledHandlerWritesOffFileOnly) {
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
 	ASSERT_TRUE(loaded.success) << loaded.error;

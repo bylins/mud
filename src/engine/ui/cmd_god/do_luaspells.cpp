@@ -46,41 +46,71 @@ std::string JoinSpellNames(const std::vector<ESpell> &spells) {
 	return out;
 }
 
-// "off"/"on" (or the Russian forms) switch one handler between Lua and its C++ fallback by
-// renaming <name>.lua <-> <name>.lua.off; the switch survives a reboot.
-bool ParseToggle(const std::string &word, bool &enable) {
+constexpr char kLuaSpellsSyntax[] =
+		"Синтаксис: luaspells -- список обработчиков, luaspells on|off|drop <ИмяОбработчика>\r\n";
+
+// off/on switch one handler between Lua and its C++ fallback by renaming <name>.lua <->
+// <name>.lua.off (the switch survives a reboot); drop deletes a stale .lua.off left next to a
+// live .lua. Russian forms are accepted too.
+enum class EHandlerAction {
+	kOff,
+	kOn,
+	kDrop,
+};
+
+bool ParseHandlerAction(const std::string &word, EHandlerAction &action) {
 	if (word == "off" || word == "выкл" || word == "выключить") {
-		enable = false;
+		action = EHandlerAction::kOff;
 		return true;
 	}
 	if (word == "on" || word == "вкл" || word == "включить") {
-		enable = true;
+		action = EHandlerAction::kOn;
+		return true;
+	}
+	if (word == "drop" || word == "удалить") {
+		action = EHandlerAction::kDrop;
 		return true;
 	}
 	return false;
 }
 
-void ToggleLuaSpellHandler(CharData *ch, const std::string &name, bool enable) {
+void ApplyHandlerAction(CharData *ch, const std::string &name, EHandlerAction action) {
 	if (GetRealLevel(ch) < kLvlImplementator) {
-		SendMsgToChar("Включать и выключать Lua-обработчики могут только боги 34 уровня.\r\n", ch);
+		SendMsgToChar("Менять Lua-обработчики могут только боги 34 уровня.\r\n", ch);
 		return;
 	}
 	if (name.empty()) {
-		SendMsgToChar("Синтаксис: luaspells on|off <ИмяОбработчика>\r\n", ch);
+		SendMsgToChar(kLuaSpellsSyntax, ch);
 		return;
 	}
-	const auto result = spells::SetLuaSpellHandlerEnabled(name, enable,
-			lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
-	if (!result.success) {
-		SendMsgToChar(fmt::format("Не удалось {} обработчик '{}': {}\r\n",
-				enable ? "включить" : "выключить", name, result.error), ch);
-		return;
-	}
-	if (enable) {
-		SendMsgToChar(fmt::format("Lua-обработчик '{}' включен.\r\n", name), ch);
-	} else {
-		SendMsgToChar(fmt::format("Lua-обработчик '{}' выключен, заклинание работает на C++. "
-				"Включить: luaspells on {}\r\n", name, name), ch);
+	const auto &directory = lua_scripting::LuaScriptEngine::SpellHandlerDirectory();
+	switch (action) {
+		case EHandlerAction::kOff:
+		case EHandlerAction::kOn: {
+			const bool enable = action == EHandlerAction::kOn;
+			const auto result = spells::SetLuaSpellHandlerEnabled(name, enable, directory);
+			if (!result.success) {
+				SendMsgToChar(fmt::format("Не удалось {} обработчик '{}': {}\r\n",
+						enable ? "включить" : "выключить", name, result.error), ch);
+			} else if (enable) {
+				SendMsgToChar(fmt::format("Lua-обработчик '{}' включен.\r\n", name), ch);
+			} else {
+				SendMsgToChar(fmt::format("Lua-обработчик '{}' выключен, заклинание работает на C++. "
+						"Включить: luaspells on {}\r\n", name, name), ch);
+			}
+			break;
+		}
+		case EHandlerAction::kDrop: {
+			const auto result = spells::DropDisabledLuaSpellHandler(name, directory);
+			if (!result.success) {
+				SendMsgToChar(fmt::format("Не удалось удалить выключенную копию '{}': {}\r\n",
+						name, result.error), ch);
+			} else {
+				SendMsgToChar(fmt::format("Выключенная копия '{}' удалена, включенный обработчик не тронут.\r\n",
+						name), ch);
+			}
+			break;
+		}
 	}
 }
 
@@ -93,12 +123,12 @@ void DoLuaSpells(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	std::string name;
 	words >> action >> name;
 	if (!action.empty()) {
-		bool enable = false;
-		if (!ParseToggle(action, enable)) {
-			SendMsgToChar("Синтаксис: luaspells -- список обработчиков, luaspells on|off <ИмяОбработчика>\r\n", ch);
+		EHandlerAction handler_action = EHandlerAction::kOff;
+		if (!ParseHandlerAction(action, handler_action)) {
+			SendMsgToChar(kLuaSpellsSyntax, ch);
 			return;
 		}
-		ToggleLuaSpellHandler(ch, name, enable);
+		ApplyHandlerAction(ch, name, handler_action);
 		return;
 	}
 
@@ -143,6 +173,11 @@ void DoLuaSpells(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		for (const auto &name : disabled_names) {
 			fmt::format_to(std::back_inserter(out), "{:3}. {:<24} заклинания: {}\r\n", ++index, name,
 					JoinSpellNames(handler_to_spells.contains(name) ? handler_to_spells.at(name) : std::vector<ESpell>{}));
+			if (lua_set.contains(name)) {
+				fmt::format_to(std::back_inserter(out),
+						"     рядом лежит и включенная версия -- посмотреть копию: luaspelledit {} off, "
+						"удалить: luaspells drop {}\r\n", name, name);
+			}
 		}
 	}
 
