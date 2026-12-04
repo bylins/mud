@@ -4907,9 +4907,10 @@ void process_eval(void *go, Script *sc, Trigger *trig, int type, char *cmd) {
 // сообщал «Не найден триггер», и по логу было не отличить «цель не та» от «прикрепление не
 // состоялось». Эти две функции описывают цель и перечисляют уже висящие на ней триггеры, чтобы
 // обе команды писали в сислог, что именно они видели. Временная диагностика -- см. issue.
+// Сейчас вызовы закомментированы, поэтому функции помечены [[maybe_unused]].
 namespace {
 
-std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
+[[maybe_unused]] std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
 	if (c) {
 		return fmt::format("{} '{}' #{} uid {}",
 						   c->IsNpc() ? "моб" : "игрок",
@@ -4926,7 +4927,7 @@ std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
 	return "цель не определена";
 }
 
-std::string ListAttachedTriggers(Script *sc) {
+[[maybe_unused]] std::string ListAttachedTriggers(Script *sc) {
 	if (!sc) {
 		return "у цели нет script";
 	}
@@ -4940,7 +4941,7 @@ std::string ListAttachedTriggers(Script *sc) {
 	return out.empty() ? "список пуст" : out;
 }
 
-Script *ScriptOfTarget(CharData *c, ObjData *o, RoomData *r) {
+[[maybe_unused]] Script *ScriptOfTarget(CharData *c, ObjData *o, RoomData *r) {
 	if (c) {
 		return SCRIPT(c).get();
 	}
@@ -5242,9 +5243,9 @@ int process_run(void * /*go*/, Script ** /*sc*/, Trigger **trig, int /*type*/, c
 		return (false);
 	}
 	// issue #4207: временная диагностика -- по строке на каждый exec: что за цель и что на ней
-	// висит. Тихо, только в файл сислога: строка на каждое исполнение богам в поток не нужна.
-	trig_log_quiet(*trig, fmt::format("exec {}: цель {}, на цели: {}",
-								num, DescribeTriggerTarget(c, o, r), ListAttachedTriggers(ScriptOfTarget(c, o, r))));
+	// висит. Отключена: состав триггеров смотрим статом; вернуть -- раскомментировать.
+	// trig_log_quiet(*trig, fmt::format("exec {}: цель {}, на цели: {}",
+	//    num, DescribeTriggerTarget(c, o, r), ListAttachedTriggers(ScriptOfTarget(c, o, r))));
 	if (c && SCRIPT(c)->has_triggers()) {
 		auto tmp = SCRIPT(c)->script_trig_list.find_by_vnum(num);
 		if (tmp) {
