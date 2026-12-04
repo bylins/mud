@@ -58,6 +58,7 @@ enum class EBankMsg {
 	kCantTransfer,       // "Эту валюту нельзя переводить."
 	kCantTransferOther,  // "Эту валюту можно переводить только своим персонажам."
 	kAccountShared,      // "Эта валюта и так общая для всех ваших персонажей."
+	kRecipientBusy,      // "Этот персонаж сейчас входит в игру, повторите перевод чуть позже."
 	kNotInClan,          // "Вы не состоите в дружине."
 	// казна (Clan::BankManage)
 	kClanBalance,        // "На счету вашей дружины ровно {amount} {currency}."

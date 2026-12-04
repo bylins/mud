@@ -42,6 +42,7 @@ const std::map<specials::EBankMsg, std::string> kBankMsgNames{
 		{specials::EBankMsg::kCantTransfer, "kCantTransfer"},
 		{specials::EBankMsg::kCantTransferOther, "kCantTransferOther"},
 		{specials::EBankMsg::kAccountShared, "kAccountShared"},
+		{specials::EBankMsg::kRecipientBusy, "kRecipientBusy"},
 		{specials::EBankMsg::kNotInClan, "kNotInClan"},
 		{specials::EBankMsg::kClanBalance, "kClanBalance"},
 		{specials::EBankMsg::kClanDepositFormat, "kClanDepositFormat"},

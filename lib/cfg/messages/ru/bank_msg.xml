@@ -27,6 +27,7 @@
 		<message type="kCantTransfer" val="Эту валюту нельзя переводить." />
 		<message type="kCantTransferOther" val="Эту валюту можно переводить только своим персонажам." />
 		<message type="kAccountShared" val="Эта валюта и так общая для всех ваших персонажей." />
+		<message type="kRecipientBusy" val="Этот персонаж сейчас входит в игру, повторите перевод чуть позже." />
 		<message type="kNotInClan" val="Вы не состоите в дружине." />
 		<message type="kClanBalance" val="На счету вашей дружины ровно {amount} {currency}." />
 		<message type="kClanDepositFormat" val="Формат команды казна вложить &lt;число&gt;" />

@@ -17,6 +17,8 @@
 #include "gameplay/ai/spec_procs.h"
 #include "administration/privilege.h"
 #include "gameplay/economics/currencies.h"
+#include "engine/core/comm.h"
+#include "engine/network/descriptor_data.h"
 #include "utils/grammar/gender.h"
 #include "utils/grammar/declensions.h"
 #include "utils/utils_string.h"
@@ -1536,6 +1538,15 @@ int BankTransfer(CharData *ch, void * /*me*/, char *argument) {
 			return (1);
 		}
 		vict = offline.get();
+		// Персонаж, который сейчас входит в игру (имя, пароль, меню), уже загружен своим соединением,
+		// но в мире его ещё нет. Перевод в копию с диска пропал бы: войдя, он сохранит поверх свою.
+		// Общая на учётную запись валюта тут ни при чём -- учётная запись одна на всех, в памяти.
+		for (auto d = descriptor_list; d; d = d->next) {
+			if (d->character && d->character->get_uid() == vict->get_uid()) {
+				SendMsgToChar(specials::BankMsg(specials::EBankMsg::kRecipientBusy) + "\r\n", ch);
+				return (1);
+			}
+		}
 	}
 	const bool same_account = !str_cmp(GET_EMAIL(ch), GET_EMAIL(vict));
 	if (same_account && cur->IsAccountShared()) {
@@ -1558,6 +1569,9 @@ int BankTransfer(CharData *ch, void * /*me*/, char *argument) {
 					   ch->get_name(), GET_ROOM_VNUM(ch->in_room), amount,
 					   cur->GetNameWithAmount(amount, grammar::ECase::kAcc), GET_PAD(vict, 2), tax),
 		   NRM, kLvlGreatGod, MONEY_LOG, true);
+	// Получателя вне игры загрузили с диска, а с ним и его учётную запись: она остаётся в памяти,
+	// и общая на запись валюта зачисляется туда же, куда попадёт и при его входе. Главный цикл
+	// однопоточный, войти посреди перевода нельзя.
 	if (offline) {
 		// Хранилище считает рентой только куны, ему нужен лишь их приход.
 		if (cur->GetId() == currencies::kGoldVnum) {
