@@ -11,6 +11,8 @@
 #include "gameplay/abilities/feats_constants.h"
 
 #include <set>
+#include <string>
+#include <vector>
 
 namespace feats { struct TalentPatch; }   // avoids a feats.h<->spells_info.h include cycle
 
@@ -182,6 +184,15 @@ class SpellInfoBuilder : public info_container::IItemBuilder<SpellInfo> {
 };
 
 using SpellsInfo = info_container::InfoContainer<ESpell, SpellInfo, SpellInfoBuilder>;
+
+// #4220: расхождения между флагами стадий заклинания (kMagDamage, kMagAffects, kMagUnaffects,
+// kMagPoints, kMagManual) и секциями его действий (<damage>, <affects>, <unaffect>, <points>,
+// <manual_cast>). Флаг без секции ни в одном действии -- стадия ничего не делает; секция в первом
+// действии без флага -- стадия не запускается (первое действие идёт по флагам). Только для
+// заклинаний, которые можно сотворить (kEnabled, kTesting). Заклинание с ручным обработчиком
+// считается покрывающим все флаги: что он делает, загрузчику не видно. Комнатные (kMagRoom) секции
+// читают напрямую, их секции без флагов не в счёт. Возвращает тексты для лога, пусто -- всё сходится.
+std::vector<std::string> FindStageFlagMismatches(const SpellInfo &spell);
 
 void InitSpellsCreate();
 

@@ -9,6 +9,11 @@
 #include "engine/entities/obj_data.h"
 #include "engine/scripting/dg_scripts.h"
 
+#include <map>
+#include <memory>
+#include <optional>
+#include <variant>
+
 #include <sol/sol.hpp>
 
 class ObjData;
@@ -22,7 +27,8 @@ struct LuaRoomView {
 struct LuaEntityHandle {
 	enum class LuaEntityType {
 		Char,
-		Obj
+		Obj,
+		Room
 	};
 
 	explicit LuaEntityHandle(LuaEntityType entity_type) : type(entity_type) {}
@@ -31,6 +37,30 @@ struct LuaEntityHandle {
 	long char_uid = 0;
 	RoomRnum required_room = kNowhere;
 	object_id_t obj_id = 0;
+	RoomVnum room_vnum = kNowhere;
+};
+
+enum class LuaTriggerOwnerType {
+	Mob,
+	Object,
+	Room
+};
+
+struct LuaTriggerTarget {
+	LuaTriggerOwnerType type = LuaTriggerOwnerType::Mob;
+	CharData *mob = nullptr;
+	ObjData *object = nullptr;
+	RoomRnum room = kNowhere;
+	Script *script = nullptr;
+	long mob_uid = 0;
+	object_id_t object_id = 0;
+	RoomVnum room_vnum = 0;
+};
+
+using LuaProcedureValues = std::map<std::string, std::variant<bool, double, std::string>>;
+struct LuaProcedureFrame {
+	std::shared_ptr<LuaProcedureValues> args = std::make_shared<LuaProcedureValues>();
+	std::shared_ptr<LuaProcedureValues> out = std::make_shared<LuaProcedureValues>();
 };
 
 struct LuaRuntimeContext {
@@ -38,6 +68,9 @@ struct LuaRuntimeContext {
 	CharData *owner = nullptr;
 	ObjData *owner_obj = nullptr;
 	RoomRnum owner_room = kNowhere;
+	const LuaTriggerContext *trigger_context = nullptr;
+	int exec_depth = 0;
+	int default_result = 1;
 	void *wait_state = nullptr;
 };
 
@@ -48,6 +81,23 @@ struct LuaExecutionBudget {
 	lua_Hook previous_hook = nullptr;
 	int previous_hook_mask = 0;
 	int previous_hook_count = 0;
+};
+
+class LuaRuntimeLimitsScope {
+ public:
+	LuaRuntimeLimitsScope(sol::state &lua, LuaExecutionBudget &budget);
+	LuaRuntimeLimitsScope(lua_State *state, LuaExecutionBudget &budget);
+	~LuaRuntimeLimitsScope();
+
+	LuaRuntimeLimitsScope(const LuaRuntimeLimitsScope &) = delete;
+	LuaRuntimeLimitsScope &operator=(const LuaRuntimeLimitsScope &) = delete;
+
+ private:
+	lua_State *m_state = nullptr;
+	lua_Hook m_previous_hook = nullptr;
+	int m_previous_hook_mask = 0;
+	int m_previous_hook_count = 0;
+	LuaExecutionBudget *m_previous_budget = nullptr;
 };
 
 constexpr int kLuaMaxTriggerDamage = 1000000;
@@ -80,8 +130,8 @@ LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room = kNowhere);
 LuaEntityHandle MakeObjHandle(ObjData *obj);
 CharData *ResolveChar(const LuaEntityHandle &handle);
 ObjData *ResolveObj(const LuaEntityHandle &handle);
-bool IsValidEntity(const LuaEntityHandle &handle);
 bool IsValidRoom(const LuaRoomView &view);
+std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &target);
 int GetTriggerVnum(const Trigger *trigger);
 const char *GetTriggerName(const Trigger *trigger);
 int GetOwnerVnum(const CharData *owner);
@@ -91,10 +141,6 @@ void LogLuaError(LuaRuntimeContext runtime, const char *phase, const sol::error 
 void LogLuaReturnDiagnostic(LuaRuntimeContext runtime, const sol::object &value);
 void HardenLuaState(sol::state &lua);
 void ConfigureLuaGc(sol::state &lua);
-void InstallLuaRuntimeLimits(sol::state &lua, LuaExecutionBudget &budget);
-void InstallLuaRuntimeLimits(lua_State *state, LuaExecutionBudget &budget);
-void ClearLuaRuntimeLimits(sol::state &lua);
-void ClearLuaRuntimeLimits(lua_State *state);
 sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runtime, RoomRnum required_room = kNowhere);
 sol::object BuildScriptContextView(sol::state &lua, Script *script, long context);
 sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtime);
@@ -103,6 +149,7 @@ sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext ru
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime);
 RoomRnum GetRoomFromLua(const sol::object &room);
 bool MudDamage(LuaRuntimeContext runtime, const sol::object &victim, const sol::object &amount, const sol::object &type);
+bool CanLuaTriggerWait(Trigger *trigger);
 int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args args);
 bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses);
 bool PushLuaLiveCollectionIpairs(lua_State *state);
@@ -110,7 +157,6 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime);
 sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol::table ctx);
-int ConvertLuaResult(const sol::protected_function_result &result, LuaRuntimeContext runtime, sol::table ctx, bool call_function);
 
 } // namespace lua_scripting
 

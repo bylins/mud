@@ -3,6 +3,8 @@
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
 
+#include "engine/scripting/lua/lua_trigger_exec.h"
+
 #include "engine/core/char_handler.h"
 #include "engine/core/obj_handler.h"
 #include "engine/db/global_objects.h"
@@ -1146,9 +1148,7 @@ int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args
 		LogLuaApiError(runtime, "wait: invalid delay");
 		return luaL_error(state, "mud.wait: invalid delay");
 	}
-	if (runtime.trigger
-		&& ((runtime.trigger->get_attach_type() == MOB_TRIGGER && IS_SET(GET_TRIG_TYPE(runtime.trigger), MTRIG_DEATH))
-			|| (runtime.trigger->get_attach_type() == OBJ_TRIGGER && IS_SET(GET_TRIG_TYPE(runtime.trigger), OTRIG_PURGE))))
+	if (!CanLuaTriggerWait(runtime.trigger))
 	{
 		LogLuaApiError(runtime, "wait: unsupported for death/purge triggers");
 		return luaL_error(state, "mud.wait: unsupported for this trigger");
@@ -1241,6 +1241,7 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	mud["echoaround"] = [runtime](const sol::object &actor, const sol::object &message) {
 		return MudEchoAround(CurrentRuntime(runtime), actor, message);
 	};
+	BindLuaProcedures(lua, mud, runtime);
 	mud["wait"] = sol::yielding([runtime](sol::this_state state, sol::variadic_args args) {
 		return MudWait(CurrentRuntime(runtime), state, args);
 	});

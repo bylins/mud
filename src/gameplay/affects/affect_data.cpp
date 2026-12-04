@@ -1502,6 +1502,25 @@ void ImposeAffect(CharData *ch, Affect<EApply> &af, bool add_dur, bool max_dur, 
 }
 
 
+// Общий хвост affect_to_char и affect_to_char_with_own_flags: флаги экземпляра уже решены.
+static void AttachAffect(CharData *ch, const Affect<EApply>::shared_ptr &affected_alloc) {
+	const Affect<EApply> &af = *affected_alloc;
+	// issue.mob-flag-affect-materialization: only register mobs that need per-tick affect processing.
+	// A permanent (duration -1) affect -- e.g. a materialized intrinsic buff -- never ticks or expires,
+	// so it does not belong in the per-tick affected_mobs set (the damage system reads ch->affected
+	// directly, so the buff still works). A later timed/pulsing affect re-registers the mob here.
+	if (ch->IsNpc() && af.duration != kPermanentAffectDuration) {
+		affected_mobs.insert(ch);
+	}
+	ch->affected.push_front(affected_alloc);
+
+	if (af.affect_type != EAffect::kUndefined)
+		affect_modify(ch, af.location, af.modifier, af.affect_type, true);
+	//log("[AFFECT_TO_CHAR->AFFECT_TOTAL] Start");
+	affect_total(ch);
+	EmitAffectEvent("affect_added", ch, af);
+}
+
 /* Insert an affect_type in a char_data structure
    Automatically sets appropriate bits and apply's */
 void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag) {
@@ -1517,21 +1536,43 @@ void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &e
 		flags.merge(extra_battleflag);   // issue.vampirism-haste: action-requested per-instance flags (e.g. kAfBattledec)
 		affected_alloc->battleflag = flags;
 	}
+	AttachAffect(ch, affected_alloc);
+}
 
-	// issue.mob-flag-affect-materialization: only register mobs that need per-tick affect processing.
-	// A permanent (duration -1) affect -- e.g. a materialized intrinsic buff -- never ticks or expires,
-	// so it does not belong in the per-tick affected_mobs set (the damage system reads ch->affected
-	// directly, so the buff still works). A later timed/pulsing affect re-registers the mob here.
-	if (ch->IsNpc() && af.duration != kPermanentAffectDuration) {
-		affected_mobs.insert(ch);
+void affect_to_char_with_own_flags(CharData *ch, const Affect<EApply> &af) {
+	AttachAffect(ch, Affect<EApply>::shared_ptr(new Affect<EApply>(af)));
+}
+
+bool AffectHasOwnFlags(const Affect<EApply> &af) {
+	if (affects::AffectFlagsLoaded()) {
+		return af.battleflag != affects::AffectFlagsByType(af.affect_type);
 	}
-	ch->affected.push_front(affected_alloc);
+	for (std::size_t plane = 1; plane < kFlagPlanes; ++plane) {
+		if (af.battleflag.get_plane(plane) != 0) {
+			return true;
+		}
+	}
+	return false;
+}
 
-	if (af.affect_type != EAffect::kUndefined)
-		affect_modify(ch, af.location, af.modifier, af.affect_type, true);
-	//log("[AFFECT_TO_CHAR->AFFECT_TOTAL] Start");
-	affect_total(ch);
-	EmitAffectEvent("affect_added", ch, af);
+void ImposeAffectWithOwnFlags(CharData *ch, const Affect<EApply> &af) {
+	for (const auto &affect : ch->affected) {
+		if (IsStandaloneAffectInstance(affect) || affect->affect_type != af.affect_type) {
+			continue;
+		}
+		const bool same = (af.location == EApply::kNone) || (affect->location == af.location);
+		if (same) {
+			// Как ImposeAffect: прибавка и срок -- большие из двух. Флаги -- новые: их задал
+			// вызывающий явно, и прежний экземпляр (скажем, награда, выданная до #3675 со
+			// снимаемыми флагами конфига) должен их получить.
+			affect->modifier = std::max(affect->modifier, af.modifier);
+			affect->duration = std::max(affect->duration, af.duration);
+			affect->battleflag = af.battleflag;
+			affect_total(ch);
+			return;
+		}
+	}
+	affect_to_char_with_own_flags(ch, af);
 }
 
 // Same as affect_to_char but without affect_total() recalculation.
@@ -1626,10 +1667,21 @@ void ImposeAffectNoRecalc(CharData *ch, Affect<EApply> &af, bool add_dur, bool m
 }
 
 void affect_modify(CharData *ch, EApply loc, int mod, const EAffect bitv, bool add) {
-	if (add) {
-		AFF_FLAGS(ch).set(bitv);
-	} else {
-		AFF_FLAGS(ch).unset(bitv);
+	// kUndefined здесь значит "без флага, только прибавка", а не аффект: так зовут вещевые и
+	// сетовые прибавки (`static_cast<EAffect>(0)`), слава и пометки неудачи (kAfFailed, см.
+	// affect_total). Нумерация флагов 1-based, поэтому to_index(kUndefined) = (size_t)-1, и
+	// типизированный set() честно сообщал о выходе за ёмкость -- по строке на каждый буто,
+	// потому что BitsetFlags печатает каждую пару (перечисление, индекс) один раз за запуск:
+	//   SYSERR: BitsetFlags<7EAffect>: flag index 18446744073709551615 exceeds capacity 192
+	// Бит при этом отбрасывался, то есть вели себя правильно, а в лог шла ложная тревога.
+	if (bitv != EAffect::kUndefined) {
+		if (add) {
+			AFF_FLAGS(ch).set(bitv);
+		} else {
+			AFF_FLAGS(ch).unset(bitv);
+		}
+	}
+	if (!add) {
 		mod = -mod;
 	}
 	switch (loc) {

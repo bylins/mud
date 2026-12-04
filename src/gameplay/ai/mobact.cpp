@@ -31,6 +31,7 @@
 #include "gameplay/skills/kick.h"
 
 #include "gameplay/abilities/abilities_rollsystem.h"
+#include "gameplay/fight/group_formation.h"
 #include "engine/core/target_resolver.h"
 #include "engine/core/comm.h"
 #include "engine/observability/helpers.h"
@@ -339,45 +340,84 @@ int npc_track(CharData *ch) {
 	return kBfsError;
 }
 
-// A random group member standing in formation who is able to take the blow. When everyone stands in
-// formation, no one is behind it to cover.
-CharData *selectRandomSkirmisherFromGroup(CharData *leader) {
-	target_resolver::FriendsRosterType roster{leader};
-	auto isSkirmisher = [](CharData *ch) { return ch->IsFlagged(EPrf::kSkirmisher); };
-	int skirmishers = roster.count(isSkirmisher);
-	if (skirmishers == 0 || skirmishers == roster.amount()) {
-		return nullptr;
-	}
-	return roster.getRandomItem(IsActiveSkirmisher);
+// Лошадь и компаньон (чармис, поднятый, призванный) числятся в группе хозяина, но строй их не
+// закрывает и в число тех, кого надо закрыть, не входят.
+static bool IsOutOfFormation(const CharData *ch) {
+	return ch->IsNpc() && ch->has_master() && (mount::IsHorse(ch) || ch->IsFlagged(EMobFlag::kCompanion));
 }
 
+// Строевик, который встает под удар по initialVictim, или nullptr. Все за спиной строя прикрыты
+// на равных: сначала проверка покрытия (емкость строя против числа людей за спиной), потом
+// строевик с весом по емкости. Сам строевик, прикрытый "прикрыть", лошадь и компаньон строем
+// не закрываются. Если в строю все, за спиной никого нет и перехвата нет.
+static CharData *FindFormationCover(CharData *initialVictim, int &skirmishers) {
+	target_resolver::FriendsRosterType roster{initialVictim};
+	std::vector<CharData *> group;
+	std::vector<group_formation::Member> members;
+	int victim = -1;
+	for (const auto ch : roster) {
+		group_formation::Member member;
+		member.excluded = IsOutOfFormation(ch);
+		member.in_formation = !member.excluded && IsActiveSkirmisher(ch);
+		member.is_guard = ch->GetClass() == ECharClass::kGuard;
+		member.personally_protected = IsProtectedNow(ch);
+		if (ch == initialVictim) {
+			victim = static_cast<int>(group.size());
+		}
+		group.push_back(ch);
+		members.push_back(member);
+	}
+	if (victim < 0 || !group_formation::IsBehind(members[victim])) {
+		return nullptr;
+	}
+	const auto formation = group_formation::Summarize(members);
+	skirmishers = static_cast<int>(formation.skirmishers.size());
+	const int coverage = group_formation::CalcCoverage(formation);
+	if (coverage <= 0 || number(1, 100) > coverage) {
+		return nullptr;
+	}
+	const int skirmisher = group_formation::PickSkirmisher(members, formation, number(1, formation.capacity));
+	if (skirmisher < 0) {
+		return nullptr;
+	}
+	if (group[skirmisher]->IsFlagged(EPrf::kTester)) {
+		SendMsgToChar(group[skirmisher], "&CСтрой: емкость %d, за спиной %d, покрытие %d%%.&n\r\n",
+					  formation.capacity, formation.behind, coverage);
+	}
+	return group[skirmisher];
+}
+
+// Перехват удара строем: покрытие и один бросок выбранного строевика. Провал проверку дальше по
+// строю не передает -- иначе шансы складываются и один строй снова закрывает всех. Лидер с
+// "десяцким" рядом не бросает отдельно, а слегка сдвигает шанс строевика.
 CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *initialVictim) {
 	if ((initialVictim == nullptr) || !AFF_FLAGGED(initialVictim, EAffect::kGroup)
 		|| assaulter->IsFlagged(EMobFlag::kIgnoresFormation)) {
 		return initialVictim;
 	}
 
-	CharData *leader = initialVictim;
-	CharData *newVictim = initialVictim;
-
-	if (initialVictim->has_master()) {
-		leader = initialVictim->get_master();
-	}
-	if (!assaulter->isInSameRoom(leader)) {
-		return initialVictim;
-	}
-
-	newVictim = selectRandomSkirmisherFromGroup(leader);
+	int skirmishers = 0;
+	CharData *newVictim = FindFormationCover(initialVictim, skirmishers);
 	if (!newVictim) {
 		return initialVictim;
 	}
 
-	abilities_roll::AgainstRivalRoll abilityRoll;
-	abilityRoll.Init(leader, abilities::EAbility::kTactician, assaulter);
-	bool tacticianFail = !abilityRoll.IsSuccess();
-	abilities_roll::AgainstRivalRoll abilityRoll2;
-	abilityRoll2.Init(newVictim, abilities::EAbility::kScirmisher, assaulter);
-	if (tacticianFail || !abilityRoll2.IsSuccess()) {
+	CharData *leader = initialVictim->has_master() ? initialVictim->get_master() : initialVictim;
+	abilities_roll::AbilityRatingProbe leadership;
+	double leader_bonus = 0.0;
+	if (assaulter->isInSameRoom(leader)) {
+		leadership.Init(leader, abilities::EAbility::kTactician, assaulter);
+		if (leadership.IsSuccess()) {
+			leader_bonus = group_formation::CalcLeaderBonus(leadership.GetActorRating());
+		}
+	}
+
+	abilities_roll::FormationRoll formationRoll{group_formation::CalcFormationBonus(skirmishers) + leader_bonus};
+	formationRoll.Init(newVictim, abilities::EAbility::kScirmisher, assaulter);
+	if (leadership.IsSuccess()) {
+		leadership.Train(formationRoll.IsSuccess());
+	}
+	if (!formationRoll.IsSuccess()) {
 		return initialVictim;
 	}
 

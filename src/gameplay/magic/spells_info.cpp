@@ -14,6 +14,10 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+
+#include <fmt/format.h>
+
+#include <algorithm>
 #include <string_view>
 
 #if !defined(_WIN32)
@@ -253,6 +257,59 @@ parser_wrapper::DataNode SpellsLoader::CreateElementNode(parser_wrapper::DataNod
 	return node;
 }
 
+namespace {
+
+struct StageFlag {
+	EMagic flag;
+	talents_actions::EAction section;
+	const char *flag_name;
+	const char *section_name;
+};
+
+constexpr StageFlag kStageFlags[] = {
+	{kMagDamage, talents_actions::EAction::kDamage, "kMagDamage", "<damage>"},
+	{kMagAffects, talents_actions::EAction::kAffect, "kMagAffects", "<affects>"},
+	{kMagUnaffects, talents_actions::EAction::kUnaffect, "kMagUnaffects", "<unaffect>"},
+	{kMagPoints, talents_actions::EAction::kPoints, "kMagPoints", "<points>"},
+	{kMagManual, talents_actions::EAction::kManual, "kMagManual", "<manual_cast>"},
+};
+
+bool AnyActionContains(const SpellInfo &spell, talents_actions::EAction section) {
+	const auto &actions = spell.actions.list();
+	return std::any_of(actions.begin(), actions.end(),
+					   [section](const auto &action) { return action.Contains(section); });
+}
+
+}  // namespace
+
+std::vector<std::string> FindStageFlagMismatches(const SpellInfo &spell) {
+	std::vector<std::string> out;
+	const auto mode = spell.GetMode();
+	if (mode != EItemMode::kEnabled && mode != EItemMode::kTesting) {
+		return out;   // служебные и выключенные не творятся -- их флаги ни на что не влияют
+	}
+	if (AnyActionContains(spell, talents_actions::EAction::kManual)) {
+		return out;   // за соответствие флагов работе обработчика отвечает его автор
+	}
+	for (const auto &stage : kStageFlags) {
+		if (spell.IsFlagged(stage.flag) && !AnyActionContains(spell, stage.section)) {
+			out.push_back(fmt::format("{} without {} in any action -- the stage does nothing",
+									  stage.flag_name, stage.section_name));
+		}
+	}
+	const auto &actions = spell.actions.list();
+	if (!actions.empty() && !spell.IsFlagged(kMagRoom)) {
+		const auto &entry = actions.front();
+		for (const auto &stage : kStageFlags) {
+			if (entry.Contains(stage.section) && !spell.IsFlagged(stage.flag)) {
+				out.push_back(fmt::format("{} in the first action without {} -- the stage never runs",
+										  stage.section_name, stage.flag_name));
+			}
+		}
+	}
+	return out;
+}
+
 ItemPtr SpellInfoBuilder::Build(DataNode &node) {
 	try {
 		return ParseSpell(node);
@@ -285,6 +342,24 @@ ItemPtr SpellInfoBuilder::ParseSpell(DataNode node) {
 		node.GoToParent();
 	}
 	ParseActions(info, node);
+	// A <manual_cast> handler name must resolve to a registered handler.
+	for (const auto &act : info->actions.list()) {
+		const std::string &mh = act.GetManualHandler();
+		if (!mh.empty() && !IsManualHandlerRegistered(mh)) {
+			char buf[160];
+			snprintf(buf, sizeof(buf), "Spell %s: unknown <manual_cast> handler '%s'.",
+					 NAME_BY_ITEM(info->GetId()).c_str(), mh.c_str());
+			mudlog(buf, CMP, kLvlGod, SYSLOG, true);
+		}
+	}
+
+	// #4220: флаги стадий и секции действий должны сходиться -- иначе заклинание молча ничего не
+	// делает (или не делает части). Только лог: конфиг всё равно грузится.
+	for (const auto &mismatch : FindStageFlagMismatches(*info)) {
+		mudlog(fmt::format("SYSERR: spell {}: {}", NAME_BY_ITEM(info->GetId()), mismatch),
+			CMP, kLvlGod, SYSLOG, true);
+	}
+
 	// Cross-validate: kAmbiguous (violent="A") is meaningless for a room paint
 	// because there is no per-target relationship to resolve. Clamp to kYes
 	// conservatively and SYSERR so the misconfiguration is visible.

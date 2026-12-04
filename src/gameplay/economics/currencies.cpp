@@ -615,6 +615,10 @@ std::map<std::string, OwnerCurrencyInfo> HeldByChar(const CharData &ch) {
 	return out;
 }
 
+bool CanBeMoneyObject(const CurrencyInfo &currency) {
+	return currency.GetId() >= 0 && currency.GetId() != kGloryVnum && currency.IsValid();
+}
+
 void CheckMoneyPrototypes() {
 	// Набор валют, которые хоть одна лавка принимает: номинал в валюте без единой лавки
 	// потратить негде, и это почти всегда опечатка в прототипе, а не задумка.

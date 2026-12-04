@@ -17,6 +17,9 @@
 #include "gameplay/magic/magic.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/affects/affect_data.h"
+#include "dg_affect_args.h"
+
+#include <optional>
 
 extern const char *what_sky_type[];
 extern int what_sky;
@@ -280,99 +283,103 @@ void do_dg_cast(void *go, Trigger *trig, int type, std::string cmd) {
 		ExtractCharFromWorld(caster, false);
 }
 
-/* modify an affection on the target. affections can be of the AFF_x
-   variety or APPLY_x type. APPLY_x's have an integer value for them
-   while AFF_x's have boolean values. In any case, the duration MUST
-   be non-zero.
-   usage:  apply <target> <property> <spell> <value> <duration>
-   if duration < 1 - function removes affect */
-#define APPLY_TYPE    1
-#define AFFECT_TYPE    2
+// dgaffect <цель> <свойство> <значение> <длительность> [флаги] -- наложить аффект или снять его.
+//
+// Свойство (dg_affect::FindProperty) -- apply (аффект kWitchery с этой location, значение -- прибавка)
+// или именной аффект (значение не используется, но писать его надо). Длительность: > 0 -- наложить,
+// 0 -- снять, < 0 -- ошибка. Флаги (#3675): не указаны -- все из affects.xml; указаны (имена через |
+// или число) -- задают тиканье, снятие и природу аффекта, остальное всё равно из affects.xml. Явный
+// 0 -- "без этих флагов", так награда из триггера перестаёт сниматься магией.
 void do_dg_affect(void * /*go*/, Script * /*sc*/, Trigger *trig, int/* script_type*/, std::string cmd) {
-	CharData *ch = nullptr;
-	int value = 0, duration = 0, battle = 0;
-	int index = 0, type = 0;
-	EAffect dg_affect_type = EAffect::kUndefined;
-
-	// issue.affect-migration: the <spell> argument was dropped -- affects carry their own description now,
-	// so an APPLY-type dgaffect falls back to the generic "чары" (kWitchery) identity instead of naming a spell.
-	// parse: "dgaffect <target> <property> <value> <duration> [battlepos]"
 	std::string remains = cmd;
-	std::string junk = utils::ExtractFirstArgument(remains, remains);       // "dgaffect"
+	utils::ExtractFirstArgument(remains, remains);                          // "dgaffect"
 	std::string charname = utils::ExtractFirstArgument(remains, remains);   // target
 	std::string property = utils::ExtractFirstArgument(remains, remains);   // property
 	std::string value_p = utils::ExtractFirstArgument(remains, remains);    // value
 	std::string duration_p = utils::ExtractFirstArgument(remains, remains); // duration
-	std::string battle_p = remains;                                          // battlepos (optional)
-	utils::Trim(battle_p);
+	std::string flags_p = remains;                                           // flags (optional)
+	utils::Trim(flags_p);
 
-	// make sure all parameters are present
 	if (charname.empty() || property.empty() || value_p.empty() || duration_p.empty()) {
-		trig_log(trig, "dg affect usage: <target> <property> <value> <duration> *<battleposition>");
+		trig_log(trig, "dg affect usage: <target> <property> <value> <duration> *<flags>");
 		return;
 	}
 
-	value = atoi(value_p.c_str());
-	duration = atoi(duration_p.c_str());
-	battle = atoi(battle_p.c_str());
-
+	const int value = atoi(value_p.c_str());
+	const int duration = atoi(duration_p.c_str());
 	if (duration < 0) {
 		trig_log(trig, "dg_affect: need positive duration!");
 		return;
 	}
-	// find the property -- first search apply_types
-	// issue #4113: сверяем по словам. Имена в apply_types многословные ("максимальная жизнь"),
-	// а триггеры пишут их и через точку, и через пробел, и через подчёркивание.
-	// Посимвольный IsAbbr спотыкался на первом же несовпавшем разделителе, из-за чего, например,
-	// "бонус_ко_всем" не находил "бонус.ко.всем.умениям" и аффект молча не вешался. Приведение
-	// подчёркиваний к пробелам, что стояло здесь раньше, -- частный случай того же: FixDot внутри
-	// IsEqual делает это с обеих сторон сразу.
-	if ((index = search_block_by_words(property, apply_types)) != -1) {
-		type = APPLY_TYPE;
-	} else {
-		if (affects::FindByShortDesc(property, dg_affect_type))
-			type = AFFECT_TYPE;
-	}
 
-	if (!type)        // property not found
-	{
-		trig_log(trig, fmt::format("dg_affect: unknown property '{}'!", property.c_str()));
+	const auto found = dg_affect::FindProperty(property);
+	if (!found) {
+		trig_log(trig, fmt::format("dg_affect: unknown property '{}'!", property));
 		return;
 	}
+	const bool is_apply = found->kind == dg_affect::Property::EKind::kApply;
 
-	// locate the target
-	ch = get_char(charname.c_str());
+	std::optional<AffectFlags> explicit_flags;
+	if (!flags_p.empty()) {
+		std::string error;
+		explicit_flags = dg_affect::ParseFlags(flags_p, error);
+		if (!explicit_flags) {
+			trig_log(trig, fmt::format("dg_affect: {} in '{}'!", error, flags_p));
+			return;
+		}
+	}
+
+	CharData *ch = get_char(charname.c_str());
 	if (!ch) {
 		trig_log(trig, "dg_affect: cannot locate target!");
 		return;
 	}
 
-	if (duration > 0) {
-		// add the affect
-		Affect<EApply> af;
-		// issue #4005: число из триггера -- упакованный флаг ((плоскость << 30) | (1 << бит)),
-		// поэтому разбираем его from_string: плоскости 1-3 так тоже доходят, а не обрезаются.
-		af.battleflag.from_string(battle_p.c_str());
-		if (battle == kAfPulsedec) {
-			af.duration = duration;
+	if (duration == 0) {
+		if (is_apply) {
+			dg_affect::RemoveApply(ch, found->location);   // только эту прибавку, не все "чары"
 		} else {
-			af.duration = CalcDuration(ch, ch, ESkill::kUndefined, duration * 2, 0, 0, 0);
+			RemoveAffectFromCharAndRecalculate(ch, found->affect);
 		}
-		if (type == AFFECT_TYPE) {
-			af.location = EApply::kNone;
-			af.modifier = 0;
-			af.affect_type = dg_affect_type;
-		} else {
-			af.location = static_cast<EApply>(index);
-			af.modifier = value;
-			// APPLY affect -> the generic "чары" identity so it displays + expires sensibly.
-			af.affect_type = EAffect::kWitchery;
-		}
-		ImposeAffect(ch, af); // перекастим аффект
+		return;
+	}
+
+	Affect<EApply> af;
+	if (is_apply) {
+		af.location = found->location;
+		af.modifier = value;
+		// issue.affect-migration: apply из триггера -- общая личность "чары" (kWitchery).
+		af.affect_type = EAffect::kWitchery;
 	} else {
-		// remove affect -- by the affect identity (kWitchery for APPLY, the property's affect for AFFECT)
-		RemoveAffectFromCharAndRecalculate(ch,
-				type == AFFECT_TYPE ? dg_affect_type : EAffect::kWitchery);
+		af.location = EApply::kNone;
+		af.modifier = 0;
+		af.affect_type = found->affect;
+	}
+
+	const AffectFlags config = affects::AffectFlagsByType(af.affect_type);
+	AffectFlags flags = config;
+	if (explicit_flags) {
+		AffectFlags ignored;
+		flags = dg_affect::ComposeFlags(config, *explicit_flags, ignored);
+		if (ignored.any()) {
+			trig_log(trig, fmt::format("dg_affect: flags '{}' are not set by a trigger and come from affects.xml",
+									   flags_p));
+		}
+	}
+
+	// Пульсы -- если аффект на самом деле тикает пульсами (флаг kAfPulsedec в итоговых флагах).
+	// Раньше смотрели на число 4 в параметре, а флаг из параметра аффекту не доставался вовсе.
+	if (flags.get(kAfPulsedec)) {
+		af.duration = duration;
+	} else {
+		af.duration = CalcDuration(ch, ch, ESkill::kUndefined, duration * 2, 0, 0, 0);
+	}
+
+	if (explicit_flags) {
+		af.battleflag = flags;
+		ImposeAffectWithOwnFlags(ch, af);
+	} else {
+		ImposeAffect(ch, af);
 	}
 }
 

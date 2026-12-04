@@ -64,6 +64,10 @@ test_sources = files(
     'act.makefood.cpp',
     'charmice.damroll.cpp',
     'resist.cap.cpp',
+    'currencies.money_object.cpp',
+    'spells.stage_flags_check.cpp',
+    'crit_hit_damage.cpp',
+    'dg_affect_flags.cpp',
     'shop.sale_price.cpp',
     'slight_defence.damage.cpp',
     'damage_percent.cpp',
@@ -82,6 +86,8 @@ test_sources = files(
     'native_text.cpp',
     'text_semantics.cpp',
     'fight.penalties.cpp',
+    'group_formation.cpp',
+    'ability_chance.cpp',
     'bonus.command.parser.cpp',
     'quested.cpp',
     'top.chart.gods.cpp',
@@ -117,6 +123,7 @@ test_sources = files(
     'jewelry.effect_lookup.cpp',
     'dg_var_context.cpp',
     'trigger_type_names.cpp',
+    'lua.trigger.exec.cpp',
     'naws.parse.cpp',
     'output.pass.cpp',
     'yaml_error_context.cpp',
@@ -156,6 +163,11 @@ if host_machine.system() != 'windows'
     test_sources += files('output.tail.cpp')
 endif
 
+# Admin API sources are built only with -Dadmin_api=true.
+if admin_api_opt
+    test_sources += files('admin_api.zone_cmd_trigger.cpp')
+endif
+
 # scenario_loader parses YAML -- test + source only when yaml is enabled.
 if yaml_opt != 'disabled'
     test_sources += files(
@@ -172,6 +184,7 @@ files_to_copy = [
     ['../lib/cfg/skills.xml', 'cfg/skills.xml'],
     ['../lib/cfg/spells.xml', 'cfg/spells.xml'],
     ['../lib/cfg/mechanics/piety.xml', 'cfg/mechanics/piety.xml'],
+    ['../lib/cfg/economics/currencies.xml', 'cfg/economics/currencies.xml'],
     ['../lib/cfg/affects/affects.xml', 'cfg/affects/affects.xml'],
     ['../lib/cfg/classes/pc_assasine.xml', 'cfg/classes/pc_assasine.xml'],
     ['../lib/cfg/classes/pc_charmer.xml', 'cfg/classes/pc_charmer.xml'],

@@ -16,6 +16,8 @@ struct RoomData;
 
 namespace lua_scripting {
 
+struct LuaProcedureFrame;
+
 struct LuaTriggerContext {
 	Trigger *trigger = nullptr;
 	CharData *owner = nullptr;
@@ -38,7 +40,8 @@ struct LuaTriggerContext {
 
 class LuaScriptEngine {
  public:
-	static int RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx);
+	static int RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, int exec_depth = 1,
+		LuaProcedureFrame *procedure = nullptr);
 	static LuaSpellHandlerResult RunSpellHandler(std::string_view handler_name, const LuaSpellContext &ctx);
 	static LuaSpellRegistryLoadResult BuildSpellHandlerRegistry(const std::filesystem::path &directory);
 	static void CommitSpellHandlerRegistry(LuaSpellRegistryCandidate candidate);

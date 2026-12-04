@@ -10,11 +10,12 @@
 
 | Конфигурация | YAML | SQLite | Admin API | OpenTelemetry |
 |-------------|:----:|:------:|:---------:|:-------------:|
-| Base | | | | |
-| YAML | ✅ | | | |
+| YAML (системный yaml-cpp) | ✅ | | | |
 | SQLite | | ✅ | | |
-| Base + Admin API + OTEL | | | ✅ | ✅ |
-| YAML + Admin API + OTEL | ✅ | | ✅ | ✅ |
+| Admin API + OTEL | ✅ | | ✅ | ✅ |
+
+Формат мира по умолчанию -- YAML (`yaml=builtin`, yaml-cpp из subproject), поэтому сборка
+без флагов формата тоже YAML. Отдельной легаси-сборки нет.
 
 Все конфигурации собираются с `-Dbuild_profile=release --unity=on -Dunity_size=45`.
 
@@ -31,8 +32,8 @@
 | MSVC | vcpkg + `meson setup` |
 | Clang (`clang-cl`) | vcpkg + `meson setup` |
 | MinGW (MSYS2 / MINGW64) | пакеты MSYS2 |
-| GCC (Cygwin) | Base и YAML |
-| GCC (WSL / Ubuntu 24.04) | Base и YAML |
+| GCC (Cygwin) | YAML |
+| GCC (WSL / Ubuntu 24.04) | YAML |
 
 #### macOS
 

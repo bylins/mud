@@ -251,6 +251,19 @@ gameplay metadata** (PK / agro / damage-type).
 | `kMagRoom` | Room spell: cast by `magic/action_room_affect.cpp`, the affect itself lives in `affects/room_affects.cpp`. |
 | `kMagCasterInroom`, `kMagCasterInworld`, `kMagCasterAnywhere`, `kMagCasterInworldDelay` | Declared lifetime markers for room affects (while the caster is in the room / in the world / until it expires / in the world plus a delay). Accepted by the loader, but the engine does not consult them today. |
 
+The five stage flags must agree with the action blocks *(#4220)*. The loader logs a SYSERR
+(it does not reject the file) for:
+
+* a stage flag with no matching block in any action (`kMagDamage`↔`<damage>`,
+  `kMagAffects`↔`<affects>`, `kMagUnaffects`↔`<unaffect>`, `kMagPoints`↔`<points>`,
+  `kMagManual`↔`<manual_cast>`): the stage runs and does nothing;
+* a block in the **first** action with no matching flag: the entry action runs by flags, so that
+  block never runs.
+
+Only castable spells (`kEnabled`, `kTesting`) are checked. A spell with a `<manual_cast>` handler
+counts as covering all its flags — what the handler does is its author's responsibility. A
+`kMagRoom` spell's blocks need no flag (the room path reads them directly).
+
 The `kNpc…` flags are read mainly by the **mob AI**: when an NPC picks a combat spell,
 the flag decides whether it casts it at all (`NPC_CALCULATE`) and how it chooses the
 target (`fight.cpp`). Two of them also gate PK in `CastAffect`.

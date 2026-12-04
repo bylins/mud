@@ -718,13 +718,19 @@ void oedit_disp_val2_menu(DescriptorData *d) {
 			oedit_disp_val4_menu(d);
 			break;
 
-		case EObjType::kMoney:
-			SendMsgToChar(fmt::format("{}0{}) {}Куны\r\n"
-					"{}1{}) {}Слава\r\n"
-					"{}2{}) {}Гривны\r\n"
-					"{}3{}) {}Снежинки\r\n"
-					"{}Выберите тип валюты : ", grn, nrm, yel, grn, nrm, yel, grn, nrm, yel, grn, nrm, yel, nrm), d->character.get());
+		case EObjType::kMoney: {
+			// В предмет пишется внум валюты из cfg/economics/currencies.xml, поэтому и список
+			// строится по нему, с внумами в качестве номеров. Раньше здесь были зашитые позиции
+			// 0-3, а под номером 3 в конфиге не снежинки, а бронзовые гривны (#4296).
+			std::string menu;
+			for (const auto &currency : MUD::Currencies()) {
+				if (currencies::CanBeMoneyObject(currency)) {
+					menu += fmt::format("{}{:>2}{}) {}{}\r\n", grn, currency.GetId(), nrm, yel, currency.GetName());
+				}
+			}
+			SendMsgToChar(menu + fmt::format("{}Выберите валюту : ", nrm), d->character.get());
 			break;
+		}
 
 		case EObjType::kContainer:
 			// * These are flags, needs a bit of special handling.
@@ -1967,6 +1973,23 @@ void oedit_parse(DescriptorData *d, char *arg) {
 							}
 							break;
 					}
+					break;
+				case EObjType::kMoney: {
+					const auto &currency = MUD::Currency(number);
+					if (!currencies::CanBeMoneyObject(currency)) {
+						SendMsgToChar("Такой валюты в предмете быть не может, повторите.\r\n", d->character.get());
+						oedit_disp_val2_menu(d);
+						return;
+					}
+					// Запрет obj="0" -- про игроков: такую валюту нельзя бросить на землю, чтобы её
+					// не передавали другим (праздничные награды и т.п.). Билдеру предмет из неё
+					// сделать можно, но пусть знает, что делает.
+					if (!currency.IsObjectable()) {
+						SendMsgToChar("Эту валюту запрещено бросать на землю. Будьте внимательны, "
+									  "надеемся, вы знаете, что делаете.\r\n", d->character.get());
+					}
+					break;
+				}
 				default: break;
 			}
 			if (need_break)

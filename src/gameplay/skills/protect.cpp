@@ -103,6 +103,29 @@ void do_protect(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	go_protect(ch, vict);
 }
 
+bool IsAbleToProtect(const CharData *protector) {
+	return !AFF_FLAGGED(protector, EAffect::kStopFight)
+		&& !AFF_FLAGGED(protector, EAffect::kMagicStopFight)
+		&& !AFF_FLAGGED(protector, EAffect::kBlind)
+		&& !AFF_FLAGGED(protector, EAffect::kHold)
+		&& protector->GetPosition() >= EPosition::kFight;
+}
+
+bool IsProtectedNow(const CharData *victim) {
+	if (victim->in_room == kNowhere) {
+		return false;
+	}
+	for (const auto protector : world[victim->in_room]->people) {
+		if (protector != victim
+			&& !protector->IsNpc()
+			&& protector->get_protecting() == victim
+			&& IsAbleToProtect(protector)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 CharData *TryToFindProtector(CharData *victim, CharData *ch) {
 	int percent = 0;
 	int prob = 0;
@@ -112,12 +135,7 @@ CharData *TryToFindProtector(CharData *victim, CharData *ch) {
 		return victim;
 
 	for (const auto vict : world[victim->in_room]->people) {
-		if (vict->get_protecting() == victim
-			&& !AFF_FLAGGED(vict, EAffect::kStopFight)
-			&& !AFF_FLAGGED(vict, EAffect::kMagicStopFight)
-			&& !AFF_FLAGGED(vict, EAffect::kBlind)
-			&& !AFF_FLAGGED(vict, EAffect::kHold)
-			&& vict->GetPosition() >= EPosition::kFight) {
+		if (vict->get_protecting() == victim && IsAbleToProtect(vict)) {
 			if (vict == ch) {
 				act("Вы попытались напасть на того, кого прикрывали, и замерли в глубокой задумчивости.",
 					false, vict, 0, victim, kToChar);

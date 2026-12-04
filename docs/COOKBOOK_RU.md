@@ -73,8 +73,8 @@
 действия — DoT пока активен и нагрузку при естественном истечении.
 
 ```xml
-<affect id="kDecayHex" buff="N">
-    <flags val="kAfDispellable|kAfCurable"/>
+<affect id="kDecayHex">
+    <flags val="kAfDispellable|kAfCurable|kAfDebuff"/>
     <actions>
         <!-- (a) ПОКА АКТИВЕН: слабый грызущий DoT каждый тик. -->
         <action target="kTarFightSelf">
@@ -123,8 +123,8 @@
 штрафы к статам плюс более сильный DoT.
 
 ```xml
-<affect id="kBlightCurse" buff="N">
-    <flags val="kAfSameTime|kAfCurable"/>
+<affect id="kBlightCurse">
+    <flags val="kAfSameTime|kAfCurable|kAfDebuff"/>
     <apply location="kStr"><modifier min="3.0" beta="0" factor="-1"/></apply>
     <apply location="kDex"><modifier min="3.0" beta="0" factor="-1"/></apply>
     <apply location="kHitroll"><modifier min="5.0" beta="0" factor="-1"/></apply>
@@ -325,8 +325,8 @@ DoT (`0.9`) кусает более чем вдвое сильнее порчи 
 
 ```xml
 <!-- affects.xml: kSleep — чистый статусный флаг (без числового apply) -->
-<affect id="kSleep" buff="N">
-    <flags val="kAfBattledec|kAfDispellable|kAfCurable"/>
+<affect id="kSleep">
+    <flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff"/>
 </affect>
 ```
 
@@ -426,7 +426,8 @@ DoT (`0.9`) кусает более чем вдвое сильнее порчи 
 
 ```xml
 <!-- affects.xml: эффект владеет своим штрафом к спасброску -->
-<affect id="kGlitterDust" buff="N">
+<affect id="kGlitterDust">
+    <flags val="kAfDebuff"/>
     <apply location="kSavingReflex">
         <modifier min="0" beta="2.0254" factor="1"/>
     </apply>
@@ -559,8 +560,8 @@ DoT (`0.9`) кусает более чем вдвое сильнее порчи 
 
 ```xml
 <!-- affects.xml: эффект владеет стакающимися apply (штраф к силе + уровень яда) -->
-<affect id="kPoisoned" buff="N">
-    <flags val="kAfSameTime|kAfAccumulateDuration|kAfCurable|kAfPoison"/>
+<affect id="kPoisoned">
+    <flags val="kAfSameTime|kAfAccumulateDuration|kAfCurable|kAfPoison|kAfDebuff"/>
     <apply location="kStr">
         <modifier min="2" beta="0" factor="-1" stack="3"/>
     </apply>
@@ -814,8 +815,8 @@ EStageResult AlterInfectBlade(ActionContext &ctx) {
 естественном истечении заражает жертву **и трёх союзников** `kSwampPlague`.
 
 ```xml
-<affect id="kPlagueTouch" buff="N">
-    <flags val="kAfSameTime|kAfDispellable|kAfCurable"/>
+<affect id="kPlagueTouch">
+    <flags val="kAfSameTime|kAfDispellable|kAfCurable|kAfDebuff"/>
     <apply location="kStr"><modifier min="2" beta="0" factor="-1"/></apply>
     <apply location="kInt"><modifier min="2" beta="0" factor="-1"/></apply>
     <actions>
@@ -849,7 +850,7 @@ EStageResult AlterInfectBlade(ActionContext &ctx) {
 </affect>
 ```
 
-* `buff="N"` = **дебаф** — на это гейтится лечение (одного `kAfCurable` мало).
+* `kAfDebuff` = **дебаф** — на это гейтится лечение (одного `kAfCurable` мало).
   `kAfCurable` + `kAfDispellable` → снять можно и лечением, и развеиванием.
 * Плоские `-2` к Силе/Уму (`beta="0"` → без зависимости от компетентности).
 * **(b) и (c)** — оба на `kExpired`: жертва и трое из её группы. Дедуп «раз на тип»
@@ -865,8 +866,8 @@ EStageResult AlterInfectBlade(ActionContext &ctx) {
 комнату.
 
 ```xml
-<affect id="kSwampPlague" buff="N">
-    <flags val="kAfSameTime|kAfCurable"/>
+<affect id="kSwampPlague">
+    <flags val="kAfSameTime|kAfCurable|kAfDebuff"/>
     <apply location="kStr"><modifier min="4" beta="0" factor="-1"/></apply>
     <apply location="kInt"><modifier min="4" beta="0" factor="-1"/></apply>
     <actions>

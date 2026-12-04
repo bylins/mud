@@ -47,6 +47,19 @@ void TryRemoveExtrahits(CharData *ch, CharData *victim);
 
 // Estern - нужно разобраться, почему функции работы с опытом распиханы по всем углам
 //
+// Критический удар: во сколько раз растёт урон и какая доля максимума жизни жертвы -- его потолок
+// (урон крита не больше max_hit / kCritHitMaxHitDivisor).
+constexpr int kCritHitMultiplier = 2;
+constexpr int kCritHitMaxHitDivisor = 8;
+
+int CritHitDamage(CharData *victim, int dam) {
+	// С декабря 2022 года сопротивление по ошибке применялось к исходному урону, а удвоенный
+	// затирался, и крит прибавки не давал вовсе (#4283).
+	const int crit = std::min(victim->get_real_max_hit() / kCritHitMaxHitDivisor, dam * kCritHitMultiplier);
+	const int bonus = std::max(0, crit - dam);
+	return dam + ApplyResist(victim, EResist::kVitality, bonus);
+}
+
 void Damage::CalcArmorDmgAbsorption(CharData *victim) {
 	// броня на физ дамаг
 	if (dam > 0 && dmg_type == fight::kPhysDmg) {
@@ -217,7 +230,11 @@ void Damage::ApplyAffectDamageChanges(CharData *ch, CharData *victim, bool late_
 	// применялись дважды, и из 100 физического урона доходило 23 вместо 49.
 	BitsetFlags<EAffect> warded;
 	for (const auto &aff : victim->affected) {
-		if (!aff) {
+		// Аффект без типа (kUndefined) -- голая прибавка, например от поднятия мертвых или dgaffect:
+		// действий и веса щита у него нет. Нумерация флагов 1-based, и обращение к множеству по
+		// kUndefined уходит за его емкость: сам бит отбрасывается, а в лог раз за запуск шла ложная
+		// тревога "BitsetFlags<7EAffect>: flag index 18446744073709551615 exceeds capacity".
+		if (!aff || aff->affect_type == EAffect::kUndefined) {
 			continue;
 		}
 		// issue.damage-change: a shield affect acts only when it is the one chosen for this hit.
@@ -302,7 +319,8 @@ void Damage::ApplyRetaliations(CharData *ch, CharData *victim) {
 	// issue #3971: ответный удар тоже один на аффект, а не по экземпляру.
 	BitsetFlags<EAffect> retaliated;
 	for (const auto &aff : victim->affected) {
-		if (!aff) {
+		// Аффект без типа ответного удара не дает (см. ApplyAffectDamageChanges).
+		if (!aff || aff->affect_type == EAffect::kUndefined) {
 			continue;
 		}
 		// issue.damage-change: a shield affect retaliates only when it is the one chosen for this hit.
@@ -552,7 +570,8 @@ void Damage::SelectMagicShield(CharData *victim) {
 	BitsetFlags<EAffect> counted;
 	int total = 0;
 	for (const auto &aff : victim->affected) {
-		if (!aff || counted.get(aff->affect_type)) {
+		// Аффект без типа щитом не бывает (см. ApplyAffectDamageChanges).
+		if (!aff || aff->affect_type == EAffect::kUndefined || counted.get(aff->affect_type)) {
 			continue;
 		}
 		const int w = affects::AffectShieldWeight(aff->affect_type);
@@ -569,7 +588,7 @@ void Damage::SelectMagicShield(CharData *victim) {
 	int acc = 0;
 	BitsetFlags<EAffect> spun;
 	for (const auto &aff : victim->affected) {
-		if (!aff || spun.get(aff->affect_type)) {
+		if (!aff || aff->affect_type == EAffect::kUndefined || spun.get(aff->affect_type)) {
 			continue;
 		}
 		const int w = affects::AffectShieldWeight(aff->affect_type);
@@ -772,9 +791,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		bool armor_full_absorb = CalcDmgAbsorption(ch, victim);
 		if (flags[fight::kCritHit] && (GetRealLevel(victim) >= 5 || !ch->IsNpc())
 			&& !VictimAffectDeclares(selected_shield_, victim, kAfNoCritBonus)) {
-			int tmpdam = std::min(victim->get_real_max_hit() / 8, dam * 2);
-			tmpdam = ApplyResist(victim, EResist::kVitality, dam);
-			dam = std::max(dam, tmpdam); //крит
+			dam = CritHitDamage(victim, dam);
 		}
 		// полное поглощение
 		if (armor_full_absorb) {

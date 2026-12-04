@@ -47,11 +47,9 @@ act -j quick-build -W .github/workflows/quick-check.yml
 act -j matrix -W .github/workflows/_linux.yml
 
 # Конкретная матричная конфигурация
-act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"Base"
 act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"YAML"
 act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"SQLite"
-act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"Base + Admin API + OTEL"
-act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"YAML + Admin API + OTEL"
+act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"Admin API + OTEL"
 
 # GCC 15 (в контейнере debian:sid)
 act -j gcc15 -W .github/workflows/_linux.yml
@@ -126,7 +124,7 @@ act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"YAML"
 ```bash
 # 1. Редактируем .github/workflows/_linux.yml
 # 2. Тестируем локально
-act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"Base"
+act -j matrix -W .github/workflows/_linux.yml --matrix config.name:"YAML"
 
 # 3. Если всё ОК — коммитим
 git add .github/workflows/

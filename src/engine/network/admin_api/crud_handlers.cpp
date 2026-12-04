@@ -1211,7 +1211,50 @@ void HandleGetPlayers(DescriptorData* d)
 // ============================================================================
 
 // Helper: convert rnum args back to vnums for a single command
-static json SerializeZoneCommand(const reset_com &cmd, int index)
+// vnum триггера по rnum из команды зоны; kInvalidVnum, если rnum никуда не указывает.
+static int TriggerVnumOrInvalid(int rnum)
+{
+	if (rnum < 0 || rnum >= top_of_trigt || !trig_index[rnum])
+	{
+		return kInvalidVnum;
+	}
+	return trig_index[rnum]->vnum;
+}
+
+// vnum комнаты по rnum из команды зоны; kInvalidVnum, если rnum вне мира.
+static int RoomVnumOrInvalid(int rnum)
+{
+	if (rnum < 0 || static_cast<std::size_t>(rnum) >= world.size() || !world[rnum])
+	{
+		return kInvalidVnum;
+	}
+	return world[rnum]->vnum;
+}
+
+const char *ResolveTriggerCommand(int trigger_type, int trigger_vnum, int room_vnum, reset_com &cmd)
+{
+	cmd.arg1 = trigger_type;
+	cmd.arg2 = GetTriggerRnum(trigger_vnum);
+	if (cmd.arg2 < 0)
+	{
+		return "Invalid trigger vnum";
+	}
+	if (trigger_type == WLD_TRIGGER)
+	{
+		cmd.arg3 = GetRoomRnum(room_vnum);
+		if (cmd.arg3 == kNowhere)
+		{
+			return "T command for a room trigger requires a valid room_vnum";
+		}
+	}
+	else
+	{
+		cmd.arg3 = room_vnum;
+	}
+	return nullptr;
+}
+
+json SerializeZoneCommand(const reset_com &cmd, int index)
 {
 
 	json obj;
@@ -1266,10 +1309,13 @@ static json SerializeZoneCommand(const reset_com &cmd, int index)
 			break;
 		case 'T':
 			obj["trigger_type"] = cmd.arg1;
-			obj["trigger_vnum"] = cmd.arg2;
+			// В памяти arg2 -- rnum триггера, arg3 -- rnum комнаты; наружу -- vnum'ы, их же ждёт
+			// запись. Раньше rnum уходил как trigger_vnum, и запись без изменений вешала другой
+			// триггер (#4274).
+			obj["trigger_vnum"] = TriggerVnumOrInvalid(cmd.arg2);
 			if (cmd.arg1 == WLD_TRIGGER)
 			{
-				obj["room_vnum"] = world[cmd.arg3]->vnum;
+				obj["room_vnum"] = RoomVnumOrInvalid(cmd.arg3);
 			}
 			break;
 		case 'V':
@@ -1575,10 +1621,11 @@ void HandleAddZoneCommand(DescriptorData* d, int zone_vnum, const char* json_dat
 				}
 				break;
 			case 'T':
-				new_cmds[count].arg2 = GetTriggerRnum(arg2);
-				if (arg1 == WLD_TRIGGER && arg3 >= 0)
+				if (const char *error = ResolveTriggerCommand(arg1, arg2, arg3, new_cmds[count]))
 				{
-					new_cmds[count].arg3 = GetRoomRnum(arg3);
+					free(new_cmds);
+					SendErrorResponse(d, error);
+					return;
 				}
 				break;
 			case 'V':

@@ -244,8 +244,10 @@ void WorldObjects::foreach_in_zone(const ZoneVnum zone_vnum, const foreach_f &fu
 }
 
 void WorldObjects::foreach_random_trigger_obj(const std::function<void(ObjData *)> &function) const {
-	for (auto *obj : m_random_trigger_objs) {
-		function(obj);
+	// Trigger callbacks can remove or reindex objects during this pass.
+	const std::vector snapshot(m_random_trigger_objs.begin(), m_random_trigger_objs.end());
+	for (auto *obj : snapshot) {
+		if (m_random_trigger_objs.contains(obj)) function(obj);
 	}
 }
 

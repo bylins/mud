@@ -167,6 +167,21 @@ void trig_log(Trigger *trig, std::string msg, LogMode type) {
 			   type);
 }
 
+// Начисление или списание валюты триггером -- в денежный лог, как у %actor.gold% (#4055). Пишется
+// фактическое изменение кошелька: потолок валюты или отказ стража (слава) его урезают. Самому игроку
+// не пишем: сказать ему -- дело автора триггера.
+static void LogTriggerCurrency(CharData *ch, const currencies::CurrencyInfo &currency, long change, Trigger *trig) {
+	if (change == 0 || ch->IsNpc()) {
+		return;
+	}
+	const long amount = change > 0 ? change : -change;
+	mudlog(fmt::format("<{}> {{{}}} {} триггером {} {}. [Trigger: {}, Vnum: {}]",
+					   GET_PAD(ch, 0), GET_ROOM_VNUM(ch->in_room), change > 0 ? "получил" : "потерял",
+					   amount, currency.GetNameWithAmount(amount, grammar::ECase::kAcc),
+					   GET_TRIG_NAME(trig), GET_TRIG_VNUM(trig)),
+		   NRM, kLvlGreatGod, MONEY_LOG, true);
+}
+
 // issue #4207: тихий близнец trig_log -- пишет только в файл сислога, без потока богам.
 // Нужен для диагностики, которая выдаёт строку на каждое исполнение: в ERRLOG такое уходит
 // богам на экран и забивает его.
@@ -224,9 +239,27 @@ GlobalTriggersStorage::~GlobalTriggersStorage() {
 	}
 }
 
-void GlobalTriggersStorage::add(Trigger *trigger) {
-	m_triggers.insert(trigger);
-	m_rnum2triggers_set[trigger->get_rnum()].insert(trigger);
+bool GlobalTriggersStorage::add(Trigger *trigger) {
+	if (!trigger) {
+		return false;
+	}
+
+	const bool inserted = m_triggers.insert(trigger).second;
+	if (!inserted) {
+		return false;
+	}
+
+	auto &triggers_with_rnum = m_rnum2triggers_set[trigger->get_rnum()];
+	const bool rnum_inserted = triggers_with_rnum.insert(trigger).second;
+	if (!rnum_inserted) {
+		m_triggers.erase(trigger);
+		if (triggers_with_rnum.empty()) {
+			m_rnum2triggers_set.erase(trigger->get_rnum());
+		}
+		return false;
+	}
+
+	return true;
 }
 
 void GlobalTriggersStorage::remove(Trigger *trigger) {
@@ -810,18 +843,22 @@ void script_trigger_check(int mode) {
 void script_timechange_trigger_check(const int time, const int time_day) {
 	utils::CExecutionTimer timercheck;
 
-	for (auto *ch : timechange_mobs) {
+	// A callback can detach, attach or extract any owner, invalidating set iterators.
+	for (auto *ch : std::vector(timechange_mobs.begin(), timechange_mobs.end())) {
+		if (!timechange_mobs.contains(ch)) continue;
 		if (!ch->IsNpc() || (ch->IsNpc() && ch->in_room != kNowhere
 			&& !IsZoneEmpty(world[ch->in_room]->zone_rn))) {
 			timechange_mtrigger(ch, time, time_day);
 		}
 	}
 
-	for (auto *obj : timechange_objs) {
+	for (auto *obj : std::vector(timechange_objs.begin(), timechange_objs.end())) {
+		if (!timechange_objs.contains(obj)) continue;
 		timechange_otrigger(obj, time, time_day);
 	}
 
-	for (auto *room : timechange_rooms) {
+	for (auto *room : std::vector(timechange_rooms.begin(), timechange_rooms.end())) {
+		if (!timechange_rooms.contains(room)) continue;
 		if (!IsZoneEmpty(room->zone_rn)) {
 			timechange_wtrigger(room, time, time_day);
 		}
@@ -2659,11 +2696,14 @@ void find_replacement(void *go,
 				const auto &money_cur = currencies::FindByTextIdNoCase(args[0]);
 				if (money_cur.GetId() >= 0) {
 					const long amount = atol(args[1].c_str());
+					const long before = currencies::GetHand(*mob, money_cur.GetTextId());
 					if (amount >= 0) {
 						currencies::AddHand(*mob, money_cur.GetTextId(), amount);
 					} else {
 						currencies::RemoveHand(*mob, money_cur.GetTextId(), -amount);
 					}
+					LogTriggerCurrency(mob, money_cur,
+									   currencies::GetHand(*mob, money_cur.GetTextId()) - before, trig);
 				} else {
 					char errbuf[kMaxInputLength];
 					snprintf(errbuf, sizeof(errbuf), "actor.AddCurrency: unknown currency '%s'!", args[0].c_str());
@@ -4885,9 +4925,10 @@ void process_eval(void *go, Script *sc, Trigger *trig, int type, char *cmd) {
 // сообщал «Не найден триггер», и по логу было не отличить «цель не та» от «прикрепление не
 // состоялось». Эти две функции описывают цель и перечисляют уже висящие на ней триггеры, чтобы
 // обе команды писали в сислог, что именно они видели. Временная диагностика -- см. issue.
+// Сейчас вызовы закомментированы, поэтому функции помечены [[maybe_unused]].
 namespace {
 
-std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
+[[maybe_unused]] std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
 	if (c) {
 		return fmt::format("{} '{}' #{} uid {}",
 						   c->IsNpc() ? "моб" : "игрок",
@@ -4904,7 +4945,7 @@ std::string DescribeTriggerTarget(CharData *c, ObjData *o, RoomData *r) {
 	return "цель не определена";
 }
 
-std::string ListAttachedTriggers(Script *sc) {
+[[maybe_unused]] std::string ListAttachedTriggers(Script *sc) {
 	if (!sc) {
 		return "у цели нет script";
 	}
@@ -4918,7 +4959,7 @@ std::string ListAttachedTriggers(Script *sc) {
 	return out.empty() ? "список пуст" : out;
 }
 
-Script *ScriptOfTarget(CharData *c, ObjData *o, RoomData *r) {
+[[maybe_unused]] Script *ScriptOfTarget(CharData *c, ObjData *o, RoomData *r) {
 	if (c) {
 		return SCRIPT(c).get();
 	}
@@ -4999,15 +5040,16 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (c) {
 		if (add_trigger(SCRIPT(c).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_MOB_VNUM(c));
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
-									   ListAttachedTriggers(SCRIPT(c).get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
+			//       ListAttachedTriggers(SCRIPT(c).get())));
 		} else {
 			// issue #4207: единственная ветка, которая раньше уходила молча
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
-									   ListAttachedTriggers(SCRIPT(c).get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
+			//    ListAttachedTriggers(SCRIPT(c).get())));
 			ExtractTrigger(newtrig);
 		}
 
@@ -5018,14 +5060,15 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 		if (add_trigger(o->get_script().get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_OBJ_VNUM(o));
 			world_objects.update_obj_indices(o);
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
-									   ListAttachedTriggers(o->get_script().get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
+			//       ListAttachedTriggers(o->get_script().get())));
 		} else {
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
-									   ListAttachedTriggers(o->get_script().get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
+			//    ListAttachedTriggers(o->get_script().get())));
 			ExtractTrigger(newtrig);
 		}
 		return;
@@ -5034,14 +5077,15 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (r) {
 		if (add_trigger(SCRIPT(r).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, r->vnum);
-			// issue #4207: временная диагностика, тихо -- только в файл сислога
-			trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
-									   ListAttachedTriggers(SCRIPT(r).get())));
+			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
+			//       trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
+			//       ListAttachedTriggers(SCRIPT(r).get())));
 		} else {
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
-									   ListAttachedTriggers(SCRIPT(r).get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
+			//    ListAttachedTriggers(SCRIPT(r).get())));
 			ExtractTrigger(newtrig);
 		}
 		return;
@@ -5217,9 +5261,9 @@ int process_run(void * /*go*/, Script ** /*sc*/, Trigger **trig, int /*type*/, c
 		return (false);
 	}
 	// issue #4207: временная диагностика -- по строке на каждый exec: что за цель и что на ней
-	// висит. Тихо, только в файл сислога: строка на каждое исполнение богам в поток не нужна.
-	trig_log_quiet(*trig, fmt::format("exec {}: цель {}, на цели: {}",
-								num, DescribeTriggerTarget(c, o, r), ListAttachedTriggers(ScriptOfTarget(c, o, r))));
+	// висит. Отключена: состав триггеров смотрим статом; вернуть -- раскомментировать.
+	// trig_log_quiet(*trig, fmt::format("exec {}: цель {}, на цели: {}",
+	//    num, DescribeTriggerTarget(c, o, r), ListAttachedTriggers(ScriptOfTarget(c, o, r))));
 	if (c && SCRIPT(c)->has_triggers()) {
 		auto tmp = SCRIPT(c)->script_trig_list.find_by_vnum(num);
 		if (tmp) {
@@ -5956,7 +6000,8 @@ void do_dg_add_currency(void * /*go*/, Script * /*sc*/, Trigger *trig, int/* scr
 		trig_log(trig, "dg_addcurrency: cannot locate target!");
 		return;
 	}
-	currencies::AddHand(*ch, cur->GetTextId(), atoi(value_c));
+	const long added = currencies::AddHand(*ch, cur->GetTextId(), atoi(value_c));
+	LogTriggerCurrency(ch, *cur, added, trig);
 }
 
 int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
@@ -6594,7 +6639,9 @@ TriggersList::~TriggersList() {
 // Return false if trigger with same rnum already exists and can not be added
 bool TriggersList::add(Trigger *trigger, const bool to_front /*= false*/) {
 	for (const auto &i : m_list) {
-		if (trigger->get_rnum() == i->get_rnum() && !trigger->is_runned) {
+		if (trigger->get_rnum() == i->get_rnum() && !trigger->is_runned
+			&& !(i->is_runned && i->get_script_language() == TriggerScriptLanguage::Lua
+				&& trigger->get_script_language() == TriggerScriptLanguage::Lua)) {
 			//Мы не можем здесь заменить имеющийся триггер на новый
 			//т.к. имеющийся триггер может уже использоваться или быть в ожидание (wait command)
 			return false;
@@ -6666,7 +6713,9 @@ Trigger *TriggersList::remove_by_vnum(const int vnum) {
 long TriggersList::get_type() const {
 	long result = 0;
 	for (const auto &i : m_list) {
-		result |= i->get_trigger_type();
+		if (!(i->is_runned && i->get_script_language() == TriggerScriptLanguage::Lua)) {
+			result |= i->get_trigger_type();
+		}
 	}
 
 	return result;
