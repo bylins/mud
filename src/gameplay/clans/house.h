@@ -45,7 +45,6 @@ enum Privileges : unsigned {
   /// всего привилегий
   CLAN_PRIVILEGES_NUM
 };
-const int MIN_GOLD_TAX_AMOUNT = 100;
 bool is_alliance(CharData *ch, char *clan_abbr);
 void check_player_in_house();
 bool is_ingr_chest(ObjData *obj);

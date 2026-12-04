@@ -305,6 +305,9 @@ ItemPtr CurrencyInfoBuilder::ParseCurrency(DataNode node) {
 				currency_info->transfer_tax_min_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
 			}
 			currency_info->drop_on_death_ = std::clamp(parse::ReadAsInt(node.GetValue("drop")), 0, 100);
+			if (const char *v = node.GetValue("clan_tax_free"); v && *v) {
+				currency_info->clan_tax_free_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
+			}
 			if (const char *v = node.GetValue("clan_tax_cap"); v && *v) {
 				currency_info->clan_tax_cap_ = std::clamp(parse::ReadAsInt(v), 0, 100);
 			}
@@ -350,6 +353,7 @@ void CurrencyInfo::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 		   << " Drop on death: " << kColorGrn << drop_on_death_ << kColorNrm << "\r\n"
 		   << " Clan tax: " << kColorGrn << clan_tax_ << "%" << kColorNrm << "\r\n"
 		   << " Clan tax cap: " << kColorGrn << clan_tax_cap_ << "%" << kColorNrm << "\r\n"
+		   << " Clan tax free below: " << kColorGrn << clan_tax_free_ << kColorNrm << "\r\n"
 		<< "\r\n";
 }
 

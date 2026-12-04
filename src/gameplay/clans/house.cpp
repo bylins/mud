@@ -4612,7 +4612,7 @@ void tax_manage(CharData *ch, std::string &buffer) {
 
 long do_gold_tax(CharData *ch, long gold) {
 	const long pct = CLAN(ch) ? EffectiveGoldTaxPct(*CLAN(ch)) : 0;
-	if (gold >= MIN_GOLD_TAX_AMOUNT
+	if (gold >= MUD::Currency(currencies::kGoldVnum).GetClanTaxFree()
 #ifndef TEST_BUILD
 		&& !privilege::IsImmortal(ch)
 #endif

@@ -148,6 +148,7 @@ class CurrencyInfo : public info_container::BaseItem<int> {
 	int drop_on_death_{100};
 	int clan_tax_{0};      // налог в казну дружины по умолчанию, проценты
 	int clan_tax_cap_{0};  // наибольший налог, который дружина может назначить; 0 -- налога в этой валюте нет
+	long clan_tax_free_{100};  // суммы меньше этой налогом дружины не облагаются
 	long max_amount_{1000000000L};  // = kMaxMoneyKept
 	bool logged_{false};       // audit-log changes
 	bool reports_msdp_{false}; // push to the client via MSDP (the GOLD field)
@@ -176,6 +177,7 @@ class CurrencyInfo : public info_container::BaseItem<int> {
 	// Налог в казну дружины: процент по умолчанию и наибольший допустимый (0 -- налога в валюте нет).
 	[[nodiscard]] int GetClanTax() const { return clan_tax_; };
 	[[nodiscard]] int GetClanTaxCap() const { return clan_tax_cap_; };
+	[[nodiscard]] long GetClanTaxFree() const { return clan_tax_free_; };
 
 	[[nodiscard]] EGender GetGender() const { return gender_; };
 	[[nodiscard]] long GetMaxAmount() const { return max_amount_; };
