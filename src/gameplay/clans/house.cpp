@@ -2301,13 +2301,14 @@ bool Clan::PutChest(CharData *ch, ObjData *obj, ObjData *chest) {
 	}
 
 	if (obj->get_type() == EObjType::kMoney) {
+		const auto &cur = currencies::MoneyObjCurrency(*obj);
 		long gold = GET_OBJ_VAL(obj, 0);
 		if (privilege::IsImmortal(ch)) {
 			RemoveObjFromChar(obj);
 			ExtractObjFromWorld(obj);
-			currencies::AddHand(*ch, currencies::kGold, gold);
+			currencies::AddHand(*ch, cur.GetId(), gold);
 			SendMsgToChar(ch, "Вам это не положено! Вы вновь обрели %ld %s.\r\n",
-						  gold, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(gold, grammar::ECase::kNom).c_str());
+						  gold, cur.GetNameWithAmount(gold, grammar::ECase::kAcc).c_str());
 			return true;
 		}
 		// здесь и далее: в случае переполнения  - кладем сколько можем, остальное возвращаем чару
@@ -4341,11 +4342,12 @@ bool Clan::put_ingr_chest(CharData *ch, ObjData *obj, ObjData *chest) {
 					  obj->get_PName(grammar::ECase::kNom).c_str());
 
 		if (obj->get_type() == EObjType::kMoney) {
+			const auto &cur = currencies::MoneyObjCurrency(*obj);
 			int howmany = GET_OBJ_VAL(obj, 0);
 			RemoveObjFromChar(obj);
 			ExtractObjFromWorld(obj);
-			currencies::AddHand(*ch, currencies::kGold, howmany);
-			SendMsgToChar(ch, "Вы вновь обрели %d %s.\r\n", howmany, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(howmany, grammar::ECase::kNom).c_str());
+			currencies::AddHand(*ch, cur.GetId(), howmany);
+			SendMsgToChar(ch, "Вы вновь обрели %d %s.\r\n", howmany, cur.GetNameWithAmount(howmany, grammar::ECase::kAcc).c_str());
 		}
 	} else if (obj->has_flag(EObjFlag::kNodrop)
 		|| obj->has_flag(EObjFlag::kZonedecay)

@@ -20,6 +20,7 @@
 
 
 class CharData;
+class ObjData;
 
 namespace currencies {
 
@@ -143,6 +144,7 @@ class CurrencyInfo : public info_container::BaseItem<int> {
 	bool transferable_{false};
 	bool transferable_to_other_{false};
 	int transfer_tax_{5};
+	long transfer_tax_min_{5};  // налог с перевода не меньше этой суммы
 	int drop_on_death_{100};
 	int max_clan_tax_{25};
 	long max_amount_{1000000000L};  // = kMaxMoneyKept
@@ -166,6 +168,8 @@ class CurrencyInfo : public info_container::BaseItem<int> {
 	[[nodiscard]] bool IsStorable() const { return bankable_; };
 	[[nodiscard]] bool IsTransferable() const { return transferable_; };
 	[[nodiscard]] bool IsTransferableToOther() const { return transferable_to_other_; };
+	// Налог с банковского перевода суммы amount: transfer_tax процентов, но не меньше transfer_tax_min.
+	[[nodiscard]] long GetTransferTax(long amount) const;
 
 	[[nodiscard]] EGender GetGender() const { return gender_; };
 	[[nodiscard]] long GetMaxAmount() const { return max_amount_; };
@@ -207,6 +211,9 @@ void CheckMoneyPrototypes();
 // и это зашито в коде. Разрешение obj из конфига здесь не участвует: оно запрещает игроку
 // бросать валюту на землю, а OLC при таком запрете только предупреждает билдера.
 [[nodiscard]] bool CanBeMoneyObject(const CurrencyInfo &currency);
+// Валюта предмета-денег: внум в values[1]. Если такой валюты нет, сумма считается кунами -- так же,
+// как при подборе (do_get). Всё, что зачисляет предмет-деньги, берёт валюту отсюда.
+[[nodiscard]] const CurrencyInfo &MoneyObjCurrency(const ObjData &obj);
 
 class CurrencyInfoBuilder : public info_container::IItemBuilder<CurrencyInfo> {
  public:

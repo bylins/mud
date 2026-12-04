@@ -100,7 +100,9 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 
 			for (temp = cont->get_contains(); temp; temp = obj_next) {
 				obj_next = temp->get_next_content();
-				if (temp->get_type() == EObjType::kMoney) {
+				// Сливаются только куны с кунами: иначе чужая валюта в контейнере превратилась бы в куны.
+				if (temp->get_type() == EObjType::kMoney
+					&& currencies::MoneyObjCurrency(*temp).GetId() == currencies::kGoldVnum) {
 					// тут можно просто в поле прибавить, но там описание для кун разное от кол-ва
 					money += GET_OBJ_VAL(temp, 0);
 					ExtractObjFromWorld(temp);
@@ -164,6 +166,11 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		money_mode = true;
 		if (howmany <= 0) {
 			SendMsgToChar("Следует указать чиста конкретную сумму.\r\n", ch);
+			return;
+		}
+		// Куны в контейнере -- предмет-деньги, и они слушаются того же разрешения obj, что и бросок.
+		if (!MUD::Currency(currencies::kGoldVnum).IsObjectable()) {
+			SendMsgToChar("Эту валюту нельзя положить в контейнер.\r\n", ch);
 			return;
 		}
 		if (currencies::GetHand(*ch, currencies::kGold) < howmany) {

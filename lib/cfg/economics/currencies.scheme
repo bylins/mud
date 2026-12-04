@@ -22,7 +22,8 @@
 		<attr name="bank" type="bool" desc="May be stored in a bank"/>
 		<attr name="transfer" type="bool" desc="May be transferred"/>
 		<attr name="transfer_other" type="bool" desc="May be transferred to another account"/>
-		<attr name="transfer_tax" type="int" min="0" max="100" desc="Transfer tax, percent"/>
+		<attr name="transfer_tax" type="int" min="0" max="99" desc="Transfer tax, percent"/>
+		<attr name="transfer_tax_min" type="int" min="0" max="2000000000" desc="Minimum transfer tax, in the currency itself (default 5)"/>
 		<attr name="drop" type="int" min="0" max="100" desc="Percent kept on death"/>
 		<attr name="clan_tax" type="int" min="0" max="100" desc="Max clan tax, percent"/>
 	</tag>
