@@ -42,7 +42,7 @@ const char *kNewRules =
 	R"(<remort_surcharge>)"
 	R"(<band from="12" to="30" step="0.01"/>)"
 	R"(<band from="31" to="60" step="0.03"/>)"
-	R"(<band from="61" to="99" step="0.06"/>)"
+	R"(<band from="61" to="150" step="0.06"/>)"
 	R"(</remort_surcharge>)"
 	R"(<death_loss from="30" base="6" step="0.05"/>)"
 	R"(<remort_conversion enabled="N" protect="30" glory_per_remort="280" glory_round="1000"/>)";
@@ -79,6 +79,9 @@ TEST(ExperienceRemortRework, SurchargeBands) {
 	EXPECT_NEAR(1.19, experience::RemortSurcharge(30), 1e-9);
 	EXPECT_NEAR(2.09, experience::RemortSurcharge(60), 1e-9);
 	EXPECT_NEAR(4.37, experience::RemortSurcharge(98), 1e-9);
+	// потолок 150: последняя полоса тянется дальше 99-го
+	EXPECT_NEAR(5.69, experience::RemortSurcharge(120), 1e-9);
+	EXPECT_NEAR(7.43, experience::RemortSurcharge(149), 1e-9);
 }
 
 TEST(ExperienceRemortRework, DeathLossLine) {
@@ -91,6 +94,7 @@ TEST(ExperienceRemortRework, DeathLossLine) {
 	EXPECT_NEAR(8.0, experience::DeathLossDivisor(70), 1e-9);
 	EXPECT_NEAR(9.0, experience::DeathLossDivisor(90), 1e-9);
 	EXPECT_NEAR(9.45, experience::DeathLossDivisor(99), 1e-9);
+	EXPECT_NEAR(12.0, experience::DeathLossDivisor(150), 1e-9);
 }
 
 TEST(ExperienceRemortRework, ConversionKeepsUpTo30) {

@@ -2147,8 +2147,11 @@ int CalcSkillRemortCap(const CharData *ch) {
 
 int CalcSkillWisdomCap(const CharData *ch) {
 	// считаем требования по мудре для капа по скиллов по морту на текущий морт
-	int requirement = 10 + (remort::GetRealRemort(ch) / 10 * 9);
-	// на 10 морте требуется 19 мудры, на 20- 28, на 30- 37 И так далее, на 100 морте 100
+	// на 10 морте требуется 19 мудры, на 20- 28, на 30- 37 И так далее, на 100 морте 100.
+	// Выше требование не растет: мудрость не поднимается выше предела класса, и без этого
+	// с 110-го морта кап уходил бы в минус и умения переставали качаться.
+	const int requirement = std::min(10 + (remort::GetRealRemort(ch) / 10 * 9),
+		MUD::Class(ch->GetClass()).GetBaseStatCap(EBaseStat::kWis));
 	// кап равномерно увеличивается с каждым левелом
 	float cap = CalcSkillRemortCap(ch) * GetRealLevel(ch) / 30;
 	int diff = requirement - GetRealWis(ch);
