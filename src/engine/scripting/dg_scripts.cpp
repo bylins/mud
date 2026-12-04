@@ -5027,9 +5027,10 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 									   ListAttachedTriggers(SCRIPT(c).get())));
 		} else {
 			// issue #4207: единственная ветка, которая раньше уходила молча
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
-									   ListAttachedTriggers(SCRIPT(c).get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
+			//    ListAttachedTriggers(SCRIPT(c).get())));
 			ExtractTrigger(newtrig);
 		}
 
@@ -5045,9 +5046,10 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
 									   ListAttachedTriggers(o->get_script().get())));
 		} else {
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
-									   ListAttachedTriggers(o->get_script().get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(nullptr, o, nullptr),
+			//    ListAttachedTriggers(o->get_script().get())));
 			ExtractTrigger(newtrig);
 		}
 		return;
@@ -5061,9 +5063,10 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
 									   ListAttachedTriggers(SCRIPT(r).get())));
 		} else {
-			trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
-									   trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
-									   ListAttachedTriggers(SCRIPT(r).get())));
+			// issue #4207: отказ = триггер уже висит на цели, шумит на каждом ресете; вернуть -- раскомментировать
+			// trig_log_quiet(trig, fmt::format("attach {} НЕ прикреплён (add_trigger отказал): {}, на цели уже: {}",
+			//    trignum_s, DescribeTriggerTarget(nullptr, nullptr, r),
+			//    ListAttachedTriggers(SCRIPT(r).get())));
 			ExtractTrigger(newtrig);
 		}
 		return;
