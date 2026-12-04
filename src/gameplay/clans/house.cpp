@@ -2951,7 +2951,7 @@ void Clan::Manage(DescriptorData *d, const char *arg) {
 					for (unsigned i = 0; i < CLAN_PRIVILEGES_NUM; ++i) {
 						if (d->clan_olc->all_ranks[i]) {
 							unsigned j = CLAN_MEMBER(d->character)->rank_num + 1;
-							for (; j <= d->clan_olc->clan->ranks.size() - 1; ++j) {
+							for (; j < d->clan_olc->privileges.size(); ++j) {
 								d->clan_olc->privileges[j][i] = 1;
 								d->clan_olc->all_ranks[i] = 0;
 							}
@@ -2984,6 +2984,12 @@ void Clan::Manage(DescriptorData *d, const char *arg) {
 						}
 					}
 
+					if (parse_num >= CLAN_PRIVILEGES_NUM) {
+						SendMsgToChar("Неверный выбор!\r\n", d->character.get());
+						d->clan_olc->clan->AllMenu(d, 0);
+						return;
+					}
+
 					if (d->clan_olc->all_ranks[parse_num]) {
 						d->clan_olc->all_ranks[parse_num] = false;
 					} else {
@@ -3005,7 +3011,7 @@ void Clan::Manage(DescriptorData *d, const char *arg) {
 					for (unsigned i = 0; i < CLAN_PRIVILEGES_NUM; ++i) {
 						if (d->clan_olc->all_ranks[i]) {
 							unsigned j = CLAN_MEMBER(d->character)->rank_num + 1;
-							for (; j <= d->clan_olc->clan->ranks.size(); ++j) {
+							for (; j < d->clan_olc->privileges.size(); ++j) {
 								d->clan_olc->privileges[j][i] = 0;
 								d->clan_olc->all_ranks[i] = 0;
 							}
@@ -3037,6 +3043,12 @@ void Clan::Manage(DescriptorData *d, const char *arg) {
 							if (!--num)
 								break;
 						}
+					}
+
+					if (parse_num >= CLAN_PRIVILEGES_NUM) {
+						SendMsgToChar("Неверный выбор!\r\n", d->character.get());
+						d->clan_olc->clan->AllMenu(d, 1);
+						return;
 					}
 
 					if (d->clan_olc->all_ranks[parse_num]) {

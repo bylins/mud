@@ -323,6 +323,17 @@ switch (obj->get_type()) {
 	case EObjType::kLiquidContainer: drinkcon::identify(ch, obj);
 		break;
 
+	case EObjType::kMoney: {
+		// Номинал -- внум валюты в values[1]. Валюту берём так же, как подбор (do_get): если
+		// такой валюты нет, сумма зачисляется кунами -- значит, и показываем куны (#4296).
+		const int amount = GET_OBJ_VAL(obj, 0);
+		const auto &stored = MUD::Currency(GET_OBJ_VAL(obj, 1));
+		const auto &currency = stored.GetId() >= 0 ? stored : MUD::Currency(currencies::kGoldVnum);
+		SendMsgToChar(fmt::format("Сумма: {}{} {}{}.\r\n", kColorBoldCyn, amount,
+								  currency.GetNameWithAmount(amount, grammar::ECase::kNom), kColorNrm), ch);
+		break;
+	}
+
 	case EObjType::kMagicArrow:
 	case EObjType::kMagicContaner: line = fmt::format("Может вместить стрел: {}.\r\n", GET_OBJ_VAL(obj, 1));
 		SendMsgToChar(fmt::format("Осталось стрел: {}{}&n.\r\n", GET_OBJ_VAL(obj, 2) > 3 ? "&G" : "&R", GET_OBJ_VAL(obj, 2)), ch);

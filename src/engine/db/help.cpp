@@ -588,12 +588,12 @@ std::string OutRecipiesHelp(ECharClass ch_class) {
 		}
 		skills_list.push_back(imrecipes[sortpos].name);
 	}
-	utils::SortKoiString(skills_list);
+	std::sort(skills_list.begin(), skills_list.end());
 	for (auto it : skills_list) {
 		tmpstr = !(++columns % 2) ? "\r\n" : "\t";
 		out << "\t" << fmt::format("{:<30}", it) << tmpstr;
 	}
-	utils::SortKoiString(skills_list2);
+	std::sort(skills_list2.begin(), skills_list2.end());
 	for (auto it : skills_list2) {
 			tmpstr = !(++columns2 % 2) ? "\r\n" : "\t";
 			out2 << "\t" << "&C" << fmt::format("{:<30}", it) << "&n" << tmpstr;
@@ -619,7 +619,7 @@ std::string OutAllSkillsHelp() {
 		}
 		skills_list.push_back(skill.GetName());
 	}
-	utils::SortKoiString(skills_list);
+	std::sort(skills_list.begin(), skills_list.end());
 	for (auto it : skills_list) {
 		tmpstr = !(++columns % 3) ? "\r\n" : "\t";
 		out << fmt::format("\t{:<30} {}", it, tmpstr);
@@ -639,7 +639,7 @@ std::string OutAllRecipiesHelp() {
 	for (int sortpos = 0; sortpos <= top_imrecipes; sortpos++) {
 		recipies_list.push_back(imrecipes[sortpos].name);
 	}
-	utils::SortKoiString(recipies_list);
+	std::sort(recipies_list.begin(), recipies_list.end());
 	for (auto it : recipies_list) {
 		tmpstr = !(++columns % 3) ? "\r\n" : "\t";
 		out << fmt::format("\t{:<30} {}", it, tmpstr);
@@ -662,7 +662,7 @@ std::string OutAllFeaturesHelp() {
 		}
 		feats_list.push_back(MUD::Feat(feat.GetId()).GetCName());
 	}
-	utils::SortKoiString(feats_list);
+	std::sort(feats_list.begin(), feats_list.end());
 	for (auto it : feats_list) {
 		tmpstr = !(++columns % 3) ? "\r\n" : "\t";
 		out << fmt::format("\t{:<30} {}", it, tmpstr);
@@ -686,7 +686,7 @@ std::string OutAllSpellsHelp() {
 			continue;
 		spells_list.push_back(it.GetName());
 	}
-	utils::SortKoiString(spells_list);
+	std::sort(spells_list.begin(), spells_list.end());
 	for (auto it : spells_list) {
 		tmpstr = !(++columns % 3) ? "\r\n" : "\t";
 		out << fmt::format("\t{:<30} {}", it, tmpstr);
@@ -781,19 +781,19 @@ std::string OutMagusSpellsHelp() {
 	}
 	int columns = 0;
 
-	utils::SortKoiString(spells_list);
+	std::sort(spells_list.begin(), spells_list.end());
 	for (auto it : spells_list) {
 		tmpstr = !(++columns % 3) ? "\r\n" : "\t";
 		out += fmt::format("\t{:<30} {}", it, tmpstr);
 	}
 	columns = 0;
-	utils::SortKoiString(spells_list2);
+	std::sort(spells_list2.begin(), spells_list2.end());
 	for (auto it : spells_list2) {
 		tmpstr = !(++columns % 3) ? "\r\n" : "\t";
 		out2 += fmt::format("\t{:<30} {}", it, tmpstr);
 	}
 	columns = 0;
-	utils::SortKoiString(spells_list3);
+	std::sort(spells_list3.begin(), spells_list3.end());
 	for (auto it : spells_list3) {
 		tmpstr = !(++columns % 3) ? "\r\n" : "\t";
 		out3 += fmt::format("\t{:<30} {}", it, tmpstr);
@@ -850,25 +850,25 @@ std::string OutCasterSpellsHelp(ECharClass ch_class) {
 	}
 	int columns = 0;
 
-	utils::SortKoiString(spells_list);
+	std::sort(spells_list.begin(), spells_list.end());
 	for (auto it : spells_list) {
 		tmpstr = !(++columns % 2) ? "\r\n" : "\t";
 		out += fmt::format("\t{:<30} {}", it, tmpstr);
 	}
 	columns = 0;
-	utils::SortKoiString(spells_list2);
+	std::sort(spells_list2.begin(), spells_list2.end());
 	for (auto it : spells_list2) {
 		tmpstr = !(++columns % 2) ? "\r\n" : "\t";
 		out2 += fmt::format("\t{:<30} {}", it, tmpstr);
 	}
 	columns = 0;
-	utils::SortKoiString(spells_list3);
+	std::sort(spells_list3.begin(), spells_list3.end());
 	for (auto it : spells_list3) {
 		tmpstr = !(++columns % 2) ? "\r\n" : "\t";
 		out3 += fmt::format("\t{:<30} {}", it, tmpstr);
 	}
 	columns = 0;
-	utils::SortKoiString(spells_list4);
+	std::sort(spells_list4.begin(), spells_list4.end());
 	for (auto it : spells_list4) {
 		tmpstr = !(++columns % 2) ? "\r\n" : "\t";
 		out4 += fmt::format("\t{:<30} {}", it, tmpstr);
@@ -973,17 +973,17 @@ std::string OutFeatureHelp(ECharClass ch_class) {
 		}
 		feat_list.push_back(MUD::Feat(feat.GetId()).GetCName());
 	}
-	utils::SortKoiString(feat_list);
+	std::sort(feat_list.begin(), feat_list.end());
 	for (auto it : feat_list) {
 		tmpstr = !(++columns % 2) ? "\r\n" : "\t";
 		out << "\t" << fmt::format("{:<30}", it) << tmpstr;
 	}
-	utils::SortKoiString(feat_list2);
+	std::sort(feat_list2.begin(), feat_list2.end());
 	for (auto it : feat_list2) {
 		tmpstr = !(++columns2 % 2) ? "\r\n" : "\t";
 		out2 << "\t" << "&C" << fmt::format("{:<30}", it) << "&n" << tmpstr;
 	}
-	utils::SortKoiString(feat_list3);
+	std::sort(feat_list3.begin(), feat_list3.end());
 	for (auto it : feat_list3) {
 		tmpstr = !(++columns3 % 2) ? "\r\n" : "\t";
 		out3 << "\t" << "&C" << fmt::format("{:<30}", it) << "&n" << tmpstr;

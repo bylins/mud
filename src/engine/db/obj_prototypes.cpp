@@ -104,6 +104,19 @@ void CObjectPrototypes::set_rnum(const size_t index, CObjectPrototype *new_value
 	m_prototypes[index].reset(new_value);
 }
 
+// Прототип с rnum 0 -- служебный объект: из него create_blank() делает трупы и все вещи без
+// своего прототипа. Спецпроцедура объекта берется по rnum, так что повешенная сюда достается
+// каждой такой вещи. Так уже было с рунными камнями: камень ставился из прототипа 100, и осмотр
+// трупа в комнате с камнем показывал текст камня. Снять спецпроцедуру (nullptr) можно всегда.
+void CObjectPrototypes::func(const size_t rnum, const decltype(SPrototypeIndex::func) function) {
+	if (rnum == 0 && function != nullptr) {
+		mudlog("SYSERR: спецпроцедура на служебный прототип объекта (rnum 0) не вешается: "
+			   "из него делаются трупы и вещи без прототипа.", CMP, kLvlBuilder, SYSLOG, true);
+		return;
+	}
+	m_index[rnum].func = function;
+}
+
 CObjectPrototypes obj_proto;
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

@@ -224,9 +224,27 @@ GlobalTriggersStorage::~GlobalTriggersStorage() {
 	}
 }
 
-void GlobalTriggersStorage::add(Trigger *trigger) {
-	m_triggers.insert(trigger);
-	m_rnum2triggers_set[trigger->get_rnum()].insert(trigger);
+bool GlobalTriggersStorage::add(Trigger *trigger) {
+	if (!trigger) {
+		return false;
+	}
+
+	const bool inserted = m_triggers.insert(trigger).second;
+	if (!inserted) {
+		return false;
+	}
+
+	auto &triggers_with_rnum = m_rnum2triggers_set[trigger->get_rnum()];
+	const bool rnum_inserted = triggers_with_rnum.insert(trigger).second;
+	if (!rnum_inserted) {
+		m_triggers.erase(trigger);
+		if (triggers_with_rnum.empty()) {
+			m_rnum2triggers_set.erase(trigger->get_rnum());
+		}
+		return false;
+	}
+
+	return true;
 }
 
 void GlobalTriggersStorage::remove(Trigger *trigger) {
@@ -810,18 +828,22 @@ void script_trigger_check(int mode) {
 void script_timechange_trigger_check(const int time, const int time_day) {
 	utils::CExecutionTimer timercheck;
 
-	for (auto *ch : timechange_mobs) {
+	// A callback can detach, attach or extract any owner, invalidating set iterators.
+	for (auto *ch : std::vector(timechange_mobs.begin(), timechange_mobs.end())) {
+		if (!timechange_mobs.contains(ch)) continue;
 		if (!ch->IsNpc() || (ch->IsNpc() && ch->in_room != kNowhere
 			&& !IsZoneEmpty(world[ch->in_room]->zone_rn))) {
 			timechange_mtrigger(ch, time, time_day);
 		}
 	}
 
-	for (auto *obj : timechange_objs) {
+	for (auto *obj : std::vector(timechange_objs.begin(), timechange_objs.end())) {
+		if (!timechange_objs.contains(obj)) continue;
 		timechange_otrigger(obj, time, time_day);
 	}
 
-	for (auto *room : timechange_rooms) {
+	for (auto *room : std::vector(timechange_rooms.begin(), timechange_rooms.end())) {
+		if (!timechange_rooms.contains(room)) continue;
 		if (!IsZoneEmpty(room->zone_rn)) {
 			timechange_wtrigger(room, time, time_day);
 		}
@@ -6594,7 +6616,9 @@ TriggersList::~TriggersList() {
 // Return false if trigger with same rnum already exists and can not be added
 bool TriggersList::add(Trigger *trigger, const bool to_front /*= false*/) {
 	for (const auto &i : m_list) {
-		if (trigger->get_rnum() == i->get_rnum() && !trigger->is_runned) {
+		if (trigger->get_rnum() == i->get_rnum() && !trigger->is_runned
+			&& !(i->is_runned && i->get_script_language() == TriggerScriptLanguage::Lua
+				&& trigger->get_script_language() == TriggerScriptLanguage::Lua)) {
 			//Мы не можем здесь заменить имеющийся триггер на новый
 			//т.к. имеющийся триггер может уже использоваться или быть в ожидание (wait command)
 			return false;
@@ -6666,7 +6690,9 @@ Trigger *TriggersList::remove_by_vnum(const int vnum) {
 long TriggersList::get_type() const {
 	long result = 0;
 	for (const auto &i : m_list) {
-		result |= i->get_trigger_type();
+		if (!(i->is_runned && i->get_script_language() == TriggerScriptLanguage::Lua)) {
+			result |= i->get_trigger_type();
+		}
 	}
 
 	return result;

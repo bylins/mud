@@ -5,7 +5,7 @@ on:
 
 jobs:
   clang:
-    name: Clang / Base
+    name: Clang / YAML
     runs-on: macos-latest
 
     steps:
