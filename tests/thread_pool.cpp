@@ -4,6 +4,7 @@
 #include "utils/thread_pool.h"
 
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <vector>
