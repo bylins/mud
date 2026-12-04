@@ -518,8 +518,9 @@ same union is exposed to the Vedun editor as the `ManualHandler` pick-list, so
 it rejects a nonexistent value at edit time too.
 
 **The Lua handler file** lives at `cfg/spells/lua/<HandlerName>.lua` (the file's
-base name matches the `handler` value), stored in KOI8-R (read byte-for-byte,
-no re-encoding, like the rest of the game data). Its chunk must return a
+base name matches the `handler` value), stored in UTF-8 like the rest of the
+game data. Indent with two spaces: that is how `luaspelledit` writes the file, as
+it runs the text through the formatter on save. Its chunk must return a
 function:
 
 ```lua
