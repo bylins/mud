@@ -202,6 +202,9 @@ const CurrencyInfo *FindBySearch(const std::string &word);
 // SYSLOG о номинале несуществующей валютой и о номинале валютой, которую не принимает ни одна
 // лавка. Зовётся из boot_db после загрузки мира и лавок.
 void CheckMoneyPrototypes();
+// Может ли валюта быть номиналом предмета-денег (#4296). Номинал -- внум валюты в values[1].
+// Годится любая действующая валюта, кроме славы: слава -- не деньги, предметом она не бывает.
+[[nodiscard]] bool CanBeMoneyObject(const CurrencyInfo &currency);
 
 class CurrencyInfoBuilder : public info_container::IItemBuilder<CurrencyInfo> {
  public:
