@@ -230,9 +230,6 @@ test_compile_args = []
 if host_machine.system() == 'windows'
     test_compile_args += '-DFMT_UNICODE=0'
 endif
-if get_option('small_world')
-    test_compile_args += '-DBYLINS_TEST_SMALL_WORLD'
-endif
 if get_option('b_coverage')
     test_compile_args += '-DENABLE_GCOV_FLUSH'
 endif

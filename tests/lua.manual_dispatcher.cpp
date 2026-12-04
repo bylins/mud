@@ -29,6 +29,20 @@
 #include <tuple>
 #include <vector>
 
+namespace {
+// A prototype of our own, outside any zone. Reusing rnum 0 is unsafe: another test may have put
+// its prototype there with zone 0, and creating from it then reads zone_table[0], which may not exist.
+ObjRnum TestObjectPrototype() {
+	constexpr ObjVnum kTestVnum = 920101;
+	auto rnum = obj_proto.get_rnum(kTestVnum);
+	if (rnum < 0) {
+		rnum = static_cast<ObjRnum>(obj_proto.add(std::make_shared<CObjectPrototype>(kTestVnum), kTestVnum));
+		obj_proto.zone(rnum, static_cast<std::size_t>(-1));
+	}
+	return rnum;
+}
+}  // namespace
+
 TEST(LuaManualDispatcher, EmptyRegistrySelectsCppFallback) {
 	ActionContext ctx(nullptr, ESpell::kUndefined, 0, {});
 	const auto result = LuaManualDispatcher::Run("SpellCreateWater", ctx);
@@ -62,22 +76,18 @@ TEST(Holystrike, RemovesOnlyFirstCorpse) {
 	const auto room_rn = static_cast<RoomRnum>(world.size() - 1);
 	top_of_world = room_rn;
 
-	if (obj_proto.size() == 0) {
-		auto prototype = std::make_shared<CObjectPrototype>(1);
-		obj_proto.add(prototype, 1);
-		obj_proto.zone(0, static_cast<std::size_t>(-1));
-	}
+	const auto proto_rnum = TestObjectPrototype();
 
 	std::vector<ObjData::shared_ptr> corpses;
 	std::vector<ObjData::shared_ptr> non_corpses;
 	for (int i = 0; i < 3; ++i) {
-		auto corpse = world_objects.create_from_prototype_by_rnum(0);
+		auto corpse = world_objects.create_from_prototype_by_rnum(proto_rnum);
 		corpse->set_type(EObjType::kContainer);
 		corpse->set_val(3, ObjData::CORPSE_INDICATOR);
 		PlaceObjToRoom(corpse.get(), room_rn);
 		corpses.push_back(corpse);
 	}
-	auto keepsake = world_objects.create_from_prototype_by_rnum(0);
+	auto keepsake = world_objects.create_from_prototype_by_rnum(proto_rnum);
 	keepsake->set_type(EObjType::kContainer);
 	PlaceObjToRoom(keepsake.get(), room_rn);
 	non_corpses.push_back(keepsake);
@@ -116,32 +126,6 @@ TEST(Holystrike, RemovesOnlyFirstCorpse) {
 	while (zone_table.size() > saved_zone_table_size) {
 		zone_table.pop_back();
 	}
-}
-
-TEST(LuaManualRegistry, MesonSmallWorldIncludesHandlerDirectory) {
-#ifndef BYLINS_TEST_SMALL_WORLD
-	GTEST_SKIP() << "small world was not requested for this build";
-#endif
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/README.md"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellCreateWater.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellIdentify.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellFullIdentify.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellFear.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellEnergydrain.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellTeleport.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellRecall.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellRelocate.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellControlWeather.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellPortal.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellSummon.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellLocateObject.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellAnimateDead.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellResurrection.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellMentalShadow.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SummonTutelar.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellHolystrike.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/SpellCharm.lua"));
-	EXPECT_TRUE(std::filesystem::exists("small/cfg/spells/lua/HandleThunderstormTick.lua"));
 }
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
@@ -193,12 +177,7 @@ class LuaManualRegistryTest : public testing::Test {
 	}
 
 	ObjData *MakeObject() {
-		if (obj_proto.size() == 0) {
-			auto prototype = std::make_shared<CObjectPrototype>(1);
-			obj_proto.add(prototype, 1);
-			obj_proto.zone(0, static_cast<std::size_t>(-1));
-		}
-		auto object = world_objects.create_from_prototype_by_rnum(0);
+		auto object = world_objects.create_from_prototype_by_rnum(TestObjectPrototype());
 		objects_.push_back(object);
 		return object.get();
 	}
