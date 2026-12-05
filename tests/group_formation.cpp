@@ -184,6 +184,7 @@ GripHolder InLine(bool is_guard) {
 SwitchCandidate Candidate(bool caster, int attackers, bool takes_grip = false) {
 	SwitchCandidate candidate;
 	candidate.caster = caster;
+	candidate.light = caster;
 	candidate.attackers = attackers;
 	candidate.takes_grip = takes_grip;
 	return candidate;
@@ -269,17 +270,29 @@ TEST(FormationGrip, HolderKeepChanceBelowCap) {
 	EXPECT_NEAR(52.25, group_formation::CalcHolderKeepChance(chance, 4), 0.01);
 }
 
-// Шаг 1: на тех, кого никто не бьет; кастер вдвое реже бойца.
-TEST(FormationGrip, UnattackedFirstCasterHalfWeight) {
+// Шаг 1: на тех, кого никто не бьет; боец в полтора раза вероятнее "легкого" кастера.
+TEST(FormationGrip, UnattackedFirstFighterOneAndHalf) {
 	const std::vector<SwitchCandidate> candidates{Candidate(false, 0), Candidate(true, 0), Candidate(false, 2, true)};
 	const auto options = ChooseSwitchOptions(candidates, 5, false);
 	EXPECT_EQ(ESwitchStep::kUnattacked, options.step);
 	EXPECT_EQ((std::vector<int>{0, 1}), options.candidates);
-	EXPECT_EQ((std::vector<int>{2, 1}), options.weights);
-	EXPECT_EQ(3, options.TotalWeight());
-	EXPECT_EQ(0, options.Pick(1));
-	EXPECT_EQ(0, options.Pick(2));
-	EXPECT_EQ(1, options.Pick(3));
+	EXPECT_EQ((std::vector<int>{3, 2}), options.weights);
+	EXPECT_EQ(5, options.TotalWeight());
+	for (int roll = 1; roll <= 3; ++roll) {
+		EXPECT_EQ(0, options.Pick(roll)) << roll;
+	}
+	EXPECT_EQ(1, options.Pick(4));
+	EXPECT_EQ(1, options.Pick(5));
+}
+
+// Волхв -- кастер, но на свободного идут как на бойца; на шаг "лишнего" к нему не идут.
+TEST(FormationGrip, MagusWeighsAsFighterButSkipsOverflowStep) {
+	SwitchCandidate magus = Candidate(true, 0);
+	magus.light = false;
+	const auto free = ChooseSwitchOptions({magus, Candidate(true, 0)}, 5, false);
+	EXPECT_EQ((std::vector<int>{3, 2}), free.weights);
+	magus.attackers = 1;
+	EXPECT_EQ(ESwitchStep::kStay, ChooseSwitchOptions({magus}, 5, false).step);
 }
 
 // Шаг 2: всех бьют -- на строевика со свободным местом, поровну.

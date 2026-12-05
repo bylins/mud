@@ -88,10 +88,11 @@ constexpr int kBossGripWeight = 3;
 // с каждым мобом на нем сверх первого -- столько процентов шанса упустить. Давка идет после
 // броска, мимо потолка 95%: надбавка строя не клеит моба к танку намертво.
 constexpr int kGripLoadPenalty = 15;
-// Куда уходит моб: на свободного бойца вес kFighterSwitchWeight, на свободного кастера
-// kCasterSwitchWeight -- вдвое реже, лишние уходят в первую очередь на бойцов.
-constexpr int kFighterSwitchWeight = 2;
-constexpr int kCasterSwitchWeight = 1;
+// Куда уходит моб: на свободного бойца вес kFighterSwitchWeight, на свободного "легкого" кастера
+// (лекарь, колдун, волшебник, кудесник, чернокнижник) kCasterSwitchWeight -- в полтора раза реже.
+// Наемник, тать, купец и волхв идут с весом бойца.
+constexpr int kFighterSwitchWeight = 3;
+constexpr int kCasterSwitchWeight = 2;
 // Лишний уходит на бойца, на котором мобов хотя бы на столько меньше, чем на нынешней цели.
 constexpr int kLessCrowdedMargin = 2;
 
@@ -121,7 +122,8 @@ double CalcHolderKeepChance(int roll_chance, int attackers);
 
 // Кандидат в новую цель моба (нынешняя цель в список не входит).
 struct SwitchCandidate {
-	bool caster{false};
+	bool caster{false};			// кастер: на шаг "лишнего" к нему моб не идет
+	bool light{false};			// "легкий" кастер: на свободного идут в полтора раза реже
 	bool takes_grip{false};		// строевик, у которого есть место под этого моба
 	int attackers{0};			// сколько мобов его бьет, не считая этого
 };

@@ -183,7 +183,7 @@ SwitchOptions ChooseSwitchOptions(const std::vector<SwitchCandidate> &candidates
 	for (int i = 0; i < count; ++i) {
 		if (candidates[i].attackers == 0) {
 			options.candidates.push_back(i);
-			options.weights.push_back(candidates[i].caster ? kCasterSwitchWeight : kFighterSwitchWeight);
+			options.weights.push_back(candidates[i].light ? kCasterSwitchWeight : kFighterSwitchWeight);
 		}
 	}
 	if (!options.candidates.empty()) {
