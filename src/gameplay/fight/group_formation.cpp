@@ -177,13 +177,28 @@ int SwitchOptions::Pick(int roll) const {
 	return candidates.empty() ? -1 : candidates.back();
 }
 
+int CalcSwitchWeight(ECharClass char_class) {
+	switch (char_class) {
+		case ECharClass::kGuard: return kGuardSwitchWeight;
+		case ECharClass::kWarrior:
+		case ECharClass::kPaladine: return kHeavySwitchWeight;
+		case ECharClass::kRanger:
+		case ECharClass::kVigilant: return kLineSwitchWeight;
+		case ECharClass::kAssasine:
+		case ECharClass::kThief:
+		case ECharClass::kMerchant:
+		case ECharClass::kMagus: return kLightFighterSwitchWeight;
+		default: return kCasterSwitchWeight;
+	}
+}
+
 SwitchOptions ChooseSwitchOptions(const std::vector<SwitchCandidate> &candidates, int here, bool held) {
 	SwitchOptions options;
 	const int count = static_cast<int>(candidates.size());
 	for (int i = 0; i < count; ++i) {
 		if (candidates[i].attackers == 0) {
 			options.candidates.push_back(i);
-			options.weights.push_back(candidates[i].light ? kCasterSwitchWeight : kFighterSwitchWeight);
+			options.weights.push_back(candidates[i].weight);
 		}
 	}
 	if (!options.candidates.empty()) {

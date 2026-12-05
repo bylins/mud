@@ -23,6 +23,8 @@
 #ifndef BYLINS_SRC_GAMEPLAY_FIGHT_GROUP_FORMATION_H_
 #define BYLINS_SRC_GAMEPLAY_FIGHT_GROUP_FORMATION_H_
 
+#include "gameplay/classes/classes_constants.h"
+
 #include <vector>
 
 namespace group_formation {
@@ -88,11 +90,14 @@ constexpr int kBossGripWeight = 3;
 // с каждым мобом на нем сверх первого -- столько процентов шанса упустить. Давка идет после
 // броска, мимо потолка 95%: надбавка строя не клеит моба к танку намертво.
 constexpr int kGripLoadPenalty = 15;
-// Куда уходит моб: на свободного бойца вес kFighterSwitchWeight, на свободного "легкого" кастера
-// (лекарь, колдун, волшебник, кудесник, чернокнижник) kCasterSwitchWeight -- в полтора раза реже.
-// Наемник, тать, купец и волхв идут с весом бойца.
-constexpr int kFighterSwitchWeight = 3;
-constexpr int kCasterSwitchWeight = 2;
+// Куда уходит моб: на того, кого никто не бьет, с весом по классу (в десятых долях): дружинник 1,6,
+// богатырь и витязь 1,5, охотник и кузнец 1,4, наемник, тать, купец и волхв 1,2, лекарь, колдун,
+// волшебник, кудесник и чернокнижник 1. Лишние уходят в первую очередь на бойцов.
+constexpr int kGuardSwitchWeight = 16;
+constexpr int kHeavySwitchWeight = 15;
+constexpr int kLineSwitchWeight = 14;
+constexpr int kLightFighterSwitchWeight = 12;
+constexpr int kCasterSwitchWeight = 10;
 // Лишний уходит на бойца, на котором мобов хотя бы на столько меньше, чем на нынешней цели.
 constexpr int kLessCrowdedMargin = 2;
 
@@ -122,8 +127,8 @@ double CalcHolderKeepChance(int roll_chance, int attackers);
 
 // Кандидат в новую цель моба (нынешняя цель в список не входит).
 struct SwitchCandidate {
-	bool caster{false};			// кастер: на шаг "лишнего" к нему моб не идет
-	bool light{false};			// "легкий" кастер: на свободного идут в полтора раза реже
+	bool caster{false};			// кастер (и волхв): на шаг "лишнего" к нему моб не идет
+	int weight{kCasterSwitchWeight};	// вес на шаге "к тому, кого никто не бьет" -- CalcSwitchWeight
 	bool takes_grip{false};		// строевик, у которого есть место под этого моба
 	int attackers{0};			// сколько мобов его бьет, не считая этого
 };
@@ -143,6 +148,9 @@ struct SwitchOptions {
 	// roll в [1, TotalWeight()]; -1, если выбирать не из кого.
 	int Pick(int roll) const;
 };
+
+// Вес класса на шаге "к тому, кого никто не бьет".
+int CalcSwitchWeight(ECharClass char_class);
 
 // Куда может уйти моб: по порядку шагов, первый непустой шаг. here -- сколько мобов, кроме этого,
 // бьет его нынешнюю цель; held -- удержан ли он (удержанный на шаг "лишнего" не идет).

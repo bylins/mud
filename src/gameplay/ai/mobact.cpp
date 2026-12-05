@@ -596,7 +596,7 @@ bool TryGripSwitch(CharData *mob, bool on_group_entry) {
 		}
 		group_formation::SwitchCandidate candidate;
 		candidate.caster = IsCaster(ch);
-		candidate.light = candidate.caster && ch->GetClass() != ECharClass::kMagus;
+		candidate.weight = group_formation::CalcSwitchWeight(ch->GetClass());
 		candidate.attackers = CountAttackers(ch, mob);
 		candidate.takes_grip = IsActiveSkirmisher(ch) && CollectGrip(ch).Fits(mob, weight);
 		people.push_back(ch);

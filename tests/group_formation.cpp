@@ -184,7 +184,7 @@ GripHolder InLine(bool is_guard) {
 SwitchCandidate Candidate(bool caster, int attackers, bool takes_grip = false) {
 	SwitchCandidate candidate;
 	candidate.caster = caster;
-	candidate.light = caster;
+	candidate.weight = caster ? group_formation::kCasterSwitchWeight : group_formation::kGuardSwitchWeight;
 	candidate.attackers = attackers;
 	candidate.takes_grip = takes_grip;
 	return candidate;
@@ -270,27 +270,40 @@ TEST(FormationGrip, HolderKeepChanceBelowCap) {
 	EXPECT_NEAR(52.25, group_formation::CalcHolderKeepChance(chance, 4), 0.01);
 }
 
-// Шаг 1: на тех, кого никто не бьет; боец в полтора раза вероятнее "легкого" кастера.
-TEST(FormationGrip, UnattackedFirstFighterOneAndHalf) {
+// Шаг 1: на тех, кого никто не бьет, с весом по классу.
+TEST(FormationGrip, UnattackedFirstWeightedByClass) {
 	const std::vector<SwitchCandidate> candidates{Candidate(false, 0), Candidate(true, 0), Candidate(false, 2, true)};
 	const auto options = ChooseSwitchOptions(candidates, 5, false);
 	EXPECT_EQ(ESwitchStep::kUnattacked, options.step);
 	EXPECT_EQ((std::vector<int>{0, 1}), options.candidates);
-	EXPECT_EQ((std::vector<int>{3, 2}), options.weights);
-	EXPECT_EQ(5, options.TotalWeight());
-	for (int roll = 1; roll <= 3; ++roll) {
-		EXPECT_EQ(0, options.Pick(roll)) << roll;
-	}
-	EXPECT_EQ(1, options.Pick(4));
-	EXPECT_EQ(1, options.Pick(5));
+	EXPECT_EQ((std::vector<int>{16, 10}), options.weights);
+	EXPECT_EQ(26, options.TotalWeight());
+	EXPECT_EQ(0, options.Pick(16));
+	EXPECT_EQ(1, options.Pick(17));
 }
 
-// Волхв -- кастер, но на свободного идут как на бойца; на шаг "лишнего" к нему не идут.
-TEST(FormationGrip, MagusWeighsAsFighterButSkipsOverflowStep) {
+TEST(FormationGrip, SwitchWeightByClass) {
+	using group_formation::CalcSwitchWeight;
+	EXPECT_EQ(16, CalcSwitchWeight(ECharClass::kGuard));
+	EXPECT_EQ(15, CalcSwitchWeight(ECharClass::kWarrior));
+	EXPECT_EQ(15, CalcSwitchWeight(ECharClass::kPaladine));
+	EXPECT_EQ(14, CalcSwitchWeight(ECharClass::kRanger));
+	EXPECT_EQ(14, CalcSwitchWeight(ECharClass::kVigilant));
+	for (const auto cls : {ECharClass::kAssasine, ECharClass::kThief, ECharClass::kMerchant, ECharClass::kMagus}) {
+		EXPECT_EQ(12, CalcSwitchWeight(cls)) << static_cast<int>(cls);
+	}
+	for (const auto cls : {ECharClass::kSorcerer, ECharClass::kConjurer, ECharClass::kWizard,
+						   ECharClass::kCharmer, ECharClass::kNecromancer}) {
+		EXPECT_EQ(10, CalcSwitchWeight(cls)) << static_cast<int>(cls);
+	}
+}
+
+// Волхв -- кастер: на свободного идут с весом 1,2, но на шаг "лишнего" к нему не идут.
+TEST(FormationGrip, MagusSkipsOverflowStep) {
 	SwitchCandidate magus = Candidate(true, 0);
-	magus.light = false;
+	magus.weight = group_formation::CalcSwitchWeight(ECharClass::kMagus);
 	const auto free = ChooseSwitchOptions({magus, Candidate(true, 0)}, 5, false);
-	EXPECT_EQ((std::vector<int>{3, 2}), free.weights);
+	EXPECT_EQ((std::vector<int>{12, 10}), free.weights);
 	magus.attackers = 1;
 	EXPECT_EQ(ESwitchStep::kStay, ChooseSwitchOptions({magus}, 5, false).step);
 }
