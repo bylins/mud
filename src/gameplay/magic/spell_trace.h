@@ -23,7 +23,13 @@ namespace spell_trace {
 // Format one diagnostic line and send it to the caster and to the victim, unless the victim's
 // recipient is the same as the caster's (e.g. the caster's own charmice). Self-gating
 // (no-op for non-testers, so a bare call is cheap); pass victim == nullptr for a caster-only line.
-void Line(CharData *caster, CharData *victim, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+// The MSVC no-op for __attribute__ lives in engine/core/sysdep.h, which this header does not pull
+// in; a unity batch that reaches it first fails with C3646. Guard locally, as buffered_file_writer.h
+// does, so the header does not depend on include order.
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((format(printf, 3, 4)))
+#endif
+void Line(CharData *caster, CharData *victim, const char *fmt, ...);
 
 } // namespace spell_trace
 
