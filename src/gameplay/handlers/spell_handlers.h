@@ -11,6 +11,8 @@
 #ifndef BYLINS_SRC_GAMEPLAY_HANDLERS_SPELL_HANDLERS_H_
 #define BYLINS_SRC_GAMEPLAY_HANDLERS_SPELL_HANDLERS_H_
 
+#include <functional>
+
 #include "gameplay/magic/magic.h"        // ActionContext, EStageResult
 #include "gameplay/affects/room_affects.h"  // room_affects::ERoomApply (HandleThunderstormTick sig)
 
@@ -76,6 +78,8 @@ EStageResult SpellTeleport(ActionContext &ctx);
 EStageResult SpellRelocate(ActionContext &ctx);
 EStageResult SpellPortal(ActionContext &ctx);
 EStageResult SpellSummon(ActionContext &ctx);
+int LocateObjects(CharData *ch, const std::string &name, int chance, int budget,
+		const std::function<void(const std::string &, bool, bool)> &on_found);
 EStageResult SpellLocateObject(ActionContext &ctx);
 EStageResult SpellCharm(ActionContext &ctx);
 EStageResult SpellIdentify(ActionContext &ctx);
@@ -83,6 +87,8 @@ EStageResult SpellFullIdentify(ActionContext &ctx);
 EStageResult SpellControlWeather(ActionContext &ctx);
 EStageResult SpellFear(ActionContext &ctx);
 EStageResult SpellEnergydrain(ActionContext &ctx);
+void ExtractFirstCorpseFromRoom(RoomData *room);
+void ApplyHolystrikeHit(CharData *ch, CharData *target);
 EStageResult SpellHolystrike(ActionContext &ctx);
 EStageResult SpellMentalShadow(ActionContext &ctx);
 

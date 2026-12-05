@@ -351,6 +351,11 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry) {
 	if (run_manual && !stop_stages && CastManual(ctx) != EStageResult::kSuccess) {
 		stop_stages = true;
 	}
+	// A Lua manual handler can invoke CastDamage itself; propagate a lethal result outward.
+	if (ctx.is_vict_dead) {
+		target_died = true;
+		stop_stages = true;
+	}
 	// Per target (after manual), so an area corrode (kAcidArrow) hits each target's item. Gated on
 	// !target_died only, NOT stop_stages: remove-curse still cleans the object even if the
 	// char-side dispel did nothing.
@@ -670,8 +675,11 @@ ECastResult CastSpell(ActionContext &ctx, ECastTargets scope) {
 
 // Casts `spell_id` as an area attack on every foe in the caster's room, regardless of the spell's own
 // targeting flags. Used by room-affect ticks (deadly fog / thunderstorm).
-ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level) {
+ECastResult CastAreaInRoom(CharData *ch, ESpell spell_id, int level, const std::set<ESpell> &ancestor_casting) {
 	auto ctx = BuildActionContext(ch, spell_id, level);
+	for (const auto ancestor : ancestor_casting) {
+		ctx.casting.insert(ancestor);
+	}
 	return CastSpell(ctx, ECastTargets::kFoes);
 }
 

@@ -10,6 +10,7 @@
 #include "engine/structs/info_container.h"
 #include "gameplay/abilities/feats_constants.h"
 
+#include <filesystem>
 #include <set>
 #include <string>
 #include <vector>
@@ -48,7 +49,25 @@ class SpellsLoader : virtual public cfg_manager::IEditableCfgLoader {
 	[[nodiscard]] parser_wrapper::DataNode CreateElementNode(parser_wrapper::DataNode root, const std::string &id) const final;
 };
 
-// One talent patch that targets a spell (which feat + the patch payload).
+// Result of a single in-game Lua handler edit-and-save; unlike SpellsLoader::Reload, this
+// never re-parses spells.xml.
+struct LuaHandlerSaveResult {
+	bool success{false};
+	std::string error;
+};
+LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source);
+// Writes <name>.lua.off without touching the registry: an edit to a disabled handler stays off.
+LuaHandlerSaveResult SaveDisabledLuaSpellHandler(const std::string &name, const std::string &source,
+		const std::filesystem::path &directory);
+// Renames <name>.lua <-> <name>.lua.off and rebuilds the registry from `directory`; on any
+// failure the rename is undone, so the handler stays as it was. Disabled = C++ fallback.
+LuaHandlerSaveResult SetLuaSpellHandlerEnabled(const std::string &name, bool enabled,
+		const std::filesystem::path &directory);
+// Deletes a stale <name>.lua.off lying next to a live <name>.lua. Refuses when there is no live
+// file, so the only copy of a handler is never thrown away. The registry is not touched.
+LuaHandlerSaveResult DropDisabledLuaSpellHandler(const std::string &name, const std::filesystem::path &directory);
+
+// issue.perk-action-patching: one talent patch that targets a spell (which feat + the patch payload).
 struct TalentPatchRef {
 	EFeat feat{EFeat::kUndefined};
 	const feats::TalentPatch *patch{nullptr};

@@ -31,7 +31,7 @@ LIB_DIRS = ("cfg", "help", "state", "worlddata")
 # preserves the nested path, so it lands at <small>/worlddata/world. This runs
 # AFTER the LIB_DIRS copy of worlddata/ above, so it drops the world into the
 # already-created <small>/worlddata without clobbering stuff.lst.
-TEMPLATE_DIRS = ("worlddata/world",)
+TEMPLATE_DIRS = ("worlddata/world", "cfg/spells/lua")
 
 
 def copy_dirs(src_root, names, what):

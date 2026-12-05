@@ -175,6 +175,7 @@ void redit_parse(DescriptorData *d, char *arg);
 void zedit_parse(DescriptorData *d, char *arg);
 void medit_parse(DescriptorData *d, char *arg);
 void trigedit_parse(DescriptorData *d, char *arg);
+void LuaSpellEditParse(DescriptorData *d, char *arg);
 void init_warcry(CharData *ch);
 #include "engine/ui/login.h"
 #include "engine/olc/vedun/vedun.h"
@@ -2195,6 +2196,8 @@ void ProcessLoginInput(DescriptorData *d, char *argument) {
 		case EConState::kTrigedit: trigedit_parse(d, argument);
 			break;
 
+		case EConState::kLuaSpellEdit: LuaSpellEditParse(d, argument);
+			break;
 
 		case EConState::kVedun: vedun::vedun_parse(d, argument);
 			break;
