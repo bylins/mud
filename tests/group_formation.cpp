@@ -270,16 +270,68 @@ TEST(FormationGrip, HolderKeepChanceBelowCap) {
 	EXPECT_NEAR(52.25, group_formation::CalcHolderKeepChance(chance, 4), 0.01);
 }
 
-// Шаг 1: на тех, кого никто не бьет, с весом по классу.
-TEST(FormationGrip, UnattackedFirstWeightedByClass) {
-	const std::vector<SwitchCandidate> candidates{Candidate(false, 0), Candidate(true, 0), Candidate(false, 2, true)};
+// Шаг 1: на бойцов, которых никто не бьет, с весом по классу; свободный кастер ждет, пока есть
+// свободный боец.
+TEST(FormationGrip, UnattackedFighterFirstWeightedByClass) {
+	SwitchCandidate ranger = Candidate(false, 0);
+	ranger.weight = group_formation::CalcSwitchWeight(ECharClass::kRanger);
+	const std::vector<SwitchCandidate> candidates{Candidate(false, 0), Candidate(true, 0), ranger};
 	const auto options = ChooseSwitchOptions(candidates, 5, false);
 	EXPECT_EQ(ESwitchStep::kUnattacked, options.step);
-	EXPECT_EQ((std::vector<int>{0, 1}), options.candidates);
-	EXPECT_EQ((std::vector<int>{16, 10}), options.weights);
-	EXPECT_EQ(26, options.TotalWeight());
+	EXPECT_EQ((std::vector<int>{0, 2}), options.candidates);
+	EXPECT_EQ((std::vector<int>{16, 14}), options.weights);
 	EXPECT_EQ(0, options.Pick(16));
-	EXPECT_EQ(1, options.Pick(17));
+	EXPECT_EQ(2, options.Pick(17));
+}
+
+// Кастер -- цель, только если нет бойца, которого никто не бьет. Идет он к кастеру раньше, чем к
+// строевику с местом: так строй успевает его перехватить (ловит только тот, у кого есть место).
+TEST(FormationGrip, CasterOnlyWhenNoFreeFighter) {
+	const std::vector<SwitchCandidate> free_fighter{Candidate(true, 0), Candidate(false, 0)};
+	EXPECT_EQ(ESwitchStep::kUnattacked, ChooseSwitchOptions(free_fighter, 5, true).step);
+	const std::vector<SwitchCandidate> fighters_busy{Candidate(true, 0), Candidate(false, 1, true), Candidate(true, 0)};
+	const auto options = ChooseSwitchOptions(fighters_busy, 5, true);
+	EXPECT_EQ(ESwitchStep::kUnattackedCaster, options.step);
+	EXPECT_EQ((std::vector<int>{0, 2}), options.candidates);
+	EXPECT_EQ((std::vector<int>{10, 10}), options.weights);
+	const std::vector<SwitchCandidate> casters_busy{Candidate(true, 1), Candidate(false, 1, true)};
+	EXPECT_EQ(ESwitchStep::kFreeGrip, ChooseSwitchOptions(casters_busy, 5, true).step);
+}
+
+// Прорыв: 5% в раунд, на любого другого из группы с весом по классу -- и на занятых, и на кастеров.
+TEST(FormationGrip, Breakthrough) {
+	EXPECT_TRUE(group_formation::IsBreakthrough(1));
+	EXPECT_TRUE(group_formation::IsBreakthrough(5));
+	EXPECT_FALSE(group_formation::IsBreakthrough(6));
+	const std::vector<SwitchCandidate> candidates{Candidate(true, 3), Candidate(false, 4)};
+	const auto options = group_formation::ChooseBreakthroughOptions(candidates);
+	EXPECT_EQ(ESwitchStep::kBreakthrough, options.step);
+	EXPECT_EQ((std::vector<int>{0, 1}), options.candidates);
+	EXPECT_EQ((std::vector<int>{10, 16}), options.weights);
+	EXPECT_EQ(ESwitchStep::kStay, group_formation::ChooseBreakthroughOptions({}).step);
+}
+
+// Малая группа (до 12 своих в клетке): каждый в строю держит на место больше; вне строя -- нет.
+TEST(FormationGrip, SmallGroupHoldsOneMore) {
+	GripHolder guard = InLine(true);
+	guard.small_group = true;
+	EXPECT_EQ(5, CalcGripCapacity(guard));
+	GripHolder other = InLine(false);
+	other.small_group = true;
+	EXPECT_EQ(3, CalcGripCapacity(other));
+	GripHolder outside;
+	outside.small_group = true;
+	EXPECT_EQ(1, CalcGripCapacity(outside));
+}
+
+// Богатырь и витязь держат босса, только если он у них первый и больше они никого не держат.
+TEST(FormationGrip, WarriorHoldsBossAlone) {
+	GripHolder paladine = InLine(false);
+	paladine.holds_boss_alone = true;
+	EXPECT_EQ((std::vector<bool>{true, false, false}), AssignGrip({3, 1, 1}, paladine));
+	EXPECT_EQ((std::vector<bool>{true, true, false}), AssignGrip({1, 1, 3}, paladine));
+	// Охотник и кузнец босса не держат.
+	EXPECT_EQ((std::vector<bool>{false, true, true}), AssignGrip({3, 1, 1}, InLine(false)));
 }
 
 TEST(FormationGrip, SwitchWeightByClass) {

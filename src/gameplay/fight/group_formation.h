@@ -101,10 +101,21 @@ constexpr int kCasterSwitchWeight = 10;
 // Лишний уходит на бойца, на котором мобов хотя бы на столько меньше, чем на нынешней цели.
 constexpr int kLessCrowdedMargin = 2;
 
+// Малая группа (не больше kSmallGroupSize своих в клетке): строевики меньше мешают друг другу,
+// и каждый в строю держит на kSmallGroupGripBonus место больше.
+constexpr int kSmallGroupSize = 12;
+constexpr int kSmallGroupGripBonus = 1;
+// Прорыв: каждый раунд моб с этим шансом в процентах уходит на другого из группы мимо строя --
+// ни держащий, ни строевики его в этот раунд не перехватывают. Строевики не делают группу
+// непробиваемой даже на одном мобе.
+constexpr int kBreakthroughChance = 5;
+
 struct GripHolder {
-	bool able{true};			// стоит на ногах и может действовать
-	bool in_formation{false};	// в строю
-	bool is_guard{false};		// дружинник
+	bool able{true};				// стоит на ногах и может действовать
+	bool in_formation{false};		// в строю
+	bool is_guard{false};			// дружинник
+	bool small_group{false};		// своих в клетке не больше kSmallGroupSize
+	bool holds_boss_alone{false};	// богатырь или витязь: держит босса, если больше никого не держит
 };
 
 // Сколько мест в хватке у бойца.
@@ -113,6 +124,8 @@ int CalcGripCapacity(const GripHolder &holder);
 int CalcGripWeight(bool is_boss, bool is_tank);
 // Кто удержан: weights -- веса мобов на бойце в порядке "кто дерется дольше -- первым". Строевик
 // заполняет места по порядку, пропуская не влезающих; вне строя удержан только первый, любого веса.
+// Богатырь и витязь держат моба тяжелее своей хватки (босса), только если он первый: тогда больше
+// они никого не держат.
 std::vector<bool> AssignGrip(const std::vector<int> &weights, const GripHolder &holder);
 // Сколько мест в хватке занято удержанными мобами.
 int CalcGripUsed(const std::vector<int> &weights, const std::vector<bool> &held);
@@ -134,10 +147,12 @@ struct SwitchCandidate {
 };
 
 enum class ESwitchStep {
-	kStay,			// уйти некуда -- моб остается на нынешней цели
-	kUnattacked,	// на того, кого никто не бьет
-	kFreeGrip,		// на строевика со свободным местом
-	kLessCrowded,	// лишний -- на бойца, на котором заметно меньше мобов
+	kStay,				// уйти некуда -- моб остается на нынешней цели
+	kUnattacked,		// на бойца, которого никто не бьет
+	kUnattackedCaster,	// свободных бойцов нет -- на кастера, которого никто не бьет (его ловит строй)
+	kFreeGrip,			// на строевика со свободным местом
+	kLessCrowded,		// лишний -- на бойца, на котором заметно меньше мобов
+	kBreakthrough,		// прорыв -- на любого другого из группы, мимо строя
 };
 
 struct SwitchOptions {
@@ -151,6 +166,11 @@ struct SwitchOptions {
 
 // Вес класса на шаге "к тому, кого никто не бьет".
 int CalcSwitchWeight(ECharClass char_class);
+
+// Прорыв в этот раунд: roll в [1, 100].
+bool IsBreakthrough(int roll);
+// Куда прорывается моб: на любого из кандидатов, с весом по классу.
+SwitchOptions ChooseBreakthroughOptions(const std::vector<SwitchCandidate> &candidates);
 
 // Куда может уйти моб: по порядку шагов, первый непустой шаг. here -- сколько мобов, кроме этого,
 // бьет его нынешнюю цель; held -- удержан ли он (удержанный на шаг "лишнего" не идет).

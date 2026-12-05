@@ -13,6 +13,7 @@
 #include "gameplay/clans/house.h"
 #include "gameplay/mechanics/sight.h"
 #include "engine/core/char_handler.h"
+#include "gameplay/ai/mobact.h"
 
 namespace handlers {
 
@@ -74,6 +75,8 @@ EStageResult SpellRelocate(ActionContext &ctx) {
 	act(MUD::SpellMessages().GetMessage(ESpell::kRelocate, ESpellMsg::kCastAppearToRoom).c_str(),
 		true, ch, nullptr, nullptr, kToRoom);
 	SetBattleLag(ch, 2);
+	// Вошел не шагом: лишние мобы на товарищах сразу ищут новую цель, как при входе шагом.
+	mob_ai::OnGroupEnter(ch);
 	greet_mtrigger(ch, -1);
 	greet_otrigger(ch, -1);
 	return EStageResult::kSuccess;

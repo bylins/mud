@@ -92,7 +92,8 @@ int CalcGripCapacity(const GripHolder &holder) {
 	if (!holder.in_formation) {
 		return kOutsideGripCapacity;
 	}
-	return holder.is_guard ? kGuardGripCapacity : kOtherGripCapacity;
+	const int bonus = holder.small_group ? kSmallGroupGripBonus : 0;
+	return (holder.is_guard ? kGuardGripCapacity : kOtherGripCapacity) + bonus;
 }
 
 int CalcGripWeight(bool is_boss, bool is_tank) {
@@ -112,6 +113,10 @@ std::vector<bool> AssignGrip(const std::vector<int> &weights, const GripHolder &
 		if (!held.empty()) {
 			held[0] = true;
 		}
+		return held;
+	}
+	if (!weights.empty() && weights[0] > capacity && holder.holds_boss_alone) {
+		held[0] = true;
 		return held;
 	}
 	int used = 0;
@@ -192,40 +197,56 @@ int CalcSwitchWeight(ECharClass char_class) {
 	}
 }
 
+bool IsBreakthrough(int roll) {
+	return roll <= kBreakthroughChance;
+}
+
+SwitchOptions ChooseBreakthroughOptions(const std::vector<SwitchCandidate> &candidates) {
+	SwitchOptions options;
+	for (int i = 0; i < static_cast<int>(candidates.size()); ++i) {
+		options.candidates.push_back(i);
+		options.weights.push_back(candidates[i].weight);
+	}
+	if (!options.candidates.empty()) {
+		options.step = ESwitchStep::kBreakthrough;
+	}
+	return options;
+}
+
+namespace {
+
+template<typename Pred>
+bool CollectStep(const std::vector<SwitchCandidate> &candidates, SwitchOptions &options, ESwitchStep step,
+				 bool class_weight, Pred pred) {
+	for (int i = 0; i < static_cast<int>(candidates.size()); ++i) {
+		if (pred(candidates[i])) {
+			options.candidates.push_back(i);
+			options.weights.push_back(class_weight ? candidates[i].weight : 1);
+		}
+	}
+	if (options.candidates.empty()) {
+		return false;
+	}
+	options.step = step;
+	return true;
+}
+
+} // namespace
+
 SwitchOptions ChooseSwitchOptions(const std::vector<SwitchCandidate> &candidates, int here, bool held) {
 	SwitchOptions options;
-	const int count = static_cast<int>(candidates.size());
-	for (int i = 0; i < count; ++i) {
-		if (candidates[i].attackers == 0) {
-			options.candidates.push_back(i);
-			options.weights.push_back(candidates[i].weight);
-		}
-	}
-	if (!options.candidates.empty()) {
-		options.step = ESwitchStep::kUnattacked;
+	if (CollectStep(candidates, options, ESwitchStep::kUnattacked, true,
+					[](const SwitchCandidate &c) { return !c.caster && c.attackers == 0; })
+		|| CollectStep(candidates, options, ESwitchStep::kUnattackedCaster, true,
+					   [](const SwitchCandidate &c) { return c.caster && c.attackers == 0; })
+		|| CollectStep(candidates, options, ESwitchStep::kFreeGrip, false,
+					   [](const SwitchCandidate &c) { return c.takes_grip; })) {
 		return options;
 	}
-	for (int i = 0; i < count; ++i) {
-		if (candidates[i].takes_grip) {
-			options.candidates.push_back(i);
-			options.weights.push_back(1);
-		}
-	}
-	if (!options.candidates.empty()) {
-		options.step = ESwitchStep::kFreeGrip;
-		return options;
-	}
-	if (held) {
-		return options;
-	}
-	for (int i = 0; i < count; ++i) {
-		if (!candidates[i].caster && candidates[i].attackers <= here - kLessCrowdedMargin) {
-			options.candidates.push_back(i);
-			options.weights.push_back(1);
-		}
-	}
-	if (!options.candidates.empty()) {
-		options.step = ESwitchStep::kLessCrowded;
+	if (!held) {
+		CollectStep(candidates, options, ESwitchStep::kLessCrowded, false, [here](const SwitchCandidate &c) {
+			return !c.caster && c.attackers <= here - kLessCrowdedMargin;
+		});
 	}
 	return options;
 }

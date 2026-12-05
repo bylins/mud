@@ -15,6 +15,7 @@
 #include "gameplay/clans/house.h"
 #include "gameplay/mechanics/sight.h"
 #include "engine/core/char_handler.h"
+#include "gameplay/ai/mobact.h"
 
 namespace handlers {
 
@@ -88,6 +89,8 @@ EStageResult SpellRecall(ActionContext &ctx) {
 	act(MUD::SpellMessages().GetMessage(ESpell::kWorldOfRecall, ESpellMsg::kCastAppearToRoom).c_str(),
 		true, victim, nullptr, nullptr, kToRoom);
 	sight::look_at_room(victim, 0);
+	// Вошел не шагом: лишние мобы на товарищах сразу ищут новую цель, как при входе шагом.
+	mob_ai::OnGroupEnter(victim);
 	greet_mtrigger(victim, -1);
 	greet_otrigger(victim, -1);
 	return EStageResult::kSuccess;
