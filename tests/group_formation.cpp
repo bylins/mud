@@ -148,4 +148,170 @@ TEST(GroupFormation, PickIsWeightedByCapacity) {
 	}
 }
 
+// Ловит только строевик, у которого в хватке есть место под этого моба.
+TEST(GroupFormation, CatchOnlyWithFreeGrip) {
+	std::vector<Member> members{Behind(), Skirmisher(false), Skirmisher(true)};
+	members[2].takes_grip = false;
+	const auto formation = Summarize(members);
+	EXPECT_EQ(9, formation.capacity);
+	EXPECT_EQ(3, group_formation::CalcCatchCapacity(members, formation));
+	for (int roll = 1; roll <= 3; ++roll) {
+		EXPECT_EQ(1, PickSkirmisher(members, formation, roll)) << roll;
+	}
+	members[1].takes_grip = false;
+	EXPECT_EQ(0, group_formation::CalcCatchCapacity(members, formation));
+	EXPECT_EQ(-1, PickSkirmisher(members, formation, 1));
+}
+
+// ---- Хватка ----
+
+using group_formation::AssignGrip;
+using group_formation::CalcGripCapacity;
+using group_formation::ChooseSwitchOptions;
+using group_formation::ESwitchStep;
+using group_formation::GripHolder;
+using group_formation::SwitchCandidate;
+
+namespace {
+
+GripHolder InLine(bool is_guard) {
+	GripHolder holder;
+	holder.in_formation = true;
+	holder.is_guard = is_guard;
+	return holder;
+}
+
+SwitchCandidate Candidate(bool caster, int attackers, bool takes_grip = false) {
+	SwitchCandidate candidate;
+	candidate.caster = caster;
+	candidate.attackers = attackers;
+	candidate.takes_grip = takes_grip;
+	return candidate;
+}
+
+} // namespace
+
+TEST(FormationGrip, Capacity) {
+	EXPECT_EQ(4, CalcGripCapacity(InLine(true)));
+	EXPECT_EQ(2, CalcGripCapacity(InLine(false)));
+	EXPECT_EQ(1, CalcGripCapacity(GripHolder{}));
+	GripHolder knocked = InLine(true);
+	knocked.able = false;
+	EXPECT_EQ(0, CalcGripCapacity(knocked));
+	GripHolder stunned_outside;
+	stunned_outside.able = false;
+	EXPECT_EQ(0, CalcGripCapacity(stunned_outside));
+}
+
+TEST(FormationGrip, Weight) {
+	EXPECT_EQ(1, group_formation::CalcGripWeight(false, false));
+	EXPECT_EQ(2, group_formation::CalcGripWeight(false, true));
+	EXPECT_EQ(3, group_formation::CalcGripWeight(true, false));
+	EXPECT_EQ(3, group_formation::CalcGripWeight(true, true));
+}
+
+// Дружинник держит четверых, кто дерется дольше; пятый и шестой лишние.
+TEST(FormationGrip, GuardHoldsFourOldest) {
+	const std::vector<int> weights{1, 1, 1, 1, 1, 1};
+	const auto held = AssignGrip(weights, InLine(true));
+	EXPECT_EQ((std::vector<bool>{true, true, true, true, false, false}), held);
+	EXPECT_EQ(4, group_formation::CalcGripUsed(weights, held));
+}
+
+// Тяжелые: два "танка" занимают всю хватку дружинника; босс и "танк" не влезают вдвоем,
+// но обычный моб после них еще влезает в оставшееся место.
+TEST(FormationGrip, HeavyMobsTakeMorePlaces) {
+	EXPECT_EQ((std::vector<bool>{true, true, false}), AssignGrip({2, 2, 1}, InLine(true)));
+	EXPECT_EQ((std::vector<bool>{true, false, true}), AssignGrip({3, 2, 1}, InLine(true)));
+	// Витязь (2 места) босса не держит вовсе, а двоих обычных -- да.
+	EXPECT_EQ((std::vector<bool>{false, true, true}), AssignGrip({3, 1, 1}, InLine(false)));
+}
+
+// Вне строя боец держит ровно одного -- самого давнего, любого веса.
+TEST(FormationGrip, OutsideLineHoldsOneOfAnyWeight) {
+	EXPECT_EQ((std::vector<bool>{true, false}), AssignGrip({3, 1}, GripHolder{}));
+	EXPECT_EQ((std::vector<bool>{true}), AssignGrip({2}, GripHolder{}));
+	EXPECT_TRUE(AssignGrip({}, GripHolder{}).empty());
+	GripHolder down;
+	down.able = false;
+	EXPECT_EQ((std::vector<bool>{false, false}), AssignGrip({1, 1}, down));
+}
+
+TEST(FormationGrip, HeldSwitchChanceByIntelligence) {
+	EXPECT_EQ(10, group_formation::CalcHeldSwitchChance(5));
+	EXPECT_EQ(15, group_formation::CalcHeldSwitchChance(10));
+	EXPECT_EQ(15, group_formation::CalcHeldSwitchChance(29));
+	EXPECT_EQ(20, group_formation::CalcHeldSwitchChance(30));
+	EXPECT_EQ(25, group_formation::CalcHeldSwitchChance(40));
+	EXPECT_EQ(25, group_formation::CalcHeldSwitchChance(100));
+}
+
+// Давка: 15% упустить за каждого моба на держащем сверх первого, после броска строя.
+TEST(FormationGrip, HolderRollWeakensWithLoad) {
+	EXPECT_EQ(0, group_formation::CalcGripLoadPenalty(0));
+	EXPECT_EQ(0, group_formation::CalcGripLoadPenalty(1));
+	EXPECT_EQ(45, group_formation::CalcGripLoadPenalty(4));
+	EXPECT_EQ(100, group_formation::CalcGripLoadPenalty(20));
+	EXPECT_TRUE(group_formation::HoldsUnderLoad(1, 1));
+	EXPECT_FALSE(group_formation::HoldsUnderLoad(3, 30));
+	EXPECT_TRUE(group_formation::HoldsUnderLoad(3, 31));
+}
+
+// Давка проходит мимо потолка 95%: дружинник (сила 202) против реакции гаутов (-189) с пятью в
+// строю упирается в 95, и только давка отличает одного моба на нем от четырех.
+TEST(FormationGrip, HolderKeepChanceBelowCap) {
+	const int defence = abilities::chance::CalcDefence(-189);
+	const int chance = abilities::chance::CalcChance(202.0, defence, group_formation::CalcFormationBonus(5));
+	ASSERT_EQ(95, chance);
+	EXPECT_NEAR(95.0, group_formation::CalcHolderKeepChance(chance, 1), 0.01);
+	EXPECT_NEAR(80.75, group_formation::CalcHolderKeepChance(chance, 2), 0.01);
+	EXPECT_NEAR(66.5, group_formation::CalcHolderKeepChance(chance, 3), 0.01);
+	EXPECT_NEAR(52.25, group_formation::CalcHolderKeepChance(chance, 4), 0.01);
+}
+
+// Шаг 1: на тех, кого никто не бьет; кастер вдвое реже бойца.
+TEST(FormationGrip, UnattackedFirstCasterHalfWeight) {
+	const std::vector<SwitchCandidate> candidates{Candidate(false, 0), Candidate(true, 0), Candidate(false, 2, true)};
+	const auto options = ChooseSwitchOptions(candidates, 5, false);
+	EXPECT_EQ(ESwitchStep::kUnattacked, options.step);
+	EXPECT_EQ((std::vector<int>{0, 1}), options.candidates);
+	EXPECT_EQ((std::vector<int>{2, 1}), options.weights);
+	EXPECT_EQ(3, options.TotalWeight());
+	EXPECT_EQ(0, options.Pick(1));
+	EXPECT_EQ(0, options.Pick(2));
+	EXPECT_EQ(1, options.Pick(3));
+}
+
+// Шаг 2: всех бьют -- на строевика со свободным местом, поровну.
+TEST(FormationGrip, ThenSkirmisherWithFreeGrip) {
+	const std::vector<SwitchCandidate> candidates{Candidate(true, 1), Candidate(false, 1, true), Candidate(false, 3)};
+	const auto options = ChooseSwitchOptions(candidates, 5, true);
+	EXPECT_EQ(ESwitchStep::kFreeGrip, options.step);
+	EXPECT_EQ((std::vector<int>{1}), options.candidates);
+}
+
+// Шаг 3 только для лишнего: на бойца, на котором хотя бы на два моба меньше; кастер -- никогда.
+TEST(FormationGrip, OverflowGoesToLessCrowdedFighterOnly) {
+	const std::vector<SwitchCandidate> candidates{Candidate(true, 1), Candidate(false, 2), Candidate(false, 4)};
+	const auto options = ChooseSwitchOptions(candidates, 5, false);
+	EXPECT_EQ(ESwitchStep::kLessCrowded, options.step);
+	EXPECT_EQ((std::vector<int>{1}), options.candidates);
+
+	// Удержанному шаг "лишнего" не положен.
+	EXPECT_EQ(ESwitchStep::kStay, ChooseSwitchOptions(candidates, 5, true).step);
+	// Разница в одного моба -- не повод переходить: так лишние не мечутся между равными.
+	EXPECT_EQ(ESwitchStep::kStay, ChooseSwitchOptions({Candidate(false, 4)}, 5, false).step);
+}
+
+// Моб без цели не остается: если уйти некуда, выбор пуст и моб бьет прежнюю цель.
+TEST(FormationGrip, NowhereToGoMeansStay) {
+	const auto alone = ChooseSwitchOptions({}, 9, false);
+	EXPECT_EQ(ESwitchStep::kStay, alone.step);
+	EXPECT_TRUE(alone.candidates.empty());
+	EXPECT_EQ(0, alone.TotalWeight());
+	EXPECT_EQ(-1, alone.Pick(1));
+	const auto only_casters = ChooseSwitchOptions({Candidate(true, 1), Candidate(true, 2)}, 9, false);
+	EXPECT_EQ(ESwitchStep::kStay, only_casters.step);
+}
+
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

@@ -60,14 +60,159 @@ int CalcCoverage(const Formation &formation) {
 	return std::min(100, formation.capacity * 100 / formation.behind);
 }
 
-int PickSkirmisher(const std::vector<Member> &members, const Formation &formation, int roll) {
+int CalcCatchCapacity(const std::vector<Member> &members, const Formation &formation) {
+	int capacity = 0;
 	for (const int skirmisher : formation.skirmishers) {
+		if (members[skirmisher].takes_grip) {
+			capacity += Capacity(members[skirmisher]);
+		}
+	}
+	return capacity;
+}
+
+int PickSkirmisher(const std::vector<Member> &members, const Formation &formation, int roll) {
+	int last = -1;
+	for (const int skirmisher : formation.skirmishers) {
+		if (!members[skirmisher].takes_grip) {
+			continue;
+		}
+		last = skirmisher;
 		roll -= Capacity(members[skirmisher]);
 		if (roll <= 0) {
 			return skirmisher;
 		}
 	}
-	return formation.skirmishers.empty() ? -1 : formation.skirmishers.back();
+	return last;
+}
+
+int CalcGripCapacity(const GripHolder &holder) {
+	if (!holder.able) {
+		return 0;
+	}
+	if (!holder.in_formation) {
+		return kOutsideGripCapacity;
+	}
+	return holder.is_guard ? kGuardGripCapacity : kOtherGripCapacity;
+}
+
+int CalcGripWeight(bool is_boss, bool is_tank) {
+	if (is_boss) {
+		return kBossGripWeight;
+	}
+	return is_tank ? kTankGripWeight : kNormalGripWeight;
+}
+
+std::vector<bool> AssignGrip(const std::vector<int> &weights, const GripHolder &holder) {
+	std::vector<bool> held(weights.size(), false);
+	const int capacity = CalcGripCapacity(holder);
+	if (capacity <= 0) {
+		return held;
+	}
+	if (!holder.in_formation) {
+		if (!held.empty()) {
+			held[0] = true;
+		}
+		return held;
+	}
+	int used = 0;
+	for (std::size_t i = 0; i < weights.size(); ++i) {
+		if (used + weights[i] <= capacity) {
+			held[i] = true;
+			used += weights[i];
+		}
+	}
+	return held;
+}
+
+int CalcGripUsed(const std::vector<int> &weights, const std::vector<bool> &held) {
+	int used = 0;
+	for (std::size_t i = 0; i < weights.size() && i < held.size(); ++i) {
+		if (held[i]) {
+			used += weights[i];
+		}
+	}
+	return used;
+}
+
+int CalcHeldSwitchChance(int intelligence) {
+	if (intelligence < 10) {
+		return 10;
+	}
+	if (intelligence < 30) {
+		return 15;
+	}
+	if (intelligence < 40) {
+		return 20;
+	}
+	return 25;
+}
+
+int CalcGripLoadPenalty(int attackers) {
+	return std::min(100, kGripLoadPenalty * std::max(0, attackers - 1));
+}
+
+bool HoldsUnderLoad(int attackers, int roll) {
+	return roll > CalcGripLoadPenalty(attackers);
+}
+
+double CalcHolderKeepChance(int roll_chance, int attackers) {
+	return roll_chance * (100 - CalcGripLoadPenalty(attackers)) / 100.0;
+}
+
+int SwitchOptions::TotalWeight() const {
+	int total = 0;
+	for (const int weight : weights) {
+		total += weight;
+	}
+	return total;
+}
+
+int SwitchOptions::Pick(int roll) const {
+	for (std::size_t i = 0; i < candidates.size(); ++i) {
+		roll -= weights[i];
+		if (roll <= 0) {
+			return candidates[i];
+		}
+	}
+	return candidates.empty() ? -1 : candidates.back();
+}
+
+SwitchOptions ChooseSwitchOptions(const std::vector<SwitchCandidate> &candidates, int here, bool held) {
+	SwitchOptions options;
+	const int count = static_cast<int>(candidates.size());
+	for (int i = 0; i < count; ++i) {
+		if (candidates[i].attackers == 0) {
+			options.candidates.push_back(i);
+			options.weights.push_back(candidates[i].caster ? kCasterSwitchWeight : kFighterSwitchWeight);
+		}
+	}
+	if (!options.candidates.empty()) {
+		options.step = ESwitchStep::kUnattacked;
+		return options;
+	}
+	for (int i = 0; i < count; ++i) {
+		if (candidates[i].takes_grip) {
+			options.candidates.push_back(i);
+			options.weights.push_back(1);
+		}
+	}
+	if (!options.candidates.empty()) {
+		options.step = ESwitchStep::kFreeGrip;
+		return options;
+	}
+	if (held) {
+		return options;
+	}
+	for (int i = 0; i < count; ++i) {
+		if (!candidates[i].caster && candidates[i].attackers <= here - kLessCrowdedMargin) {
+			options.candidates.push_back(i);
+			options.weights.push_back(1);
+		}
+	}
+	if (!options.candidates.empty()) {
+		options.step = ESwitchStep::kLessCrowded;
+	}
+	return options;
 }
 
 } // namespace group_formation

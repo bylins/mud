@@ -58,6 +58,9 @@
 #include "gameplay/ai/mob_memory.h"
 #include "gameplay/mechanics/weather.h"
 #include "gameplay/classes/pc_classes.h"
+#include "gameplay/classes/classes_constants.h"
+#include "gameplay/mechanics/mob_races.h"
+#include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/hide.h"
 #include "gameplay/mechanics/sight.h"
@@ -346,11 +349,91 @@ static bool IsOutOfFormation(const CharData *ch) {
 	return ch->IsNpc() && ch->has_master() && (mount::IsHorse(ch) || ch->IsFlagged(EMobFlag::kCompanion));
 }
 
+// ---- Хватка (gameplay/fight/group_formation.h) ----
+
+// Сколько мест в хватке занимает моб: по роли из описания мира -- босс 3, "танк" 2, прочие 1.
+static int GripWeight(const CharData *mob) {
+	const bool is_boss = mob->get_role(RoleBit(EMobClass::kBoss)) || GET_RACE(mob) == kNpcBoss;
+	return group_formation::CalcGripWeight(is_boss, mob->get_role(RoleBit(EMobClass::kTank)));
+}
+
+static group_formation::GripHolder GripHolderOf(CharData *holder) {
+	group_formation::GripHolder grip;
+	grip.able = !IsUnableToAct(holder) && holder->GetPosition() >= EPosition::kFight;
+	grip.in_formation = IsActiveSkirmisher(holder);
+	grip.is_guard = holder->GetClass() == ECharClass::kGuard;
+	return grip;
+}
+
+// Мобы, которые бьют бойца, в порядке "кто дерется дольше -- первым", их веса и кто удержан.
+struct Grip {
+	std::vector<CharData *> mobs;
+	std::vector<int> weights;
+	std::vector<bool> held;
+	int capacity{0};
+
+	int Used() const { return group_formation::CalcGripUsed(weights, held); }
+	int Overflow() const { return static_cast<int>(std::count(held.begin(), held.end(), false)); }
+	bool IsHeld(const CharData *mob) const {
+		for (std::size_t i = 0; i < mobs.size(); ++i) {
+			if (mobs[i] == mob) {
+				return held[i];
+			}
+		}
+		return false;
+	}
+	// Влезет ли еще моб весом weight, если этого моба (уходящего) не считать.
+	bool Fits(const CharData *mob, int weight) const {
+		int used = 0;
+		for (std::size_t i = 0; i < mobs.size(); ++i) {
+			if (held[i] && mobs[i] != mob) {
+				used += weights[i];
+			}
+		}
+		return used + weight <= capacity;
+	}
+};
+
+static Grip CollectGrip(CharData *holder) {
+	Grip grip;
+	if (holder->in_room == kNowhere) {
+		return grip;
+	}
+	for (const auto mob : world[holder->in_room]->people) {
+		if (mob->IsNpc() && mob->GetEnemy() == holder && !IsCharmice(mob)) {
+			grip.mobs.push_back(mob);
+		}
+	}
+	std::stable_sort(grip.mobs.begin(), grip.mobs.end(), [](const CharData *a, const CharData *b) {
+		return a->GetEnemySince() < b->GetEnemySince();
+	});
+	for (const auto mob : grip.mobs) {
+		grip.weights.push_back(GripWeight(mob));
+	}
+	const auto holder_grip = GripHolderOf(holder);
+	grip.held = group_formation::AssignGrip(grip.weights, holder_grip);
+	grip.capacity = group_formation::CalcGripCapacity(holder_grip);
+	return grip;
+}
+
+// Строевику есть место в хватке под этого моба. Нынешнюю цель моба не считаем: держащего,
+// который упустил своего, строй второй раз не спрашивает.
+static bool TakesGrip(CharData *skirmisher, CharData *assaulter) {
+	if (assaulter == nullptr || !assaulter->IsNpc()) {
+		return true;
+	}
+	if (assaulter->GetEnemy() == skirmisher) {
+		return false;
+	}
+	return CollectGrip(skirmisher).Fits(assaulter, GripWeight(assaulter));
+}
+
 // Строевик, который встает под удар по initialVictim, или nullptr. Все за спиной строя прикрыты
 // на равных: сначала проверка покрытия (емкость строя против числа людей за спиной), потом
-// строевик с весом по емкости. Сам строевик, прикрытый "прикрыть", лошадь и компаньон строем
-// не закрываются. Если в строю все, за спиной никого нет и перехвата нет.
-static CharData *FindFormationCover(CharData *initialVictim, int &skirmishers) {
+// строевик с весом по емкости -- из тех, у кого в хватке есть место под этого моба. Сам строевик,
+// прикрытый "прикрыть", лошадь и компаньон строем не закрываются. Если в строю все, за спиной
+// никого нет и перехвата нет.
+static CharData *FindFormationCover(CharData *assaulter, CharData *initialVictim, int &skirmishers) {
 	target_resolver::FriendsRosterType roster{initialVictim};
 	std::vector<CharData *> group;
 	std::vector<group_formation::Member> members;
@@ -361,6 +444,7 @@ static CharData *FindFormationCover(CharData *initialVictim, int &skirmishers) {
 		member.in_formation = !member.excluded && IsActiveSkirmisher(ch);
 		member.is_guard = ch->GetClass() == ECharClass::kGuard;
 		member.personally_protected = IsProtectedNow(ch);
+		member.takes_grip = member.in_formation && TakesGrip(ch, assaulter);
 		if (ch == initialVictim) {
 			victim = static_cast<int>(group.size());
 		}
@@ -376,15 +460,36 @@ static CharData *FindFormationCover(CharData *initialVictim, int &skirmishers) {
 	if (coverage <= 0 || number(1, 100) > coverage) {
 		return nullptr;
 	}
-	const int skirmisher = group_formation::PickSkirmisher(members, formation, number(1, formation.capacity));
+	const int catch_capacity = group_formation::CalcCatchCapacity(members, formation);
+	if (catch_capacity <= 0) {
+		return nullptr;
+	}
+	const int skirmisher = group_formation::PickSkirmisher(members, formation, number(1, catch_capacity));
 	if (skirmisher < 0) {
 		return nullptr;
 	}
 	if (group[skirmisher]->IsFlagged(EPrf::kTester)) {
-		SendMsgToChar(group[skirmisher], "&CСтрой: емкость %d, за спиной %d, покрытие %d%%.&n\r\n",
-					  formation.capacity, formation.behind, coverage);
+		const auto grip = CollectGrip(group[skirmisher]);
+		SendMsgToChar(group[skirmisher],
+					  "&CСтрой: держу %d/%d, лишних %d, емкость %d, за спиной %d, покрытие %d%%.&n\r\n",
+					  grip.Used(), grip.capacity, grip.Overflow(), formation.capacity, formation.behind, coverage);
 	}
 	return group[skirmisher];
+}
+
+// Надбавка к броску "держать строй": строй в клетке и лидер с "десяцким" рядом. Лидер не бросает
+// отдельно, его рейтинг тренируется по исходу броска строевика.
+static double CalcFormationRollBonus(CharData *assaulter, CharData *group_member, int skirmishers,
+									 abilities_roll::AbilityRatingProbe &leadership) {
+	CharData *leader = group_member->has_master() ? group_member->get_master() : group_member;
+	double leader_bonus = 0.0;
+	if (assaulter->isInSameRoom(leader)) {
+		leadership.Init(leader, abilities::EAbility::kTactician, assaulter);
+		if (leadership.IsSuccess()) {
+			leader_bonus = group_formation::CalcLeaderBonus(leadership.GetActorRating());
+		}
+	}
+	return group_formation::CalcFormationBonus(skirmishers) + leader_bonus;
 }
 
 // Перехват удара строем: покрытие и один бросок выбранного строевика. Провал проверку дальше по
@@ -397,22 +502,14 @@ CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *i
 	}
 
 	int skirmishers = 0;
-	CharData *newVictim = FindFormationCover(initialVictim, skirmishers);
+	CharData *newVictim = FindFormationCover(assaulter, initialVictim, skirmishers);
 	if (!newVictim) {
 		return initialVictim;
 	}
 
-	CharData *leader = initialVictim->has_master() ? initialVictim->get_master() : initialVictim;
 	abilities_roll::AbilityRatingProbe leadership;
-	double leader_bonus = 0.0;
-	if (assaulter->isInSameRoom(leader)) {
-		leadership.Init(leader, abilities::EAbility::kTactician, assaulter);
-		if (leadership.IsSuccess()) {
-			leader_bonus = group_formation::CalcLeaderBonus(leadership.GetActorRating());
-		}
-	}
-
-	abilities_roll::FormationRoll formationRoll{group_formation::CalcFormationBonus(skirmishers) + leader_bonus};
+	abilities_roll::FormationRoll formationRoll{
+		CalcFormationRollBonus(assaulter, initialVictim, skirmishers, leadership)};
 	formationRoll.Init(newVictim, abilities::EAbility::kScirmisher, assaulter);
 	if (leadership.IsSuccess()) {
 		leadership.Train(formationRoll.IsSuccess());
@@ -426,6 +523,124 @@ CharData *selectVictimDependingOnGroupFormation(CharData *assaulter, CharData *i
 	act("$n попытал$u ворваться в ваши ряды, но $N героически принял$G удар на себя!",
 		false, assaulter, nullptr, newVictim, kToNotVict | kToNoBriefShields);
 	return newVictim;
+}
+
+// Моб может сменить цель сам: не очарован, не отравлен ядом наемника (kNoBattleSwitch), не безумен.
+static bool MaySwitchInBattle(CharData *mob) {
+	return !AFF_FLAGGED(mob, EAffect::kCharmed)
+		&& !AFF_FLAGGED(mob, EAffect::kNoBattleSwitch)
+		&& !AFF_FLAGGED(mob, EAffect::kMadness)
+		&& AWAKE(mob)
+		&& !IsUnableToAct(mob);
+}
+
+// Держащий пробует удержать своего моба: бросок "держать строй" с надбавкой строя, а затем давка --
+// с каждым мобом на держащем сверх первого шанс упустить растет на 15%.
+static bool HolderKeeps(CharData *mob, CharData *holder, const Grip &grip) {
+	if (!IsActiveSkirmisher(holder)) {
+		return false;
+	}
+	int skirmishers = 0;
+	for (const auto ch : target_resolver::FriendsRosterType{holder}) {
+		if (!IsOutOfFormation(ch) && IsActiveSkirmisher(ch)) {
+			++skirmishers;
+		}
+	}
+	abilities_roll::AbilityRatingProbe leadership;
+	abilities_roll::FormationRoll keepRoll{CalcFormationRollBonus(mob, holder, skirmishers, leadership)};
+	keepRoll.Init(holder, abilities::EAbility::kScirmisher, mob);
+	if (leadership.IsSuccess()) {
+		leadership.Train(keepRoll.IsSuccess());
+	}
+	return keepRoll.IsSuccess()
+		&& group_formation::HoldsUnderLoad(static_cast<int>(grip.mobs.size()), number(1, 100));
+}
+
+// Сколько мобов бьет персонажа, не считая mob.
+static int CountAttackers(const CharData *target, const CharData *mob) {
+	int attackers = 0;
+	for (const auto ch : world[target->in_room]->people) {
+		if (ch != mob && ch->IsNpc() && ch->GetEnemy() == target && !IsCharmice(ch)) {
+			++attackers;
+		}
+	}
+	return attackers;
+}
+
+bool TryGripSwitch(CharData *mob, bool on_group_entry) {
+	CharData *victim = mob->GetEnemy();
+	if (!mob->IsNpc() || victim == nullptr || victim->IsNpc() || !AFF_FLAGGED(victim, EAffect::kGroup)
+		|| !mob->isInSameRoom(victim)) {
+		return false;
+	}
+	if (!MaySwitchInBattle(mob)) {
+		return true;
+	}
+
+	const auto grip = CollectGrip(victim);
+	const bool held = grip.IsHeld(mob);
+	if (held && (on_group_entry || number(1, 100) > group_formation::CalcHeldSwitchChance(GetRealInt(mob)))) {
+		return true;
+	}
+
+	std::vector<CharData *> people;
+	std::vector<group_formation::SwitchCandidate> candidates;
+	CharData *dying = nullptr;
+	const int weight = GripWeight(mob);
+	for (const auto ch : target_resolver::FriendsRosterType{victim}) {
+		if (ch == victim || ch->IsNpc() || IsOutOfFormation(ch) || !sight::CanSee(mob, ch)) {
+			continue;
+		}
+		if (ch->get_hit() <= kCharacterHpForMobPriorityAttack) {
+			dying = ch;
+		}
+		group_formation::SwitchCandidate candidate;
+		candidate.caster = IsCaster(ch);
+		candidate.attackers = CountAttackers(ch, mob);
+		candidate.takes_grip = IsActiveSkirmisher(ch) && CollectGrip(ch).Fits(mob, weight);
+		people.push_back(ch);
+		candidates.push_back(candidate);
+	}
+
+	CharData *target = dying;
+	if (!target) {
+		const int here = static_cast<int>(grip.mobs.size()) - 1;
+		const auto options = group_formation::ChooseSwitchOptions(candidates, here, held);
+		const int total = options.TotalWeight();
+		const int picked = total > 0 ? options.Pick(number(1, total)) : -1;
+		target = picked >= 0 ? people[picked] : nullptr;
+	}
+	if (!target || target == victim) {
+		return true;
+	}
+	if (held && HolderKeeps(mob, victim, grip)) {
+		return true;
+	}
+
+	target = selectVictimDependingOnGroupFormation(mob, target);
+	target = TryToFindProtector(target, mob);
+	if (target == victim || target->in_room != mob->in_room) {
+		return true;
+	}
+	stop_fighting(mob, false);
+	SetFighting(mob, target);
+	return true;
+}
+
+void OnGroupEnter(CharData *ch) {
+	if (ch->IsNpc() || ch->in_room == kNowhere || !AFF_FLAGGED(ch, EAffect::kGroup)) {
+		return;
+	}
+	const auto people = world[ch->in_room]->people;
+	for (const auto mob : people) {
+		if (mob->purged() || !mob->IsNpc() || mob->in_room != ch->in_room) {
+			continue;
+		}
+		CharData *enemy = mob->GetEnemy();
+		if (enemy && !enemy->IsNpc() && enemy->in_room == ch->in_room && group::same_group(ch, enemy)) {
+			TryGripSwitch(mob, true);
+		}
+	}
 }
 
 CharData *find_best_stupidmob_victim(CharData *ch, int extmode) {
