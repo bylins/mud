@@ -304,6 +304,7 @@ class CharData;   // for FightTargets below
 // extracted. Reached through get/set_protecting, get/set_touching and Get/SetEnemy.
 struct FightTargets {
 	CharData *enemy{nullptr};         // current fight target
+	unsigned long long enemy_since{0};  // when 'enemy' became the target: a running order, not time
 	CharData *protecting{nullptr};    // target of 'прикрыть' (cover)
 	CharData *intercepting{nullptr};  // target of 'перехватить' (intercept)
 };
@@ -358,6 +359,9 @@ class CharData : public ProtectedCharData {
 
 	CharData *GetEnemy() const;
 	void SetEnemy(CharData *enemy);
+	// Порядок, в котором персонаж взял нынешнюю цель: меньше -- раньше. Хватка строя по нему
+	// решает, кто держится первым ("кто дерется дольше").
+	unsigned long long GetEnemySince() const;
 
 	void SetCast(ESpell spell_id, ESpell spell_subst, CharData *tch, ObjData *tobj, RoomData *troom,
 				 const CastArgs &args = {});
