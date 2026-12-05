@@ -243,7 +243,7 @@ void do_mjunk(CharData *ch, char */*argument*/, int/* cmd*/, int/* subcmd*/, Tri
 		return;
 	for (obj = ch->carrying; obj != nullptr; obj = obj_next) {
 		obj_next = obj->get_next_content();
-		ExtractObjFromWorld(obj, false);
+		ExtractObjFromWorld(obj);
 	}
 	for (pos = 0; pos < EEquipPos::kNumEquipPos; pos++) {
 		obj = GET_EQ(ch, pos);

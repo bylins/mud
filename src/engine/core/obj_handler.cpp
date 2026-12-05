@@ -198,7 +198,7 @@ bool CheckObjDecay(ObjData *object,  bool need_extract) {
 	return false;
 }
 
-void RemoveObjFromRoom(ObjData *object) {
+void RemoveObjFromRoom(ObjData *object, bool need_log) {
 	if (!object || object->get_in_room() == kNowhere) {
 		debug::backtrace(runtime_config.logs(ERRLOG).handle());
 		log("SYSERR: NULL object (%p) or obj not in a room (%d) passed to RemoveObjFromRoom",
@@ -207,7 +207,9 @@ void RemoveObjFromRoom(ObjData *object) {
 	}
 
 	{
-		log("[objlife] RemoveObjFromRoom %s #%d room %d at %s", object->get_PName(grammar::ECase::kNom).c_str(), GET_OBJ_VNUM(object), get_room_where_obj(object), ObjLocDesc(object).c_str());
+		if (need_log) {
+			LogObjLife("RemoveObjFromRoom", object);
+		}
 		auto &list = world[object->get_in_room()]->contents;
 		list.remove(object);
 	}
@@ -243,14 +245,16 @@ void PlaceObjIntoObj(ObjData *obj, ObjData *obj_to) {
 	}
 }
 
-void RemoveObjFromObj(ObjData *obj) {
+void RemoveObjFromObj(ObjData *obj, bool need_log) {
 	if (obj->get_in_obj() == nullptr) {
 		debug::backtrace(runtime_config.logs(SYSLOG).handle());
 		log("SYSERR: (%s): trying to illegally extract obj from obj.", __FILE__);
 		mudlog("SYSERR: trying to illegally extract obj from obj.");
 		return;
 	}
-	log("[objlife] RemoveObjFromObj %s #%d room %d at %s", obj->get_PName(grammar::ECase::kNom).c_str(), GET_OBJ_VNUM(obj), get_room_where_obj(obj), ObjLocDesc(obj).c_str());
+	if (need_log) {
+		LogObjLife("RemoveObjFromObj", obj);
+	}
 	auto obj_from = obj->get_in_obj();
 	auto head = obj_from->get_contains();
 	obj->remove_me_from_contains_list(head);
@@ -359,19 +363,18 @@ void LogPlayerObjLoss(ObjData *obj, const char *reason) {
 			reason, obj->get_timer(), obj->get_current_durability(), obj->get_maximum_durability());
 }
 
-void ExtractObjFromWorld(ObjData *obj, bool showlog) {
+void LogObjLife(const char *event, ObjData *obj) {
+	log("[objlife] %s %s #%d room %d at %s", event, obj->get_PName(grammar::ECase::kNom).c_str(),
+		GET_OBJ_VNUM(obj), get_room_where_obj(obj), ObjLocDesc(obj).c_str());
+}
+
+void ExtractObjFromWorld(ObjData *obj, bool need_log) {
 	timechange_unregister_obj(obj);
 	RunObjAffectTrigger(obj, nullptr, talents_actions::EActionTrigger::kDecay);   // issue.obj-affects: obj is being destroyed
-	char name[kMaxStringLength];
 	ObjData *temp;
-	int roomload = get_room_where_obj(obj, false);
-	utils::CExecutionTimer timer;
 
-	strcpy(name, obj->get_PName(grammar::ECase::kNom).c_str());
-	log("[objlife] ExtractObjFromWorld %s #%d room %d at %s", obj->get_PName(grammar::ECase::kNom).c_str(), GET_OBJ_VNUM(obj), get_room_where_obj(obj), ObjLocDesc(obj).c_str());
-	if (showlog) {
-		log("[Extract obj] Start for: %s vnum == %d room = %d timer == %d",
-				name, GET_OBJ_VNUM(obj), roomload, obj->get_timer());
+	if (need_log) {
+		LogObjLife("ExtractObjFromWorld", obj);
 	}
 	// Обработка содержимого контейнера при его уничтожении
 	purge_otrigger(obj);
@@ -379,7 +382,7 @@ void ExtractObjFromWorld(ObjData *obj, bool showlog) {
 	if (obj->get_contains()) {
 		while (obj->get_contains()) {
 			temp = obj->get_contains();
-			RemoveObjFromObj(temp);
+			RemoveObjFromObj(temp, need_log);
 			if (obj->get_carried_by()) {
 				if (obj->get_carried_by()->IsNpc()
 					|| (obj->get_carried_by()->GetCarryingQuantity() >= CAN_CARRY_N(obj->get_carried_by()))) {
@@ -400,15 +403,10 @@ void ExtractObjFromWorld(ObjData *obj, bool showlog) {
 					&& (IS_CORPSE(obj) || temp->has_flag(EObjFlag::kTicktimer))) {
 				PlaceObjToRoom(temp, obj->get_in_room());
 				CheckObjDecay(temp);
-			} else if (obj->get_in_obj()) {
-				ExtractObjFromWorld(temp, false);
 			} else {
-				ExtractObjFromWorld(temp, false);
+				ExtractObjFromWorld(temp, need_log);
 			}
 		}
-		if (showlog)
-			log("[Extract obj] Delta for container: %s vnum == %d room = %d timer == %d delta_time %f",
-					name, GET_OBJ_VNUM(obj), get_room_where_obj(obj, false), obj->get_timer(), timer.delta().count());
 	}
 	// Содержимое контейнера удалено
 
@@ -419,20 +417,17 @@ void ExtractObjFromWorld(ObjData *obj, bool showlog) {
 	}
 
 	if (obj->get_in_room() != kNowhere) {
-		RemoveObjFromRoom(obj);
+		RemoveObjFromRoom(obj, need_log);
 	} else if (obj->get_carried_by()) {
-		RemoveObjFromChar(obj);
+		RemoveObjFromChar(obj, need_log);
 	} else if (obj->get_in_obj()) {
-		RemoveObjFromObj(obj);
+		RemoveObjFromObj(obj, need_log);
 	}
 
 	check_auction(nullptr, obj);
 	check_exchange(obj);
 	obj->get_script()->set_purged();
 	world_objects.remove(obj);
-	if (showlog) {
-		log("[Extract obj] Stop, delta %f", timer.delta().count());
-	}
 }
 
 void UpdateCharObjects(CharData *ch) {
@@ -465,7 +460,7 @@ void UpdateCharObjects(CharData *ch) {
 
 void DropObjOnZoneReset(CharData *ch, ObjData *obj, bool inv, bool zone_reset) {
 	if (zone_reset && !obj->has_flag(EObjFlag::kTicktimer)) {
-		ExtractObjFromWorld(obj, false);
+		ExtractObjFromWorld(obj);
 	} else {
 		if (inv)
 			act("Вы выбросили $o3 на землю.", false, ch, obj, nullptr, kToChar);
