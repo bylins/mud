@@ -398,7 +398,9 @@ void WorldObjects::GetObjListByVnum(const ObjVnum vnum, std::list<ObjData *> &re
 }
 
 void WorldObjects::AddToExtractedList(ObjData *obj) {
-	if (obj) { log("[objlife] AddToExtractedList %s #%d room %d at %s", obj->get_PName(grammar::ECase::kNom).c_str(), GET_OBJ_VNUM(obj), get_room_where_obj(obj), ObjLocDesc(obj).c_str()); }
+	if (obj) {
+		LogObjLife("AddToExtractedList", obj);
+	}
 	lua_scripting::LuaScriptEngine::CancelWaitsForObject(obj);
 	const ObjData::shared_ptr object_ptr = get_by_raw_ptr(obj);
 
@@ -412,7 +414,7 @@ void WorldObjects::AddToExtractedList(ObjData *obj) {
 void WorldObjects::PurgeExtractedList() {
 	if (!m_extracted_list.empty()) {
 		for (auto it : m_extracted_list) {
-			ExtractObjFromWorld(it, false);
+			ExtractObjFromWorld(it);
 		}
 		m_extracted_list.clear();
 	}

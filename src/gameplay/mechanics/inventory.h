@@ -21,7 +21,7 @@ bool CanTakeObj(CharData *ch, ObjData *obj);
 
 // Put an object into a character's inventory (capacity checks + stacking).
 void PlaceObjToInventory(ObjData *object, CharData *ch);
-void RemoveObjFromChar(ObjData *object);
+void RemoveObjFromChar(ObjData *object, bool need_log = true);
 bool IsObjsStackable(ObjData *obj_one, ObjData *obj_two);
 void ArrangeObjs(ObjData *obj, ObjData **list_start);   // stack/arrange in an obj list
 void can_carry_obj(CharData *ch, ObjData *obj);
