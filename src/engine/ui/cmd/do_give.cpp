@@ -194,7 +194,10 @@ void PerformGiveCommand(CharData *ch, char *argument, const GiveVictFinder &find
 		auto amount = std::stoi(what);
 		what = utils::ExtractFirstArgumentLower(remains, remains);
 		if (utils::IsAbbr("coin", what.c_str()) || utils::IsAbbr("кун", what.c_str()) || !str_cmp("денег", what)) {
-			if ((vict = find_vict(ch, utils::ExtractFirstArgumentLower(remains))) != nullptr) {
+			// Куны слушаются конфига, как и прочие валюты.
+			if (!MUD::Currency(currencies::kGoldVnum).IsGiveable()) {
+				SendMsgToChar("Эту валюту нельзя передать другому.\r\n", ch);
+			} else if ((vict = find_vict(ch, utils::ExtractFirstArgumentLower(remains))) != nullptr) {
 				perform_give_gold(ch, vict, amount);
 			}
 			return;

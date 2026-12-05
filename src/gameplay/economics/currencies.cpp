@@ -301,11 +301,35 @@ ItemPtr CurrencyInfoBuilder::ParseCurrency(DataNode node) {
 			currency_info->transferable_ = parse::ReadAsBool(node.GetValue("transfer"));
 			currency_info->transferable_to_other_ = parse::ReadAsBool(node.GetValue("transfer_other"));
 			currency_info->transfer_tax_ = std::clamp(parse::ReadAsInt(node.GetValue("transfer_tax")), 0, 99);
+			if (const char *v = node.GetValue("transfer_tax_min"); v && *v) {
+				currency_info->transfer_tax_min_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
+			}
 			currency_info->drop_on_death_ = std::clamp(parse::ReadAsInt(node.GetValue("drop")), 0, 100);
-			currency_info->max_clan_tax_ = std::clamp(parse::ReadAsInt(node.GetValue("clan_tax")), 0, 100);
-
 		} catch (std::runtime_error &e) {
 			err_log("incorrect permits (%s) in currency '%s'.", e.what(), currency_info->name_.c_str());
+		}
+		node.GoToParent();
+	}
+
+	// Параметры валюты для дружин. Тега нет -- налога в казну дружины в этой валюте нет.
+	if (node.GoToChild("clan")) {
+		try {
+			if (const char *v = node.GetValue("tax_free"); v && *v) {
+				currency_info->clan_tax_free_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
+			}
+			if (const char *v = node.GetValue("tax_cap"); v && *v) {
+				currency_info->clan_tax_cap_ = std::clamp(parse::ReadAsInt(v), 0, 100);
+			}
+			if (const char *v = node.GetValue("tax"); v && *v) {
+				currency_info->clan_tax_ = std::clamp(parse::ReadAsInt(v), 0, currency_info->clan_tax_cap_);
+			}
+			// Казна дружины хранит только куны: налог в другой валюте собрать некуда.
+			if (currency_info->clan_tax_cap_ > 0 && currency_info->GetId() != kGoldVnum) {
+				err_log("currency '%s': clan tax_cap=%d has no effect, the clan treasury holds kunas only.",
+						currency_info->name_.c_str(), currency_info->clan_tax_cap_);
+			}
+		} catch (std::runtime_error &e) {
+			err_log("incorrect clan parameters (%s) in currency '%s'.", e.what(), currency_info->name_.c_str());
 		}
 		node.GoToParent();
 	}
@@ -333,10 +357,17 @@ void CurrencyInfo::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 		   << " Can be stored in bank: " << kColorGrn << (bankable_ ? "Y" : "N") << kColorNrm << "\r\n"
 		   << " Can be transferred: " << kColorGrn << (transferable_ ? "Y" : "N") << kColorNrm << "\r\n"
 		   << " Can be transferred to other account: " << kColorGrn << (transferable_to_other_ ? "Y" : "N") << kColorNrm << "\r\n"
-		   << " Transfer tax: " << kColorGrn << transfer_tax_ << kColorNrm << "\r\n"
+		   << " Transfer tax: " << kColorGrn << transfer_tax_ << "%" << kColorNrm << "\r\n"
+		   << " Min transfer tax: " << kColorGrn << transfer_tax_min_ << kColorNrm << "\r\n"
 		   << " Drop on death: " << kColorGrn << drop_on_death_ << kColorNrm << "\r\n"
-		   << " Max clan tax: " << kColorGrn << max_clan_tax_ << kColorNrm << "\r\n"
+		   << " Clan tax: " << kColorGrn << clan_tax_ << "%" << kColorNrm << "\r\n"
+		   << " Clan tax cap: " << kColorGrn << clan_tax_cap_ << "%" << kColorNrm << "\r\n"
+		   << " Clan tax free below: " << kColorGrn << clan_tax_free_ << kColorNrm << "\r\n"
 		<< "\r\n";
+}
+
+long CurrencyInfo::GetTransferTax(long amount) const {
+	return std::max(transfer_tax_min_, amount * transfer_tax_ / 100);
 }
 
 static const std::string kCurrencyNoName;
@@ -613,6 +644,11 @@ std::map<std::string, OwnerCurrencyInfo> HeldByChar(const CharData &ch) {
 		}
 	}
 	return out;
+}
+
+const CurrencyInfo &MoneyObjCurrency(const ObjData &obj) {
+	const auto &stored = MUD::Currency(obj.get_val(1));
+	return stored.GetId() >= 0 ? stored : MUD::Currency(kGoldVnum);
 }
 
 bool CanBeMoneyObject(const CurrencyInfo &currency) {

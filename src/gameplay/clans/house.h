@@ -22,6 +22,8 @@
 #include <optional>
 #include <string>
 
+class Clan;
+
 namespace ClanSystem {
 
 enum Privileges : unsigned {
@@ -43,8 +45,6 @@ enum Privileges : unsigned {
   /// всего привилегий
   CLAN_PRIVILEGES_NUM
 };
-const int MAX_GOLD_TAX_PCT = 50;
-const int MIN_GOLD_TAX_AMOUNT = 100;
 bool is_alliance(CharData *ch, char *clan_abbr);
 void check_player_in_house();
 bool is_ingr_chest(ObjData *obj);
@@ -58,6 +58,7 @@ void init_xhelp();
 /// высчитывает и снимает клан-налог с gold кун
 /// \return сумму получившегося налога, которую надо снять с чара
 long do_gold_tax(CharData *ch, long gold);
+long EffectiveGoldTaxPct(const Clan &clan);
 void do_clanstuff(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/);
 void DoShowPolitics(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/);
 void DoHouse(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/);

@@ -154,7 +154,12 @@ void DoDrop(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 		auto multi = std::stoi(what);
 		what = utils::ExtractFirstArgumentLower(remains, remains);
 		if (!str_cmp("coins", what) || !str_cmp("coin", what) || !str_cmp("кун", what) || !str_cmp("денег", what)) {
-			PerformDropGold(ch, multi);
+			// Куны слушаются конфига, как и прочие валюты.
+			if (MUD::Currency(currencies::kGoldVnum).IsObjectable()) {
+				PerformDropGold(ch, multi);
+			} else {
+				SendMsgToChar("Эту валюту нельзя бросить на землю.\r\n", ch);
+			}
 		} else if (const auto *cur = currencies::FindBySearch(what); cur && cur->IsObjectable()) {
 			PerformDropCurrency(ch, *cur, multi);
 		} else if (multi <= 0) {
