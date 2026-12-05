@@ -35,6 +35,7 @@
 #include "gameplay/mechanics/glory_const.h"
 #include "engine/ui/cmd/do_equip.h"
 #include "gameplay/core/base_stats.h"
+#include "gameplay/mechanics/saving.h"   // ItemSavings: убывающая отдача спасов с вещей
 #include "gameplay/abilities/abilities_constants.h"   // issue.duration-scale: kNoviceSkillThreshold
 #include "gameplay/fight/fight.h"
 
@@ -1220,6 +1221,10 @@ void affect_total(CharData *ch) {
 	if (ch->IsNpc()) {
 		(ch)->add_abils = (&mob_proto[ch->get_rnum()])->add_abils;
 	}
+	// Отрицательные спас-броски с вещей, комплектов и вещевых аффектов копятся здесь и ложатся
+	// в спас одной сжатой суммой (ItemSavings, saving.h): каждое следующее очко с вещей даёт
+	// меньше. Спасы из прототипа моба выше уже лежат в add_abils и остаются линейными.
+	ItemSavings item_savings;
 	// move object modifiers
 	for (int i = EEquipPos::kFirstEquipPos; i < EEquipPos::kNumEquipPos; i++) {
 		if ((obj = GET_EQ(ch, i))) {
@@ -1229,8 +1234,10 @@ void affect_total(CharData *ch) {
 			}
 			// Update weapon applies
 			for (int j = 0; j < kMaxObjAffect; j++) {
-				affect_modify(ch, GET_EQ(ch, i)->get_affected(j).location,
-							  GET_EQ(ch, i)->get_affected(j).modifier, static_cast<EAffect>(0), true);
+				const auto &apply = GET_EQ(ch, i)->get_affected(j);
+				if (!item_savings.Collect(apply.location, apply.modifier)) {
+					affect_modify(ch, apply.location, apply.modifier, static_cast<EAffect>(0), true);
+				}
 			}
 			// issue.equipment-affects-improve: timer-bearing equipment affects (persistent -1 buffs)
 			// are now real Affects materialized on equip and re-derived by the ch->affected loop above.
@@ -1245,7 +1252,7 @@ void affect_total(CharData *ch) {
 			}
 		}
 	}
-	ch->obj_bonus().apply_affects(ch);
+	ch->obj_bonus().apply_affects(ch, item_savings);
 
 	for (auto feat_id = EFeat::kFirst; feat_id <= EFeat::kLast; ++feat_id) {
 		if (ch->HaveFeat(feat_id) && CanUseFeat(ch, feat_id)) {
@@ -1267,15 +1274,23 @@ void affect_total(CharData *ch) {
 	// накастованный баф перестал затирать вещевой и врождённый, и складывать их прибавки --
 	// значит награждать за два источника одного и того же. Стеки (stacks) не при чём: они
 	// накапливают прибавку внутри одного экземпляра, и он здесь по-прежнему один.
-	std::map<std::pair<EAffect, EApply>, int> strongest;
+	// Вместе с прибавкой помним, вещевой ли это экземпляр: спас с вещевого аффекта сжимается
+	// вместе с вещами, накастованный -- нет.
+	struct Strongest {
+		int modifier;
+		bool from_item;
+	};
+	std::map<std::pair<EAffect, EApply>, Strongest> strongest;
 	for (const auto &af : ch->affected) {
 		if (af->location == EApply::kNone || af->modifier == 0) {
 			continue;
 		}
 		const auto key = std::make_pair(af->affect_type, af->location);
 		const auto it = strongest.find(key);
-		if (it == strongest.end() || std::abs(af->modifier) > std::abs(it->second)) {
-			strongest[key] = af->modifier;
+		if (it == strongest.end() || std::abs(af->modifier) > std::abs(it->second.modifier)) {
+			const bool from_item = IS_SET(af->battleflag, kAfFromEquipment)
+				|| IS_SET(af->battleflag, kAfFromSet);
+			strongest[key] = Strongest{af->modifier, from_item};
 		}
 	}
 	std::set<std::pair<EAffect, EApply>> applied;
@@ -1290,10 +1305,17 @@ void affect_total(CharData *ch) {
 			const auto key = std::make_pair(af->affect_type, af->location);
 			// Прибавку даёт только сильнейший экземпляр; остальные проходят с нулём, чтобы
 			// флаг аффекта всё равно встал.
-			modifier = applied.insert(key).second ? strongest[key] : 0;
+			modifier = 0;
+			if (applied.insert(key).second) {
+				const auto &best = strongest[key];
+				if (!best.from_item || !item_savings.Collect(af->location, best.modifier)) {
+					modifier = best.modifier;
+				}
+			}
 		}
 		affect_modify(ch, af->location, modifier, bitv, true);
 	}
+	item_savings.ApplyTo(ch);
 
 	// move race and class modifiers
 	if (!ch->IsNpc()) {
@@ -1324,6 +1346,14 @@ void affect_total(CharData *ch) {
 	}
 
 	// correctize all weapon
+	const auto count_worn = [ch]() {
+		int worn = 0;
+		for (int i = EEquipPos::kFirstEquipPos; i < EEquipPos::kNumEquipPos; i++) {
+			worn += GET_EQ(ch, i) ? 1 : 0;
+		}
+		return worn;
+	};
+	const int worn_before_correction = count_worn();
 	if (!privilege::IsImmortal(ch)) {
 		if ((obj = GET_EQ(ch, EEquipPos::kBoths)) && !CanBeTakenInBothHands(ch, obj)) {
 			if (!ch->IsNpc()) {
@@ -1372,6 +1402,14 @@ void affect_total(CharData *ch) {
 			act("$n прекратил$g использовать $o3.", false, ch, obj, nullptr, kToRoom);
 			PlaceObjToInventory(UnequipChar(ch, EEquipPos::kQuiver, CharEquipFlag::skip_total), ch);
 		}
+	}
+	// Снятая здесь вещь (skip_total) вычла из спаса свой apply целиком, а в спасе лежала
+	// сжатая сумма -- до следующего пересчёта спас был бы хуже правды. Пересчитываем заново:
+	// вещи уже в инвентаре, второй раз сюда никто не попадёт. Перекладка оружия в обе руки
+	// число надетого не меняет, и её снятие с надеванием гасят друг друга.
+	if (count_worn() != worn_before_correction) {
+		affect_total(ch);
+		return;
 	}
 
 	// calculate DAMAGE value

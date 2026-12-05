@@ -38,6 +38,7 @@ test_sources = files(
     'msdp.builder.cpp',
     'char.affects.cpp',
     'glory.const.cpp',
+    'saving.item_diminishing.cpp',
     'mobact.great_helper.cpp',
     'dg.field_call_statement.cpp',
     'dispellable.affects.cpp',
