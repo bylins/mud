@@ -95,7 +95,8 @@ enum class EConState : uint8_t {
   kRandomNumber = 56,    // Verification code entry: where player enter the game from new location
   kInit = 57,               // just connected
   kAdminAPI = 58,           // Admin API connection
-  kVedun = 59               // Vedun data editor (issue.vedun-editor)
+  kVedun = 59,              // Vedun data editor (issue.vedun-editor)
+  kAgreement = 60           // согласие с пользовательским соглашением при создании персонажа
 };
 // Номера оставлены, чтобы было удобней ориентироваться в списке описаний -- Svent
 // не забываем отражать новые состояния в connection_descriptions -- Krodo
