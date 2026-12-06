@@ -14,6 +14,7 @@
 #include "gameplay/magic/magic_utils.h"          // IsRoomBlocked (issue.no-teleport-out)
 #include "engine/db/global_objects.h"            // MUD::Spell
 #include "utils/utils_string.h"
+#include "gameplay/ai/mobact.h"
 
 extern void CheckAutoNosummon(CharData *ch);
 
@@ -129,6 +130,8 @@ void do_relocate(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	}
 	sight::look_at_room(ch, 0);
 	CheckAutoNosummon(victim);
+	// Вошел не шагом: лишние мобы на товарищах сразу ищут новую цель, как при входе шагом.
+	mob_ai::OnGroupEnter(ch);
 	greet_mtrigger(ch, -1);
 	greet_otrigger(ch, -1);
 }

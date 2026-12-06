@@ -21,6 +21,7 @@
 #include "gameplay/mechanics/deathtrap.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/affects/room_affects.h"   // FindRoomPkPortalUid (issue.affect-flags)
+#include "gameplay/ai/mobact.h"
 
 void DoEnter(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	RoomRnum door = kNowhere;
@@ -120,6 +121,8 @@ void DoEnter(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 				}
 				RemoveCharFromRoom(ch);
 				PlaceCharToRoom(ch, door);
+				// Вошел не шагом: лишние мобы на товарищах сразу ищут новую цель, как при входе шагом.
+				mob_ai::OnGroupEnter(ch);
 				greet_mtrigger(ch, -1);
 				greet_otrigger(ch, -1);
 				SetWait(ch, 3, false);
