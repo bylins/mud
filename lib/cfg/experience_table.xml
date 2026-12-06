@@ -61,11 +61,15 @@
 		в перевоплощения сверх protect по старой цене, раскладывается по новой (с надбавкой);
 		до protect включительно ничего не меняется. За каждое снятое перевоплощение -- glory_per_remort
 		временной славы, итог округляется до кратного glory_round (половина и больше -- вверх):
-		99 -> 74 и 7000 славы, 70 -> 58 и 3000, 50 -> 45 и 1000, 35 -> 34 и 0.
+		99 -> 74 и 7000 славы, 70 -> 58 и 3400, 50 -> 45 и 1400, 35 -> 34 и 300.
 		Каждый персонаж пересчитывается один раз (одноразовый флаг в файле игрока).
 		enabled="Y" включает пересчет.
 	-->
+<<<<<<< HEAD
 	<remort_conversion enabled="Y" protect="30" glory_per_remort="280" glory_round="100"/>
+=======
+	<remort_conversion enabled="N" protect="30" glory_per_remort="280" glory_round="100"/>
+>>>>>>> refs/remotes/origin/master
 	<level_exp_tables>
 		<level_table id="kMageTable">
 			<level_exp level="0" exp="0"/>

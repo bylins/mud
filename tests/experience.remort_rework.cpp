@@ -45,7 +45,7 @@ const char *kNewRules =
 	R"(<band from="61" to="150" step="0.06"/>)"
 	R"(</remort_surcharge>)"
 	R"(<death_loss from="30" base="6" step="0.05"/>)"
-	R"(<remort_conversion enabled="N" protect="30" glory_per_remort="280" glory_round="1000"/>)";
+	R"(<remort_conversion enabled="N" protect="30" glory_per_remort="280" glory_round="100"/>)";
 
 void LoadTable(const std::string &extra) {
 	std::ofstream f(kCfgSrc);
@@ -117,14 +117,14 @@ TEST(ExperienceRemortRework, ConversionAbove30) {
 	EXPECT_EQ(74, experience::ConvertRemort(99));
 }
 
-TEST(ExperienceRemortRework, ConversionGloryRoundsToThousands) {
+TEST(ExperienceRemortRework, ConversionGloryRoundsToHundreds) {
 	LoadTable(kNewRules);
 	EXPECT_EQ(0, experience::RemortConversionGlory(0));
-	EXPECT_EQ(0, experience::RemortConversionGlory(1));     // 280
-	EXPECT_EQ(1000, experience::RemortConversionGlory(2));  // 560
-	EXPECT_EQ(1000, experience::RemortConversionGlory(5));  // 1400
-	EXPECT_EQ(2000, experience::RemortConversionGlory(6));  // 1680
-	EXPECT_EQ(3000, experience::RemortConversionGlory(12)); // 3360
+	EXPECT_EQ(300, experience::RemortConversionGlory(1));   // 280
+	EXPECT_EQ(600, experience::RemortConversionGlory(2));   // 560
+	EXPECT_EQ(1400, experience::RemortConversionGlory(5));  // 1400
+	EXPECT_EQ(1700, experience::RemortConversionGlory(6));  // 1680
+	EXPECT_EQ(3400, experience::RemortConversionGlory(12)); // 3360
 	EXPECT_EQ(7000, experience::RemortConversionGlory(25)); // 7000
 }
 
