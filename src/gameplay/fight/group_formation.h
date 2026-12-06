@@ -11,6 +11,13 @@
  против числа людей за спиной), затем один строевик, выбранный с весом по емкости, бросает
  "держать строй" (abilities/ability_chance.h). Провал удар дальше по строю не передает. Лидер
  с "десяцким" не бросает отдельно, а слегка сдвигает шанс строевика.
+
+ Хватка -- сколько мобов боец удерживает на себе. Дружинник в строю держит 4 места, прочие
+ строевики 2, любой вне строя -- одного моба любого веса; сбитый, оглушенный или в захвате не
+ держит никого. Моб весит 1, с ролью "танк" 2, босс 3. Первыми держатся те, кто дерется с бойцом
+ дольше. Кто не уместился -- лишний: он ищет другую цель каждый раунд и сразу, как в клетку входит
+ группа; удержанный пробует уйти реже, по уму, и первым его удерживает сам держащий. Строй ловит
+ моба только тем строевиком, у которого для него есть место.
 */
 
 #ifndef BYLINS_SRC_GAMEPLAY_FIGHT_GROUP_FORMATION_H_
@@ -46,6 +53,7 @@ struct Member {
 	bool is_guard{false};				// дружинник
 	bool personally_protected{false};	// его прямо сейчас держит "прикрыть"
 	bool excluded{false};				// лошадь или компаньон: строй их не закрывает
+	bool takes_grip{true};				// строевику есть место в хватке под этого моба
 };
 
 // За спиной строя: не в строю, не под "прикрыть" и не лошадь с компаньоном.
@@ -61,8 +69,81 @@ Formation Summarize(const std::vector<Member> &members);
 // Покрытие строя в процентах: емкость против числа людей за спиной, не больше 100. Если за
 // спиной никого нет или строя нет -- 0.
 int CalcCoverage(const Formation &formation);
-// Строевик, принимающий удар, с весом по емкости: roll в [1, formation.capacity].
+// Сколько емкости у строевиков, которым есть место в хватке под этого моба: из них и выбирается
+// принимающий удар. 0 -- ловить некому.
+int CalcCatchCapacity(const std::vector<Member> &members, const Formation &formation);
+// Строевик, принимающий удар, с весом по емкости среди тех, кому есть место в хватке:
+// roll в [1, CalcCatchCapacity(...)]. -1 -- ловить некому.
 int PickSkirmisher(const std::vector<Member> &members, const Formation &formation, int roll);
+
+// ---- Хватка ----
+
+constexpr int kGuardGripCapacity = 4;
+constexpr int kOtherGripCapacity = 2;
+constexpr int kOutsideGripCapacity = 1;
+constexpr int kNormalGripWeight = 1;
+constexpr int kTankGripWeight = 2;
+constexpr int kBossGripWeight = 3;
+// Держащий удерживает своего моба броском "держать строй", а потом еще должен перебороть давку:
+// с каждым мобом на нем сверх первого -- столько процентов шанса упустить. Давка идет после
+// броска, мимо потолка 95%: надбавка строя не клеит моба к танку намертво.
+constexpr int kGripLoadPenalty = 15;
+// Лишний уходит на бойца, на котором мобов хотя бы на столько меньше, чем на нынешней цели.
+constexpr int kLessCrowdedMargin = 2;
+
+struct GripHolder {
+	bool able{true};				// стоит на ногах и может действовать
+	bool in_formation{false};		// в строю
+	bool is_guard{false};			// дружинник
+	bool holds_boss_alone{false};	// богатырь или витязь: держит босса, если больше никого не держит
+};
+
+// Сколько мест в хватке у бойца.
+int CalcGripCapacity(const GripHolder &holder);
+// Сколько мест занимает моб.
+int CalcGripWeight(bool is_boss, bool is_tank);
+// Кто удержан: weights -- веса мобов на бойце в порядке "кто дерется дольше -- первым". Строевик
+// заполняет места по порядку, пропуская не влезающих; вне строя удержан только первый, любого веса.
+// Богатырь и витязь держат моба тяжелее своей хватки (босса), только если он первый: тогда больше
+// они никого не держат.
+std::vector<bool> AssignGrip(const std::vector<int> &weights, const GripHolder &holder);
+// Сколько мест в хватке занято удержанными мобами.
+int CalcGripUsed(const std::vector<int> &weights, const std::vector<bool> &held);
+// Шанс удержанного моба в процентах за раунд попробовать уйти: по уму моба.
+int CalcHeldSwitchChance(int intelligence);
+// Шанс в процентах упустить моба из-за давки при attackers мобах на держащем.
+int CalcGripLoadPenalty(int attackers);
+// Держащий переборол давку: roll в [1, 100].
+bool HoldsUnderLoad(int attackers, int roll);
+// Итоговый шанс держащего удержать моба, в процентах: бросок строя, потом давка.
+double CalcHolderKeepChance(int roll_chance, int attackers);
+
+// Кандидат в новую цель моба (нынешняя цель в список не входит).
+struct SwitchCandidate {
+	bool caster{false};			// кастер: на шаг "лишнего" к нему моб не идет
+	bool takes_grip{false};		// строевик, у которого есть место под этого моба
+	int attackers{0};			// сколько мобов его бьет, не считая этого
+};
+
+enum class ESwitchStep {
+	kStay,				// уйти некуда -- моб остается на нынешней цели
+	kUnattacked,		// на того, кого никто не бьет
+	kFreeGrip,			// на строевика со свободным местом
+	kLessCrowded,		// лишний -- на бойца, на котором заметно меньше мобов
+};
+
+struct SwitchOptions {
+	ESwitchStep step{ESwitchStep::kStay};
+	std::vector<int> candidates;	// индексы в списке кандидатов
+	std::vector<int> weights;		// вес каждого
+	int TotalWeight() const;
+	// roll в [1, TotalWeight()]; -1, если выбирать не из кого.
+	int Pick(int roll) const;
+};
+
+// Куда может уйти моб: по порядку шагов, первый непустой шаг. here -- сколько мобов, кроме этого,
+// бьет его нынешнюю цель; held -- удержан ли он (удержанный на шаг "лишнего" не идет).
+SwitchOptions ChooseSwitchOptions(const std::vector<SwitchCandidate> &candidates, int here, bool held);
 
 } // namespace group_formation
 

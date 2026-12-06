@@ -1892,10 +1892,13 @@ void process_npc_attack(CharData *ch) {
 	// нового врага не выбирает. Готовый признак kNoBattleSwitch здесь не взять -- он из отравного
 	// набора (kAfPoison в affects.xml), и безумие снималось бы противоядием, а цель светилась бы
 	// "(отравлен)" тому, кто видит отраву.
+	// Если моб бьет игрока из группы, цель меняет хватка строя (каждый раунд для лишнего, по уму
+	// для удержанного); иначе -- прежняя смена цели умного моба.
 	if (MAY_LIKES(ch)
 		&& !AFF_FLAGGED(ch, EAffect::kCharmed)
 		&& !AFF_FLAGGED(ch, EAffect::kNoBattleSwitch)
 		&& !AFF_FLAGGED(ch, EAffect::kMadness)
+		&& !mob_ai::TryGripSwitch(ch, false)
 		&& GetRealInt(ch) > number(15, 25)) {
 		mob_ai::perform_mob_switch(ch);
 	}
