@@ -82,6 +82,27 @@ TEST(ItemSaving_Apply, CompressedSumAddsToLinearRest) {
 	EXPECT_EQ(0, GetSave(ch.get(), ESaving::kWill));
 }
 
+TEST(ItemSaving_Shown, DiminishedFlagForScoreAll) {
+	// «счет все» красит цифру спаса, только когда убывающая отдача её реально срезала.
+	test_utils::CharacterBuilder builder;
+	builder.create_new();
+	auto ch = builder.get();
+
+	ItemSavings savings;
+	savings.Collect(EApply::kSavingStability, -300);   // -300 -> -225: срезано
+	savings.Collect(EApply::kSavingWill, -1);          // -1 -> 0: тоже срезано
+	savings.ApplyTo(ch.get());
+
+	EXPECT_TRUE(IsItemSavingDiminished(ch.get(), ESaving::kStability));
+	EXPECT_TRUE(IsItemSavingDiminished(ch.get(), ESaving::kWill));
+	EXPECT_FALSE(IsItemSavingDiminished(ch.get(), ESaving::kCritical));   // с вещей ничего
+	EXPECT_FALSE(IsItemSavingDiminished(ch.get(), ESaving::kReflex));
+
+	ItemSavings none;
+	none.ApplyTo(ch.get());   // вещи сняли -- пересчёт гасит и признак
+	EXPECT_FALSE(IsItemSavingDiminished(ch.get(), ESaving::kStability));
+}
+
 }  // namespace saving_item_diminishing_test
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

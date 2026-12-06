@@ -135,7 +135,13 @@ int ItemSavings::Raw(ESaving saving) const {
 void ItemSavings::ApplyTo(CharData *ch) const {
 	for (auto saving = ESaving::kFirst; saving <= ESaving::kLast; ++saving) {
 		SetSave(ch, saving, GetSave(ch, saving) + DiminishItemSaving(Raw(saving)));
+		ch->add_abils.item_saving_raw[to_underlying(saving)] = Raw(saving);
 	}
+}
+
+bool IsItemSavingDiminished(const CharData *ch, ESaving saving) {
+	const int raw = ch->add_abils.item_saving_raw[to_underlying(saving)];
+	return DiminishItemSaving(raw) != raw;
 }
 
 int GetBasicSave(CharData *ch, ESaving saving, bool log) {
