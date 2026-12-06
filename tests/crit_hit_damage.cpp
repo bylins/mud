@@ -41,9 +41,25 @@ TEST(CritHitDamage, NeverBelowNormalHit) {
 }
 
 TEST(CritHitDamage, ResistCutsOnlyTheBonus) {
-	// Сопротивление 200 у моба срезает 100..150% -- прибавку целиком, но не сам удар.
+	// Сопротивление 200 у моба режется до kMaxNpcElementResist (99): срез 49.5..99% прибавки,
+	// от прибавки всегда что-то остается, а сам удар не режется.
 	const auto victim = MakeVictim(10000, 200);
-	EXPECT_EQ(CritHitDamage(victim.get(), 100), 100);
+	for (int i = 0; i < 50; ++i) {
+		const int dam = CritHitDamage(victim.get(), 100);
+		EXPECT_GE(dam, 101);
+		EXPECT_LE(dam, 150);
+	}
+}
+
+TEST(CritHitDamage, CharmiceResistCappedLikePlayer) {
+	// Чармис режется по потолку игрока (75): срез 37.5..75% прибавки, удар 125..162.
+	const auto victim = MakeVictim(10000, 200);
+	AFF_FLAGS(victim.get()).set(EAffect::kCharmed);
+	for (int i = 0; i < 50; ++i) {
+		const int dam = CritHitDamage(victim.get(), 100);
+		EXPECT_GE(dam, 125);
+		EXPECT_LE(dam, 162);
+	}
 }
 
 TEST(CritHitDamage, NegativeResistGrowsTheBonus) {

@@ -10,6 +10,7 @@
 #include "engine/db/global_objects.h"
 #include "utils/utils.h"          // GET_RESIST
 #include "utils/random.h"         // number
+#include "gameplay/mechanics/minions.h"  // IsCharmice
 
 typedef std::map<EResist, std::string> EResist_name_by_value_t;
 typedef std::map<const std::string, EResist> EResist_value_by_name_t;
@@ -90,9 +91,8 @@ int ApplyResist(CharData *ch, EResist resist_type, int value) {
 	if (resistance <= 0) {
 		return value - resistance * value / 100;
 	}
-	if (!ch->IsNpc()) {
-		resistance = std::min(kMaxPcResist, resistance);
-	}
+	const bool mob = ch->IsNpc() && !IsCharmice(ch);
+	resistance = std::min(mob ? kMaxNpcElementResist : kMaxPcResist, resistance);
 	auto result = static_cast<int>(value - (resistance + number(0, resistance)) * value / 200.0);
 	return std::max(0, result);
 }
