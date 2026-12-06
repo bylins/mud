@@ -392,4 +392,13 @@ TEST(FormationGrip, NowhereToGoMeansStay) {
 	EXPECT_EQ(ESwitchStep::kStay, only_casters.step);
 }
 
+// Вариант А: умного удержанного моба ведет прежняя смена цели; лишних и неумных -- хватка.
+TEST(FormationGrip, SmartHeldMobUsesClassicSwitch) {
+	EXPECT_TRUE(group_formation::UsesClassicSwitch(30, true));
+	EXPECT_TRUE(group_formation::UsesClassicSwitch(50, true));
+	EXPECT_FALSE(group_formation::UsesClassicSwitch(29, true));
+	EXPECT_FALSE(group_formation::UsesClassicSwitch(50, false));
+	EXPECT_FALSE(group_formation::UsesClassicSwitch(10, false));
+}
+
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

@@ -197,6 +197,10 @@ int CalcSwitchWeight(ECharClass char_class) {
 	}
 }
 
+bool UsesClassicSwitch(int intelligence, bool held) {
+	return held && intelligence >= kSmartSwitchIntelligence;
+}
+
 bool IsBreakthrough(int roll) {
 	return roll <= kBreakthroughChance;
 }

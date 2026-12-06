@@ -561,11 +561,8 @@ static bool HolderKeeps(CharData *mob, CharData *holder, const Grip &grip) {
 		}
 	}
 	abilities_roll::AbilityRatingProbe leadership;
-	abilities_roll::FormationRoll keepRoll{CalcFormationRollBonus(mob, holder, skirmishers, leadership)};
+	abilities_roll::HolderKeepRoll keepRoll{CalcFormationRollBonus(mob, holder, skirmishers, leadership)};
 	keepRoll.Init(holder, abilities::EAbility::kScirmisher, mob);
-	if (leadership.IsSuccess()) {
-		leadership.Train(keepRoll.IsSuccess());
-	}
 	const bool kept = keepRoll.IsSuccess()
 		&& group_formation::HoldsUnderLoad(static_cast<int>(grip.mobs.size()), number(1, 100));
 	if (holder->IsFlagged(EPrf::kTester)) {
@@ -574,6 +571,22 @@ static bool HolderKeeps(CharData *mob, CharData *holder, const Grip &grip) {
 					  static_cast<int>(grip.mobs.size()), grip.Used(), grip.capacity);
 	}
 	return kept;
+}
+
+// Моб, сменивший цель, бьет новую боевым умением: молотом, если он есть и оружие подходит, иначе
+// сокрушением. Так было и при прежней смене цели.
+static void ArmSwitchBlow(CharData *mob) {
+	if (GetSkill(mob, ESkill::kHammer) && IsArmedWithMighthitWeapon(mob)) {
+		mob->battle_affects.set(kEafHammer);
+	} else if (GetSkill(mob, ESkill::kOverwhelm)) {
+		mob->battle_affects.set(kEafOverwhelm);
+	}
+}
+
+static void SwitchTarget(CharData *mob, CharData *target) {
+	stop_fighting(mob, false);
+	SetFighting(mob, target);
+	ArmSwitchBlow(mob);
 }
 
 // Сколько мобов бьет персонажа, не считая mob.
@@ -600,7 +613,21 @@ bool TryGripSwitch(CharData *mob, bool on_group_entry) {
 	const auto grip = CollectGrip(victim);
 	const bool held = grip.IsHeld(mob);
 
+	// Моб бьет того, кто за спиной строя (кастера, бойца вне строя): строевик со свободным местом
+	// пробует забрать его на себя тем же перехватом строя. Сам моб с цели не уходит.
+	if (!on_group_entry && !IsActiveSkirmisher(victim) && !IsProtectedNow(victim)) {
+		CharData *catcher = selectVictimDependingOnGroupFormation(mob, victim);
+		if (catcher != victim && catcher->in_room == mob->in_room) {
+			SwitchTarget(mob, catcher);
+			return true;
+		}
+	}
+
 	const bool breakthrough = !on_group_entry && group_formation::IsBreakthrough(number(1, 100));
+	// Вариант А: умного удержанного ведет прежняя смена цели (вызывающий ее и запустит).
+	if (!breakthrough && group_formation::UsesClassicSwitch(GetRealInt(mob), held)) {
+		return on_group_entry;
+	}
 	if (!breakthrough && held
 		&& (on_group_entry || number(1, 100) > group_formation::CalcHeldSwitchChance(GetRealInt(mob)))) {
 		return true;
@@ -642,8 +669,7 @@ bool TryGripSwitch(CharData *mob, bool on_group_entry) {
 		if (victim->IsFlagged(EPrf::kTester)) {
 			SendMsgToChar(victim, "&CСтрой: %s прорвался мимо строя.&n\r\n", GET_PAD(mob, 0));
 		}
-		stop_fighting(mob, false);
-		SetFighting(mob, target);
+		SwitchTarget(mob, target);
 		return true;
 	}
 
@@ -667,8 +693,7 @@ bool TryGripSwitch(CharData *mob, bool on_group_entry) {
 	if (target == victim || target->in_room != mob->in_room) {
 		return true;
 	}
-	stop_fighting(mob, false);
-	SetFighting(mob, target);
+	SwitchTarget(mob, target);
 	return true;
 }
 
@@ -1120,12 +1145,7 @@ int perform_mob_switch(CharData *ch) {
 	stop_fighting(ch, false);
 	SetFighting(ch, best);
 	SetWait(ch, 2, false);
-
-	if (GetSkill(ch, ESkill::kHammer) && IsArmedWithMighthitWeapon(ch)) {
-		ch->battle_affects.set(kEafHammer);
-	} else if (GetSkill(ch, ESkill::kOverwhelm)) {
-		ch->battle_affects.set(kEafOverwhelm);
-	}
+	ArmSwitchBlow(ch);
 
 	return true;
 }

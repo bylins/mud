@@ -167,6 +167,12 @@ struct SwitchOptions {
 // Вес класса на шаге "к тому, кого никто не бьет".
 int CalcSwitchWeight(ECharClass char_class);
 
+// Умный моб (ум от kSmartSwitchIntelligence), которого держат, меняет цель прежним способом: по своим
+// вкусам, с охотой за кастерами, как без хватки, -- но через строй, где ловит только строевик со
+// свободным местом. Лишних ведет хватка при любом уме.
+constexpr int kSmartSwitchIntelligence = 30;
+bool UsesClassicSwitch(int intelligence, bool held);
+
 // Прорыв в этот раунд: roll в [1, 100].
 bool IsBreakthrough(int roll);
 // Куда прорывается моб: на любого из кандидатов, с весом по классу.
