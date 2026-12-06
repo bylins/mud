@@ -10,6 +10,7 @@
 #include "gameplay/affects/affect_contants.h"   // EApply (ApplyNegative)
 #include "engine/structs/meta_enum.h"           // NAME_BY_ITEM / ITEM_BY_NAME / NAMES_OF
 
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -45,6 +46,31 @@ struct ApplyNegative {
 };
 extern const std::vector<ApplyNegative> apply_negative;
 extern const std::map<ESaving, std::string> saving_name;
+
+// Убывающая отдача спас-бросков с одеваемых предметов. По смыслу как слава: там каждое следующее
+// вложенное очко дороже, здесь каждое следующее очко с вещей даёт меньше. По каждому спас-броску
+// отдельно: R -- модуль суммы отрицательных apply с вещей, в спас идёт E = 900 * R / (900 + R)
+// (целое деление). Мелкая вещь почти честная (-30 -> -29), -300 -> -225, -600 -> -360.
+// Штрафы (плюсовые apply) не сжимаются. Прочие источники -- база, статы, слава, способности,
+// конь, осторожный стиль, бафы -- прибавляются как прежде, линейно.
+constexpr int kItemSavingScale = 900;
+
+// Сжатое значение суммы отрицательных apply с вещей (raw <= 0); неотрицательное -- как есть.
+int DiminishItemSaving(int raw);
+
+// Копилка вещевых спас-бросков на время пересчёта affect_total: сюда, а не сразу в спас, идут
+// отрицательные apply с надетых вещей, бонусы комплектов и материализованные вещевые аффекты.
+// ApplyTo прибавляет к спасу уже сжатые суммы.
+class ItemSavings {
+ public:
+	// true -- apply забран в копилку; false -- это не спас или это штраф, применять как обычно.
+	bool Collect(EApply location, int modifier);
+	int Raw(ESaving saving) const;
+	void ApplyTo(CharData *ch) const;
+
+ private:
+	std::array<int, static_cast<int>(ESaving::kLast) + 1> raw_{};
+};
 
 // Saving-throw calculation. GetBasicSave: class/level base + stat/horse adjustments. CalcSaving:
 // adds cautious-style and equipment/buff bonuses. CalcGeneralSaving: rolls the save (true = saved).
