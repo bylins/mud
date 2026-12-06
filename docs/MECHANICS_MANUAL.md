@@ -797,13 +797,14 @@ takes).
 | Group penalty per remort | `cfg/mechanics/group_exp_handicap.xml` |
 | Skills that survive the forced reset | `cfg/skills.xml`, flag `kKeepOnRemort` |
 | Starting regions and rooms | `cfg/mechanics/pc_races.xml`, `regions.xml` |
+| Scheme for `vedun` | `cfg/remort.scheme` |
 | The command and the remort itself | `src/gameplay/core/remort.cpp` |
 | Experience, surcharge, death loss, conversion | `src/gameplay/core/experience.cpp` |
 | The remort limit `kMaxRemort` (150) | `src/engine/structs/structs.h` (rebuild needed) |
 
 | Config | `CfgManager` id | Reload | Vedun |
 |---|---|---|---|
-| `remort.xml` | `remort` | `reload remort` | no scheme |
+| `remort.xml` | `remort` | `reload remort` | `vedun remort` (section 10) |
 | `experience_table.xml` | `experience_table` | **none**, restart the server | no scheme |
 | `pc_*.xml` | `classes` | `reload classes` | no |
 | `group_exp_handicap.xml` | `group_exp_handicap` | `reload grouping` | no |
@@ -884,7 +885,9 @@ What stays: inventory, money, bank, glory, skills that were not reset (trimmed t
 | `<prices disabled>` | `N` | `Y` makes every remort free, whatever the table says. |
 | `<price remort currency amount>` | — | The price of **reaching** remort `remort` (a character with 0 remorts pays `remort="1"`). `currency` is a `text_id` from `economics/currencies.xml`; `amount` ≥ 0, `0` is free. |
 
-A missing tag or attribute keeps the default, so a partial file is fine.
+A missing tag or attribute keeps the default, so a partial file is fine. A value that is not a
+number or is out of range also keeps its default, and the error goes to the error log
+(`remort.xml: <hp val="0">: must be 1..1000000`).
 
 ### 5. Stats
 
@@ -1016,7 +1019,23 @@ next login; the start stats are not lost, so you can switch back.
 
 **No forced reset.** `<abilities_reset period="0"/>`.
 
-### 10. Checking it as a god
+### 10. Vedun
+
+`vedun remort` lists the six elements, named after the sections: `system`, `abilities_reset`,
+`skill_cap`, `hp`, `moves`, `prices`; `vedun remort prices` opens one. A missing section is created
+empty (its values stay at the defaults). The price currency is picked from `ECurrencyId`. Saving is
+refused when:
+
+- a number is not a number or is out of range (`start_cap` 1..1000, `increment` 0..100, `hp`/`moves`
+  ≥ 1, `period` and `stop_obligatory_reset` 0..`kMaxRemort`, `increment_percent` ≥ 0);
+- a `<price>` has no `remort`, a `remort` outside 1..`kMaxRemort`, the same `remort` twice, a negative
+  `amount`, or an `amount` without a `currency`;
+- the table is switched on (no `disabled="Y"`) and a paid `<price>` names an unknown currency. A
+  switched-off table is a draft and is not checked against the currencies.
+
+To give a god this data set, their `<vedun list=...>` in `privilege.xml` needs `remort` (or `*`).
+
+### 11. Checking it as a god
 
 - `set <player> remort <N>` (implementor, `N` from 2 to `kMaxRemort`) sets the count and writes
   karma. Stats are recomputed on the player's next login.
@@ -1025,7 +1044,7 @@ next login; the start stats are not lost, so you can switch back.
 - `лучшие <class>` and `лучшие игроки` rank players by remorts, then experience.
 - A tester sees the `mobmax` and experience line on every kill.
 
-### 11. Pitfalls
+### 12. Pitfalls
 
 - **The conversion is enabled in the shipped file.** `enabled="Y"` converts every character with more
   than `protect` remorts on their next login, once. Turning it off afterwards does not give the
@@ -1035,8 +1054,8 @@ next login; the start stats are not lost, so you can switch back.
   remort with "Вы не можете понять, какую жертву…" and logs an error; free remorts are unaffected.
 - **`<price remort>` is the target count**, not the current one: a character with 2 remorts pays the
   price of `remort="3"`.
-- **The shipped `<prices>` table is a draft** (it even has a fish price for remort 11); it is switched
-  off by `disabled="Y"`.
+- **The shipped `<prices>` table is a draft**, switched off by `disabled="Y"`. Check the amounts
+  before switching it on.
 - **Shrine rooms.** Without `kForPoly`/`kForMono` rooms reachable for a faith, that faith cannot
   remort at all.
 - **Raising `kMaxRemort`** needs a rebuild. The surcharge bands, `group_exp_handicap.xml` (its last
@@ -1045,7 +1064,7 @@ next login; the start stats are not lost, so you can switch back.
 - **Wisdom cap.** The wisdom requirement is clamped by the class wisdom `cap`; if a class lowers it,
   its high-remort characters need less wisdom, not more.
 
-### 12. What stays in code
+### 13. What stays in code
 
 - The order of the remort steps, what is cleared and what is kept (section 3).
 - The kill experience divisor `0.5 × (remorts − (N − 1))`, the per-kill cap `/(10 + remorts)`, the
