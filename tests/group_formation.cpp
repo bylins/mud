@@ -392,6 +392,26 @@ TEST(FormationGrip, NowhereToGoMeansStay) {
 	EXPECT_EQ(ESwitchStep::kStay, only_casters.step);
 }
 
+// Моб с флагом "игнорирует строй" (и чармис) в хватку не попадает: мест не занимает, не удерживается.
+TEST(FormationGrip, IgnoresFormationStaysOutOfGrip) {
+	EXPECT_TRUE(group_formation::TakesPartInGrip(false, false));
+	EXPECT_FALSE(group_formation::TakesPartInGrip(false, true));
+	EXPECT_FALSE(group_formation::TakesPartInGrip(true, false));
+	// Босс с флагом и четверо обычных на дружиннике: в хватку идут только обычные, все четверо удержаны.
+	struct Mob {
+		int weight;
+		bool ignores_formation;
+	};
+	const std::vector<Mob> on_guard{{3, true}, {1, false}, {1, false}, {1, false}, {1, false}};
+	std::vector<int> weights;
+	for (const auto &mob : on_guard) {
+		if (group_formation::TakesPartInGrip(false, mob.ignores_formation)) {
+			weights.push_back(mob.weight);
+		}
+	}
+	EXPECT_EQ((std::vector<bool>{true, true, true, true}), AssignGrip(weights, InLine(true)));
+}
+
 // Вариант А: умного удержанного моба ведет прежняя смена цели; лишних и неумных -- хватка.
 TEST(FormationGrip, SmartHeldMobUsesClassicSwitch) {
 	EXPECT_TRUE(group_formation::UsesClassicSwitch(30, true));

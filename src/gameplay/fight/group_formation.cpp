@@ -96,6 +96,10 @@ int CalcGripCapacity(const GripHolder &holder) {
 	return (holder.is_guard ? kGuardGripCapacity : kOtherGripCapacity) + bonus;
 }
 
+bool TakesPartInGrip(bool is_charmice, bool ignores_formation) {
+	return !is_charmice && !ignores_formation;
+}
+
 int CalcGripWeight(bool is_boss, bool is_tank) {
 	if (is_boss) {
 		return kBossGripWeight;

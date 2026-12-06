@@ -408,13 +408,17 @@ struct Grip {
 	}
 };
 
+static bool InGrip(const CharData *mob) {
+	return group_formation::TakesPartInGrip(IsCharmice(mob), mob->IsFlagged(EMobFlag::kIgnoresFormation));
+}
+
 static Grip CollectGrip(CharData *holder) {
 	Grip grip;
 	if (holder->in_room == kNowhere) {
 		return grip;
 	}
 	for (const auto mob : world[holder->in_room]->people) {
-		if (mob->IsNpc() && mob->GetEnemy() == holder && !IsCharmice(mob)) {
+		if (mob->IsNpc() && mob->GetEnemy() == holder && InGrip(mob)) {
 			grip.mobs.push_back(mob);
 		}
 	}
@@ -604,6 +608,9 @@ bool TryGripSwitch(CharData *mob, bool on_group_entry) {
 	CharData *victim = mob->GetEnemy();
 	if (!mob->IsNpc() || victim == nullptr || victim->IsNpc() || !AFF_FLAGGED(victim, EAffect::kGroup)
 		|| !mob->isInSameRoom(victim)) {
+		return false;
+	}
+	if (!InGrip(mob)) {
 		return false;
 	}
 	if (!MaySwitchInBattle(mob)) {
