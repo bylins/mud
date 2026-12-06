@@ -181,15 +181,30 @@ int SwitchOptions::Pick(int roll) const {
 	return candidates.empty() ? -1 : candidates.back();
 }
 
+int CalcSwitchWeight(ECharClass char_class) {
+	switch (char_class) {
+		case ECharClass::kGuard: return kGuardSwitchWeight;
+		case ECharClass::kWarrior:
+		case ECharClass::kPaladine: return kHeavySwitchWeight;
+		case ECharClass::kRanger:
+		case ECharClass::kVigilant: return kLineSwitchWeight;
+		case ECharClass::kAssasine:
+		case ECharClass::kThief:
+		case ECharClass::kMerchant:
+		case ECharClass::kMagus: return kLightFighterSwitchWeight;
+		default: return kCasterSwitchWeight;
+	}
+}
+
 namespace {
 
 template<typename Pred>
 bool CollectStep(const std::vector<SwitchCandidate> &candidates, SwitchOptions &options, ESwitchStep step,
-				 Pred pred) {
+				 bool class_weight, Pred pred) {
 	for (int i = 0; i < static_cast<int>(candidates.size()); ++i) {
 		if (pred(candidates[i])) {
 			options.candidates.push_back(i);
-			options.weights.push_back(1);
+			options.weights.push_back(class_weight ? candidates[i].weight : 1);
 		}
 	}
 	if (options.candidates.empty()) {
@@ -203,14 +218,16 @@ bool CollectStep(const std::vector<SwitchCandidate> &candidates, SwitchOptions &
 
 SwitchOptions ChooseSwitchOptions(const std::vector<SwitchCandidate> &candidates, int here, bool held) {
 	SwitchOptions options;
-	if (CollectStep(candidates, options, ESwitchStep::kUnattacked,
-					[](const SwitchCandidate &c) { return c.attackers == 0; })
-		|| CollectStep(candidates, options, ESwitchStep::kFreeGrip,
+	if (CollectStep(candidates, options, ESwitchStep::kUnattacked, true,
+					[](const SwitchCandidate &c) { return !c.caster && c.attackers == 0; })
+		|| CollectStep(candidates, options, ESwitchStep::kUnattackedCaster, true,
+					   [](const SwitchCandidate &c) { return c.caster && c.attackers == 0; })
+		|| CollectStep(candidates, options, ESwitchStep::kFreeGrip, false,
 					   [](const SwitchCandidate &c) { return c.takes_grip; })) {
 		return options;
 	}
 	if (!held) {
-		CollectStep(candidates, options, ESwitchStep::kLessCrowded, [here](const SwitchCandidate &c) {
+		CollectStep(candidates, options, ESwitchStep::kLessCrowded, false, [here](const SwitchCandidate &c) {
 			return !c.caster && c.attackers <= here - kLessCrowdedMargin;
 		});
 	}

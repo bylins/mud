@@ -184,6 +184,7 @@ GripHolder InLine(bool is_guard) {
 SwitchCandidate Candidate(bool caster, int attackers, bool takes_grip = false) {
 	SwitchCandidate candidate;
 	candidate.caster = caster;
+	candidate.weight = caster ? group_formation::kCasterSwitchWeight : group_formation::kGuardSwitchWeight;
 	candidate.attackers = attackers;
 	candidate.takes_grip = takes_grip;
 	return candidate;
@@ -269,6 +270,34 @@ TEST(FormationGrip, HolderKeepChanceBelowCap) {
 	EXPECT_NEAR(52.25, group_formation::CalcHolderKeepChance(chance, 4), 0.01);
 }
 
+// Шаг 1: на бойцов, которых никто не бьет, с весом по классу; свободный кастер ждет, пока есть
+// свободный боец.
+TEST(FormationGrip, UnattackedFighterFirstWeightedByClass) {
+	SwitchCandidate ranger = Candidate(false, 0);
+	ranger.weight = group_formation::CalcSwitchWeight(ECharClass::kRanger);
+	const std::vector<SwitchCandidate> candidates{Candidate(false, 0), Candidate(true, 0), ranger};
+	const auto options = ChooseSwitchOptions(candidates, 5, false);
+	EXPECT_EQ(ESwitchStep::kUnattacked, options.step);
+	EXPECT_EQ((std::vector<int>{0, 2}), options.candidates);
+	EXPECT_EQ((std::vector<int>{16, 14}), options.weights);
+	EXPECT_EQ(0, options.Pick(16));
+	EXPECT_EQ(2, options.Pick(17));
+}
+
+// Кастер -- цель, только если нет бойца, которого никто не бьет. Идет он к кастеру раньше, чем к
+// строевику с местом: так строй успевает его перехватить (ловит только тот, у кого есть место).
+TEST(FormationGrip, CasterOnlyWhenNoFreeFighter) {
+	const std::vector<SwitchCandidate> free_fighter{Candidate(true, 0), Candidate(false, 0)};
+	EXPECT_EQ(ESwitchStep::kUnattacked, ChooseSwitchOptions(free_fighter, 5, true).step);
+	const std::vector<SwitchCandidate> fighters_busy{Candidate(true, 0), Candidate(false, 1, true), Candidate(true, 0)};
+	const auto options = ChooseSwitchOptions(fighters_busy, 5, true);
+	EXPECT_EQ(ESwitchStep::kUnattackedCaster, options.step);
+	EXPECT_EQ((std::vector<int>{0, 2}), options.candidates);
+	EXPECT_EQ((std::vector<int>{10, 10}), options.weights);
+	const std::vector<SwitchCandidate> casters_busy{Candidate(true, 1), Candidate(false, 1, true)};
+	EXPECT_EQ(ESwitchStep::kFreeGrip, ChooseSwitchOptions(casters_busy, 5, true).step);
+}
+
 // Богатырь и витязь держат босса, только если он у них первый и больше они никого не держат.
 TEST(FormationGrip, WarriorHoldsBossAlone) {
 	GripHolder paladine = InLine(false);
@@ -279,13 +308,30 @@ TEST(FormationGrip, WarriorHoldsBossAlone) {
 	EXPECT_EQ((std::vector<bool>{false, true, true}), AssignGrip({3, 1, 1}, InLine(false)));
 }
 
-// Шаг 1: на того, кого никто не бьет, поровну -- бойца или кастера.
-TEST(FormationGrip, UnattackedFirst) {
-	const std::vector<SwitchCandidate> candidates{Candidate(false, 0), Candidate(true, 0), Candidate(false, 2, true)};
-	const auto options = ChooseSwitchOptions(candidates, 5, false);
-	EXPECT_EQ(ESwitchStep::kUnattacked, options.step);
-	EXPECT_EQ((std::vector<int>{0, 1}), options.candidates);
-	EXPECT_EQ((std::vector<int>{1, 1}), options.weights);
+TEST(FormationGrip, SwitchWeightByClass) {
+	using group_formation::CalcSwitchWeight;
+	EXPECT_EQ(16, CalcSwitchWeight(ECharClass::kGuard));
+	EXPECT_EQ(15, CalcSwitchWeight(ECharClass::kWarrior));
+	EXPECT_EQ(15, CalcSwitchWeight(ECharClass::kPaladine));
+	EXPECT_EQ(14, CalcSwitchWeight(ECharClass::kRanger));
+	EXPECT_EQ(14, CalcSwitchWeight(ECharClass::kVigilant));
+	for (const auto cls : {ECharClass::kAssasine, ECharClass::kThief, ECharClass::kMerchant, ECharClass::kMagus}) {
+		EXPECT_EQ(12, CalcSwitchWeight(cls)) << static_cast<int>(cls);
+	}
+	for (const auto cls : {ECharClass::kSorcerer, ECharClass::kConjurer, ECharClass::kWizard,
+						   ECharClass::kCharmer, ECharClass::kNecromancer}) {
+		EXPECT_EQ(10, CalcSwitchWeight(cls)) << static_cast<int>(cls);
+	}
+}
+
+// Волхв -- кастер: на свободного идут с весом 1,2, но на шаг "лишнего" к нему не идут.
+TEST(FormationGrip, MagusSkipsOverflowStep) {
+	SwitchCandidate magus = Candidate(true, 0);
+	magus.weight = group_formation::CalcSwitchWeight(ECharClass::kMagus);
+	const auto free = ChooseSwitchOptions({magus, Candidate(true, 0)}, 5, false);
+	EXPECT_EQ((std::vector<int>{12, 10}), free.weights);
+	magus.attackers = 1;
+	EXPECT_EQ(ESwitchStep::kStay, ChooseSwitchOptions({magus}, 5, false).step);
 }
 
 // Шаг 2: всех бьют -- на строевика со свободным местом, поровну.

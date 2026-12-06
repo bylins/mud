@@ -605,6 +605,7 @@ bool TryGripSwitch(CharData *mob, bool on_group_entry) {
 		}
 		group_formation::SwitchCandidate candidate;
 		candidate.caster = IsCaster(ch);
+		candidate.weight = group_formation::CalcSwitchWeight(ch->GetClass());
 		candidate.attackers = CountAttackers(ch, mob);
 		candidate.takes_grip = IsActiveSkirmisher(ch) && CollectGrip(ch).Fits(mob, weight);
 		people.push_back(ch);
@@ -960,6 +961,14 @@ CharData *find_best_mob_victim(CharData *ch, int extmode) {
 	for (auto& target : others) {
 		target.weight = other_weight;
 		all_targets.push_back(target);
+	}
+	// Обычный моб (ум ниже kMiddleAi) выбирает цель с теми же весами по классу, что и хватка при
+	// смене цели: кастеров видит, но реже бойцов. Прежде веса кастеров тут были 0, и такие мобы
+	// кастеров не выбирали вовсе, пока в клетке был хоть один не-кастер.
+	if (mobINT < kMiddleAi) {
+		for (auto &target : all_targets) {
+			target.weight = group_formation::CalcSwitchWeight(target.ch->GetClass());
+		}
 	}
 	for (auto& target : all_targets) {
 		if (follow::IsLeader(target.ch)) {
