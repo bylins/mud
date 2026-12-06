@@ -302,7 +302,7 @@ int get_glory(long uid) {
 }
 
 // * Добавление славы чару, создание новой записи при необходимости, уведомление, если чар онлайн.
-void add_glory(long uid, int amount) {
+void add_glory(long uid, int amount, bool notify) {
 	if (uid <= 0 || amount <= 0) return;
 
 	auto it = glory_list.find(uid);
@@ -314,7 +314,7 @@ void add_glory(long uid, int amount) {
 		glory_list[uid] = temp_node;
 	}
 	save_glory();
-	DescriptorData *d = DescriptorByUid(uid);
+	DescriptorData *d = notify ? DescriptorByUid(uid) : nullptr;
 	if (d)
 		SendMsgToChar(d->character.get(), "Вы заслужили %d %s славы.\r\n",
 					  amount, grammar::GetDeclensionInNumber(amount, grammar::EWhat::kPoint));

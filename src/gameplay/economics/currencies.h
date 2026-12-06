@@ -62,6 +62,12 @@ long RemoveBank(CharData &ch, int vnum, long amount, bool with_log = true);
  */
 const int kGoldVnum = 0;
 const int kGloryVnum = 1;
+const int kTempGloryVnum = 10;
+
+// Слава, постоянная и временная, -- валюты, которые хранятся не в кошельке, а в своих системах
+// (GloryConst и Glory). Их нельзя класть в банк, терять при смерти и превращать в предмет.
+[[nodiscard]] bool IsGlory(const std::string &id);
+[[nodiscard]] bool IsGlory(int vnum);
 
 class CurrenciesLoader : virtual public cfg_manager::IEditableCfgLoader {
  public:

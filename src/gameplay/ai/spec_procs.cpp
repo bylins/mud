@@ -1417,7 +1417,7 @@ const currencies::CurrencyInfo *ParseBankArg(CharData *ch, char *argument, speci
 		return nullptr;
 	}
 	const auto *cur = BankCurrency(curr_arg);
-	if (!cur || cur->GetId() < 0 || cur->GetId() == currencies::kGloryVnum) {
+	if (!cur || cur->GetId() < 0 || currencies::IsGlory(cur->GetId())) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kCantBank) + "\r\n", ch);
 		return nullptr;
 	}
@@ -1514,7 +1514,7 @@ int BankTransfer(CharData *ch, void * /*me*/, char *argument) {
 		return (1);
 	}
 	const auto *cur = BankCurrency(curr_arg);
-	if (!cur || cur->GetId() < 0 || cur->GetId() == currencies::kGloryVnum || !cur->IsTransferable()) {
+	if (!cur || cur->GetId() < 0 || currencies::IsGlory(cur->GetId()) || !cur->IsTransferable()) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kCantTransfer) + "\r\n", ch);
 		return (1);
 	}

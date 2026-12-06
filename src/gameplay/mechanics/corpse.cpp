@@ -396,7 +396,7 @@ void make_arena_corpse(CharData *ch, CharData *killer) {
 static void DropCurrenciesOnDeath(CharData *ch, ObjData *corpse) {
 	for (const auto &[id, amounts] : currencies::HeldByChar(*ch)) {
 		const auto &cur = MUD::Currencies().FindAvailableItem(id);
-		if (cur.GetId() < 0 || cur.GetId() == currencies::kGloryVnum || amounts.hand <= 0) {
+		if (cur.GetId() < 0 || currencies::IsGlory(cur.GetId()) || amounts.hand <= 0) {
 			continue;
 		}
 		const long lost = amounts.hand * cur.GetDropOnDeath() / 100;
