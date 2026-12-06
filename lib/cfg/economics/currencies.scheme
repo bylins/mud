@@ -1,7 +1,7 @@
 <!--
   Vedun editor scheme for cfg/economics/currencies.xml. Currencies are keyed by an integer vnum
   (identity, immutable) plus a text_id used to reference them from code/config. Locked currencies
-  (kuna vnum 0, glory vnum 1) are not editable: the loader hides them and refuses their vnums.
+  (kuna vnum 0, glory vnum 1, temporary glory vnum 10) are not editable: the loader hides them and refuses their vnums.
   Optional sidecar; undeclared nodes degrade to plain strings and are still validated on save.
 -->
 <scheme>

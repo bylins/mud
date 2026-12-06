@@ -16,6 +16,7 @@
 #include <set>
 #include <algorithm>
 #include <cctype>
+#include <limits>
 
 #include "engine/ui/color.h"
 #include "engine/db/global_objects.h"
@@ -28,6 +29,7 @@
 #include "gameplay/statistics/money_drop.h"
 #include "engine/network/msdp/msdp_constants.h"
 #include "gameplay/mechanics/glory_const.h"
+#include "gameplay/mechanics/glory.h"   // временная слава как валюта kTempGlory
 #include "administration/accounts.h"
 #include "utils/utils.h"            // GET_EMAIL
 //#include "utils/utils_parse.h"
@@ -446,6 +448,14 @@ std::string TextIdByVnum(int vnum) {
 	return MUD::Currency(vnum).GetTextId();
 }
 
+bool IsGlory(const std::string &id) {
+	return id == kGlory || id == kTempGlory;
+}
+
+bool IsGlory(int vnum) {
+	return vnum == kGloryVnum || vnum == kTempGloryVnum;
+}
+
 // issue.currency-storage: an account_shared currency held by a player lives on the shared Account
 // container, so every character on the account sees one balance (mirrors how kGlory delegates to
 // GloryConst). Returns nullptr for per-character currencies, NPCs, or when the account is not loaded
@@ -466,6 +476,10 @@ long GetAmount(const CharData &ch, const std::string &id, EPurse purse = EPurse:
 	if (id == kGlory) {
 		return GloryConst::get_glory(ch.get_uid());
 	}
+	// Временная слава -- свободная (не вложенная в статы) часть из Glory; банка у нее нет.
+	if (id == kTempGlory) {
+		return purse == EPurse::kHand && !ch.IsNpc() ? Glory::get_glory(ch.get_uid()) : 0;
+	}
 	const auto account = AccountFor(ch, MUD::Currencies().FindAvailableItem(id));
 	const auto &cs = account ? account->currency_storage() : ch.currency_storage();
 	return purse == EPurse::kHand ? cs.GetHand(id) : cs.GetBank(id);
@@ -474,6 +488,9 @@ long GetAmount(const CharData &ch, const std::string &id, EPurse purse = EPurse:
 long GetTotal(const CharData &ch, const std::string &id) {
 	if (id == kGlory) {
 		return GloryConst::get_glory(ch.get_uid());
+	}
+	if (id == kTempGlory) {
+		return ch.IsNpc() ? 0 : Glory::get_glory(ch.get_uid());
 	}
 	const auto account = AccountFor(ch, MUD::Currencies().FindAvailableItem(id));
 	const auto &cs = account ? account->currency_storage() : ch.currency_storage();
@@ -493,6 +510,26 @@ void SetAmount(CharData &ch, const std::string &id, long amount, EPurse purse = 
 			GloryConst::add_glory(ch.get_uid(), amount - current);
 		} else if (amount < current) {
 			GloryConst::remove_glory(ch.get_uid(), current - amount);
+		}
+		return;
+	}
+	if (id == kTempGlory) {
+		// Временная слава живет в Glory, правила те же, что у постоянной: поднять через API валют
+		// может только бессмертный. Уведомление о получении шлет AddAmount, а не Glory.
+		if (purse != EPurse::kHand || ch.IsNpc()) {
+			return;
+		}
+		amount = std::clamp(amount, 0L, static_cast<long>(std::numeric_limits<int>::max()));
+		const long current = Glory::get_glory(ch.get_uid());
+		if (amount > current) {
+			if (!immortal) {
+				log("SYSERR: refused to grant temporary glory to %s via the currency API without immortal rights",
+					ch.get_name().c_str());
+				return;
+			}
+			Glory::add_glory(ch.get_uid(), static_cast<int>(amount - current), false);
+		} else if (amount < current) {
+			Glory::remove_glory(ch.get_uid(), static_cast<int>(current - amount));
 		}
 		return;
 	}
@@ -652,7 +689,7 @@ const CurrencyInfo &MoneyObjCurrency(const ObjData &obj) {
 }
 
 bool CanBeMoneyObject(const CurrencyInfo &currency) {
-	return currency.GetId() >= 0 && currency.GetId() != kGloryVnum && currency.IsValid();
+	return currency.GetId() >= 0 && !IsGlory(currency.GetId()) && currency.IsValid();
 }
 
 void CheckMoneyPrototypes() {

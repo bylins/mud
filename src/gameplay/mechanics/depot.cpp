@@ -967,7 +967,7 @@ void put_gold_chest(CharData *ch, const ObjData::shared_ptr &obj) {
 	const long amount = GET_OBJ_VAL(obj, 0);
 	RemoveObjFromChar(obj.get());
 	ExtractObjFromWorld(obj.get());
-	if (cur.GetId() != currencies::kGloryVnum && cur.IsStorable()) {
+	if (!currencies::IsGlory(cur.GetId()) && cur.IsStorable()) {
 		currencies::AddBank(*ch, cur.GetId(), amount);
 		SendMsgToChar(ch, "Вы вложили %ld %s.\r\n", amount, cur.GetNameWithAmount(amount, grammar::ECase::kAcc).c_str());
 	} else {
