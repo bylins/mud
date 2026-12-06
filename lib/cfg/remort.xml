@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     issue.remort-system: parameters of the remort (reincarnation) system.
+    Edited in game with `vedun remort` (scheme: remort.scheme); see also
+    docs/MECHANICS_MANUAL.md, "Remort".
 
     system points_buy:
         false - legacy system: +1 to every base stat per remort.
@@ -36,7 +38,7 @@
 		<price remort="2" currency="kBronzeGrivna" amount="3000"/>
 		<price remort="3" currency="kBronzeGrivna" amount="6000"/>
 		<price remort="6" currency="kBronzeGrivna" amount="8000"/>
-		<price remort="11" currency="kRotteFish" amount="1"/>
+		<price remort="11" currency="kZlatnik" amount="1"/>
 		<price remort="12" currency="kKuna" amount="0"/>
 	</prices>
 </remort>

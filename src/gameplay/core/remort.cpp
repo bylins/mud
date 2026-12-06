@@ -30,6 +30,7 @@
 #include <fmt/format.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -142,62 +143,173 @@ void ApplyRemortStatGains(const int *start, int *out, int remort_count) {
 	}
 }
 
-void RemortLoader::Load(parser_wrapper::DataNode data) {
-	RemortCfg cfg;  // start from legacy defaults; only present tags/attrs override.
+namespace {
+// The file's sections, in file order: the Vedun elements, keyed by their tag names.
+const std::vector<cfg_manager::EditableElement> kSections = {
+	{"system", "система роста параметров"},
+	{"abilities_reset", "обязательный сброс умений"},
+	{"skill_cap", "предел умений"},
+	{"hp", "жизнь после перевоплощения"},
+	{"moves", "бодрость после перевоплощения"},
+	{"prices", "цена перевоплощения"},
+};
+
+// An int attribute within [min_val, max_val]. Absent or empty keeps `def` silently; a non-number or
+// an out-of-range value keeps `def` and records an error naming the tag and the attribute.
+int ReadIntAttr(const parser_wrapper::DataNode &node, const char *key, int def, int min_val, int max_val,
+				std::vector<std::string> &errors) {
+	const char *raw = node.GetValue(key);
+	if (!raw || !*raw) {
+		return def;
+	}
+	int value;
+	try {
+		value = parse::ReadAsInt(raw);
+	} catch (const std::exception &) {
+		errors.push_back(fmt::format("<{} {}=\"{}\">: not a number", node.GetName(), key, raw));
+		return def;
+	}
+	if (value < min_val || value > max_val) {
+		errors.push_back(fmt::format("<{} {}=\"{}\">: must be {}..{}", node.GetName(), key, raw, min_val, max_val));
+		return def;
+	}
+	return value;
+}
+
+// A Y/N (true/false) attribute. Absent or empty -> false.
+bool ReadBoolAttr(const parser_wrapper::DataNode &node, const char *key) {
+	const char *raw = node.GetValue(key);
+	return raw && *raw && parse::ReadAsBool(raw);
+}
+
+// Parses remort.xml over the legacy defaults: a missing tag or attribute keeps its default, and so
+// does a value that fails its check (the failure goes to `errors`). The price currencies are checked
+// against the loaded currencies only when the table is enabled: a disabled table is a draft and
+// charges nothing.
+RemortCfg ParseRemortCfg(const parser_wrapper::DataNode &data, std::vector<std::string> &errors) {
+	RemortCfg cfg;
 	{
 		auto n = data;
 		if (n.GoToChild("system")) {
-			const char *pb = n.GetValue("points_buy");
-			cfg.points_buy = pb && *pb && parse::ReadAsBool(pb);
+			cfg.points_buy = ReadBoolAttr(n, "points_buy");
 		}
 	}
 	{
 		auto n = data;
 		if (n.GoToChild("abilities_reset")) {
-			cfg.abil_reset_stop = parse::AttrInt(n, "stop_obligatory_reset", cfg.abil_reset_stop);
-			cfg.abil_reset_period = parse::AttrInt(n, "period", cfg.abil_reset_period);
+			cfg.abil_reset_stop = ReadIntAttr(n, "stop_obligatory_reset", cfg.abil_reset_stop, 0, kMaxRemort, errors);
+			cfg.abil_reset_period = ReadIntAttr(n, "period", cfg.abil_reset_period, 0, kMaxRemort, errors);
 		}
 	}
 	{
 		auto n = data;
 		if (n.GoToChild("skill_cap")) {
-			cfg.skill_cap_start = parse::AttrInt(n, "start_cap", cfg.skill_cap_start);
-			cfg.skill_cap_increment = parse::AttrInt(n, "increment", cfg.skill_cap_increment);
+			cfg.skill_cap_start = ReadIntAttr(n, "start_cap", cfg.skill_cap_start, 1, 1000, errors);
+			cfg.skill_cap_increment = ReadIntAttr(n, "increment", cfg.skill_cap_increment, 0, 100, errors);
 		}
 	}
 	{
 		auto n = data;
-		if (n.GoToChild("hp")) { cfg.hp = parse::AttrInt(n, "val", cfg.hp); }
+		if (n.GoToChild("hp")) {
+			cfg.hp = ReadIntAttr(n, "val", cfg.hp, 1, 1000000, errors);
+		}
 	}
 	{
 		auto n = data;
-		if (n.GoToChild("moves")) { cfg.moves = parse::AttrInt(n, "val", cfg.moves); }
+		if (n.GoToChild("moves")) {
+			cfg.moves = ReadIntAttr(n, "val", cfg.moves, 1, 1000000, errors);
+		}
 	}
 	{
 		auto n = data;
 		if (n.GoToChild("prices")) {
-			cfg.price_increment_percent = parse::AttrInt(n, "increment_percent", 0);
-			const char *dis = n.GetValue("disabled");
-			cfg.prices_disabled = dis && *dis && parse::ReadAsBool(dis);
+			cfg.price_increment_percent = ReadIntAttr(n, "increment_percent", 0, 0, 10000, errors);
+			cfg.prices_disabled = ReadBoolAttr(n, "disabled");
 			for (auto &pr : n.Children("price")) {
 				PriceEntry e;
-				e.remort = parse::AttrInt(pr, "remort", -1);
+				e.remort = ReadIntAttr(pr, "remort", -1, 1, kMaxRemort, errors);
 				const char *cur = pr.GetValue("currency");
 				e.currency = cur ? cur : "";
-				e.amount = parse::AttrInt(pr, "amount", 0);
-				if (e.remort >= 0) {
-					cfg.prices.push_back(e);
+				e.amount = ReadIntAttr(pr, "amount", 0, 0, std::numeric_limits<int>::max(), errors);
+				if (e.remort < 1) {
+					if (!pr.GetValue("remort") || !*pr.GetValue("remort")) {
+						errors.emplace_back("<price>: remort is required");
+					}
+					continue;
 				}
+				const bool duplicate = std::any_of(cfg.prices.begin(), cfg.prices.end(),
+					[&e](const PriceEntry &other) { return other.remort == e.remort; });
+				if (duplicate) {
+					errors.push_back(fmt::format("<price remort=\"{}\">: listed twice", e.remort));
+					continue;
+				}
+				if (e.amount > 0 && e.currency.empty()) {
+					errors.push_back(fmt::format("<price remort=\"{}\">: amount without a currency", e.remort));
+				} else if (e.amount > 0 && !cfg.prices_disabled
+						&& currencies::FindByTextIdNoCase(e.currency).GetId() < 0) {
+					errors.push_back(fmt::format("<price remort=\"{}\">: unknown currency '{}'", e.remort, e.currency));
+				}
+				cfg.prices.push_back(e);
 			}
 			std::sort(cfg.prices.begin(), cfg.prices.end(),
 				[](const PriceEntry &a, const PriceEntry &b) { return a.remort < b.remort; });
 		}
 	}
-	g_cfg = cfg;
+	return cfg;
+}
+} // namespace
+
+void RemortLoader::Load(parser_wrapper::DataNode data) {
+	std::vector<std::string> errors;
+	g_cfg = ParseRemortCfg(data, errors);
+	for (const auto &error : errors) {
+		err_log("remort.xml: %s", error.c_str());
+	}
 }
 
 void RemortLoader::Reload(parser_wrapper::DataNode data) {
 	Load(std::move(data));
+}
+
+std::string RemortLoader::EditableWhat() const {
+	return "remort";
+}
+
+std::vector<cfg_manager::EditableElement> RemortLoader::ListElements() const {
+	return kSections;
+}
+
+cfg_manager::ValidationResult RemortLoader::Validate(parser_wrapper::DataNode &doc) const {
+	std::vector<std::string> errors;
+	ParseRemortCfg(doc, errors);
+	if (!errors.empty()) {
+		return {false, fmt::format("remort: {}", errors.front())};
+	}
+	return {true, ""};
+}
+
+parser_wrapper::DataNode RemortLoader::FindElementNode(parser_wrapper::DataNode root, const std::string &id) const {
+	// The sections are keyed by their tag name, not by an id attribute.
+	for (auto &child : root.Children()) {
+		if (id == child.GetName()) {
+			return child;
+		}
+	}
+	return parser_wrapper::DataNode{};
+}
+
+std::string RemortLoader::CanonicalElementId(const std::string &id) const {
+	for (const auto &section : kSections) {
+		if (id == section.id) {
+			return section.id;
+		}
+	}
+	return "";
+}
+
+parser_wrapper::DataNode RemortLoader::CreateElementNode(parser_wrapper::DataNode root, const std::string &id) const {
+	// A missing section is recreated empty: its values stay at the defaults until set.
+	return root.AddChild(id.c_str());
 }
 // --- end issue.remort-system config ----------------------------------------------------------------
 
