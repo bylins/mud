@@ -65,11 +65,7 @@
 		Каждый персонаж пересчитывается один раз (одноразовый флаг в файле игрока).
 		enabled="Y" включает пересчет.
 	-->
-<<<<<<< HEAD
 	<remort_conversion enabled="Y" protect="30" glory_per_remort="280" glory_round="100"/>
-=======
-	<remort_conversion enabled="N" protect="30" glory_per_remort="280" glory_round="100"/>
->>>>>>> refs/remotes/origin/master
 	<level_exp_tables>
 		<level_table id="kMageTable">
 			<level_exp level="0" exp="0"/>
