@@ -357,6 +357,17 @@ static int GripWeight(const CharData *mob) {
 	return group_formation::CalcGripWeight(is_boss, mob->get_role(RoleBit(EMobClass::kTank)));
 }
 
+// Своих (игроков группы) в клетке с бойцом, считая его самого.
+static int CountGroupHere(CharData *holder) {
+	int count = 0;
+	for (const auto ch : target_resolver::FriendsRosterType{holder}) {
+		if (!ch->IsNpc()) {
+			++count;
+		}
+	}
+	return count;
+}
+
 static group_formation::GripHolder GripHolderOf(CharData *holder) {
 	group_formation::GripHolder grip;
 	grip.able = !IsUnableToAct(holder) && holder->GetPosition() >= EPosition::kFight;
@@ -364,6 +375,7 @@ static group_formation::GripHolder GripHolderOf(CharData *holder) {
 	grip.is_guard = holder->GetClass() == ECharClass::kGuard;
 	grip.holds_boss_alone = grip.in_formation
 		&& (holder->GetClass() == ECharClass::kWarrior || holder->GetClass() == ECharClass::kPaladine);
+	grip.small_group = grip.in_formation && CountGroupHere(holder) <= group_formation::kSmallGroupSize;
 	return grip;
 }
 
@@ -588,7 +600,9 @@ bool TryGripSwitch(CharData *mob, bool on_group_entry) {
 	const auto grip = CollectGrip(victim);
 	const bool held = grip.IsHeld(mob);
 
-	if (held && (on_group_entry || number(1, 100) > group_formation::CalcHeldSwitchChance(GetRealInt(mob)))) {
+	const bool breakthrough = !on_group_entry && group_formation::IsBreakthrough(number(1, 100));
+	if (!breakthrough && held
+		&& (on_group_entry || number(1, 100) > group_formation::CalcHeldSwitchChance(GetRealInt(mob)))) {
 		return true;
 	}
 
@@ -610,6 +624,27 @@ bool TryGripSwitch(CharData *mob, bool on_group_entry) {
 		candidate.takes_grip = IsActiveSkirmisher(ch) && CollectGrip(ch).Fits(mob, weight);
 		people.push_back(ch);
 		candidates.push_back(candidate);
+	}
+
+	if (breakthrough) {
+		// Прорыв: на любого другого из группы, мимо держащего и строя. "Прикрыть" -- личное умение,
+		// оно работает и здесь.
+		const auto options = group_formation::ChooseBreakthroughOptions(candidates);
+		const int total = options.TotalWeight();
+		const int picked = total > 0 ? options.Pick(number(1, total)) : -1;
+		if (picked < 0) {
+			return true;
+		}
+		CharData *target = TryToFindProtector(people[picked], mob);
+		if (target == victim || target->in_room != mob->in_room) {
+			return true;
+		}
+		if (victim->IsFlagged(EPrf::kTester)) {
+			SendMsgToChar(victim, "&CСтрой: %s прорвался мимо строя.&n\r\n", GET_PAD(mob, 0));
+		}
+		stop_fighting(mob, false);
+		SetFighting(mob, target);
+		return true;
 	}
 
 	CharData *target = dying;

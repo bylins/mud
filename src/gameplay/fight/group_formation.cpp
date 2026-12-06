@@ -92,7 +92,8 @@ int CalcGripCapacity(const GripHolder &holder) {
 	if (!holder.in_formation) {
 		return kOutsideGripCapacity;
 	}
-	return holder.is_guard ? kGuardGripCapacity : kOtherGripCapacity;
+	const int bonus = holder.small_group ? kSmallGroupGripBonus : 0;
+	return (holder.is_guard ? kGuardGripCapacity : kOtherGripCapacity) + bonus;
 }
 
 int CalcGripWeight(bool is_boss, bool is_tank) {
@@ -194,6 +195,22 @@ int CalcSwitchWeight(ECharClass char_class) {
 		case ECharClass::kMagus: return kLightFighterSwitchWeight;
 		default: return kCasterSwitchWeight;
 	}
+}
+
+bool IsBreakthrough(int roll) {
+	return roll <= kBreakthroughChance;
+}
+
+SwitchOptions ChooseBreakthroughOptions(const std::vector<SwitchCandidate> &candidates) {
+	SwitchOptions options;
+	for (int i = 0; i < static_cast<int>(candidates.size()); ++i) {
+		options.candidates.push_back(i);
+		options.weights.push_back(candidates[i].weight);
+	}
+	if (!options.candidates.empty()) {
+		options.step = ESwitchStep::kBreakthrough;
+	}
+	return options;
 }
 
 namespace {

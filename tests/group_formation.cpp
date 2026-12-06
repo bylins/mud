@@ -298,6 +298,32 @@ TEST(FormationGrip, CasterOnlyWhenNoFreeFighter) {
 	EXPECT_EQ(ESwitchStep::kFreeGrip, ChooseSwitchOptions(casters_busy, 5, true).step);
 }
 
+// Прорыв: 5% в раунд, на любого другого из группы с весом по классу -- и на занятых, и на кастеров.
+TEST(FormationGrip, Breakthrough) {
+	EXPECT_TRUE(group_formation::IsBreakthrough(1));
+	EXPECT_TRUE(group_formation::IsBreakthrough(5));
+	EXPECT_FALSE(group_formation::IsBreakthrough(6));
+	const std::vector<SwitchCandidate> candidates{Candidate(true, 3), Candidate(false, 4)};
+	const auto options = group_formation::ChooseBreakthroughOptions(candidates);
+	EXPECT_EQ(ESwitchStep::kBreakthrough, options.step);
+	EXPECT_EQ((std::vector<int>{0, 1}), options.candidates);
+	EXPECT_EQ((std::vector<int>{10, 16}), options.weights);
+	EXPECT_EQ(ESwitchStep::kStay, group_formation::ChooseBreakthroughOptions({}).step);
+}
+
+// Малая группа (до 12 своих в клетке): каждый в строю держит на место больше; вне строя -- нет.
+TEST(FormationGrip, SmallGroupHoldsOneMore) {
+	GripHolder guard = InLine(true);
+	guard.small_group = true;
+	EXPECT_EQ(5, CalcGripCapacity(guard));
+	GripHolder other = InLine(false);
+	other.small_group = true;
+	EXPECT_EQ(3, CalcGripCapacity(other));
+	GripHolder outside;
+	outside.small_group = true;
+	EXPECT_EQ(1, CalcGripCapacity(outside));
+}
+
 // Богатырь и витязь держат босса, только если он у них первый и больше они никого не держат.
 TEST(FormationGrip, WarriorHoldsBossAlone) {
 	GripHolder paladine = InLine(false);
