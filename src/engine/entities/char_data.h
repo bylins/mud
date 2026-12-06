@@ -97,6 +97,9 @@ struct char_played_ability_data {
 	int percent_spell_blink_phys;
 	int percent_spell_blink_mag;
 	std::array<int, to_underlying(ESaving::kLast) + 1> apply_saving_throw{};	// Saving throw (Bonuses)
+	// Сырая сумма отрицательных спасов с вещей до убывающей отдачи (ItemSavings, saving.h);
+	// нужна только для показа в «счет все», не сохраняется.
+	std::array<int, to_underlying(ESaving::kLast) + 1> item_saving_raw{};
 	std::array<int, EResist::kLastResist + 1> apply_resistance{};					// Сопротивления повреждениям
 	int mresist;
 	int aresist;

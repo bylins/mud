@@ -9,6 +9,7 @@
 #include "utils/native_text.h"
 #include "engine/ui/color.h"
 #include "gameplay/mechanics/antisaving.h"
+#include "gameplay/mechanics/saving.h"   // IsItemSavingDiminished: цвет срезанного спаса
 #include "gameplay/affects/affect_messages.h"
 #include "utils/utils_string.h"
 #include "gameplay/core/experience.h"
@@ -590,10 +591,19 @@ int PrintSecondaryStatsToTable(CharData *ch, table_wrapper::Table &table, std::s
 	table[++row][col] = "Физический урон %";	table[row][col + 1] = std::to_string(ch->add_abils.percent_physdam_add);
 	table[++row][col] = "Инициатива";	table[row][col + 1] = std::to_string(calc_initiative(ch, false));
 	table[++row][col] = "Спас-броски:";	table[row][col + 1] = " ";
-	table[++row][col] = "Воля";			table[row][col + 1] = std::to_string(-CalcSaving(ch, ch, ESaving::kWill, false));
-	table[++row][col] = "Здоровье";		table[row][col + 1] = std::to_string(-CalcSaving(ch, ch, ESaving::kCritical, false));
-	table[++row][col] = "Стойкость";	table[row][col + 1] = std::to_string(-CalcSaving(ch, ch, ESaving::kStability, false));
-	table[++row][col] = "Реакция";		table[row][col + 1] = std::to_string(-CalcSaving(ch, ch, ESaving::kReflex, false));
+	// Спас, который срезала убывающая отдача вещей (saving.h, ItemSavings), -- другим цветом:
+	// с одежды набрано больше, чем доходит до спаса. Цвет ячейки перекрывает цвет столбца.
+	const auto saving_cell = [ch, &table, &row, col](const char *name, ESaving saving) {
+		table[++row][col] = name;
+		table[row][col + 1] = std::to_string(-CalcSaving(ch, ch, saving, false));
+		if (IsItemSavingDiminished(ch, saving) && !ch->IsFlagged(EPrf::kBlindMode)) {
+			table[row][col + 1].set_cell_content_fg_color(table_wrapper::color::kLightMagenta);
+		}
+	};
+	saving_cell("Воля", ESaving::kWill);
+	saving_cell("Здоровье", ESaving::kCritical);
+	saving_cell("Стойкость", ESaving::kStability);
+	saving_cell("Реакция", ESaving::kReflex);
 
 	return 2; // заполнено столбцов
 }
