@@ -55,7 +55,7 @@ using ZoneRnum = Rnum;
 using TrgRnum = Rnum;
 
 const int kMinRemort = 0;
-const int kMaxRemort = 99;
+const int kMaxRemort = 150;
 const int kMaxPlayerLevel = 30;
 const int kMaxAliasLehgt = 100;
 const std::nullptr_t NoArgument = nullptr;
