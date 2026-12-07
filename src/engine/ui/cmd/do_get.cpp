@@ -204,6 +204,8 @@ int perform_get_from_room(CharData *ch, ObjData *obj) {
 		RemoveObjFromRoom(obj);
 		if (ch->IsNpc() && !obj->has_flag(EObjFlag::kTicktimer)) { 
 			world_objects.decay_manager().remove(obj);
+			// remove() забывает и свежесть содержимого; она портится и у моба в инвентаре.
+			world_objects.decay_manager().register_perishable(obj);
 		}
 		PlaceObjToInventory(obj, ch);
 		RunObjAffectTrigger(obj, ch, talents_actions::EActionTrigger::kGet);   // issue.obj-affects
