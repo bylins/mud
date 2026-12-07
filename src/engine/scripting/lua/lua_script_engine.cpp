@@ -3015,15 +3015,17 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 	const auto it = registry->handlers.find(std::string(handler_name));
 	if (it == registry->handlers.end())
 	{
-		return {ELuaSpellHandlerStatus::kNotFound, true, ctx.tick_duration, ctx.trigger_return};
+		return {ELuaSpellHandlerStatus::kNotFound, true, ctx.tick_duration, ctx.trigger_return, {}};
 	}
 
 	static thread_local int spell_handler_depth = 0;
 	if (spell_handler_depth >= kLuaMaxSpellHandlerDepth)
 	{
-		err_log("Lua manual handler recursion limit exceeded: handler='%s', file='%s', limit=%d",
+		// syslog only: the dispatcher tells the caster and, throttled, the gods (with spell and caster).
+		log("SYSERR: Lua manual handler recursion limit exceeded: handler='%s', file='%s', limit=%d",
 				std::string(handler_name).c_str(), it->second.source_path.string().c_str(), kLuaMaxSpellHandlerDepth);
-		return {ELuaSpellHandlerStatus::kRuntimeError, true, ctx.tick_duration, ctx.trigger_return};
+		return {ELuaSpellHandlerStatus::kRuntimeError, true, ctx.tick_duration, ctx.trigger_return,
+				"handler recursion limit exceeded (" + std::to_string(kLuaMaxSpellHandlerDepth) + ")"};
 	}
 	struct DepthGuard {
 		explicit DepthGuard(int &depth) : depth_(depth) { ++depth_; }
@@ -3040,27 +3042,28 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 	if (!call_result.valid())
 	{
 		const sol::error error = call_result;
-		err_log("Lua manual handler runtime error: handler='%s', file='%s': %s",
+		// syslog only: the dispatcher tells the caster and, throttled, the gods (with spell and caster).
+		log("SYSERR: Lua manual handler runtime error: handler='%s', file='%s': %s",
 				std::string(handler_name).c_str(), it->second.source_path.string().c_str(), error.what());
 		return {ELuaSpellHandlerStatus::kRuntimeError, true,
-				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return, error.what()};
 	}
 	if (call_result.return_count() == 0)
 	{
 		return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
-				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
 	}
 
 	const sol::object value = call_result.get<sol::object>(0);
 	if (value.get_type() == sol::type::lua_nil)
 	{
 		return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
-				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
 	}
 	if (value.is<bool>())
 	{
 		return {ELuaSpellHandlerStatus::kExecuted, value.as<bool>() && runtime_ctx->stage_success,
-				runtime_ctx->tick_duration, runtime_ctx->trigger_return};
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
 	}
 	if (value.is<std::string>())
 	{
@@ -3068,23 +3071,25 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 		if (result == "success")
 		{
 			return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
-					runtime_ctx->tick_duration, runtime_ctx->trigger_return};
+					runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
 		}
 		if (result == "break")
 		{
 			return {ELuaSpellHandlerStatus::kExecuted, false,
-					runtime_ctx->tick_duration, runtime_ctx->trigger_return};
+					runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
 		}
 	}
 
-	err_log("Lua manual handler returned unsupported value: handler='%s', file='%s', type='%s'",
+	// syslog only: the dispatcher tells the caster and, throttled, the gods (with spell and caster).
+	log("SYSERR: Lua manual handler returned unsupported value: handler='%s', file='%s', type='%s'",
 			std::string(handler_name).c_str(), it->second.source_path.string().c_str(),
 			sol::type_name(value.lua_state(), value.get_type()).c_str());
 	return {ELuaSpellHandlerStatus::kRuntimeError, true,
-			runtime_ctx->tick_duration, runtime_ctx->trigger_return};
+			runtime_ctx->tick_duration, runtime_ctx->trigger_return,
+			"handler returned unsupported value of type " + sol::type_name(value.lua_state(), value.get_type())};
 #else
 	(void)handler_name;
-	return {ELuaSpellHandlerStatus::kUnavailable, true, ctx.tick_duration, ctx.trigger_return};
+	return {ELuaSpellHandlerStatus::kUnavailable, true, ctx.tick_duration, ctx.trigger_return, {}};
 #endif
 }
 

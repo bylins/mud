@@ -277,6 +277,28 @@ TEST_F(LuaManualRegistryTest, SavingDisabledHandlerWritesOffFileOnly) {
 	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestBad.lua.off"));
 }
 
+TEST_F(LuaManualRegistryTest, RuntimeErrorCarriesLuaErrorText) {
+	Write("TestBoom.lua", "return function(ctx) error(\"boom-marker\") end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	lua_scripting::LuaSpellContext ctx;
+	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("TestBoom", ctx);
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, result.status);
+	EXPECT_NE(std::string::npos, result.error.find("boom-marker")) << result.error;
+}
+
+TEST(LuaRuntimeErrorThrottle, ReportsEachHandlerOncePerInterval) {
+	LuaRuntimeErrorThrottle throttle;
+	const auto start = LuaRuntimeErrorThrottle::Clock::time_point{} + std::chrono::hours(1);
+	EXPECT_TRUE(throttle.Allow("SpellA", start));
+	EXPECT_FALSE(throttle.Allow("SpellA", start + std::chrono::seconds(59)));
+	EXPECT_TRUE(throttle.Allow("SpellB", start + std::chrono::seconds(1)));
+	EXPECT_TRUE(throttle.Allow("SpellA", start + LuaRuntimeErrorThrottle::kInterval));
+	EXPECT_FALSE(throttle.Allow("SpellA", start + LuaRuntimeErrorThrottle::kInterval + std::chrono::seconds(1)));
+}
+
 TEST_F(LuaManualRegistryTest, CompilesCachesAndExecutesHandler) {
 	Write("TestSuccess.lua", "return function(ctx) return true end\n");
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);

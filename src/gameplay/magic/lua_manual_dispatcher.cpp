@@ -1575,7 +1575,41 @@ void ApplyLuaSpellOutputs(ActionContext &ctx, const lua_scripting::LuaSpellHandl
 	}
 }
 
+// A runtime error stops the handler without the C++ fallback (the effect may be half applied), so
+// at least say so: the caster hears that the spell failed, the gods get the reason (at err_log's
+// visibility, once a minute per handler; the engine logs every failure to syslog itself).
+void ReportLuaRuntimeError(std::string_view handler_name, const ActionContext &ctx, const std::string &error) {
+	static LuaRuntimeErrorThrottle throttle;
+	CharData *caster = ctx.caster();
+	if (caster && !caster->purged()) {
+		SendMsgToChar("Что-то пошло не так, заклинание не сработало.\r\n", caster);
+	}
+	if (!throttle.Allow(handler_name, LuaRuntimeErrorThrottle::Clock::now())) {
+		return;
+	}
+	constexpr std::size_t kMaxErrorLength = 300;
+	const std::string shown_error = error.size() > kMaxErrorLength
+			? error.substr(0, kMaxErrorLength) + "..."
+			: error;
+	mudlog(fmt::format("Lua-обработчик '{}' (заклинание '{}', кастер {}) упал: {}",
+			handler_name, MUD::Spell(ctx.spell_id()).GetCName(),
+			caster && !caster->purged() ? GET_NAME(caster) : "нет", shown_error),
+		   LGH, kLvlImmortal, SYSLOG, false);
+}
+
 } // namespace
+
+bool LuaRuntimeErrorThrottle::Allow(std::string_view handler_name, Clock::time_point now) {
+	const auto [it, inserted] = last_report_.try_emplace(std::string(handler_name), now);
+	if (inserted) {
+		return true;
+	}
+	if (now - it->second < kInterval) {
+		return false;
+	}
+	it->second = now;
+	return true;
+}
 
 LuaManualResult LuaManualDispatcher::Run(std::string_view handler_name, ActionContext &ctx) {
 	auto runtime = std::make_shared<LuaManualRuntime>();
@@ -1607,6 +1641,7 @@ LuaManualResult LuaManualDispatcher::Run(std::string_view handler_name, ActionCo
 		case lua_scripting::ELuaSpellHandlerStatus::kUnavailable:
 			return {ELuaManualStatus::kUnavailable, EStageResult::kSuccess};
 		case lua_scripting::ELuaSpellHandlerStatus::kRuntimeError:
+			ReportLuaRuntimeError(handler_name, ctx, result.error);
 			return {ELuaManualStatus::kRuntimeError, EStageResult::kSuccess};
 	}
 

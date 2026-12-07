@@ -265,6 +265,8 @@ struct LuaSpellHandlerResult {
 	bool success;
 	int tick_duration{-1};
 	std::optional<int> trigger_return;
+	// kRuntimeError: what went wrong, for the gods (the caster only hears that the spell failed).
+	std::string error;
 };
 
 class LuaSpellRegistryCandidate {

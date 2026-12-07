@@ -510,6 +510,11 @@ re-running the C++ handler would duplicate those effects. So C++ only backstops
 "no handler yet" and "Lua unavailable in this build", never "Lua crashed
 partway through".
 
+The crash is still reported. The caster gets «Что-то пошло не так, заклинание не
+сработало.» Gods with `syslog` on see a line with the handler, spell, caster and
+error text — at most once a minute per handler, so a broken handler does not
+flood the log. The syslog file gets the error on every cast.
+
 The `handler` name is validated at load time and on `reload spells` against the
 **union** of the Lua registry (`cfg/spells/lua/*.lua`) and the C++ one
 (`kManualHandlers`); if it's in neither, the load is rejected with `Spell <id>:
