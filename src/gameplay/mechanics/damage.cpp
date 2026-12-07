@@ -817,7 +817,8 @@ int Damage::Process(CharData *ch, CharData *victim) {
 	// Защитная проверка: участники боя могли быть удалены в ходе обработки щитов/поглощения.
 	if (!(ch && victim) || (ch->purged() || victim->purged())) {
 		log("Death during incoming-damage shield/absorption stage");
-		return 0;
+		// Ушедшая жертва для вызывающего -- выбывшая, как при смерти.
+		return (victim && victim->purged()) ? -1 : 0;
 	}
 
 	if (victim->IsFlagged(EMobFlag::kProtect)) {
@@ -917,7 +918,8 @@ int Damage::Process(CharData *ch, CharData *victim) {
 	// если вдруг виктим сдох после этого, то произойдет креш, поэтому вставил тут проверочку
 	if (!(ch && victim) || (ch->purged() || victim->purged())) {
 		log("Error in fight_hit, function process()\r\n");
-		return 0;
+		// Ушедшая жертва для вызывающего -- выбывшая, как при смерти.
+		return (victim && victim->purged()) ? -1 : 0;
 	}
 	// если у чара есть жатва жизни
 	if (CanUseFeat(victim, EFeat::kHarvestOfLife)) {
