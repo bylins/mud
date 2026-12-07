@@ -3036,8 +3036,16 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 	auto &lua = LuaVm();
 	auto runtime_ctx = std::make_shared<LuaSpellContext>(ctx);
 	const sol::table lua_ctx = BuildSpellLuaContext(lua, runtime_ctx);
-	LuaExecutionBudget budget;
-	LuaRuntimeLimitsScope limits(lua, budget);
+	// One instruction budget per cast. A nested handler (a spell cast from a handler reaching another
+	// Lua handler) runs on the same VM under the outer handler's limits and spends that budget,
+	// instead of getting a fresh one at each of kLuaMaxSpellHandlerDepth levels.
+	std::optional<LuaExecutionBudget> budget;
+	std::optional<LuaRuntimeLimitsScope> limits;
+	if (spell_handler_depth == 1)  // depth_guard has already counted this call
+	{
+		budget.emplace();
+		limits.emplace(lua, *budget);
+	}
 	const auto call_result = it->second.function(lua_ctx);
 	if (!call_result.valid())
 	{

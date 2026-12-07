@@ -581,6 +581,62 @@ TEST_F(LuaManualRegistryTest, RuntimeCharacterLookupMatchesWorldList) {
 	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(outside.get()));
 }
 
+// A cast has one instruction budget: a handler nested in another (here through castAreaInRoom) spends
+// the outer handler's budget instead of getting a fresh one at each nesting level.
+TEST_F(LuaManualRegistryTest, NestedHandlerSharesOuterInstructionBudget) {
+	// Both burn ctx.tickDuration loop iterations; the outer one then casts the inner one.
+	Write("BurnInner.lua", R"(
+return function(ctx)
+  local x = 0
+  for i = 1, ctx.tickDuration do x = x + i end
+  return true
+end
+)");
+	Write("BurnOuter.lua", R"(
+return function(ctx)
+  local x = 0
+  for i = 1, ctx.tickDuration do x = x + i end
+  ctx:castAreaInRoom("inner", 1)
+  return true
+end
+)");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	const auto run_inner = [](int iterations) {
+		lua_scripting::LuaSpellContext ctx;
+		ctx.tick_duration = iterations;
+		return lua_scripting::LuaScriptEngine::RunSpellHandler("BurnInner", ctx).status;
+	};
+	// Find how many iterations one handler gets on its own, so the test does not depend on how many
+	// VM instructions an iteration costs.
+	int fits = 1000;
+	int fails = 10000000;
+	ASSERT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, run_inner(fits));
+	ASSERT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, run_inner(fails));
+	while (fails - fits > fits / 50) {
+		const int middle = fits + (fails - fits) / 2;
+		(run_inner(middle) == lua_scripting::ELuaSpellHandlerStatus::kExecuted ? fits : fails) = middle;
+	}
+	// Each handler alone fits; together they do not.
+	const int share = fits * 7 / 10;
+	ASSERT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, run_inner(share));
+
+	std::optional<lua_scripting::ELuaSpellHandlerStatus> inner_status;
+	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
+	operations->cast_area_in_room = [&](std::string_view, int) -> std::optional<bool> {
+		inner_status = run_inner(share);
+		return true;
+	};
+	lua_scripting::LuaSpellContext outer_ctx;
+	outer_ctx.tick_duration = share;
+	outer_ctx.operations = operations;
+	lua_scripting::LuaScriptEngine::RunSpellHandler("BurnOuter", outer_ctx);
+	ASSERT_TRUE(inner_status.has_value());
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, *inner_status);
+}
+
 TEST_F(LuaManualRegistryTest, RetainedContextDoesNotReferenceExpiredStackState) {
 	Write("RetainedContext.lua", R"(
 local saved

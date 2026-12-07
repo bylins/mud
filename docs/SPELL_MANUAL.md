@@ -547,7 +547,8 @@ etc. The full, always-current method list and semantics live in
 The handler runs in a separate hardened environment, not through `RunTrigger`:
 the whole `mud.*` namespace is blocked (any access is a Lua error), `mud.wait`
 is unavailable by design (a manual cast is always synchronous), an instruction
-budget applies to execution (reset per cast) and a nested-call depth limit
+budget applies to execution (one per cast: nested handlers spend the same
+budget) and a nested-call depth limit
 applies (`ctx:castSelfSpell`/`ctx:castAreaInRoom`, up to 16 levels), and
 re-entering a spell id already present in the current cast chain is rejected by
 the same cycle guard as `<side_spell>` (§3.8.3).
