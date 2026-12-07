@@ -384,7 +384,11 @@ void Damage::ApplyRetaliations(CharData *ch, CharData *victim) {
 	}
 }
 
-void Damage::DealReflectPool(CharData *ch, CharData *victim) {
+// Deals the pool's passive (`passive` = true) or active hits and drops them from the pool. Passive ones
+// (the magic mirror) are dealt right after ApplyRetaliations, before the incoming hit is applied: a hit
+// that kills the bearer is still reflected, as the mirror did before 2026-07 (CalcMagisShieldsDmgAbsoption).
+// Active ones (fire/ice thorns) are dealt at the end, only if the bearer survived.
+void Damage::DealReflectPool(CharData *ch, CharData *victim, bool passive) {
 	if (reflect_pool_.empty() || victim->in_room == kNowhere) {
 		return;
 	}
@@ -392,7 +396,7 @@ void Damage::DealReflectPool(CharData *ch, CharData *victim) {
 	// mirror, a property of the affect rather than a combat action -- fires regardless of stance/combat.
 	const bool can_act = victim->GetEnemy() && victim->GetPosition() > EPosition::kStun;
 	for (const auto &hit : reflect_pool_) {
-		if (hit.amount <= 0 || (!hit.passive && !can_act)) {
+		if (hit.passive != passive || hit.amount <= 0 || (!hit.passive && !can_act)) {
 			continue;
 		}
 		// Narrate with the WARD's own flavor (e.g. the magic mirror's "reflected your magic!"), not the
@@ -425,7 +429,7 @@ void Damage::DealReflectPool(CharData *ch, CharData *victim) {
 		dmg.no_generic_msg_ = narrated;
 		dmg.Process(victim, ch);
 	}
-	reflect_pool_.clear();
+	std::erase_if(reflect_pool_, [passive](const ReflectHit &hit) { return hit.passive == passive; });
 }
 
 // issue.dot-death-exp: choose who to credit for a SELF-inflicted death (a DoT/poison affect tick, or
@@ -786,6 +790,10 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		// damage; the late <damage_change> pass applies the one-per-hit reduction (kShieldApplied) and
 		// the ice crit-absorb. CalcMagisShieldsDmgAbsoption is retired.
 		ApplyRetaliations(ch, victim);
+		DealReflectPool(ch, victim, /*passive=*/true);
+		if (ch->purged() || victim->purged()) {
+			return 0;
+		}
 		ApplyAffectDamageChanges(ch, victim, /*late_stage=*/true);
 		CalcArmorDmgAbsorption(victim);
 		bool armor_full_absorb = CalcDmgAbsorption(ch, victim);
@@ -992,7 +1000,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 	// issue.damage-change: deal the accumulated data-driven thorns (fire/ice/glass retaliation) here, at
 	// the post-pipeline point where fire's fs_damage used to be applied -- each as its own kMagicReflect-
 	// capped bearer->attacker hit, so the attacker's own defenses transform it.
-	DealReflectPool(ch, victim);
+	DealReflectPool(ch, victim, /*passive=*/false);
 	return dam;
 }
 
