@@ -132,6 +132,10 @@ class WorldObjects {
 
 extern WorldObjects &world_objects;
 
+// Пометки предмета из строящейся (тестовой) зоны: не ищется, таймер ограничен, не продается.
+void SetTestZoneObjectFlags(ObjData *obj);
+bool IsTestZoneObject(ObjRnum rnum);
+
 #endif // __WORLD_OBJECTS_HPP__
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
