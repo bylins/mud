@@ -646,18 +646,11 @@ void PerformPunctualHit(CharData *ch, CharData *victim, HitData &hit_data) {
 			act(to_room, false, ch, nullptr, victim, kToChar);
 			act(to_room, true, ch, nullptr, victim, kToNotVict | kToArenaListen);
 		}
-		if (!victim->IsNpc() && ROOM_FLAGGED(victim->in_room, ERoomFlag::kArena)) {
+		// Как у обезоруживания: игрок, чармис и любой на арене теряют вещь в инвентарь, а не на землю
+		// (issue #3563 -- выбитую вещь потом не находили). На землю падает только у обычного моба.
+		if (ROOM_FLAGGED(victim->in_room, ERoomFlag::kArena) || !victim->IsNpc() || victim->has_master()) {
 			PlaceObjToInventory(obj, victim);
 		} else {
-			// issue #3563: точный стиль выбил вещь НА ЗЕМЛЮ (не в инвентарь). Логируем для
-			// игрока и чармиса игрока -- иначе непонятно, куда делось оружие (валяется в
-			// комнате, владелец не находит). Обычных мобов не логируем, чтобы не шуметь.
-			const std::string who = ObjHolderLogDesc(victim);
-			if (!who.empty()) {
-				log("[Punctual -> ground] %s выбил точным стилем '%s' (vnum %d) из рук %s -> комната [%d] %s",
-						GET_NAME(ch), obj->get_PName(grammar::ECase::kNom).c_str(), GET_OBJ_VNUM(obj),
-						who.c_str(), world[victim->in_room]->vnum, world[victim->in_room]->name);
-			}
 			PlaceObjToRoom(obj, victim->in_room);
 			CheckObjDecay(obj);
 		}
