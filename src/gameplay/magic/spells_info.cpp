@@ -492,16 +492,9 @@ ItemPtr SpellInfoBuilder::ParseSpell(DataNode node) {
 		node.GoToParent();
 	}
 	ParseActions(info, node);
-	// A <manual_cast> handler name must resolve to a registered handler.
-	for (const auto &act : info->actions.list()) {
-		const std::string &mh = act.GetManualHandler();
-		if (!mh.empty() && !IsManualHandlerRegistered(mh)) {
-			char buf[160];
-			snprintf(buf, sizeof(buf), "Spell %s: unknown <manual_cast> handler '%s'.",
-					 NAME_BY_ITEM(info->GetId()).c_str(), mh.c_str());
-			mudlog(buf, CMP, kLvlGod, SYSLOG, true);
-		}
-	}
+	// <manual_cast> handler names are not checked here: this parse sees only the live Lua registry,
+	// while Load/Reload/Validate check them (ValidateManualHandlerNames) against the registry being
+	// loaded -- a check here flagged every handler that exists only in a new Lua file.
 
 	// #4220: флаги стадий и секции действий должны сходиться -- иначе заклинание молча ничего не
 	// делает (или не делает части). Только лог: конфиг всё равно грузится.
