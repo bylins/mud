@@ -42,6 +42,7 @@ class ObjDecayManager {
 	uint64_t current_mud_hour() const { return m_counter; }
 	size_t size() const { return m_obj_to_deadline.size(); }
 	size_t periodic_obj_count() const { return m_periodic_objs.size(); }
+	size_t perishable_obj_count() const { return m_perishable_objs.size(); }
 	bool contains(const ObjData *obj) const { return m_obj_to_deadline.count(const_cast<ObjData *>(obj)) > 0; }
 	uint64_t get_deadline(const ObjData *obj) const;
 
