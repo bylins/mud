@@ -531,6 +531,56 @@ end
 	EXPECT_EQ(1, *ctx.GetTriggerReturn());
 }
 
+// Lua operations find characters by uid through the engine's uid index, falling back to a scan of
+// character_list. The answer must stay what the plain scan gave: a live character in the world.
+TEST_F(LuaManualRegistryTest, RuntimeCharacterLookupMatchesWorldList) {
+	Write("LookupCaster.lua", "return function(ctx) ctx:lookAtRoom(\"caster\") return true end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	struct IndexCleanup {
+		std::vector<long> uids;
+		~IndexCleanup() {
+			for (const auto uid : uids) {
+				chardata_by_uid.erase(uid);
+			}
+		}
+	} cleanup;
+	const auto run_for = [](CharData *caster) {
+		ActionContext ctx(caster, ESpell::kUndefined, 10, {});
+		return LuaManualDispatcher::Run("LookupCaster", ctx).status;
+	};
+
+	// In the world and in the index: found through the index.
+	auto *indexed = MakeCharacter(75401, "IndexedCaster");
+	chardata_by_uid[indexed->get_uid()] = indexed;
+	cleanup.uids.push_back(indexed->get_uid());
+	EXPECT_EQ(ELuaManualStatus::kExecuted, run_for(indexed));
+
+	// In the world but not in the index: found by the scan.
+	auto *unindexed = MakeCharacter(75402, "UnindexedCaster");
+	EXPECT_EQ(ELuaManualStatus::kExecuted, run_for(unindexed));
+
+	// Purged: not found, even though the index still has it.
+	indexed->set_purged(true);
+	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(indexed));
+	indexed->set_purged(false);
+
+	// Not in the world: a stale index entry for it, or one pointing at another character, must not
+	// make it found.
+	simulator::CharacterBuilder builder;
+	builder.create_new();
+	auto outside = builder.get();
+	outside->SetNpcAttribute(false);
+	outside->set_uid(75403);
+	cleanup.uids.push_back(outside->get_uid());
+	chardata_by_uid[outside->get_uid()] = outside.get();
+	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(outside.get()));
+	chardata_by_uid[outside->get_uid()] = unindexed;
+	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(outside.get()));
+}
+
 TEST_F(LuaManualRegistryTest, RetainedContextDoesNotReferenceExpiredStackState) {
 	Write("RetainedContext.lua", R"(
 local saved
