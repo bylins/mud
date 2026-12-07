@@ -296,6 +296,9 @@ int TryCastSpellsFromLiquid(CharData *ch, ObjData *jar) {
 				break;
 
 		SetBattleLag(ch, 1);
+		// Яд проверяем до опустошения: reset_potion_values стирает и уровень яда, и последний глоток
+		// испорченного зелья иначе не травил.
+		TryDrinkPoison(ch, jar, 0);
 		jar->dec_weight();
 		// все выпито
 		jar->dec_val(1);
@@ -306,7 +309,6 @@ int TryCastSpellsFromLiquid(CharData *ch, ObjData *jar) {
 			jar->set_spec_param(0);
 			reset_potion_values(jar);
 		}
-		TryDrinkPoison(ch, jar, 0);
 		return 1;
 	}
 	return 0;
