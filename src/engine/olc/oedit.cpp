@@ -26,6 +26,8 @@
 #include "olc.h"
 #include "engine/boot/legacy_files.h"
 #include "engine/scripting/dg_olc.h"
+#include "engine/scripting/dg_db_scripts.h"
+#include "engine/scripting/dg_scripts.h"
 #include "gameplay/crafting/im.h"
 #include "gameplay/mechanics/depot.h"
 #include "engine/entities/char_data.h"
@@ -134,6 +136,31 @@ void oedit_setup(DescriptorData *d, int real_num)
 }
 
 // * Обновление данных у конкретной шмотки
+namespace {
+
+// Привести триггеры экземпляра к новому списку прототипа: снять убранные из прототипа, навесить
+// добавленные. Оставшиеся не трогаем (их переменные и ожидания живут дальше), навешенные руками
+// (attach) тоже.
+void SyncProtoTriggers(ObjData *obj, const ObjData::triggers_list_t &old_list,
+					   const ObjData::triggers_list_t &new_list) {
+	const auto has = [](const ObjData::triggers_list_t &list, const ObjVnum vnum) {
+		return std::find(list.begin(), list.end(), vnum) != list.end();
+	};
+	for (const auto vnum : old_list) {
+		if (!has(new_list, vnum)) {
+			while (obj->get_script()->remove_trigger(vnum)) {
+			}
+		}
+	}
+	for (const auto vnum : new_list) {
+		if (!has(old_list, vnum)) {
+			AttachProtoTriggerToObj(obj, vnum);
+		}
+	}
+}
+
+} // namespace
+
 void olc_update_object(int robj_num, ObjData *obj, ObjData *olc_obj) {
 	// Итак, нашел объект
 	// Внимание! Таймер объекта, его состояние и т.д. обновятся!
@@ -146,8 +173,12 @@ void olc_update_object(int robj_num, ObjData *obj, ObjData *olc_obj) {
 	/*if (obj->get_crafter_uid()) //Если шмотка крафченная
 		fullUpdate = false;*/
 
+	// Предмет из строящейся зоны помечен kTransformed при загрузке, но кодом не менялся: билдер
+	// правит прототип и должен сразу видеть правку на загруженном предмете.
+	const bool test_object = IsTestZoneObject(robj_num);
+
 	//если объект изменен кодом
-	if (obj->has_flag(EObjFlag::kTransformed))
+	if (obj->has_flag(EObjFlag::kTransformed) && !test_object)
 		fullUpdate = false;
 
 	if (!fullUpdate) {
@@ -159,6 +190,8 @@ void olc_update_object(int robj_num, ObjData *obj, ObjData *olc_obj) {
 
 	// Сохраняю текущую игровую информацию
 	ObjData tmp(*obj);
+	// Прототип в obj_proto еще прежний: новый кладется туда после обновления экземпляров.
+	const ObjData::triggers_list_t old_triggers = obj_proto.proto_script(robj_num);
 
 	// Копируем все поля из отредактированного нами объекта OLC_OBJ
 	*obj = *olc_obj;
@@ -184,6 +217,10 @@ void olc_update_object(int robj_num, ObjData *obj, ObjData *olc_obj) {
 	obj->set_next_content(tmp.get_next_content());
 	obj->set_next(tmp.get_next());
 	obj->set_script(tmp.get_script());
+	SyncProtoTriggers(obj, old_triggers, olc_obj->get_proto_script());
+	if (test_object) {
+		SetTestZoneObjectFlags(obj);
+	}
 	// для name_list
 	obj->set_serial_num(tmp.get_serial_num());
 	obj->set_current_durability((&tmp)->get_current_durability());
@@ -242,6 +279,8 @@ void olc_update_object(int robj_num, ObjData *obj, ObjData *olc_obj) {
 void olc_update_objects(int robj_num, ObjData *olc_obj) {
 	world_objects.foreach_with_rnum(robj_num, [&](const ObjData::shared_ptr &object) {
 		olc_update_object(robj_num, object.get(), olc_obj);
+		// Сменились триггеры (случайные) или флаг именного предмета.
+		world_objects.update_obj_indices(object.get());
 	});
 	Depot::olc_update_from_proto(robj_num, olc_obj);
 	Parcel::olc_update_from_proto(robj_num, olc_obj);
