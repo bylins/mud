@@ -81,6 +81,10 @@ enum class EAffectMsgType {
 	kTransformCritToChar,
 	kTransformCritToVict,
 	kTransformCritToRoom,
+	// #4308: per-affect short tag (with its colour) that the compact/compressed mageshields modes show
+	// after the bearer's room line in place of the look line they hide, e.g. "&RОЩ&R". Which affects
+	// get a tag in which mode is code (it follows which lines the mode hides); the text is here.
+	kLookTag,
 };
 
 // affect = the affect whose sheaf to read (EAffect::kUndefined => the shared "kDefault" sheaf).

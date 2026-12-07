@@ -111,7 +111,7 @@
 	<affect id="kCourage" />
 	<affect id="kCharmed" />
 	<affect id="kHold">
-		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfEntanglement|kAfDebuff" />
+		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfEntanglement|kAfDebuff|kAfNeedsDetectMagic" />
 		<actions>
 			<action>
 				<trigger val="kWardDamage" />
@@ -128,7 +128,7 @@
 		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBuff" />
 	</affect>
 	<affect id="kSilence">
-		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfDebuff" />
+		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfDebuff|kAfNeedsDetectMagic" />
 	</affect>
 	<affect id="kAwarness">
 		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfBoon|kAfMaterialize|kAfBuff" />
@@ -312,7 +312,7 @@
 		</actions>
 	</affect>
 	<affect id="kMagicGlass" dispel_mod="-35">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff" />
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfAegis|kAfBuff|kAfNeedsDetectMagic" />
 		<actions>
 			<action>
 				<trigger val="kWardAttack" />
@@ -362,7 +362,7 @@
 	</affect>
 	<affect id="kHelper" />
 	<affect id="kForcesOfEvil">
-		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfBuff" />
+		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfBuff|kAfNeedsDetectMagic" />
 		<apply location="kDamroll">
 			<modifier min="10" beta="3.0" factor="1" cap="190" />
 		</apply>
@@ -430,7 +430,7 @@
 	<affect id="kBerserk" />
 	<affect id="kLightWalk" />
 	<affect id="kBrokenChains" dispel_mod="-35">
-		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfAegis|kAfBuff" />
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfAegis|kAfBuff|kAfNeedsDetectMagic" />
 	</affect>
 	<affect id="kCloudOfArrows">
 		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />

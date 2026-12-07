@@ -9,8 +9,10 @@
 #define BYLINS_SRC_GAME_MECHANICS_SIGHT_H_
 
 #include "engine/entities/room_data.h"
+#include "gameplay/affects/affect_contants.h"   // EAffect
 
 #include <memory>
+#include <string>
 
 class CharData;
 class ObjData;
@@ -35,6 +37,13 @@ void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]);
 void print_zone_info(CharData *ch);
 const char *print_obj_state(int tm_pct);
 void diag_char_to_char(CharData *i, CharData *ch);
+// #4308: does viewer see target's affect when looking at target? The affect must be on target, and an
+// affect flagged kAfNeedsDetectMagic in affects.xml is seen only under kDetectMagic. A game rule: every
+// way of showing the affect (full look lines, mageshields tags) asks here.
+bool CanSeeAffect(const CharData *viewer, const CharData *target, EAffect affect);
+// The short affect tags (affect_msg.xml kLookTag) shown after a character's room line, " (ОЩ МЗ ...)",
+// or "" -- only in the compact and compressed mageshields modes, which hide the matching full lines.
+std::string BuildCompactShieldSuffix(const CharData *viewer, const CharData *target);
 // Раскрыть персонажа: снять незаметность (невидимость, прятки, кража, маскировка) и объявить
 // появление. keep_equipment_stealth=true (по умолчанию) означает "вне боя оставить то, что даёт
 // надетая вещь": её волшебство подавляется только боем, и раскрывать им чара насовсем нельзя.
