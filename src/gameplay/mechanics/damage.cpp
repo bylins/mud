@@ -791,7 +791,12 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		// the ice crit-absorb. CalcMagisShieldsDmgAbsoption is retired.
 		ApplyRetaliations(ch, victim);
 		DealReflectPool(ch, victim, /*passive=*/true);
-		if (ch->purged() || victim->purged()) {
+		// The reflect itself never kills (capped at hit - 1), but a damage trigger on the attacker may purge
+		// someone. A gone victim reads as dead (-1) to the caller, like a kill; a gone attacker -- 0.
+		if (victim->purged()) {
+			return -1;
+		}
+		if (ch->purged()) {
 			return 0;
 		}
 		ApplyAffectDamageChanges(ch, victim, /*late_stage=*/true);
