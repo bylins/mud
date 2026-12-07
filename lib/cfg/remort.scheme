@@ -1,0 +1,43 @@
+<!--
+  Vedun editor scheme for cfg/remort.xml (the "remort" data set). The elements are the file's
+  sections, keyed by their tag names: system, abilities_reset, skill_cap, hp, moves, prices. The
+  meaning of every field is described in the header of remort.xml and in docs/MECHANICS_MANUAL.md
+  ("Remort").
+-->
+<scheme>
+	<tag name="remort" desc="Remort: stats, skill cap, forced reset, start HP/moves, price">
+		<child tag="system"/>
+		<child tag="abilities_reset"/>
+		<child tag="skill_cap"/>
+		<child tag="hp"/>
+		<child tag="moves"/>
+		<child tag="prices"/>
+	</tag>
+	<tag name="system" desc="How remorts raise the base stats">
+		<attr name="points_buy" type="bool" desc="false: +1 to every stat per remort; true: the highest start stat +1, the others keep their ratio to it"/>
+	</tag>
+	<tag name="abilities_reset" desc="Forced skill and spell reset">
+		<attr name="stop_obligatory_reset" type="int" min="0" max="150" desc="From this remort on the reset is possible"/>
+		<attr name="period" type="int" min="0" max="150" desc="The reset happens on remorts divisible by this; 0 turns it off"/>
+	</tag>
+	<tag name="skill_cap" desc="Skill cap = start_cap + increment x remorts">
+		<attr name="start_cap" type="int" min="1" max="1000" desc="Skill cap with no remorts"/>
+		<attr name="increment" type="int" min="0" max="100" desc="Added to the cap per remort"/>
+	</tag>
+	<tag name="hp" desc="Max HP right after a remort">
+		<attr name="val" type="int" min="1" desc="Max HP"/>
+	</tag>
+	<tag name="moves" desc="Max moves right after a remort">
+		<attr name="val" type="int" min="1" desc="Max moves"/>
+	</tag>
+	<tag name="prices" desc="The price of a remort, paid in a shrine of one's faith">
+		<attr name="increment_percent" type="int" min="0" desc="Raise per step for a remort with no price of its own (from the nearest lower price)"/>
+		<attr name="disabled" type="bool" desc="Y: every remort is free, whatever the table says"/>
+		<child tag="price" multiple="Y"/>
+	</tag>
+	<tag name="price" desc="The price of reaching this remort (a character with 0 remorts pays remort 1)">
+		<attr name="remort" type="int" min="1" max="150" desc="The remort reached"/>
+		<attr name="currency" type="enum" enum="ECurrencyId" desc="Currency text_id, e.g. kKuna"/>
+		<attr name="amount" type="int" min="0" desc="How much; 0 is free"/>
+	</tag>
+</scheme>

@@ -11,6 +11,8 @@
 #include "utils/parser_wrapper.h"      // parser_wrapper::DataNode
 
 #include <memory>
+#include <string>
+#include <vector>
 
 class CharData;
 
@@ -51,11 +53,20 @@ void ClearSkillsOnRemort(CharData *ch);
 // Glory is added by the caller on top. `start`/`out` are indexed by G_STR..G_CHA.
 void ApplyRemortStatGains(const int *start, int *out, int remort_count);
 
-// cfg/remort.xml loader (boot via cfg_manager; `reload remort`).
-class RemortLoader : public cfg_manager::ICfgLoader {
+// cfg/remort.xml loader (boot via cfg_manager; `reload remort`; `vedun remort`). The editable
+// elements are the file's sections, keyed by their tag names: system, abilities_reset, skill_cap,
+// hp, moves, prices. A value that fails the checks keeps its default at load and refuses a Vedun
+// save (Validate).
+class RemortLoader : virtual public cfg_manager::IEditableCfgLoader {
  public:
-	void Load(parser_wrapper::DataNode data) override;
-	void Reload(parser_wrapper::DataNode data) override;
+	void Load(parser_wrapper::DataNode data) final;
+	void Reload(parser_wrapper::DataNode data) final;
+	[[nodiscard]] std::string EditableWhat() const final;
+	[[nodiscard]] std::vector<cfg_manager::EditableElement> ListElements() const final;
+	[[nodiscard]] cfg_manager::ValidationResult Validate(parser_wrapper::DataNode &doc) const final;
+	[[nodiscard]] parser_wrapper::DataNode FindElementNode(parser_wrapper::DataNode root, const std::string &id) const final;
+	[[nodiscard]] std::string CanonicalElementId(const std::string &id) const final;
+	[[nodiscard]] parser_wrapper::DataNode CreateElementNode(parser_wrapper::DataNode root, const std::string &id) const final;
 };
 
 } // namespace remort
