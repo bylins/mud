@@ -88,7 +88,8 @@ Entity-view предоставляют только операции чтени�
   (`RemoveCharFromRoom` + `PlaceCharToRoom` + спешивание по умолчанию), не проверяя триггер
   входа повторно. При призыве спешивание выполняет `finishSummonArrival` после сообщения о появлении;
 - `ctx:lookAtRoom(target)` и `ctx:runGreetTriggers(target)` выполняют штатный
-  осмотр новой комнаты и greet-триггеры моба/предметов;
+  осмотр новой комнаты и greet-триггеры моба/предметов; перед триггерами `runGreetTriggers`
+  даёт мобам, повисшим на товарищах сверх хватки, сразу выбрать новую цель (`mob_ai::OnGroupEnter`);
 - `ctx:randomZoneRoom(target, roomVnum)` возвращает vnum случайной подходящей
   комнаты зоны `roomVnum` (с учётом secret/deathtrap/tunnel/no-teleport-in/
   gods-room и доступа к дому клана) либо `nil`;

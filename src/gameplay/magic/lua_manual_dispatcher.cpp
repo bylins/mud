@@ -18,6 +18,7 @@
 #include "engine/entities/room_data.h"
 #include "gameplay/abilities/feats.h"
 #include "gameplay/ai/mob_memory.h"
+#include "gameplay/ai/mobact.h"
 #include "gameplay/clans/house.h"
 #include "gameplay/communication/parcel.h"
 #include "gameplay/core/constants.h"
@@ -362,6 +363,8 @@ std::shared_ptr<lua_scripting::LuaSpellOperations> BuildLuaSpellOperations(
 		if (!runtime->context) return false;
 		auto *target = FindRuntimeCharacter(target_uid);
 		if (!target) return false;
+		// Вошел не шагом: лишние мобы на товарищах сразу ищут новую цель, как при входе шагом.
+		mob_ai::OnGroupEnter(target);
 		greet_mtrigger(target, -1);
 		greet_otrigger(target, -1);
 		return true;
