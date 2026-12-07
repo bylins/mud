@@ -3046,55 +3046,73 @@ LuaSpellHandlerResult LuaScriptEngine::RunSpellHandler(std::string_view handler_
 		budget.emplace();
 		limits.emplace(lua, *budget);
 	}
-	const auto call_result = it->second.function(lua_ctx);
-	if (!call_result.valid())
-	{
-		const sol::error error = call_result;
-		// syslog only: the dispatcher tells the caster and, throttled, the gods (with spell and caster).
-		log("SYSERR: Lua manual handler runtime error: handler='%s', file='%s': %s",
-				std::string(handler_name).c_str(), it->second.source_path.string().c_str(), error.what());
-		return {ELuaSpellHandlerStatus::kRuntimeError, true,
-				runtime_ctx->tick_duration, runtime_ctx->trigger_return, error.what()};
-	}
-	if (call_result.return_count() == 0)
-	{
-		return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
-				runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
-	}
-
-	const sol::object value = call_result.get<sol::object>(0);
-	if (value.get_type() == sol::type::lua_nil)
-	{
-		return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
-				runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
-	}
-	if (value.is<bool>())
-	{
-		return {ELuaSpellHandlerStatus::kExecuted, value.as<bool>() && runtime_ctx->stage_success,
-				runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
-	}
-	if (value.is<std::string>())
-	{
-		const auto result = value.as<std::string>();
-		if (result == "success")
+	// Interprets what the handler returned (or the error it raised).
+	const auto finish = [&](const sol::protected_function_result &call_result) -> LuaSpellHandlerResult {
+		if (!call_result.valid())
+		{
+			const sol::error error = call_result;
+			// syslog only: the dispatcher tells the caster and, throttled, the gods (with spell and caster).
+			log("SYSERR: Lua manual handler runtime error: handler='%s', file='%s': %s",
+					std::string(handler_name).c_str(), it->second.source_path.string().c_str(), error.what());
+			return {ELuaSpellHandlerStatus::kRuntimeError, true,
+					runtime_ctx->tick_duration, runtime_ctx->trigger_return, error.what()};
+		}
+		if (call_result.return_count() == 0)
 		{
 			return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
 					runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
 		}
-		if (result == "break")
+
+		const sol::object value = call_result.get<sol::object>(0);
+		if (value.get_type() == sol::type::lua_nil)
 		{
-			return {ELuaSpellHandlerStatus::kExecuted, false,
+			return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
 					runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
 		}
-	}
+		if (value.is<bool>())
+		{
+			return {ELuaSpellHandlerStatus::kExecuted, value.as<bool>() && runtime_ctx->stage_success,
+					runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
+		}
+		if (value.is<std::string>())
+		{
+			const auto result = value.as<std::string>();
+			if (result == "success")
+			{
+				return {ELuaSpellHandlerStatus::kExecuted, runtime_ctx->stage_success,
+						runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
+			}
+			if (result == "break")
+			{
+				return {ELuaSpellHandlerStatus::kExecuted, false,
+						runtime_ctx->tick_duration, runtime_ctx->trigger_return, {}};
+			}
+		}
 
-	// syslog only: the dispatcher tells the caster and, throttled, the gods (with spell and caster).
-	log("SYSERR: Lua manual handler returned unsupported value: handler='%s', file='%s', type='%s'",
-			std::string(handler_name).c_str(), it->second.source_path.string().c_str(),
-			sol::type_name(value.lua_state(), value.get_type()).c_str());
-	return {ELuaSpellHandlerStatus::kRuntimeError, true,
-			runtime_ctx->tick_duration, runtime_ctx->trigger_return,
-			"handler returned unsupported value of type " + sol::type_name(value.lua_state(), value.get_type())};
+		// syslog only: the dispatcher tells the caster and, throttled, the gods (with spell and caster).
+		log("SYSERR: Lua manual handler returned unsupported value: handler='%s', file='%s', type='%s'",
+				std::string(handler_name).c_str(), it->second.source_path.string().c_str(),
+				sol::type_name(value.lua_state(), value.get_type()).c_str());
+		return {ELuaSpellHandlerStatus::kRuntimeError, true,
+				runtime_ctx->tick_duration, runtime_ctx->trigger_return,
+				"handler returned unsupported value of type " + sol::type_name(value.lua_state(), value.get_type())};
+	};
+
+	// The file's body runs first. If it returns a function (the older form, a file that is
+	// `return function(ctx) ... end`), that function is the handler and runs next. Take it out as a
+	// reference and let the body's result go before calling it: sol pops a result's values off the
+	// Lua stack when it goes away, so two live results must not overlap.
+	sol::protected_function returned_handler;
+	{
+		const auto body_result = it->second.function(lua_ctx);
+		if (!body_result.valid() || body_result.return_count() == 0
+				|| body_result.get<sol::object>(0).get_type() != sol::type::function)
+		{
+			return finish(body_result);
+		}
+		returned_handler = body_result.get<sol::object>(0).as<sol::protected_function>();
+	}
+	return finish(returned_handler(lua_ctx));
 #else
 	(void)handler_name;
 	return {ELuaSpellHandlerStatus::kUnavailable, true, ctx.tick_duration, ctx.trigger_return, {}};
@@ -3117,7 +3135,22 @@ LuaSpellHandlerCompileResult CompileSpellHandlerSource(sol::state &lua, const st
 {
 	LuaSpellHandlerCompileResult result;
 	const auto chunk_name = "@" + display_path.generic_string();
-	const sol::load_result load_result = lua.load(source, chunk_name);
+	// The file is the handler's body, and the cast's context is its argument, named ctx. The prefix
+	// goes on the first line so error line numbers stay those of the file; a leading UTF-8 BOM stays
+	// first. A file that instead returns function(ctx) ... end still works: RunSpellHandler calls
+	// what the body returns when it is a function, as Lua triggers do.
+	constexpr std::string_view kBom = "\xEF\xBB\xBF";
+	constexpr std::string_view kCtxPrefix = "local ctx = ...; ";
+	const bool has_bom = source.compare(0, kBom.size(), kBom) == 0;
+	std::string body;
+	body.reserve(source.size() + kCtxPrefix.size());
+	if (has_bom)
+	{
+		body.append(kBom);
+	}
+	body.append(kCtxPrefix);
+	body.append(source, has_bom ? kBom.size() : 0, std::string::npos);
+	const sol::load_result load_result = lua.load(body, chunk_name);
 	if (!load_result.valid())
 	{
 		const sol::error error = load_result;
@@ -3129,29 +3162,8 @@ LuaSpellHandlerCompileResult CompileSpellHandlerSource(sol::state &lua, const st
 	sol::environment environment(lua, sol::create, lua.globals());
 	environment["mud"] = BuildSpellMudNamespace(lua);
 	sol::set_environment(environment, chunk);
-	LuaExecutionBudget budget;
-	LuaRuntimeLimitsScope limits(lua, budget);
-	const auto entrypoint_result = chunk();
-	if (!entrypoint_result.valid())
-	{
-		const sol::error error = entrypoint_result;
-		result.error = LuaErrorText(display_path, "entrypoint", error);
-		return result;
-	}
-	if (entrypoint_result.return_count() == 0)
-	{
-		result.error = "Lua manual handler file must return a function: '" + display_path.string() + "'";
-		return result;
-	}
-	const sol::object entrypoint_object = entrypoint_result.get<sol::object>(0);
-	if (entrypoint_object.get_type() != sol::type::function)
-	{
-		result.error = "Lua manual handler file must return a function: '" + display_path.string() + "'";
-		return result;
-	}
-
 	result.success = true;
-	result.function = entrypoint_object.as<sol::protected_function>();
+	result.function = chunk;
 	return result;
 }
 

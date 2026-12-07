@@ -638,15 +638,14 @@ end
 }
 
 TEST_F(LuaManualRegistryTest, RetainedContextDoesNotReferenceExpiredStackState) {
+	// `saved` is a global of the handler's environment, so it outlives the cast (a file-level local
+	// does not: the body runs anew on every cast).
 	Write("RetainedContext.lua", R"(
-local saved
-return function(ctx)
-	if saved then
-		saved.tickDuration = 12
-	end
-	saved = ctx
-	return true
+if saved then
+  saved.tickDuration = 12
 end
+saved = ctx
+return true
 )");
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
 	ASSERT_TRUE(loaded.success) << loaded.error;
@@ -2883,13 +2882,11 @@ end
 }
 
 TEST_F(LuaManualRegistryTest, RetainedSpellApiRejectsInactiveRuntime) {
+	// `saved` is a global of the handler's environment, so it outlives the cast.
 	Write("RetainedApi.lua", R"(
-local saved
-return function(ctx)
-	if saved then saved:sendSpellMessage("kCustomMsgOne", "caster") end
-	saved = ctx
-	return true
-end
+if saved then saved:sendSpellMessage("kCustomMsgOne", "caster") end
+saved = ctx
+return true
 )");
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
 	ASSERT_TRUE(loaded.success) << loaded.error;
@@ -3077,11 +3074,59 @@ TEST_F(LuaManualRegistryTest, RejectsInvalidHandlerName) {
 	EXPECT_NE(std::string::npos, loaded.error.find("invalid Lua manual handler name"));
 }
 
-TEST_F(LuaManualRegistryTest, RejectsMissingEntrypoint) {
-	Write("NoEntrypoint.lua", "return true\n");
-	const auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
-	EXPECT_FALSE(loaded.success);
-	EXPECT_NE(std::string::npos, loaded.error.find("must return a function"));
+// The file is the handler's body, with the cast's context in `ctx`; the older form, a file that
+// returns function(ctx) ... end, still works. Both keep the file's line numbers in errors.
+TEST_F(LuaManualRegistryTest, BodyFormAndFunctionFormBothRun) {
+	Write("BodyForm.lua", R"(
+ctx.tickDuration = 5
+if ctx.tickDuration ~= 5 then
+  return false
+end
+return true
+)");
+	Write("BodyEarlyBreak.lua", "if ctx then return \"break\" end\nreturn true\n");
+	Write("BodyNoReturn.lua", "ctx.tickDuration = 6\n");
+	Write("FunctionForm.lua", "return function(ctx)\n  ctx.tickDuration = 7\n  return true\nend\n");
+	Write("BodyError.lua", "local x = 1\n\nerror(\"body-line-three\")\n");
+	Write("FunctionError.lua", "return function(ctx)\n  error(\"function-line-two\")\nend\n");
+	Write("BodyWithBom.lua", "\xEF\xBB\xBF" "ctx.tickDuration = 8\nreturn true\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	const auto run = [](const char *name) {
+		lua_scripting::LuaSpellContext ctx;
+		return lua_scripting::LuaScriptEngine::RunSpellHandler(name, ctx);
+	};
+	const auto body = run("BodyForm");
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, body.status);
+	EXPECT_TRUE(body.success);
+	EXPECT_EQ(5, body.tick_duration);
+
+	const auto early = run("BodyEarlyBreak");
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, early.status);
+	EXPECT_FALSE(early.success);
+
+	const auto no_return = run("BodyNoReturn");
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, no_return.status);
+	EXPECT_TRUE(no_return.success);
+	EXPECT_EQ(6, no_return.tick_duration);
+
+	const auto function = run("FunctionForm");
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, function.status);
+	EXPECT_TRUE(function.success);
+	EXPECT_EQ(7, function.tick_duration);
+
+	const auto bom = run("BodyWithBom");
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, bom.status);
+	EXPECT_EQ(8, bom.tick_duration);
+
+	const auto body_error = run("BodyError");
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, body_error.status);
+	EXPECT_NE(std::string::npos, body_error.error.find("BodyError.lua:3:")) << body_error.error;
+	const auto function_error = run("FunctionError");
+	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kRuntimeError, function_error.status);
+	EXPECT_NE(std::string::npos, function_error.error.find("FunctionError.lua:2:")) << function_error.error;
 }
 
 // ValidateSpellHandlerSource validates a single source string without touching the live registry;
@@ -3099,11 +3144,17 @@ TEST(LuaSpellHandlerValidation, RejectsSyntaxError) {
 	EXPECT_FALSE(result.error.empty());
 }
 
-TEST(LuaSpellHandlerValidation, RejectsNonFunctionEntrypoint) {
+TEST(LuaSpellHandlerValidation, AcceptsBodyWithoutFunction) {
 	const auto result = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(
-			"TestValidateNotFunction", "return true\n");
+			"TestValidateBody", "return true\n");
+	EXPECT_TRUE(result.success) << result.error;
+}
+
+TEST(LuaSpellHandlerValidation, CompileErrorKeepsFileLineNumber) {
+	const auto result = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(
+			"TestValidateLine", "local x = 1\nif then end\n");
 	EXPECT_FALSE(result.success);
-	EXPECT_NE(std::string::npos, result.error.find("must return a function"));
+	EXPECT_NE(std::string::npos, result.error.find(":2:")) << result.error;
 }
 
 TEST(LuaSpellHandlerValidation, RejectsInvalidHandlerName) {

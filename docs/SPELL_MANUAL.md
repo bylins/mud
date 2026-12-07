@@ -525,15 +525,19 @@ it rejects a nonexistent value at edit time too.
 **The Lua handler file** lives at `cfg/spells/lua/<HandlerName>.lua` (the file's
 base name matches the `handler` value), stored in UTF-8 like the rest of the
 game data. Indent with two spaces: that is how `luaspelledit` writes the file, as
-it runs the text through the formatter on save. Its chunk must return a
-function:
+it runs the text through the formatter on save. The file is the handler's body:
+the cast's context is available as `ctx`, and `return` gives the result:
 
 ```lua
-return function(ctx)
-    -- ...
-    return true  -- or "break"; no return is equivalent to true
-end
+-- ...
+return true  -- or "break"; no return is equivalent to true
 ```
+
+The body runs anew on every cast, so top-level `local`s do not survive between
+casts, while globals do (each file has one environment). The older form — a
+file that is `return function(ctx) ... end` — still works: when the body returns
+a function, it is called with `ctx`, as Lua triggers do. Error line numbers match
+the file's lines.
 
 `ctx` never exposes the raw `ActionContext` — only a safe projection: read-only
 `ctx.caster/cvict/ovict/rvict/spellId/level/baseLevel/argument/potency/
