@@ -95,10 +95,6 @@
 		<message type="kAffImposedToRoom" val="$n позеленел$g от действия яда." />
 		<message type="kAffImposedToChar" val="Вы почувствовали себя отравленным." />
 		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда." />
-		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда аконита." />
-		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда скополии." />
-		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда белены." />
-		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда дурмана." />
 		<message type="kShortDesc" val="отравление" />
 	</msg_sheaf>
 	<msg_sheaf id="kProtectFromDark">
@@ -447,9 +443,11 @@
 		<message type="kShortDesc" val="испуг" />
 	</msg_sheaf>
 	<msg_sheaf id="kScopolaPoison">
+		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда скополии." />
 		<message type="kShortDesc" val="отравление скополией" />
 	</msg_sheaf>
 	<msg_sheaf id="kDaturaPoison">
+		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда дурмана." />
 		<message type="kShortDesc" val="отравление дурманом" />
 	</msg_sheaf>
 	<msg_sheaf id="kSkillReduce">
@@ -459,9 +457,11 @@
 		<message type="kShortDesc" val="не переключается" />
 	</msg_sheaf>
 	<msg_sheaf id="kBelenaPoison">
+		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда белены." />
 		<message type="kShortDesc" val="отравление беленой" />
 	</msg_sheaf>
 	<msg_sheaf id="kAconitumPoison">
+		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда аконита." />
 		<message type="kShortDesc" val="отравление аконитом" />
 	</msg_sheaf>
 	<msg_sheaf id="kCapable">
