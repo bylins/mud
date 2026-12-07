@@ -552,13 +552,14 @@ applies (`ctx:castSelfSpell`/`ctx:castAreaInRoom`, up to 16 levels), and
 re-entering a spell id already present in the current cast chain is rejected by
 the same cycle guard as `<side_spell>` (§3.8.3).
 
-`reload spells` is atomic: every `*.lua` file is compiled at once into a
-candidate registry, which is then validated together with the new XML
-(compilation + `<manual_cast>` names + the schema itself); only if everything
-succeeds does the live Lua registry and XML get swapped in as one snapshot. An
-error in any Lua file, or in the XML itself, cancels the whole reload — the
-previous working registry and the current XML are left untouched, so there's
-no half-applied state.
+`reload spells` compiles every `*.lua` file at once into a candidate registry
+and validates the new XML (schema + `<manual_cast>` names); the live Lua
+registry and XML are swapped in only if validation passes. An error in the XML
+cancels the whole reload. An error in a Lua file does not hold the XML back: the
+XML reloads, the previous working Lua registry stays, and `<manual_cast>` names
+are checked against it. The gods get «Lua-обработчики заклинаний не
+перезагружены, работают прежние: <reason>». So a broken `.lua` does not block
+`spells.xml` edits, Vedun's included.
 
 A save from `luaspelledit` leaves no mismatch either: if the registry does not
 take the new version (say, another broken file lies next to it), the previous

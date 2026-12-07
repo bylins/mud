@@ -8,6 +8,7 @@
 #include "gameplay/abilities/talents_actions.h"
 #include "engine/structs/structs.h"
 #include "engine/structs/info_container.h"
+#include "engine/scripting/lua/lua_spell_handler.h"
 #include "gameplay/abilities/feats_constants.h"
 
 #include <filesystem>
@@ -48,6 +49,16 @@ class SpellsLoader : virtual public cfg_manager::IEditableCfgLoader {
 	[[nodiscard]] std::string CanonicalElementId(const std::string &id) const final;
 	[[nodiscard]] parser_wrapper::DataNode CreateElementNode(parser_wrapper::DataNode root, const std::string &id) const final;
 };
+
+// The Lua side of a spells.xml reload. A Lua directory that does not build does not cancel the
+// XML reload: `rebuilt` stays false, the live registry is kept, `handler_names` are its names
+// (what <manual_cast> is checked against), and the gods are told why.
+struct SpellsReloadLua {
+	bool rebuilt{false};
+	std::vector<std::string> handler_names;
+	lua_scripting::LuaSpellRegistryCandidate candidate;
+};
+SpellsReloadLua PrepareLuaRegistryForSpellsReload(const std::filesystem::path &directory);
 
 // Result of a single in-game Lua handler edit-and-save; unlike SpellsLoader::Reload, this
 // never re-parses spells.xml.

@@ -312,6 +312,28 @@ TEST_F(LuaManualRegistryTest, SaveThatRegistryRejectsLeavesFileAsItWas) {
 	EXPECT_EQ(v2, ReadFileText(directory_ / "TestSaved.lua"));
 }
 
+// A broken .lua must not hold back a spells.xml reload: the live registry stays and its names
+// are what <manual_cast> is checked against.
+TEST_F(LuaManualRegistryTest, SpellsReloadKeepsLiveLuaRegistryWhenDirectoryIsBroken) {
+	Write("TestLive.lua", "return function(ctx) return true end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+
+	Write("TestNew.lua", "return function(ctx) return true end\n");
+	Write("TestBroken.lua", "return function(ctx) if then end\n");
+	const auto kept = spells::PrepareLuaRegistryForSpellsReload(directory_);
+	EXPECT_FALSE(kept.rebuilt);
+	EXPECT_EQ(std::vector<std::string>{"TestLive"}, kept.handler_names);
+
+	std::filesystem::remove(directory_ / "TestBroken.lua");
+	const auto rebuilt = spells::PrepareLuaRegistryForSpellsReload(directory_);
+	EXPECT_TRUE(rebuilt.rebuilt);
+	EXPECT_EQ((std::vector<std::string>{"TestLive", "TestNew"}), rebuilt.handler_names);
+	// Preparing does not commit: Reload commits only after the XML is accepted.
+	EXPECT_EQ(std::vector<std::string>{"TestLive"}, lua_scripting::LuaScriptEngine::SpellHandlerNames());
+}
+
 TEST_F(LuaManualRegistryTest, RuntimeErrorCarriesLuaErrorText) {
 	Write("TestBoom.lua", "return function(ctx) error(\"boom-marker\") end\n");
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);

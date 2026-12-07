@@ -172,19 +172,31 @@ void SpellsLoader::Load(DataNode data) {
 	}
 }
 
-void SpellsLoader::Reload(DataNode data) {
-	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(
-			lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
-	if (!lua_registry.success) {
-		err_log("Reloading spells was canceled: %s", lua_registry.error.c_str());
-		return;
+SpellsReloadLua PrepareLuaRegistryForSpellsReload(const std::filesystem::path &directory) {
+	SpellsReloadLua result;
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory);
+	if (lua_registry.success) {
+		result.rebuilt = true;
+		result.handler_names = std::move(lua_registry.handler_names);
+		result.candidate = std::move(lua_registry.candidate);
+		return result;
 	}
+	mudlog(fmt::format("Lua-обработчики заклинаний не перезагружены, работают прежние: {}", lua_registry.error),
+		   LGH, kLvlImmortal, SYSLOG, true);
+	result.handler_names = lua_scripting::LuaScriptEngine::SpellHandlerNames();
+	return result;
+}
+
+void SpellsLoader::Reload(DataNode data) {
+	// A broken .lua file must not hold back a spells.xml edit: the XML reloads against the live
+	// Lua registry, which stays as it is.
+	auto lua = PrepareLuaRegistryForSpellsReload(lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
 	if (!MUD::Spells().Validate(data.Children())) {
 		err_log("Reloading spells was canceled: spell XML validation failed.");
 		return;
 	}
 	std::string handler_error;
-	if (!ValidateManualHandlerNames(data, lua_registry.handler_names, handler_error)) {
+	if (!ValidateManualHandlerNames(data, lua.handler_names, handler_error)) {
 		err_log("Reloading spells was canceled: %s", handler_error.c_str());
 		return;
 	}
@@ -193,11 +205,12 @@ void SpellsLoader::Reload(DataNode data) {
 		err_log("Reloading spells was canceled: spell XML commit failed.");
 		return;
 	}
-	const auto handler_count = lua_registry.handler_names.size();
-	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
+	if (lua.rebuilt) {
+		lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua.candidate));
+		LogLuaRegistryLoaded(lua.handler_names.size(), "reloaded");
+	}
 	feats::BuildTalentPatchIndex();
 	vedun::RegisterEditorEnums();
-	LogLuaRegistryLoaded(handler_count, "reloaded");
 }
 
 // Unlike Reload() above, this never touches spells.xml -- only the one .lua file changes, and
