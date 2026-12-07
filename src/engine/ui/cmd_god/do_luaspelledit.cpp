@@ -107,7 +107,7 @@ void CommitLuaSpellEditSave(DescriptorData *d, const std::shared_ptr<LuaSpellEdi
 				&& std::filesystem::exists(LuaScriptEngine::SpellHandlerPath(directory, session->handler_name, true), fs_error));
 	const auto save_result = save_disabled
 			? spells::SaveDisabledLuaSpellHandler(session->handler_name, session->buffer, directory)
-			: spells::SaveAndReloadLuaSpellHandler(session->handler_name, session->buffer);
+			: spells::SaveAndReloadLuaSpellHandler(session->handler_name, session->buffer, directory);
 	if (save_result.success) {
 		if (save_disabled) {
 			iosystem::write_to_output(fmt::format(

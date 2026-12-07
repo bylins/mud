@@ -560,6 +560,10 @@ error in any Lua file, or in the XML itself, cancels the whole reload — the
 previous working registry and the current XML are left untouched, so there's
 no half-applied state.
 
+A save from `luaspelledit` leaves no mismatch either: if the registry does not
+take the new version (say, another broken file lies next to it), the previous
+file is put back and the editor reports «файл не изменен: <reason>».
+
 #### 3.8.5 `<summon>` — spawn a charmed minion *(issue.summon-pipeline)*
 
 ```xml

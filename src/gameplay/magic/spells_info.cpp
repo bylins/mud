@@ -13,6 +13,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <optional>
 #include <set>
 
 #include <fmt/format.h>
@@ -200,7 +202,8 @@ void SpellsLoader::Reload(DataNode data) {
 
 // Unlike Reload() above, this never touches spells.xml -- only the one .lua file changes, and
 // only the Lua registry is rebuilt+committed.
-LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source) {
+LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source,
+		const std::filesystem::path &directory) {
 	LuaHandlerSaveResult result;
 	const auto validation = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(name, source);
 	if (!validation.success) {
@@ -208,8 +211,27 @@ LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const
 		return result;
 	}
 
-	const auto &directory = lua_scripting::LuaScriptEngine::SpellHandlerDirectory();
 	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, name, false);
+	// Keep what is on disk now: if the registry does not take the new version, put it back, so
+	// the file never differs from what the server runs.
+	std::optional<std::string> previous;
+	std::error_code fs_error;
+	if (std::filesystem::exists(path, fs_error)) {
+		std::ifstream input(path, std::ios::binary);
+		std::string content;
+		if (input.is_open()) {
+			content.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+		}
+		if (!input.is_open() || input.bad()) {
+			result.error = "не удалось прочитать прежнюю версию '" + path.string() + "', файл не изменен";
+			return result;
+		}
+		previous = std::move(content);
+	} else if (fs_error) {
+		result.error = "не удалось проверить '" + path.string() + "': " + fs_error.message();
+		return result;
+	}
+
 	std::string write_error;
 	if (!WriteLuaHandlerFile(path, source, write_error)) {
 		result.error = write_error;
@@ -218,7 +240,23 @@ LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const
 
 	std::string rebuild_error;
 	if (!RebuildAndCommitLuaRegistry(directory, "hot-reloaded (single handler)", rebuild_error)) {
-		result.error = "файл '" + path.string() + "' записан, но не применен: " + rebuild_error;
+		std::string restore_error;
+		if (previous) {
+			WriteLuaHandlerFile(path, *previous, restore_error);
+		} else {
+			std::error_code remove_error;
+			std::filesystem::remove(path, remove_error);
+			if (remove_error) {
+				restore_error = remove_error.message();
+			}
+		}
+		if (restore_error.empty()) {
+			result.error = "файл не изменен: " + rebuild_error;
+		} else {
+			err_log("Cannot restore Lua manual handler file '%s': %s", path.string().c_str(), restore_error.c_str());
+			result.error = rebuild_error + ". Вернуть прежнюю версию '" + path.string()
+					+ "' не удалось: " + restore_error;
+		}
 		return result;
 	}
 	result.success = true;

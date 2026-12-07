@@ -55,7 +55,10 @@ struct LuaHandlerSaveResult {
 	bool success{false};
 	std::string error;
 };
-LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source);
+// Writes <name>.lua and rebuilds the registry from `directory`. If the registry does not take the
+// new version, the previous file (or its absence) is put back: disk never differs from what runs.
+LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source,
+		const std::filesystem::path &directory);
 // Writes <name>.lua.off without touching the registry: an edit to a disabled handler stays off.
 LuaHandlerSaveResult SaveDisabledLuaSpellHandler(const std::string &name, const std::string &source,
 		const std::filesystem::path &directory);

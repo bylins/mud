@@ -24,6 +24,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -275,6 +276,40 @@ TEST_F(LuaManualRegistryTest, SavingDisabledHandlerWritesOffFileOnly) {
 	EXPECT_FALSE(spells::SaveDisabledLuaSpellHandler(
 			"TestBad", "return function(ctx) if then end\n", directory_).success);
 	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestBad.lua.off"));
+}
+
+namespace {
+std::string ReadFileText(const std::filesystem::path &path) {
+	std::ifstream input(path, std::ios::binary);
+	return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+}  // namespace
+
+// A save the registry does not take (here: a broken file next to it) must leave the disk as it
+// was, so the file never differs from what the server runs.
+TEST_F(LuaManualRegistryTest, SaveThatRegistryRejectsLeavesFileAsItWas) {
+	const std::string v1 = "return function(ctx) return true end\n";
+	const std::string v2 = "return function(ctx) return false end\n";
+	Write("TestSaved.lua", v1);
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+	Write("TestBroken.lua", "return function(ctx) if then end\n");
+
+	const auto changed = spells::SaveAndReloadLuaSpellHandler("TestSaved", v2, directory_);
+	EXPECT_FALSE(changed.success);
+	EXPECT_NE(std::string::npos, changed.error.find("файл не изменен")) << changed.error;
+	EXPECT_EQ(v1, ReadFileText(directory_ / "TestSaved.lua"));
+
+	const auto fresh = spells::SaveAndReloadLuaSpellHandler("TestFresh", v1, directory_);
+	EXPECT_FALSE(fresh.success);
+	EXPECT_FALSE(std::filesystem::exists(directory_ / "TestFresh.lua"));
+	EXPECT_EQ(std::vector<std::string>{"TestSaved"}, lua_scripting::LuaScriptEngine::SpellHandlerNames());
+
+	std::filesystem::remove(directory_ / "TestBroken.lua");
+	const auto saved = spells::SaveAndReloadLuaSpellHandler("TestSaved", v2, directory_);
+	ASSERT_TRUE(saved.success) << saved.error;
+	EXPECT_EQ(v2, ReadFileText(directory_ / "TestSaved.lua"));
 }
 
 TEST_F(LuaManualRegistryTest, RuntimeErrorCarriesLuaErrorText) {
