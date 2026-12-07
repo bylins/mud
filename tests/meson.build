@@ -146,6 +146,7 @@ test_sources = files(
     'common_messages.cpp',
     'lua.manual_dispatcher.cpp',
     'lua.formatter.cpp',
+    'magic.cast_on_target.cpp',
     'skill_messages.cpp',
     'fight_messages.cpp',
     'file_crc.cpp',

@@ -254,6 +254,9 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry) {
 	const ESpell spell_id = ctx.spell_id();
 	const auto &action = ctx.action_or_default();
 	ctx.is_entry_action = is_entry;  // stages read this via ctx.CompetenceBase()
+	// The same ctx walks every target and action of the cast: a kill on an earlier target must not
+	// mark this one dead (the lethal-result check after the manual stage reads this flag).
+	ctx.is_vict_dead = false;
 	// Dead-target guard: a later action may aim at someone an earlier action
 	// already killed; never run stages on a corpse -- skip it, the cast continues for the rest.
 	if (cvict && cvict->purged()) {
