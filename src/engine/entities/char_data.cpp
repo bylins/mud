@@ -446,7 +446,15 @@ CharData *CharData::get_protecting() const {
 }
 
 void CharData::SetEnemy(CharData *enemy) {
+	static unsigned long long enemy_order = 0;
+	if (enemy && enemy != fight_targets_.enemy) {
+		fight_targets_.enemy_since = ++enemy_order;
+	}
 	fight_targets_.enemy = enemy;
+}
+
+unsigned long long CharData::GetEnemySince() const {
+	return fight_targets_.enemy_since;
 }
 
 CharData *CharData::GetEnemy() const {

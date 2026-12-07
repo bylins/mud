@@ -18,6 +18,7 @@
 #include "gameplay/affects/affect_data.h"
 #include "gameplay/magic/magic_utils.h"
 #include "engine/entities/char_data.h"
+#include "gameplay/mechanics/saving.h"     // ItemSavings
 #include "gameplay/magic/magic.h"          // BuildEquipmentMaterializedAffect + EmitAffectImpose (set-affect materialization)
 #include "gameplay/affects/affect_handler.h"  // RemoveAffect (iterator)
 #include "utils/utils.h"
@@ -1281,12 +1282,14 @@ void activ_sum::update(CharData *ch) {
 	reconcile_set_affects(ch, affects);
 }
 
-void activ_sum::apply_affects(CharData *ch) const {
+void activ_sum::apply_affects(CharData *ch, ItemSavings &item_savings) const {
 	// issue.equipment-affects-improve: the set's equipment AFFECTS are now materialized as real
 	// Affects by reconcile_set_affects (called from update); only the stat applies + damage
 	// bonuses are re-derived here.
 	for (auto &&i : apply) {
-		affect_modify(ch, i.location, i.modifier, static_cast<EAffect>(0), true);
+		if (!item_savings.Collect(i.location, i.modifier)) {
+			affect_modify(ch, i.location, i.modifier, static_cast<EAffect>(0), true);
+		}
 	}
 	if (bonus.phys_dmg > 0)
 		affect_modify(ch, EApply::kPhysicDamagePercent, bonus.phys_dmg, static_cast<EAffect>(0), true);

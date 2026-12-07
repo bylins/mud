@@ -20,6 +20,7 @@ namespace currencies {
 // Canonical text_id keys for the built-in currencies.
 inline const std::string kGold = "kKuna";
 inline const std::string kGlory = "kGlory";
+inline const std::string kTempGlory = "kTempGlory";
 inline const std::string kCopperGrivnaId = "kCopperGrivna";
 
 // The amount of one currency the owner holds: in hand and in the bank/casket.

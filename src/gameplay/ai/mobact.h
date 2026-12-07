@@ -18,6 +18,12 @@ extern const short kCharacterHpForMobPriorityAttack;
 
 void mobile_activity(int activity_level, int missed_pulses);
 int perform_mob_switch(CharData *ch);
+// Хватка строя: моб, который бьет игрока из группы, пробует сменить цель (лишний -- каждый раунд,
+// удержанный -- с шансом по уму). on_group_entry -- в клетку вошла группа: пробуют только лишние.
+// false -- цель моба не в группе, хватка тут ни при чем (работает прежняя смена цели).
+bool TryGripSwitch(CharData *mob, bool on_group_entry);
+// В клетку вошел игрок из группы: лишние мобы на его товарищах сразу ищут новую цель.
+void OnGroupEnter(CharData *ch);
 // respect_sneak: true -- крадущихся моб пропускает, false -- кража не учитывается вовсе.
 void do_aggressive_room(CharData *ch, bool respect_sneak);
 bool find_master_charmice(CharData *charmice);

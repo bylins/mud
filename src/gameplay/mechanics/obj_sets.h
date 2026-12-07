@@ -17,6 +17,8 @@
 #include <set>
 #include "engine/core/char_equip_flags.h"   // CharEquipFlag(s) for set-activation API
 
+class ItemSavings;
+
 /// версия сетовых наборов по принципу навешивания аффектов на чара, а не на
 /// конкретные предметы, подменяя их родные статы + как бонус полноценное олц
 namespace obj_sets {
@@ -88,7 +90,9 @@ struct activ_sum {
 	void DoClear();
 
 	void update(CharData *ch);
-	void apply_affects(CharData *ch) const;
+	// Отрицательные спас-броски комплекта уходят в item_savings: они вещевые и сжимаются
+	// вместе с apply самих вещей (ItemSavings, saving.h).
+	void apply_affects(CharData *ch, ItemSavings &item_savings) const;
 
 	int get_skill(const ESkill num) const;
 

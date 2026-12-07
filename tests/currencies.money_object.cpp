@@ -37,8 +37,10 @@ TEST(CurrencyMoneyObject, RealConfigAllowsEverythingButGlory) {
 	const auto verdicts = Verdicts("cfg/economics/currencies.xml");
 	ASSERT_FALSE(verdicts.empty());
 	for (const auto &[text_id, allowed] : verdicts) {
-		EXPECT_EQ(allowed, text_id != "kGlory") << text_id;
+		EXPECT_EQ(allowed, !currencies::IsGlory(text_id)) << text_id;
 	}
+	EXPECT_FALSE(verdicts.at("kGlory"));
+	EXPECT_FALSE(verdicts.at("kTempGlory"));
 	// Ровно та валюта, на которой споткнулся #4296, и та, что оказалась под её номером.
 	EXPECT_TRUE(verdicts.at("kSnowflake"));
 	EXPECT_TRUE(verdicts.at("kBronzeGrivna"));
@@ -72,12 +74,16 @@ TEST(CurrencyMoneyObject, DropBanDoesNotForbidTheItem) {
 			 R"(<currency text_id="kGlory" vnum="1" mode="kEnabled">)"
 			 R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" />)"
 			 R"(<flags locked="Y" /></currency>)"
+			 R"(<currency text_id="kTempGlory" vnum="10" mode="kEnabled">)"
+			 R"(<permits give="1" obj="1" bank="1" transfer="1" transfer_other="1" />)"
+			 R"(<flags locked="Y" /></currency>)"
 			 R"(</currencies>)";
 	}
 	const auto verdicts = Verdicts(kSrc);
 	std::remove(kSrc);
 	EXPECT_TRUE(verdicts.at("kSnowflake"));
 	EXPECT_FALSE(verdicts.at("kGlory"));   // славу не разрешает и obj="1": она отсечена в коде
+	EXPECT_FALSE(verdicts.at("kTempGlory"));
 }
 
 }  // namespace

@@ -861,7 +861,7 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 		case 58: on_off_mode ? vict->SetFlag(EPlrFlag::kKiller) : vict->UnsetFlag(EPlrFlag::kKiller);
 			break;
 		case 59: { // флаг реморта
-			if (value > 1 && value < 75) {
+			if (value > 1 && value <= kMaxRemort) {
 				const std::string remort_note =
 					fmt::format("Иммортал {} установил реморт {}  для игрока {} ", GET_NAME(ch), value, GET_NAME(vict));
 				AddKarma(vict, remort_note, GET_NAME(ch));

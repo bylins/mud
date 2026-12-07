@@ -192,6 +192,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `pcracemsg` | `cfg/messages/ru/pc_race_msg.xml` |
 | `piety` | `cfg/mechanics/piety.xml` (элементы `sacrifice`, `prayer`, `growth`) |
 | `region` | `cfg/mechanics/regions.xml` |
+| `remort` | `cfg/remort.xml` (элементы `system`, `abilities_reset`, `skill_cap`, `hp`, `moves`, `prices`) |
 | `regionmsg` | `cfg/messages/ru/region_msg.xml` |
 | `rentmsg` | `cfg/messages/ru/rent_msg.xml` |
 | `room_affects` | `cfg/affects/room_affects.xml` |

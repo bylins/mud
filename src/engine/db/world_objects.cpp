@@ -106,6 +106,18 @@ ObjData::shared_ptr WorldObjects::create_blank() {
 	return blank; //вместо -1 вставим реальный объект
 }
 
+void SetTestZoneObjectFlags(ObjData *obj) {
+	obj->set_extra_flag(EObjFlag::kNolocate);
+	obj->set_extra_flag(EObjFlag::kLimitedTimer);
+	obj->set_extra_flag(EObjFlag::kTransformed);
+	obj->set_extra_flag(EObjFlag::kNosell);
+}
+
+bool IsTestZoneObject(ObjRnum rnum) {
+	const auto zone = obj_proto.zone(rnum);
+	return zone != -1 && zone_table[zone].under_construction;
+}
+
 ObjData::shared_ptr WorldObjects::create_from_prototype_by_vnum(ObjVnum vnum) {
 	const auto rnum = GetObjRnum(vnum);
 	if (rnum < 0) {
@@ -119,8 +131,7 @@ ObjData::shared_ptr WorldObjects::create_from_prototype_by_vnum(ObjVnum vnum) {
 ObjData::shared_ptr WorldObjects::create_from_prototype_by_rnum(ObjRnum rnum) {
 	auto new_object = create_raw_from_prototype_by_rnum(rnum);
 	if (new_object) {
-		rnum = obj_proto.zone(rnum);
-		if (rnum != -1 && zone_table[rnum].under_construction) {
+		if (IsTestZoneObject(rnum)) {
 			// модификация объектов тестовой зоны
 			// Единица таймера -- один проход obj_point_update, а он заведен на kSecsPerMudHour
 			// (60 реальных секунд), то есть таймер считается реальными минутами. Было 30 минут:
@@ -128,10 +139,7 @@ ObjData::shared_ptr WorldObjects::create_from_prototype_by_rnum(ObjRnum rnum) {
 			// Два часа реального времени хватает на сеанс работы в зоне.
 			constexpr int TEST_OBJECT_TIMER = 120;
 			new_object->set_timer(TEST_OBJECT_TIMER);
-			new_object->set_extra_flag(EObjFlag::kNolocate);
-			new_object->set_extra_flag(EObjFlag::kLimitedTimer);
-			new_object->set_extra_flag(EObjFlag::kTransformed);
-			new_object->set_extra_flag(EObjFlag::kNosell);
+			SetTestZoneObjectFlags(new_object.get());
 		}
 		new_object->clear_proto_script();
 		if (new_object->get_type() == EObjType::kLiquidContainer) {
@@ -398,7 +406,9 @@ void WorldObjects::GetObjListByVnum(const ObjVnum vnum, std::list<ObjData *> &re
 }
 
 void WorldObjects::AddToExtractedList(ObjData *obj) {
-	if (obj) { log("[objlife] AddToExtractedList %s #%d room %d at %s", obj->get_PName(grammar::ECase::kNom).c_str(), GET_OBJ_VNUM(obj), get_room_where_obj(obj), ObjLocDesc(obj).c_str()); }
+	if (obj) {
+		LogObjLife("AddToExtractedList", obj);
+	}
 	lua_scripting::LuaScriptEngine::CancelWaitsForObject(obj);
 	const ObjData::shared_ptr object_ptr = get_by_raw_ptr(obj);
 
@@ -412,7 +422,7 @@ void WorldObjects::AddToExtractedList(ObjData *obj) {
 void WorldObjects::PurgeExtractedList() {
 	if (!m_extracted_list.empty()) {
 		for (auto it : m_extracted_list) {
-			ExtractObjFromWorld(it, false);
+			ExtractObjFromWorld(it);
 		}
 		m_extracted_list.clear();
 	}

@@ -957,7 +957,7 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 	long buy_price = obj->get_cost();
 	// валюта выплаты при скупке: валюта магазина, если её разрешено выдавать; иначе золото
 	const std::string &payout_currency =
-		(currency == currencies::kGlory || !MUD::Currencies().FindAvailableItem(currency).MerchantPayout())
+		(currencies::IsGlory(currency) || !MUD::Currencies().FindAvailableItem(currency).MerchantPayout())
 		? currencies::kGold : currency;
 	long buy_price_old = get_sell_price(obj);
 

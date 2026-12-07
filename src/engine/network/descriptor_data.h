@@ -99,7 +99,8 @@ enum class EConState : uint8_t {
   kInit = 57,               // just connected
   kAdminAPI = 58,           // Admin API connection
   kVedun = 59,              // Vedun data editor (issue.vedun-editor)
-  kLuaSpellEdit = 60        // Lua manual-cast spell handler editor (issue.lua-spells-admin)
+  kAgreement = 60,          // согласие с пользовательским соглашением при создании персонажа
+  kLuaSpellEdit = 61        // Lua manual-cast spell handler editor (issue.lua-spells-admin)
 };
 // Номера оставлены, чтобы было удобней ориентироваться в списке описаний -- Svent
 // не забываем отражать новые состояния в connection_descriptions -- Krodo

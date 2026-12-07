@@ -51,4 +51,9 @@
 		<clan tax="0" tax_cap="0" tax_free="100" />
 		<flags account_shared="N" locked="N" />
 	</currency>
+	<currency text_id="kTempGlory" vnum="10" mode="kEnabled">
+		<permits give="0" obj="0" bank="0" transfer="0" transfer_other="0" transfer_tax="5" transfer_tax_min="5" drop="0" />
+		<clan tax="0" tax_cap="0" tax_free="100" />
+		<flags account_shared="N" locked="Y" />
+	</currency>
 </currencies>

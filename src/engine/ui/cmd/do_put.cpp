@@ -190,7 +190,7 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			SendMsgToChar("Следует указать чиста конкретную сумму.\r\n", ch);
 			return;
 		}
-		if (money_cur->GetId() == currencies::kGloryVnum || !money_cur->IsObjectable()) {
+		if (currencies::IsGlory(money_cur->GetId()) || !money_cur->IsObjectable()) {
 			SendMsgToChar("Эту валюту нельзя положить в контейнер.\r\n", ch);
 			return;
 		}

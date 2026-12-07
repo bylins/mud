@@ -1675,6 +1675,37 @@ static void HandleGetNewPassword(DescriptorData *d, char *argument) {
 	return;
 }
 
+// Пользовательское соглашение (справка соглашение) -- до выбора профессии нового персонажа.
+// Отдельной отметки в сейве нет: создать персонажа, не приняв соглашение, нельзя.
+static void ShowAgreement(DescriptorData *d) {
+	char topic[] = "соглашение";
+	iosystem::write_to_output("\r\n", d);
+	do_help(d->character.get(), topic, 0, 0);
+	iosystem::write_to_output("\r\nВы принимаете пользовательское соглашение? [ да / нет ]: ", d);
+	d->state = EConState::kAgreement;
+}
+
+static void HandleAgreement(DescriptorData *d, char *argument) {
+	if (pre_help(d->character.get(), argument)) {
+		iosystem::write_to_output("\r\nВы принимаете пользовательское соглашение? [ да / нет ]: ", d);
+		return;
+	}
+	skip_spaces(&argument);
+	if (utils::IsAbbr(argument, "да") || utils::IsAbbr(argument, "yes")) {
+		log("Agreement accepted: %s [%s]", GET_PC_NAME(d->character), d->host);
+		DisplaySelectCharClassMenu(d);
+		iosystem::write_to_output(
+			"\r\nВаша профессия? (Для более полной информации вы можете набрать 'справка <интересующая профессия>'): ",
+			d);
+		d->state = EConState::kQclass;
+	} else if (utils::IsAbbr(argument, "нет") || utils::IsAbbr(argument, "no")) {
+		iosystem::write_to_output("\r\nБез согласия персонажа создать нельзя. До встречи!\r\n", d);
+		d->state = EConState::kClose;
+	} else {
+		iosystem::write_to_output("\r\nОтветьте 'да' или 'нет': ", d);
+	}
+}
+
 static void HandleConfirmNewPassword(DescriptorData *d, char *argument) {
 	char buffer[kMaxStringLength];
 	if (!Password::compare_password(d->character.get(), argument)) {
@@ -1689,11 +1720,7 @@ static void HandleConfirmNewPassword(DescriptorData *d, char *argument) {
 	}
 
 	if (d->state == EConState::kCnfpasswd) {
-		DisplaySelectCharClassMenu(d);
-		iosystem::write_to_output(
-			"\r\nВаша профессия? (Для более полной информации вы можете набрать 'справка <интересующая профессия>'): ",
-			d);
-		d->state = EConState::kQclass;
+		ShowAgreement(d);
 	} else {
 		sprintf(buffer, "%s заменил себе пароль.", GET_NAME(d->character));
 		AddKarma(d->character.get(), buffer, "");
@@ -2265,6 +2292,10 @@ void ProcessLoginInput(DescriptorData *d, char *argument) {
 		case EConState::kCnfpasswd:
 		case EConState::kChpwdVrfy:
 			HandleConfirmNewPassword(d, argument);
+			break;
+
+		case EConState::kAgreement:
+			HandleAgreement(d, argument);
 			break;
 
 		case EConState::kQsex:    // query sex of new user

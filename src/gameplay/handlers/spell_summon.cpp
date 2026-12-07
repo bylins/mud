@@ -16,6 +16,7 @@
 #include "gameplay/clans/house.h"
 #include "gameplay/mechanics/sight.h"
 #include "engine/core/char_handler.h"
+#include "gameplay/ai/mobact.h"
 
 // SummonFollowingCharmices: single-use helper for SpellSummon (kept file-local).
 static void SummonFollowingCharmices(CharData *ch, CharData *victim, RoomRnum vic_room, RoomRnum ch_room) {
@@ -184,6 +185,8 @@ EStageResult SpellSummon(ActionContext &ctx) {
 	mount::Dismount(victim);
 	sight::look_at_room(victim, 0);
 	SummonFollowingCharmices(ch, victim, vic_room, ch_room);
+	// Вошел не шагом: лишние мобы на товарищах сразу ищут новую цель, как при входе шагом.
+	mob_ai::OnGroupEnter(victim);
 	greet_mtrigger(victim, -1);
 	greet_otrigger(victim, -1);
 	return EStageResult::kSuccess;

@@ -26,6 +26,8 @@
 #include "engine/entities/zone.h"
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/mechanics/glory.h"         // Glory::add_glory
+#include "administration/karma.h"            // AddKarma
 #include "gameplay/mechanics/bonus.h"
 #include "utils/logger.h"                  // SendToTC
 #include "gameplay/mechanics/dungeons.h"   // kZoneStartDungeons
@@ -37,6 +39,7 @@
 #include "engine/structs/structs.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -77,6 +80,42 @@ namespace {
 const int kExpImpl = 2000000000;
 std::vector<double> g_coeffs;                                  // remort -> exp multiplier
 std::unordered_map<std::string, std::vector<long>> g_tables;   // table id -> base exp by level
+
+// <remort_surcharge>: полосы надбавки к цене перевоплощения.
+struct SurchargeBand {
+	int from;
+	int to;
+	double step;
+};
+std::vector<SurchargeBand> g_surcharge;
+
+// <death_loss>: знаменатель потери при смерти растет по прямой начиная с from.
+struct DeathLossCfg {
+	bool set = false;
+	int from = 30;
+	double base = 6.0;
+	double step = 0.05;
+};
+DeathLossCfg g_death_loss;
+
+// <remort_conversion>: однократный пересчет перевоплощений и возмещение славой.
+struct ConversionCfg {
+	bool enabled = false;
+	int protect = 30;
+	int glory_per_remort = 280;
+	int glory_round = 1000;
+};
+ConversionCfg g_conversion;
+
+double AttrDouble(const parser_wrapper::DataNode &node, const char *key, double def) {
+	const std::string value = parse::AttrStr(node, key);
+	if (value.empty()) {
+		return def;
+	}
+	char *end = nullptr;
+	const double result = std::strtod(value.c_str(), &end);
+	return (end && *end == '\0') ? result : def;
+}
 
 // One-shot English diagnostic to the error log when a grant is attempted with no usable table.
 void ReportBrokenExpTable() {
@@ -404,6 +443,7 @@ void gain_battle_exp(CharData *ch, CharData *victim, int dam) {
 	if (!ch->IsNpc() && OkGainExp(ch, victim)) {
 		int max_exp = std::min(max_exp_gain_pc(ch), (GetRealLevel(victim) * victim->get_max_hit() + 4) /
 			(5 * std::max(1, remort::GetRealRemort(ch) - (RemortCoefficientCount() - 1) - 1)));
+		max_exp = static_cast<int>(max_exp / RemortSurcharge(remort::GetRealRemort(ch)));
 		double coeff = std::min(dam, victim->get_hit()) / static_cast<double>(victim->get_max_hit());
 		int battle_exp = std::max(1, static_cast<int>(max_exp * coeff));
 		if (Bonus::is_bonus_active(Bonus::EBonusType::BONUS_WEAPON_EXP) && Bonus::can_get_bonus_exp(ch)) {
@@ -420,6 +460,7 @@ void gain_battle_exp(CharData *ch, CharData *victim, int dam) {
 		if (master && OkGainExp(master, victim)) {
 			int max_exp = std::min(max_exp_gain_pc(master), (GetRealLevel(victim) * victim->get_max_hit() + 4) /
 				(5 * std::max(1, remort::GetRealRemort(master) - (RemortCoefficientCount() - 1) - 1)));
+			max_exp = static_cast<int>(max_exp / RemortSurcharge(remort::GetRealRemort(master)));
 
 			double coeff = std::min(dam, victim->get_hit()) / static_cast<double>(victim->get_max_hit());
 			int battle_exp = std::max(1, static_cast<int>(max_exp * coeff));
@@ -436,6 +477,87 @@ int RemortCoefficientCount() {
 	return static_cast<int>(g_coeffs.size());
 }
 
+double KillExpRemortDivisor(int remort) {
+	return std::max(1.0, 0.5 * (remort - (RemortCoefficientCount() - 1)));
+}
+
+double RemortSurcharge(int remort) {
+	double surcharge = 1.0;
+	for (const auto &band : g_surcharge) {
+		const int passed = std::min(remort, band.to) - band.from + 1;
+		if (passed > 0) {
+			surcharge += band.step * passed;
+		}
+	}
+	return std::max(1.0, surcharge);
+}
+
+double DeathLossDivisor(int remort) {
+	if (!g_death_loss.set || remort < g_death_loss.from) {
+		return 3 + std::min(3, remort / 5);
+	}
+	return std::max(1.0, g_death_loss.base + (remort - g_death_loss.from) * g_death_loss.step);
+}
+
+int ConvertRemort(int old_remort) {
+	if (old_remort <= g_conversion.protect) {
+		return old_remort;
+	}
+	// Опыт сверх protect по старой цене раскладывается по новой. Множитель таблицы опыта
+	// после 14-го перевоплощения постоянный, поэтому сравниваются только делители.
+	double effort = 0.0;
+	for (int r = g_conversion.protect; r < old_remort; ++r) {
+		effort += KillExpRemortDivisor(r);
+	}
+	int result = g_conversion.protect;
+	while (result < old_remort) {
+		const double price = KillExpRemortDivisor(result) * RemortSurcharge(result);
+		if (effort < price) {
+			break;
+		}
+		effort -= price;
+		++result;
+	}
+	return result;
+}
+
+int RemortConversionGlory(int lost_remorts) {
+	if (lost_remorts <= 0 || g_conversion.glory_per_remort <= 0) {
+		return 0;
+	}
+	const int exact = lost_remorts * g_conversion.glory_per_remort;
+	const int round = std::max(1, g_conversion.glory_round);
+	return (exact + round / 2) / round * round;
+}
+
+bool ApplyRemortConversion(CharData *ch) {
+	if (!g_conversion.enabled || ch->IsNpc() || ch->get_disposable_flag(DIS_REMORT_CONVERSION)) {
+		return false;
+	}
+	ch->set_disposable_flag(DIS_REMORT_CONVERSION);
+	const int old_remort = ch->get_remort();
+	const int new_remort = ConvertRemort(old_remort);
+	if (new_remort == old_remort) {
+		return false;
+	}
+	ch->set_remort(new_remort);
+	// умения выше нового предела 80 + 5 * перевоплощения срезаются до предела
+	remort::SetSkillAfterRemort(ch);
+	const int glory = RemortConversionGlory(old_remort - new_remort);
+	if (glory > 0) {
+		Glory::add_glory(ch->get_uid(), glory);
+	}
+	SendMsgToChar(ch,
+		"%sПо новым правилам перевоплощения ваши %d перевоплощений стали %d. "
+		"В возмещение вы получили %d временной славы.%s\r\n",
+		kColorBoldGrn, old_remort, new_remort, glory, kColorNrm);
+	AddKarma(ch, fmt::format("remort conversion from {} to {}, glory {}", old_remort, new_remort, glory),
+			 "experience_table.xml remort_conversion");
+	mudlog(fmt::format("{} remort conversion {} -> {}, glory {}", GET_NAME(ch), old_remort, new_remort, glory),
+		   LogMode::BRF, kLvlImmortal, EOutputStream::SYSLOG, true);
+	return true;
+}
+
 bool CanGainExp(const CharData *ch) {
 	if (g_coeffs.empty()) {
 		return false;
@@ -447,6 +569,9 @@ bool CanGainExp(const CharData *ch) {
 void ExperienceTableLoader::Load(parser_wrapper::DataNode data) {
 	g_coeffs.clear();
 	g_tables.clear();
+	g_surcharge.clear();
+	g_death_loss = DeathLossCfg();
+	g_conversion = ConversionCfg();
 	for (auto section : data.Children()) {
 		const std::string name = section.GetName();
 		if (name == "remort_coefficients") {
@@ -463,6 +588,25 @@ void ExperienceTableLoader::Load(parser_wrapper::DataNode data) {
 				}
 				g_coeffs.push_back(numerator / denominator);
 			}
+		} else if (name == "remort_surcharge") {
+			for (auto band : section.Children()) {
+				SurchargeBand b{parse::AttrInt(band, "from", 0), parse::AttrInt(band, "to", 0),
+								AttrDouble(band, "step", 0.0)};
+				if (b.from > 0 && b.to >= b.from && b.step >= 0.0) {
+					g_surcharge.push_back(b);
+				}
+			}
+		} else if (name == "death_loss") {
+			g_death_loss.set = true;
+			g_death_loss.from = parse::AttrInt(section, "from", g_death_loss.from);
+			g_death_loss.base = AttrDouble(section, "base", g_death_loss.base);
+			g_death_loss.step = AttrDouble(section, "step", g_death_loss.step);
+		} else if (name == "remort_conversion") {
+			g_conversion.enabled = parse::AttrStr(section, "enabled") == "Y";
+			g_conversion.protect = parse::AttrInt(section, "protect", g_conversion.protect);
+			g_conversion.glory_per_remort =
+				parse::AttrInt(section, "glory_per_remort", g_conversion.glory_per_remort);
+			g_conversion.glory_round = parse::AttrInt(section, "glory_round", g_conversion.glory_round);
 		} else if (name == "level_exp_tables") {
 			for (auto table_node : section.Children()) {
 				const std::string id = parse::ReadAsStr(table_node.GetValue("id"));
@@ -557,8 +701,10 @@ long long get_extend_exp(long long exp, CharData *ch, CharData *victim) {
 	// минимальный опыт при замаксе 15% от полного опыта
 	exp = exp * std::max(15, koef) / 100;
 
-	// делим на реморты
-	exp /= std::max(1.0, 0.5 * (remort::GetRealRemort(ch) - (experience::RemortCoefficientCount() - 1)));
+	// делим на реморты и на надбавку к цене перевоплощения
+	const int remort = remort::GetRealRemort(ch);
+	exp = static_cast<long long>(exp / (experience::KillExpRemortDivisor(remort)
+		* experience::RemortSurcharge(remort)));
 	return (exp);
 }
 

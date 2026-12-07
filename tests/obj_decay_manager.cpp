@@ -63,6 +63,19 @@ TEST_F(ObjDecayManagerTest, RemoveCleansUp) {
 	EXPECT_EQ(decay_mgr.periodic_obj_count(), ts_before - 1);
 }
 
+// Удаленный из мира предмет не должен оставаться в списке портящихся: иначе следующий тик читает
+// освобожденную память (падение в drinkcon::age_contents).
+TEST_F(ObjDecayManagerTest, RemoveForgetsPerishable) {
+	auto obj = make_obj(100);
+	obj->set_type(EObjType::kFood);
+	obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidTimer, 10);
+	const auto before = decay_mgr.perishable_obj_count();
+	decay_mgr.insert(obj.get());
+	EXPECT_EQ(decay_mgr.perishable_obj_count(), before + 1);
+	decay_mgr.remove(obj.get());
+	EXPECT_EQ(decay_mgr.perishable_obj_count(), before);
+}
+
 TEST_F(ObjDecayManagerTest, ProcessTick_NoExpiry) {
 	auto obj = make_obj(100);
 	decay_mgr.insert(obj.get());

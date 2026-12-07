@@ -108,6 +108,16 @@ class FormationRoll : public AgainstRivalRoll {
 	explicit FormationRoll(double bonus) : bonus_(bonus) {};
 };
 
+// Держащий удерживает своего моба тем же броском "держать строй", но без прокачки: умение растет
+// только на настоящем перехвате строем, а таких бросков за бой во много раз меньше.
+class HolderKeepRoll : public FormationRoll {
+ protected:
+	void TrainBaseSkill(bool /*success*/) override {};
+
+ public:
+	explicit HolderKeepRoll(double bonus) : FormationRoll(bonus) {};
+};
+
 // Только рейтинг способности, без броска и без прокачки: так лидер дает строю надбавку, не
 // бросая отдельно. IsSuccess() здесь значит "способность доступна".
 class AbilityRatingProbe : public AgainstRivalRoll {

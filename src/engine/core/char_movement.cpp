@@ -768,6 +768,9 @@ bool PerformMove(CharData *ch, int dir, int need_specials_check, int checkmob, C
 			}
 		}
 		if (checkmob) {
+			// Группа вошла (ведущий шагает после последователей): лишние мобы на товарищах сразу
+			// ищут новую цель, до проверки агро свободных мобов.
+			mob_ai::OnGroupEnter(ch);
 			mob_ai::do_aggressive_room(ch, true);
 		}
 		return true;

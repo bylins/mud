@@ -40,6 +40,10 @@ template<>
 const std::map<EResist, std::string> &NAMES_OF<EResist>();  // issue.vedun-editor
 
 const int kMaxPcResist = 75;
+// Потолок сопротивлений (стихии, живучесть, разум, иммунитет) у моба: не полная неуязвимость.
+// Чармис и помощник режутся как игрок, по kMaxPcResist. Защита от магических повреждений (MR)
+// режется отдельно, по kMaxNpcResist, -- там 100 законно.
+const int kMaxNpcElementResist = 99;
 
 // Cap a resistance by the type of the character who resists (#3644): a player at kMaxPcResist,
 // a mob at kMaxNpcResist. The cap belongs to the victim, never to the attacker -- a mob's MR of
