@@ -54,8 +54,11 @@ const char *default_race[] = {
 	"Веляне" //волхв
 };
 
+// Меню идет вне игры: у вышедшего в меню персонажа до входа стоит метка purged (см. Characters::push_front),
+// и проверяющие геттеры get_*() на каждое нажатие писали "Using purged character". Сами числа те же.
 int CalcBasseStatsSum(CharData *ch) {
-	return ch->get_str() + ch->get_dex() + ch->get_int() + ch->get_wis() + ch->get_con() + ch->get_cha();
+	return ch->GetInbornStr() + ch->GetInbornDex() + ch->GetInbornInt()
+		+ ch->GetInbornWis() + ch->GetInbornCon() + ch->GetInbornCha();
 }
 
 void genchar_disp_menu(CharData *ch) {
