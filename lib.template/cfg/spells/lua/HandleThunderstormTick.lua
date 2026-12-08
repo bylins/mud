@@ -1,7 +1,7 @@
 -- Room-affect handler for kThunderstorm. tickDuration counts down 7 to 0. Not a spell cast
 -- (ctx.spellId is kUndefined), so messages go through sendRoomAffectMessage, not sendSpellMessage.
 if ctx.caster == nil then
-  return true
+  return
 end
 
 local tick = ctx.tickDuration
@@ -36,5 +36,3 @@ else
   ctx:setSky(0) -- kSkyCloudless
   ctx:sendRoomAffectMessage("kThunderstorm", "kCustomMsgEight")
 end
-
-return true

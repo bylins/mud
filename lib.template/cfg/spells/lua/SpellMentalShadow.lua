@@ -3,7 +3,7 @@ local kMobMentalShadow = 3020
 
 local ch = ctx.caster
 if ch == nil then
-  return true
+  return
 end
 
 ctx:stopFollowersWithFlag(ch, "kMentalShadow")
@@ -11,13 +11,13 @@ ctx:stopFollowersWithFlag(ch, "kMentalShadow")
 local effInt = ctx:effectiveInt(ch)
 if effInt < 26 and not ch:isImmortal() then
   ctx:sendSpellMessage("kCustomMsgOne", ch)
-  return true
+  return
 end
 
 local handle = ctx:createSummonedMob(kMobMentalShadow)
 if handle == nil then
   ctx:sendSpellMessage("kSummonNoProto", ch)
-  return true
+  return
 end
 
 local durationBase = 5 + math.floor(math.max(0, math.min(50, (effInt - 16.0) / 2)))
@@ -64,4 +64,3 @@ ctx:placeSummonedMob(handle, ch)
 ctx:setMobProtecting(handle, ch)
 ctx:mobSpellAct(handle, "kSummonToRoom", true, true)
 ctx:finishSummonedMob(handle)
-return true

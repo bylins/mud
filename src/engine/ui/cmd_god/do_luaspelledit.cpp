@@ -23,8 +23,8 @@ namespace {
 
 using lua_scripting::LuaSpellEditSession;
 
-// The file is the handler's body, with the cast's context in `ctx`.
-const char kNewHandlerTemplate[] = "return true\n";
+// The file is the handler's body, with the cast's context in `ctx`; running to its end is success.
+const char kNewHandlerTemplate[] = "-- Тело обработчика: контекст применения в ctx, см. cfg/spells/lua/README.md\n";
 
 // one_argument()/two_arguments() lowercase everything they copy, which would mangle a
 // case-sensitive handler name like "SpellCreateWater" -- split on whitespace ourselves instead.

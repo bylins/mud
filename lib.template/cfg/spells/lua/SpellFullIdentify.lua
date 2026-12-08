@@ -1,5 +1,5 @@
 if ctx.caster == nil then
-  return true
+  return
 end
 
 if ctx.ovict ~= nil then
@@ -7,5 +7,3 @@ if ctx.ovict ~= nil then
 elseif ctx.cvict ~= nil then
   ctx:sendSpellMessage("kWrongTarget", ctx.caster)
 end
-
-return true

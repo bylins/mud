@@ -1,36 +1,36 @@
 local ch = ctx.caster
 local victim = ctx.cvict
 if victim == nil then
-  return true
+  return
 end
 
 if victim:level() > ch:level() and not ctx:isSummonable(victim) and not ctx:sameGroup(ch, victim) then
   ctx:sendSpellMessage("kSummonFail", ch)
-  return true
+  return
 end
 
 if not ch:isGod() then
   if (not victim.isNpc and victim:level() <= 10 and ctx:remort(ch) < 9)
       or victim:isImmortal() or victim:hasAffect("kNoTeleport") then
     ctx:sendSpellMessage("kSummonFail", ch)
-    return true
+    return
   end
 end
 
 if victim.isNpc then
   ctx:sendSpellMessage("kSummonFail", ch)
-  return true
+  return
 end
 
 local fnd_room = ctx:portalTargetRoom(victim)
 if fnd_room == nil then
   ctx:sendSpellMessage("kSummonFail", ch)
-  return true
+  return
 end
 
 if ch.roomVnum == fnd_room then
   ctx:sendRawText("Может, вам лучше просто потоптаться на месте?\r\n", ch)
-  return true
+  return
 end
 
 local pk_action = ctx:pkActionTypeSummon(victim)
@@ -44,4 +44,3 @@ if ch:isImmortal() or ctx:isGodscursed(victim) or pk_portal
   end
   ctx:openPortal(victim, pk_portal)
 end
-return true

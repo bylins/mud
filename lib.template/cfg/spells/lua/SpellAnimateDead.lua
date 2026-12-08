@@ -3,18 +3,18 @@ local kMobBonespirit = 3005
 
 local ch = ctx.caster
 if ch == nil then
-  return true
+  return
 end
 
 if ch:hasAffect("kCharmed") then
   ctx:sendSpellMessage("kSummonCharmed", ch)
-  return true
+  return
 end
 
 local obj = ctx.ovict
 if obj == nil or not ctx:isCorpse(obj) then
   ctx:spellAct("kSummonNoCorpse", ch, nil, nil, false, false, "toChar")
-  return true
+  return
 end
 
 local corpse_mob_num = ctx:corpseMobVnum(obj)
@@ -39,7 +39,7 @@ if not ch:isImmortal() and ctx:roll(0, 101) < pfail then
   if fail_sticks then
     ctx:sendSpellMessage("kSummonFail", ch)
     ctx:extractCorpseObject(obj)
-    return true
+    return
   end
 end
 
@@ -47,24 +47,24 @@ mob_num = ctx:fitUndeadTier(mob_num)
 if mob_num == 0 then
   ctx:sendRawText("Вы не сможете управлять столькими последователями.\r\n", ch)
   ctx:extractCorpseObject(obj)
-  return true
+  return
 end
 
 local mob = ctx:createNecroMob(mob_num)
 if mob == nil then
   ctx:sendSpellMessage("kSummonNoProto", ch)
-  return true
+  return
 end
 
 if ctx:checkSummonProtection(mob) then
-  return true
+  return
 end
 
 ctx:setupUndeadStats(mob)
 
 if not ctx:checkCharmiceLimit(mob) then
   ctx:abortNecroMob(mob, obj)
-  return true
+  return
 end
 
 local duration = ctx:finalizeSummonedMob(mob)
@@ -84,4 +84,3 @@ end
 
 ctx:applyUndeadGrants(mob, duration)
 ctx:finishNecroMob(mob, obj)
-return true

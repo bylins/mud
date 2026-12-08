@@ -526,11 +526,15 @@ it rejects a nonexistent value at edit time too.
 base name matches the `handler` value), stored in UTF-8 like the rest of the
 game data. Indent with two spaces: that is how `luaspelledit` writes the file, as
 it runs the text through the formatter on save. The file is the handler's body:
-the cast's context is available as `ctx`, and `return` gives the result:
+the cast's context is available as `ctx`. A body that runs to its end succeeds;
+a bare `return` leaves early (also success), and `return "break"` stops the
+remaining stages:
 
 ```lua
--- ...
-return true  -- or "break"; no return is equivalent to true
+if ctx.cvict == nil then
+  return             -- leave early
+end
+ctx:runDamage()      -- no return true needed at the end
 ```
 
 The body runs anew on every cast, so top-level `local`s do not survive between

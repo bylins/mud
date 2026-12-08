@@ -1,13 +1,13 @@
 local ch = ctx.caster
 if ch == nil then
-  return true
+  return
 end
 
 -- sky values: 0 = cloudless, 1 = cloudy, 2 = raining, 3 = lightning (see gameplay/mechanics/weather.h)
 local sky = ctx:resolveSkyArgument(ctx.argument)
 if sky == nil then
   ctx:sendSpellMessage("kNoTarget", ch)
-  return true
+  return
 end
 
 local sky_info = nil
@@ -42,4 +42,3 @@ if sky_info ~= nil then
   local duration = math.max(math.floor(ch:level() / 8), 2)
   ctx:applyZoneWeather(sky, sky_type, duration, sky_info)
 end
-return true

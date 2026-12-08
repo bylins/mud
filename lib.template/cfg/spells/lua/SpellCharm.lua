@@ -1,7 +1,7 @@
 local ch = ctx.caster
 local victim = ctx.cvict
 if victim == nil or ch == nil then
-  return true
+  return
 end
 
 if victim.uid == ch.uid then
@@ -9,7 +9,7 @@ if victim.uid == ch.uid then
 elseif not victim.isNpc then
   ctx:sendSpellMessage("kCustomMsgTwo", ch)
   if not ctx:pkAgroAction(victim) then
-    return true
+    return
   end
 elseif not ch:isImmortal()
     and (victim:hasAffect("kSanctuary") or ctx:hasMobFlag(victim, "kProtect")) then
@@ -45,10 +45,10 @@ elseif not ch:isImmortal()
   ctx:sendSpellMessage("kSummonFail", ch)
 else
   if not ctx:charmiceLimitOk(victim) then
-    return true
+    return
   end
   if not ctx:releasePreviousMaster(victim) then
-    return true
+    return
   end
   ctx:rememberCasterIfVisible(victim, ch)
   ctx:unsetMobFlag(victim, "kNoGroup")
@@ -71,10 +71,9 @@ else
   ctx:addCharmedAffect(victim, duration)
   ctx:addFollower(ch, victim)
   ctx:refreshCharmiceStuff(victim, animalMaster.skillName, animalMaster.percent)
-  return true
+  return
 end
 
 -- The reject branches above never bind a new charm, but a pre-existing charmice on `victim`
 -- still needs its magic gear refreshed on every cast attempt.
 ctx:refreshCharmiceStuff(victim)
-return true

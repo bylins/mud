@@ -17,4 +17,3 @@ if #world_result.candidates == 0 then
     ctx:sendSpellMessage("kCustomMsgOne", ch)
   end
 end
-return true

@@ -31,7 +31,7 @@ local kFemaleIdentity = {
 
 local ch = ctx.caster
 if ch == nil then
-  return true
+  return
 end
 
 local effCha = ctx:effectiveCha(ch)
@@ -40,13 +40,13 @@ ctx:stopFollowersWithFlag(ch, "kTutelar", "charmlost")
 -- 50 at 16 charisma, 101 at 50 charisma.
 if ctx:roll(1, 100) > ctx:floorScaled(26.0, 1.5, effCha) then
   ctx:sendRoomText(ch, "Яркая вспышка света! Несколько белых перьев кружась легли на землю...", true)
-  return true
+  return
 end
 
 local handle = ctx:createSummonedMob(kMobVnum)
 if handle == nil then
   ctx:sendSpellMessage("kCustomMsgTwo", ch)
-  return true
+  return
 end
 
 ctx:clearMinionTalents(handle)
@@ -125,4 +125,3 @@ else
   ctx:mobSpellAct(handle, "kCustomMsgFour", true, true)
 end
 ctx:finishSummonedMob(handle, true)
-return true

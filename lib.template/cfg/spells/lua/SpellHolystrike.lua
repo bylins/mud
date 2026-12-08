@@ -1,6 +1,6 @@
 local ch = ctx.caster
 if ch == nil then
-  return true
+  return
 end
 
 ctx:spellAct("kCustomMsgOne", ch, nil, nil, false, true, "toChar")
@@ -26,4 +26,3 @@ ctx:spellAct("kCustomMsgTwo", ch, nil, nil, false, true, "toChar")
 ctx:spellAct("kCustomMsgTwo", ch, nil, nil, false, true, "toRoom")
 
 ctx:extractCorpsesInRoom(ch)
-return true
