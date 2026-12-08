@@ -1,5 +1,6 @@
 #include "engine/ui/color.h"
 #include "engine/db/global_objects.h"
+#include "gameplay/skills/skill_cap.h"
 
 #include <stdexcept>
 
@@ -54,12 +55,16 @@ std::string SkillFlagsString(const BitsetFlags<ESkillFlag> &flags) {
 
 } // namespace
 
+// The skill container takes only the <skill> elements; the <skill_cap> block holds the skill cap
+// parameters (skill_cap.h).
 void SkillsLoader::Load(DataNode data) {
-	MUD::Skills().Init(data.Children());
+	MUD::Skills().Init(data.Children("skill"));
+	skill_cap::Load(data);
 }
 
 void SkillsLoader::Reload(DataNode data) {
-	MUD::Skills().Reload(data.Children());
+	MUD::Skills().Reload(data.Children("skill"));
+	skill_cap::Load(data);
 	CheckObligatorySkillsInClasses();
 }
 

@@ -48,8 +48,6 @@ TEST_F(RemortCfgTest, ShippedConfigIsValid) {
 TEST_F(RemortCfgTest, EmptyFileKeepsTheDefaults) {
 	remort::RemortLoader().Load(ParseRemortXml("<remort/>"));
 	EXPECT_FALSE(remort::IsPointsBuy());
-	EXPECT_EQ(remort::CalcSkillCap(0), 80);
-	EXPECT_EQ(remort::CalcSkillCap(2), 90);
 	EXPECT_EQ(remort::RemortHp(), 10);
 	EXPECT_EQ(remort::RemortMoves(), 82);
 	EXPECT_TRUE(remort::IsObligatoryResetDue(9));
@@ -62,11 +60,9 @@ TEST_F(RemortCfgTest, ValuesAreRead) {
 		R"(<remort>)"
 		R"(<system points_buy="true"/>)"
 		R"(<abilities_reset stop_obligatory_reset="4" period="2"/>)"
-		R"(<skill_cap start_cap="60" increment="10"/>)"
 		R"(<hp val="20"/><moves val="100"/>)"
 		R"(</remort>)"));
 	EXPECT_TRUE(remort::IsPointsBuy());
-	EXPECT_EQ(remort::CalcSkillCap(3), 90);
 	EXPECT_EQ(remort::RemortHp(), 20);
 	EXPECT_EQ(remort::RemortMoves(), 100);
 	EXPECT_TRUE(remort::IsObligatoryResetDue(4));
@@ -75,8 +71,8 @@ TEST_F(RemortCfgTest, ValuesAreRead) {
 
 TEST_F(RemortCfgTest, WrongValueKeepsItsDefault) {
 	remort::RemortLoader().Load(ParseRemortXml(
-		R"(<remort><skill_cap start_cap="abc" increment="-1"/><hp val="0"/></remort>)"));
-	EXPECT_EQ(remort::CalcSkillCap(1), 85);
+		R"(<remort><abilities_reset period="abc"/><hp val="0"/></remort>)"));
+	EXPECT_TRUE(remort::IsObligatoryResetDue(9));
 	EXPECT_EQ(remort::RemortHp(), 10);
 }
 
@@ -92,7 +88,7 @@ TEST_F(RemortCfgTest, ValidateAcceptsAGoodFile) {
 }
 
 TEST_F(RemortCfgTest, ValidateRefusesWrongNumbers) {
-	EXPECT_NE(RemortValidateError(R"(<remort><skill_cap start_cap="x"/></remort>)").find("not a number"),
+	EXPECT_NE(RemortValidateError(R"(<remort><abilities_reset period="x"/></remort>)").find("not a number"),
 			  std::string::npos);
 	EXPECT_NE(RemortValidateError(R"(<remort><hp val="0"/></remort>)").find("must be"), std::string::npos);
 	EXPECT_NE(RemortValidateError(R"(<remort><abilities_reset period="-1"/></remort>)"), "");
@@ -133,10 +129,11 @@ TEST_F(RemortCfgTest, SectionsAreTheEditableElements) {
 	const remort::RemortLoader loader;
 	EXPECT_EQ(loader.EditableWhat(), "remort");
 	const auto elements = loader.ListElements();
-	ASSERT_EQ(elements.size(), 6u);
+	ASSERT_EQ(elements.size(), 5u);
 	EXPECT_EQ(elements.front().id, "system");
 	EXPECT_EQ(elements.back().id, "prices");
-	EXPECT_EQ(loader.CanonicalElementId("skill_cap"), "skill_cap");
+	EXPECT_EQ(loader.CanonicalElementId("abilities_reset"), "abilities_reset");
+	EXPECT_EQ(loader.CanonicalElementId("skill_cap"), "");   // moved to skills.xml
 	EXPECT_EQ(loader.CanonicalElementId("price"), "");
 
 	auto doc = ParseRemortXml(R"(<remort><hp val="10"/><moves val="82"/></remort>)");

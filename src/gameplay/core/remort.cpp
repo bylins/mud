@@ -52,8 +52,6 @@ struct RemortCfg {
 	bool points_buy = false;
 	int abil_reset_stop = 9;
 	int abil_reset_period = 3;
-	int skill_cap_start = 80;
-	int skill_cap_increment = 5;
 	int hp = 10;
 	int moves = 82;
 	// <prices>: cost to perform each remort. Empty table or disabled="Y" => every remort is free.
@@ -106,9 +104,6 @@ ResolvedPrice ResolveRemortPrice(int target_remort) {
 } // namespace
 
 bool IsPointsBuy() { return g_cfg.points_buy; }
-int SkillCapStart() { return g_cfg.skill_cap_start; }
-int SkillCapIncrement() { return g_cfg.skill_cap_increment; }
-int CalcSkillCap(int remort_count) { return g_cfg.skill_cap_start + remort_count * g_cfg.skill_cap_increment; }
 int RemortHp() { return g_cfg.hp; }
 int RemortMoves() { return g_cfg.moves; }
 
@@ -177,7 +172,6 @@ namespace {
 const std::vector<cfg_manager::EditableElement> kSections = {
 	{"system", "система роста параметров"},
 	{"abilities_reset", "обязательный сброс умений"},
-	{"skill_cap", "предел умений"},
 	{"hp", "жизнь после перевоплощения"},
 	{"moves", "бодрость после перевоплощения"},
 	{"prices", "цена перевоплощения"},
@@ -228,13 +222,6 @@ RemortCfg ParseRemortCfg(const parser_wrapper::DataNode &data, std::vector<std::
 		if (n.GoToChild("abilities_reset")) {
 			cfg.abil_reset_stop = ReadIntAttr(n, "stop_obligatory_reset", cfg.abil_reset_stop, 0, kMaxRemort, errors);
 			cfg.abil_reset_period = ReadIntAttr(n, "period", cfg.abil_reset_period, 0, kMaxRemort, errors);
-		}
-	}
-	{
-		auto n = data;
-		if (n.GoToChild("skill_cap")) {
-			cfg.skill_cap_start = ReadIntAttr(n, "start_cap", cfg.skill_cap_start, 1, 1000, errors);
-			cfg.skill_cap_increment = ReadIntAttr(n, "increment", cfg.skill_cap_increment, 0, 100, errors);
 		}
 	}
 	{
@@ -293,6 +280,12 @@ void RemortLoader::Load(parser_wrapper::DataNode data) {
 	g_cfg = ParseRemortCfg(data, errors);
 	for (const auto &error : errors) {
 		err_log("remort.xml: %s", error.c_str());
+	}
+	// The skill cap moved to skills.xml (<skill_cap>); a server file that still has the old section
+	// is not wrong to load, but its values are no longer read.
+	if (auto old = data; old.GoToChild("skill_cap")) {
+		err_log("remort.xml: <skill_cap> is no longer read -- the skill cap is set in skills.xml "
+				"(<skill_cap start remort_increment>); see tools/migrate_cfg_skill_cap.py");
 	}
 }
 

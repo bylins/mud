@@ -35,11 +35,6 @@ void ClearSkillsOnRemort(CharData *ch);
 //        their original ratio to it). See ApplyRemortStatGains.
 [[nodiscard]] bool IsPointsBuy();
 
-// The per-character skill cap: SkillCapStart() + remort_count * SkillCapIncrement().
-[[nodiscard]] int SkillCapStart();
-[[nodiscard]] int SkillCapIncrement();
-[[nodiscard]] int CalcSkillCap(int remort_count);
-
 // The obligatory full skill/spell reset gate (remort.cpp): true when
 // remort_count >= stop_obligatory_reset && remort_count % period == 0.
 [[nodiscard]] bool IsObligatoryResetDue(int remort_count);
@@ -61,8 +56,8 @@ void ApplyRemortStatGains(const int *start, int *out, int remort_count);
 [[nodiscard]] int ExpectedBaseStat(const CharData *ch, EBaseStat stat);
 
 // cfg/remort.xml loader (boot via cfg_manager; `reload remort`; `vedun remort`). The editable
-// elements are the file's sections, keyed by their tag names: system, abilities_reset, skill_cap,
-// hp, moves, prices. A value that fails the checks keeps its default at load and refuses a Vedun
+// elements are the file's sections, keyed by their tag names: system, abilities_reset, hp, moves,
+// prices. A value that fails the checks keeps its default at load and refuses a Vedun
 // save (Validate).
 class RemortLoader : virtual public cfg_manager::IEditableCfgLoader {
  public:

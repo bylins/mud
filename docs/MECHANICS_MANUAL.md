@@ -133,11 +133,11 @@ When a player raises a corpse, the tier is determined in three steps (`PickTier`
 
    ```
    rating = level + max(remorts, pseudo-remort) + 4
-   pseudo-remort = max(0, (skill − SkillCapStart) / SkillCapIncrement)
+   pseudo-remort = max(0, (skill − start) / remort_increment)
    ```
 
-   where `SkillCapStart` (the skill cap at 0 remorts) and `SkillCapIncrement` (the skill-cap increase
-   per remort) come from `cfg/remort.xml`, `<skill_cap start_cap="80" increment="5"/>`. The
+   where `start` (the skill cap at 0 remorts) and `remort_increment` (the skill-cap increase
+   per remort) come from `cfg/skills.xml`, `<skill_cap start="80" remort_increment="5">`. The
    pseudo-remort grows off the skill: skill 80 → 0, skill 85 → 1, skill 90 → 2, and so on. The rating
    takes the larger of the two — the actual remort count and the pseudo-remort (issue #3992: before,
    only the pseudo-remort counted, and a high-remort character right after a skill reset raised only
@@ -862,7 +862,6 @@ What stays: inventory, money, bank, glory, skills that were not reset (trimmed t
 <remort>
 	<system points_buy="false"/>
 	<abilities_reset stop_obligatory_reset="9" period="3"/>
-	<skill_cap start_cap="80" increment="5"/>
 	<hp val="10"/>
 	<moves val="82"/>
 	<prices increment_percent="30" disabled="Y">
@@ -877,8 +876,6 @@ What stays: inventory, money, bank, glory, skills that were not reset (trimmed t
 | `<system points_buy>` | `false` | How remorts raise stats (section 5). |
 | `<abilities_reset stop_obligatory_reset>` | 9 | From this remort on, the forced skill reset is possible. |
 | `<abilities_reset period>` | 3 | The forced reset happens on remorts divisible by `period`. `0` turns it off. |
-| `<skill_cap start_cap>` | 80 | Skill cap with no remorts. |
-| `<skill_cap increment>` | 5 | Added to the cap per remort. |
 | `<hp val>` | 10 | Max HP right after a remort. |
 | `<moves val>` | 82 | Max moves right after a remort. |
 | `<prices increment_percent>` | 0 | Raise per remort for remorts with no `<price>` of their own. |
@@ -906,21 +903,35 @@ their next login; a player whose stats changed gets "Параметры перс
 
 ### 6. Skills and spells
 
-- **Skill cap** = `start_cap + increment × remorts` (80, 85, 90…). A skill is never trained above it,
-  and on a remort a skill above it is trimmed. The `cap` of the skill in `skills.xml` still applies.
+All the numbers below are set in `cfg/skills.xml`, in the `<skill_cap>` block before the skill list
+(defaults in brackets; a wrong value keeps its default and goes to the error log; `reload skills`):
+
+```xml
+<skill_cap start="80" remort_increment="5" full_level="30">
+	<wisdom penalty_percent="5" bonus_percent_per_level="0.2" bonus_max_percent="5" bonus_limit="kRemortCap">
+		<legacy_requirement base="10" step="9" period="10"/>
+	</wisdom>
+</skill_cap>
+```
+
+- **Skill cap** = `start + remort_increment × remorts` (80, 85, 90…). A skill is never trained above
+  it, and on a remort a skill above it is trimmed. The `cap` of the skill itself still applies. The
+  same function gives the strength of item effects by item level.
 - **The cap by level and wisdom.** Within a life the reachable cap grows with level:
-  `cap × level / 30`. How much wisdom is required depends on the stat system:
-  - legacy (`points_buy` off): `10 + 9 × (remorts / 10)` (19 at 10 remorts, 28 at 20…);
+  `cap × level / full_level`. How much wisdom is required depends on the stat system:
+  - legacy (`points_buy` off): `base + step × (remorts / period)` (`10 + 9 × (remorts / 10)`: 19 at
+    10 remorts, 28 at 20…);
   - proportional (`points_buy` on, #4339): the wisdom the character would have at this remort had it
     been created with the class's most wisdom (`gen_max`), its other start stats as they are
     (`remort::ExpectedBaseStat`). A class whose top stat is wisdom needs `gen_max + remorts`; a
     warrior's requirement grows in proportion to the warrior's top stat, as the wisdom itself does.
 
-  Either way never above the class wisdom cap. Each missing point of wisdom cuts 5% of the cap; each
-  point above adds `min(5, 0.2 × level)`% (still not above the remort cap). Worn wisdom counts. Under
-  the proportional system the shortage never pushes the cap below the novice threshold (75, or the
-  level cap if that is lower), and in both systems the cap never goes below 0. This formula is in code
-  (`CalcSkillWisdomCap`).
+  Either way never above the class wisdom cap. Each missing point of wisdom cuts `penalty_percent`
+  (5, may be fractional) percent of the cap; each point above adds `min(bonus_max_percent,
+  bonus_percent_per_level × level)`% (`min(5, 0.2 × level)`), up to `bonus_limit`: `kRemortCap` (the
+  remort cap, past the level share) or `kLevelCap` (no higher than the level share). Worn wisdom
+  counts. The shortage never pushes the cap below the novice threshold (75, or the level cap if that
+  is lower), and the cap never goes below 0. The formula is in code (`CalcSkillWisdomCap`).
 - **The forced reset**: on a remort `R` with `R ≥ stop_obligatory_reset` and `R % period == 0`
   (with the shipped values: 9, 12, 15…), every skill is wiped except those flagged `kKeepOnRemort`
   (piety), and every spell is forgotten. Otherwise skills are only trimmed to the cap.
@@ -1029,13 +1040,12 @@ next login; the start stats are not lost, so you can switch back.
 
 ### 10. Vedun
 
-`vedun remort` lists the six elements, named after the sections: `system`, `abilities_reset`,
-`skill_cap`, `hp`, `moves`, `prices`; `vedun remort prices` opens one. A missing section is created
+`vedun remort` lists the five elements, named after the sections: `system`, `abilities_reset`, `hp`,
+`moves`, `prices`; `vedun remort prices` opens one. A missing section is created
 empty (its values stay at the defaults). The price currency is picked from `ECurrencyId`. Saving is
 refused when:
 
-- a number is not a number or is out of range (`start_cap` 1..1000, `increment` 0..100, `hp`/`moves`
-  ≥ 1, `period` and `stop_obligatory_reset` 0..`kMaxRemort`, `increment_percent` ≥ 0);
+- a number is not a number or is out of range (`hp`/`moves` ≥ 1, `period` and `stop_obligatory_reset` 0..`kMaxRemort`, `increment_percent` ≥ 0);
 - a `<price>` has no `remort`, a `remort` outside 1..`kMaxRemort`, the same `remort` twice, a negative
   `amount`, or an `amount` without a `currency`;
 - the table is switched on (no `disabled="Y"`) and a paid `<price>` names an unknown currency. A

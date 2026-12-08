@@ -25,6 +25,7 @@ test_sources = files(
     'piety.rules.cpp',
     'remort.cfg.cpp',
     'skill.wisdom_cap.cpp',
+    'skill_cap.cfg.cpp',
     'skills.flags.cpp',
     'spell.action_choice.cpp',
     'interpreter.command_shadowing.cpp',
