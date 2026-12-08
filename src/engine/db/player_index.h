@@ -93,6 +93,9 @@ long GetLastlogonByUnique(long unique);
 int IsCorrectUnique(int unique);
 void RecreateSaveinfo(size_t number);
 void BuildPlayerIndexNew();
+// Пересчет перевоплощений (<remort_conversion>) у всех, кто не входил в игру после его включения,
+// чтобы таблица "лучшие" не ждала их входа. Идет при загрузке, после славы и индекса игроков.
+void ConvertOfflinePlayersRemorts();
 
 class DescriptorData;
 
