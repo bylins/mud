@@ -86,6 +86,11 @@ int RemortConversionGlory(int lost_remorts);
 // Возвращает true, если число перевоплощений изменилось.
 bool ApplyRemortConversion(CharData *ch);
 
+// Разово: временную славу, выданную пересчетом перевоплощений (сумма -- из записи в карме),
+// забирает и начисляет столько же постоянной. Одноразовый флаг DIS_REMORT_GLORY_CONST.
+// Возвращает true, если что-то переведено.
+bool ConvertRemortGloryToConst(CharData *ch);
+
 // True if `ch` may gain experience: coefficients are loaded AND the char's class has a
 // non-empty level table. When false the gods' scales are broken and no exp may be granted.
 bool CanGainExp(const CharData *ch);

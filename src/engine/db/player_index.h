@@ -93,6 +93,9 @@ long GetLastlogonByUnique(long unique);
 int IsCorrectUnique(int unique);
 void RecreateSaveinfo(size_t number);
 void BuildPlayerIndexNew();
+// Разово: временная слава, выданная пересчетом перевоплощений, переводится в постоянную у всех,
+// у кого есть временная слава. Идет при загрузке, после славы и индекса игроков.
+void ConvertOfflinePlayersRemortGlory();
 
 class DescriptorData;
 

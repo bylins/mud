@@ -348,6 +348,45 @@ int remove_glory(long uid, int amount) {
 	return real_removed;
 }
 
+void remove_stat_online(long uid, int stat, int glory);
+
+bool has_glory(long uid) {
+	return glory_list.find(uid) != glory_list.end();
+}
+
+int take_glory(long uid, int amount) {
+	auto it = glory_list.find(uid);
+	if (uid <= 0 || amount <= 0 || it == glory_list.end()) {
+		return 0;
+	}
+	auto &node = *it->second;
+	int taken = std::min(amount, node.free_glory);
+	node.free_glory -= taken;
+	// вложенное снимаем с первых попавшихся статов, как glory remove
+	for (auto tm_it = node.timers.begin(); taken < amount && tm_it != node.timers.end();) {
+		const int stats_needed = (amount - taken + 999) / 1000;
+		const int stats = std::min(stats_needed, (*tm_it)->glory);
+		remove_stat_online(uid, (*tm_it)->stat, stats);
+		(*tm_it)->glory -= stats;
+		node.spend_glory -= stats;
+		taken += stats * 1000;
+		if ((*tm_it)->glory <= 0) {
+			tm_it = node.timers.erase(tm_it);
+		} else {
+			++tm_it;
+		}
+	}
+	if (taken > amount) {
+		node.free_glory += taken - amount;
+		taken = amount;
+	}
+	if (!node.free_glory && !node.spend_glory) {
+		glory_list.erase(it);
+	}
+	save_glory();
+	return taken;
+}
+
 // * Просто, чтобы не дублировать в разных местах одно и тоже.
 void print_denial_message(CharData *ch, int denial) {
 	SendMsgToChar(ch, "Вы не сможете изменить уже вложенные очки славы (%s).\r\n", FormatTimeToStr(denial).c_str());

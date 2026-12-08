@@ -33,6 +33,7 @@ enum {
 	DIS_OFFTOP_MESSAGE,
 	DIS_EXCHANGE_MESSAGE,
 	DIS_REMORT_CONVERSION, // перевоплощения уже пересчитаны по новой цене (experience_table.xml)
+	DIS_REMORT_GLORY_CONST, // возмещение за пересчет перевоплощений уже выдано постоянной славой
 	DIS_TOTAL_NUM
 };
 

@@ -22,6 +22,9 @@
 #include "engine/db/db.h"
 #include "engine/structs/structs.h"
 #include "utils/utils_parse.h"
+#include "utils/utils_time.h"
+#include "gameplay/core/experience.h"
+#include "gameplay/mechanics/glory.h"
 
 PlayersIndex &player_table = GlobalObjects::player_table();
 
@@ -367,6 +370,32 @@ void BuildPlayerIndexNew() {
 	fclose(players);
 
 	player_table.GetNameAdviser().init();
+}
+
+void ConvertOfflinePlayersRemortGlory() {
+	utils::CExecutionTimer timer;
+	int loaded = 0;
+	int converted = 0;
+	for (auto &element : player_table) {
+		// переводить нечего, если временной славы нет вовсе -- таких не грузим
+		if (element.last_logon < 0 || !Glory::has_glory(element.uid())) {
+			continue;
+		}
+		Player player;
+		if (LoadPlayerCharacter(element.name().c_str(), &player, ELoadCharFlags::kFindId) < 0) {
+			log("SYSERR: remort glory conversion: failed to load player %s.", element.name().c_str());
+			continue;
+		}
+		++loaded;
+		if (!experience::ConvertRemortGloryToConst(&player)) {
+			continue;
+		}
+		// как set file: время последнего живого сейва не трогаем
+		player.save_char(false);
+		++converted;
+	}
+	log("Remort glory conversion of offline players: loaded %d, converted %d, %.2f s.",
+		loaded, converted, timer.delta().count());
 }
 
 void FlushPlayerIndex() {

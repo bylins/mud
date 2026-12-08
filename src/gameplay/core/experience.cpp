@@ -26,7 +26,8 @@
 #include "engine/entities/zone.h"
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/core/remort.h"
-#include "gameplay/mechanics/glory.h"         // Glory::add_glory
+#include "gameplay/mechanics/glory.h"         // Glory::take_glory
+#include "gameplay/mechanics/glory_const.h"   // GloryConst::add_glory
 #include "administration/karma.h"            // AddKarma
 #include "gameplay/mechanics/bonus.h"
 #include "utils/logger.h"                  // SendToTC
@@ -545,15 +546,56 @@ bool ApplyRemortConversion(CharData *ch) {
 	remort::SetSkillAfterRemort(ch);
 	const int glory = RemortConversionGlory(old_remort - new_remort);
 	if (glory > 0) {
-		Glory::add_glory(ch->get_uid(), glory);
+		GloryConst::add_glory(ch->get_uid(), glory);
 	}
+	// возмещение сразу постоянной славой: переводить ее из временной уже не надо
+	ch->set_disposable_flag(DIS_REMORT_GLORY_CONST);
 	SendMsgToChar(ch,
 		"%sПо новым правилам перевоплощения ваши %d перевоплощений стали %d. "
-		"В возмещение вы получили %d временной славы.%s\r\n",
+		"В возмещение вы получили %d постоянной славы.%s\r\n",
 		kColorBoldGrn, old_remort, new_remort, glory, kColorNrm);
-	AddKarma(ch, fmt::format("remort conversion from {} to {}, glory {}", old_remort, new_remort, glory),
+	AddKarma(ch, fmt::format("remort conversion from {} to {}, const glory {}", old_remort, new_remort, glory),
 			 "experience_table.xml remort_conversion");
 	mudlog(fmt::format("{} remort conversion {} -> {}, glory {}", GET_NAME(ch), old_remort, new_remort, glory),
+		   LogMode::BRF, kLvlImmortal, EOutputStream::SYSLOG, true);
+	return true;
+}
+
+bool ConvertRemortGloryToConst(CharData *ch) {
+	if (ch->IsNpc() || ch->get_disposable_flag(DIS_REMORT_GLORY_CONST)) {
+		return false;
+	}
+	ch->set_disposable_flag(DIS_REMORT_GLORY_CONST);
+	// сколько временной славы выдал пересчет -- в его записи в карме (", glory N", не "const glory")
+	if (!KARMA(ch)) {
+		return false;
+	}
+	const std::string karma = KARMA(ch);
+	const std::string marker = "remort conversion from ";
+	const auto pos = karma.rfind(marker);
+	if (pos == std::string::npos) {
+		return false;
+	}
+	const auto eol = karma.find('\n', pos);
+	const std::string line = karma.substr(pos, eol == std::string::npos ? std::string::npos : eol - pos);
+	const std::string glory_marker = ", glory ";
+	const auto gpos = line.find(glory_marker);
+	if (gpos == std::string::npos) {
+		return false;
+	}
+	const int granted = atoi(line.c_str() + gpos + glory_marker.size());
+	if (granted <= 0) {
+		return false;
+	}
+	// забираем выданное: свободное, а если уже вложено в статы -- со статов
+	const int taken = Glory::take_glory(ch->get_uid(), granted);
+	if (taken <= 0) {
+		return false;
+	}
+	GloryConst::add_glory(ch->get_uid(), taken);
+	AddKarma(ch, fmt::format("remort conversion glory to const: {} of {} temporary -> {} const", taken, granted, taken),
+			 "experience_table.xml remort_conversion");
+	mudlog(fmt::format("{} remort conversion glory to const: {} of {}", GET_NAME(ch), taken, granted),
 		   LogMode::BRF, kLvlImmortal, EOutputStream::SYSLOG, true);
 	return true;
 }

@@ -18,6 +18,11 @@ class spend_glory;
 int get_glory(long uid);
 void add_glory(long uid, int amount, bool notify = true);
 int remove_glory(long uid, int amount);
+// Есть ли у чара временная слава, свободная или вложенная.
+bool has_glory(long uid);
+// Забрать amount временной славы: сначала свободную, потом вложенную в статы (стат = 1000).
+// Сдача от снятого стата возвращается свободной славой. Возвращает, сколько забрано.
+int take_glory(long uid, int amount);
 
 void do_spend_glory(CharData *ch, char *argument, int cmd, int subcmd);
 bool parse_spend_glory_menu(CharData *ch, const char *arg);
