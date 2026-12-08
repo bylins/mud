@@ -22,8 +22,6 @@
 #include "engine/db/db.h"
 #include "engine/structs/structs.h"
 #include "utils/utils_parse.h"
-#include "utils/utils_time.h"
-#include "gameplay/core/experience.h"
 
 PlayersIndex &player_table = GlobalObjects::player_table();
 
@@ -369,40 +367,6 @@ void BuildPlayerIndexNew() {
 	fclose(players);
 
 	player_table.GetNameAdviser().init();
-}
-
-void ConvertOfflinePlayersRemorts() {
-	const int protect = experience::RemortConversionProtect();
-	if (protect < 0) {
-		return;
-	}
-	utils::CExecutionTimer timer;
-	int loaded = 0;
-	int converted = 0;
-	for (auto &element : player_table) {
-		// по индексу отсеиваем тех, кого пересчет не меняет, -- грузить их незачем
-		if (element.remorts <= protect || element.last_logon < 0) {
-			continue;
-		}
-		Player player;
-		if (LoadPlayerCharacter(element.name().c_str(), &player, ELoadCharFlags::kFindId) < 0) {
-			log("SYSERR: remort conversion: failed to load player %s.", element.name().c_str());
-			continue;
-		}
-		++loaded;
-		// уже пересчитанных отсекает одноразовый флаг внутри
-		if (!experience::ApplyRemortConversion(&player)) {
-			continue;
-		}
-		// как set file: время последнего живого сейва не трогаем, иначе при входе обнулится
-		// пересчет аффектов за время вне игры
-		player.save_char(false);
-		element.remorts = player.get_remort();
-		TopPlayer::Refresh(&player);
-		++converted;
-	}
-	log("Remort conversion of offline players: loaded %d, converted %d, %.2f s.",
-		loaded, converted, timer.delta().count());
 }
 
 void FlushPlayerIndex() {

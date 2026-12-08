@@ -1662,11 +1662,6 @@ void BootMudDataBase() {
 	boot_profiler.next_step("Loading cities cfg");
 	log("Loading cities cfg.");
 
-	// Нужны индекс игроков, слава и remort.xml (предел умений после пересчета).
-	boot_profiler.next_step("Converting remorts of offline players");
-	log("Converting remorts of offline players.");
-	ConvertOfflinePlayersRemorts();
-
 	// В самом конце: нужны и мир, и лавки. Проверяет номинал предметов-денег -- он задан числом
 	// в values[1], и ошибку там некому было заметить.
 	boot_profiler.next_step("Checking money prototypes");
