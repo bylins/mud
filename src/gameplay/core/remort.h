@@ -9,6 +9,7 @@
 
 #include "engine/boot/cfg_manager.h"   // cfg_manager::ICfgLoader
 #include "utils/parser_wrapper.h"      // parser_wrapper::DataNode
+#include "engine/entities/entities_constants.h"   // EBaseStat
 
 #include <memory>
 #include <string>
@@ -52,6 +53,12 @@ void ClearSkillsOnRemort(CharData *ch);
 // Proportional (points_buy): out[i] = floor((max_start + remort_count) * start[i] / max_start).
 // Glory is added by the caller on top. `start`/`out` are indexed by G_STR..G_CHA.
 void ApplyRemortStatGains(const int *start, int *out, int remort_count);
+
+// #4339: the base value of `stat` the character would have at the current remort had it been created
+// with the most of that stat its class allows (gen_max), the other start stats as they really are.
+// Follows the remort system in force (ApplyRemortStatGains); capped by the class cap of the stat.
+// Glory and worn items are not included -- this is what the remort system itself gives.
+[[nodiscard]] int ExpectedBaseStat(const CharData *ch, EBaseStat stat);
 
 // cfg/remort.xml loader (boot via cfg_manager; `reload remort`; `vedun remort`). The editable
 // elements are the file's sections, keyed by their tag names: system, abilities_reset, skill_cap,

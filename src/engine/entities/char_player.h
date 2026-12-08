@@ -57,7 +57,7 @@ class Player : public CharData {
 	void remort();
 	void reset();
 
-	int get_start_stat(int num);
+	int get_start_stat(int num) const override;
 	void set_start_stat(int stat_num, int number);
 
 	void set_last_tell(const char *text);
