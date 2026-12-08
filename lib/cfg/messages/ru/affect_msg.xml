@@ -72,6 +72,7 @@
 		<message type="kShortDesc" val="освящение" />
 		<message type="kLook" val="...светится ярким сиянием " />
 		<message type="kLookPoly" val="...светятся ярким сиянием " />
+		<message type="kLookTag" val="&amp;YО&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kGroup">
 		<message type="kShortDesc" val="состоит в группе" />
@@ -95,10 +96,6 @@
 		<message type="kAffImposedToRoom" val="$n позеленел$g от действия яда." />
 		<message type="kAffImposedToChar" val="Вы почувствовали себя отравленным." />
 		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда." />
-		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда аконита." />
-		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда скополии." />
-		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда белены." />
-		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда дурмана." />
 		<message type="kShortDesc" val="отравление" />
 	</msg_sheaf>
 	<msg_sheaf id="kProtectFromDark">
@@ -267,6 +264,7 @@
 		<message type="kAffExpiredToRoom" val="Сверкающий кокон вокруг $n1 угас." />
 		<message type="kShortDesc" val="защита богов" />
 		<message type="kLook" val="...окутан$a сверкающим коконом " />
+		<message type="kLookTag" val="&amp;BЗБ&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kAirShield">
 		<message type="kAffImposedToRoom" val="$n3 окутал воздушный щит." />
@@ -278,6 +276,7 @@
 		<message type="kTransformToChar" val="Воздушный щит вокруг $N1 ослабил ваш удар." />
 		<message type="kTransformToVict" val="Воздушный щит смягчил удар $n1." />
 		<message type="kTransformToRoom" val="Воздушный щит вокруг $N1 ослабил удар $n1." />
+		<message type="kLookTag" val="&amp;WВЩ&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kFireShield">
 		<message type="kAffImposedToRoom" val="$n3 окутал огненный щит." />
@@ -292,6 +291,7 @@
 		<message type="kWardToChar" val="Огненный щит $N1 отразил часть урона в вас!" />
 		<message type="kWardToVict" val="Ваш огненный щит отразил часть урона в $n3!" />
 		<message type="kWardToRoom" val="Огненный щит $N1 отразил часть урона в $n3!" />
+		<message type="kLookTag" val="&amp;RОЩ&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kIceShield">
 		<message type="kAffImposedToRoom" val="$n3 окутал ледяной щит." />
@@ -306,6 +306,7 @@
 		<message type="kTransformCritToChar" val="Ваше меткое попадания частично утонуло в ледяной пелене вокруг $N1." />
 		<message type="kTransformCritToVict" val="Меткое попадание частично утонуло в ледяной пелене щита." />
 		<message type="kTransformCritToRoom" val="Ледяной щит вокруг $N1 частично поглотил меткое попадание $n1." />
+		<message type="kLookTag" val="&amp;CЛЩ&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kMagicGlass">
 		<message type="kAffImposedToRoom" val="$n3 покрыла зеркальная пелена." />
@@ -317,6 +318,7 @@
 		<message type="kWardToChar" val="Магическое зеркало $N1 отразило вашу магию!" />
 		<message type="kWardToVict" val="Ваше магическое зеркало отразило поражение $n1!" />
 		<message type="kWardToRoom" val="Магическое зеркало $N1 отразило магию $n1!" />
+		<message type="kLookTag" val="&amp;wМЗ&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kStairs">
 		<message type="kShortDesc" val="звезды" />
@@ -335,6 +337,7 @@
 		<message type="kShortDesc" val="призматическая.аура" />
 		<message type="kLook" val="...переливается всеми цветами " />
 		<message type="kLookPoly" val="...переливаются всеми цветами " />
+		<message type="kLookTag" val="&amp;MП&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kHelper">
 		<message type="kShortDesc" val="нанят" />
@@ -346,6 +349,7 @@
 		<message type="kAffExpiredToRoom" val="Черное облако вокруг $n1 рассеялось." />
 		<message type="kShortDesc" val="силы зла" />
 		<message type="kLook" val="черная" />
+		<message type="kLookTag" val="&amp;KСЗ&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kAirAura">
 		<message type="kAffImposedToRoom" val="$n3 окружила воздушная аура." />
@@ -415,6 +419,7 @@
 		<message type="kAffExpiredToChar" val="Вы вновь стали уязвимы для оцепенения." />
 		<message type="kShortDesc" val="разбитые оковы" />
 		<message type="kLook" val="ярко-синяя" />
+		<message type="kLookTag" val="&amp;CРО&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kCloudOfArrows">
 		<message type="kAffImposedToRoom" val="$n3 окружило облако летающих огненных стрел." />
@@ -429,9 +434,11 @@
 		<message type="kAffExpiredToChar" val="Ваша теневая мантия замерцала и растаяла." />
 		<message type="kAffExpiredToRoom" val="Теневая мантия $n1 замерцала и растаяла." />
 		<message type="kShortDesc" val="мантия теней" />
+		<message type="kLook" val="...окутан$a густыми тенями" />
 		<message type="kWardToChar" val="Густая тень вокруг $N1 жадно поглотила вашу магию." />
 		<message type="kWardToVict" val="Густая тень вокруг вас поглотила магию $n1." />
 		<message type="kWardToRoom" val="Густая тень вокруг $N1 жадно поглотила магию $n1." />
+		<message type="kLookTag" val="&amp;KМТ&amp;R" />
 	</msg_sheaf>
 	<msg_sheaf id="kGlitterDust">
 		<message type="kAffImposedToRoom" val="Облако ярко блестящей пыли накрыло $n3." />
@@ -447,9 +454,11 @@
 		<message type="kShortDesc" val="испуг" />
 	</msg_sheaf>
 	<msg_sheaf id="kScopolaPoison">
+		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда скополии." />
 		<message type="kShortDesc" val="отравление скополией" />
 	</msg_sheaf>
 	<msg_sheaf id="kDaturaPoison">
+		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда дурмана." />
 		<message type="kShortDesc" val="отравление дурманом" />
 	</msg_sheaf>
 	<msg_sheaf id="kSkillReduce">
@@ -459,9 +468,11 @@
 		<message type="kShortDesc" val="не переключается" />
 	</msg_sheaf>
 	<msg_sheaf id="kBelenaPoison">
+		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда белены." />
 		<message type="kShortDesc" val="отравление беленой" />
 	</msg_sheaf>
 	<msg_sheaf id="kAconitumPoison">
+		<message type="kAffExpiredToChar" val="В вашей крови не осталось ни капельки яда аконита." />
 		<message type="kShortDesc" val="отравление аконитом" />
 	</msg_sheaf>
 	<msg_sheaf id="kCapable">

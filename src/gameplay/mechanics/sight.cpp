@@ -99,7 +99,13 @@ char *diag_uses_to_char(ObjData *obj, CharData *ch);
 char *diag_shot_to_char(ObjData *obj, CharData *ch);
 const char *diag_obj_timer(const ObjData *obj);
 
-namespace {
+bool CanSeeAffect(const CharData *viewer, const CharData *target, EAffect affect) {
+	if (!AFF_FLAGGED(target, affect)) {
+		return false;
+	}
+	return !affects::AffectFlagsByType(affect).get(EAffFlag::kAfNeedsDetectMagic)
+		|| AFF_FLAGGED(viewer, EAffect::kDetectMagic);
+}
 
 std::string BuildCompactShieldSuffix(const CharData *viewer, const CharData *target) {
 	const auto mode = viewer->GetBriefShieldsMode();
@@ -108,38 +114,43 @@ std::string BuildCompactShieldSuffix(const CharData *viewer, const CharData *tar
 	}
 
 	std::string result;
-	auto append = [&result](const char *text) {
-	  if (!result.empty()) {
-		  result += " ";
-	  }
-	  result += text;
+	auto append = [&result, viewer, target](EAffect affect) {
+		if (!CanSeeAffect(viewer, target, affect)) {
+			return;
+		}
+		const auto &tag = affects::AffectMsgRaw(affect, affects::EAffectMsgType::kLookTag);
+		if (tag.empty()) {
+			return;
+		}
+		if (!result.empty()) {
+			result += " ";
+		}
+		result += tag;
 	};
 
-	if (AFF_FLAGGED(target, EAffect::kFireShield)) {
-		append("&RОЩ&R");
-	}
-	if (AFF_FLAGGED(target, EAffect::kAirShield)) {
-		append("&WВЩ&R");
-	}
-	if (AFF_FLAGGED(target, EAffect::kIceShield)) {
-		append("&CЛЩ&R");
-	}
-	if (AFF_FLAGGED(viewer, EAffect::kDetectMagic) && AFF_FLAGGED(target, EAffect::kMagicGlass)) {
-		append("&wМЗ&R");
-	}
+	// Both compact modes hide the ward/shield lines (ShowAffectAuras).
+	append(EAffect::kFireShield);
+	append(EAffect::kAirShield);
+	append(EAffect::kIceShield);
+	append(EAffect::kShadowCloak);
+	append(EAffect::kMagicGlass);
+	// Compressed mode also hides the cocoon/glow line and the aura line, so every affect on those lines
+	// needs a tag here, or the viewer loses it.
 	if (mode == EBriefShieldsMode::kCompressed) {
+		append(EAffect::kGodsShield);
 		if (AFF_FLAGGED(target, EAffect::kSanctuary)) {
-			append("&YО&R");
-		} else if (AFF_FLAGGED(target, EAffect::kPrismaticAura)) {
-			append("&MП&R");
+			append(EAffect::kSanctuary);
+		} else {
+			append(EAffect::kPrismaticAura);
 		}
-		if (AFF_FLAGGED(viewer, EAffect::kDetectMagic) && AFF_FLAGGED(target, EAffect::kBrokenChains)) {
-			append("&CРО&R");
-		}
+		append(EAffect::kBrokenChains);
+		append(EAffect::kForcesOfEvil);
 	}
 
 	return result.empty() ? std::string() : std::string(" (") + result + ")";
 }
+
+namespace {
 
 void AppendCompactShieldSuffix(std::string &text, const CharData *viewer, const CharData *target) {
 	const auto suffix = BuildCompactShieldSuffix(viewer, target);
@@ -1712,6 +1723,14 @@ static void ShowAffectAuras(CharData *i, CharData *ch) {
 		act(line.c_str(), false, i, nullptr, ch, kToVict);
 	}
 
+	// shadow mantle: a ward like the fire shield and the magic mirror, so the compact modes show its tag
+	// (BuildCompactShieldSuffix) instead of the line
+	if (AFF_FLAGGED(i, EAffect::kShadowCloak)
+		&& brief != EBriefShieldsMode::kCompact && brief != EBriefShieldsMode::kCompressed
+		&& !AffectMsg(EAffect::kShadowCloak, EAMT::kLook).empty()) {
+		act(AffectMsg(EAffect::kShadowCloak, EAMT::kLook).c_str(), false, i, nullptr, ch, kToVict);
+	}
+
 	// elemental shields -> kShieldFrame template "{list} {noun}"
 	std::vector<std::string> frags;
 	if (AFF_FLAGGED(i, EAffect::kAirShield)) frags.push_back(AffectMsg(EAffect::kAirShield, EAMT::kLook));
@@ -1727,33 +1746,36 @@ static void ShowAffectAuras(CharData *i, CharData *ch) {
 		}
 	}
 
-	// detect-magic auras -> kAuraFrame template (only the viewer with kDetectMagic sees them)
-	if (AFF_FLAGGED(ch, EAffect::kDetectMagic)) {
-		frags.clear();
-		if (AFF_FLAGGED(i, EAffect::kMagicGlass)
-			&& brief != EBriefShieldsMode::kCompact && brief != EBriefShieldsMode::kCompressed) {
-			frags.push_back(AffectMsg(EAffect::kMagicGlass, EAMT::kLook));
-		}
-		if (AFF_FLAGGED(i, EAffect::kBrokenChains)) frags.push_back(AffectMsg(EAffect::kBrokenChains, EAMT::kLook));
-		if (AFF_FLAGGED(i, EAffect::kForcesOfEvil)) frags.push_back(AffectMsg(EAffect::kForcesOfEvil, EAMT::kLook));
-		if (!frags.empty()) {
-			line = fmt::format(fmt::runtime(AffectMsg(EAffect::kUndefined, EAMT::kAuraFrame)),
-					fmt::arg("list", fmt::join(frags, ", ")),
-					fmt::arg("noun", AffectMsg(EAffect::kUndefined,
-							frags.size() == 1 ? EAMT::kAuraNoun : EAMT::kAuraNounMany)));
-			if (brief != EBriefShieldsMode::kCompressed) {
-				act(line.c_str(), false, i, nullptr, ch, kToVict);
-			}
+	// auras -> kAuraFrame template. Who may see each one is the affect's kAfNeedsDetectMagic
+	// (CanSeeAffect), a game rule the display modes never change.
+	frags.clear();
+	if (CanSeeAffect(ch, i, EAffect::kMagicGlass)
+		&& brief != EBriefShieldsMode::kCompact && brief != EBriefShieldsMode::kCompressed) {
+		frags.push_back(AffectMsg(EAffect::kMagicGlass, EAMT::kLook));
+	}
+	if (CanSeeAffect(ch, i, EAffect::kBrokenChains)) {
+		frags.push_back(AffectMsg(EAffect::kBrokenChains, EAMT::kLook));
+	}
+	if (CanSeeAffect(ch, i, EAffect::kForcesOfEvil)) {
+		frags.push_back(AffectMsg(EAffect::kForcesOfEvil, EAMT::kLook));
+	}
+	if (!frags.empty()) {
+		line = fmt::format(fmt::runtime(AffectMsg(EAffect::kUndefined, EAMT::kAuraFrame)),
+				fmt::arg("list", fmt::join(frags, ", ")),
+				fmt::arg("noun", AffectMsg(EAffect::kUndefined,
+						frags.size() == 1 ? EAMT::kAuraNoun : EAMT::kAuraNounMany)));
+		if (brief != EBriefShieldsMode::kCompressed) {
+			act(line.c_str(), false, i, nullptr, ch, kToVict);
 		}
 	}
 
 	// status afflictions: each kLook is a complete "...fragment", concatenated into one line
 	line.clear();
-	if (AFF_FLAGGED(ch, EAffect::kDetectMagic)) {
-		if (AFF_FLAGGED(i, EAffect::kHold)) line += AffectMsg(EAffect::kHold, EAMT::kLook);
-		if (AFF_FLAGGED(i, EAffect::kSilence) && !AFF_FLAGGED(i, EAffect::kStrangled)) {
-			line += AffectMsg(EAffect::kSilence, EAMT::kLook);
-		}
+	if (CanSeeAffect(ch, i, EAffect::kHold)) {
+		line += AffectMsg(EAffect::kHold, EAMT::kLook);
+	}
+	if (CanSeeAffect(ch, i, EAffect::kSilence) && !AFF_FLAGGED(i, EAffect::kStrangled)) {
+		line += AffectMsg(EAffect::kSilence, EAMT::kLook);
 	}
 	if (AFF_FLAGGED(i, EAffect::kBlind)) line += AffectMsg(EAffect::kBlind, EAMT::kLook);
 	if (AFF_FLAGGED(i, EAffect::kDeafness)) line += AffectMsg(EAffect::kDeafness, EAMT::kLook);
@@ -1997,8 +2019,7 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 				else
 					line += "(светлая аура) ";
 			} else {
-				if (AFF_FLAGGED(ch, EAffect::kDetectMagic)
-					&& AFF_FLAGGED(i, EAffect::kForcesOfEvil))
+				if (CanSeeAffect(ch, i, EAffect::kForcesOfEvil))
 					line += "(черная аура) ";
 			}
 		} else {

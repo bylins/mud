@@ -11,7 +11,7 @@
 		<child tag="message" multiple="Y"/>
 	</tag>
 	<tag name="message" desc="One affect message">
-		<attr name="type" type="enum" enum="EAffectMsgType" desc="Slot (kShortDesc / kLook / kLookPoly / kShield* / kAura*)"/>
+		<attr name="type" type="enum" enum="EAffectMsgType" desc="Slot (kShortDesc / kLook / kLookPoly / kLookTag / kShield* / kAura*)"/>
 		<attr name="val" type="string" desc="Text; $a = looked-at char gender suffix"/>
 	</tag>
 </scheme>

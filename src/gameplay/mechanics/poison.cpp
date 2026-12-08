@@ -538,22 +538,23 @@ int CalcPoisonDamage(CharData *ch) {
 // the affect-update loops no longer call any hardcoded poison-tick function.
 
 void TryDrinkPoison(CharData *ch, ObjData *jar, int amount) {
-	// issue.potion-hotfix: a drink poisons when its stored poison LEVEL (kLiquidPoison) is positive --
-	// set either by a builder or when the contents spoil (drinkcon::spoil_potion). val[3] no longer
-	// carries this. The applied poison scales with both that level and the dose actually drunk.
+	// A drink poisons when its stored poison level (kLiquidPoison) is positive -- set by a builder or when
+	// the contents spoil (drinkcon::spoil_potion). The level only says "poisoned": the strength is the
+	// one used before 2026-07 -- a potion sip (amount 0) gives level x 3, a drink gives amount x 3.
+	// Scaling by the level (often 1) left a player's tick at 0 HP.
 	const int poison_level = jar->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison);
 	if (poison_level > 0 && !privilege::IsGod(ch)) {
 		SendMsgToChar("Что-то вкус какой-то странный!\r\n", ch);
 		act("$n поперхнул$u и закашлял$g.", true, ch, 0, 0, kToRoom);
-		const int dose = std::max(1, amount);   // объем 0 трактуем как один глоток
 		Affect<EApply> af;
-		af.duration = CalcDuration(ch, ch, ESkill::kUndefined, dose * 3, 0, 0, 0);
+		af.duration = CalcDuration(ch, ch, ESkill::kUndefined,
+								   amount == 0 ? 3 : (amount == 1 ? amount : amount * 3), 0, 0, 0);
 		af.modifier = -2;
 		af.location = EApply::kStr;
 		af.affect_type = EAffect::kPoisoned;
 		af.battleflag = {kAfSameTime, kAfCurable};
 		ImposeAffect(ch, af, false, false, false, false);
-		af.modifier = poison_level * dose;   // poison intensity = potion poison level x dose drunk
+		af.modifier = (amount == 0) ? GetRealLevel(ch) * 3 : amount * 3;
 		af.location = EApply::kPoison;
 		af.affect_type = EAffect::kPoisoned;
 		af.battleflag = {kAfSameTime, kAfCurable};

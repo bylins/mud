@@ -86,6 +86,10 @@ int RemortConversionGlory(int lost_remorts);
 // Возвращает true, если число перевоплощений изменилось.
 bool ApplyRemortConversion(CharData *ch);
 
+// Порог <remort_conversion protect>: у кого перевоплощений не больше, тех пересчет не меняет.
+// -1, если пересчет выключен.
+int RemortConversionProtect();
+
 // True if `ch` may gain experience: coefficients are loaded AND the char's class has a
 // non-empty level table. When false the gods' scales are broken and no exp may be granted.
 bool CanGainExp(const CharData *ch);

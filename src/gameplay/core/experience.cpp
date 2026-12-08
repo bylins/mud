@@ -530,6 +530,10 @@ int RemortConversionGlory(int lost_remorts) {
 	return (exact + round / 2) / round * round;
 }
 
+int RemortConversionProtect() {
+	return g_conversion.enabled ? g_conversion.protect : -1;
+}
+
 bool ApplyRemortConversion(CharData *ch) {
 	if (!g_conversion.enabled || ch->IsNpc() || ch->get_disposable_flag(DIS_REMORT_CONVERSION)) {
 		return false;

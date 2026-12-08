@@ -952,7 +952,7 @@
 					</blocking>
 				</target_conditions>
 				<affects saving="kCritical" resist="kDark">
-					<duration base="0" skill_divisor="3" min="0" max="0" />
+					<duration base="0" skill_divisor="3" min="5" max="0" />
 					<apply id="kPoisoned" location="kStr">
 						<modifier min="2" beta="0" factor="-1" />
 					</apply>
@@ -3155,7 +3155,7 @@
 					<distribution type="kStepped" decay="0.05" free_targets="3" />
 				</area>
 				<affects saving="kStability" resist="kImmunity">
-					<duration base="0" skill_divisor="5" min="0" max="0" />
+					<duration base="0" skill_divisor="5" min="2" max="0" />
 					<affect id="kFever" />
 				</affects>
 			</action>
@@ -3775,7 +3775,7 @@
 		<talent_actions>
 			<action>
 				<affects saving="kStability" resist="kMind">
-					<duration base="0" skill_divisor="25" min="0" max="0" />
+					<duration base="0" skill_divisor="25" min="2" max="0" />
 					<affect id="kMindless" />
 				</affects>
 			</action>

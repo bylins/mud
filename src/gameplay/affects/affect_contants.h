@@ -75,7 +75,10 @@ enum EAffFlag : Bitvector {
   // одного -- неоднозначна. Раньше это был атрибут buff= типа аффекта в affects.xml, и отдельному
   // наложенному аффекту (dgaffect) природу было не задать. Плоскость 1: в плоскости 0 места нет.
   kAfBuff				= kIntOne | 1u << 0,
-  kAfDebuff				= kIntOne | 1u << 1
+  kAfDebuff				= kIntOne | 1u << 1,
+  // #4308: a game rule, not a display setting -- only a viewer under kDetectMagic sees this affect on
+  // its bearer, in the full look lines and in the mageshields tags alike (sight::CanSeeAffect).
+  kAfNeedsDetectMagic	= kIntOne | 1u << 2
 };
 
 // issue.flags-migration P1e: Affect::battleflag (EAffFlag) -> BitsetFlags.
