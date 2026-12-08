@@ -566,16 +566,25 @@ void MobDataCopy(ZoneRnum zrn_from, ZoneRnum zrn_to) {
 			}
 			it.obj_vnum = zone_table[zrn_to].vnum * 100 + it.obj_vnum % 100;
 		}
-		if (mob_proto[mrn_to].mob_specials.dest_count > 0) {
-			for (auto ds = 0; ds < mob_proto[mrn_to].mob_specials.dest_count; ds++) {
-				if (mob_proto[mrn_to].mob_specials.dest[ds] / 100 != zone_table[zrn_from].vnum) {
-					mudlog(fmt::format("Внимание!!! При копировании маршрута у моба {} [{}] клетка [{}] вне текущей зоны {}, пропускаю",  
-							mob_proto[i].get_name(),  mob_index[i].vnum, mob_proto[mrn_to].mob_specials.dest[ds], zone_table[zrn_from].vnum), LGH, kLvlGreatGod, SYSLOG, true);
-				} else {
-					mob_proto[mrn_to].mob_specials.dest[ds] = zone_table[zrn_to].vnum * 100 + mob_proto[mrn_to].mob_specials.dest[ds] % 100;
-				}
+		// Маршрут переводится в номера данжа; точки вне зоны и несуществующие клетки выкидываются:
+		// в данже есть все сто клеток зоны, и такая точка вела бы в пустую недостижимую клетку.
+		auto &specials = mob_proto[mrn_to].mob_specials;
+		int kept = 0;
+		for (auto ds = 0; ds < specials.dest_count; ds++) {
+			const int dest = specials.dest[ds];
+			if (dest / 100 != zone_table[zrn_from].vnum) {
+				mudlog(fmt::format("Внимание!!! При копировании маршрута у моба {} [{}] клетка [{}] вне текущей зоны {}, пропускаю",
+						mob_proto[i].get_name(), mob_index[i].vnum, dest, zone_table[zrn_from].vnum), LGH, kLvlGreatGod, SYSLOG, true);
+				continue;
 			}
+			if (GetRoomRnum(dest) == kNowhere) {
+				mudlog(fmt::format("Внимание!!! При копировании маршрута у моба {} [{}] клетки [{}] нет в зоне {}, пропускаю",
+						mob_proto[i].get_name(), mob_index[i].vnum, dest, zone_table[zrn_from].vnum), LGH, kLvlGreatGod, SYSLOG, true);
+				continue;
+			}
+			specials.dest[kept++] = zone_table[zrn_to].vnum * 100 + dest % 100;
 		}
+		specials.dest_count = kept;
 		mob_proto[mrn_to].script->cleanup();
 		mob_proto[mrn_to].proto_script = std::make_shared<ObjData::triggers_list_t>();
 		if (!mob_proto[i].summon_helpers.empty()) {
