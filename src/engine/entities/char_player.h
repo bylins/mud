@@ -32,6 +32,7 @@ const int START_STATS_TOTAL = 6;
 enum {
 	DIS_OFFTOP_MESSAGE,
 	DIS_EXCHANGE_MESSAGE,
+	DIS_REMORT_CONVERSION, // перевоплощения уже пересчитаны по новой цене (experience_table.xml)
 	DIS_TOTAL_NUM
 };
 

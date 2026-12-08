@@ -159,9 +159,10 @@ class Damage {
   void ApplyAffectDamageChanges(CharData *ch, CharData *victim, bool late_stage);
   // issue.damage-change: scan the victim's kWardDamage <retaliation> actions and append their thorns
   // contributions to reflect_pool_ (reads the PRE-reduction dam; never mutates it). Skipped for reflected
-  // damage (kMagicReflect) to stop a Process->Process bounce. DealReflectPool deals the pool afterwards.
+  // damage (kMagicReflect) to stop a Process->Process bounce. DealReflectPool deals the pool: passive hits
+  // right away, active ones after the main pipeline.
   void ApplyRetaliations(CharData *ch, CharData *victim);
-  void DealReflectPool(CharData *ch, CharData *victim);
+  void DealReflectPool(CharData *ch, CharData *victim, bool passive);
 
   // issue.damage-change: one accumulated thorns contribution (a <retaliation> that fired). Dealt back to
   // the attacker as its own Damage after the main pipeline, so the attacker's own defenses transform it.

@@ -249,18 +249,22 @@ void PlaceObjToInventory(ObjData *object, CharData *ch) {
 		log("SYSERR: NULL obj (%p) or char (%p) passed to obj_to_char.", object, ch);
 }
 
-void RemoveObjFromChar(ObjData *object) {
+void RemoveObjFromChar(ObjData *object, bool need_log) {
 	if (!object || !object->get_carried_by()) {
 		log("SYSERR: NULL object or owner passed to obj_from_char");
 		return;
 	}
-	log("[objlife] RemoveObjFromChar %s #%d room %d at %s", object->get_PName(grammar::ECase::kNom).c_str(), GET_OBJ_VNUM(object), get_room_where_obj(object), ObjLocDesc(object).c_str());
+	if (need_log) {
+		LogObjLife("RemoveObjFromChar", object);
+	}
 	object->remove_me_from_contains_list(object->get_carried_by()->carrying);
 
 	// set flag for crash-save system, but not on mobs!
 	if (!object->get_carried_by()->IsNpc()) {
 		object->get_carried_by()->SetFlag(EPlrFlag::kCrashSave);
-		log("obj_from_char: %s -> %d", object->get_carried_by()->get_name().c_str(), GET_OBJ_VNUM(object));
+		if (need_log) {
+			log("obj_from_char: %s -> %d", object->get_carried_by()->get_name().c_str(), GET_OBJ_VNUM(object));
+		}
 	} else {
 		// issue #3563: трейс ухода из инвентаря чармиса игрока (игрок -- ветка выше)
 		const std::string who = ObjHolderLogDesc(object->get_carried_by());

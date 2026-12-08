@@ -832,7 +832,7 @@ void im_reset_room(RoomData *room, int level, int type) {
 	for (auto it = room->contents.begin(); it != room->contents.end(); ) {
 		auto o = *it; ++it;
 		if (o->get_type() == EObjType::kMagicComponent) {
-			ExtractObjFromWorld(o, false);
+			ExtractObjFromWorld(o);
 		}
 	}
 

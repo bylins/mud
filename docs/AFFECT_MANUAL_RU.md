@@ -137,6 +137,7 @@
 | `kAfBoon` / `kAfWarding` / `kAfAegis` | классы баффов для снятий по классу (`<unaffect affect_flags="kAfBoon">` и т. п.): мелкие полезные / обычные боевые / сильная защитная магия. |
 | `kAfFullAbsorb` | полная неуязвимость к урону (магический кокон, `kGodsShield`). |
 | `kAfNoPositionBonus` / `kAfNoCritBonus` | пока это активный щит, атакующий не получает бонуса за низкую позицию / за крит (воздушный / ледяной щит). |
+| `kAfNeedsDetectMagic` *(#4308)* | эффект на носителе видит только тот, кто видит магию: и в строках осмотра, и в сокращениях режима магщитов, в любом режиме показа. Стоит на `kMagicGlass`, `kBrokenChains`, `kForcesOfEvil`, `kHold`, `kSilence`. |
 
 Полный список — в `src/gameplay/affects/affect_contants.h`. Часть битов **не**
 для `affects.xml`: `kAfFromEquipment`, `kAfFromSet`, `kAfCharmBond`, `kAfFailed` движок
@@ -392,7 +393,7 @@ kSoulLink), `kTarRoomThis` (сама комната).
 | `kWardToChar/Vict/Room` | щит перехватил (kWardDamage/kWardAttack) |
 | `kDeathToChar/Room` | сработало действие `kDeath` |
 | `kTransformToChar/Vict/Room`, `kTransformCrit…` | флейвор трансформации/полиморфа |
-| `kShortDesc`, `kLook`/`kLookPoly`, `kShieldFrame`/`kShieldNoun…`, `kAuraFrame`/`kAuraNoun…` | отображение: короткое имя эффекта (списки эффектов, опознание), строка при осмотре носителя и общая строка щитов/аур |
+| `kShortDesc`, `kLook`/`kLookPoly`, `kShieldFrame`/`kShieldNoun…`, `kAuraFrame`/`kAuraNoun…`, `kLookTag` | отображение: короткое имя эффекта (списки эффектов, опознание), строка при осмотре носителя, общая строка щитов/аур и короткое цветное сокращение (`&RОЩ&R`), которое компактный и сжатый режимы магщитов показывают после строки носителя в комнате вместо скрытых строк. Какие эффекты в каком режиме получают сокращение, решает код (`sight::BuildCompactShieldSuffix`); эффект без `kLookTag` сокращения не показывает |
 
 Пустой ключ = стандартная строка движка (или тишина, для урона). Заполняйте хотя
 бы наложение/спадение и любые ключи урона.

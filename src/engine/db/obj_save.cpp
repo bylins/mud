@@ -1819,6 +1819,8 @@ void Crash_restore_weight(ObjData *obj) {
 	}
 }
 
+// Без построчного [objlife]: при ренте вещи только что записаны в файл, а у многовещевого
+// персонажа строка на каждую съедала весь пульс. Итоговую строку пишет save_char_objects.
 void Crash_extract_objs(ObjData *obj) {
 	ObjData *next;
 	for (; obj; obj = next) {
@@ -1827,7 +1829,7 @@ void Crash_extract_objs(ObjData *obj) {
 		if (obj->get_rnum() >= 0 && obj->get_timer() >= 0) {
 			obj_proto.inc_stored(obj->get_rnum());
 		}
-		ExtractObjFromWorld(obj);
+		ExtractObjFromWorld(obj, false);
 	}
 }
 
@@ -2115,6 +2117,7 @@ int save_char_objects(CharData *ch, int savetype, int rentcost) {
 			}
 		}
 		Crash_extract_objs(ch->carrying);
+		log("[objlife] rent extract: %s, %d obj", GET_NAME(ch), num);
 	}
 
 	double crc_sec = 0.0;

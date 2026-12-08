@@ -952,7 +952,7 @@
 					</blocking>
 				</target_conditions>
 				<affects saving="kCritical" resist="kDark">
-					<duration base="0" skill_divisor="3" min="0" max="0" />
+					<duration base="0" skill_divisor="3" min="5" max="0" />
 					<apply id="kPoisoned" location="kStr">
 						<modifier min="2" beta="0" factor="-1" />
 					</apply>
@@ -985,7 +985,7 @@
 		<talent_actions>
 			<action>
 				<affects saving="kNone" resist="kVitality">
-					<duration base="5" skill_divisor="15" min="5" max="15" />
+					<duration base="5" skill_divisor="15" min="5" max="30" />
 					<affect id="kProtectFromDark" />
 				</affects>
 			</action>
@@ -1934,7 +1934,7 @@
 			</action>
 		</talent_actions>
 	</spell>
-	<spell id="kFireBlast" element="kFire" mode="kStability">
+	<spell id="kFireBlast" element="kFire" mode="kEnabled">
 		<name val="fireblast" />
 		<components>
 			<verbal />
@@ -2852,7 +2852,7 @@
 		<misc pos="kFight" violent="Y" danger="15" />
 		<mana max="150" min="140" change="1" />
 		<targets val="kTarCharRoom|kTarFightVict" />
-		<flags val="kMagDamage|kMagAffects" />
+		<flags val="kMagDamage|kMagAffects|kNpcDamagePc" />
 		<potency_roll>
 			<noise sigma="0.15" />
 			<base_skill id="kEarthMagic" low_skill_bonus="1" hi_skill_bonus="7" />
@@ -3155,7 +3155,7 @@
 					<distribution type="kStepped" decay="0.05" free_targets="3" />
 				</area>
 				<affects saving="kStability" resist="kImmunity">
-					<duration base="0" skill_divisor="5" min="0" max="0" />
+					<duration base="0" skill_divisor="5" min="2" max="0" />
 					<affect id="kFever" />
 				</affects>
 			</action>
@@ -3775,7 +3775,7 @@
 		<talent_actions>
 			<action>
 				<affects saving="kStability" resist="kMind">
-					<duration base="0" skill_divisor="25" min="0" max="0" />
+					<duration base="0" skill_divisor="25" min="2" max="0" />
 					<affect id="kMindless" />
 				</affects>
 			</action>
@@ -4251,7 +4251,7 @@
 			</action>
 		</talent_actions>
 	</spell>
-	<spell id="kSonicWave" element="kAir" mode="kStability">
+	<spell id="kSonicWave" element="kAir" mode="kEnabled">
 		<name val="sonic wave" />
 		<components>
 			<weave />
@@ -4908,7 +4908,7 @@
 		</success_roll>
 		<talent_actions>
 			<action>
-				<!-- #4220: удар в 0 -- вызов, а не урон: он только начинает бой с каждой целью. -->
+				<!-- #4220: удар в 0 - - вызов, а не урон: он только начинает бой с каждой целью. -->
 				<damage saving="kNone">
 					<amount min="0" beta="0" />
 				</damage>

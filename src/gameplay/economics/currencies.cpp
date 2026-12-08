@@ -16,6 +16,7 @@
 #include <set>
 #include <algorithm>
 #include <cctype>
+#include <limits>
 
 #include "engine/ui/color.h"
 #include "engine/db/global_objects.h"
@@ -28,6 +29,7 @@
 #include "gameplay/statistics/money_drop.h"
 #include "engine/network/msdp/msdp_constants.h"
 #include "gameplay/mechanics/glory_const.h"
+#include "gameplay/mechanics/glory.h"   // временная слава как валюта kTempGlory
 #include "administration/accounts.h"
 #include "utils/utils.h"            // GET_EMAIL
 //#include "utils/utils_parse.h"
@@ -301,11 +303,35 @@ ItemPtr CurrencyInfoBuilder::ParseCurrency(DataNode node) {
 			currency_info->transferable_ = parse::ReadAsBool(node.GetValue("transfer"));
 			currency_info->transferable_to_other_ = parse::ReadAsBool(node.GetValue("transfer_other"));
 			currency_info->transfer_tax_ = std::clamp(parse::ReadAsInt(node.GetValue("transfer_tax")), 0, 99);
+			if (const char *v = node.GetValue("transfer_tax_min"); v && *v) {
+				currency_info->transfer_tax_min_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
+			}
 			currency_info->drop_on_death_ = std::clamp(parse::ReadAsInt(node.GetValue("drop")), 0, 100);
-			currency_info->max_clan_tax_ = std::clamp(parse::ReadAsInt(node.GetValue("clan_tax")), 0, 100);
-
 		} catch (std::runtime_error &e) {
 			err_log("incorrect permits (%s) in currency '%s'.", e.what(), currency_info->name_.c_str());
+		}
+		node.GoToParent();
+	}
+
+	// Параметры валюты для дружин. Тега нет -- налога в казну дружины в этой валюте нет.
+	if (node.GoToChild("clan")) {
+		try {
+			if (const char *v = node.GetValue("tax_free"); v && *v) {
+				currency_info->clan_tax_free_ = std::clamp(static_cast<long>(parse::ReadAsInt(v)), 0L, kMaxMoneyKept);
+			}
+			if (const char *v = node.GetValue("tax_cap"); v && *v) {
+				currency_info->clan_tax_cap_ = std::clamp(parse::ReadAsInt(v), 0, 100);
+			}
+			if (const char *v = node.GetValue("tax"); v && *v) {
+				currency_info->clan_tax_ = std::clamp(parse::ReadAsInt(v), 0, currency_info->clan_tax_cap_);
+			}
+			// Казна дружины хранит только куны: налог в другой валюте собрать некуда.
+			if (currency_info->clan_tax_cap_ > 0 && currency_info->GetId() != kGoldVnum) {
+				err_log("currency '%s': clan tax_cap=%d has no effect, the clan treasury holds kunas only.",
+						currency_info->name_.c_str(), currency_info->clan_tax_cap_);
+			}
+		} catch (std::runtime_error &e) {
+			err_log("incorrect clan parameters (%s) in currency '%s'.", e.what(), currency_info->name_.c_str());
 		}
 		node.GoToParent();
 	}
@@ -333,10 +359,17 @@ void CurrencyInfo::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 		   << " Can be stored in bank: " << kColorGrn << (bankable_ ? "Y" : "N") << kColorNrm << "\r\n"
 		   << " Can be transferred: " << kColorGrn << (transferable_ ? "Y" : "N") << kColorNrm << "\r\n"
 		   << " Can be transferred to other account: " << kColorGrn << (transferable_to_other_ ? "Y" : "N") << kColorNrm << "\r\n"
-		   << " Transfer tax: " << kColorGrn << transfer_tax_ << kColorNrm << "\r\n"
+		   << " Transfer tax: " << kColorGrn << transfer_tax_ << "%" << kColorNrm << "\r\n"
+		   << " Min transfer tax: " << kColorGrn << transfer_tax_min_ << kColorNrm << "\r\n"
 		   << " Drop on death: " << kColorGrn << drop_on_death_ << kColorNrm << "\r\n"
-		   << " Max clan tax: " << kColorGrn << max_clan_tax_ << kColorNrm << "\r\n"
+		   << " Clan tax: " << kColorGrn << clan_tax_ << "%" << kColorNrm << "\r\n"
+		   << " Clan tax cap: " << kColorGrn << clan_tax_cap_ << "%" << kColorNrm << "\r\n"
+		   << " Clan tax free below: " << kColorGrn << clan_tax_free_ << kColorNrm << "\r\n"
 		<< "\r\n";
+}
+
+long CurrencyInfo::GetTransferTax(long amount) const {
+	return std::max(transfer_tax_min_, amount * transfer_tax_ / 100);
 }
 
 static const std::string kCurrencyNoName;
@@ -415,6 +448,14 @@ std::string TextIdByVnum(int vnum) {
 	return MUD::Currency(vnum).GetTextId();
 }
 
+bool IsGlory(const std::string &id) {
+	return id == kGlory || id == kTempGlory;
+}
+
+bool IsGlory(int vnum) {
+	return vnum == kGloryVnum || vnum == kTempGloryVnum;
+}
+
 // issue.currency-storage: an account_shared currency held by a player lives on the shared Account
 // container, so every character on the account sees one balance (mirrors how kGlory delegates to
 // GloryConst). Returns nullptr for per-character currencies, NPCs, or when the account is not loaded
@@ -435,6 +476,10 @@ long GetAmount(const CharData &ch, const std::string &id, EPurse purse = EPurse:
 	if (id == kGlory) {
 		return GloryConst::get_glory(ch.get_uid());
 	}
+	// Временная слава -- свободная (не вложенная в статы) часть из Glory; банка у нее нет.
+	if (id == kTempGlory) {
+		return purse == EPurse::kHand && !ch.IsNpc() ? Glory::get_glory(ch.get_uid()) : 0;
+	}
 	const auto account = AccountFor(ch, MUD::Currencies().FindAvailableItem(id));
 	const auto &cs = account ? account->currency_storage() : ch.currency_storage();
 	return purse == EPurse::kHand ? cs.GetHand(id) : cs.GetBank(id);
@@ -443,6 +488,9 @@ long GetAmount(const CharData &ch, const std::string &id, EPurse purse = EPurse:
 long GetTotal(const CharData &ch, const std::string &id) {
 	if (id == kGlory) {
 		return GloryConst::get_glory(ch.get_uid());
+	}
+	if (id == kTempGlory) {
+		return ch.IsNpc() ? 0 : Glory::get_glory(ch.get_uid());
 	}
 	const auto account = AccountFor(ch, MUD::Currencies().FindAvailableItem(id));
 	const auto &cs = account ? account->currency_storage() : ch.currency_storage();
@@ -462,6 +510,26 @@ void SetAmount(CharData &ch, const std::string &id, long amount, EPurse purse = 
 			GloryConst::add_glory(ch.get_uid(), amount - current);
 		} else if (amount < current) {
 			GloryConst::remove_glory(ch.get_uid(), current - amount);
+		}
+		return;
+	}
+	if (id == kTempGlory) {
+		// Временная слава живет в Glory, правила те же, что у постоянной: поднять через API валют
+		// может только бессмертный. Уведомление о получении шлет AddAmount, а не Glory.
+		if (purse != EPurse::kHand || ch.IsNpc()) {
+			return;
+		}
+		amount = std::clamp(amount, 0L, static_cast<long>(std::numeric_limits<int>::max()));
+		const long current = Glory::get_glory(ch.get_uid());
+		if (amount > current) {
+			if (!immortal) {
+				log("SYSERR: refused to grant temporary glory to %s via the currency API without immortal rights",
+					ch.get_name().c_str());
+				return;
+			}
+			Glory::add_glory(ch.get_uid(), static_cast<int>(amount - current), false);
+		} else if (amount < current) {
+			Glory::remove_glory(ch.get_uid(), static_cast<int>(current - amount));
 		}
 		return;
 	}
@@ -615,8 +683,13 @@ std::map<std::string, OwnerCurrencyInfo> HeldByChar(const CharData &ch) {
 	return out;
 }
 
+const CurrencyInfo &MoneyObjCurrency(const ObjData &obj) {
+	const auto &stored = MUD::Currency(obj.get_val(1));
+	return stored.GetId() >= 0 ? stored : MUD::Currency(kGoldVnum);
+}
+
 bool CanBeMoneyObject(const CurrencyInfo &currency) {
-	return currency.GetId() >= 0 && currency.GetId() != kGloryVnum && currency.IsValid();
+	return currency.GetId() >= 0 && !IsGlory(currency.GetId()) && currency.IsValid();
 }
 
 void CheckMoneyPrototypes() {

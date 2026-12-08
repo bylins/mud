@@ -16,6 +16,7 @@
 #include "engine/db/global_objects.h"
 #include "utils/native_text.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/core/experience.h"
 
 namespace GloryMisc {
 
@@ -238,6 +239,10 @@ bool check_stats(CharData *ch) {
 		return false;
 	}
 
+	// Однократный пересчет перевоплощений по новой цене (experience_table.xml, remort_conversion).
+	// Статы и предел умений ниже пересчитываются уже от нового числа перевоплощений.
+	const bool remort_converted = experience::ApplyRemortConversion(ch);
+
 	// issue.remort-system: стартовые статы валидны -- пересчитываем итоговые по текущей системе
 	// перевоплощения + текущей славе. Если что-то поменялось -- уведомляем и сохраняем (один раз).
 	const int before_str = ch->GetInbornStr();
@@ -253,6 +258,8 @@ bool check_stats(CharData *ch) {
 		SendMsgToChar(ch,
 			"%sПараметры персонажа были изменены в связи с изменением правил перевоплощения.%s\r\n",
 			kColorBoldGrn, kColorNrm);
+		ch->save_char();
+	} else if (remort_converted) {
 		ch->save_char();
 	}
 	return true;

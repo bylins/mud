@@ -275,12 +275,14 @@ void die(CharData *ch, CharData *killer) {
 			|| (killer && killer->IsFlagged(EPrf::kExecutor))))//если убил не палач
 		{
 			if (!NORENTABLE(ch))
-				dec_exp =
-					(experience::GetExpUntilNextLvl(ch, GetRealLevel(ch) + 1) - experience::GetExpUntilNextLvl(ch, GetRealLevel(ch))) / (3 + std::min(3, remort::GetRealRemort(ch) / 5))
+				dec_exp = static_cast<long>(
+					(experience::GetExpUntilNextLvl(ch, GetRealLevel(ch) + 1) - experience::GetExpUntilNextLvl(ch, GetRealLevel(ch)))
+						/ experience::DeathLossDivisor(remort::GetRealRemort(ch)))
 						/ ch->death_player_count();
 			else
-				dec_exp = (experience::GetExpUntilNextLvl(ch, GetRealLevel(ch) + 1) - experience::GetExpUntilNextLvl(ch, GetRealLevel(ch)))
-					/ (3 + std::min(3, remort::GetRealRemort(ch) / 5));
+				dec_exp = static_cast<long>(
+					(experience::GetExpUntilNextLvl(ch, GetRealLevel(ch) + 1) - experience::GetExpUntilNextLvl(ch, GetRealLevel(ch)))
+						/ experience::DeathLossDivisor(remort::GetRealRemort(ch)));
 			experience::EndowExpToChar(ch, -dec_exp);
 			dec_exp = char_exp - ch->get_exp();
 			SendMsgToChar(fmt::format("Вы потеряли {} {} опыта.\r\n",

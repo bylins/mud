@@ -97,6 +97,9 @@ struct char_played_ability_data {
 	int percent_spell_blink_phys;
 	int percent_spell_blink_mag;
 	std::array<int, to_underlying(ESaving::kLast) + 1> apply_saving_throw{};	// Saving throw (Bonuses)
+	// Сырая сумма отрицательных спасов с вещей до убывающей отдачи (ItemSavings, saving.h);
+	// нужна только для показа в «счет все», не сохраняется.
+	std::array<int, to_underlying(ESaving::kLast) + 1> item_saving_raw{};
 	std::array<int, EResist::kLastResist + 1> apply_resistance{};					// Сопротивления повреждениям
 	int mresist;
 	int aresist;
@@ -304,6 +307,7 @@ class CharData;   // for FightTargets below
 // extracted. Reached through get/set_protecting, get/set_touching and Get/SetEnemy.
 struct FightTargets {
 	CharData *enemy{nullptr};         // current fight target
+	unsigned long long enemy_since{0};  // when 'enemy' became the target: a running order, not time
 	CharData *protecting{nullptr};    // target of 'прикрыть' (cover)
 	CharData *intercepting{nullptr};  // target of 'перехватить' (intercept)
 };
@@ -358,6 +362,9 @@ class CharData : public ProtectedCharData {
 
 	CharData *GetEnemy() const;
 	void SetEnemy(CharData *enemy);
+	// Порядок, в котором персонаж взял нынешнюю цель: меньше -- раньше. Хватка строя по нему
+	// решает, кто держится первым ("кто дерется дольше").
+	unsigned long long GetEnemySince() const;
 
 	void SetCast(ESpell spell_id, ESpell spell_subst, CharData *tch, ObjData *tobj, RoomData *troom,
 				 const CastArgs &args = {});

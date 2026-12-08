@@ -13,6 +13,7 @@ Contents:
 - [Animate Dead](#animate-dead)
 - [Animate Skeleton (the warlock's bone retinue)](#animate-skeleton-the-warlocks-bone-retinue)
 - [Piety: prayer, sacrifice and gifts](#piety-prayer-sacrifice-and-gifts)
+- [Remort (reincarnation)](#remort-reincarnation)
 
 ---
 
@@ -774,6 +775,303 @@ At piety 35 and charisma 14 the favour roughly equals the old fixed table: +1 st
   not save such a file.
 - Move the new `piety.xml`/`piety.scheme` to the server together with the binary
   (`tools/migrate_cfg_2689_religion.py` copies them if they are missing).
+
+---
+
+## Remort (reincarnation)
+
+A character who has collected all the experience of the last mortal level may **remort**: start
+over from level 0 in a starting city, keeping what makes them stronger in the next life. Every remort
+raises the base stats and the skill cap, opens class abilities that require remorts, and makes every
+next level more expensive. The parameters are split between two files: `remort.xml` (what happens at
+the remort itself) and `experience_table.xml` (how much experience a life costs and what a death
+takes).
+
+### 1. Where it lives and how to apply changes
+
+| What | Where |
+|---|---|
+| Stat growth, skill cap, forced skill reset, starting HP/moves, the price of a remort | `cfg/remort.xml` |
+| Level tables, remort multipliers, surcharge, death loss, the one-time conversion | `cfg/experience_table.xml` |
+| Abilities that need remorts, level reduction per remort, feat slots | `cfg/classes/pc_*.xml` |
+| Group penalty per remort | `cfg/mechanics/group_exp_handicap.xml` |
+| Skills that survive the forced reset | `cfg/skills.xml`, flag `kKeepOnRemort` |
+| Starting regions and rooms | `cfg/mechanics/pc_races.xml`, `regions.xml` |
+| Scheme for `vedun` | `cfg/remort.scheme` |
+| The command and the remort itself | `src/gameplay/core/remort.cpp` |
+| Experience, surcharge, death loss, conversion | `src/gameplay/core/experience.cpp` |
+| The remort limit `kMaxRemort` (150) | `src/engine/structs/structs.h` (rebuild needed) |
+
+| Config | `CfgManager` id | Reload | Vedun |
+|---|---|---|---|
+| `remort.xml` | `remort` | `reload remort` | `vedun remort` (section 10) |
+| `experience_table.xml` | `experience_table` | **none**, restart the server | no scheme |
+| `pc_*.xml` | `classes` | `reload classes` | no |
+| `group_exp_handicap.xml` | `group_exp_handicap` | `reload grouping` | no |
+
+Without `remort.xml` the server boots with the built-in defaults, which are equal to the shipped
+file. Without `experience_table.xml` (or with a broken one) nobody gains experience: players see
+"Весы богов сломаны…" and an error is logged.
+
+### 2. What the player sees
+
+```
+перевоплотиться                  lists the starting regions
+перевоплотиться <region>         remort and start in that region
+```
+
+- **The right.** When a kill or a battle brings the character to the experience of the immortal
+  level (`level 31` of their table), they get "Поздравляем, вы получили право на перевоплощение!"
+  (the `kRemort` god flag). Experience stops one point below that threshold. Losing experience (a
+  death) below it takes the right away: "Вы потеряли право на перевоплощение!".
+- **The command** has to be typed in full; `перевоплотитьс` only prints a hint. Standing position.
+- **Refusals**, in check order: an NPC or immortal; not enough experience ("ЧАВО???");
+  `kMaxRemort` reached; fighting recently (`NORENTABLE`); no region or an unknown one; not in a shrine
+  of one's faith (`kForMono` for Christians, `kForPoly` for heathens); not enough of the price
+  currency. All of them leave the character untouched.
+- **The price**, if the config sets one, is taken from the bank first, then from the hand, with "Вы
+  принесли N … в жертву.".
+
+### 3. What a remort does
+
+In this order (`remort::ProcessRemort`):
+
+1. `remort` grows by 1; the `kRemort` right is cleared.
+2. **Base stats** are rebuilt from the start (creation) stats and the new remort count (section 5),
+   then the invested glory is added on top.
+3. Fighting stops; followers and charmies are dismissed; every affect is removed; all equipment
+   goes into the inventory.
+4. Skill and feat timers are cleared; **all feats are removed** (they are chosen again on the way
+   up).
+5. **Skills and spells**: either the forced reset (section 6) or a trim to the new skill cap.
+   Spells of the 8th circle and above are forgotten (except for runic casters, who get every spell as
+   runes). **Memorized spells and the memorization queue are cleared on every remort.**
+6. HP and moves are set to `hp` and `moves` from the config; level 0, AC 100, wimpy 0.
+7. Fight-mode toggles are switched off (power attack, punctual style, throws, awake, summonable…);
+   irrelevant runestones and rune labels are deleted; protection is dropped.
+8. This life's statistics are cleared; every charmie's "available this remort" counter is zeroed.
+9. The character is saved, moved to the chosen start room (or the hell/name/frozen room if flagged),
+   flagged `kNoDelete`, and karma gets "remort from N to N+1".
+
+What stays: inventory, money, bank, glory, skills that were not reset (trimmed to the cap), piety
+(`kKeepOnRemort`), the mob-kill table (`mobmax`), clan membership.
+
+### 4. `remort.xml`
+
+```xml
+<remort>
+	<system points_buy="false"/>
+	<abilities_reset stop_obligatory_reset="9" period="3"/>
+	<skill_cap start_cap="80" increment="5"/>
+	<hp val="10"/>
+	<moves val="82"/>
+	<prices increment_percent="30" disabled="Y">
+		<price remort="1" currency="kBronzeGrivna" amount="1000"/>
+		…
+	</prices>
+</remort>
+```
+
+| Element / attribute | Default | Meaning |
+|---|---|---|
+| `<system points_buy>` | `false` | How remorts raise stats (section 5). |
+| `<abilities_reset stop_obligatory_reset>` | 9 | From this remort on, the forced skill reset is possible. |
+| `<abilities_reset period>` | 3 | The forced reset happens on remorts divisible by `period`. `0` turns it off. |
+| `<skill_cap start_cap>` | 80 | Skill cap with no remorts. |
+| `<skill_cap increment>` | 5 | Added to the cap per remort. |
+| `<hp val>` | 10 | Max HP right after a remort. |
+| `<moves val>` | 82 | Max moves right after a remort. |
+| `<prices increment_percent>` | 0 | Raise per remort for remorts with no `<price>` of their own. |
+| `<prices disabled>` | `N` | `Y` makes every remort free, whatever the table says. |
+| `<price remort currency amount>` | — | The price of **reaching** remort `remort` (a character with 0 remorts pays `remort="1"`). `currency` is a `text_id` from `economics/currencies.xml`; `amount` ≥ 0, `0` is free. |
+
+A missing tag or attribute keeps the default, so a partial file is fine. A value that is not a
+number or is out of range also keeps its default, and the error goes to the error log
+(`remort.xml: <hp val="0">: must be 1..1000000`).
+
+### 5. Stats
+
+The start stats are the ones rolled at creation; the current base stats are always **computed**,
+never accumulated:
+
+- `points_buy="false"` (the old system): every stat = start + remorts.
+- `points_buy="true"`: the highest start stat grows by 1 per remort, the others keep their ratio to
+  it: `stat = floor((max_start + remorts) × start / max_start)`. A warrior with STR 25 and DEX 9 at
+  10 remorts gets STR 35 and DEX 12 (in the old system, 35 and 19).
+
+Then glory is added (`Glory::set_stats`, `GloryConst::set_stats`). The same computation runs **at
+every login** (`GloryMisc::check_stats`), so switching `points_buy` takes effect for everyone on
+their next login; a player whose stats changed gets "Параметры персонажа были изменены в связи с
+изменением правил перевоплощения".
+
+### 6. Skills and spells
+
+- **Skill cap** = `start_cap + increment × remorts` (80, 85, 90…). A skill is never trained above it,
+  and on a remort a skill above it is trimmed. The `cap` of the skill in `skills.xml` still applies.
+- **The cap by level and wisdom.** Within a life the reachable cap grows with level:
+  `cap × level / 30`. Wisdom is required: `10 + 9 × (remorts / 10)` (19 at 10 remorts, 28 at 20…),
+  but never above the class wisdom cap. Each missing point of wisdom cuts 5% of the cap; each point
+  above adds `min(5, 0.2 × level)`% (still not above the remort cap). This formula is in code
+  (`CalcSkillWisdomCap`).
+- **The forced reset**: on a remort `R` with `R ≥ stop_obligatory_reset` and `R % period == 0`
+  (with the shipped values: 9, 12, 15…), every skill is wiped except those flagged `kKeepOnRemort`
+  (piety), and every spell is forgotten. Otherwise skills are only trimmed to the cap.
+
+### 7. Class files: what remorts open
+
+In `cfg/classes/pc_*.xml`:
+
+```xml
+<skills level_decrement="4">
+	<skill id="kHammer" level="1" remort="0" improve="1500"/>
+</skills>
+<spells level_decrement="3">
+	<spell id="kRuneLabel" level="16" remort="2" circle="5" mem="0" cast="0.0"/>
+</spells>
+<feats remorts_for_slot="4">
+	<feat id="kWarriorStrength" level="1" remort="0" slot="0" inborn="1"/>
+</feats>
+```
+
+| Attribute | Meaning |
+|---|---|
+| `remort=` on a skill, spell, feat | Least remorts to have it at all. |
+| `level_decrement=` | The ability's least level drops by 1 for every `level_decrement` remorts (never below 1). |
+| `remorts_for_slot=` | Feat slots grow with remorts: slots at a level = `1 + level × (5 + remorts / remorts_for_slot) / 28`. Missing means `kMaxRemort` (practically never). |
+
+`remort` here and below means the **effective** remort count `GetRealRemort` = the real count plus
+`remort_add`. The only source of `remort_add` today is the domination arena, which treats everyone
+as 24 remorts.
+
+### 8. `experience_table.xml`: the cost of a life
+
+```xml
+<experience_table>
+	<remort_coefficients>
+		<coefficient remort="0" numerator="1.0" denominator="1"/>
+		…
+		<coefficient remort="15" numerator="1.0" denominator="0.05"/>
+	</remort_coefficients>
+	<remort_surcharge>
+		<band from="12" to="30" step="0.01"/>
+		<band from="31" to="60" step="0.03"/>
+		<band from="61" to="150" step="0.06"/>
+	</remort_surcharge>
+	<death_loss from="30" base="6" step="0.05"/>
+	<remort_conversion enabled="Y" protect="30" glory_per_remort="280" glory_round="100"/>
+	<level_exp_tables> … </level_exp_tables>
+</experience_table>
+```
+
+A life gets more expensive in three independent ways:
+
+1. **`<remort_coefficients>`: the level table grows.** Experience for a level = the table value ×
+   `numerator / denominator` of the character's remort. With the shipped values: ×1.11 at 1 remort,
+   ×2 at 5, ×10 at 9, ×20 from 14. A character with more remorts than listed takes the last line.
+   A `denominator` ≤ 0 rejects the **whole** file.
+2. **Kill experience divisor (in code).** With `N` coefficients, kill experience is divided by
+   `max(1, 0.5 × (remorts − (N − 1)))`: with 16 lines, from remort 18 on (×1.5, ×2 at 19, ×2.5 at 20…).
+   The same `N` limits battle experience: its cap is divided by `5 × max(1, remorts − N)`.
+3. **`<remort_surcharge>`: the surcharge.** Kill and battle experience are additionally divided by
+   `1 + step` for every remort passed in each band: 1.19 at remort 30, 2.09 at 60, 4.37 at 98, 7.43
+   at 149. No surcharge up to remort 11. Bands with `from` ≤ 0, `to` < `from` or a negative `step` are
+   skipped. No section: no surcharge.
+
+Two more limits stay in code: the most experience per kill is the level's width divided by
+`10 + remorts`, and the `mobmax` decay of experience for an often-killed mob is steeper from 9, 14 and
+18 remorts.
+
+**`<death_loss>`: what a death takes** — the level's width divided by `d`. Below `from`, the old
+`d = 3 + min(3, remorts / 5)` (1/3, 1/4, 1/5, 1/6). From `from`: `d = base + (remorts − from) × step`:
+1/7 at 50, 1/8 at 70, 1/9 at 90, 1/12 at 150. No section: the old rule everywhere. Arena deaths,
+executions and the `kGodsLike` flag still lose nothing.
+
+**`<remort_conversion>`: the one-time conversion.** Made for the switch to the surcharge. On the next
+login of every character with more than `protect` remorts, the experience they put into remorts
+above `protect` at the old price is laid out at the new one, and the remort count drops
+(99 → 74, 70 → 58, 50 → 45, 35 → 34). For each lost remort they get `glory_per_remort` temporary
+glory, rounded to `glory_round` (half and up rounds up). Stats and the skill cap are recomputed from
+the new count, the player is told, karma and the god log get a line. A one-time flag in the player
+file (`DIS_REMORT_CONVERSION`) prevents a second conversion.
+
+| Attribute | Default | Meaning |
+|---|---|---|
+| `enabled` | `N` | `Y` runs the conversion. |
+| `protect` | 30 | Remorts up to and including this are never touched. |
+| `glory_per_remort` | 280 | Temporary glory per lost remort. |
+| `glory_round` | 100 | Rounding step of the glory. |
+
+### 9. Recipes
+
+**Charge for remorts.** Fill `<prices>` and remove `disabled="Y"`. Set prices only where the step
+changes: with `increment_percent="30"` and prices for 3 (6000) and 6, remort 4 costs 7800 and remort 5
+costs 9600, in the currency of the nearest lower `<price>`. Below the first `<price>`, remorts are
+free. `amount="0"` from some remort on makes everything after it free too (it is the "nearest lower"
+entry).
+
+**Proportional stats.** `points_buy="true"` and `reload remort`. Everyone gets the new stats on the
+next login; the start stats are not lost, so you can switch back.
+
+**A softer endgame.** Lower `step` of the last `<remort_surcharge>` band, or raise `base`/`step` of
+`<death_loss>`. Restart required.
+
+**A remort-only spell.** Put `remort="N"` on the spell in the class file and `reload classes`.
+
+**No forced reset.** `<abilities_reset period="0"/>`.
+
+### 10. Vedun
+
+`vedun remort` lists the six elements, named after the sections: `system`, `abilities_reset`,
+`skill_cap`, `hp`, `moves`, `prices`; `vedun remort prices` opens one. A missing section is created
+empty (its values stay at the defaults). The price currency is picked from `ECurrencyId`. Saving is
+refused when:
+
+- a number is not a number or is out of range (`start_cap` 1..1000, `increment` 0..100, `hp`/`moves`
+  ≥ 1, `period` and `stop_obligatory_reset` 0..`kMaxRemort`, `increment_percent` ≥ 0);
+- a `<price>` has no `remort`, a `remort` outside 1..`kMaxRemort`, the same `remort` twice, a negative
+  `amount`, or an `amount` without a `currency`;
+- the table is switched on (no `disabled="Y"`) and a paid `<price>` names an unknown currency. A
+  switched-off table is a draft and is not checked against the currencies.
+
+To give a god this data set, their `<vedun list=...>` in `privilege.xml` needs `remort` (or `*`).
+
+### 11. Checking it as a god
+
+- `set <player> remort <N>` (implementor, `N` from 2 to `kMaxRemort`) sets the count and writes
+  karma. Stats are recomputed on the player's next login.
+- `show class <class> skills|spells|feats` prints the class tables with the `Rem` column (least
+  remorts) and, for feats, the `remorts_for_slot` value.
+- `лучшие <class>` and `лучшие игроки` rank players by remorts, then experience.
+- A tester sees the `mobmax` and experience line on every kill.
+
+### 12. Pitfalls
+
+- **The conversion is enabled in the shipped file.** `enabled="Y"` converts every character with more
+  than `protect` remorts on their next login, once. Turning it off afterwards does not give the
+  remorts back. Check it before deploying a new `experience_table.xml`.
+- **`experience_table.xml` is not hot-reloaded.** `reload` only logs a notice; restart.
+- **A broken price currency blocks the remort.** An unknown `currency` with `amount` > 0 refuses the
+  remort with "Вы не можете понять, какую жертву…" and logs an error; free remorts are unaffected.
+- **`<price remort>` is the target count**, not the current one: a character with 2 remorts pays the
+  price of `remort="3"`.
+- **The shipped `<prices>` table is a draft**, switched off by `disabled="Y"`. Check the amounts
+  before switching it on.
+- **Shrine rooms.** Without `kForPoly`/`kForMono` rooms reachable for a faith, that faith cannot
+  remort at all.
+- **Raising `kMaxRemort`** needs a rebuild. The surcharge bands, `group_exp_handicap.xml` (its last
+  row is copied to the higher remorts) and the experience coefficients (last one is reused) stretch
+  by themselves; check that the last band's `to` covers the new limit.
+- **Wisdom cap.** The wisdom requirement is clamped by the class wisdom `cap`; if a class lowers it,
+  its high-remort characters need less wisdom, not more.
+
+### 13. What stays in code
+
+- The order of the remort steps, what is cleared and what is kept (section 3).
+- The kill experience divisor `0.5 × (remorts − (N − 1))`, the per-kill cap `/(10 + remorts)`, the
+  battle experience cap, the `mobmax` steps.
+- The skill cap by level and wisdom.
+- The feat slot formula (except `remorts_for_slot`).
+- `kMaxRemort` = 150 and the domination arena's 24 remorts.
 
 ---
 

@@ -962,11 +962,19 @@ void put_gold_chest(CharData *ch, const ObjData::shared_ptr &obj) {
 	if (obj->get_type() != EObjType::kMoney) {
 		return;
 	}
-	long gold = GET_OBJ_VAL(obj, 0);
-	currencies::AddBank(*ch, currencies::kGold, gold);
+	// Зачисляется валюта самого предмета, а не куны. Если её нельзя хранить в банке -- она остаётся на руках.
+	const auto &cur = currencies::MoneyObjCurrency(*obj);
+	const long amount = GET_OBJ_VAL(obj, 0);
 	RemoveObjFromChar(obj.get());
 	ExtractObjFromWorld(obj.get());
-	SendMsgToChar(ch, "Вы вложили %ld %s.\r\n", gold, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(gold, grammar::ECase::kNom).c_str());
+	if (!currencies::IsGlory(cur.GetId()) && cur.IsStorable()) {
+		currencies::AddBank(*ch, cur.GetId(), amount);
+		SendMsgToChar(ch, "Вы вложили %ld %s.\r\n", amount, cur.GetNameWithAmount(amount, grammar::ECase::kAcc).c_str());
+	} else {
+		currencies::AddHand(*ch, cur.GetId(), amount);
+		SendMsgToChar(ch, "Эту валюту нельзя хранить в банке, %ld %s остались у вас.\r\n",
+					  amount, cur.GetNameWithAmount(amount, grammar::ECase::kNom).c_str());
+	}
 }
 
 /**

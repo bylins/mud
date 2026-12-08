@@ -61,6 +61,31 @@ class ExperienceTableLoader : public cfg_manager::ICfgLoader {
 // Number of loaded remort coefficients (0 when the table is missing/corrupt).
 int RemortCoefficientCount();
 
+// Делитель опыта за убийство после 15-го перевоплощения: max(1, 0.5 * (r - 15)).
+double KillExpRemortDivisor(int remort);
+
+// Надбавка к цене перевоплощения из <remort_surcharge>: опыт за убийство и боевой опыт
+// дополнительно делятся на нее. 1 + step за каждое пройденное перевоплощение каждой полосы.
+// Без раздела -- 1.0, то есть по-старому.
+double RemortSurcharge(int remort);
+
+// Знаменатель потери опыта при смерти (доля уровня). До <death_loss from> -- прежние
+// 3 + min(3, r / 5), дальше base + (r - from) * step. Без раздела -- по-старому.
+double DeathLossDivisor(int remort);
+
+// Пересчет перевоплощений по <remort_conversion>: сколько перевоплощений стоит по новой цене опыт,
+// вложенный в old_remort по старой. До protect включительно не меняется.
+int ConvertRemort(int old_remort);
+
+// Временная слава в возмещение снятых перевоплощений: glory_per_remort за каждое, с округлением
+// до кратного glory_round (половина и больше -- вверх).
+int RemortConversionGlory(int lost_remorts);
+
+// Однократный пересчет перевоплощений персонажа, если <remort_conversion enabled="Y">: меняет
+// их число, начисляет славу и ставит одноразовый флаг. Статы пересчитывает вызывающий.
+// Возвращает true, если число перевоплощений изменилось.
+bool ApplyRemortConversion(CharData *ch);
+
 // True if `ch` may gain experience: coefficients are loaded AND the char's class has a
 // non-empty level table. When false the gods' scales are broken and no exp may be granted.
 bool CanGainExp(const CharData *ch);

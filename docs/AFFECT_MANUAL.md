@@ -134,6 +134,7 @@ Other common bits:
 | `kAfBoon` / `kAfWarding` / `kAfAegis` | buff classes for the class-targeted dispels (`<unaffect affect_flags="kAfBoon">` etc.): minor utility / ordinary combat buffs / strong defensive magic. |
 | `kAfFullAbsorb` | total damage immunity (the magic cocoon, `kGodsShield`). |
 | `kAfNoPositionBonus` / `kAfNoCritBonus` | while this is the active shield, the attacker gets no low-position / crit damage bonus (air / ice shield). |
+| `kAfNeedsDetectMagic` *(#4308)* | only a viewer with detect magic sees this affect on its bearer: in the look lines and in the mageshields tags alike, in every display mode. Set on `kMagicGlass`, `kBrokenChains`, `kForcesOfEvil`, `kHold`, `kSilence`. |
 
 The full list is in `src/gameplay/affects/affect_contants.h`. Some bits are **not**
 for `affects.xml`: `kAfFromEquipment`, `kAfFromSet`, `kAfCharmBond`, `kAfFailed` are
@@ -381,7 +382,7 @@ Affect narration lives in `lib/cfg/messages/<lang>/affect_msg.xml` (and
 | `kWardToChar/Vict/Room` | a ward intercepts (kWardDamage/kWardAttack) |
 | `kDeathToChar/Room` | a `kDeath` action fires |
 | `kTransformToChar/Vict/Room`, `kTransformCrit…` | transform/polymorph flavour |
-| `kShortDesc`, `kLook`/`kLookPoly`, `kShieldFrame`/`kShieldNoun…`, `kAuraFrame`/`kAuraNoun…` | display: the affect's short name (affect lists, identify), the look line on its bearer, and the merged shield/aura line |
+| `kShortDesc`, `kLook`/`kLookPoly`, `kShieldFrame`/`kShieldNoun…`, `kAuraFrame`/`kAuraNoun…`, `kLookTag` | display: the affect's short name (affect lists, identify), the look line on its bearer, the merged shield/aura line, and the short coloured tag (`&RОЩ&R`) the compact/compressed mageshields modes show after the bearer's room line instead of the lines they hide. Which affects get a tag in which mode is code (`sight::BuildCompactShieldSuffix`); an affect without `kLookTag` shows no tag |
 
 An empty key = the generic engine line (or silence, for damage). Populate at
 least the impose/expire and any damage keys.

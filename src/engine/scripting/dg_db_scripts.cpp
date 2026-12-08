@@ -281,6 +281,37 @@ void dg_obj_trigger(char *line, ObjData *obj) {
 
 extern CharData *mob_proto;
 
+void AttachProtoTriggerToObj(ObjData *obj, int trigger_vnum) {
+	char buf[256];
+	const int rnum = GetTriggerRnum(trigger_vnum);
+	if (rnum == -1) {
+		sprintf(buf, "SYSERR: trigger #%d non-existent, for obj #%d", trigger_vnum, obj->get_vnum());
+		log("%s", buf);
+		return;
+	}
+	if (trig_index[rnum]->proto->get_attach_type() != OBJ_TRIGGER) {
+		sprintf(buf, "SYSERR: trigger #%d has wrong attach_type: %d, for obj #%d",
+				trigger_vnum,
+				static_cast<int>(trig_index[rnum]->proto->get_attach_type()),
+				obj->get_vnum());
+		mudlog(buf, BRF, kLvlBuilder, ERRLOG, true);
+		return;
+	}
+	auto trig = read_trigger(rnum);
+	if (add_trigger(obj->get_script().get(), trig, -1)) {
+		if (owner_trig.find(trigger_vnum) == owner_trig.end()) {
+			owner_to_triggers_map_t tmp_map;
+			owner_trig.emplace(trigger_vnum, tmp_map);
+		}
+		add_trig_to_owner(-1, trigger_vnum, GET_OBJ_VNUM(obj));
+		if (IS_SET(GET_TRIG_TYPE(trig), OTRIG_TIMECHANGE)) {
+			timechange_register_obj(obj);
+		}
+	} else {
+		ExtractTrigger(trig);
+	}
+}
+
 void assign_triggers(void *i, int type) {
 	CharData *mob;
 	ObjData *obj;
@@ -324,34 +355,7 @@ void assign_triggers(void *i, int type) {
 
 		case OBJ_TRIGGER: obj = (ObjData *) i;
 			for (const auto trigger_vnum : obj_proto.proto_script(obj->get_rnum())) {
-				rnum = GetTriggerRnum(trigger_vnum);
-				if (rnum == -1) {
-					sprintf(buf, "SYSERR: trigger #%d non-existent, for obj #%d",
-							trigger_vnum, obj->get_vnum());
-					log("%s", buf);
-				} else {
-					if (trig_index[rnum]->proto->get_attach_type() != OBJ_TRIGGER) {
-						sprintf(buf, "SYSERR: trigger #%d has wrong attach_type: %d, for obj #%d",
-								trigger_vnum,
-								static_cast<int>(trig_index[rnum]->proto->get_attach_type()),
-								obj->get_vnum());
-						mudlog(buf, BRF, kLvlBuilder, ERRLOG, true);
-					} else {
-						auto trig = read_trigger(rnum);
-						if (add_trigger(obj->get_script().get(), trig, -1)) {
-							if (owner_trig.find(trigger_vnum) == owner_trig.end()) {
-								owner_to_triggers_map_t tmp_map;
-								owner_trig.emplace(trigger_vnum, tmp_map);
-							}
-							add_trig_to_owner(-1, trigger_vnum, GET_OBJ_VNUM(obj));
-							if (IS_SET(GET_TRIG_TYPE(trig), OTRIG_TIMECHANGE)) {
-								timechange_register_obj(obj);
-							}
-						} else {
-							ExtractTrigger(trig);
-						}
-					}
-				}
+				AttachProtoTriggerToObj(obj, trigger_vnum);
 			}
 			break;
 

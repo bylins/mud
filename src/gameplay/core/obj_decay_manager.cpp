@@ -48,6 +48,9 @@ void ObjDecayManager::remove(ObjData *obj) {
 	m_obj_to_deadline.erase(obj);
 	m_env_check_objs.erase(obj);
 	m_periodic_objs.erase(obj);
+	// Предмет уходит из мира (WorldObjects::remove): оставленный здесь указатель через тик читается
+	// в drinkcon::age_contents уже по освобожденной памяти.
+	m_perishable_objs.erase(obj);
 	m_zonedecay_objs.erase(obj);
 }
 

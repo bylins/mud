@@ -106,6 +106,44 @@ const std::map<ESaving, std::string> saving_name = {
 	{ESaving::kNone, "отсутствует"},
 };
 
+int DiminishItemSaving(int raw) {
+	if (raw >= 0) {
+		return raw;
+	}
+	// В 64 битах: на сумме из сотни вещей по -99999 произведение не влезает в int.
+	const long long r = -static_cast<long long>(raw);
+	return -static_cast<int>(kItemSavingScale * r / (kItemSavingScale + r));
+}
+
+bool ItemSavings::Collect(EApply location, int modifier) {
+	if (modifier >= 0) {
+		return false;
+	}
+	for (const auto &negative : apply_negative) {
+		if (negative.location == location && negative.savetype != ESaving::kNone) {
+			raw_[to_underlying(negative.savetype)] += modifier;
+			return true;
+		}
+	}
+	return false;
+}
+
+int ItemSavings::Raw(ESaving saving) const {
+	return raw_[to_underlying(saving)];
+}
+
+void ItemSavings::ApplyTo(CharData *ch) const {
+	for (auto saving = ESaving::kFirst; saving <= ESaving::kLast; ++saving) {
+		SetSave(ch, saving, GetSave(ch, saving) + DiminishItemSaving(Raw(saving)));
+		ch->add_abils.item_saving_raw[to_underlying(saving)] = Raw(saving);
+	}
+}
+
+bool IsItemSavingDiminished(const CharData *ch, ESaving saving) {
+	const int raw = ch->add_abils.item_saving_raw[to_underlying(saving)];
+	return DiminishItemSaving(raw) != raw;
+}
+
 int GetBasicSave(CharData *ch, ESaving saving, bool log) {
 //	std::stringstream ss;
 	int save = (100 - GetExtendSavingThrows(ch->GetClass(), saving, GetRealLevel(ch))) * -1; // Базовые спасброски профессии/уровня

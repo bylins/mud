@@ -205,6 +205,26 @@
 			</plural>
 		</name>
 	</msg_sheaf>
+	<msg_sheaf id="kTempGlory">
+		<name gender="kNeutral" search="временная слава">
+			<singular>
+				<case id="kNom" val="очко временной славы" />
+				<case id="kGen" val="очка временной славы" />
+				<case id="kDat" val="очку временной славы" />
+				<case id="kAcc" val="очко временной славы" />
+				<case id="kIns" val="очком временной славы" />
+				<case id="kPre" val="очке временной славы" />
+			</singular>
+			<plural>
+				<case id="kNom" val="очки временной славы" />
+				<case id="kGen" val="очков временной славы" />
+				<case id="kDat" val="очкам временной славы" />
+				<case id="kAcc" val="очки временной славы" />
+				<case id="kIns" val="очками временной славы" />
+				<case id="kPre" val="очках временной славы" />
+			</plural>
+		</name>
+	</msg_sheaf>
 	<msg_sheaf id="kDefault">
 		<obj_names>
 			<!-- default size tiers for money objects (GetObjName); a currency may override any id -->

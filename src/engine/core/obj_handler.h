@@ -16,13 +16,17 @@ class ObjData;
 void InitUid(ObjData *object);
 bool PlaceObjToRoom(ObjData *object, RoomRnum room);
 bool CheckObjDecay(ObjData *object, bool need_extract = true);
-void RemoveObjFromRoom(ObjData *object);
+void RemoveObjFromRoom(ObjData *object, bool need_log = true);
 void PlaceObjIntoObj(ObjData *obj, ObjData *obj_to);
-void RemoveObjFromObj(ObjData *obj);
+void RemoveObjFromObj(ObjData *obj, bool need_log = true);
 void object_list_new_owner(ObjData *list, CharData *ch);
 RoomVnum get_room_where_obj(ObjData *obj, bool deep = false);
 std::string ObjLocDesc(ObjData *obj);
-void ExtractObjFromWorld(ObjData *obj, bool showlog = false);
+// Строка жизни предмета в сислог: "[objlife] <event> <имя> #<vnum> room <vnum> at <где>".
+void LogObjLife(const char *event, ObjData *obj);
+// need_log = false -- без строк [objlife] (и у вложенных снятий): для массовой выгрузки, где
+// вызывающий пишет одну итоговую строку сам. По умолчанию лог пишется.
+void ExtractObjFromWorld(ObjData *obj, bool need_log = true);
 // issue #3563: пишет в syslog о пропаже вещи у игрока; звать до отвязки от владельца.
 void LogPlayerObjLoss(ObjData *obj, const char *reason);
 // issue #3563: описание держателя для лога -- "игрока X" / "чармиса 'Y' игрока X" / "" (моб).

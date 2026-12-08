@@ -17,6 +17,8 @@
 #include "gameplay/ai/spec_procs.h"
 #include "administration/privilege.h"
 #include "gameplay/economics/currencies.h"
+#include "engine/core/comm.h"
+#include "engine/network/descriptor_data.h"
 #include "utils/grammar/gender.h"
 #include "utils/grammar/declensions.h"
 #include "utils/utils_string.h"
@@ -1394,27 +1396,32 @@ namespace {
 // words to these handlers and auto-generates the "чего изволите" tooltip from the same list.
 enum class EBankCmd { kBalance, kDeposit, kWithdraw, kTransfer, kTreasury };
 
-// Parse "<amount> [<currency>]" for deposit/withdraw. An omitted currency means gold; a named one
-// must resolve and permit banking (IsStorable). Returns false (after messaging) on a bad value.
-bool ParseBankArg(CharData *ch, char *argument, specials::EBankMsg how_much, int &amount, int &currency) {
+// Валюта из слова игрока: пустое слово -- куны, иначе поиск по названию (nullptr, если не нашлась).
+const currencies::CurrencyInfo *BankCurrency(const char *word) {
+	if (!*word) {
+		return &MUD::Currency(currencies::kGoldVnum);
+	}
+	return currencies::FindBySearch(word);
+}
+
+// Parse "<amount> [<currency>]" for deposit/withdraw. An omitted currency means gold. Слава через
+// банк не ходит никогда (зашито): её «банковский» счёт -- тот же самый, и снятие её бы списало.
+// Returns nullptr (after messaging) on a bad value; разрешение bank проверяет уже вклад.
+const currencies::CurrencyInfo *ParseBankArg(CharData *ch, char *argument, specials::EBankMsg how_much, int &amount) {
 	char amount_arg[kMaxInputLength], curr_arg[kMaxInputLength];
 	argument = one_argument(argument, amount_arg);
 	one_argument(argument, curr_arg);
 	amount = atoi(amount_arg);
 	if (amount <= 0) {
 		SendMsgToChar(specials::BankMsg(how_much) + "\r\n", ch);
-		return false;
+		return nullptr;
 	}
-	currency = currencies::kGoldVnum;
-	if (*curr_arg) {
-		const auto *cur = currencies::FindBySearch(curr_arg);
-		if (!cur || !cur->IsStorable()) {
-			SendMsgToChar(specials::BankMsg(specials::EBankMsg::kCantBank) + "\r\n", ch);
-			return false;
-		}
-		currency = cur->GetId();
+	const auto *cur = BankCurrency(curr_arg);
+	if (!cur || cur->GetId() < 0 || currencies::IsGlory(cur->GetId())) {
+		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kCantBank) + "\r\n", ch);
+		return nullptr;
 	}
-	return true;
+	return cur;
 }
 
 int BankBalance(CharData *ch, void * /*me*/, char * /*argument*/) {
@@ -1439,10 +1446,16 @@ int BankBalance(CharData *ch, void * /*me*/, char * /*argument*/) {
 }
 
 int BankDeposit(CharData *ch, void * /*me*/, char *argument) {
-	int amount, currency;
-	if (!ParseBankArg(ch, argument, specials::EBankMsg::kDepositHowMuch, amount, currency)) {
+	int amount;
+	const auto *cur = ParseBankArg(ch, argument, specials::EBankMsg::kDepositHowMuch, amount);
+	if (!cur) {
 		return (1);
 	}
+	if (!cur->IsStorable()) {
+		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kCantBank) + "\r\n", ch);
+		return (1);
+	}
+	const int currency = cur->GetId();
 	if (currencies::GetHand(*ch, currency) < amount) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kCantAfford) + "\r\n", ch);
 		return (1);
@@ -1451,16 +1464,20 @@ int BankDeposit(CharData *ch, void * /*me*/, char *argument) {
 	currencies::AddBank(*ch, currency, amount, false, false);
 	SendMsgToChar(fmt::format(fmt::runtime(specials::BankMsg(specials::EBankMsg::kDeposited)),
 			fmt::arg("amount", amount),
-			fmt::arg("currency", MUD::Currency(currency).GetNameWithAmount(amount, grammar::ECase::kNom).c_str())) + "\r\n", ch);
+			fmt::arg("currency", cur->GetNameWithAmount(amount, grammar::ECase::kNom).c_str())) + "\r\n", ch);
 	act(specials::BankMsg(specials::EBankMsg::kFinancialOp), true, ch, nullptr, nullptr, kToRoom);
 	return (1);
 }
 
+// Снятие разрешение bank не проверяет: если валюту запретили хранить в банке уже после вклада,
+// вложенное должно остаться доступным.
 int BankWithdraw(CharData *ch, void * /*me*/, char *argument) {
-	int amount, currency;
-	if (!ParseBankArg(ch, argument, specials::EBankMsg::kWithdrawHowMuch, amount, currency)) {
+	int amount;
+	const auto *cur = ParseBankArg(ch, argument, specials::EBankMsg::kWithdrawHowMuch, amount);
+	if (!cur) {
 		return (1);
 	}
+	const int currency = cur->GetId();
 	if (currencies::GetBank(*ch, currency) < amount) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kNeverHadThatMuch) + "\r\n", ch);
 		return (1);
@@ -1469,86 +1486,105 @@ int BankWithdraw(CharData *ch, void * /*me*/, char *argument) {
 	currencies::RemoveBank(*ch, currency, amount, false);
 	SendMsgToChar(fmt::format(fmt::runtime(specials::BankMsg(specials::EBankMsg::kWithdrawn)),
 			fmt::arg("amount", amount),
-			fmt::arg("currency", MUD::Currency(currency).GetNameWithAmount(amount, grammar::ECase::kNom).c_str())) + "\r\n", ch);
+			fmt::arg("currency", cur->GetNameWithAmount(amount, grammar::ECase::kNom).c_str())) + "\r\n", ch);
 	act(specials::BankMsg(specials::EBankMsg::kFinancialOp), true, ch, nullptr, nullptr, kToRoom);
 	return (1);
 }
 
+// Перевод со счёта на счёт: "перевести <кому> <сумма> [валюта]", без валюты -- куны. Всё решает
+// конфиг валюты: transfer -- можно ли переводить вообще, transfer_other -- можно ли персонажу
+// с другой учётной записи (другой почтой), transfer_tax/transfer_tax_min -- налог. Общую на учётную
+// запись валюту своим персонажам переводить незачем: счёт у них один. Слава не переводится (зашито).
 int BankTransfer(CharData *ch, void * /*me*/, char *argument) {
-	int amount;
-	CharData *vict;
-	std::string remains;
-	const std::string recipient_arg = utils::ExtractFirstArgument(argument, remains);
-	amount = atoi(remains.c_str());
 	if (privilege::IsGod(ch) && !privilege::IsImpl(ch)) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kImmCant) + "\r\n", ch);
 		return (1);
-
 	}
+	std::string remains;
+	const std::string recipient_arg = utils::ExtractFirstArgument(argument, remains);
 	if (recipient_arg.empty()) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kTransferToWhom) + "\r\n", ch);
 		return (1);
 	}
+	char amount_arg[kMaxInputLength], curr_arg[kMaxInputLength];
+	one_argument(one_argument(remains.data(), amount_arg), curr_arg);
+	const long amount = atol(amount_arg);
 	if (amount <= 0) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kWithdrawHowMuch) + "\r\n", ch);
 		return (1);
 	}
-	if (amount <= 100) {
-		if (currencies::GetBank(*ch, currencies::kGold) < (amount + 5)) {
-			SendMsgToChar(specials::BankMsg(specials::EBankMsg::kNoTaxMoney) + "\r\n", ch);
-			return (1);
-		}
+	const auto *cur = BankCurrency(curr_arg);
+	if (!cur || cur->GetId() < 0 || currencies::IsGlory(cur->GetId()) || !cur->IsTransferable()) {
+		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kCantTransfer) + "\r\n", ch);
+		return (1);
 	}
-
-	if (currencies::GetBank(*ch, currencies::kGold) < amount) {
+	const long tax = cur->GetTransferTax(amount);
+	const long balance = currencies::GetBank(*ch, cur->GetTextId());
+	if (balance < amount) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kNeverHadThatMuch) + "\r\n", ch);
 		return (1);
 	}
-	if (currencies::GetBank(*ch, currencies::kGold) < amount + ((amount * 5) / 100)) {
+	if (balance < amount + tax) {
 		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kNoTaxMoney) + "\r\n", ch);
 		return (1);
 	}
 
-	if ((vict = get_player_of_name(recipient_arg.c_str()))) {
-		currencies::RemoveBank(*ch, currencies::kGold, amount);
-		if (amount <= 100) currencies::RemoveBank(*ch, currencies::kGold, 5);
-		else currencies::RemoveBank(*ch, currencies::kGold, ((amount * 5) / 100));
-		SendMsgToChar(fmt::format(fmt::runtime(specials::BankMsg(specials::EBankMsg::kTransferSent)),
-				fmt::arg("color", kColorWht), fmt::arg("amount", amount),
-				fmt::arg("recipient", GET_PAD(vict, 2)), fmt::arg("nocolor", kColorNrm)) + "\r\n", ch);
-		currencies::AddBank(*vict, currencies::kGold, amount);
-		SendMsgToChar(fmt::format(fmt::runtime(specials::BankMsg(specials::EBankMsg::kTransferReceived)),
-				fmt::arg("color", kColorWht), fmt::arg("amount", amount),
-				fmt::arg("sender", GET_PAD(ch, 1)), fmt::arg("nocolor", kColorNrm)) + "\r\n", vict);
-		mudlog(fmt::format("<{}> {{{}}} перевел {} кун банковским переводом {}.",
-						   ch->get_name(), GET_ROOM_VNUM(ch->in_room), amount, GET_PAD(vict, 2)),
-			   NRM, kLvlGreatGod, MONEY_LOG, true);
-		return (1);
-
-	} else {
-		vict = new Player; // TODO: переделать на стек
-		if (LoadPlayerCharacter(recipient_arg.c_str(), vict, ELoadCharFlags::kFindId) < 0) {
+	CharData *vict = get_player_of_name(recipient_arg.c_str());
+	std::unique_ptr<Player> offline;
+	if (!vict) {
+		offline = std::make_unique<Player>();
+		if (LoadPlayerCharacter(recipient_arg.c_str(), offline.get(), ELoadCharFlags::kFindId) < 0) {
 			SendMsgToChar(specials::BankMsg(specials::EBankMsg::kNoSuchPlayer) + "\r\n", ch);
-			delete vict;
 			return (1);
 		}
-
-		currencies::RemoveBank(*ch, currencies::kGold, amount);
-		if (amount <= 100) currencies::RemoveBank(*ch, currencies::kGold, 5);
-		else currencies::RemoveBank(*ch, currencies::kGold, ((amount * 5) / 100));
-		SendMsgToChar(fmt::format(fmt::runtime(specials::BankMsg(specials::EBankMsg::kTransferSent)),
-				fmt::arg("color", kColorWht), fmt::arg("amount", amount),
-				fmt::arg("recipient", GET_PAD(vict, 2)), fmt::arg("nocolor", kColorNrm)) + "\r\n", ch);
-		mudlog(fmt::format("<{}> {{{}}} перевел {} кун банковским переводом {}.",
-						   ch->get_name(), GET_ROOM_VNUM(ch->in_room), amount, GET_PAD(vict, 2)),
-			   NRM, kLvlGreatGod, MONEY_LOG, true);
-		currencies::AddBank(*vict, currencies::kGold, amount);
-		Depot::add_offline_money(vict->get_uid(), amount);
-		vict->save_char();
-
-		delete vict;
+		vict = offline.get();
+		// Персонаж, который сейчас входит в игру (имя, пароль, меню), уже загружен своим соединением,
+		// но в мире его ещё нет. Перевод в копию с диска пропал бы: войдя, он сохранит поверх свою.
+		// Общая на учётную запись валюта тут ни при чём -- учётная запись одна на всех, в памяти.
+		for (auto d = descriptor_list; d; d = d->next) {
+			if (d->character && d->character->get_uid() == vict->get_uid()) {
+				SendMsgToChar(specials::BankMsg(specials::EBankMsg::kRecipientBusy) + "\r\n", ch);
+				return (1);
+			}
+		}
+	}
+	const bool same_account = !str_cmp(GET_EMAIL(ch), GET_EMAIL(vict));
+	if (same_account && cur->IsAccountShared()) {
+		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kAccountShared) + "\r\n", ch);
 		return (1);
 	}
+	if (!same_account && !cur->IsTransferableToOther()) {
+		SendMsgToChar(specials::BankMsg(specials::EBankMsg::kCantTransferOther) + "\r\n", ch);
+		return (1);
+	}
+
+	currencies::RemoveBank(*ch, cur->GetTextId(), amount + tax);
+	currencies::AddBank(*vict, cur->GetTextId(), amount);
+	SendMsgToChar(fmt::format(fmt::runtime(specials::BankMsg(specials::EBankMsg::kTransferSent)),
+			fmt::arg("color", kColorWht), fmt::arg("amount", amount),
+			fmt::arg("currency", cur->GetNameWithAmount(amount, grammar::ECase::kAcc)),
+			fmt::arg("tax", fmt::format("{} {}", tax, cur->GetNameWithAmount(tax, grammar::ECase::kAcc))),
+			fmt::arg("recipient", GET_PAD(vict, 2)), fmt::arg("nocolor", kColorNrm)) + "\r\n", ch);
+	mudlog(fmt::format("<{}> {{{}}} перевел {} {} банковским переводом {} (налог {}).",
+					   ch->get_name(), GET_ROOM_VNUM(ch->in_room), amount,
+					   cur->GetNameWithAmount(amount, grammar::ECase::kAcc), GET_PAD(vict, 2), tax),
+		   NRM, kLvlGreatGod, MONEY_LOG, true);
+	// Получателя вне игры загрузили с диска, а с ним и его учётную запись: она остаётся в памяти,
+	// и общая на запись валюта зачисляется туда же, куда попадёт и при его входе. Главный цикл
+	// однопоточный, войти посреди перевода нельзя.
+	if (offline) {
+		// Хранилище считает рентой только куны, ему нужен лишь их приход.
+		if (cur->GetId() == currencies::kGoldVnum) {
+			Depot::add_offline_money(vict->get_uid(), amount);
+		}
+		vict->save_char();
+	} else {
+		SendMsgToChar(fmt::format(fmt::runtime(specials::BankMsg(specials::EBankMsg::kTransferReceived)),
+				fmt::arg("color", kColorWht), fmt::arg("amount", amount),
+				fmt::arg("currency", cur->GetNameWithAmount(amount, grammar::ECase::kAcc)),
+				fmt::arg("sender", GET_PAD(ch, 1)), fmt::arg("nocolor", kColorNrm)) + "\r\n", vict);
+	}
+	return (1);
 }
 
 int BankTreasury(CharData *ch, void * /*me*/, char *argument) {
