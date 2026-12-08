@@ -28,6 +28,7 @@
 #include "gameplay/abilities/feats.h"
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/abilities/abilities_constants.h"   // abilities::kNoviceSkillThreshold
 
 #include <cmath>
 #include <algorithm>
@@ -2145,25 +2146,46 @@ int CalcSkillRemortCap(const CharData *ch) {
 	return remort::CalcSkillCap(remort::GetRealRemort(ch));
 }
 
-int CalcSkillWisdomCap(const CharData *ch) {
-	// считаем требования по мудре для капа по скиллов по морту на текущий морт
-	// на 10 морте требуется 19 мудры, на 20- 28, на 30- 37 И так далее, на 100 морте 100.
-	// Выше требование не растет: мудрость не поднимается выше предела класса, и без этого
-	// с 110-го морта кап уходил бы в минус и умения переставали качаться.
-	const int requirement = std::min(10 + (remort::GetRealRemort(ch) / 10 * 9),
+namespace {
+
+// Старая система перевоплощений (+1 ко всем параметрам за перевоплощение): требование по мудрости
+// на 10 морте 19, на 20 -- 28, на 30 -- 37 и так далее, на 100 морте 100. Выше требование не
+// растет: мудрость не поднимается выше предела класса, и без этого с 110-го морта кап уходил бы в
+// минус и умения переставали качаться.
+int LegacyWisdomRequirement(const CharData *ch) {
+	return std::min(10 + (remort::GetRealRemort(ch) / 10 * 9),
 		MUD::Class(ch->GetClass()).GetBaseStatCap(EBaseStat::kWis));
+}
+
+} // namespace
+
+int CalcSkillWisdomCap(const CharData *ch) {
+	// #4339: сколько мудрости нужно на этом перевоплощении, решает система перевоплощений. При
+	// пропорциональном росте (points_buy) это мудрость, которая была бы у персонажа, создай его с
+	// наибольшей мудростью класса; старая ad hoc формула подразумевает +1 за перевоплощение и при
+	// пропорциональном росте насчитывала огромную недостачу.
+	const bool points_buy = remort::IsPointsBuy();
+	const int requirement = points_buy
+		? remort::ExpectedBaseStat(ch, EBaseStat::kWis)
+		: LegacyWisdomRequirement(ch);
 	// кап равномерно увеличивается с каждым левелом
 	float cap = CalcSkillRemortCap(ch) * GetRealLevel(ch) / 30;
 	int diff = requirement - GetRealWis(ch);
 
-	if(diff > 0) { // если требование по морту выше, чем текущая мудра чара уменьшим кап на 5 * недостаток мудры процентов
+	if (diff > 0) { // если требование по морту выше, чем текущая мудра чара уменьшим кап на 5 * недостаток мудры процентов
+		const float level_cap = cap;
 		cap -= cap * (diff * 5) / 100;
+		if (points_buy) {
+			// #4339: до порога новичка умения качаются без штрафа за мудрость.
+			cap = std::max(cap, std::min(level_cap, static_cast<float>(abilities::kNoviceSkillThreshold)));
+		}
 	} else { // если мудра привосходит требование дадим бонус к капу, равный 0.2 * левел * лишняя мудра процентов капа
 		float WisdomMod = std::min(5.0, 0.2 * GetRealLevel(ch));
 		cap += cap * (WisdomMod * -diff) / 100;
 		cap = std::min(CalcSkillRemortCap(ch), (int) cap);
 	}
-	return (int) cap;
+	// большая недостача мудрости не уводит кап в минус
+	return std::max(0, static_cast<int>(cap));
 }
 
 int CalcSkillHardCap(const CharData *ch, const ESkill skill) {

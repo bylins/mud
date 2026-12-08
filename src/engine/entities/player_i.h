@@ -56,7 +56,7 @@ class PlayerI {
 	virtual void remort() {};
 	virtual void reset() {};
 
-	virtual int get_start_stat(int/* num*/) { return 0; };
+	virtual int get_start_stat(int/* num*/) const { return 0; };
 	virtual void set_start_stat(int/* stat_num*/, int/* number*/) {};
 
 	virtual void set_last_tell(const char * /*text*/) {};

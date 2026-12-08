@@ -134,7 +134,7 @@ void Player::set_from_room(RoomRnum from_room) {
 	from_room_ = from_room;
 }
 
-int Player::get_start_stat(int stat_num) {
+int Player::get_start_stat(int stat_num) const {
 	int stat = 0;
 	try {
 		stat = start_stats_.at(stat_num);

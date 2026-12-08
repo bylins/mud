@@ -4,6 +4,7 @@
 
 #include "gameplay/core/remort.h"
 #include "gameplay/core/experience.h"
+#include "gameplay/core/genchar.h"           // G_STR..G_CHA start-stat slots
 #include "administration/privilege.h"
 
 #include "administration/karma.h"
@@ -115,6 +116,34 @@ bool IsObligatoryResetDue(int remort_count) {
 	return g_cfg.abil_reset_period > 0
 		&& remort_count >= g_cfg.abil_reset_stop
 		&& remort_count % g_cfg.abil_reset_period == 0;
+}
+
+namespace {
+// EBaseStat and the start-stat slots (G_STR..G_CHA) order the stats differently.
+int StartStatSlot(EBaseStat stat) {
+	switch (stat) {
+		case EBaseStat::kStr: return G_STR;
+		case EBaseStat::kDex: return G_DEX;
+		case EBaseStat::kCon: return G_CON;
+		case EBaseStat::kWis: return G_WIS;
+		case EBaseStat::kInt: return G_INT;
+		case EBaseStat::kCha: return G_CHA;
+	}
+	return G_STR;
+}
+} // namespace
+
+int ExpectedBaseStat(const CharData *ch, EBaseStat stat) {
+	const auto &ch_class = MUD::Class(ch->GetClass());
+	const int slot = StartStatSlot(stat);
+	int start[START_STATS_TOTAL];
+	int out[START_STATS_TOTAL];
+	for (int i = 0; i < START_STATS_TOTAL; ++i) {
+		start[i] = ch->get_start_stat(i);
+	}
+	start[slot] = ch_class.GetBaseStatGenMax(stat);
+	ApplyRemortStatGains(start, out, GetRealRemort(ch));
+	return std::min(out[slot], ch_class.GetBaseStatCap(stat));
 }
 
 void ApplyRemortStatGains(const int *start, int *out, int remort_count) {

@@ -909,9 +909,17 @@ their next login; a player whose stats changed gets "Параметры перс
 - **Skill cap** = `start_cap + increment × remorts` (80, 85, 90…). A skill is never trained above it,
   and on a remort a skill above it is trimmed. The `cap` of the skill in `skills.xml` still applies.
 - **The cap by level and wisdom.** Within a life the reachable cap grows with level:
-  `cap × level / 30`. Wisdom is required: `10 + 9 × (remorts / 10)` (19 at 10 remorts, 28 at 20…),
-  but never above the class wisdom cap. Each missing point of wisdom cuts 5% of the cap; each point
-  above adds `min(5, 0.2 × level)`% (still not above the remort cap). This formula is in code
+  `cap × level / 30`. How much wisdom is required depends on the stat system:
+  - legacy (`points_buy` off): `10 + 9 × (remorts / 10)` (19 at 10 remorts, 28 at 20…);
+  - proportional (`points_buy` on, #4339): the wisdom the character would have at this remort had it
+    been created with the class's most wisdom (`gen_max`), its other start stats as they are
+    (`remort::ExpectedBaseStat`). A class whose top stat is wisdom needs `gen_max + remorts`; a
+    warrior's requirement grows in proportion to the warrior's top stat, as the wisdom itself does.
+
+  Either way never above the class wisdom cap. Each missing point of wisdom cuts 5% of the cap; each
+  point above adds `min(5, 0.2 × level)`% (still not above the remort cap). Worn wisdom counts. Under
+  the proportional system the shortage never pushes the cap below the novice threshold (75, or the
+  level cap if that is lower), and in both systems the cap never goes below 0. This formula is in code
   (`CalcSkillWisdomCap`).
 - **The forced reset**: on a remort `R` with `R ≥ stop_obligatory_reset` and `R % period == 0`
   (with the shipped values: 9, 12, 15…), every skill is wiped except those flagged `kKeepOnRemort`
