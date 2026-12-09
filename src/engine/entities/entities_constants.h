@@ -596,7 +596,7 @@ EDirection &operator++(EDirection &d);
 	kNoBattle = kIntOne | (1 << 9),
 	//ROOM_QUEST = kIntOne | (1 << 10),	// не используется //
 	kAlwaysLit = kIntOne | (1 << 11),
-	kMoMapper = kIntOne | (1 << 12),  //нет внумов комнат
+	kNoMapper = kIntOne | (1 << 12),  //нет внумов комнат
 
 	kNoItem = kIntTwo | (1 << 0),    // Передача вещей в комнате запрещена
 	kDominationArena = kIntTwo | (1 << 1) // комната арены доминирования

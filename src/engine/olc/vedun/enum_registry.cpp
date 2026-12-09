@@ -126,7 +126,7 @@ void RegisterEditorEnums() {
 		"kForThieves", "kForWarriors", "kForAssasines", "kForGuards", "kForPaladines", "kForRangers",
 		"kForPoly", "kForMono", "kForge", "kForMerchants", "kForMaguses", "kArena", "kNoSummonOut",
 		"kNoTeleportOut", "kNohorse", "kNoWeather", "kSlowDeathTrap", "kIceTrap", "kNoRelocateIn",
-		"kTribune", "kArenaSend", "kNoBattle", "kAlwaysLit", "kMoMapper", "kNoItem", "kDominationArena"});
+		"kTribune", "kArenaSend", "kNoBattle", "kAlwaysLit", "kNoMapper", "kNoItem", "kDominationArena"});
 	// issue.vedun-hotfix #5: registered spell action handlers, so the editor offers a pick-list (and
 	// rejects unknown values) for <manual_cast/summon/obj_creation/alter_obj handler="...">.
 	registry.RegisterNames("ManualHandler", ManualHandlerNames());
