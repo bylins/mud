@@ -2989,4 +2989,322 @@
 			<phys_dmg pct="3" />
 		</activ>
 	</set>
+	<set name="славный комплект невиданной силы" alias="славсетневиданнойсилы славсетнс" comment="мини сет богатырь, за славу (копия комплекта невиданной силы, зона 2000)">
+		<messages room_on="&amp;KНевиданная&amp;n &amp;Cсила&amp;n окутала $o3." room_off="&amp;KНевиданная&amp;n &amp;Cсила&amp;n пропала вокруг $o1." />
+		<obj vnum="200006" />
+		<obj vnum="200007" />
+		<obj vnum="200008" />
+		<activ size="2" prof="00000000001000">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<phys_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00000000001000" affects="t0g1i1">
+			<apply loc="20" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="48" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="1" mod="5" />
+			<apply loc="41" mod="15" />
+			<apply loc="19" mod="10" />
+		</activ>
+	</set>
+	<set name="славный комплект молниеносной реакции" alias="славсетмолниеноснойреакции славсетмр" comment="мини сет тать, за славу (копия комплекта молниеносной реакции, зона 2000)">
+		<messages room_on="&amp;KМолниеносная реакция&amp;n наполнила $o3." room_off="&amp;KМолниеносная реакция&amp;n пропала вокруг $o1." />
+		<obj vnum="200009" />
+		<obj vnum="200010" />
+		<obj vnum="200011" />
+		<activ size="2" prof="00000000000100">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<apply loc="1" mod="3" />
+			<phys_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00000000000100" affects="b0p0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="50" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="2" mod="3" />
+			<apply loc="42" mod="15" />
+			<apply loc="19" mod="10" />
+			<skill num="135" val="10" />
+		</activ>
+	</set>
+	<set name="славный комплект могучей энергии" alias="славсетмогучейэнергии славсетмэ" comment="мини сет друж, за славу (копия комплекта могучей энергии, зона 2000)">
+		<messages room_on="&amp;WМогучая энергия&amp;n окутала $o3." room_off="&amp;WМогучая энергия&amp;n покинула $o3." />
+		<obj vnum="200012" />
+		<obj vnum="200013" />
+		<obj vnum="200014" />
+		<activ size="2" prof="00000000100000" affects="d0j0t0x0a1">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<phys_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00000000100000" affects="f0v0w0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="48" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="5" mod="5" />
+			<apply loc="44" mod="15" />
+			<apply loc="25" mod="50" />
+			<phys_dmg pct="10" />
+		</activ>
+	</set>
+	<set name="славный комплект света божьего" alias="славсетсветабожьего славсетсб" comment="мини сет витязь, за славу (копия комплекта света божьего, зона 2000)">
+		<messages room_on="&amp;WСвет божий&amp;n окутал $o3." room_off="&amp;WСвет божий&amp;n покинул $o3." />
+		<obj vnum="200015" />
+		<obj vnum="200016" />
+		<obj vnum="200017" />
+		<activ size="2" prof="00001000000000">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<apply loc="19" mod="10" />
+			<phys_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00001000000000" affects="v0w0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="49" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="5" mod="5" />
+			<apply loc="40" mod="25" />
+			<apply loc="42" mod="15" />
+			<skill num="21" val="10" />
+		</activ>
+	</set>
+	<set name="славный комплект сложных сочетаний" alias="славсетсложныхсочетаний славсетсс" comment="мини сет волхв, за славу (копия комплекта сложных сочетаний, зона 2000)">
+		<messages room_on="&amp;WСложные&amp;n &amp;Rсочетания&amp;n появились на $o3." room_off="&amp;WСложные&amp;n &amp;Rсочетания&amp;n пропали вокруг $o1." />
+		<obj vnum="200018" />
+		<obj vnum="200019" />
+		<obj vnum="200020" />
+		<activ size="2" prof="10000000000000">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<mage_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="10000000000000" affects="b0z0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="48" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="4" mod="5" />
+			<apply loc="40" mod="35" />
+			<apply loc="49" mod="20" />
+		</activ>
+	</set>
+	<set name="славный комплект алчной коварности" alias="славсеталчнойковарности славсетак" comment="мини сет наем, за славу (копия комплекта алчной коварности, зона 2000)">
+		<messages room_on="&amp;KАлчная&amp;n &amp;Rковарность&amp;n захватила $o3." room_off="&amp;KАлчная&amp;n &amp;Rковарность&amp;n покинула $o3." />
+		<obj vnum="200021" />
+		<obj vnum="200022" />
+		<obj vnum="200023" />
+		<activ size="2" prof="00000000010000">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<phys_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00000000010000" affects="b0f0p0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="49" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="2" mod="5" />
+			<apply loc="42" mod="15" />
+			<apply loc="19" mod="10" />
+		</activ>
+	</set>
+	<set name="славный комплект лесного чутья" alias="славсетлесногочутья славсетлч" comment="мини сет охот, за славу (копия комплекта лесного чутья, зона 2000)">
+		<messages room_on="&amp;rЛесное чутье&amp;n напитало $o3." room_off="&amp;rЛесное чутье&amp;n пропало вокруг $o1." />
+		<obj vnum="200024" />
+		<obj vnum="200025" />
+		<obj vnum="200026" />
+		<activ size="2" prof="00010000000000">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<phys_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00010000000000" affects="D0a1g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="48" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="2" mod="5" />
+			<apply loc="42" mod="15" />
+			<apply loc="19" mod="10" />
+		</activ>
+	</set>
+	<set name="славный комплект мощи небесной" alias="славсетмощинебесной славсетмн" comment="мини сет кузнец, за славу (копия комплекта мощи небесной, зона 2000)">
+		<messages room_on="Мощь небесная овладела $o4." room_off="&amp;KМощь&amp;n &amp;yнебесная&amp;n покинула $o3." />
+		<obj vnum="200027" />
+		<obj vnum="200028" />
+		<obj vnum="200029" />
+		<activ size="2" prof="00100000000000" affects="x0y0">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<phys_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00100000000000" affects="b0f0t0D0a1g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="49" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="1" mod="9" />
+			<apply loc="41" mod="15" />
+			<apply loc="19" mod="10" />
+		</activ>
+	</set>
+	<set name="славный комплект торговой хитрости" alias="славсетторговойхитрости славсеттх" comment="мини сет купец, за славу (копия комплекта торговой хитрости, зона 2000)">
+		<messages room_on="Магия торговой хитрости впиталась в $o3." room_off="&amp;CТорговая&amp;n &amp;cхитрость&amp;n покинула $o3." />
+		<obj vnum="200030" />
+		<obj vnum="200031" />
+		<obj vnum="200032" />
+		<activ size="2" prof="01000000000000">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<phys_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="01000000000000" affects="b0t0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="49" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="6" mod="5" />
+			<apply loc="40" mod="35" />
+			<apply loc="12" mod="35" />
+		</activ>
+	</set>
+	<set name="славный комплект гнева божьего" alias="славсетгневабожьего славсетгб" comment="мини сет колдун, за славу (копия комплекта гнева божьего, зона 2000)">
+		<messages room_on="&amp;RГнев божий&amp;n охватил $o3." room_off="&amp;RГнев божий&amp;n отступил от $o1." />
+		<obj vnum="200033" />
+		<obj vnum="200034" />
+		<obj vnum="200035" />
+		<activ size="2" prof="00000000000010">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<mage_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00000000000010" affects="w0z0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="23" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="13" mod="150" />
+			<apply loc="4" mod="5" />
+			<apply loc="40" mod="35" />
+			<apply loc="12" mod="35" />
+		</activ>
+	</set>
+	<set name="славный комплект безграничного зова" alias="славсетбезграничногозова славсетбз" comment="мини сет кудес, за славу (копия комплекта безграничного зова, зона 2000)">
+		<messages room_on="&amp;GБезграниченый&amp;n &amp;Wзов&amp;n очаровал $o3." room_off="&amp;GБезграниченый&amp;n &amp;Wзов&amp;n рассеялся вокруг $o1." />
+		<obj vnum="200036" />
+		<obj vnum="200037" />
+		<obj vnum="200038" />
+		<activ size="2" prof="00000001000000">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+		</activ>
+		<activ size="3" prof="00000001000000" affects="j0v0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="23" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="13" mod="150" />
+			<apply loc="6" mod="5" />
+			<apply loc="40" mod="35" />
+			<apply loc="12" mod="35" />
+			<skill num="188" val="20" />
+		</activ>
+	</set>
+	<set name="славный комплект магической защиты" alias="славсетмагическойзащиты славсетмз" comment="мини сет волш, за славу (копия комплекта магической защиты, зона 2000)">
+		<messages room_on="&amp;MМагическая&amp;n &amp;Wзащита&amp;n окутала $o3." room_off="&amp;MМагическая&amp;n &amp;Wзащита&amp;n пропала вокруг $o1." />
+		<obj vnum="200039" />
+		<obj vnum="200040" />
+		<obj vnum="200041" />
+		<activ size="2" prof="00000010000000" affects="d0">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<mage_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00000010000000" affects="f0t0z0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="50" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="6" mod="5" />
+			<apply loc="40" mod="35" />
+			<apply loc="12" mod="35" />
+		</activ>
+	</set>
+	<set name="славный комплект мощи и силы" alias="славсетмощисилы славсетмс" comment="мини сет чармис, за славу (копия комплекта мощи и силы, зона 2000)">
+		<messages room_on="&amp;yМощь&amp;n и &amp;Cсила&amp;n наполнила $o3." room_off="&amp;yМощь&amp;n и &amp;Cсила&amp;n покинула $o3." />
+		<obj vnum="200042" />
+		<obj vnum="200043" />
+		<obj vnum="200044" />
+		<activ size="2" prof="00000000000000" npc="true">
+			<apply loc="62" mod="10" />
+			<apply loc="52" mod="10" />
+			<phys_dmg pct="20" />
+		</activ>
+		<activ size="3" prof="00000000000000" npc="true" affects="f0g1h1">
+			<apply loc="62" mod="10" />
+			<apply loc="52" mod="10" />
+			<apply loc="36" mod="20" />
+			<apply loc="42" mod="20" />
+			<skill num="167" val="100" />
+			<phys_dmg pct="20" />
+		</activ>
+	</set>
+	<set name="славный комплект божественного дара" alias="славсетбожественногодара славсетбд" comment="мини сет лекарь, за славу (копия комплекта божественного дара, зона 2000)">
+		<messages room_on="&amp;KБожественный дар&amp;n напитал $o3." room_off="&amp;KБожественный дар&amp;n пропал вокруг $o1." />
+		<obj vnum="200045" />
+		<obj vnum="200046" />
+		<obj vnum="200047" />
+		<activ size="2" prof="00000000000001">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<mage_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00000000000001" affects="v0z0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="50" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="4" mod="5" />
+			<apply loc="40" mod="25" />
+			<apply loc="12" mod="75" />
+		</activ>
+	</set>
+	<set name="славный комплект мира мертвых" alias="славсетмирамертвых славсетмм" comment="мини сет чернок, за славу (копия комплекта мира мертвых, зона 2000)">
+		<messages room_on="&amp;KАура мира мертвых&amp;n окутала $o3." room_off="&amp;KАура мира мертвых&amp;n отступила от $o1." />
+		<obj vnum="200048" />
+		<obj vnum="200049" />
+		<obj vnum="200050" />
+		<activ size="2" prof="00000100000000">
+			<apply loc="52" mod="5" />
+			<apply loc="62" mod="5" />
+			<mage_dmg pct="5" />
+		</activ>
+		<activ size="3" prof="00000100000000" affects="v0D0g1">
+			<apply loc="20" mod="-20" />
+			<apply loc="39" mod="-20" />
+			<apply loc="24" mod="-20" />
+			<apply loc="63" mod="20" />
+			<apply loc="13" mod="150" />
+			<apply loc="40" mod="25" />
+			<apply loc="4" mod="5" />
+			<apply loc="12" mod="75" />
+		</activ>
+	</set>
 </obj_sets>

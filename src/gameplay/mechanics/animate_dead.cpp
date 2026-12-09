@@ -11,7 +11,8 @@
 #include "gameplay/skills/skills.h"
 #include "gameplay/affects/affect_data.h"   // Affect / affect_to_char
 #include "gameplay/mechanics/saving.h"  // ESaving, GetSave/SetSave
-#include "gameplay/core/remort.h"       // remort::SkillCapStart / SkillCapIncrement
+#include "gameplay/core/remort.h"
+#include "gameplay/skills/skill_cap.h"   // skill_cap::Cfg: the remort skill cap parameters
 #include "utils/utils.h"                // GET_* macros, err_log, number, GetRealLevel
 #include "utils/utils_parse.h"
 
@@ -299,8 +300,8 @@ int PickTier(CharData *ch, int corpse_mob_level) {
 	}
 	// 3) caster-rating gate: demote down the ladder until min_rating is met. The rating is
 	// level + remort + 4. The remort term takes the HIGHER of the actual remort count and a
-	// skill-derived equivalent, which inverts CalcSkillCap: a remort R has skill cap
-	// SkillCapStart + R*SkillCapIncrement, so R = (skill - SkillCapStart) / increment. The equivalent
+	// skill-derived equivalent, which inverts skill_cap::RemortCap: a remort R has skill cap
+	// start + R*remort_increment, so R = (skill - start) / remort_increment. The equivalent
 	// still matters for a caster whose control skill was pushed past its cap.
 	//
 	// issue #3992: раньше тут стоял только скилл-эквивалент, и фактические перевоплощения не
@@ -310,8 +311,8 @@ int PickTier(CharData *ch, int corpse_mob_level) {
 	// Морты набраны игроком, их и считаем: вид теперь открыт по мортам, а СИЛА поднятого
 	// по-прежнему целиком идёт от процента магии тьмы (SetupUndeadStats по компетенции каста),
 	// и бюджет на свиту тоже остаётся скилловым.
-	const int inc = std::max(1, remort::SkillCapIncrement());
-	const int skill_remort = std::max(0, (GetSkill(ch, cfg.ControlSkill()) - remort::SkillCapStart()) / inc);
+	const int inc = std::max(1, skill_cap::Cfg().remort_increment);
+	const int skill_remort = std::max(0, (GetSkill(ch, cfg.ControlSkill()) - skill_cap::Cfg().start) / inc);
 	const int rating = GetRealLevel(ch) + std::max(remort::GetRealRemort(ch), skill_remort) + 4;
 	int idx = cfg.LadderIndex(chosen->proto_vnum);
 	while (idx > 0 && rating < cr[idx].min_rating) {

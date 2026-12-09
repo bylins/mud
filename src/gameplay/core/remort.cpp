@@ -4,6 +4,7 @@
 
 #include "gameplay/core/remort.h"
 #include "gameplay/core/experience.h"
+#include "gameplay/core/genchar.h"           // G_STR..G_CHA start-stat slots
 #include "administration/privilege.h"
 
 #include "administration/karma.h"
@@ -51,8 +52,6 @@ struct RemortCfg {
 	bool points_buy = false;
 	int abil_reset_stop = 9;
 	int abil_reset_period = 3;
-	int skill_cap_start = 80;
-	int skill_cap_increment = 5;
 	int hp = 10;
 	int moves = 82;
 	// <prices>: cost to perform each remort. Empty table or disabled="Y" => every remort is free.
@@ -105,9 +104,6 @@ ResolvedPrice ResolveRemortPrice(int target_remort) {
 } // namespace
 
 bool IsPointsBuy() { return g_cfg.points_buy; }
-int SkillCapStart() { return g_cfg.skill_cap_start; }
-int SkillCapIncrement() { return g_cfg.skill_cap_increment; }
-int CalcSkillCap(int remort_count) { return g_cfg.skill_cap_start + remort_count * g_cfg.skill_cap_increment; }
 int RemortHp() { return g_cfg.hp; }
 int RemortMoves() { return g_cfg.moves; }
 
@@ -115,6 +111,34 @@ bool IsObligatoryResetDue(int remort_count) {
 	return g_cfg.abil_reset_period > 0
 		&& remort_count >= g_cfg.abil_reset_stop
 		&& remort_count % g_cfg.abil_reset_period == 0;
+}
+
+namespace {
+// EBaseStat and the start-stat slots (G_STR..G_CHA) order the stats differently.
+int StartStatSlot(EBaseStat stat) {
+	switch (stat) {
+		case EBaseStat::kStr: return G_STR;
+		case EBaseStat::kDex: return G_DEX;
+		case EBaseStat::kCon: return G_CON;
+		case EBaseStat::kWis: return G_WIS;
+		case EBaseStat::kInt: return G_INT;
+		case EBaseStat::kCha: return G_CHA;
+	}
+	return G_STR;
+}
+} // namespace
+
+int ExpectedBaseStat(const CharData *ch, EBaseStat stat) {
+	const auto &ch_class = MUD::Class(ch->GetClass());
+	const int slot = StartStatSlot(stat);
+	int start[START_STATS_TOTAL];
+	int out[START_STATS_TOTAL];
+	for (int i = 0; i < START_STATS_TOTAL; ++i) {
+		start[i] = ch->get_start_stat(i);
+	}
+	start[slot] = ch_class.GetBaseStatGenMax(stat);
+	ApplyRemortStatGains(start, out, GetRealRemort(ch));
+	return std::min(out[slot], ch_class.GetBaseStatCap(stat));
 }
 
 void ApplyRemortStatGains(const int *start, int *out, int remort_count) {
@@ -148,7 +172,6 @@ namespace {
 const std::vector<cfg_manager::EditableElement> kSections = {
 	{"system", "система роста параметров"},
 	{"abilities_reset", "обязательный сброс умений"},
-	{"skill_cap", "предел умений"},
 	{"hp", "жизнь после перевоплощения"},
 	{"moves", "бодрость после перевоплощения"},
 	{"prices", "цена перевоплощения"},
@@ -199,13 +222,6 @@ RemortCfg ParseRemortCfg(const parser_wrapper::DataNode &data, std::vector<std::
 		if (n.GoToChild("abilities_reset")) {
 			cfg.abil_reset_stop = ReadIntAttr(n, "stop_obligatory_reset", cfg.abil_reset_stop, 0, kMaxRemort, errors);
 			cfg.abil_reset_period = ReadIntAttr(n, "period", cfg.abil_reset_period, 0, kMaxRemort, errors);
-		}
-	}
-	{
-		auto n = data;
-		if (n.GoToChild("skill_cap")) {
-			cfg.skill_cap_start = ReadIntAttr(n, "start_cap", cfg.skill_cap_start, 1, 1000, errors);
-			cfg.skill_cap_increment = ReadIntAttr(n, "increment", cfg.skill_cap_increment, 0, 100, errors);
 		}
 	}
 	{
@@ -264,6 +280,12 @@ void RemortLoader::Load(parser_wrapper::DataNode data) {
 	g_cfg = ParseRemortCfg(data, errors);
 	for (const auto &error : errors) {
 		err_log("remort.xml: %s", error.c_str());
+	}
+	// The skill cap moved to skills.xml (<skill_cap>); a server file that still has the old section
+	// is not wrong to load, but its values are no longer read.
+	if (auto old = data; old.GoToChild("skill_cap")) {
+		err_log("remort.xml: <skill_cap> is no longer read -- the skill cap is set in skills.xml "
+				"(<skill_cap start remort_increment>); see tools/migrate_cfg_skill_cap.py");
 	}
 }
 

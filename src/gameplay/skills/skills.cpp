@@ -28,6 +28,8 @@
 #include "gameplay/abilities/feats.h"
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/skills/skill_cap.h"
+#include "gameplay/abilities/abilities_constants.h"   // abilities::kNoviceSkillThreshold
 
 #include <cmath>
 #include <algorithm>
@@ -2142,28 +2144,55 @@ bool CanGetSkill(CharData *ch, ESkill skill) {
 }
 
 int CalcSkillRemortCap(const CharData *ch) {
-	return remort::CalcSkillCap(remort::GetRealRemort(ch));
+	return skill_cap::RemortCap(remort::GetRealRemort(ch));
 }
 
-int CalcSkillWisdomCap(const CharData *ch) {
-	// считаем требования по мудре для капа по скиллов по морту на текущий морт
-	// на 10 морте требуется 19 мудры, на 20- 28, на 30- 37 И так далее, на 100 морте 100.
-	// Выше требование не растет: мудрость не поднимается выше предела класса, и без этого
-	// с 110-го морта кап уходил бы в минус и умения переставали качаться.
-	const int requirement = std::min(10 + (remort::GetRealRemort(ch) / 10 * 9),
-		MUD::Class(ch->GetClass()).GetBaseStatCap(EBaseStat::kWis));
-	// кап равномерно увеличивается с каждым левелом
-	float cap = CalcSkillRemortCap(ch) * GetRealLevel(ch) / 30;
-	int diff = requirement - GetRealWis(ch);
+namespace {
 
-	if(diff > 0) { // если требование по морту выше, чем текущая мудра чара уменьшим кап на 5 * недостаток мудры процентов
-		cap -= cap * (diff * 5) / 100;
-	} else { // если мудра привосходит требование дадим бонус к капу, равный 0.2 * левел * лишняя мудра процентов капа
-		float WisdomMod = std::min(5.0, 0.2 * GetRealLevel(ch));
-		cap += cap * (WisdomMod * -diff) / 100;
-		cap = std::min(CalcSkillRemortCap(ch), (int) cap);
+// Старая система перевоплощений (+1 ко всем параметрам за перевоплощение): требование по мудрости
+// base + step * (перевоплощения / period) из skills.xml, <legacy_requirement>; с поставляемыми
+// значениями на 10 морте 19, на 20 -- 28 и так далее, на 100 морте 100. Выше предела мудрости класса
+// требование не растет: мудрость выше него не поднимается.
+int LegacyWisdomRequirement(const CharData *ch) {
+	const auto &cfg = skill_cap::Cfg();
+	return std::min(cfg.legacy_base + remort::GetRealRemort(ch) / cfg.legacy_period * cfg.legacy_step,
+		MUD::Class(ch->GetClass()).GetBaseStatCap(EBaseStat::kWis));
+}
+
+} // namespace
+
+// Числа формулы -- в skills.xml, <skill_cap> (skill_cap.h).
+int CalcSkillWisdomCap(const CharData *ch) {
+	const auto &cfg = skill_cap::Cfg();
+	// #4339: сколько мудрости нужно на этом перевоплощении, решает система перевоплощений. При
+	// пропорциональном росте (points_buy) это мудрость, которая была бы у персонажа, создай его с
+	// наибольшей мудростью класса; старая формула подразумевает +1 за перевоплощение и при
+	// пропорциональном росте насчитывала огромную недостачу.
+	const int requirement = remort::IsPointsBuy()
+		? remort::ExpectedBaseStat(ch, EBaseStat::kWis)
+		: LegacyWisdomRequirement(ch);
+	const int remort_cap = CalcSkillRemortCap(ch);
+	// кап равномерно увеличивается с каждым левелом
+	const int level_cap = remort_cap * GetRealLevel(ch) / cfg.full_level;
+	float cap = level_cap;
+	const int diff = requirement - GetRealWis(ch);
+
+	if (diff > 0) {
+		// недостача мудрости: каждая единица снимает penalty_percent процентов капа, но до порога
+		// новичка умения качаются без штрафа
+		cap -= cap * (diff * cfg.penalty_percent) / 100;
+		cap = std::max(cap, std::min(static_cast<float>(level_cap),
+			static_cast<float>(abilities::kNoviceSkillThreshold)));
+	} else {
+		// лишняя мудрость: каждая единица добавляет min(bonus_max_percent, bonus_percent_per_level *
+		// левел) процентов капа, не выше предела bonus_limit
+		const double wisdom_mod = std::min(cfg.bonus_max_percent, cfg.bonus_percent_per_level * GetRealLevel(ch));
+		cap += cap * (wisdom_mod * -diff) / 100;
+		const int limit = (cfg.bonus_limit == skill_cap::EBonusLimit::kLevelCap) ? level_cap : remort_cap;
+		cap = std::min(limit, static_cast<int>(cap));
 	}
-	return (int) cap;
+	// большая недостача мудрости не уводит кап в минус
+	return std::max(0, static_cast<int>(cap));
 }
 
 int CalcSkillHardCap(const CharData *ch, const ESkill skill) {

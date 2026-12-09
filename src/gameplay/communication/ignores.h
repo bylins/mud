@@ -2,6 +2,7 @@
 #define IGNORES_HPP_
 
 #include <memory>
+#include <string>
 
 /**
  *	Modes of ignoring
@@ -33,7 +34,7 @@ struct ignore_data {
 bool ignores(CharData *who, CharData *whom, unsigned int flag);
 char *text_ignore_modes(unsigned long mode, char *buf);
 int ign_find_id(char *name, long *id);
-const char *ign_find_name(long id);
+std::string ign_find_name(long id);
 
 #endif // __IGNORES_HPP__
 

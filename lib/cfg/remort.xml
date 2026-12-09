@@ -11,8 +11,7 @@
     abilities_reset stop_obligatory_reset / period:
         a full skill/spell wipe is forced when remort >= stop_obligatory_reset and
         remort % period == 0 (remort.cpp).
-    skill_cap start_cap / increment:
-        the per-character skill cap is start_cap + remort * increment.
+    The skill cap (start + remort_increment * remorts) is set in skills.xml, <skill_cap>.
     hp / moves val:
         base max hp / max moves a character is reset to on remort (remort.cpp).
     prices:
@@ -30,7 +29,6 @@
 <remort>
 	<system points_buy="true"/>
 	<abilities_reset stop_obligatory_reset="9" period="3"/>
-	<skill_cap start_cap="80" increment="5"/>
 	<hp val="10"/>
 	<moves val="82"/>
 	<prices increment_percent="30" disabled="Y">
