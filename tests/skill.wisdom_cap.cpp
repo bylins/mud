@@ -10,6 +10,7 @@
 #include "gameplay/classes/pc_classes_info.h"
 #include "gameplay/core/genchar.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/skills/skill_cap.h"
 #include "gameplay/skills/skills.h"
 #include "utils/parser_wrapper.h"
 
@@ -20,6 +21,17 @@
 namespace {
 
 const char *kWisdomCapRemortSrc = "wisdom_cap_remort.xml";
+
+// The <skill_cap> parameters from a <skills> document.
+void LoadSkillCapCfg(const std::string &xml) {
+	{
+		std::ofstream f(kWisdomCapRemortSrc);
+		f << xml;
+	}
+	parser_wrapper::DataNode doc(kWisdomCapRemortSrc);
+	std::remove(kWisdomCapRemortSrc);
+	skill_cap::Load(doc);
+}
 
 void LoadRemortCfg(const std::string &xml) {
 	{
@@ -41,6 +53,7 @@ class WisdomCap : public ::testing::Test {
 
 	void TearDown() override {
 		LoadRemortCfg("<remort/>");   // the defaults: legacy stat growth
+		LoadSkillCapCfg("<skills/>");
 	}
 
 	// Level 30; skill cap at remort 50 is 80 + 5 * 50 = 330.
@@ -102,8 +115,29 @@ TEST_F(WisdomCap, LegacySystemKeepsItsFormula) {
 	LoadRemortCfg("<remort/>");
 	// requirement min(10 + 50 / 10 * 9, 100) = 55; 5 short -> -25%
 	EXPECT_EQ(CalcSkillWisdomCap(Warrior(50, 50).get()), 247);
-	// a huge shortage stops at zero instead of going negative
-	EXPECT_EQ(CalcSkillWisdomCap(Warrior(50, 10).get()), 0);
+	// the novice threshold holds under the legacy growth too
+	EXPECT_EQ(CalcSkillWisdomCap(Warrior(50, 10).get()), 75);
+}
+
+TEST_F(WisdomCap, ParametersComeFromSkillsXml) {
+	LoadRemortCfg("<remort/>");
+	LoadSkillCapCfg(
+		R"(<skills><skill_cap start="100" remort_increment="2" full_level="20">)"
+		R"(<wisdom penalty_percent="0.5"><legacy_requirement base="20" step="1" period="1"/></wisdom>)"
+		R"(</skill_cap></skills>)");
+	// remort cap 100 + 2 * 50 = 200; level 30 of full_level 20 -> 200 * 30 / 20 = 300 before wisdom;
+	// requirement 20 + 50 = 70, wisdom 50 -> 20 short at 0.5% each = -10% -> 270
+	EXPECT_EQ(CalcSkillWisdomCap(Warrior(50, 50).get()), 270);
+}
+
+TEST_F(WisdomCap, BonusLimitAtTheLevelCap) {
+	LoadRemortCfg(R"(<remort><system points_buy="true"/></remort>)");
+	auto ch = Warrior(50, 30);
+	ch->set_level(28);
+	ch->set_wis_add(25);   // 10 extra points: +50% of the level cap 330 * 28 / 30 = 308
+	EXPECT_EQ(CalcSkillWisdomCap(ch.get()), 330);   // kRemortCap (default)
+	LoadSkillCapCfg(R"(<skills><skill_cap><wisdom bonus_limit="kLevelCap"/></skill_cap></skills>)");
+	EXPECT_EQ(CalcSkillWisdomCap(ch.get()), 308);
 }
 
 } // namespace

@@ -1,14 +1,13 @@
 <!--
   Vedun editor scheme for cfg/remort.xml (the "remort" data set). The elements are the file's
-  sections, keyed by their tag names: system, abilities_reset, skill_cap, hp, moves, prices. The
+  sections, keyed by their tag names: system, abilities_reset, hp, moves, prices. The
   meaning of every field is described in the header of remort.xml and in docs/MECHANICS_MANUAL.md
   ("Remort").
 -->
 <scheme>
-	<tag name="remort" desc="Remort: stats, skill cap, forced reset, start HP/moves, price">
+	<tag name="remort" desc="Remort: stats, forced reset, start HP/moves, price">
 		<child tag="system"/>
 		<child tag="abilities_reset"/>
-		<child tag="skill_cap"/>
 		<child tag="hp"/>
 		<child tag="moves"/>
 		<child tag="prices"/>
@@ -19,10 +18,6 @@
 	<tag name="abilities_reset" desc="Forced skill and spell reset">
 		<attr name="stop_obligatory_reset" type="int" min="0" max="150" desc="From this remort on the reset is possible"/>
 		<attr name="period" type="int" min="0" max="150" desc="The reset happens on remorts divisible by this; 0 turns it off"/>
-	</tag>
-	<tag name="skill_cap" desc="Skill cap = start_cap + increment x remorts">
-		<attr name="start_cap" type="int" min="1" max="1000" desc="Skill cap with no remorts"/>
-		<attr name="increment" type="int" min="0" max="100" desc="Added to the cap per remort"/>
 	</tag>
 	<tag name="hp" desc="Max HP right after a remort">
 		<attr name="val" type="int" min="1" desc="Max HP"/>
