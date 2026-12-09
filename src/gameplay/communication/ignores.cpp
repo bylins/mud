@@ -71,9 +71,11 @@ int ign_find_id(char *name, long *id) {
 	return -1;
 }
 
-const char *ign_find_name(long id) {
-	static const auto name = GetNameById(id);
-	return (name.empty() ? "кто-то" : name.c_str());
+// Раньше имя лежало в static-переменной: она считается один раз, и весь список игнора показывался
+// под именем первого игнорируемого.
+std::string ign_find_name(long id) {
+	const auto name = GetNameById(id);
+	return name.empty() ? "кто-то" : name;
 }
 
 /* vim: set ts=4 sw=4 tw=0 noet syntax=cpp :*/
