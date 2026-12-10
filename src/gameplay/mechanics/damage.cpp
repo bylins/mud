@@ -983,6 +983,20 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		char_dam_message(dam, ch, victim, flags[fight::kNoFleeDmg]);
 	}
 
+	// Триггер "удар оружием" (issue #4354): после строки удара, но до смерти -- на смертельном
+	// ударе цель еще здесь.
+	if (dmg_type == fight::kPhysDmg && dam > 0 && wielded && ch != victim && wielded->get_worn_by() == ch) {
+		weapon_hit_otrigger(wielded, ch, victim, dam);
+		if (victim->purged()) {
+			return -1;
+		}
+		if (ch->purged()) {
+			return 0;
+		}
+		// триггер мог поправить цели хиты
+		update_pos(victim);
+	}
+
 
 	// Проверить, что жертва все еще тут. Может уже сбежала по трусости.
 	// Думаю, простой проверки достаточно.

@@ -1926,6 +1926,15 @@ void MarkZoneUsed(ZoneRnum zrn) {
 	}
 }
 
+// Что смерть не снимает: помеченное kAfDeadkeep и волшебство надетого (kAfFromEquipment,
+// kAfFromSet). Вещи на обычной смерти уходят в труп и уносят свои аффекты при снятии, а на арене
+// остаются на персонаже -- и без этого их волшебство пропадало до перенадевания или часовой сверки.
+static bool KeptOnDeath(const Affect<EApply> &affect) {
+	return IS_SET(affect.battleflag, kAfDeadkeep)
+		|| IS_SET(affect.battleflag, EAffFlag::kAfFromEquipment)
+		|| IS_SET(affect.battleflag, EAffFlag::kAfFromSet);
+}
+
 // * Снятие аффектов с чара при смерти/уходе в дт.
 void reset_affects(CharData *ch) {
 	auto af = ch->affected.begin();
@@ -1933,7 +1942,7 @@ void reset_affects(CharData *ch) {
 	while (af != ch->affected.end()) {
 		const auto &affect = *af;
 
-		if (!IS_SET(affect->battleflag, kAfDeadkeep)) {
+		if (!KeptOnDeath(*affect)) {
 			af = RemoveAffect(ch, af);
 		} else {
 			++af;
@@ -1952,7 +1961,7 @@ void reset_affects_no_recalc(CharData *ch) {
 	while (af != ch->affected.end()) {
 		const auto &affect = *af;
 
-		if (!IS_SET(affect->battleflag, kAfDeadkeep)) {
+		if (!KeptOnDeath(*affect)) {
 			af = RemoveAffect(ch, af);
 		} else {
 			++af;

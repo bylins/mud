@@ -139,7 +139,7 @@ enum class EShopMsg {
 	kGreeting, kError,
 	kBuyWhat, kNoSuchItem, kTooGreedy, kWrongClass, kCantAfford, kSwearing, kDrinkEmoteMale, kDrinkEmoteFemale,
 	kHandsFull1, kHandsFull2, kCheaterMale, kCheaterFemale, kCarryOnly, kLiftOnly, kSellOnly,
-	kSellNothing, kHryvnReset, kPrice, kHappyOwnerMale, kHappyOwnerFemale,
+	kSellNothing, kHryvnReset, kPrice, kGloryPaid, kHappyOwnerMale, kHappyOwnerFemale,
 	kListHeader, kFilterHeader, kFilterSelection, kBulk,
 	kOwnSuppliers, kCmdWhat, kNoItem,
 	kIdentWhat, kInspectIntro, kMaterial, kInspectExdesc, kCantCarry, kNoMoney, kIdentCost, kIdentResult,

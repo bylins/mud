@@ -30,6 +30,7 @@
 		<message type="kSellNothing" val="Я не продам тебе ничего." />
 		<message type="kHryvnReset" val="Мессага о том, что гривны были сброшены." />
 		<message type="kPrice" val="Это будет стоить {amount} {currency}." />
+		<message type="kGloryPaid" val="Из них временной славы: {temp}, постоянной: {const}." />
 		<message type="kHappyOwnerMale" val="Теперь вы стали счастливым обладателем {item}." />
 		<message type="kHappyOwnerFemale" val="Теперь вы стали счастливой обладательницей {item}." />
 		<message type="kListHeader" val=" ##    Доступно   Предмет                                      Цена ({currency})" />

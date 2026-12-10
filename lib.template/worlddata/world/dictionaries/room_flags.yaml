@@ -41,7 +41,7 @@ kArenaSend: 38  # транслируем арену
 kNoBattle: 39  # нельзя атаковать
 UNUSED_40: 40  # квестовая
 kAlwaysLit: 41  # всегда светло
-kMoMapper: 42  # нет внумов
+kNoMapper: 42  # нет внумов
 UNUSED_43: 43
 UNUSED_44: 44
 UNUSED_45: 45

@@ -49,6 +49,11 @@ const int MAX_DEPTH_ROOM_BIG = 10;
 const size_t MAX_LINES_BIG = MAX_DEPTH_ROOM_BIG * 4 + 1;
 const size_t MAX_LENGTH_BIG = MAX_DEPTH_ROOM_BIG * 8 + 1;
 
+// урезанная карта в комнатах с флагом kNoMapper
+const int MAX_DEPTH_ROOM_NOMAPPER = 3;
+const size_t MAX_LINES_NOMAPPER = MAX_DEPTH_ROOM_NOMAPPER * 4 + 1;
+const size_t MAX_LENGTH_NOMAPPER = MAX_DEPTH_ROOM_NOMAPPER * 8 + 1;
+
 // карта для богов (глубина 25)
 const int MAX_DEPTH_ROOM_GOD = 25;
 const size_t MAX_LINES_GOD = MAX_DEPTH_ROOM_GOD * 4 + 1;
@@ -572,12 +577,14 @@ std::string_view SignGlyph(std::string_view sign) {
 }
 
 void print_map(CharData *ch, CharData *imm) {
-	if (!privilege::IsImpl(ch) && ROOM_FLAGGED(ch->in_room, ERoomFlag::kMoMapper))
-		return;
 	MAX_LINES = MAX_LINES_STANDART;
 	MAX_LENGTH = MAX_LENGTH_STANDART;
 	MAX_DEPTH_ROOMS = MAX_DEPTH_ROOM_STANDART;
-	if (GodBigMode(ch)) {
+	if (!privilege::IsImpl(ch) && ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoMapper)) {
+		MAX_LINES = MAX_LINES_NOMAPPER;
+		MAX_LENGTH = MAX_LENGTH_NOMAPPER;
+		MAX_DEPTH_ROOMS = MAX_DEPTH_ROOM_NOMAPPER;
+	} else if (GodBigMode(ch)) {
 		MAX_LINES = MAX_LINES_GOD;
 		MAX_LENGTH = MAX_LENGTH_GOD;
 		MAX_DEPTH_ROOMS = MAX_DEPTH_ROOM_GOD;

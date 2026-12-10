@@ -393,7 +393,10 @@ const char *CurrencyInfo::GetPluralCName(grammar::ECase name_case) const {
 const std::string &CurrencyInfo::GetNameWithAmount(long amount, grammar::ECase one_case) const {
 	// Correct Russian numeral agreement: 11-14 / 5-0 -> genitive plural; ends in 1 -> singular
 	// (in `one_case`, nominative by default, accusative for "you received 1 ..." contexts);
-	// ends in 2-4 -> 'few' form.
+	// ends in 2-4 -> 'few' form: существительное в родительном единственного ("3 очка славы",
+	// "3 осколка волшебного льда"), но у женского рода прилагательное перед ним встает во
+	// множественное ("3 медные гривны"), а у самого существительного эта форма совпадает с
+	// родительным ("3 куны"). Поэтому для женского рода берем именительный множественного.
 	const long n = amount < 0 ? -amount : amount;
 	if ((n % 100 >= 11 && n % 100 <= 14) || n % 10 >= 5 || n % 10 == 0) {
 		return GetPluralName(grammar::ECase::kGen);
@@ -401,7 +404,7 @@ const std::string &CurrencyInfo::GetNameWithAmount(long amount, grammar::ECase o
 	if (n % 10 == 1) {
 		return GetName(one_case);
 	}
-	return GetPluralName(grammar::ECase::kAcc);
+	return GetGender() == EGender::kFemale ? GetPluralName(grammar::ECase::kNom) : GetName(grammar::ECase::kGen);
 }
 
 std::string CurrencyInfo::GetObjName(long amount, grammar::ECase gram_case) const {

@@ -43,7 +43,7 @@ void DoExits(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
 					line += "слишком темно\r\n";
 				} else {
 					if (ch->IsFlagged(EPrf::kMapper) && !ch->IsFlagged(EPlrFlag::kScriptWriter)
-						&& !ROOM_FLAGGED(rnum_exit_room, ERoomFlag::kMoMapper)) {
+						&& !ROOM_FLAGGED(rnum_exit_room, ERoomFlag::kNoMapper)) {
 						line += fmt::format("[{}] {}", GET_ROOM_VNUM(rnum_exit_room), room_name);
 					} else {
 						line += room_name;
@@ -84,7 +84,7 @@ void do_blind_exits(CharData *ch) {
 					line += "слишком темно";
 				} else {
 					if (ch->IsFlagged(EPrf::kMapper) && !ch->IsFlagged(EPlrFlag::kScriptWriter)
-						&& !ROOM_FLAGGED(rnum_exit_room, ERoomFlag::kMoMapper)) {
+						&& !ROOM_FLAGGED(rnum_exit_room, ERoomFlag::kNoMapper)) {
 						line += fmt::format("[{}] {}", GET_ROOM_VNUM(rnum_exit_room), room_name);
 					} else {
 						line += room_name;

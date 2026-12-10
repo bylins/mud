@@ -447,7 +447,7 @@
     - kNoWeather
     - kNoRelocateIn
     - kAlwaysLit
-    - kMoMapper
+    - kNoMapper
   exits:
     - direction: south
       to_room: 118  # В колеснице
@@ -469,7 +469,7 @@
     - kNoRelocateIn
     - kNoBattle
     - kAlwaysLit
-    - kMoMapper
+    - kNoMapper
   exits:
     - direction: north
       to_room: 117  # На месте колесничьего

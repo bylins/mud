@@ -28,8 +28,34 @@ mode - режим умения.
     kTesting - элемент в режиме тестирования. По умолчанию не виден, но не удаляется и может быть установлен имморталом.
     kEnabled - обычный режим по умолчанию, элемент полностью подключен.
 По умолчанию состояние скилла kEnabled, указывать не обязательно.
+
+<skill_cap> - предел, до которого персонаж может прокачать умение (кроме cap самого умения).
+Все атрибуты необязательны: пропущенный или неверный берет значение по умолчанию (оно и указано
+ниже), неверный пишется в лог ошибок. Перечитывается командой reload skills.
+    start, remort_increment - предел по перевоплощениям: start + remort_increment * перевоплощения
+        (80, 85, 90...). Выше него умение не растет, при перевоплощении срезается до него. Им же
+        считается сила эффектов от вещей по уровню предмета.
+    full_level - уровень, на котором достигается весь предел: в пределах жизни предел равен
+        предел_по_перевоплощениям * уровень / full_level.
+    <wisdom> - срез предела по мудрости. Сколько мудрости нужно, решает система перевоплощений
+        (cfg/remort.xml, points_buy); при старой системе - <legacy_requirement>.
+        penalty_percent - сколько процентов предела снимает каждая недостающая единица мудрости
+            (может быть дробным). Ниже порога новичка (75, или предела по уровню, если он меньше)
+            штраф предел не опускает.
+        bonus_percent_per_level, bonus_max_percent - сколько процентов предела добавляет каждая
+            лишняя единица мудрости: min(bonus_max_percent, bonus_percent_per_level * уровень).
+        bonus_limit - докуда лишняя мудрость поднимает предел:
+            kRemortCap - до предела по перевоплощениям, выше предела по уровню;
+            kLevelCap - не выше предела по уровню.
+        <legacy_requirement base step period> - требование по мудрости при старой системе роста
+            параметров: base + step * (перевоплощения / period), не выше предела мудрости класса.
 -->
 <skills>
+    <skill_cap start="80" remort_increment="5" full_level="30">
+        <wisdom penalty_percent="5" bonus_percent_per_level="0.2" bonus_max_percent="5" bonus_limit="kRemortCap">
+            <legacy_requirement base="10" step="9" period="10"/>
+        </wisdom>
+    </skill_cap>
     <skill id="kAny"	saving="kWill"		difficulty="1"		cap="1"		mode="kService"/>
     <skill id="kUndefined"	saving="kWill"		difficulty="1"		cap="1"		mode="kService"/>
     <skill id="kGlobalCooldown"	saving="kWill"		difficulty="1"		cap="1"		mode="kService"/>

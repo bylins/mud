@@ -94,7 +94,7 @@ static std::unordered_map<std::string, Bitvector> room_flag_map = {
 	{"kArenaSend", ERoomFlag::kArenaSend},
 	{"kNoBattle", ERoomFlag::kNoBattle},
 	{"kAlwaysLit", ERoomFlag::kAlwaysLit},
-	{"kMoMapper", ERoomFlag::kMoMapper},
+	{"kNoMapper", ERoomFlag::kNoMapper},
 	{"kNoItem", ERoomFlag::kNoItem},
 	{"kDominationArena", ERoomFlag::kDominationArena},
 	// Additional aliases from database
@@ -105,6 +105,7 @@ static std::unordered_map<std::string, Bitvector> room_flag_map = {
 	{"kDeathIceTrap", ERoomFlag::kIceTrap},
 	{"kForestTrap", ERoomFlag::kSlowDeathTrap},
 	{"kArenaTrap", ERoomFlag::kArena},
+	{"kMoMapper", ERoomFlag::kNoMapper},  // старое имя флага с опечаткой (#4349)
 	{"kNoArmor", ERoomFlag::kForge},
 	{"kAtrium", ERoomFlag::kHouseEntry},
 	{"kAutoQuest", ERoomFlag::kBfsMark},

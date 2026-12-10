@@ -63,7 +63,7 @@ struct RollResult {
 // potency 0).
 [[nodiscard]] std::vector<Affect<EApply>> BuildMaterializedAffect(const CharData *mob, EAffect affect_type);
 // Like BuildMaterializedAffect but for a worn item -- strength comes
-// from the item ilvl (skill = CalcSkillCap(ilvl), stat = kEquipmentAffectBaseStat + ilvl) scaled by
+// from the item ilvl (skill = skill_cap::RemortCap(ilvl), stat = kEquipmentAffectBaseStat + ilvl) scaled by
 // power_percent, run through the affect's same-named spell potency_roll (deterministic, no noise draw).
 // Nodes carry duration=timer, caster_id = item id, potency, and kAfFromEquipment.
 [[nodiscard]] std::vector<Affect<EApply>> BuildEquipmentMaterializedAffect(const ObjData *obj,

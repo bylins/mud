@@ -16,6 +16,7 @@
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/skills/skill_cap.h"
 
 void ShowAffExpiredMsg(EAffect affect_type, CharData *ch) {
 	if (!ch->IsNpc() && ch->IsFlagged(EPlrFlag::kWriting)) {
@@ -133,7 +134,7 @@ std::vector<Affect<EApply>> BuildEquipmentMaterializedAffect(const ObjData *obj,
 		const auto &pr = MUD::Spell(spell_id).GetPotencyRoll();
 		const int ilvl = static_cast<int>(obj->get_ilevel());
 		const double pct = power_percent / 100.0;
-		const int skill = static_cast<int>(remort::CalcSkillCap(ilvl) * pct);
+		const int skill = static_cast<int>(skill_cap::RemortCap(ilvl) * pct);
 		const int stat = static_cast<int>((kEquipmentAffectBaseStat + ilvl) * pct);
 		roll.skill_coeff = pr.CalcSkillCoeffForValue(skill);
 		roll.stat_coeff = pr.CalcBaseStatCoeffForValue(stat);
