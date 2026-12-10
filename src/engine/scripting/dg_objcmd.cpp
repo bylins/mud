@@ -619,7 +619,6 @@ void do_odamage(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 			} catch (const std::out_of_range &) {
 				obj_log(obj, trig, "odamage: incorrect damage type.");;
 			}
-			die(ch, nullptr);
 		}
 		Damage odamage(SimpleDmg(fight::EDamageSource::kTriggerDeath), dam, type);
 		odamage.Process(damager, ch);
