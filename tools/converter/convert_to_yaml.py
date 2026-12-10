@@ -641,7 +641,7 @@ ROOM_FLAGS = [
     'kForAssasines', 'kForGuards', 'kForPaladines', 'kForRangers', 'kForPoly', 'kForMono',
     'kForge', 'kForMerchants', 'kForMaguses', 'kArena', 'kNoSummonOut', 'kNoTeleportOut',
     'kNohorse', 'kNoWeather', 'kSlowDeathTrap', 'kIceTrap', 'kNoRelocateIn', 'kTribune',
-    'kArenaSend', 'kNoBattle', 'UNUSED_40', 'kAlwaysLit', 'kMoMapper', 'UNUSED_43', 'UNUSED_44',
+    'kArenaSend', 'kNoBattle', 'UNUSED_40', 'kAlwaysLit', 'kNoMapper', 'UNUSED_43', 'UNUSED_44',
     'UNUSED_45', 'UNUSED_46', 'UNUSED_47', 'UNUSED_48', 'UNUSED_49', 'UNUSED_50', 'UNUSED_51',
     'UNUSED_52', 'UNUSED_53', 'UNUSED_54', 'UNUSED_55', 'UNUSED_56', 'UNUSED_57', 'UNUSED_58',
     'UNUSED_59', 'kNoItem', 'kDominationArena', 'UNUSED_62', 'UNUSED_63', 'UNUSED_64', 'UNUSED_65',

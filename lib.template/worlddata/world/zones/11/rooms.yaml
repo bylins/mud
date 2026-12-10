@@ -478,7 +478,7 @@
     - kNoSummonOut
     - kNoTeleportOut
     - kArenaSend
-    - kMoMapper
+    - kNoMapper
   exits:
     - direction: north
       to_room: 1107  # Арена

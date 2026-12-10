@@ -1215,6 +1215,6 @@
     - kNoRelocateIn
     - kNoBattle
     - kAlwaysLit
-    - kMoMapper
+    - kNoMapper
   triggers:
     - 4045  # не пускаем в казино если не истек таймер
