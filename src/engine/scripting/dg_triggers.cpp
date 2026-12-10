@@ -155,7 +155,7 @@ const char *otrig_types[] = {"Random Global",
 							 "Вход PC",
 							 "Смена времени",
 							 "Положили в контейнер",
-							 "UNUSED",
+							 "Удар оружием",
 							 "UNUSED",
 							 "UNUSED",
 							 "Auto",
@@ -1024,6 +1024,46 @@ int wear_otrigger(ObjData *obj, CharData *actor, int where) {
 	}
 
 	return 1;
+}
+
+// Удар оружием (issue #4354): оружие нанесло врагу физический урон. Зовется из Damage::Process
+// после строки удара и до обработки смерти, поэтому на смертельном ударе victim еще на месте.
+// Урон, нанесенный самим триггером, нового события не порождает: пока идет триггер удара
+// оружием, следующий не запускается. wait в таком триггере запрещен (см. process_wait).
+void weapon_hit_otrigger(ObjData *weapon, CharData *actor, CharData *victim, int damage) {
+	static bool running = false;
+	if (running || !CheckSript(weapon, OTRIG_WEAPON_HIT) || GET_INVIS_LEV(actor)) {
+		return;
+	}
+
+	const char *hand = "правая";
+	if (weapon->get_worn_on() == EEquipPos::kHold) {
+		hand = "левая";
+	} else if (weapon->get_worn_on() == EEquipPos::kBoths) {
+		hand = "двуручное";
+	}
+
+	running = true;
+	for (auto t : weapon->get_script()->script_trig_list) {
+		if (!TRIGGER_CHECK(t, OTRIG_WEAPON_HIT) || number(1, 100) > GET_TRIG_NARG(t)) {
+			continue;
+		}
+		ADD_UID_CHAR_VAR(t, actor, "actor", 0);
+		ADD_UID_CHAR_VAR(t, victim, "victim", 0);
+		// не "damage": переменная с этим именем перекрыла бы команду %damage% (как и в damage_mtrigger)
+		add_var_cntx(t->var_list, "amount", std::to_string(damage).c_str(), 0);
+		add_var_cntx(t->var_list, "round", std::to_string(actor->round_counter).c_str(), 0);
+		add_var_cntx(t->var_list, "hand", hand, 0);
+		auto ctx = MakeObjLuaContext(t, weapon, actor);
+		ctx.victim = victim;
+		ctx.damage_amount = damage;
+		DispatchTriggerNoReturn(weapon, t, OBJ_TRIGGER, ctx);
+		// Триггер мог убрать оружие, бойца или цель -- дальше по списку не идем.
+		if (weapon->purged() || actor->purged() || victim->purged() || !weapon->get_script()) {
+			break;
+		}
+	}
+	running = false;
 }
 
 int put_otrigger(ObjData *obj, CharData *actor, ObjData *cont) {
