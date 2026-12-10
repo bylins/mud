@@ -71,6 +71,7 @@ test_sources = files(
     'resist.cap.cpp',
     'sight.shield_tags.cpp',
     'currencies.money_object.cpp',
+    'utils.run_script.cpp',
     'currencies.name_with_amount.cpp',
     'currencies.clan_tax.cpp',
     'currencies.transfer_tax.cpp',

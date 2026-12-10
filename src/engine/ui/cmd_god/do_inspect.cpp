@@ -15,6 +15,7 @@
 #include "utils/utils_time.h"
 #include "engine/db/player_index.h"
 #include "utils/native_text.h"
+#include "utils/run_script.h"
 
 const int kMaxRequestLength{65};
 const int kMinRequestLength{3};
@@ -77,9 +78,7 @@ void ClearBuffer(std::ostringstream &stream) {
 }
 
 void MailTextTo(std::string_view address, std::string_view text) {
-	std::string cmd_line = fmt::format("python3 MailTextTo.py {} {} &", address, text);
-	auto result = system(cmd_line.c_str());
-	UNUSED_ARG(result);
+	utils::RunScriptDetached({"python3", "MailTextTo.py", std::string(address), std::string(text)});
 }
 
 // ==================================  EXTRACTED CHARACTER INFO  ========================================
