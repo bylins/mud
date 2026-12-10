@@ -369,7 +369,12 @@ void do_dg_affect(void * /*go*/, Script * /*sc*/, Trigger *trig, int/* script_ty
 
 	// Пульсы -- если аффект на самом деле тикает пульсами (флаг kAfPulsedec в итоговых флагах).
 	// Раньше смотрели на число 4 в параметре, а флаг из параметра аффекту не доставался вовсе.
-	if (flags.get(kAfPulsedec)) {
+	if (flags.get(kAfPulsedec) && flags.get(kAfBattledec)) {
+		// Боевой аффект: число из триггера -- раунды. В бою battle_affect_update снимает у моба
+		// единицу за раунд, а у игрока -- час в его тиках (kSecsPerMudHour / kSecsPerPlayerAffect),
+		// поэтому игроку срок переводим в тики, иначе он сгорал за первый же раунд.
+		af.duration = CalcDuration(ch, ch, ESkill::kUndefined, duration, 0, 0, 0);
+	} else if (flags.get(kAfPulsedec)) {
 		af.duration = duration;
 	} else {
 		af.duration = CalcDuration(ch, ch, ESkill::kUndefined, duration * 2, 0, 0, 0);
