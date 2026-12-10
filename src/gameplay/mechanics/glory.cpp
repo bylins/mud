@@ -316,7 +316,7 @@ void add_glory(long uid, int amount, bool notify) {
 	save_glory();
 	DescriptorData *d = notify ? DescriptorByUid(uid) : nullptr;
 	if (d)
-		SendMsgToChar(d->character.get(), "Вы заслужили %d %s славы.\r\n",
+		SendMsgToChar(d->character.get(), "Вы заслужили %d %s временной славы.\r\n",
 					  amount, grammar::GetDeclensionInNumber(amount, grammar::EWhat::kPoint));
 }
 
