@@ -850,6 +850,14 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		} else if (dmg_type == fight::kPoisonDmg) {
 			if (!damage_mtrigger(ch, victim, dam, MUD::Spell(spell_id).GetCName(), 2, wielded))
 				return 0;
+		} else {
+			// Чистый урон (odamage/mdamage/wdamage без типа) и неопределенный (ловушки) тоже
+			// видны триггеру урона моба: is_skill 3 -- чистый, 4 -- неопределенный.
+			const char *dmg_name = (spell_id > ESpell::kUndefined) ? MUD::Spell(spell_id).GetCName()
+				: (skill_id != ESkill::kUndefined ? MUD::Skill(skill_id).GetName() : "");
+			const int is_skill = (dmg_type == fight::kPureDmg) ? 3 : 4;
+			if (!damage_mtrigger(ch, victim, dam, dmg_name, is_skill, wielded))
+				return 0;
 		}
 	}
 	if (!InTestZone(ch)) {
