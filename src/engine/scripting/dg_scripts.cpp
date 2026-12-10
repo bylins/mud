@@ -6269,6 +6269,16 @@ int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
 			} else if (!strncmp(cmd, "syslog ", 7)) {
 				log("TRIGGER LOG (Trigger: %s, VNum: %i) : %s", GET_TRIG_NAME(trig), GET_TRIG_VNUM(trig), cmd + 7);
 			} else if (!strncmp(cmd, "wait ", 5)) {
+				// Триггер удара оружием идет посреди расчета урона: после wait цели может уже не
+				// быть. Поэтому wait в нем не откладывает, а заканчивает триггер обычным путем
+				// (со сбросом глубины -- иначе триггер больше не запустится), issue #4354.
+				if (type == OBJ_TRIGGER && IS_SET(GET_TRIG_TYPE(trig), OTRIG_WEAPON_HIT)) {
+					mudlog(fmt::format("&YВНИМАНИЕ&G wait в триггере удара оружием '{}' (VNUM={}): код после wait не выполняется.",
+									   GET_TRIG_NAME(trig), GET_TRIG_VNUM(trig)),
+						   BRF, kLvlBuilder, ERRLOG, true);
+					stop = true;
+					continue;
+				}
 				process_wait(go, trig, type, cmd, cl);
 				depth--;
 				cur_trig = prev_trig;
