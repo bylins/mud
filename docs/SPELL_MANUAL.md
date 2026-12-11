@@ -242,7 +242,7 @@ gameplay metadata** (PK / agro / damage-type).
 | `kMagAffects` | Run `CastAffect`. |
 | `kMagUnaffects` | Run `CastUnaffects`. |
 | `kMagPoints` | Run `CastToPoints` (HP/MV restore). |
-| `kMagManual` | Run the hand-coded handler named by the entry action's `<manual_cast>` (§3.8.4; also covers movement spells like teleport, recall, portal, relocate). |
+| `kMagManual` | Run a Lua handler with a C++ fallback (§3.8.4); also covers movement spells like teleport, recall, portal, relocate. |
 | `kMagGroups` | Spell targets a group. |
 | `kMagMasses` | Mass cast — every NPC in the room (excluding allies). |
 | `kMagAreas` | Area cast — every hostile in the room with decay. |
@@ -484,19 +484,95 @@ so `A → B → A` (and deeper loops) can't recurse infinitely. The nested cast
 inherits the outer per-target area coefficient, so mass-falloff still reaches the
 delegated effect.
 
-#### 3.8.4 `<manual_cast handler="…"/>` — data-driven manual handler
+#### 3.8.4 `<manual_cast handler="…"/>` — Lua-first manual handler with a C++ fallback
 
 ```xml
 <manual_cast handler="SpellMentalShadow"/>
 ```
 
-Names a hand-coded handler from the `kManualHandlers` registry
-(`src/gameplay/magic/action_handlers.cpp`; the handler bodies live in
-`src/gameplay/handlers/`). The name must match the registry, or boot logs
-`Spell …: unknown <manual_cast> handler '…'`. It runs as the **Manual** stage of the
-action, so a manual handler is gated and ordered like any other stage. On the entry
-action the stage still requires the `kMagManual` flag; a later action runs it
-whenever it names a handler.
+Names a **logical** handler name — it no longer has to be an exact reference to a
+C++ function. It runs as the **Manual** stage of the action (gated and ordered
+like any other stage, not dispatched only by the old `kMagManual` flag), but the
+stage first tries to find and run a Lua handler with that name
+(`LuaManualDispatcher::Run`, `magic.cpp`), and only falls back to the
+identically-named C++ handler if Lua didn't run it:
+
+| Lua result | What happens next |
+|---|---|
+| `kExecuted` | the Lua script's result is used; C++ is not called |
+| `kNotFound` (no Lua file with that name) | the C++ handler from `kManualHandlers` (`action_handlers.cpp`) runs |
+| `kUnavailable` (build without LuaJIT, `WITH_LUAJIT_PROTOTYPE` undefined) | same — the C++ handler runs |
+| `kRuntimeError` (Lua raised at runtime) | the stage ends as successful (`kSuccess`); **C++ is not called** |
+
+The last row matters: by the time a runtime error happens the Lua script may
+already have dealt damage, moved a character, spawned a mob, or sent messages —
+re-running the C++ handler would duplicate those effects. So C++ only backstops
+"no handler yet" and "Lua unavailable in this build", never "Lua crashed
+partway through".
+
+The crash is still reported. The caster gets «Что-то пошло не так, заклинание не
+сработало.» Gods with `syslog` on see a line with the handler, spell, caster and
+error text — at most once a minute per handler, so a broken handler does not
+flood the log. The syslog file gets the error on every cast.
+
+The `handler` name is validated at load time and on `reload spells` against the
+**union** of the Lua registry (`cfg/spells/lua/*.lua`) and the C++ one
+(`kManualHandlers`); if it's in neither, the load is rejected with `Spell <id>:
+unknown <manual_cast> handler '<name>'.`; being in either one is enough. The
+same union is exposed to the Vedun editor as the `ManualHandler` pick-list, so
+it rejects a nonexistent value at edit time too.
+
+**The Lua handler file** lives at `cfg/spells/lua/<HandlerName>.lua` (the file's
+base name matches the `handler` value), stored in UTF-8 like the rest of the
+game data. Indent with two spaces: that is how `luaspelledit` writes the file, as
+it runs the text through the formatter on save. The file is the handler's body:
+the cast's context is available as `ctx`. A body that runs to its end succeeds;
+a bare `return` leaves early (also success), and `return "break"` stops the
+remaining stages:
+
+```lua
+if ctx.cvict == nil then
+  return             -- leave early
+end
+ctx:runDamage()      -- no return true needed at the end
+```
+
+The body runs anew on every cast, so top-level `local`s do not survive between
+casts, while globals do (each file has one environment). The older form — a
+file that is `return function(ctx) ... end` — still works: when the body returns
+a function, it is called with `ctx`, as Lua triggers do. Error line numbers match
+the file's lines.
+
+`ctx` never exposes the raw `ActionContext` — only a safe projection: read-only
+`ctx.caster/cvict/ovict/rvict/spellId/level/baseLevel/argument/potency/
+areaCoefficient/isEntryAction/event`, read-write `ctx.tickDuration` and
+`ctx.triggerReturn`, plus methods such as `ctx:sendSpellMessage`,
+`ctx:spellAct`, `ctx:runDamage/runAffects/runUnaffects/runPoints`,
+`ctx:saving`, `ctx:moveCharacter`, `ctx:castSelfSpell`, `ctx:createNecroMob`,
+etc. The full, always-current method list and semantics live in
+`cfg/spells/lua/README.md` next to the handlers themselves.
+
+The handler runs in a separate hardened environment, not through `RunTrigger`:
+the whole `mud.*` namespace is blocked (any access is a Lua error), `mud.wait`
+is unavailable by design (a manual cast is always synchronous), an instruction
+budget applies to execution (one per cast: nested handlers spend the same
+budget) and a nested-call depth limit
+applies (`ctx:castSelfSpell`/`ctx:castAreaInRoom`, up to 16 levels), and
+re-entering a spell id already present in the current cast chain is rejected by
+the same cycle guard as `<side_spell>` (§3.8.3).
+
+`reload spells` compiles every `*.lua` file at once into a candidate registry
+and validates the new XML (schema + `<manual_cast>` names); the live Lua
+registry and XML are swapped in only if validation passes. An error in the XML
+cancels the whole reload. An error in a Lua file does not hold the XML back: the
+XML reloads, the previous working Lua registry stays, and `<manual_cast>` names
+are checked against it. The gods get «Lua-обработчики заклинаний не
+перезагружены, работают прежние: <reason>». So a broken `.lua` does not block
+`spells.xml` edits, Vedun's included.
+
+A save from `luaspelledit` leaves no mismatch either: if the registry does not
+take the new version (say, another broken file lies next to it), the previous
+file is put back and the editor reports «файл не изменен: <reason>».
 
 #### 3.8.5 `<summon>` — spawn a charmed minion *(issue.summon-pipeline)*
 
@@ -1378,10 +1454,12 @@ These stages run dedicated logic in `src/gameplay/magic/` (`action_points.cpp`,
   for the corpse and non-mob ones (animate dead, resurrection, guardian angel,
   mental shadow). Messages stay in `spell_msg.xml` (`kSummonToRoom`, `kSummonFail`,
   `kSummonNoCorpse`, etc.). The old `kMagSummons` flag is gone.
-* `CastManual` runs a hand-coded handler, but **which** handler is now data-driven:
+* `CastManual` runs a hand-coded handler, but **which** handler is data-driven:
   name it with `<manual_cast handler="SpellX"/>` inside the action (§3.8.4). The
-  handler body lives in `src/gameplay/handlers/`; the XML just selects and
-  stage-gates it.
+  handler itself can live in Lua (`cfg/spells/lua/SpellX.lua`) and/or C++
+  (`kManualHandlers`, `action_handlers.cpp`) — the dispatcher tries Lua first and only
+  falls back to C++ if there's no Lua version or the build has no LuaJIT
+  (§3.8.4); the XML just names the logical handler and stage-gates it.
 
 Besides the action blocks above, the data-driven parts you can tune for these
 stages are: `<flags>`, `<targets>`, `<misc>`, `<mana>`, and the spell's messages.
@@ -1611,21 +1689,23 @@ Use `kUndefined` (the legacy data spelling `kUndefinded` is still accepted) when
 
 ## 16. What this manual does **not** cover (yet)
 
-* **Hand-coded handler *bodies*** (the `<alter_obj>` / `<obj_creation>` / `<summon>`
-  post-spawn handlers, and the `<manual_cast>` handlers themselves) — those still
-  live in code (`src/gameplay/handlers/`, registries in
-  `src/gameplay/magic/action_handlers.cpp` and `action_summon.cpp`). Their *selection and ordering* are now
-  data-driven (§3.8.4–§3.8.7), but the logic inside is still code. Migrating it
-  piece by piece into the data-driven system is ongoing work.
-* **Success roll consumption** — of `<success_roll>` only the `base_skill`
-  id is used (skill training, a `skill / 20` bonus in `CalcCastSuccess`, the
-  `<area>` count, §3.7). Its weights, `<bonus>` and `<thresholds>` are not yet
-  wired into the cast-success decision; the classical percent-based
-  `CalcCastSuccess` still gates landing.
-
-Perk→spell modifiers are **no longer** hard-coded: feats such as `kMagicArrows`
-(doubled `kMagicMissile` extra hits) and `kMultipleCast` (softer area decay) are
-`<talent_patch>` entries in `feats.xml` — see the [Feat Manual](FEAT_MANUAL.md).
+* **Handler *bodies* for `<alter_obj>` / `<obj_creation>` / `<summon>`
+  post-spawn** still live in `spells.cpp` and `magic.cpp`. Their *selection and
+  ordering* are data-driven (§3.8.5–§3.8.7), but the logic inside stays C++;
+  migrating these three groups to Lua isn't currently planned.
+* **`<manual_cast>` handler bodies**, unlike those, are being migrated to Lua
+  with the C++ implementation kept as a fallback (§3.8.4, `cfg/spells/lua/`) —
+  as of this writing all 18 handlers from `spells.xml` have been migrated, and
+  the C++ versions are kept for builds without LuaJIT or for disabling an
+  individual script.
+* **Success roll consumption** — `<success_roll>` is parsed and evaluated
+  at cast time but is not yet wired into the cast-success decision. The
+  classical percent-based `CalcCastSuccess` still gates landing.
+* **Skill-interference modifiers** — feats like `kMagicArrows` that boost
+  specific spells (e.g. doubles `kMagicMissile` extra-hits) are still
+  hard-coded in `CalcExtraHits` and similar helpers. Data-driven perk→spell
+  modification (`talent_patch`) now exists — see the [Feat Manual](FEAT_MANUAL.md) —
+  but these specific feats have not been migrated onto it yet.
 
 Affects and their triggers, and feats, are **no longer** in the "not covered" list —
 they have their own companion manuals ([Affect](AFFECT_MANUAL.md) / [Feat](FEAT_MANUAL.md)).

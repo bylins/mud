@@ -25,23 +25,13 @@
 
 namespace handlers {
 
-EStageResult SpellLocateObject(ActionContext &ctx) {
-	const int level = abs(ctx.level);
-	CharData *ch = ctx.caster();
-	// Цель заклинанию не нужна: ищем по строке запроса. Раньше её всё равно искали
-	// заранее, гоняя весь список предметов мира впустую и отбирая по другим
-	// правилам, чем здесь (issue #3924).
-	char name[kMaxInputLength];
-	bool bloody_corpse = false;
-	strcpy(name, cast_argument);
-
+int LocateObjects(CharData *ch, const std::string &name, int chance, int budget,
+		const std::function<void(const std::string &, bool, bool)> &on_found) {
 	const bool is_god = privilege::IsGod(ch);
-	const int tmp_lvl = is_god ? 300 : level;
-	int count = tmp_lvl;
+	bool bloody_corpse = false;
 	// matched -- предметы с таким именем, которые разрешено искать: по нулю совпадений
 	// видно, что игрок ввёл бессмыслицу или опечатался. shown -- сколько реально показано.
 	int matched = 0;
-	int shown = 0;
 	std::unordered_set<long> depot_ids;
 	std::unordered_set<long> parcel_ids;
 	bool storages_collected = false;
@@ -61,7 +51,7 @@ EStageResult SpellLocateObject(ActionContext &ctx) {
 
 		// Предфильтр перед isname: тот разбирает строки посимвольно и на полном
 		// списке предметов мира стоит ощутимо дороже поиска подстроки (issue #3924).
-		if (!MayMatchName(name, i->get_aliases()) || !isname(name, i->get_aliases())) {
+		if (!MayMatchName(name.c_str(), i->get_aliases()) || !isname(name, i->get_aliases())) {
 			return false;
 		}
 
@@ -106,7 +96,7 @@ EStageResult SpellLocateObject(ActionContext &ctx) {
 
 		// Шанс -- после имени: вероятность для каждого предмета та же, что была, а
 		// совпадение уже учтено и неудачный бросок не выглядит бессмыслицей.
-		if (!is_god && number(1, 100) > (40 + std::max((GetRealInt(ch) - 25) * 2, 0))) {
+		if (!is_god && number(1, 100) > chance) {
 			return false;
 		}
 
@@ -219,17 +209,23 @@ EStageResult SpellLocateObject(ActionContext &ctx) {
 				where = fmt::format("Местоположение {} неопределимо.\r\n", OBJN(i.get(), ch, grammar::ECase::kGen));
 			}
 		}
-		SendMsgToChar(where, ch);
+		on_found(where, IS_CORPSE(i), bloody_corpse);
 		return true;
 	};
-	world_objects.find_if_and_dec_number([&](const ObjData::shared_ptr &i) {
-		if (locate(i)) {
-			++shown;
-			return true;
-		}
-		return false;
-	}, count);
+	world_objects.find_if_and_dec_number(locate, budget);
+	return matched;
+}
 
+EStageResult SpellLocateObject(ActionContext &ctx) {
+	auto *ch = ctx.caster();
+	const int budget = privilege::IsGod(ch) ? 300 : abs(ctx.level);
+	const int chance = 40 + std::max((GetRealInt(ch) - 25) * 2, 0);
+	int shown = 0;
+	const int matched = LocateObjects(ch, cast_argument, chance, budget,
+			[&](const std::string &message, bool, bool) {
+				SendMsgToChar(message, ch);
+				++shown;
+			});
 	if (matched == 0) {
 		// Такого предмета нет вовсе -- опечатка или бессмыслица.
 		SendMsgToChar("Тяжеловато найти цель вашего заклинания!\r\n", ch);

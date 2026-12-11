@@ -479,7 +479,8 @@ private:
 // cast-dispatch functions; a non-negative fixed_competence / fixed_potency replaces the roll.
 // The roll does not depend on level; level is only stored in the context.
 ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, float fixed_potency,
-								 float fixed_competence, double fixed_noise_z, int fixed_skill) {
+								 float fixed_competence, double fixed_noise_z, int fixed_skill,
+								 std::string argument) {
 	const auto &spell = MUD::Spell(spell_id);
 	auto eval = [caster](const talents_actions::Roll &roll) {
 		RollResult rr{roll.CalcSkillCoeff(caster),
@@ -510,6 +511,7 @@ ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, f
 		bcc_roll = eval(spell.GetPotencyRoll());
 	}
 	ActionContext ctx(caster, spell_id, level, bcc_roll);
+	ctx.SetArgument(std::move(argument));
 	ctx.casting.insert(spell_id);  // seed the cast-chain loop guard
 	return ctx;
 }
@@ -520,7 +522,7 @@ ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, f
  * and NPC spells, the works -- all come through this function eventually.
  * This is also the entry point for non-spoken or unrestricted spells.
  */
-ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomData *rvict, ESpell spell_id, int level, float fixed_potency, double fixed_noise_z, int fixed_skill, int dir, const CastArgs &cast_args) {
+ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomData *rvict, ESpell spell_id, int level, float fixed_potency, double fixed_noise_z, int fixed_skill, int dir, const CastArgs &cast_args, std::string_view argument, const std::set<ESpell> &ancestor_casting) {
 	SpellCastMetrics metrics(spell_id, caster, level, cvict, ovict, rvict);
 	utils::CSteppedProfiler profiler("Spell Cast", 0.030);
 
@@ -590,8 +592,14 @@ ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomDat
 
 	metrics.send();
 
-	// Roll the potency once, now that we know the spell is actually being cast.
-	ActionContext ctx = BuildActionContext(caster, spell_id, level, fixed_potency, -1.0f, fixed_noise_z, fixed_skill);
+	// Compute both rolls once, now that we know the spell is actually being cast.
+	ActionContext ctx = BuildActionContext(caster, spell_id, level, fixed_potency, -1.0f,
+			fixed_noise_z, fixed_skill, std::string(argument));
+	// issue.spellhandlers (stage 10): inherit the caller's own cast chain (e.g. a Lua manual handler's
+	// nested self-cast) so CastSideSpell's existing loop guard (ctx.casting) sees the whole ancestry.
+	for (const auto ancestor : ancestor_casting) {
+		ctx.casting.insert(ancestor);
+	}
 	ctx.cvict = cvict;
 	ctx.ovict = ovict;
 	ctx.rvict = rvict;
@@ -952,7 +960,7 @@ ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troo
 		affect_total(ch);
 	}
 
-	return (CallMagic(ch, tch, tobj, troom, spell_id, GetRealLevel(ch), -1.0f, std::numeric_limits<double>::quiet_NaN(), -1, dir, cast_args));
+	return (CallMagic(ch, tch, tobj, troom, spell_id, GetRealLevel(ch), -1.0f, std::numeric_limits<double>::quiet_NaN(), -1, dir, cast_args, cast_argument));
 }
 
 int CalcCastSuccess(CharData *ch, CharData *victim, ESaving saving, ESpell spell_id) {

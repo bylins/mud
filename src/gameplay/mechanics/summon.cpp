@@ -30,13 +30,17 @@ int SummonScaledStat(const ActionContext &ctx, double min, double weight, double
 	return ComputeApplyModifier(a, ctx.CompetenceBase(), ctx.potency());
 }
 
-int FinalizeSummonedMob(CharData *ch, CharData *mob, ESpell spell_id, bool keeper) {
+void ZeroSummonedMobResources(CharData *mob) {
 	mob->set_exp(0);
 	IS_CARRYING_W(mob) = 0;
 	IS_CARRYING_N(mob) = 0;
 	currencies::SetHand(*mob, currencies::kGold, 0);
 	GET_GOLD_NoDs(mob) = 0;
 	GET_GOLD_SiDs(mob) = 0;
+}
+
+int FinalizeSummonedMob(CharData *ch, CharData *mob, ESpell spell_id, bool keeper) {
+	ZeroSummonedMobResources(mob);
 	const auto days_from_full_moon =
 		(weather_info.moon_day < 14) ? (14 - weather_info.moon_day) : (weather_info.moon_day - 14);
 	const int duration = CalcDuration(ch, mob, ESkill::kUndefined,
