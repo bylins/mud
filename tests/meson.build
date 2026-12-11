@@ -73,6 +73,7 @@ test_sources = files(
     'currencies.money_object.cpp',
     'utils.run_script.cpp',
     'currencies.name_with_amount.cpp',
+    'obj_save.buf_lines.cpp',
     'currencies.clan_tax.cpp',
     'currencies.transfer_tax.cpp',
     'spells.stage_flags_check.cpp',
