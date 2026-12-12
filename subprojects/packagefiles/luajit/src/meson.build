@@ -97,6 +97,14 @@ luajit_lib_flags = [
   '-D_LARGEFILE_SOURCE',
   '-U_FORTIFY_SOURCE',
 ]
+# lj_alloc.c объявляет _GNU_SOURCE у себя в начале, чтобы получить прототип mremap. Но
+# библиотека собирается unity-склейкой (override_options unity=off у static_library meson не
+# выполняет), и к lj_alloc.c системные заголовки уже подключены предыдущими файлами склейки --
+# прототипа нет. GCC 14+ считает неявное объявление ошибкой. Флагом макрос действует раньше
+# любых заголовков, при любой склейке.
+if host_machine.system() == 'linux'
+  luajit_lib_flags += '-D_GNU_SOURCE'
+endif
 
 luajit_lib_src = [buildvm_headers, lj_vm, luajit_h]
 if get_option('amalgam')
