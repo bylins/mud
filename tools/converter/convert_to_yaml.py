@@ -399,7 +399,7 @@ ACTION_FLAGS = [
     'kFrostBreath', 'kAcidBreath', 'kLightingBreath', 'kNoSkillTrain', 'kNoRest', 'kAreaAttack',
     'kNoOverwhelm', 'kNoHelp', 'kOpensDoor', 'kIgnoresNoMob', 'kIgnoresPeaceRoom', 'kResurrected',
     'UNUSED_74', 'UNUSED_75', 'UNUSED_76', 'UNUSED_77', 'UNUSED_78', 'UNUSED_79',
-    'kNoResurrection', 'kMobAwake', 'kIgnoresFormation', 'UNUSED_83', 'UNUSED_84', 'UNUSED_85',
+    'kNoResurrection', 'kMobAwake', 'kIgnoresFormation', 'kManualBalance', 'UNUSED_84', 'UNUSED_85',
     'UNUSED_86', 'UNUSED_87', 'UNUSED_88', 'UNUSED_89', 'UNUSED_90', 'UNUSED_91', 'UNUSED_92',
     'UNUSED_93', 'UNUSED_94', 'UNUSED_95', 'UNUSED_96', 'UNUSED_97', 'UNUSED_98', 'UNUSED_99',
     'UNUSED_100', 'UNUSED_101', 'UNUSED_102', 'UNUSED_103', 'UNUSED_104', 'UNUSED_105',

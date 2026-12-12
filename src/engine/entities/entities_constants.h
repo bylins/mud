@@ -445,6 +445,8 @@ enum EMobFlag : Bitvector {
 	kNoResurrection = kIntTwo | (1 << 20),
 	kMobAwake = kIntTwo | (1 << 21),
 	kIgnoresFormation = kIntTwo | (1 << 22),
+	// Ручной баланс: автобаланс зоны моба не трогает, моб остаётся таким, каким его написал автор.
+	kManualBalance = kIntTwo | (1 << 23),
 
 	kGreatHelper = kIntThree | (1 << 0)	// помогает не только из соседней клетки, а из трех ближайших
 };

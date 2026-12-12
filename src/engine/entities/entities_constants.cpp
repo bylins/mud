@@ -629,6 +629,7 @@ void init_EMobFlag_ITEM_NAMES() {
 	EMobFlag_name_by_value[EMobFlag::kNoResurrection] = "kNoResurrection";
 	EMobFlag_name_by_value[EMobFlag::kMobAwake] = "kMobAwake";
 	EMobFlag_name_by_value[EMobFlag::kIgnoresFormation] = "kIgnoresFormation";
+	EMobFlag_name_by_value[EMobFlag::kManualBalance] = "kManualBalance";
 
 	for (const auto &i : EMobFlag_name_by_value) {
 		EMobFlag_value_by_name[i.second] = i.first;

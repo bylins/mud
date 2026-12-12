@@ -51,6 +51,10 @@ void Build(MobRnum rnum) {
 	}
 	const auto &zone = zone_table[zrn];
 	const CharData &proto = mob_proto[rnum];
+	// Ручной баланс: автор просит оставить моба как есть.
+	if (proto.IsFlagged(EMobFlag::kManualBalance)) {
+		return;
+	}
 	// Босс всегда получает верхний край диапазона зоны (добавку уровня босса к нему прибавит
 	// ApplyMobParams), остальные -- свои перевоплощения, сдвинутые в диапазон.
 	const int remort_max = std::max(zone.autobalance_remort_min, zone.autobalance_remort_max);

@@ -197,6 +197,7 @@ static std::unordered_map<std::string, Bitvector> mob_action_flag_map = {
 	{"kNoResurrection", EMobFlag::kNoResurrection},
 	{"kMobAwake", EMobFlag::kMobAwake},
 	{"kIgnoresFormation", EMobFlag::kIgnoresFormation},
+	{"kManualBalance", EMobFlag::kManualBalance},
 };
 
 // Mob affect flags mapping (EAffect values)

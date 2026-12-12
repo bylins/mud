@@ -543,6 +543,17 @@ TEST_F(MobAutobalance, Boss_GetsMaxRemortsAndBossLevels) {
 	EXPECT_EQ(25, GET_MORALE(Load()));
 }
 
+// A mob flagged for manual balance gets no balanced copy, even in an autobalanced zone: it loads as the
+// author wrote it.
+TEST_F(MobAutobalance, ManualBalance_MobAsIs) {
+	proto().SetFlag(EMobFlag::kManualBalance);
+	mob_autobalance::RebuildMob(0);
+	EXPECT_EQ(nullptr, mob_autobalance::FindBalancedProto(0));
+	const auto mob = Load();
+	EXPECT_EQ(3, GET_MORALE(mob));
+	EXPECT_EQ(10, GetRealLevel(mob.get()));
+}
+
 // Raised undead and other allies are not the zone's mobs: they always use the author's prototype.
 TEST_F(MobAutobalance, UncountedInstance_UsesPrototype) {
 	auto mob = std::make_shared<CharData>(proto());
