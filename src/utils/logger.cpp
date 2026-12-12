@@ -10,6 +10,7 @@
 #include "utils/utils_string.h"
 #include "engine/ui/color.h"
 #include "backtrace.h"
+#include "utils/accum_profiler.h"
 
 #include <iostream>
 #include <chrono>
@@ -23,7 +24,6 @@
 #else
 #define HAS_TIME_ZONE 1
 #include <ctime>
-#include "utils/accum_profiler.h"
 #endif
 
 /**
