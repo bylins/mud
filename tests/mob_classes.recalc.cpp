@@ -6,6 +6,7 @@
 #include "gameplay/mechanics/saving.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
+#include "engine/entities/mob_limits.h"
 #include "engine/db/global_objects.h"
 
 #include <gtest/gtest.h>
@@ -91,6 +92,31 @@ TEST_F(MobClassesRecalc, SavesNotInClass_KeepMobValues) {
 	EXPECT_EQ(7, GetSave(mob.get(), ESaving::kCritical));
 	EXPECT_EQ(8, GetSave(mob.get(), ESaving::kStability));
 	EXPECT_EQ(9, GetSave(mob.get(), ESaving::kReflex));
+}
+
+// test_over_limits.xml sets every value far outside the mob limits. The recalc must cut them to
+// mob_limits.h, the same ranges OLC and the loaders use. Before the fix morale, initiative, cast
+// success, hitroll and the damage percent were taken as is, the resists were cut to 95, and spell
+// charges wrapped around in the ubyte (1000 -> 232).
+TEST_F(MobClassesRecalc, ValuesOutOfLimits_Clamped) {
+	LoadClasses("data/mob_classes/test_over_limits.xml");
+	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+
+	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 10, 0));
+
+	EXPECT_EQ(mob_limits::kBaseStat.max, mob->GetInbornStr());
+	EXPECT_EQ(mob_limits::kResistance.max, GET_RESIST(mob, EResist::kFire));
+	EXPECT_EQ(mob_limits::kSpecialResist.max, GET_MR(mob));
+	EXPECT_EQ(mob_limits::kMorale.max, GET_MORALE(mob));
+	EXPECT_EQ(mob_limits::kInitiative.min, GET_INITIATIVE(mob));
+	EXPECT_EQ(mob_limits::kCastSuccess.max, GET_CAST_SUCCESS(mob));
+	EXPECT_EQ(mob_limits::kHitroll.max, GET_HR(mob));
+	EXPECT_EQ(mob_limits::kDamagePercent.max, mob->add_abils.percent_physdam_add);
+	EXPECT_EQ(mob_limits::kSize.max, GET_SIZE(mob));
+	EXPECT_EQ(mob_limits::kSpellCharges.max, GET_SPELL_MEM(mob, ESpell::kCureLight));
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

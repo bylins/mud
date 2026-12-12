@@ -13,14 +13,13 @@
 #include "gameplay/magic/magic.h"
 #include "utils/utils.h"
 #include "gameplay/mechanics/dungeons.h"
+#include "engine/entities/mob_limits.h"
 
 #include <set>
 #include <string>
 #include <vector>
 
 static constexpr int kWorstPossibleSaving = 300;
-static constexpr int kMaxMobResist = 95;
-static constexpr int kMaxMobMorale = 200;
 
 // ------------------------ Роли и уровень -------------------------------------
 
@@ -251,7 +250,7 @@ class SkippedMobsLog {
 static void ApplyDesiredSaving(CharData *ch, ESaving saving, int desired) {
 	SetSave(ch, saving, 0);
 	const int basic_saving = CalcSaving(ch, ch, saving, false);
-	SetSave(ch, saving, desired - basic_saving);
+	SetSave(ch, saving, mob_limits::kSaving.Clamp(desired - basic_saving));
 }
 
 static void RemoveAllMobSpells(CharData *ch) {
@@ -268,12 +267,7 @@ static void RemoveAllMobSpells(CharData *ch) {
 // ------------------------ Хелперы для базовых статов ------------------------
 static void ApplyBaseStatToChar(CharData *ch, EBaseStat stat, int value) {
 
-	// Ограничения: минимум 1, максимум 100
-	if (value < 1) {
-		value = 1;
-	} else if (value > 100) {
-		value = 100;
-	}
+	value = mob_limits::kBaseStat.Clamp(value);
 
 	switch (stat) {
 	case EBaseStat::kStr:
@@ -556,7 +550,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, kMaxMobResist));
+			base_value = mob_limits::kResistance.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_RESIST(ch, id) = base_value;
@@ -574,7 +568,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, kMaxMobResist));
+			base_value = mob_limits::kSpecialResist.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_MR(ch) = base_value;
@@ -591,7 +585,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, kMaxMobResist));
+			base_value = mob_limits::kSpecialResist.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_PR(ch) = base_value;
@@ -608,7 +602,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, kMaxMobResist));
+			base_value = mob_limits::kSpecialResist.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_AR(ch) = base_value;
@@ -626,7 +620,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, base_value);
+			base_value = mob_limits::kArmour.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_ARMOUR(ch) = base_value;
@@ -644,7 +638,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, base_value);
+			base_value = mob_limits::kAbsorb.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_ABSORBE(ch) = base_value;
@@ -662,9 +656,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			if (base_value < 1) {
-				base_value = 1;
-			}
+			base_value = std::max(1, mob_limits::kDamDiceCount.Clamp(base_value));
 
 			if (is_first_role_pass) {
 				GET_NDD(ch) = base_value;
@@ -685,9 +677,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			if (base_value < 1) {
-				base_value = 1;
-			}
+			base_value = std::max(1, mob_limits::kDamDiceSize.Clamp(base_value));
 
 			if (is_first_role_pass) {
 				GET_SDD(ch) = base_value;
@@ -709,6 +699,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
+			base_value = mob_limits::kHitroll.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_HR(ch) = base_value;
@@ -725,6 +716,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
+			base_value = mob_limits::kDamroll.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_DR(ch) = base_value;
@@ -741,6 +733,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
+			base_value = mob_limits::kMorale.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_MORALE(ch) = base_value;
@@ -757,6 +750,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
+			base_value = mob_limits::kInitiative.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_INITIATIVE(ch) = base_value;
@@ -773,6 +767,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
+			base_value = mob_limits::kCastSuccess.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_CAST_SUCCESS(ch) = base_value;
@@ -791,10 +786,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, base_value);
-			if (base_value < 1) {
-				base_value = 1;
-			}
+			base_value = std::max(1, mob_limits::kHpBonus.Clamp(base_value));
 
 			if (is_first_role_pass) {
 				ch->set_hit(base_value);
@@ -811,7 +803,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, 100));
+			base_value = mob_limits::kSize.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_SIZE(ch) = static_cast<sbyte>(base_value);
@@ -847,7 +839,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, 100));
+			base_value = mob_limits::kLikeWork.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				GET_LIKES(ch) = base_value;
@@ -866,6 +858,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
+			base_value = mob_limits::kDamagePercent.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				ch->add_abils.percent_physdam_add = base_value;
@@ -882,6 +875,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
+			base_value = mob_limits::kDamagePercent.Clamp(base_value);
 
 			if (is_first_role_pass) {
 				ch->add_abils.percent_spellpower_add = base_value;
@@ -939,7 +933,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 			const auto *p = &def_spell_it->second;
 			int dv = CalcBaseValue(p, calc, effective_remorts);
 			dv = ApplyDeviation(p, dv);
-			dv = std::max(0, dv);
+			dv = mob_limits::kSpellCharges.Clamp(dv);
 
 			if (dv > best_default_spell) {
 				best_default_spell = dv;
@@ -957,7 +951,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 
 			int charges = CalcBaseValue(p_data, calc, effective_remorts);
 			charges = ApplyDeviation(p_data, charges);
-			charges = std::max(0, charges);
+			charges = mob_limits::kSpellCharges.Clamp(charges);
 
 			if (charges > 0) {
 				auto pit = planned_spells.find(spell_id);

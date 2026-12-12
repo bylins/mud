@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: every value is far outside the mob limits (mob_limits.h) -->
+<mob_classes>
+    <global_vars lvl_per_difficulty="5" boss_add_lvl="10"/>
+    <mobclass id="kTrash" mode="kEnabled">
+        <base_stats>
+            <stat id="kStr" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </base_stats>
+        <resistances>
+            <resistance id="kFire" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kMagicResist" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </resistances>
+        <combat_stats>
+            <param id="kMorale" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kInitiative" base="-1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kCastSuccess" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kHitroll" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kPhysDamage" base="5000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kSize" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </combat_stats>
+        <spells>
+            <spell id="kCureLight" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </spells>
+    </mobclass>
+</mob_classes>

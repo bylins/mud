@@ -58,6 +58,9 @@ inline constexpr Range kExtraAttack{0, 127};
 inline constexpr Range kMaxFactor{0, 127};
 // Тип удара без оружия: EDamageSource kHit..kSting (в OLC это NUM_ATTACK_TYPES, там же проверка).
 inline constexpr Range kBareHandAttack{0, 16};
+// Добавка к физическому урону и к силе заклинаний, в процентах (percent_physdam_add,
+// percent_spellpower_add). От -100 и ниже урона нет совсем: боевой код не даёт ему уйти в минус.
+inline constexpr Range kDamagePercent{-1000, 1000};
 // Число зарядов одного заклинания.
 inline constexpr Range kSpellCharges{0, 200};
 
