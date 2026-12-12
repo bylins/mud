@@ -15,7 +15,7 @@
 
 #include <algorithm>
 
-EMobClass FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name) {
+std::optional<EMobClass> FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name) {
     for (const auto &it: MUD::MobClasses()) {
         if (it.IsAvailable()) {
             if (CompareParam(mob_class_name, it.GetName()) || CompareParam(mob_class_name, it.GetAbbr())) {
@@ -28,7 +28,7 @@ EMobClass FindAvailableMobClassId(const CharData *ch, const std::string &mob_cla
     if (MUD::MobClasses().begin() == MUD::MobClasses().end()) {
         SendMsgToChar("Список классов пуст!\r\n", ch);
     }
-    return EMobClass::kUndefined;
+    return std::nullopt;
 }
 
 namespace mob_classes {

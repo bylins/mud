@@ -147,14 +147,14 @@ void ShowMobClassInfo(CharData *ch, const std::string &mob_class_name) {
 		return;
 	}
 
-	auto mob_class_id = FindAvailableMobClassId(ch, mob_class_name);
-	if (mob_class_id == EMobClass::kUndefined) {
+	const auto mob_class_id = FindAvailableMobClassId(ch, mob_class_name);
+	if (!mob_class_id) {
 		SendMsgToChar("Неизвестное название класса моба.", ch);
 		return;
 	}
 
 	std::ostringstream out;
-	MUD::MobClass(mob_class_id).Print(ch, out);
+	MUD::MobClass(*mob_class_id).Print(ch, out);
 	page_string(ch->desc, out.str());
 }
 

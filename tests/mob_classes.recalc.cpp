@@ -223,6 +223,42 @@ TEST_F(MobClassesRecalc, Level_RemortsEverywhere_DifficultyOnlyInDungeon) {
 	EXPECT_EQ(400, dungeon->get_exp());
 }
 
+// kUndefined is the fallback class: a role without its own class is recalculated by it. A kTrash mob
+// (no kTrash class) gets the fallback morale 77 instead of being skipped.
+TEST_F(MobClassesRecalc, RoleWithoutClass_UsesFallbackClass) {
+	LoadClasses("data/mob_classes/test_fallback_class.xml");
+	ASSERT_FALSE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 30, 0, 0));
+	EXPECT_EQ(77, GET_MORALE(mob));
+}
+
+// With several roles the fallback takes part like any class: kBoss gives morale 50 and hitroll 20,
+// kTank falls back to kUndefined with morale 77. The best of each wins.
+TEST_F(MobClassesRecalc, FallbackClass_CompetesWithOwnClasses) {
+	LoadClasses("data/mob_classes/test_fallback_class.xml");
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kBoss), true);
+	mob->set_role(RoleBit(EMobClass::kTank), true);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 30, 0, 0));
+	EXPECT_EQ(77, GET_MORALE(mob));
+	EXPECT_EQ(20, GET_HR(mob));
+}
+
+// show mobclass finds kUndefined by name; an unknown name is "not found" (nullopt), not kUndefined.
+TEST_F(MobClassesRecalc, FindMobClassByName_FindsFallbackClass) {
+	LoadClasses("data/mob_classes/test_fallback_class.xml");
+	auto god = MakeMob();
+
+	const auto found = FindAvailableMobClassId(god.get(), "Undefined");
+	ASSERT_TRUE(found);
+	EXPECT_EQ(EMobClass::kUndefined, *found);
+	EXPECT_FALSE(FindAvailableMobClassId(god.get(), "NoSuchClass"));
+}
+
 // Cleaning rules (<cleaning_rules> in mob_classes.xml) set and remove skills, so the skills table must be
 // loaded: without it SetSkill does nothing.
 class MobCleaningRules : public MobClassesRecalc {

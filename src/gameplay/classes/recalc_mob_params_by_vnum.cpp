@@ -183,6 +183,15 @@ static const mob_classes::MobClassInfo *FindMobClassInfoPlain(EMobClass id) {
 	return nullptr;
 }
 
+// Класс, по которому считается роль: её собственный, а если его нет или он выключен -- запасной
+// класс kUndefined. Нет и запасного -- nullptr, роль не считается.
+static const mob_classes::MobClassInfo *FindMobClassForRole(EMobClass role) {
+	if (const auto *info = FindMobClassInfoPlain(role)) {
+		return info;
+	}
+	return FindMobClassInfoPlain(EMobClass::kUndefined);
+}
+
 // Роли, с которыми моб будет пересчитан: его собственные, разбойник при стабе, треш при пустом списке.
 // Ничего не меняет -- ApplyMobParams проставляет эти роли сам, уже после проверки, что есть по чему считать.
 static std::vector<EMobClass> RolesToApply(const CharData *ch) {
@@ -202,14 +211,15 @@ static std::vector<EMobClass> RolesToApply(const CharData *ch) {
 // Есть ли хоть у одной роли моба доступный класс. Без него пересчитывать моба не по чему.
 static bool HasClassToApply(const CharData *ch) {
 	for (const auto role : RolesToApply(ch)) {
-		if (FindMobClassInfoPlain(role)) {
+		if (FindMobClassForRole(role)) {
 			return true;
 		}
 	}
 	return false;
 }
 
-// Мобы зоны, которых пересчёт пропустил: ни у одной их роли нет доступного класса. Копит их по зоне,
+// Мобы зоны, которых пересчёт пропустил: ни у одной их роли нет доступного класса, и запасного
+// класса kUndefined тоже нет. Копит их по зоне,
 // чтобы написать в лог одну строку на зону, а не по строке на моба.
 class SkippedMobsLog {
  public:
@@ -578,7 +588,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 	// Обходим роли
 	for (int r = 0; r < role_count; ++r) {
 		EMobClass role = roles[r];
-		const mob_classes::MobClassInfo *info = FindMobClassInfoPlain(role);
+		const mob_classes::MobClassInfo *info = FindMobClassForRole(role);
 		if (!info) {
 			continue;
 		}

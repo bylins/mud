@@ -17,9 +17,13 @@
 #include "engine/structs/info_container.h"
 #include "utils/grammar/cases.h"
 
+#include <optional>
+
 enum class EBaseStat;
 
-EMobClass FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name);
+// Доступный класс моба по русскому или английскому названию; нет такого -- nullopt. kUndefined -- настоящий
+// класс (запасной для ролей без своего класса), поэтому "не найдено" им не обозначается.
+std::optional<EMobClass> FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name);
 
 namespace mob_classes {
 
