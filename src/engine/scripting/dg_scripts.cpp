@@ -1879,14 +1879,15 @@ void find_replacement(void *go,
 				if (num >= 0)
 					snprintf(str, str_size,"%d", num);
 		} else if (!str_cmp(field, "recalczone")) {
-			auto param = utils::Split(subfield, ',');
-			if (param.size() != 4) {
-				trig_log(trig, "recalc: несоответствие параметров");
+			std::string error;
+			const auto args = ParseRecalcZoneArgs(utils::Split(subfield, ','), error);
+			if (!args) {
+				trig_log(trig, fmt::format("recalczone: {}", error));
 				return;
 			}
-			ZoneRnum zrn = GetZoneRnum(atoi(param[0].c_str()));
-			if (zrn <= 0) {
-				trig_log(trig, "recalc: нет такой зоны");
+			// Отказ (не данж, нет зоны) -- зону не трогаем: раньше её чистили и сбрасывали и тогда.
+			if (!RecalcAndResetZone(*args, error)) {
+				trig_log(trig, fmt::format("recalczone: {}", error));
 				return;
 			}
 			// Строка нужна для разбора по логу, а не богам онлайн, поэтому log() в syslog, а не
@@ -1894,19 +1895,10 @@ void find_replacement(void *go,
 			// (copy_from_zone): по одному номеру инстанса данжа непонятно, что пересчитывается.
 			// Имя и внум триггера подставляем сами -- их давал trig_log, а без них не найти,
 			// кто затеял пересчет.
-			log(fmt::format("Пересчитываю зону {} (оригинал {}) {} {} {} [триггер {}, VNum: {}]",
-					param[0], zone_table[zrn].copy_from_zone, param[1], param[2], param[3],
+			log(fmt::format("Пересчитал зону {} (оригинал {}) {} {} {} [триггер {}, VNum: {}]",
+					args->zone_vnum, zone_table[GetZoneRnum(args->zone_vnum)].copy_from_zone,
+					args->remorts, args->player_level, args->difficulty,
 					GET_TRIG_NAME(trig), GET_TRIG_VNUM(trig)));
-			auto value = param[0] + " " +  param[1]+ " " + param[2] + " " +param[3];
-			DGRecalcZone(value.c_str());
-			UniqueList<ZoneRnum> zone_repop_list;
-			for (auto rrn = zone_table[zrn].RnumRoomsLocation.first; rrn <= zone_table[zrn].RnumRoomsLocation.second; rrn++) {
-				dungeons::ClearRoom(world[rrn]);
-			}
-			dungeons::ClearRoom(world[zone_table[zrn].RnumRoomsLocation.second + 1]); //виртуалку
-			zone_repop_list.push_back(zrn);
-			DecayObjectsOnRepop(zone_repop_list);
-			ResetZone(zrn);
 			} else if (!str_cmp(field, "createdungeon")) {
 				utils::Trim(subfield);
 				std::string arg = subfield;

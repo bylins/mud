@@ -306,4 +306,43 @@ TEST_F(MobCleaningRules, ZoneSections) {
 	EXPECT_EQ(0, GET_SPELL_MEM(dungeon.get(), ESpell::kCureCritic));
 }
 
+// Arguments of the recalc (trigger field recalczone and command пересчитатьзону). atoi turned "abc"
+// into 0 and "5x" into 5; now every argument must be a whole number.
+TEST(RecalcZoneArgs, Parse) {
+	std::string error;
+	const auto args = ParseRecalcZoneArgs({"30001", " 5", "30 ", "-1"}, error);
+	ASSERT_TRUE(args) << error;
+	EXPECT_EQ(30001, args->zone_vnum);
+	EXPECT_EQ(5, args->remorts);
+	EXPECT_EQ(30, args->player_level);
+	EXPECT_EQ(-1, args->difficulty);
+
+	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "5", "30"}, error));
+	EXPECT_FALSE(ParseRecalcZoneArgs({"abc", "5", "30", "1"}, error));
+	EXPECT_NE(std::string::npos, error.find("abc"));
+	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "5x", "30", "1"}, error));
+	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "", "30", "1"}, error));
+	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "-1", "30", "1"}, error));
+	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "5", "0", "1"}, error));
+	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "5", "101", "1"}, error));
+}
+
+// A zone below the dungeons, or a zone that does not exist, is refused with a reason and not touched.
+// The zone lookup needs a non-empty zone table, as in the game, so one regular zone is put there.
+TEST(RecalcZoneArgs, RefusedZones) {
+	const auto saved_size = zone_table.size();
+	ZoneData zone;
+	zone.vnum = 100;
+	zone_table.push_back(std::move(zone));
+
+	std::string error;
+	EXPECT_FALSE(RecalcAndResetZone({100, 5, 30, 1}, error));
+	EXPECT_NE(std::string::npos, error.find("данж"));
+	error.clear();
+	EXPECT_FALSE(RecalcAndResetZone({39999, 5, 30, 1}, error));
+	EXPECT_NE(std::string::npos, error.find("39999"));
+
+	zone_table.resize(saved_size);
+}
+
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

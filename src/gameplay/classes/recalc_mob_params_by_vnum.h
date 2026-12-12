@@ -3,6 +3,10 @@
 
 #include "engine/structs/structs.h"
 
+#include <optional>
+#include <string>
+#include <vector>
+
 class CharData;
 
 // Пересчитывает одного моба по классам его ролей (cfg/mob_classes.xml). Возвращает true, если хоть
@@ -11,7 +15,21 @@ class CharData;
 // (данж или обычная зона).
 bool ApplyMobParams(CharData *ch, ZoneVnum zone_vnum, int level, int remorts, int difficulty);
 
-void DGRecalcZone(const char *argument);
+struct RecalcZoneArgs {
+	ZoneVnum zone_vnum;
+	int remorts;
+	int player_level;
+	int difficulty;
+};
+
+// Разбирает параметры пересчёта: <зона> <перевоплощения> <уровень> <сложность>. Каждый должен быть
+// целым числом, перевоплощения и уровень -- в пределах моба. При ошибке -- nullopt и текст в error.
+std::optional<RecalcZoneArgs> ParseRecalcZoneArgs(const std::vector<std::string> &args, std::string &error);
+
+// Пересчитывает мобов зоны данжа и перезагружает её, чтобы уже стоящие мобы получили новые параметры.
+// Общая для поля триггера recalczone и команды пересчитатьзону. Зона не данж или её нет -- false и
+// текст в error, зона не трогается.
+bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error);
 void do_recalc_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/);
 #endif // recalc_mob_HPP__
 

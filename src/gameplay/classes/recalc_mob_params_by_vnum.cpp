@@ -15,8 +15,12 @@
 #include "utils/utils.h"
 #include "gameplay/mechanics/dungeons.h"
 #include "engine/entities/mob_limits.h"
+#include "engine/db/db.h"
+#include "utils/utils_string.h"
 
+#include <charconv>
 #include <map>
+#include <sstream>
 #include <optional>
 #include <set>
 #include <string>
@@ -908,54 +912,101 @@ bool RecalcMobParamsInZoneWithLevel(int zone_vnum, int remorts, int set_level, i
 	RecalcMobParamsInZone(zone_vnum, remorts, set_level, difficulty);
 	return true;
 }
-// --------------------- Команда recalc_zone -----------------------------------
+// --------------------- Пересчёт с перезагрузкой зоны -------------------------
 
-void DGRecalcZone(const char *argument) {
-	constexpr size_t kBuf = 256;
+namespace {
 
-	char arg1[kBuf]{}; // zone_vnum
-	char arg2[kBuf]{}; // remorts
-	char arg3[kBuf]{}; // player_level
-	char arg4[kBuf]{}; // difficulty
-
-	// <zone_vnum> <remorts> <player_level> <difficulty>
-	argument = three_arguments(argument, arg1, arg2, arg3);
-	one_argument(argument, arg4);
-
-
-	const int zone_vnum		= atoi(arg1);
-	const int remorts		= atoi(arg2);
-	const int player_level  = atoi(arg3);
-	const int difficulty    = atoi(arg4);
-
-	if (zone_vnum < dungeons::kZoneStartDungeons) {
-		mudlog("Ошибка: перерасчёт разрешён только для зон с vnum >= 30000.\r\n");
-		return;
+// Целое число без мусора: "abc", "5x" и пустая строка -- не числа (atoi давал бы 0 или 5).
+std::optional<int> ParseWholeInt(std::string text) {
+	utils::Trim(text);
+	int value = 0;
+	const auto *first = text.data();
+	const auto *last = text.data() + text.size();
+	const auto [ptr, ec] = std::from_chars(first, last, value);
+	if (text.empty() || ec != std::errc() || ptr != last) {
+		return std::nullopt;
 	}
-
-	RecalcMobParamsInZoneWithLevel(zone_vnum, remorts, player_level, difficulty);
-//		zone_vnum, remorts, player_level, difficulty, added_level_by_difficulty);
-
+	return value;
 }
 
+} // namespace
+
+std::optional<RecalcZoneArgs> ParseRecalcZoneArgs(const std::vector<std::string> &args, std::string &error) {
+	if (args.size() != 4) {
+		error = "нужно 4 параметра: <зона> <перевоплощения> <уровень> <сложность>";
+		return std::nullopt;
+	}
+	static const char *const kNames[] = {"зона", "перевоплощения", "уровень", "сложность"};
+	int values[4];
+	for (std::size_t i = 0; i < 4; ++i) {
+		const auto value = ParseWholeInt(args[i]);
+		if (!value) {
+			error = fmt::format("параметр \"{}\" -- не число: \"{}\"", kNames[i], args[i]);
+			return std::nullopt;
+		}
+		values[i] = *value;
+	}
+	RecalcZoneArgs result{values[0], values[1], values[2], values[3]};
+	if (!mob_limits::kRemort.Contains(result.remorts)) {
+		error = fmt::format("перевоплощений должно быть от {} до {}", mob_limits::kRemort.min, mob_limits::kRemort.max);
+		return std::nullopt;
+	}
+	if (result.player_level < 1 || result.player_level > mob_limits::kLevel.max) {
+		error = fmt::format("уровень должен быть от 1 до {}", mob_limits::kLevel.max);
+		return std::nullopt;
+	}
+	return result;
+}
+
+bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error) {
+	if (args.zone_vnum < dungeons::kZoneStartDungeons) {
+		error = fmt::format("пересчёт разрешён только для зон данжей, с номера {}", dungeons::kZoneStartDungeons);
+		return false;
+	}
+	const ZoneRnum zrn = GetZoneRnum(args.zone_vnum);
+	if (zrn <= 0) {
+		error = fmt::format("нет зоны {}", args.zone_vnum);
+		return false;
+	}
+
+	RecalcMobParamsInZoneWithLevel(args.zone_vnum, args.remorts, args.player_level, args.difficulty);
+
+	// Мобы, которые уже стоят в зоне, остались бы со старыми параметрами до следующего сброса:
+	// чистим комнаты зоны (и её виртуальную комнату) и сбрасываем зону.
+	UniqueList<ZoneRnum> zone_repop_list;
+	for (auto rrn = zone_table[zrn].RnumRoomsLocation.first; rrn <= zone_table[zrn].RnumRoomsLocation.second; rrn++) {
+		dungeons::ClearRoom(world[rrn]);
+	}
+	dungeons::ClearRoom(world[zone_table[zrn].RnumRoomsLocation.second + 1]);
+	zone_repop_list.push_back(zrn);
+	DecayObjectsOnRepop(zone_repop_list);
+	ResetZone(zrn);
+	return true;
+}
+
+// --------------------- Команда пересчитатьзону -------------------------------
+
 void do_recalc_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
-	constexpr size_t kBuf = 256;
-	char arg1[kBuf]{}; // zone_vnum
-	char arg2[kBuf]{}; // remorts
-	char arg3[kBuf]{}; // player_level
-	char arg4[kBuf]{}; // difficulty
-	std::string full_arg{argument};
-	// <zone_vnum> <remorts> <player_level> <difficulty>
-	argument = three_arguments(argument, arg1, arg2, arg3);
-	one_argument(argument, arg4);
-	
-	if (!*arg1 || !*arg2 || !*arg3 || !*arg4) {
-		SendMsgToChar(ch,
-			"Usage: recalc_zone <zone_vnum> <remorts> <player_level> <difficulty>\r\n");
+	std::vector<std::string> args;
+	std::istringstream in(argument ? argument : "");
+	for (std::string word; in >> word;) {
+		args.push_back(word);
+	}
+
+	std::string error;
+	const auto parsed = ParseRecalcZoneArgs(args, error);
+	if (!parsed) {
+		SendMsgToChar(ch, "Ошибка: %s.\r\nФормат: пересчитатьзону <зона> <перевоплощения> <уровень> <сложность>\r\n",
+					  error.c_str());
 		return;
 	}
-	DGRecalcZone(full_arg.c_str());
-	SendMsgToChar(ch, "Zone recalc done. %s", full_arg.c_str());
+	if (!RecalcAndResetZone(*parsed, error)) {
+		SendMsgToChar(ch, "Зона не пересчитана: %s.\r\n", error.c_str());
+		return;
+	}
+	log("%s пересчитал зону %d: перевоплощения %d, уровень %d, сложность %d.", GET_NAME(ch),
+		parsed->zone_vnum, parsed->remorts, parsed->player_level, parsed->difficulty);
+	SendMsgToChar(ch, "Зона %d пересчитана и перезагружена.\r\n", parsed->zone_vnum);
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
