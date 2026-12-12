@@ -1,4 +1,5 @@
 #include "shops_implementation.h"
+#include "administration/karma.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/sight.h"
 #include "utils/grammar/declensions.h"
@@ -7,6 +8,7 @@
 #include "engine/db/obj_prototypes.h"
 #include "utils/logger.h"
 #include "utils/utils.h"
+#include "utils/utils_string.h"
 #include "gameplay/mechanics/liquid.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/glory.h"
@@ -30,6 +32,8 @@
 #include "gameplay/ai/special_messages.h"
 
 #include <fmt/format.h>
+
+#include <algorithm>
 #include <sstream>
 
 extern int invalid_anti_class(CharData *ch, const ObjData *obj);    // implemented in class.cpp
@@ -66,8 +70,39 @@ static void KeeperNoMoneyReaction(CharData *keeper, CharData *ch) {
 
 int spent_since_boot = 0;
 
+// В лавке за постоянную славу платить можно и временной (свободной, не вложенной в статы).
+static long AvailableMoney(CharData *ch, const std::string &currency) {
+	long money = currencies::GetHand(*ch, currency);
+	if (currency == currencies::kGlory) {
+		money += currencies::GetHand(*ch, currencies::kTempGlory);
+	}
+	return money;
+}
+
 bool check_money(CharData *ch, long price, const std::string &currency) {
-	return currencies::GetHand(*ch, currency) >= price;
+	return AvailableMoney(ch, currency) >= price;
+}
+
+// Цена в постоянной славе: сначала списывается временная, недостающее -- из постоянной.
+// Возвращает, сколько ушло временной славы.
+static long PayGlory(CharData *ch, long price, const std::string &colored_name) {
+	const std::string item_name = utils::RemoveColors(colored_name);
+	const long temp_part = std::min(price, currencies::GetHand(*ch, currencies::kTempGlory));
+	const long const_part = price - temp_part;
+	if (temp_part > 0) {
+		currencies::RemoveHand(*ch, currencies::kTempGlory, temp_part);
+	}
+	if (const_part > 0) {
+		currencies::RemoveHand(*ch, currencies::kGlory, const_part);
+		// учёт постоянной славы во внешнем хранилище GloryConst
+		GloryConst::add_total_spent(const_part);
+	}
+	GloryConst::transfer_log("%s bought %s for %ld glory (%ld temp, %ld const)",
+							 GET_NAME(ch), item_name.c_str(), price, temp_part, const_part);
+	const std::string line = fmt::format("Buy {} for {} glory ({} temp, {} const)", item_name, price, temp_part, const_part);
+	AddKarma(ch, line, "магазин");
+	mudlog(fmt::format("{}: {}", GET_NAME(ch), line), CMP, kLvlImmortal, SYSLOG, true);
+	return temp_part;
 }
 
 void GoodsStorage::ObjectUIDChangeObserver::notify(ObjData &object, const int old_uid) {
@@ -339,6 +374,7 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 
 	int bought = 0;
 	int total_money = 0;
+	long total_temp_glory = 0;
 	int sell_count = can_sell_count(item_index);
 
 	ObjData *obj = nullptr;
@@ -381,14 +417,13 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 			if (currency != currencies::kGold && EObjType::kBook == obj->get_type()) {
 				obj->set_extra_flag(EObjFlag::kNofail);
 			}
-			currencies::RemoveHand(*ch, currency, price);
 			if (currency == currencies::kGlory) {
-				// учёт постоянной славы во внешнем хранилище GloryConst
-				GloryConst::add_total_spent(price);
-				GloryConst::transfer_log("%s bought %s for %ld const glory",
-										 GET_NAME(ch), proto->get_PName(grammar::ECase::kNom).c_str(), price);
-			} else if (currency == currencies::kGold) {
-				spent_since_boot += price;
+				total_temp_glory += PayGlory(ch, price, proto->get_PName(grammar::ECase::kNom));
+			} else {
+				currencies::RemoveHand(*ch, currency, price);
+				if (currency == currencies::kGold) {
+					spent_since_boot += price;
+				}
 			}
 			// трата валюты может затронуть систему дейликов
 			if (DailyQuest::OnCurrencySpent(ch, currency, price)) {
@@ -426,6 +461,10 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 
 	tell_to_char(keeper, ch, fmt::format(fmt::runtime(ShopMsg(ESM::kPrice)),
 			fmt::arg("amount", total_money), fmt::arg("currency", suffix)).c_str());
+	if (total_temp_glory > 0) {
+		SendMsgToChar(fmt::format(fmt::runtime(ShopMsg(ESM::kGloryPaid)),
+				fmt::arg("temp", total_temp_glory), fmt::arg("const", total_money - total_temp_glory)) + "\r\n", ch);
+	}
 
 	if (obj) {
 		if ((obj->get_cost() * bought) > total_money) {

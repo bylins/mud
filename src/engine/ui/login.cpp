@@ -178,6 +178,7 @@ void trigedit_parse(DescriptorData *d, char *arg);
 void init_warcry(CharData *ch);
 #include "engine/ui/login.h"
 #include "engine/olc/vedun/vedun.h"
+#include "utils/run_script.h"
 
 // Defined here (sole user) rather than in interpreter.cpp -- issue.interpreter-cleaning Bucket 5.
 // здесь храним коды, которые отправили игрокам на почту
@@ -844,10 +845,7 @@ void DoAfterPassword(DescriptorData *d) {
 			if (d->character->IsFlagged(EPrf::kIpControl)) {
 				int random_number = number(1000000, 9999999);
 				new_loc_codes[GET_EMAIL(d->character)] = random_number;
-				std::string cmd_line =
-					fmt::format("python3 send_code.py {} {} &", GET_EMAIL(d->character), random_number);
-				auto result = system(cmd_line.c_str());
-				UNUSED_ARG(result);
+				utils::RunScriptDetached({"python3", "send_code.py", GET_EMAIL(d->character), std::to_string(random_number)});
 				iosystem::write_to_output("\r\nВам на электронную почту был выслан код. Введите его, пожалуйста: \r\n", d);
 				d->state = EConState::kRandomNumber;
 				return;
@@ -1974,10 +1972,7 @@ static void HandleGetEmail(DescriptorData *d, char *argument) {
 		strncpy(GET_EMAIL(d->character), argument, 127);
 		*(GET_EMAIL(d->character) + 127) = '\0';
 		utils::ConvertToLow(GET_EMAIL(d->character));
-		std::string cmd_line =
-			fmt::format("python3 send_code.py {} {} &", GET_EMAIL(d->character), random_number);
-		auto result = system(cmd_line.c_str());
-		UNUSED_ARG(result);
+		utils::RunScriptDetached({"python3", "send_code.py", GET_EMAIL(d->character), std::to_string(random_number)});
 		iosystem::write_to_output("\r\nВам на электронную почту был выслан код. Введите его, пожалуйста: \r\n", d);
 		d->state = EConState::kRandomNumber;
 	}

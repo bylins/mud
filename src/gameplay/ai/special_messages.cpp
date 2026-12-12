@@ -253,6 +253,7 @@ const std::map<specials::EShopMsg, std::string> kShopMsgNames{
 		{specials::EShopMsg::kSellNothing, "kSellNothing"},
 		{specials::EShopMsg::kHryvnReset, "kHryvnReset"},
 		{specials::EShopMsg::kPrice, "kPrice"},
+		{specials::EShopMsg::kGloryPaid, "kGloryPaid"},
 		{specials::EShopMsg::kHappyOwnerMale, "kHappyOwnerMale"},
 		{specials::EShopMsg::kHappyOwnerFemale, "kHappyOwnerFemale"},
 		{specials::EShopMsg::kListHeader, "kListHeader"},

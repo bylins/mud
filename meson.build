@@ -705,6 +705,7 @@ main_sources = files(
   'src/gameplay/mechanics/weather.cpp',
   'src/engine/olc/zedit.cpp',
   'src/utils/utils_string.cpp',
+  'src/utils/run_script.cpp',
   'src/utils/mud_string.cpp',
   'src/engine/db/world_objects.cpp',
   'src/engine/db/obj_prototypes.cpp',

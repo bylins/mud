@@ -599,6 +599,12 @@ void do_odamage(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 		SendMsgToChar("Being the cool immortal you are, you sidestep a trap, obviously placed to kill you.", ch);
 		return;
 	}
+	// Цель уже мертва, но еще не убрана: так бывает в триггере удара оружием на смертельном
+	// ударе (issue #4354). Добивать нечего, а Damage::Process на мертвой цели звал бы die()
+	// без убийцы -- и смерть, которую сейчас обработает сам удар, ушла бы без опыта.
+	if (ch->GetPosition() <= EPosition::kDead) {
+		return;
+	}
 
 	CharData *damager = dg_caster_owner_obj(obj);
 	if (!damager || damager == ch) {
@@ -619,7 +625,6 @@ void do_odamage(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 			} catch (const std::out_of_range &) {
 				obj_log(obj, trig, "odamage: incorrect damage type.");;
 			}
-			die(ch, nullptr);
 		}
 		Damage odamage(SimpleDmg(fight::EDamageSource::kTriggerDeath), dam, type);
 		odamage.Process(damager, ch);

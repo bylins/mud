@@ -51,6 +51,7 @@ kObjPick: 18
 kObjGreetAllPc: 19
 kObjTimeChange: 20
 kObjPut: 21
+kObjWeaponHit: 22
 
 # --- комнатные ---
 kWldSpeech: 3

@@ -100,7 +100,7 @@ void DoGlory(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 				return;
 			}
 			Glory::add_glory(vict->get_uid(), amount);
-			SendMsgToChar(ch, "%s добавлено %d у.е. славы (Всего: %d у.е.).\r\n",
+			SendMsgToChar(ch, "%s добавлено %d у.е. временной славы (Всего: %d у.е.).\r\n",
 						  GET_PAD(vict, 2), amount, Glory::get_glory(vict->get_uid()));
 			imm_log("(GC) %s sets +%d glory to %s.", GET_NAME(ch), amount, GET_NAME(vict));
 			// запись в карму
@@ -115,7 +115,7 @@ void DoGlory(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 				SendMsgToChar(ch, "У %s нет свободной славы.", GET_PAD(vict, 1));
 				break;
 			}
-			SendMsgToChar(ch, "У %s вычтено %d у.е. славы (Всего: %d у.е.).\r\n",
+			SendMsgToChar(ch, "У %s вычтено %d у.е. временной славы (Всего: %d у.е.).\r\n",
 						  GET_PAD(vict, 1), amount, Glory::get_glory(vict->get_uid()));
 			imm_log("(GC) %s sets -%d glory to %s.", GET_NAME(ch), amount, GET_NAME(vict));
 			// запись в карму

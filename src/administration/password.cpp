@@ -10,6 +10,7 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/char_player.h"
 #include "utils/native_text.h"
+#include "utils/run_script.h"
 // для ручного отключения крипования (на локалке лучше собирайте через make test и не парьтесь)
 //#define NOCRYPT
 // в случае сборки без криптования просто пишем пароль в открытом виде
@@ -82,15 +83,11 @@ void set_password(CharData *ch, const std::string &pwd) {
 // такое, конечно же, правильнее делать через либу openssl прямо в плюсах
 // но там гемора много
 void send_password(std::string email, std::string password, std::string name) {
-	std::string cmd_line = "python3 change_pass.py " + email + " " + password + " " + name + " &";
-	auto result = system(cmd_line.c_str());
-	UNUSED_ARG(result);
+	utils::RunScriptDetached({"python3", "change_pass.py", email, password, name});
 }
 
 void send_password(std::string email, std::string password) {
-	std::string cmd_line = "python3 change_pass.py " + email + " " + password + " &";
-	auto result = system(cmd_line.c_str());
-	UNUSED_ARG(result);
+	utils::RunScriptDetached({"python3", "change_pass.py", email, password});
 }
 
 // Дубликат set_password, который отправляет пароль на мыло

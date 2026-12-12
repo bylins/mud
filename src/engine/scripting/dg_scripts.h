@@ -90,6 +90,7 @@ const int DG_NO_TRIG = 256;    // don't check act trigger   //
 #define OTRIG_GREET_ALL_PC     (1 << 19)    // любой персонаж вошел в комнату //
 #define OTRIG_TIMECHANGE       (1 << 20) // смена времени
 #define OTRIG_PUT              (1 << 21) // положили предмет в контейнер
+#define OTRIG_WEAPON_HIT       (1 << 22) // оружие нанесло физический урон (issue #4354)
 
 // wld trigger types //
 #define WTRIG_RANDOM_GLOBAL           (1 << 0)    // check even if zone empty   //
@@ -396,6 +397,7 @@ int damage_mtrigger(CharData *damager, CharData *victim, int amount, const char*
 void random_mtrigger(CharData *ch);
 void random_otrigger(ObjData *obj);
 Bitvector fight_otrigger(CharData *actor);
+void weapon_hit_otrigger(ObjData *weapon, CharData *actor, CharData *victim, int damage);
 void random_wtrigger(RoomData *room, const TriggersList &list);
 void reset_wtrigger(RoomData *ch);
 void load_mtrigger(CharData *ch);

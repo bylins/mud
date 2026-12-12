@@ -210,7 +210,7 @@ void look_at_room(CharData *ch, int ignore_brief) {
 		}
 	} else {
 		if (ch->IsFlagged(EPrf::kMapper) && !ch->IsFlagged(EPlrFlag::kScriptWriter)
-			&& !ROOM_FLAGGED(ch->in_room, ERoomFlag::kMoMapper)) {
+			&& !ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoMapper)) {
 			RoomVnum rvn;
 			if (zone_table[world[ch->in_room]->zone_rn].copy_from_zone > 0) {
 				rvn = zone_table[world[ch->in_room]->zone_rn].copy_from_zone * 100 + world[ch->in_room]->vnum % 100;
