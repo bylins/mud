@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: kBoss (first in role order) sets hitroll only, kTrash sets morale.
+     boss_add_lvl is 0, so at level 30 the base values are taken as is. -->
+<mob_classes>
+    <global_vars lvl_per_difficulty="5" boss_add_lvl="0"/>
+    <mobclass id="kBoss" mode="kEnabled">
+        <combat_stats>
+            <param id="kHitroll" base="20" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </combat_stats>
+    </mobclass>
+    <mobclass id="kTrash" mode="kEnabled">
+        <combat_stats>
+            <param id="kHitroll" base="10" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kMorale" base="50" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </combat_stats>
+    </mobclass>
+</mob_classes>

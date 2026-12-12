@@ -152,4 +152,25 @@ TEST_F(MobClassesRecalc, NotBreathingMob_DiceNotCut) {
 	EXPECT_EQ(1, GET_SDD(mob));
 }
 
+// kBoss comes first and does not set morale; kTrash sets 50. The mob's own morale of 150 must not
+// take part: the class value replaces it. Before the fix kBoss used up the "first pass", and kTrash's
+// 50 then lost to the mob's own 150. Hitroll is set by both roles: the best one (20) wins. Damroll is
+// set by neither and stays the mob's own.
+TEST_F(MobClassesRecalc, MobOwnValue_NotInCompetition) {
+	LoadClasses("data/mob_classes/test_role_order.xml");
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kBoss), true);
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	GET_MORALE(mob) = 150;
+	GET_HR(mob) = 100;
+	GET_DR(mob) = 7;
+
+	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 0, 0));
+
+	EXPECT_EQ(50, GET_MORALE(mob));
+	EXPECT_EQ(20, GET_HR(mob));
+	EXPECT_EQ(7, GET_DR(mob));
+}
+
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

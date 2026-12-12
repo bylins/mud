@@ -15,6 +15,8 @@
 #include "gameplay/mechanics/dungeons.h"
 #include "engine/entities/mob_limits.h"
 
+#include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -254,6 +256,59 @@ static void ApplyDesiredSaving(CharData *ch, ESaving saving, int desired) {
 	SetSave(ch, saving, mob_limits::kSaving.Clamp(desired - basic_saving));
 }
 
+// Лучшее значение параметра по всем ролям моба. Пока ни одна роль параметр не задала, значения нет.
+class BestValue {
+ public:
+	void Offer(int value) {
+		if (!value_ || value > *value_) {
+			value_ = value;
+		}
+	}
+	[[nodiscard]] bool IsSet() const { return value_.has_value(); }
+	[[nodiscard]] int Get() const { return *value_; }
+
+ private:
+	std::optional<int> value_;
+};
+
+// Ставит мобу лучшее значение, если его задала хоть одна роль. Иначе у моба остаётся своё.
+template<typename T>
+static void ApplyBest(const BestValue &best, T &field) {
+	if (best.IsSet()) {
+		field = static_cast<T>(best.Get());
+	}
+}
+
+// Лучшие по всем ролям значения параметров. Сначала обходим все роли и выбираем, потом ставим
+// мобу. Старое значение моба в выборе не участвует: иначе автор зоны мог бы незаметно поднять
+// параметр выше того, что класс даёт на этом уровне.
+struct BestParams {
+	std::map<EResist, BestValue> resists;
+	BestValue magic_resist;
+	BestValue physical_resist;
+	BestValue affect_resist;
+	BestValue armour;
+	BestValue absorb;
+	BestValue dam_n_dice;
+	BestValue dam_s_dice;
+	BestValue hitroll;
+	BestValue damroll;
+	BestValue morale;
+	BestValue initiative;
+	BestValue cast_success;
+	BestValue hit_points;
+	BestValue size;
+	BestValue exp;
+	BestValue likes_work;
+	BestValue phys_damage;
+	BestValue spell_power;
+};
+
+// Предел, у которого нижняя граница не меньше единицы: кубиков и жизни у моба меньше одной не бывает.
+static constexpr mob_limits::Range AtLeastOne(const mob_limits::Range &range) {
+	return {std::max(1, range.min), range.max};
+}
+
 // Дышащий моб бьёт ещё и дыханием, поэтому кубики его удара в руку урезаются. Меньше одного кубика
 // и одной грани не бывает: 1 * 0.8 давало 0, то есть моб совсем без урона в руку.
 static int CutBreathDice(int dice) {
@@ -483,9 +538,23 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 	int best_default_skill = 0;
 	int best_default_spell = 0;
 
-	bool is_first_role_pass = true;
-	bool has_dam_n_dice = false;
-	bool has_dam_s_dice = false;
+	BestParams best;
+
+	// Значение параметра по классу роли, обрезанное пределами моба.
+	auto calc_param = [calc, effective_remorts](const mob_classes::MobClassInfo::ParametersData &data,
+												 const mob_limits::Range &range) {
+		return range.Clamp(ApplyDeviation(&data, CalcBaseValue(&data, calc, effective_remorts)));
+	};
+	// Предлагает значение роли, если её класс параметр задаёт.
+	auto offer = [&calc_param, &applied_any](bool configured,
+											   const mob_classes::MobClassInfo::ParametersData &data,
+											   const mob_limits::Range &range,
+											   BestValue &best_value) {
+		if (configured) {
+			best_value.Offer(calc_param(data, range));
+			applied_any = 1;
+		}
+	};
 
 	// Обходим роли
 	for (int r = 0; r < role_count; ++r) {
@@ -553,345 +622,43 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 		}
 
 		// -------- Резисты --------
-		for (const auto & it : info->resists_map) {
-			EResist id = it.first;
-			p_data = &it.second;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kResistance.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_RESIST(ch, id) = base_value;
-			} else {
-				if (base_value > GET_RESIST(ch, id)) {
-					GET_RESIST(ch, id) = base_value;
-				}
-			}
+		for (const auto &it : info->resists_map) {
+			best.resists[it.first].Offer(calc_param(it.second, mob_limits::kResistance));
 			applied_any = 1;
 		}
 
-		// -------- Иные резисты (MR / PR / AR) --------
-		if (info->has_magic_resist) {
-			p_data = &info->magic_resist;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kSpecialResist.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_MR(ch) = base_value;
-			} else {
-				if (base_value > GET_MR(ch)) {
-					GET_MR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_physical_resist) {
-			p_data = &info->physical_resist;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kSpecialResist.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_PR(ch) = base_value;
-			} else {
-				if (base_value > GET_PR(ch)) {
-					GET_PR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_affect_resist) {
-			p_data = &info->affect_resist;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kSpecialResist.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_AR(ch) = base_value;
-			} else {
-				if (base_value > GET_AR(ch)) {
-					GET_AR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		// -------- Прочие статы (броня / поглощение) --------
-		if (info->has_armour) {
-			p_data = &info->armour;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kArmour.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_ARMOUR(ch) = base_value;
-			} else {
-				if (base_value > GET_ARMOUR(ch)) {
-					GET_ARMOUR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-
-		}
-
-		if (info->has_absorb) {
-			p_data = &info->absorb;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kAbsorb.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_ABSORBE(ch) = base_value;
-			} else {
-				if (base_value > GET_ABSORBE(ch)) {
-					GET_ABSORBE(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
+		// -------- Иные резисты (MR / PR / AR), броня, поглощение --------
+		offer(info->has_magic_resist, info->magic_resist, mob_limits::kSpecialResist, best.magic_resist);
+		offer(info->has_physical_resist, info->physical_resist, mob_limits::kSpecialResist, best.physical_resist);
+		offer(info->has_affect_resist, info->affect_resist, mob_limits::kSpecialResist, best.affect_resist);
+		offer(info->has_armour, info->armour, mob_limits::kArmour, best.armour);
+		offer(info->has_absorb, info->absorb, mob_limits::kAbsorb, best.absorb);
 
 		// -------- Кубики дамага --------
-		if (info->has_dam_n_dice) {
-			p_data = &info->dam_n_dice;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(1, mob_limits::kDamDiceCount.Clamp(base_value));
-
-			if (is_first_role_pass) {
-				GET_NDD(ch) = base_value;
-			} else {
-				if (base_value > GET_NDD(ch)) {
-					GET_NDD(ch) = base_value;
-				}
-			}
-
-			has_dam_n_dice = true;
-			applied_any = 1;
-		}
-
-		if (info->has_dam_s_dice) {
-			p_data = &info->dam_s_dice;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(1, mob_limits::kDamDiceSize.Clamp(base_value));
-
-			if (is_first_role_pass) {
-				GET_SDD(ch) = base_value;
-			} else {
-				if (base_value > GET_SDD(ch)) {
-					GET_SDD(ch) = base_value;
-				}
-			}
-
-			has_dam_s_dice = true;
-			applied_any = 1;
-		}
+		offer(info->has_dam_n_dice, info->dam_n_dice, AtLeastOne(mob_limits::kDamDiceCount), best.dam_n_dice);
+		offer(info->has_dam_s_dice, info->dam_s_dice, AtLeastOne(mob_limits::kDamDiceSize), best.dam_s_dice);
 
 		// -------- Хитролы/удача/каст --------
-		if (info->has_hitroll) {
-			p_data = &info->hitroll;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kHitroll.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_HR(ch) = base_value;
-			} else {
-				if (base_value > GET_HR(ch)) {
-					GET_HR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_damroll) {
-			p_data = &info->damroll;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kDamroll.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_DR(ch) = base_value;
-			} else {
-				if (base_value > GET_DR(ch)) {
-					GET_DR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_morale) {
-			p_data = &info->morale;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kMorale.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_MORALE(ch) = base_value;
-			} else {
-				if (base_value > GET_MORALE(ch)) {
-					GET_MORALE(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_initiative) {
-			p_data = &info->initiative;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kInitiative.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_INITIATIVE(ch) = base_value;
-			} else {
-				if (base_value > GET_INITIATIVE(ch)) {
-					GET_INITIATIVE(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_cast_success) {
-			p_data = &info->cast_success;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kCastSuccess.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_CAST_SUCCESS(ch) = base_value;
-			} else {
-				if (base_value > GET_CAST_SUCCESS(ch)) {
-					GET_CAST_SUCCESS(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
+		offer(info->has_hitroll, info->hitroll, mob_limits::kHitroll, best.hitroll);
+		offer(info->has_damroll, info->damroll, mob_limits::kDamroll, best.damroll);
+		offer(info->has_morale, info->morale, mob_limits::kMorale, best.morale);
+		offer(info->has_initiative, info->initiative, mob_limits::kInitiative, best.initiative);
+		offer(info->has_cast_success, info->cast_success, mob_limits::kCastSuccess, best.cast_success);
 
 		// -------- HP / размер / exp / шанс применения умений --------
-
-		if (info->has_hit_points) {
-			p_data = &info->hit_points;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(1, mob_limits::kHpBonus.Clamp(base_value));
-
-			if (is_first_role_pass) {
-				ch->set_hit(base_value);
-			} else {
-				if (base_value > ch->get_hit()) {
-					ch->set_hit(base_value);
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_size) {
-			p_data = &info->size;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kSize.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_SIZE(ch) = static_cast<sbyte>(base_value);
-			} else {
-				if (base_value > GET_SIZE(ch)) {
-					GET_SIZE(ch) = static_cast<sbyte>(base_value);
-				}
-			}
-			applied_any = 1;
-		}
-
-
+		offer(info->has_hit_points, info->hit_points, AtLeastOne(mob_limits::kHpBonus), best.hit_points);
+		offer(info->has_size, info->size, mob_limits::kSize, best.size);
 		if (info->has_exp) {
-			p_data = &info->exp;
-
-			int exp_value = CalcExpValue(p_data, player_level_for_exp, difficulty, effective_remorts);
-			exp_value = ApplyDeviation(p_data, exp_value);
-			exp_value = std::max(0, exp_value);
-
-			if (is_first_role_pass) {
-				ch->set_exp(exp_value);
-			} else {
-				if ((long)exp_value > ch->get_exp()) {
-					ch->set_exp(exp_value);
-				}
-			}
+			// Опыт считается по уровню игрока, а не моба.
+			const int exp_value = CalcExpValue(&info->exp, player_level_for_exp, difficulty, effective_remorts);
+			best.exp.Offer(std::max(0, ApplyDeviation(&info->exp, exp_value)));
 			applied_any = 1;
 		}
-
-
-		if (info->has_likes_work) {
-			p_data = &info->likes_work;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kLikeWork.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				GET_LIKES(ch) = base_value;
-			} else {
-				if (base_value > GET_LIKES(ch)) {
-					GET_LIKES(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
+		offer(info->has_likes_work, info->likes_work, mob_limits::kLikeWork, best.likes_work);
 
 		// -------- Добавочные phys / spell дамаг --------
-
-		if (info->has_phys_damage) {
-			p_data = &info->phys_damage;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kDamagePercent.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				ch->add_abils.percent_physdam_add = base_value;
-			} else {
-				if (base_value > ch->add_abils.percent_physdam_add) {
-					ch->add_abils.percent_physdam_add = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_spell_power) {
-			p_data = &info->spell_power;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = mob_limits::kDamagePercent.Clamp(base_value);
-
-			if (is_first_role_pass) {
-				ch->add_abils.percent_spellpower_add = base_value;
-			} else {
-				if (base_value > ch->add_abils.percent_spellpower_add) {
-					ch->add_abils.percent_spellpower_add = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
+		offer(info->has_phys_damage, info->phys_damage, mob_limits::kDamagePercent, best.phys_damage);
+		offer(info->has_spell_power, info->spell_power, mob_limits::kDamagePercent, best.spell_power);
 
 		// -------- Умения (планируемые) --------
 
@@ -977,19 +744,39 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 				planned_feats[feat_id] = true;
 			}
 		}
-		is_first_role_pass = false;
 	}
 
-	// Дышащему мобу кубики урезаем один раз, когда лучшие по всем ролям уже выбраны. Внутри цикла
-	// урезание копилось (0.8 -> 0.64 -> ...), и следующая роль сравнивала себя с уже урезанным значением.
-	if (is_breathing) {
-		if (has_dam_n_dice) {
-			GET_NDD(ch) = CutBreathDice(GET_NDD(ch));
-		}
-		if (has_dam_s_dice) {
-			GET_SDD(ch) = CutBreathDice(GET_SDD(ch));
-		}
+	// --- Проставляем лучшие по всем ролям значения ---
+	for (const auto &[id, value] : best.resists) {
+		GET_RESIST(ch, id) = value.Get();
 	}
+	ApplyBest(best.magic_resist, GET_MR(ch));
+	ApplyBest(best.physical_resist, GET_PR(ch));
+	ApplyBest(best.affect_resist, GET_AR(ch));
+	ApplyBest(best.armour, GET_ARMOUR(ch));
+	ApplyBest(best.absorb, GET_ABSORBE(ch));
+	// Дышащему мобу кубики урезаем один раз, когда лучшие по всем ролям уже выбраны.
+	if (best.dam_n_dice.IsSet()) {
+		GET_NDD(ch) = is_breathing ? CutBreathDice(best.dam_n_dice.Get()) : best.dam_n_dice.Get();
+	}
+	if (best.dam_s_dice.IsSet()) {
+		GET_SDD(ch) = is_breathing ? CutBreathDice(best.dam_s_dice.Get()) : best.dam_s_dice.Get();
+	}
+	ApplyBest(best.hitroll, GET_HR(ch));
+	ApplyBest(best.damroll, GET_DR(ch));
+	ApplyBest(best.morale, GET_MORALE(ch));
+	ApplyBest(best.initiative, GET_INITIATIVE(ch));
+	ApplyBest(best.cast_success, GET_CAST_SUCCESS(ch));
+	if (best.hit_points.IsSet()) {
+		ch->set_hit(best.hit_points.Get());
+	}
+	ApplyBest(best.size, GET_SIZE(ch));
+	if (best.exp.IsSet()) {
+		ch->set_exp(best.exp.Get());
+	}
+	ApplyBest(best.likes_work, GET_LIKES(ch));
+	ApplyBest(best.phys_damage, ch->add_abils.percent_physdam_add);
+	ApplyBest(best.spell_power, ch->add_abils.percent_spellpower_add);
 
 	// --- Проставляем умения и заклинания ---
 	// Сначала затираем, чтобы была возможность проставить нужные значения тем умениям/заклинаниям, которые прописаны мобу, но не прописаны классу
