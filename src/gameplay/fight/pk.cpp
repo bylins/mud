@@ -28,6 +28,7 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
+#include "utils/utils_string.h"
 #include "fight.h"
 #include "gameplay/classes/pc_classes.h"
 #include "gameplay/mechanics/sight.h"
@@ -919,12 +920,11 @@ bool need_full_alias(CharData *ch, CharData *opponent) {
 
 //Проверка, является ли строка arg полным именем ch
 int name_cmp(CharData *ch, const char *arg) {
-	char opp_name_part[200] = "\0", opp_name[200] = "\0", *opp_name_remain;
-	strcpy(opp_name, ch->GetCharAliases().c_str());
-//	utils::RemoveColors(opp_name); алиасы не бывают цветными
-	for (opp_name_remain = opp_name; *opp_name_remain;) {
-		opp_name_remain = one_argument(opp_name_remain, opp_name_part);
-		if (!str_cmp(arg, opp_name_part)) {
+	// алиасы не бывают цветными; длина их ничем не ограничена, поэтому без буферов
+	std::string remains = ch->GetCharAliases();
+	while (!remains.empty()) {
+		const std::string part = utils::ExtractFirstArgumentLower(remains, remains);
+		if (!str_cmp(arg, part.c_str())) {
 			return true;
 		}
 	}
