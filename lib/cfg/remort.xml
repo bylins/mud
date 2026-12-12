@@ -27,7 +27,7 @@
         blocks that remort and logs an error.
 -->
 <remort>
-	<system points_buy="true"/>
+	<system points_buy="false"/>
 	<abilities_reset stop_obligatory_reset="9" period="3"/>
 	<hp val="10"/>
 	<moves val="82"/>

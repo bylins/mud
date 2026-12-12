@@ -43,10 +43,13 @@ while ( : ) do
   bzip2 syslog
   rm syslog
   mv syslog.bz2 archive/syslog.$(date +%d%m%y-%H%M%S).bz2
-  mv core.2 core.3
-  mv core.1 core.2
-  mv "$WORLD_DIR"/core* core.1 2>/dev/null || true
-  chmod 660 core.1
+  latest=$(ls -t "$WORLD_DIR"/core "$WORLD_DIR"/core.[0-9][0-9][0-9]* 2>/dev/null | head -1)
+  if [ -n "$latest" ]; then
+    mv core.2 core.3 2>/dev/null
+    mv core.1 core.2 2>/dev/null
+    mv "$latest" core.1
+    chmod 660 core.1
+  fi
 
   if [ -r .killscript ]; then
     DATE=`date`;
