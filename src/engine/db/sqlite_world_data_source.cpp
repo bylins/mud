@@ -15,6 +15,7 @@
 #include "engine/entities/room_data.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/entities_constants.h"
+#include "engine/entities/mob_limits.h"
 #include "engine/scripting/dg_scripts.h"
 #include "engine/db/description.h"
 #include "global_objects.h"
@@ -1485,20 +1486,24 @@ LoadedMob SqliteWorldDataSource::LoadMobRow(sqlite3_stmt *stmt)
 
 	// Stats
 	mob.set_level(sqlite3_column_int(stmt, 12));
-	GET_HR(&mob) = sqlite3_column_int(stmt, 13);
-	GET_AC(&mob) = sqlite3_column_int(stmt, 14);
+	GET_HR(&mob) = mob_limits::ClampOnLoad(mob_limits::kHitroll, sqlite3_column_int(stmt, 13), vnum, "hitroll");
+	GET_AC(&mob) = mob_limits::ClampOnLoad(mob_limits::kArmorClass, sqlite3_column_int(stmt, 14), vnum, "armor class");
 
 	// HP dice
-	mob.mem_queue.total = sqlite3_column_int(stmt, 15);  // hp_dice_count
-	mob.mem_queue.stored = sqlite3_column_int(stmt, 16);  // hp_dice_size
-	int hp_bonus = sqlite3_column_int(stmt, 17);
+	mob.mem_queue.total =
+		mob_limits::ClampOnLoad(mob_limits::kHpDiceCount, sqlite3_column_int(stmt, 15), vnum, "hp dice count");
+	mob.mem_queue.stored =
+		mob_limits::ClampOnLoad(mob_limits::kHpDiceSize, sqlite3_column_int(stmt, 16), vnum, "hp dice size");
+	int hp_bonus = mob_limits::ClampOnLoad(mob_limits::kHpBonus, sqlite3_column_int(stmt, 17), vnum, "hp bonus");
 	mob.set_hit(hp_bonus);
 	mob.set_max_hit(0);  // 0 = flag that HP is xdy+z
 
 	// Damage dice
-	mob.mob_specials.damnodice = sqlite3_column_int(stmt, 18);
-	mob.mob_specials.damsizedice = sqlite3_column_int(stmt, 19);
-	mob.real_abils.damroll = sqlite3_column_int(stmt, 20);
+	mob.mob_specials.damnodice =
+		mob_limits::ClampOnLoad(mob_limits::kDamDiceCount, sqlite3_column_int(stmt, 18), vnum, "damage dice count");
+	mob.mob_specials.damsizedice =
+		mob_limits::ClampOnLoad(mob_limits::kDamDiceSize, sqlite3_column_int(stmt, 19), vnum, "damage dice size");
+	mob.real_abils.damroll = mob_limits::ClampOnLoad(mob_limits::kDamroll, sqlite3_column_int(stmt, 20), vnum, "damroll");
 
 	// Gold dice
 	mob.mob_specials.GoldNoDs = sqlite3_column_int(stmt, 21);
@@ -1523,9 +1528,9 @@ LoadedMob SqliteWorldDataSource::LoadMobRow(sqlite3_stmt *stmt)
 
 	// Physical attributes -- bounds mirror MobileFile::interpret_espec
 	// (boot_data_files.cpp). Без них старые данные расходятся с легаси.
-	GET_SIZE(&mob) = std::clamp<int>(sqlite3_column_int(stmt, 28), 0, 100);
-	GET_HEIGHT(&mob) = std::clamp(sqlite3_column_int(stmt, 29), 0, 200);
-	GET_WEIGHT(&mob) = std::clamp(sqlite3_column_int(stmt, 30), 0, 200);
+	GET_SIZE(&mob) = mob_limits::ClampOnLoad(mob_limits::kSize, sqlite3_column_int(stmt, 28), vnum, "size");
+	GET_HEIGHT(&mob) = mob_limits::ClampOnLoad(mob_limits::kHeight, sqlite3_column_int(stmt, 29), vnum, "height");
+	GET_WEIGHT(&mob) = mob_limits::ClampOnLoad(mob_limits::kWeight, sqlite3_column_int(stmt, 30), vnum, "weight");
 
 	// Class and race
 	mob.set_class(static_cast<ECharClass>(sqlite3_column_int(stmt, 31)));
@@ -1533,31 +1538,31 @@ LoadedMob SqliteWorldDataSource::LoadMobRow(sqlite3_stmt *stmt)
 									  ENpcRace::kBasic, ENpcRace::kLastNpcRace);
 
 	// Attributes (E-spec)
-	mob.set_str(sqlite3_column_int(stmt, 33));
-	mob.set_dex(sqlite3_column_int(stmt, 34));
-	mob.set_int(sqlite3_column_int(stmt, 35));
-	mob.set_wis(sqlite3_column_int(stmt, 36));
-	mob.set_con(sqlite3_column_int(stmt, 37));
-	mob.set_cha(sqlite3_column_int(stmt, 38));
+	mob.set_str(mob_limits::ClampOnLoad(mob_limits::kBaseStat, sqlite3_column_int(stmt, 33), vnum, "strength"));
+	mob.set_dex(mob_limits::ClampOnLoad(mob_limits::kBaseStat, sqlite3_column_int(stmt, 34), vnum, "dexterity"));
+	mob.set_int(mob_limits::ClampOnLoad(mob_limits::kBaseStat, sqlite3_column_int(stmt, 35), vnum, "intelligence"));
+	mob.set_wis(mob_limits::ClampOnLoad(mob_limits::kBaseStat, sqlite3_column_int(stmt, 36), vnum, "wisdom"));
+	mob.set_con(mob_limits::ClampOnLoad(mob_limits::kBaseStat, sqlite3_column_int(stmt, 37), vnum, "constitution"));
+	mob.set_cha(mob_limits::ClampOnLoad(mob_limits::kBaseStat, sqlite3_column_int(stmt, 38), vnum, "charisma"));
 
 	// Enhanced E-spec fields (scalar values).
-	// Clamps mirror interpret_espec; см. PR #3224.
+	// Пределы -- mob_limits.h, общие для всех загрузчиков и OLC; см. PR #3224.
 	mob.set_str_add(sqlite3_column_int(stmt, 39));
-	mob.add_abils.hitreg = std::clamp(sqlite3_column_int(stmt, 40), -200, 200);
-	mob.add_abils.armour = std::clamp(sqlite3_column_int(stmt, 41), 0, 100);
-	mob.add_abils.manareg = std::clamp(sqlite3_column_int(stmt, 42), -200, 200);
-	mob.add_abils.cast_success = std::clamp(sqlite3_column_int(stmt, 43), -200, 300);
-	mob.add_abils.morale = std::clamp(sqlite3_column_int(stmt, 44), 0, 100);
-	mob.add_abils.initiative_add = std::clamp(sqlite3_column_int(stmt, 45), -200, 200);
-	mob.add_abils.absorb = std::clamp(sqlite3_column_int(stmt, 46), -200, 200);
-	mob.add_abils.aresist = std::clamp(sqlite3_column_int(stmt, 47), 0, 100);
-	mob.add_abils.mresist = std::clamp(sqlite3_column_int(stmt, 48), 0, 100);
-	mob.add_abils.presist = std::clamp(sqlite3_column_int(stmt, 49), 0, 100);
-	mob.mob_specials.attack_type = std::clamp(sqlite3_column_int(stmt, 50), 0, 99);
-	mob.mob_specials.like_work = std::clamp<int>(sqlite3_column_int(stmt, 51), 0, 100);
-	mob.mob_specials.MaxFactor = std::clamp<int>(sqlite3_column_int(stmt, 52), 0, 127);
-	mob.mob_specials.extra_attack = std::clamp<int>(sqlite3_column_int(stmt, 53), 0, 127);
-	mob.set_remort(std::clamp<int>(sqlite3_column_int(stmt, 54), 0, 100));
+	mob.add_abils.hitreg = mob_limits::ClampOnLoad(mob_limits::kHitReg, sqlite3_column_int(stmt, 40), vnum, "hp_regen");
+	mob.add_abils.armour = mob_limits::ClampOnLoad(mob_limits::kArmour, sqlite3_column_int(stmt, 41), vnum, "armour_bonus");
+	mob.add_abils.manareg = mob_limits::ClampOnLoad(mob_limits::kManaReg, sqlite3_column_int(stmt, 42), vnum, "mana_regen");
+	mob.add_abils.cast_success = mob_limits::ClampOnLoad(mob_limits::kCastSuccess, sqlite3_column_int(stmt, 43), vnum, "cast_success");
+	mob.add_abils.morale = mob_limits::ClampOnLoad(mob_limits::kMorale, sqlite3_column_int(stmt, 44), vnum, "morale");
+	mob.add_abils.initiative_add = mob_limits::ClampOnLoad(mob_limits::kInitiative, sqlite3_column_int(stmt, 45), vnum, "initiative_add");
+	mob.add_abils.absorb = mob_limits::ClampOnLoad(mob_limits::kAbsorb, sqlite3_column_int(stmt, 46), vnum, "absorb");
+	mob.add_abils.aresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, sqlite3_column_int(stmt, 47), vnum, "aresist");
+	mob.add_abils.mresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, sqlite3_column_int(stmt, 48), vnum, "mresist");
+	mob.add_abils.presist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, sqlite3_column_int(stmt, 49), vnum, "presist");
+	mob.mob_specials.attack_type = mob_limits::ClampOnLoad(mob_limits::kBareHandAttack, sqlite3_column_int(stmt, 50), vnum, "bare_hand_attack");
+	mob.mob_specials.like_work = mob_limits::ClampOnLoad(mob_limits::kLikeWork, sqlite3_column_int(stmt, 51), vnum, "like_work");
+	mob.mob_specials.MaxFactor = mob_limits::ClampOnLoad(mob_limits::kMaxFactor, sqlite3_column_int(stmt, 52), vnum, "max_factor");
+	mob.mob_specials.extra_attack = mob_limits::ClampOnLoad(mob_limits::kExtraAttack, sqlite3_column_int(stmt, 53), vnum, "extra_attack");
+	mob.set_remort(mob_limits::ClampOnLoad(mob_limits::kRemort, sqlite3_column_int(stmt, 54), vnum, "mob_remort"));
 
 	// special_bitvector (TEXT - FlagData)
 	std::string special_bv = GetText(stmt, 55);
@@ -1815,7 +1820,8 @@ void SqliteWorldDataSource::LoadMobResistances()
 		CharData &mob = mob_proto[it->second];
 		if (resist_type >= 0 && resist_type < static_cast<int>(mob.add_abils.apply_resistance.size()))
 		{
-			mob.add_abils.apply_resistance[resist_type] = std::clamp(value, kMinResistance, kMaxNpcResist);
+			mob.add_abils.apply_resistance[resist_type] =
+				mob_limits::ClampOnLoad(mob_limits::kResistance, value, mob_vnum, "resistance");
 			resistances_set++;
 		}
 	}
@@ -1858,7 +1864,8 @@ void SqliteWorldDataSource::LoadMobSaves()
 		CharData &mob = mob_proto[it->second];
 		if (save_type >= 0 && save_type < static_cast<int>(mob.add_abils.apply_saving_throw.size()))
 		{
-			mob.add_abils.apply_saving_throw[save_type] = std::clamp(value, kMinSaving, kMaxSaving);
+			mob.add_abils.apply_saving_throw[save_type] =
+				mob_limits::ClampOnLoad(mob_limits::kSaving, value, mob_vnum, "saving");
 			saves_set++;
 		}
 	}
@@ -1944,7 +1951,8 @@ void SqliteWorldDataSource::LoadMobSpells()
 		if (spell_id >= 0 && spell_id < static_cast<int>(mob.real_abils.SplMem.size()))
 		{
 			// SplMem holds the memorised count; a known spell implies SplKnw too.
-			mob.real_abils.SplMem[spell_id] = count > 0 ? count : 1;
+			mob.real_abils.SplMem[spell_id] =
+				mob_limits::ClampOnLoad(mob_limits::kSpellCharges, count > 0 ? count : 1, mob_vnum, "spell charges");
 			mob.real_abils.SplKnw[spell_id] = 1;
 			spells_set++;
 		}

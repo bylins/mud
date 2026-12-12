@@ -528,6 +528,7 @@ main_sources = files(
   'src/utils/diskio.cpp',
   'src/gameplay/statistics/dps.cpp',
   'src/engine/entities/entities_constants.cpp',
+  'src/engine/entities/mob_limits.cpp',
   'src/gameplay/economics/exchange.cpp',
   'src/gameplay/economics/trade_log.cpp',
   'src/engine/core/external_trigger.cpp',

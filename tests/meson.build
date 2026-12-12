@@ -141,6 +141,7 @@ test_sources = files(
     'map.sign.cpp',
     'mob_classes.loader.cpp',
     'mob_classes.recalc.cpp',
+    'mob_limits.cpp',
     'world_load_order.cpp',
     'obj_decay_manager.cpp',
     # char.utilities.cpp removed: test_utils::CharacterBuilder is now an

@@ -24,6 +24,7 @@
 #include "gameplay/core/constants.h"
 #include "gameplay/crafting/im.h"
 #include "engine/entities/char_data.h"
+#include "engine/entities/mob_limits.h"
 #include "gameplay/skills/skills.h"
 #include "gameplay/skills/track.h"
 #include "engine/entities/room_data.h"
@@ -78,6 +79,9 @@ void clear_mob_charm(CharData *mob);
 #define GET_LDESC(mob) ((mob)->player_data.long_descr)
 #define GET_DDESC(mob) ((mob)->player_data.description)
 #define GET_ATTACK(mob) ((mob)->mob_specials.attack_type)
+
+static_assert(mob_limits::kBareHandAttack.max == NUM_ATTACK_TYPES - 1,
+	"mob_limits::kBareHandAttack must cover exactly the attack types");
 #if defined(OASIS_MPROG)
 #define GET_MPROG(mob)		(mob_index[(mob)->nr].mobprogs)
 #define GET_MPROG_TYPE(mob)	(mob_index[(mob)->nr].progtypes)
@@ -1660,7 +1664,7 @@ void medit_parse(DescriptorData *d, char *arg) {
 			} else if (sscanf(arg, "%d %d", &plane, &bit) < 2) {
 				SendMsgToChar("Не указан уровень сопротивления.\r\n", d->character.get());
 			} else {
-				GET_RESIST(OLC_MOB(d), number) =  std::clamp(bit, kMinResistance, kMaxNpcResist);
+				GET_RESIST(OLC_MOB(d), number) = mob_limits::kResistance.Clamp(bit);
 			}
 			medit_disp_resistances(d);
 			return;
@@ -1674,34 +1678,34 @@ void medit_parse(DescriptorData *d, char *arg) {
 				SendMsgToChar("Не указана величина параметра.\r\n", d->character.get());
 			} else
 				switch (number) {
-					case MEDIT_HPREG: OLC_MOB(d)->set_hitreg(std::clamp(bit, -200, 200));
+					case MEDIT_HPREG: OLC_MOB(d)->set_hitreg(mob_limits::kHitReg.Clamp(bit));
 						break;
 
-					case MEDIT_ARMOUR: GET_ARMOUR(OLC_MOB(d)) = std::clamp(bit, 0, 100);
+					case MEDIT_ARMOUR: GET_ARMOUR(OLC_MOB(d)) = mob_limits::kArmour.Clamp(bit);
 						break;
 
-					case MEDIT_MANAREG: GET_MANAREG(OLC_MOB(d)) = std::clamp(bit, -400, 400);
+					case MEDIT_MANAREG: GET_MANAREG(OLC_MOB(d)) = mob_limits::kManaReg.Clamp(bit);
 						break;
 
-					case MEDIT_CASTSUCCESS: GET_CAST_SUCCESS(OLC_MOB(d)) = std::clamp(bit, -1000, 1000);
+					case MEDIT_CASTSUCCESS: GET_CAST_SUCCESS(OLC_MOB(d)) = mob_limits::kCastSuccess.Clamp(bit);
 						break;
 
-					case MEDIT_SUCCESS: GET_MORALE(OLC_MOB(d)) = std::clamp(bit, 0, 200);
+					case MEDIT_SUCCESS: GET_MORALE(OLC_MOB(d)) = mob_limits::kMorale.Clamp(bit);
 						break;
 
-					case MEDIT_INITIATIVE: GET_INITIATIVE(OLC_MOB(d)) = std::clamp(bit, -100, 100);
+					case MEDIT_INITIATIVE: GET_INITIATIVE(OLC_MOB(d)) = mob_limits::kInitiative.Clamp(bit);
 						break;
 
-					case MEDIT_ABSORBE: GET_ABSORBE(OLC_MOB(d)) = std::clamp(bit, -200, 200);
+					case MEDIT_ABSORBE: GET_ABSORBE(OLC_MOB(d)) = mob_limits::kAbsorb.Clamp(bit);
 						break;
 
-					case MEDIT_AR: GET_AR(OLC_MOB(d)) = std::clamp(bit, 0, 100);
+					case MEDIT_AR: GET_AR(OLC_MOB(d)) = mob_limits::kSpecialResist.Clamp(bit);
 						break;
 
-					case MEDIT_MR: GET_MR(OLC_MOB(d)) = std::clamp(bit, 0, 100);
+					case MEDIT_MR: GET_MR(OLC_MOB(d)) = mob_limits::kSpecialResist.Clamp(bit);
 						break;
 
-					case MEDIT_PR: GET_PR(OLC_MOB(d)) = std::clamp(bit, 0, 100);
+					case MEDIT_PR: GET_PR(OLC_MOB(d)) = mob_limits::kSpecialResist.Clamp(bit);
 						break;
 
 					default: SendMsgToChar("Неверный номер.\r\n", d->character.get());
@@ -1720,7 +1724,7 @@ void medit_parse(DescriptorData *d, char *arg) {
 			} else if (sscanf(arg, "%d %d", &plane, &bit) < 2) {
 				SendMsgToChar("Не указана величина спас-броска.\r\n", d->character.get());
 			} else {
-				SetSave(OLC_MOB(d), saving, std::clamp(bit, kMinSaving, kMaxSaving));
+				SetSave(OLC_MOB(d), saving, mob_limits::kSaving.Clamp(bit));
 			}
 			medit_disp_saves(d);
 			return;
@@ -1933,28 +1937,28 @@ void medit_parse(DescriptorData *d, char *arg) {
 		case MEDIT_SEX: OLC_MOB(d)->set_sex(static_cast<EGender>(std::max(0, std::min(NUM_GENDERS, atoi(arg)))));
 			break;
 
-		case MEDIT_HITROLL: GET_HR(OLC_MOB(d)) = std::max(0, std::min(500, atoi(arg)));
+		case MEDIT_HITROLL: GET_HR(OLC_MOB(d)) = mob_limits::kHitroll.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_DAMROLL: GET_DR(OLC_MOB(d)) = std::max(0, std::min(50000, atoi(arg)));
+		case MEDIT_DAMROLL: GET_DR(OLC_MOB(d)) = mob_limits::kDamroll.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_NDD: GET_NDD(OLC_MOB(d)) = std::max(0, std::min(127, atoi(arg)));
+		case MEDIT_NDD: GET_NDD(OLC_MOB(d)) = mob_limits::kDamDiceCount.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_SDD: GET_SDD(OLC_MOB(d)) = std::max(0, std::min(127, atoi(arg)));
+		case MEDIT_SDD: GET_SDD(OLC_MOB(d)) = mob_limits::kDamDiceSize.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_NUM_HP_DICE: OLC_MOB(d)->mem_queue.total = std::max(0, std::min(500, atoi(arg)));
+		case MEDIT_NUM_HP_DICE: OLC_MOB(d)->mem_queue.total = mob_limits::kHpDiceCount.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_SIZE_HP_DICE: OLC_MOB(d)->mem_queue.stored = std::max(0, std::min(100000, atoi(arg)));
+		case MEDIT_SIZE_HP_DICE: OLC_MOB(d)->mem_queue.stored = mob_limits::kHpDiceSize.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_ADD_HP: OLC_MOB(d)->set_hit(std::max(0, std::min(5000000, atoi(arg))));
+		case MEDIT_ADD_HP: OLC_MOB(d)->set_hit(mob_limits::kHpBonus.Clamp(atoi(arg)));
 			break;
 
-		case MEDIT_AC: GET_AC(OLC_MOB(d)) = std::max(-300, std::min(100, atoi(arg)));
+		case MEDIT_AC: GET_AC(OLC_MOB(d)) = mob_limits::kArmorClass.Clamp(atoi(arg));
 			break;
 
 		case MEDIT_EXP: OLC_MOB(d)->set_exp(atoi(arg));
@@ -1978,7 +1982,7 @@ void medit_parse(DescriptorData *d, char *arg) {
 			GET_DEFAULT_POS(OLC_MOB(d)) =
 				std::clamp(static_cast<EPosition>(atoi(arg)), EPosition::kDead, --EPosition::kLast);
 			break;
-		case MEDIT_ATTACK: GET_ATTACK(OLC_MOB(d)) = std::max(0, std::min(NUM_ATTACK_TYPES - 1, atoi(arg)));
+		case MEDIT_ATTACK: GET_ATTACK(OLC_MOB(d)) = mob_limits::kBareHandAttack.Clamp(atoi(arg));
 			break;
 
 		case MEDIT_LEVEL: OLC_MOB(d)->set_level(atoi(arg));
@@ -2071,46 +2075,46 @@ void medit_parse(DescriptorData *d, char *arg) {
 			} else if (sscanf(arg, "%d %d", &plane, &bit) < 2) {
 				SendMsgToChar("Не указано количество заклинаний.\r\n", d->character.get());
 			} else {
-				GET_SPELL_MEM(OLC_MOB(d), spell_id) = std::min(200, std::max(0, bit));
+				GET_SPELL_MEM(OLC_MOB(d), spell_id) = mob_limits::kSpellCharges.Clamp(bit);
 			}
 			medit_disp_spells(d);
 			return;
 		}
 
-		case MEDIT_STR: OLC_MOB(d)->set_str(std::min(100, std::max(1, atoi(arg))));
+		case MEDIT_STR: OLC_MOB(d)->set_str(mob_limits::kBaseStat.Clamp(atoi(arg)));
 			break;
 
-		case MEDIT_DEX: OLC_MOB(d)->set_dex(std::min(100, std::max(1, atoi(arg))));
+		case MEDIT_DEX: OLC_MOB(d)->set_dex(mob_limits::kBaseStat.Clamp(atoi(arg)));
 			break;
 
-		case MEDIT_CON: OLC_MOB(d)->set_con(std::min(100, std::max(1, atoi(arg))));
+		case MEDIT_CON: OLC_MOB(d)->set_con(mob_limits::kBaseStat.Clamp(atoi(arg)));
 			break;
 
-		case MEDIT_WIS: OLC_MOB(d)->set_wis(std::min(100, std::max(1, atoi(arg))));
+		case MEDIT_WIS: OLC_MOB(d)->set_wis(mob_limits::kBaseStat.Clamp(atoi(arg)));
 			break;
 
-		case MEDIT_INT: OLC_MOB(d)->set_int(std::min(100, std::max(1, atoi(arg))));
+		case MEDIT_INT: OLC_MOB(d)->set_int(mob_limits::kBaseStat.Clamp(atoi(arg)));
 			break;
 
-		case MEDIT_CHA: OLC_MOB(d)->set_cha(std::min(100, std::max(1, atoi(arg))));
+		case MEDIT_CHA: OLC_MOB(d)->set_cha(mob_limits::kBaseStat.Clamp(atoi(arg)));
 			break;
 
-		case MEDIT_WEIGHT: GET_WEIGHT(OLC_MOB(d)) = std::min(200, std::max(1, atoi(arg)));
+		case MEDIT_WEIGHT: GET_WEIGHT(OLC_MOB(d)) = mob_limits::kWeight.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_HEIGHT: GET_HEIGHT(OLC_MOB(d)) = std::min(200, std::max(50, atoi(arg)));
+		case MEDIT_HEIGHT: GET_HEIGHT(OLC_MOB(d)) = mob_limits::kHeight.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_SIZE: GET_SIZE(OLC_MOB(d)) = std::min(100, std::max(1, atoi(arg)));
+		case MEDIT_SIZE: GET_SIZE(OLC_MOB(d)) = mob_limits::kSize.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_EXTRA: OLC_MOB(d)->mob_specials.extra_attack = std::min(5, std::max(0, atoi(arg)));
+		case MEDIT_EXTRA: OLC_MOB(d)->mob_specials.extra_attack = mob_limits::kExtraAttack.Clamp(atoi(arg));
 			break;
 
-		case MEDIT_REMORT: OLC_MOB(d)->set_remort(std::min(100, std::max(0, atoi(arg))));
+		case MEDIT_REMORT: OLC_MOB(d)->set_remort(mob_limits::kRemort.Clamp(atoi(arg)));
 			break;
 
-		case MEDIT_LIKE: OLC_MOB(d)->mob_specials.like_work = std::min(100, std::max(0, atoi(arg)));
+		case MEDIT_LIKE: OLC_MOB(d)->mob_specials.like_work = mob_limits::kLikeWork.Clamp(atoi(arg));
 			break;
 
 		case MEDIT_DLIST_MENU:
@@ -2261,7 +2265,7 @@ void medit_parse(DescriptorData *d, char *arg) {
 
 			break;
 		}
-		case MEDIT_MAXFACTOR: OLC_MOB(d)->mob_specials.MaxFactor = std::max(0, atoi(arg));
+		case MEDIT_MAXFACTOR: OLC_MOB(d)->mob_specials.MaxFactor = mob_limits::kMaxFactor.Clamp(atoi(arg));
 			break;
 
 		default:

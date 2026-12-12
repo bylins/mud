@@ -98,6 +98,7 @@
 #include "world_data_source_manager.h"
 #include "composite_world_data_source.h"
 #include "engine/core/config.h"
+#include "engine/entities/mob_limits.h"
 
 
 #include <fmt/format.h>
@@ -3161,7 +3162,7 @@ void ZoneReset::ResetZoneEssential() {
 						if (!(mob_proto[mob->get_rnum()].get_role_bits().any() || ROOM_FLAGGED(reset_cmd.arg3, ERoomFlag::kArena))) {
 							int rndlev = mob->GetLevel();
 							rndlev += number(-2, +2);
-							mob->set_level(std::clamp(rndlev, 1, kMaxMobLevel));
+							mob->set_level(std::clamp(rndlev, 1, mob_limits::kLevel.max));
 						}
 						PlaceCharToRoom(mob, reset_cmd.arg3);
 						load_mtrigger(mob);

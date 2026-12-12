@@ -8,10 +8,11 @@
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/meat_maker.h"
 #include "utils/utils_string.h"
+#include "engine/entities/mob_limits.h"
 
 #include <fmt/format.h>
 
-extern std::array<int, kMaxMobLevel / 11 + 1> animals_levels;
+extern std::array<int, mob_limits::kLevel.max / 11 + 1> animals_levels;
 
 const int effects_l[5][40][2]{
 	{{0, 0}},

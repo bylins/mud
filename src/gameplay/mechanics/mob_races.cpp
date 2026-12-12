@@ -12,6 +12,7 @@
 #include "utils/utils.h"                           // GET_RACE
 #include "utils/utils_string.h"                    // utils::Split, str_cmp
 #include "gameplay/core/entity_names.h"
+#include "engine/entities/mob_limits.h"
 
 // =============================================================================================
 //  ENpcRace name table (meta_enum)
@@ -134,7 +135,7 @@ ItemPtr MobRaceBuilder::ParseRace(DataNode node) {
 				prob_value = parse::ReadAsInt(prob.GetValue("val"));
 				cur_lvl = next_lvl;
 			}
-			for (int lvl = cur_lvl; lvl <= kMaxMobLevel; lvl++) {
+			for (int lvl = cur_lvl; lvl <= mob_limits::kLevel.max; lvl++) {
 				tmp_ingr.prob[lvl - 1] = prob_value;
 			}
 			race->ingrlist_.push_back(std::move(tmp_ingr));

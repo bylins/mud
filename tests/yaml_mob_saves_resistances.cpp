@@ -26,6 +26,7 @@
 #include "engine/entities/entities_constants.h"
 #include "engine/db/yaml_scalar_safe_emitter.h"
 #include "engine/structs/structs.h"
+#include "engine/entities/mob_limits.h"
 
 #include <yaml-cpp/yaml.h>
 
@@ -49,7 +50,7 @@ std::array<int, kNumResist> ParseResistances(const YAML::Node &node) {
 		for (const auto &kv : node) {
 			try {
 				const auto r = ITEM_BY_NAME<EResist>(kv.first.as<std::string>());
-				out[r] = std::clamp(kv.second.as<int>(), kMinResistance, kMaxNpcResist);
+				out[r] = mob_limits::kResistance.Clamp(kv.second.as<int>());
 			} catch (const std::out_of_range &) {
 			}
 		}
@@ -57,7 +58,7 @@ std::array<int, kNumResist> ParseResistances(const YAML::Node &node) {
 		int idx = 0;
 		for (const auto &v : node) {
 			if (idx < static_cast<int>(out.size())) {
-				out[idx] = std::clamp(v.as<int>(), kMinResistance, kMaxNpcResist);
+				out[idx] = mob_limits::kResistance.Clamp(v.as<int>());
 			}
 			idx++;
 		}
@@ -72,7 +73,7 @@ std::array<int, kNumSaves> ParseSaves(const YAML::Node &node) {
 			try {
 				const int s = static_cast<int>(ITEM_BY_NAME<ESaving>(kv.first.as<std::string>()));
 				if (s >= 0 && s < static_cast<int>(out.size())) {
-					out[s] = std::clamp(kv.second.as<int>(), kMinSaving, kMaxSaving);
+					out[s] = mob_limits::kSaving.Clamp(kv.second.as<int>());
 				}
 			} catch (const std::out_of_range &) {
 			}
@@ -81,7 +82,7 @@ std::array<int, kNumSaves> ParseSaves(const YAML::Node &node) {
 		int idx = 0;
 		for (const auto &v : node) {
 			if (idx < static_cast<int>(out.size())) {
-				out[idx] = std::clamp(v.as<int>(), kMinSaving, kMaxSaving);
+				out[idx] = mob_limits::kSaving.Clamp(v.as<int>());
 			}
 			idx++;
 		}
@@ -179,12 +180,12 @@ TEST(MobSavesResistances, SaveSentinelKeyIsSkipped) {
 
 TEST(MobSavesResistances, ValuesAreClamped) {
 	const auto r = ParseResistances(YAML::Load("kFire: 9999\nkAir: -9999\n"));
-	EXPECT_EQ(kMaxNpcResist, r[EResist::kFire]);
-	EXPECT_EQ(kMinResistance, r[EResist::kAir]);
+	EXPECT_EQ(mob_limits::kResistance.max, r[EResist::kFire]);
+	EXPECT_EQ(mob_limits::kResistance.min, r[EResist::kAir]);
 
 	const auto s = ParseSaves(YAML::Load("kWill: 9999\nkReflex: -9999\n"));
-	EXPECT_EQ(kMaxSaving, s[static_cast<int>(ESaving::kWill)]);
-	EXPECT_EQ(kMinSaving, s[static_cast<int>(ESaving::kReflex)]);
+	EXPECT_EQ(mob_limits::kSaving.max, s[static_cast<int>(ESaving::kWill)]);
+	EXPECT_EQ(mob_limits::kSaving.min, s[static_cast<int>(ESaving::kReflex)]);
 }
 
 TEST(MobSavesResistances, EmitSkipsZerosAndRoundTrips) {

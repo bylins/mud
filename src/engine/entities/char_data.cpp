@@ -16,6 +16,7 @@
 #include "engine/network/msdp/msdp_constants.h"
 #include "utils/backtrace.h"
 #include "engine/db/global_objects.h"
+#include "engine/entities/mob_limits.h"
 #include "char_data.h"
 #include "gameplay/statistics/money_drop.h"
 #include "gameplay/economics/currencies.h"
@@ -617,7 +618,7 @@ int CharData::get_level_add() const {
 
 void CharData::set_level(int level) {
 	if (this->IsNpc()) {
-		level_ = std::clamp(level, kMinCharLevel, kMaxMobLevel);
+		level_ = mob_limits::kLevel.Clamp(level);
 	} else {
 		level_ = std::clamp(level, kMinCharLevel, kLvlImplementator);
 	}
@@ -1301,7 +1302,7 @@ player_special_data::shared_ptr player_special_data::s_for_mobiles = std::make_s
 
 int ClampBaseStat(const CharData *ch, const EBaseStat stat_id, const int stat_value) {
 	if (ch->IsNpc() || privilege::IsGod(ch))
-		return std::clamp(stat_value, kLeastBaseStat, kMobBaseStatCap);
+		return mob_limits::kBaseStat.Clamp(stat_value);
 	else
 		return std::clamp(stat_value, kLeastBaseStat, std::max(kLeastBaseStat, MUD::Class(ch->GetClass()).GetBaseStatCap(stat_id)));
 }
@@ -1342,7 +1343,7 @@ ullong CharData::GetStatistic(CharStat::ECategory category) const {
 int GetRealLevel(const CharData *ch) {
 
 	if (ch->IsNpc()) {
-		return std::clamp(ch->GetLevel() + ch->get_level_add(), 0, kMaxMobLevel);
+		return mob_limits::kLevel.Clamp(ch->GetLevel() + ch->get_level_add());
 	}
 
 	// GetRealLevel is a LEVEL accessor: characters whose stored level is in the immortal
