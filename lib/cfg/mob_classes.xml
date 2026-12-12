@@ -1,6 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <mob_classes>
     <global_vars lvl_per_difficulty="5" boss_add_lvl="5"/>
+    <!-- Правила чистки умений и заклинаний после пересчёта. Мобу данжа применяются <everywhere>, потом
+         <dungeon>; мобу обычной зоны — <everywhere>, потом <regular_zone>. if_skill / if_spell: есть хоть
+         одно из перечисленного; если заданы оба, нужны оба; без условий правило срабатывает всегда.
+         remove_skills / remove_spells убирают, cap_skills опускает умения до val. -->
+    <cleaning_rules>
+        <everywhere>
+        </everywhere>
+        <dungeon>
+            <!-- длительный холд: 7 раундов в холде — верная смерть -->
+            <rule remove_spells="kPowerHold"/>
+            <!-- с холдом остальные станы — слишком жирно -->
+            <rule if_spell="kHold|kMassHold" remove_skills="kHammer|kOverwhelm|kChopoff|kBash"/>
+            <!-- с групповым лечением остальные лечения — слишком жирно -->
+            <rule if_spell="kGroupHeal" remove_spells="kGreatHeal|kHeal|kCureCritic|kCureLight"/>
+            <rule cap_skills="kPunctual" val="10"/>
+        </dungeon>
+        <regular_zone>
+        </regular_zone>
+    </cleaning_rules>
     <mobclass id="kUndefined" mode="kEnabled">
         <name eng="Undefined"/>
         <base_stats>

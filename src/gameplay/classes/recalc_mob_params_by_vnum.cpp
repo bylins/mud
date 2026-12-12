@@ -7,6 +7,7 @@
 
 #include "gameplay/classes/recalc_mob_params_by_vnum.h"
 #include "gameplay/classes/mob_classes_info.h"
+#include "gameplay/classes/mob_cleaning_rules.h"
 #include "gameplay/mechanics/minions.h"
 #include "engine/entities/char_data.h"
 #include "engine/db/global_objects.h"
@@ -315,6 +316,15 @@ static int CutBreathDice(int dice) {
 	return std::max(1, static_cast<int>(dice * kBreathDiceFactor));
 }
 
+static bool HasAnySpellCharges(CharData *ch) {
+	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
+		if (GET_SPELL_MEM(ch, spell_id) > 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void RemoveAllMobSpells(CharData *ch) {
 
 	ch->mob_specials.have_spell = false;
@@ -383,7 +393,7 @@ static EBaseStat BaseStatByIndex(int idx) {
 //
 // Возвращает true, если хоть что-то было применено.
 //
-bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
+bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, int difficulty) {
 	if (!ch || !ch->IsNpc() || IsCharmice(ch)) {
 		return false;
 	}
@@ -795,19 +805,12 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 				continue;
 			}
 			SetSkill(ch, id, best_default_skill);
-	//Лимитируем точку, ибо овер
-			if (id == ESkill::kPunctual) {
-				SetSkill(ch, ESkill::kPunctual, 10);
-			}
 		}
 	}
 
 	// Проставляем заклинания из конфига класса
-	if (!planned_spells.empty()) {
-		ch->mob_specials.have_spell = true;
-		for (const auto &kv : planned_spells) {
-			SET_SPELL_MEM(ch, kv.first, kv.second);
-		}
+	for (const auto &kv : planned_spells) {
+		SET_SPELL_MEM(ch, kv.first, kv.second);
 	}
 
 	// Применяем значения по умолчанию для заклинаний, которые есть у моба, но не прописаны в классе
@@ -816,27 +819,15 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 			if (planned_spells.find(id) != planned_spells.end()) {
 				continue;
 			}
-			ch->mob_specials.have_spell = true;
 			SET_SPELL_MEM(ch, id, best_default_spell);
-	//Нахрен убираем длитхолд, потому что это хуйня - 7 раундов в холде = 100% смерть
-			SET_SPELL_MEM(ch, ESpell::kPowerHold, 0);
-	//Если есть у моба холд - отключаем остальные стан-умения, ибо слишком жирно
-			if (GET_SPELL_MEM(ch, ESpell::kHold) ||
-				GET_SPELL_MEM(ch, ESpell::kMassHold) >= 1) {
-				SetSkill(ch, ESkill::kHammer, 0);
-				SetSkill(ch, ESkill::kOverwhelm, 0);
-				SetSkill(ch, ESkill::kChopoff, 0);
-				SetSkill(ch, ESkill::kBash, 0);
-				}
-	//Если есть у моба группхил - убираем остальные хилы, ибо слишком жирно
-			if (GET_SPELL_MEM(ch, ESpell::kGroupHeal)) {
-				SET_SPELL_MEM(ch, ESpell::kGreatHeal, 0);
-				SET_SPELL_MEM(ch, ESpell::kHeal, 0);
-				SET_SPELL_MEM(ch, ESpell::kCureCritic, 0);
-				SET_SPELL_MEM(ch, ESpell::kCureLight, 0);
-			}
 		}
 	}
+
+	// Правила чистки из <cleaning_rules>: когда все умения и заклинания уже проставлены, чтобы они
+	// действовали на всех пересчитанных мобов, а не только на тех, у кого были заклинания вне класса.
+	mob_classes::ApplyCleaningRules(ch, zone_vnum);
+	// Флаг "есть заклинания" считаем по зарядам, когда чистка уже прошла: она может убрать все.
+	ch->mob_specials.have_spell = HasAnySpellCharges(ch);
 
 	for (int i = 0; i < 6; ++i) {
 		if (has_base[i]) {
@@ -890,7 +881,7 @@ void RecalcMobParamsInZone(int zone_vnum, int remorts, int level, int difficulty
 			skipped.Add(mob);
 			continue;
 		}
-		ApplyMobParams(mob, level, remorts, difficulty);
+		ApplyMobParams(mob, zone_vnum, level, remorts, difficulty);
 	}
 	skipped.Write(zone_vnum);
 }

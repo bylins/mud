@@ -7,6 +7,7 @@
  */
 
 #include "gameplay/classes/mob_classes_info.h"
+#include "gameplay/classes/mob_cleaning_rules.h"
 #include "engine/ui/color.h"
 #include "engine/db/global_objects.h"
 #include "engine/entities/entities_constants.h"
@@ -55,11 +56,13 @@ int GetBossAddLvl() {
 
 void MobClassesLoader::Load(DataNode data) {
     ParseGlobalVarsFromRoot(data);
+    LoadCleaningRules(data);
     MUD::MobClasses().Init(data.Children("mobclass"));
 }
 
 void MobClassesLoader::Reload(DataNode data) {
     ParseGlobalVarsFromRoot(data);
+    LoadCleaningRules(data);
     MUD::MobClasses().Reload(data.Children("mobclass"));
 }
 

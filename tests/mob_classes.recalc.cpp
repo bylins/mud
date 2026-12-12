@@ -3,6 +3,8 @@
 
 #include "gameplay/classes/recalc_mob_params_by_vnum.h"
 #include "gameplay/classes/mob_classes_info.h"
+#include "gameplay/classes/mob_cleaning_rules.h"
+#include "gameplay/skills/skills_info.h"
 #include "gameplay/mechanics/saving.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
@@ -12,6 +14,9 @@
 #include <gtest/gtest.h>
 
 namespace {
+
+constexpr ZoneVnum kRegularZone = 100;
+constexpr ZoneVnum kDungeonZone = 30001;
 
 CharData::shared_ptr MakeMob() {
 	auto mob = std::make_shared<CharData>();
@@ -63,7 +68,7 @@ TEST_F(MobClassesRecalc, NoClassForAnyRole_MobUnchanged) {
 	SetSave(mob.get(), ESaving::kCritical, 7);
 	mob->SetFlag(EMobFlag::kNoBash);
 
-	EXPECT_FALSE(ApplyMobParams(mob.get(), 30, 10, 0));
+	EXPECT_FALSE(ApplyMobParams(mob.get(), kRegularZone, 30, 10, 0));
 
 	EXPECT_EQ(10, GetRealLevel(mob.get()));
 	EXPECT_EQ(7, GetSave(mob.get(), ESaving::kCritical));
@@ -84,7 +89,7 @@ TEST_F(MobClassesRecalc, SavesNotInClass_KeepMobValues) {
 	SetSave(mob.get(), ESaving::kStability, 8);
 	SetSave(mob.get(), ESaving::kReflex, 9);
 
-	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 10, 0));
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 10, 0));
 
 	// level 30 + boss_add_lvl 10 = 40; will = round(21 * 40 / 30) = 28
 	EXPECT_EQ(40, GetRealLevel(mob.get()));
@@ -105,7 +110,7 @@ TEST_F(MobClassesRecalc, ValuesOutOfLimits_Clamped) {
 	auto mob = MakeMob();
 	mob->set_role(RoleBit(EMobClass::kTrash), true);
 
-	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 10, 0));
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 10, 0));
 
 	EXPECT_EQ(mob_limits::kBaseStat.max, mob->GetInbornStr());
 	EXPECT_EQ(mob_limits::kResistance.max, GET_RESIST(mob, EResist::kFire));
@@ -132,7 +137,7 @@ TEST_F(MobClassesRecalc, BreathingMob_DiceCutOnce) {
 	mob->set_role(RoleBit(EMobClass::kTrash), true);
 	mob->SetFlag(EMobFlag::kFireBreath);
 
-	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 0, 0));
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
 
 	EXPECT_EQ(8, GET_NDD(mob));
 	EXPECT_EQ(1, GET_SDD(mob));
@@ -146,7 +151,7 @@ TEST_F(MobClassesRecalc, NotBreathingMob_DiceNotCut) {
 	mob->set_role(RoleBit(EMobClass::kBoss), true);
 	mob->set_role(RoleBit(EMobClass::kTrash), true);
 
-	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 0, 0));
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
 
 	EXPECT_EQ(10, GET_NDD(mob));
 	EXPECT_EQ(1, GET_SDD(mob));
@@ -166,11 +171,94 @@ TEST_F(MobClassesRecalc, MobOwnValue_NotInCompetition) {
 	GET_HR(mob) = 100;
 	GET_DR(mob) = 7;
 
-	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 0, 0));
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
 
 	EXPECT_EQ(50, GET_MORALE(mob));
 	EXPECT_EQ(20, GET_HR(mob));
 	EXPECT_EQ(7, GET_DR(mob));
+}
+
+// Cleaning rules (<cleaning_rules> in mob_classes.xml) set and remove skills, so the skills table must be
+// loaded: without it SetSkill does nothing.
+class MobCleaningRules : public MobClassesRecalc {
+ protected:
+	void SetUp() override {
+		MobClassesRecalc::SetUp();
+		parser_wrapper::DataNode skills(std::string("cfg/skills.xml"));
+		MUD::Skills().Reload(skills.Children("skill"));
+		LoadClasses("data/mob_classes/test_cleaning_rules.xml");
+	}
+
+	static CharData::shared_ptr RecalcTrash(ZoneVnum zone_vnum) {
+		auto mob = MakeMob();
+		mob->set_role(RoleBit(EMobClass::kTrash), true);
+		EXPECT_TRUE(ApplyMobParams(mob.get(), zone_vnum, 30, 0, 0));
+		return mob;
+	}
+};
+
+// Broken rules are skipped, the unknown section is ignored, the rest is read.
+TEST_F(MobCleaningRules, Parse) {
+	const auto &rules = mob_classes::GetCleaningRules();
+	ASSERT_EQ(5u, rules.everywhere.size());
+	ASSERT_EQ(1u, rules.dungeon.size());
+	ASSERT_EQ(1u, rules.regular_zone.size());
+
+	const auto &hold = rules.everywhere[1];
+	EXPECT_EQ((std::vector<ESpell>{ESpell::kHold, ESpell::kMassHold}), hold.if_spells);
+	EXPECT_EQ((std::vector<ESkill>{ESkill::kHammer, ESkill::kBash}), hold.remove_skills);
+	EXPECT_EQ(10, rules.everywhere[3].cap_value);
+}
+
+// A file without <cleaning_rules> means no rules, also on reload.
+TEST_F(MobCleaningRules, NoSection_NoRules) {
+	LoadClasses("data/mob_classes/test_initial.xml");
+	const auto &rules = mob_classes::GetCleaningRules();
+	EXPECT_TRUE(rules.everywhere.empty());
+	EXPECT_TRUE(rules.dungeon.empty());
+	EXPECT_TRUE(rules.regular_zone.empty());
+}
+
+// The kTrash class gives skills and spells straight from the class, so before the fix none of the
+// hardcoded rules fired for it: they lived in the branch for spells missing from the class.
+TEST_F(MobCleaningRules, EverywhereRules_AppliedToClassSkillsAndSpells) {
+	const auto mob = RecalcTrash(kRegularZone);
+
+	EXPECT_EQ(0, GET_SPELL_MEM(mob.get(), ESpell::kPowerHold));
+	EXPECT_EQ(5, GET_SPELL_MEM(mob.get(), ESpell::kHold));
+	EXPECT_EQ(0, GetTrainedSkill(mob.get(), ESkill::kHammer));
+	EXPECT_EQ(0, GetTrainedSkill(mob.get(), ESkill::kBash));
+	EXPECT_EQ(5, GET_SPELL_MEM(mob.get(), ESpell::kGroupHeal));
+	EXPECT_EQ(0, GET_SPELL_MEM(mob.get(), ESpell::kHeal));
+	EXPECT_EQ(0, GET_SPELL_MEM(mob.get(), ESpell::kCureLight));
+	EXPECT_EQ(10, GetTrainedSkill(mob.get(), ESkill::kPunctual));
+	// if_skill and if_spell together: the mob has kKick but no kBlindness.
+	EXPECT_EQ(50, GetTrainedSkill(mob.get(), ESkill::kKick));
+	// The rule with the misspelled condition is skipped instead of firing unconditionally.
+	EXPECT_EQ(50, GetTrainedSkill(mob.get(), ESkill::kPunch));
+}
+
+// The "has spells" flag follows the charges left after cleaning. kBoss gives only kPowerHold, which the
+// rules remove; before the fix the flag stayed on for a mob without a single spell.
+TEST_F(MobCleaningRules, HaveSpellFlag_FollowsChargesAfterCleaning) {
+	EXPECT_TRUE(RecalcTrash(kRegularZone)->mob_specials.have_spell);
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kBoss), true);
+	mob->mob_specials.have_spell = true;
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(0, GET_SPELL_MEM(mob.get(), ESpell::kPowerHold));
+	EXPECT_FALSE(mob->mob_specials.have_spell);
+}
+
+TEST_F(MobCleaningRules, ZoneSections) {
+	const auto regular = RecalcTrash(kRegularZone);
+	EXPECT_EQ(0, GET_SPELL_MEM(regular.get(), ESpell::kFireball));
+	EXPECT_EQ(5, GET_SPELL_MEM(regular.get(), ESpell::kCureCritic));
+
+	const auto dungeon = RecalcTrash(kDungeonZone);
+	EXPECT_EQ(5, GET_SPELL_MEM(dungeon.get(), ESpell::kFireball));
+	EXPECT_EQ(0, GET_SPELL_MEM(dungeon.get(), ESpell::kCureCritic));
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

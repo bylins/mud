@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: cleaning rules. kTrash gives the mob every skill and spell the
+     rules look at; boss_add_lvl is 0, so at level 30 the base values are taken as is. -->
+<mob_classes>
+    <global_vars lvl_per_difficulty="5" boss_add_lvl="0"/>
+    <cleaning_rules>
+        <everywhere>
+            <rule remove_spells="kPowerHold"/>
+            <rule if_spell="kHold|kMassHold" remove_skills="kHammer|kBash"/>
+            <rule if_spell="kGroupHeal" remove_spells="kHeal|kCureLight"/>
+            <rule cap_skills="kPunctual" val="10"/>
+            <!-- both conditions must hold: the mob has kKick but not kBlindness, so kKick stays -->
+            <rule if_skill="kKick" if_spell="kBlindness" remove_skills="kKick"/>
+            <!-- broken rules, all skipped -->
+            <rule if_spell="kHodl" remove_skills="kPunch"/>
+            <rule cap_skills="kPunch"/>
+            <rule if_skill="kPunch"/>
+        </everywhere>
+        <dungeon>
+            <rule remove_spells="kCureCritic"/>
+        </dungeon>
+        <regular_zone>
+            <rule remove_spells="kFireball"/>
+        </regular_zone>
+        <unknown_section/>
+    </cleaning_rules>
+    <mobclass id="kTrash" mode="kEnabled">
+        <skills>
+            <skill id="kBash" base="50" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kHammer" base="50" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kPunctual" base="50" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kKick" base="50" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kPunch" base="50" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </skills>
+        <spells>
+            <spell id="kHold" base="5" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kPowerHold" base="5" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kGroupHeal" base="5" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kHeal" base="5" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kCureLight" base="5" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kCureCritic" base="5" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kFireball" base="5" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </spells>
+    </mobclass>
+    <!-- the only spell is kPowerHold, which the rules remove: the mob ends up with no spells -->
+    <mobclass id="kBoss" mode="kEnabled">
+        <spells>
+            <spell id="kPowerHold" base="5" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </spells>
+    </mobclass>
+</mob_classes>
