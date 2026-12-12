@@ -204,16 +204,18 @@ TEST_F(MobClassesRecalc, ExpLevelUnderflow_UsesLvlPerDifficulty) {
 }
 
 // Remorts raise the mob level by remort_weight_in_levels each (2 in the test file), in any zone.
-// Difficulty counts only in a dungeon: a regular zone has none, whatever was passed.
-TEST_F(MobClassesRecalc, Level_RemortsEverywhere_DifficultyOnlyInDungeon) {
+// Difficulty counts only in a dungeon: a regular zone has none, whatever was passed. The class
+// experience (kExp) is applied only in a dungeon: a regular zone mob keeps the experience its zone gives.
+TEST_F(MobClassesRecalc, Level_RemortsEverywhere_DifficultyAndExpOnlyInDungeon) {
 	LoadClasses("data/mob_classes/test_exp_difficulty.xml");
 
 	auto regular = MakeMob();
 	regular->set_role(RoleBit(EMobClass::kTrash), true);
+	regular->set_exp(123);
 	EXPECT_TRUE(ApplyMobParams(regular.get(), kRegularZone, 30, 5, 1));
-	// 30 + 5 * 2; the experience level stays 30: 300 * 30 / 30
+	// 30 + 5 * 2
 	EXPECT_EQ(40, GetRealLevel(regular.get()));
-	EXPECT_EQ(300, regular->get_exp());
+	EXPECT_EQ(123, regular->get_exp());
 
 	auto dungeon = MakeMob();
 	dungeon->set_role(RoleBit(EMobClass::kTrash), true);

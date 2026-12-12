@@ -437,8 +437,9 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		effective_remorts = 0;
 	}
 
+	const bool in_dungeon = zone_vnum >= dungeons::kZoneStartDungeons;
 	// Сложность есть только у данжа: в обычной зоне её нет, даже если её передали.
-	const int dungeon_difficulty = zone_vnum >= dungeons::kZoneStartDungeons ? difficulty : 0;
+	const int dungeon_difficulty = in_dungeon ? difficulty : 0;
 
 	// Уровень моба растёт от перевоплощений и от сложности данжа.
 	const int boss_add_lvl = mob_classes::GetBossAddLvl();
@@ -800,7 +801,9 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		ch->set_hit(best.hit_points.Get());
 	}
 	ApplyBest(best.size, GET_SIZE(ch));
-	if (best.exp.IsSet()) {
+	// Опыт за моба по классу (kExp) -- только в данже. Опыт -- отдельная величина, не боевой параметр:
+	// в обычной зоне его задаёт автор зоны, и пересчёт по классам его не трогает.
+	if (best.exp.IsSet() && in_dungeon) {
 		ch->set_exp(best.exp.Get());
 	}
 	ApplyBest(best.likes_work, GET_LIKES(ch));
