@@ -11,6 +11,7 @@
 #include "gameplay/mechanics/resist.h"
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
+#include "utils/accum_profiler.h"
 
 namespace {
 // The Vityaz magical-shield block: a skill+feat+worn-shield absorption. The chance is
@@ -72,6 +73,7 @@ bool WardEligible(CharData *caster, CharData *victim, ESpell spell_id, bool is_m
 // cast only -- a side-spell sub-cast is part of the same incoming spell (see ctx.Nested()). Scoped
 // absorbs are per-manifest (TryScopedAbsorb). First firing ward wins; returns true if one fired.
 bool RunWholeCastWards(ActionContext &ctx, bool is_magic) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.wards");
 	CharData *caster = ctx.caster();
 	CharData *victim = ctx.cvict;
 	const ESpell spell_id = ctx.spell_id();

@@ -10,6 +10,7 @@
 #include "utils/utils_string.h"
 #include "engine/ui/color.h"
 #include "backtrace.h"
+#include "utils/accum_profiler.h"
 
 #include <iostream>
 #include <chrono>
@@ -180,6 +181,7 @@ static const char* stream_name_for_file(FILE* file) {
 
 
 void vlog(const char *format, va_list args, FILE *logfile) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "syslog");
 	if (!runtime_config.logging_enabled()) {
 		return;
 	}
@@ -208,6 +210,7 @@ void vlog(const char *format, va_list args) {
 }
 
 void vlog(const EOutputStream steam, const char *format, va_list rargs) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "syslog");
 	if (!runtime_config.logging_enabled()) {
 		return;
 	}

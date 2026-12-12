@@ -42,6 +42,7 @@
 #include <chrono>
 
 #include <fmt/format.h>
+#include "utils/accum_profiler.h"
 
 void TryRemoveExtrahits(CharData *ch, CharData *victim);
 
@@ -629,6 +630,7 @@ void Damage::PerformPostInit(CharData *ch, CharData *victim) {
 // обработка щитов, зб, поглощения, сообщения для огн. щита НЕ ЗДЕСЬ
 // возвращает сделанный дамаг
 int Damage::Process(CharData *ch, CharData *victim) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "damage");
 	PerformPostInit(ch, victim);
 	if (victim->in_room == kNowhere || ch->in_room == kNowhere || ch->in_room != victim->in_room) {
 		log("SYSERR: Attempt to damage '%s' in room kNowhere by '%s'.",
@@ -867,6 +869,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 				dmg_name = *spell_name ? spell_name : skill_name;
 				break;
 		}
+		utils::CAccumScope trigger_scope(utils::ViolenceProfiler(), "damage.trigger");
 		if (!damage_mtrigger(ch, victim, dam, dmg_name, is_skill, wielded)) {
 			return 0;
 		}
@@ -975,6 +978,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		brief_shields_ = buf_;
 	}
 	// сообщения об ударах //
+	utils::CAccumScope messages_scope(utils::ViolenceProfiler(), "damage.messages");
 	// issue.character-affect-triggers: affect-owned damage flavor (a kDispell trap, a DoT) FULLY
 	// replaces the generic combat message AND the char_dam_message severity line -- the affect speaks
 	// for itself. $n = ch, $N = victim; a self-damage affect (ch == victim) uses only ToChar/ToRoom.
@@ -1001,6 +1005,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		/// Use SendMsgToChar -- act() doesn't send message if you are DEAD.
 		char_dam_message(dam, ch, victim, flags[fight::kNoFleeDmg]);
 	}
+	messages_scope.Stop();
 
 	// Триггер "удар оружием" (issue #4354): после строки удара, но до смерти -- на смертельном
 	// ударе цель еще здесь.
@@ -1034,6 +1039,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 
 	// жертва умирает //
 	if (victim->GetPosition() == EPosition::kDead) {
+		utils::CAccumScope death_scope(utils::ViolenceProfiler(), "damage.death");
 		ProcessDeath(ch, victim);
 		return -1;
 	}
