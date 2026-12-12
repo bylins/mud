@@ -8,6 +8,7 @@
 *  CircleMUD is based on DikuMUD, Copyright (C) 1990, 1991.               *
 ************************************************************************ */
 
+#include <chrono>
 #include "magic_utils.h"
 #include "utils/random.h"
 
@@ -525,6 +526,22 @@ ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomDat
 	SpellCastMetrics metrics(spell_id, caster, level, cvict, ovict, rvict);
 	utils::CSteppedProfiler profiler("Spell Cast", 0.030);
 	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast");
+	// Профайлер боя показывает только сумму по всем заклинаниям пульса. Какое именно заклинание
+	// и кто его колдовал, пишем отдельно -- для тех, что дольше 5 мс.
+	struct SlowCastLog {
+		CharData *caster;
+		ESpell spell_id;
+		std::chrono::steady_clock::time_point start{std::chrono::steady_clock::now()};
+		~SlowCastLog() {
+			const std::chrono::duration<double, std::milli> spent = std::chrono::steady_clock::now() - start;
+			if (spent.count() <= 5.0 || spell_id < ESpell::kFirst || spell_id > ESpell::kLast) {
+				return;
+			}
+			log("Slow cast: %s #%d, spell '%s', room #%d: %.1f ms", GET_NAME(caster),
+				caster->IsNpc() ? GET_MOB_VNUM(caster) : -1, MUD::Spell(spell_id).GetCName(),
+				caster->in_room != kNowhere ? GET_ROOM_VNUM(caster->in_room) : -1, spent.count());
+		}
+	} slow_cast_log{caster, spell_id};
 
 	if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast)
 		return ECastResult::kNotCast;
