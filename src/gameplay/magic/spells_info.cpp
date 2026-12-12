@@ -1,4 +1,9 @@
+#include "spells_info.h"
+
+#include "engine/olc/vedun/enum_registry.h"
+#include "engine/scripting/lua/lua_script_engine.h"
 #include "engine/ui/color.h"
+#include "gameplay/magic/magic.h"
 #include "gameplay/mechanics/minions.h"
 #include "utils/utils_string.h"
 #include "engine/db/global_objects.h"
@@ -6,10 +11,20 @@
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/abilities/feats.h"
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <set>
+
 #include <fmt/format.h>
 
 #include <algorithm>
 #include <string_view>
+
+#if !defined(_WIN32)
+#include <sys/stat.h>
+#endif
 
 /*
  * Эта структура и все с ней связанное - часть нерабочей, но недовырезанной системы то ли создания свитков,
@@ -18,22 +33,336 @@
  */
 std::map<ESpell, SpellCreate> spell_create;
 
-// Defined in action_handlers.cpp (global scope); validates <manual_cast> handler names.
-bool IsManualHandlerRegistered(const std::string &name);
+namespace {
+
+bool ValidateManualHandlerNode(parser_wrapper::DataNode node,
+		const std::set<std::string> &known_handlers,
+		std::string spell_id,
+		std::string &error) {
+	if (std::string_view(node.GetName()) == "spell") {
+		spell_id = node.GetValue("id");
+	}
+	if (std::string_view(node.GetName()) == "manual_cast") {
+		const std::string handler = node.GetValue("handler");
+		if (!handler.empty() && !known_handlers.contains(handler)) {
+			error = "Spell " + spell_id + ": unknown <manual_cast> handler '" + handler + "'.";
+			return false;
+		}
+	}
+	for (auto &child : node.Children()) {
+		if (!ValidateManualHandlerNode(child, known_handlers, spell_id, error)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ValidateManualHandlerNames(parser_wrapper::DataNode root,
+		const std::vector<std::string> &lua_handlers,
+		std::string &error) {
+	std::set<std::string> known_handlers;
+	const auto cpp_handlers = CppManualHandlerNames();
+	known_handlers.insert(cpp_handlers.begin(), cpp_handlers.end());
+	known_handlers.insert(lua_handlers.begin(), lua_handlers.end());
+	return ValidateManualHandlerNode(root, known_handlers, {}, error);
+}
+
+void LogLuaRegistryLoaded(std::size_t count, const char *operation) {
+#if defined(WITH_LUAJIT_PROTOTYPE)
+	log("Lua manual handler registry %s: %zu handler(s) loaded from %s",
+			operation, count, lua_scripting::LuaScriptEngine::SpellHandlerDirectory().string().c_str());
+#else
+	(void)count;
+	(void)operation;
+#endif
+}
+
+// .new+rename idiom, matching trigedit_save_to_disk/CfgManager::Save: never edit the live file
+// in place, so a crash mid-write can't corrupt it.
+bool WriteLuaHandlerFile(const std::filesystem::path &path, const std::string &source, std::string &error) {
+	const auto tmp_path = path.string() + ".new";
+	std::ofstream output(tmp_path, std::ios::binary | std::ios::trunc);
+	if (!output) {
+		error = "cannot open '" + tmp_path + "' for writing";
+		return false;
+	}
+	output.write(source.data(), static_cast<std::streamsize>(source.size()));
+	output.close();
+	if (!output) {
+		error = "failed writing '" + tmp_path + "'";
+		return false;
+	}
+	std::error_code rename_error;
+	std::filesystem::rename(tmp_path, path, rename_error);
+	if (rename_error) {
+		error = "failed renaming '" + tmp_path + "' to '" + path.string() + "': " + rename_error.message();
+		return false;
+	}
+#if !defined(_WIN32)
+	if (chmod(path.c_str(), S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP) < 0) {
+		err_log("Cannot chmod Lua manual handler file '%s'.", path.string().c_str());
+	}
+#endif
+	return true;
+}
+
+// Confirms every currently loaded spell's <manual_cast handler> still resolves against
+// (Lua names) union (C++ names), checking the already-loaded MUD::Spells() rather than
+// re-parsing spells.xml.
+bool ManualHandlerReferencesAreCovered(const std::vector<std::string> &lua_handler_names, std::string &error) {
+	std::set<std::string> known_handlers(lua_handler_names.begin(), lua_handler_names.end());
+	const auto cpp_handlers = CppManualHandlerNames();
+	known_handlers.insert(cpp_handlers.begin(), cpp_handlers.end());
+	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
+		for (const auto &action : MUD::Spell(spell_id).actions.list()) {
+			const auto &handler = action.GetManualHandler();
+			if (!handler.empty() && !known_handlers.contains(handler)) {
+				error = "spell " + NAME_BY_ITEM<ESpell>(spell_id) + ": manual_cast handler '"
+						+ handler + "' would become unresolved";
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// Builds the registry from `directory` and commits it only if every <manual_cast> still
+// resolves; otherwise the live registry is left untouched.
+bool RebuildAndCommitLuaRegistry(const std::filesystem::path &directory, const char *operation,
+		std::string &error) {
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory);
+	if (!lua_registry.success) {
+		error = "реестр Lua-обработчиков не собрался: " + lua_registry.error;
+		return false;
+	}
+	std::string coverage_error;
+	if (!ManualHandlerReferencesAreCovered(lua_registry.handler_names, coverage_error)) {
+		error = "заклинание осталось бы без обработчика: " + coverage_error;
+		return false;
+	}
+	const auto handler_count = lua_registry.handler_names.size();
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
+	LogLuaRegistryLoaded(handler_count, operation);
+	return true;
+}
+
+} // namespace
 
 namespace spells {
 
 using ItemPtr = SpellInfoBuilder::ItemPtr;
 
 void SpellsLoader::Load(DataNode data) {
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(
+			lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
+	if (!lua_registry.success) {
+		err_log("Lua manual handler registry load failed: %s. C++ fallback remains active.",
+				lua_registry.error.c_str());
+	} else {
+		std::string handler_error;
+		if (!ValidateManualHandlerNames(data, lua_registry.handler_names, handler_error)) {
+			err_log("Spell configuration validation failed: %s", handler_error.c_str());
+		}
+	}
 	MUD::Spells().Init(data.Children());
+	if (lua_registry.success) {
+		const auto handler_count = lua_registry.handler_names.size();
+		lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
+		LogLuaRegistryLoaded(handler_count, "loaded");
+	}
+}
+
+SpellsReloadLua PrepareLuaRegistryForSpellsReload(const std::filesystem::path &directory) {
+	SpellsReloadLua result;
+	auto lua_registry = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory);
+	if (lua_registry.success) {
+		result.rebuilt = true;
+		result.handler_names = std::move(lua_registry.handler_names);
+		result.candidate = std::move(lua_registry.candidate);
+		return result;
+	}
+	mudlog(fmt::format("Lua-обработчики заклинаний не перезагружены, работают прежние: {}", lua_registry.error),
+		   LGH, kLvlImmortal, SYSLOG, true);
+	result.handler_names = lua_scripting::LuaScriptEngine::SpellHandlerNames();
+	return result;
 }
 
 void SpellsLoader::Reload(DataNode data) {
-	MUD::Spells().Reload(data.Children());
-	// A reload swaps the whole spell register, so the freshly built
-	// SpellInfo carries an empty talent_patches list -- relink the perks' patches onto it.
+	// A broken .lua file must not hold back a spells.xml edit: the XML reloads against the live
+	// Lua registry, which stays as it is.
+	auto lua = PrepareLuaRegistryForSpellsReload(lua_scripting::LuaScriptEngine::SpellHandlerDirectory());
+	if (!MUD::Spells().Validate(data.Children())) {
+		err_log("Reloading spells was canceled: spell XML validation failed.");
+		return;
+	}
+	std::string handler_error;
+	if (!ValidateManualHandlerNames(data, lua.handler_names, handler_error)) {
+		err_log("Reloading spells was canceled: %s", handler_error.c_str());
+		return;
+	}
+
+	if (!MUD::Spells().Reload(data.Children())) {
+		err_log("Reloading spells was canceled: spell XML commit failed.");
+		return;
+	}
+	if (lua.rebuilt) {
+		lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua.candidate));
+		LogLuaRegistryLoaded(lua.handler_names.size(), "reloaded");
+	}
 	feats::BuildTalentPatchIndex();
+	vedun::RegisterEditorEnums();
+}
+
+// Unlike Reload() above, this never touches spells.xml -- only the one .lua file changes, and
+// only the Lua registry is rebuilt+committed.
+LuaHandlerSaveResult SaveAndReloadLuaSpellHandler(const std::string &name, const std::string &source,
+		const std::filesystem::path &directory) {
+	LuaHandlerSaveResult result;
+	const auto validation = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(name, source);
+	if (!validation.success) {
+		result.error = validation.error;
+		return result;
+	}
+
+	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, name, false);
+	// Keep what is on disk now: if the registry does not take the new version, put it back, so
+	// the file never differs from what the server runs.
+	std::optional<std::string> previous;
+	std::error_code fs_error;
+	if (std::filesystem::exists(path, fs_error)) {
+		std::ifstream input(path, std::ios::binary);
+		std::string content;
+		if (input.is_open()) {
+			content.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+		}
+		if (!input.is_open() || input.bad()) {
+			result.error = "не удалось прочитать прежнюю версию '" + path.string() + "', файл не изменен";
+			return result;
+		}
+		previous = std::move(content);
+	} else if (fs_error) {
+		result.error = "не удалось проверить '" + path.string() + "': " + fs_error.message();
+		return result;
+	}
+
+	std::string write_error;
+	if (!WriteLuaHandlerFile(path, source, write_error)) {
+		result.error = write_error;
+		return result;
+	}
+
+	std::string rebuild_error;
+	if (!RebuildAndCommitLuaRegistry(directory, "hot-reloaded (single handler)", rebuild_error)) {
+		std::string restore_error;
+		if (previous) {
+			WriteLuaHandlerFile(path, *previous, restore_error);
+		} else {
+			std::error_code remove_error;
+			std::filesystem::remove(path, remove_error);
+			if (remove_error) {
+				restore_error = remove_error.message();
+			}
+		}
+		if (restore_error.empty()) {
+			result.error = "файл не изменен: " + rebuild_error;
+		} else {
+			err_log("Cannot restore Lua manual handler file '%s': %s", path.string().c_str(), restore_error.c_str());
+			result.error = rebuild_error + ". Вернуть прежнюю версию '" + path.string()
+					+ "' не удалось: " + restore_error;
+		}
+		return result;
+	}
+	result.success = true;
+	return result;
+}
+
+LuaHandlerSaveResult SaveDisabledLuaSpellHandler(const std::string &name, const std::string &source,
+		const std::filesystem::path &directory) {
+	LuaHandlerSaveResult result;
+	const auto validation = lua_scripting::LuaScriptEngine::ValidateSpellHandlerSource(name, source);
+	if (!validation.success) {
+		result.error = validation.error;
+		return result;
+	}
+	const auto path = lua_scripting::LuaScriptEngine::SpellHandlerPath(directory, name, true);
+	result.success = WriteLuaHandlerFile(path, source, result.error);
+	return result;
+}
+
+LuaHandlerSaveResult SetLuaSpellHandlerEnabled(const std::string &name, bool enabled,
+		const std::filesystem::path &directory) {
+	using lua_scripting::LuaScriptEngine;
+	LuaHandlerSaveResult result;
+	if (!LuaScriptEngine::IsValidSpellHandlerName(name)) {
+		result.error = "некорректное имя обработчика '" + name + "'";
+		return result;
+	}
+	const auto live_path = LuaScriptEngine::SpellHandlerPath(directory, name, false);
+	const auto disabled_path = LuaScriptEngine::SpellHandlerPath(directory, name, true);
+	const auto &from = enabled ? disabled_path : live_path;
+	const auto &to = enabled ? live_path : disabled_path;
+
+	std::error_code fs_error;
+	if (!std::filesystem::exists(from, fs_error)) {
+		result.error = enabled
+				? "выключенного обработчика '" + name + "' нет"
+				: "включенного Lua-обработчика '" + name + "' нет";
+		return result;
+	}
+	if (std::filesystem::exists(to, fs_error)) {
+		result.error = "лежат обе версии, '" + live_path.string() + "' и '" + disabled_path.string()
+				+ "'. Посмотреть выключенную: luaspelledit " + name + " off, удалить ее: luaspells drop " + name;
+		return result;
+	}
+	std::filesystem::rename(from, to, fs_error);
+	if (fs_error) {
+		result.error = "не удалось переименовать '" + from.string() + "': " + fs_error.message();
+		return result;
+	}
+
+	std::string rebuild_error;
+	if (!RebuildAndCommitLuaRegistry(directory,
+			enabled ? "reloaded (handler enabled)" : "reloaded (handler disabled)", rebuild_error)) {
+		std::error_code undo_error;
+		std::filesystem::rename(to, from, undo_error);
+		if (undo_error) {
+			err_log("Cannot rename Lua manual handler '%s' back to '%s': %s",
+					to.string().c_str(), from.string().c_str(), undo_error.message().c_str());
+		}
+		result.error = rebuild_error;
+		return result;
+	}
+	log("Lua manual handler '%s' %s.", name.c_str(), enabled ? "enabled" : "disabled");
+	result.success = true;
+	return result;
+}
+
+LuaHandlerSaveResult DropDisabledLuaSpellHandler(const std::string &name, const std::filesystem::path &directory) {
+	using lua_scripting::LuaScriptEngine;
+	LuaHandlerSaveResult result;
+	if (!LuaScriptEngine::IsValidSpellHandlerName(name)) {
+		result.error = "некорректное имя обработчика '" + name + "'";
+		return result;
+	}
+	const auto live_path = LuaScriptEngine::SpellHandlerPath(directory, name, false);
+	const auto disabled_path = LuaScriptEngine::SpellHandlerPath(directory, name, true);
+	std::error_code fs_error;
+	if (!std::filesystem::exists(disabled_path, fs_error)) {
+		result.error = "выключенной копии '" + name + "' нет";
+		return result;
+	}
+	if (!std::filesystem::exists(live_path, fs_error)) {
+		result.error = "это единственная версия обработчика '" + name + "', ее не удалить. Включить: luaspells on "
+				+ name;
+		return result;
+	}
+	if (!std::filesystem::remove(disabled_path, fs_error) || fs_error) {
+		result.error = "не удалось удалить '" + disabled_path.string() + "': " + fs_error.message();
+		return result;
+	}
+	log("Lua manual handler '%s': stale disabled copy removed.", name.c_str());
+	result.success = true;
+	return result;
 }
 
 // Editor discovery + safe-commit validation.
@@ -50,10 +379,14 @@ std::vector<cfg_manager::EditableElement> SpellsLoader::ListElements() const {
 }
 
 cfg_manager::ValidationResult SpellsLoader::Validate(DataNode &doc) const {
-	if (MUD::Spells().Validate(doc.Children())) {
-		return {true, ""};
+	if (!MUD::Spells().Validate(doc.Children())) {
+		return {false, "Spell data failed to parse (see syslog for the offending spell/attribute)."};
 	}
-	return {false, "Spell data failed to parse (see syslog for the offending spell/attribute)."};
+	std::string handler_error;
+	if (!ValidateManualHandlerNames(doc, lua_scripting::LuaScriptEngine::SpellHandlerNames(), handler_error)) {
+		return {false, handler_error};
+	}
+	return {true, ""};
 }
 
 std::string SpellsLoader::CanonicalElementId(const std::string &id) const {
@@ -159,16 +492,9 @@ ItemPtr SpellInfoBuilder::ParseSpell(DataNode node) {
 		node.GoToParent();
 	}
 	ParseActions(info, node);
-	// A <manual_cast> handler name must resolve to a registered handler.
-	for (const auto &act : info->actions.list()) {
-		const std::string &mh = act.GetManualHandler();
-		if (!mh.empty() && !IsManualHandlerRegistered(mh)) {
-			char buf[160];
-			snprintf(buf, sizeof(buf), "Spell %s: unknown <manual_cast> handler '%s'.",
-					 NAME_BY_ITEM(info->GetId()).c_str(), mh.c_str());
-			mudlog(buf, CMP, kLvlGod, SYSLOG, true);
-		}
-	}
+	// <manual_cast> handler names are not checked here: this parse sees only the live Lua registry,
+	// while Load/Reload/Validate check them (ValidateManualHandlerNames) against the registry being
+	// loaded -- a check here flagged every handler that exists only in a new Lua file.
 
 	// #4220: флаги стадий и секции действий должны сходиться -- иначе заклинание молча ничего не
 	// делает (или не делает части). Только лог: конфиг всё равно грузится.

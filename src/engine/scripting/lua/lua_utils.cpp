@@ -262,6 +262,13 @@ LuaRuntimeLimitsScope::LuaRuntimeLimitsScope(lua_State *state, LuaExecutionBudge
 	budget.instructions_left = kLuaInstructionBudget;
 	budget.exhausted = false;
 	lua_pushlightuserdata(state, &kLuaExecutionBudgetRegistryKey);
+	lua_rawget(state, LUA_REGISTRYINDEX);
+	budget.previous = static_cast<LuaExecutionBudget *>(lua_touserdata(state, -1));
+	lua_pop(state, 1);
+	budget.previous_hook = lua_gethook(state);
+	budget.previous_hook_mask = lua_gethookmask(state);
+	budget.previous_hook_count = lua_gethookcount(state);
+	lua_pushlightuserdata(state, &kLuaExecutionBudgetRegistryKey);
 	lua_pushlightuserdata(state, &budget);
 	lua_rawset(state, LUA_REGISTRYINDEX);
 	lua_sethook(state, LuaInstructionHook, LUA_MASKCOUNT, kLuaInstructionHookStep);

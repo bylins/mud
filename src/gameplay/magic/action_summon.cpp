@@ -23,7 +23,7 @@ static MobVnum PickNecroMobForCorpse(CharData *ch, int corpse_mob_level) {
 
 // Rename a resurrection mob as "умертвие <его_имя>" in all six cases; kFuryOfDarkness adds +20%
 // dam/hit/HR.
-static void RenameAsUndead(CharData *ch, CharData *mob) {
+void RenameAsUndead(CharData *ch, CharData *mob) {
 	ClearMinionTalents(mob);
 	if (mob->IsFlagged(EMobFlag::kNoGroup)) {
 		mob->UnsetFlag(EMobFlag::kNoGroup);
@@ -81,7 +81,7 @@ static void EnhanceAnimateDead(CharData *ch, CharData *mob, MobVnum mob_num,
 }
 
 // Spill the corpse's contents into the caster's room (decay-checking each item) and extract it.
-static void SpillCorpseContents(CharData *ch, ObjData *obj) {
+void SpillCorpseContents(CharData *ch, ObjData *obj) {
 	for (ObjData *tobj = obj->get_contains(); tobj; ) {
 		ObjData *next_obj = tobj->get_next_content();
 		RemoveObjFromObj(tobj);
