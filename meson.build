@@ -695,6 +695,7 @@ main_sources = files(
   'src/gameplay/mechanics/initiative.cpp',
   'src/utils/id_converter.cpp',
   'src/utils/utils_time.cpp',
+  'src/utils/accum_profiler.cpp',
   'src/gameplay/mechanics/title.cpp',
   'src/gameplay/statistics/top.cpp',
   'src/utils/utils.cpp',

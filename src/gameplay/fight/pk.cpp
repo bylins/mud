@@ -33,6 +33,7 @@
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/mechanics/groups.h"
 #include "engine/db/player_index.h"
+#include "utils/accum_profiler.h"
 
 void SetWait(CharData *ch, int waittime, int victim_in_room);
 
@@ -366,6 +367,7 @@ void pk_increment_gkill(CharData *agressor, CharData *victim) {
 }
 
 bool pk_agro_action(CharData *agressor, CharData *victim) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "pk_agro");
 	pk_translate_pair(&agressor, &victim);
 	if (victim == nullptr) {
 		return false;

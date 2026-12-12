@@ -616,6 +616,7 @@ void gettimeofday(struct timeval *t, void *dummy)
 
 #include <iostream>
 #include "gameplay/mechanics/sight.h"
+#include "utils/accum_profiler.h"
 
 int main_function(int argc, char **argv) {
 #ifdef TEST_BUILD
@@ -2847,6 +2848,7 @@ void act(const char *str,
 		 const std::string &kick_type) {
 	int to_sleeping, check_deaf, check_nodeaf, to_arena = 0, arena_room_rnum;
 	int to_brief_shields = 0, to_no_brief_shields = 0;
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "act");
 
 	if (!str || !*str) {
 		return;
