@@ -1050,6 +1050,12 @@ void ZoneTransformCMD(ZoneRnum zrn_to, ZoneRnum zrn_from, std::vector<ZrnComplex
 				break;
 			case 'P': TRANS_OBJ(arg1)
 				TRANS_OBJ(arg3)
+				// arg2 у P -- внум комнаты, а не рнум: ResolveZoneCmdVnumArgsToRnums его не переводит,
+				// рнум берет сам сброс зоны. Поэтому TRANS_ROOM тут не годится, сдвигаем внум.
+				if (zone_table[zrn_from].cmd[subcmd].arg2 / 100 == zone_table[zrn_from].vnum) {
+					zone_table[zrn_to].cmd[subcmd].arg2 =
+						zone_table[zrn_to].vnum * 100 + zone_table[zrn_from].cmd[subcmd].arg2 % 100;
+				}
 				break;
 			case 'G': [[fallthrough]];
 			case 'E': TRANS_OBJ(arg1)

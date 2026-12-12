@@ -3280,6 +3280,20 @@ void ZoneReset::ResetZoneEssential() {
 							if (!(obj_to = GetObjByRnumInContent(reset_cmd.arg3, world[arg2]->contents))) {
 								break;
 							}
+						} else if (zone_data.vnum >= dungeons::kZoneStartDungeons) {
+							// В данже контейнер ищем только внутри него самого. Номера данжей
+							// переиспользуются, и предмет с тем же рнумом от прошлой копии другой
+							// зоны может лежать где угодно в мире -- поиск по всему миру находил его,
+							// и команда отключалась с "attempt put obj to non container".
+							const auto zone_vnum = zone_data.vnum;
+							const auto container = world_objects.find_if([&reset_cmd, zone_vnum](const ObjData::shared_ptr &o) {
+								const auto room = get_room_where_obj(o.get());
+								return o->get_rnum() == reset_cmd.arg3 && room != kNowhere && room / 100 == zone_vnum;
+							});
+							if (!(obj_to = container.get())) {
+								LogZoneError(zone_data, cmd_no, "target obj not found in dungeon, command omited");
+								break;
+							}
 						} else {
 							if (!(obj_to = target_resolver::FindObjByRnum(reset_cmd.arg3))) {
 								LogZoneError(zone_data, cmd_no, "target obj not found in word, command omited");
@@ -3288,6 +3302,26 @@ void ZoneReset::ResetZoneEssential() {
 						}
 						if (obj_to->get_type() != EObjType::kContainer) {
 							LogZoneError(zone_data, cmd_no, "attempt put obj to non container, omited");
+							// Какой предмет нашелся вместо контейнера: без этого причину не установить
+							// (09.12.2026 в данже 30000 так и осталось неизвестным, что это было).
+							std::string where;
+							if (obj_to->get_in_room() != kNowhere) {
+								where = fmt::format("в комнате {}", GET_ROOM_VNUM(obj_to->get_in_room()));
+							} else if (obj_to->get_worn_by()) {
+								where = fmt::format("надет на {}", GET_NAME(obj_to->get_worn_by()));
+							} else if (obj_to->get_carried_by()) {
+								where = fmt::format("у {}", GET_NAME(obj_to->get_carried_by()));
+							} else if (obj_to->get_in_obj()) {
+								where = fmt::format("в контейнере {} #{}",
+									obj_to->get_in_obj()->get_short_description(), obj_to->get_in_obj()->get_vnum());
+							} else {
+								where = "вне мира";
+							}
+							mudlog(fmt::format("SYSERR: ...found instead: {} #{} (type {}, id {}, parent rnum {}), {}, комната {}",
+									obj_to->get_short_description(), obj_to->get_vnum(),
+									NAME_BY_ITEM(obj_to->get_type()), obj_to->get_id(), obj_to->get_parent_rnum(),
+									where, get_room_where_obj(obj_to)),
+								NRM, kLvlGod, SYSLOG, true);
 							reset_cmd.command = '*';
 							break;
 						}

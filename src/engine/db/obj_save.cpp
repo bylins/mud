@@ -115,6 +115,14 @@ enum {
 	RENT_TIMEDOUT, // заренчен после idle_rent_time
 };
 
+// Граница записи: '#' (следующий предмет) или '$' (конец файла) -- только в начале строки.
+// Внутри значения это обычные символы: savevar пишет в DGsc переменные через '#'
+// ("DGsc: mstime 1796990483#~"), и раньше чтение рвалось на таком поле, а все вещи
+// после него пропадали. start -- позиция, с которой начали читать: она всегда начало строки.
+static bool AtRecordBoundary(const char *pos, const char *start) {
+	return (*pos == DIV_CHAR || *pos == END_CHAR) && (pos == start || pos[-1] == END_LINE);
+}
+
 // issue #3568: все вызывающие передают буфер размера kMaxStringLength, поэтому
 // пишем не дальше него -- иначе строка из файла длиннее буфера затирала память
 // за границей (порча кучи/стека). При переполнении обрезаем и пишем в лог.
@@ -125,7 +133,8 @@ int get_buf_line(char **source, char *target) {
 	int empty = true;
 
 	*target = '\0';
-	for (; **source && **source != DIV_CHAR && **source != END_CHAR; (*source)++) {
+	const char *const start = *source;
+	for (; **source && !AtRecordBoundary(*source, start); (*source)++) {
 		if (**source == '\r')
 			continue;
 		if (**source == END_LINE) {
@@ -161,7 +170,8 @@ int get_buf_lines(char **source, char *target) {
 	bool truncated = false;
 
 	*target = '\0';
-	for (; **source && **source != DIV_CHAR && **source != END_CHAR; (*source)++) {
+	const char *const start = *source;
+	for (; **source && !AtRecordBoundary(*source, start); (*source)++) {
 		if (**source == END_LINES) {
 			(*source)++;
 			if (**source == '\r')

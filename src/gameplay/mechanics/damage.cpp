@@ -42,6 +42,7 @@
 #include <chrono>
 
 #include <fmt/format.h>
+#include "utils/accum_profiler.h"
 
 void TryRemoveExtrahits(CharData *ch, CharData *victim);
 
@@ -629,6 +630,7 @@ void Damage::PerformPostInit(CharData *ch, CharData *victim) {
 // обработка щитов, зб, поглощения, сообщения для огн. щита НЕ ЗДЕСЬ
 // возвращает сделанный дамаг
 int Damage::Process(CharData *ch, CharData *victim) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "damage");
 	PerformPostInit(ch, victim);
 	if (victim->in_room == kNowhere || ch->in_room == kNowhere || ch->in_room != victim->in_room) {
 		log("SYSERR: Attempt to damage '%s' in room kNowhere by '%s'.",
@@ -837,19 +839,39 @@ int Damage::Process(CharData *ch, CharData *victim) {
 
 	dam = std::clamp(dam, 0, kMaxHits);
 	if (dam >= 0) {
-		if (dmg_type == fight::kPhysDmg) {
-			if (!damage_mtrigger(ch, victim, dam, MUD::Skill(skill_id).GetName(), 1, wielded))
-				return 0;
-		} else if (dmg_type == fight::kMagicDmg) {
-			// spell_id is kUndefined for spell-less magic damage (e.g. mob breath, which
-			// is magic melee of an element). Use an empty name rather than looking up an
-			// invalid spell.
-			const char *dmg_name = (spell_id > ESpell::kUndefined) ? MUD::Spell(spell_id).GetCName() : "";
-			if (!damage_mtrigger(ch, victim, dam, dmg_name, 0, wielded))
-				return 0;
-		} else if (dmg_type == fight::kPoisonDmg) {
-			if (!damage_mtrigger(ch, victim, dam, MUD::Spell(spell_id).GetCName(), 2, wielded))
-				return 0;
+		// Триггер урона моба видит урон любого типа. is_skill: 0 -- магический, 1 -- физический,
+		// 2 -- ядовитый, 3 -- чистый (odamage/mdamage/wdamage без типа), 4 -- неопределенный (ловушки).
+		// name -- умение для физического урона, заклинание для остальных; если его нет (простой удар,
+		// дыхание моба, урон из триггера), то пустая строка, а не "!undef!".
+		const char *skill_name = (skill_id != ESkill::kUndefined) ? MUD::Skill(skill_id).GetName() : "";
+		const char *spell_name = (spell_id > ESpell::kUndefined) ? MUD::Spell(spell_id).GetCName() : "";
+		const char *dmg_name;
+		int is_skill;
+		switch (dmg_type) {
+			case fight::kPhysDmg:
+				is_skill = 1;
+				dmg_name = *skill_name ? skill_name : spell_name;
+				break;
+			case fight::kMagicDmg:
+				is_skill = 0;
+				dmg_name = *spell_name ? spell_name : skill_name;
+				break;
+			case fight::kPoisonDmg:
+				is_skill = 2;
+				dmg_name = *spell_name ? spell_name : skill_name;
+				break;
+			case fight::kPureDmg:
+				is_skill = 3;
+				dmg_name = *spell_name ? spell_name : skill_name;
+				break;
+			default:
+				is_skill = 4;
+				dmg_name = *spell_name ? spell_name : skill_name;
+				break;
+		}
+		utils::CAccumScope trigger_scope(utils::ViolenceProfiler(), "damage.trigger");
+		if (!damage_mtrigger(ch, victim, dam, dmg_name, is_skill, wielded)) {
+			return 0;
 		}
 	}
 	if (!InTestZone(ch)) {
@@ -956,6 +978,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		brief_shields_ = buf_;
 	}
 	// сообщения об ударах //
+	utils::CAccumScope messages_scope(utils::ViolenceProfiler(), "damage.messages");
 	// issue.character-affect-triggers: affect-owned damage flavor (a kDispell trap, a DoT) FULLY
 	// replaces the generic combat message AND the char_dam_message severity line -- the affect speaks
 	// for itself. $n = ch, $N = victim; a self-damage affect (ch == victim) uses only ToChar/ToRoom.
@@ -982,6 +1005,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		/// Use SendMsgToChar -- act() doesn't send message if you are DEAD.
 		char_dam_message(dam, ch, victim, flags[fight::kNoFleeDmg]);
 	}
+	messages_scope.Stop();
 
 	// Триггер "удар оружием" (issue #4354): после строки удара, но до смерти -- на смертельном
 	// ударе цель еще здесь.
@@ -1015,6 +1039,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 
 	// жертва умирает //
 	if (victim->GetPosition() == EPosition::kDead) {
+		utils::CAccumScope death_scope(utils::ViolenceProfiler(), "damage.death");
 		ProcessDeath(ch, victim);
 		return -1;
 	}
