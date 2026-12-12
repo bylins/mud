@@ -580,6 +580,14 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 		position = 5; // слот тело
 		break;
 	}
+	// Повторный каст подчинения на своего же маг-зверя снова приходит сюда, а свое снаряжение
+	// маг-зверь не снимает: слот уже занят вещью с прошлого раза. EquipObj тогда только пишет
+	// "Char is already equipped", а новая вещь остается в мире без места до перезагрузки.
+	// Оставляем прежнюю, лишнюю сразу убираем.
+	if (GET_EQ(ch, position)) {
+		ExtractObjFromWorld(obj.get(), false);
+		return;
+	}
 	// одеваем шмотки
 	EquipObj(ch, obj.get(), position, CharEquipFlags());
 }
