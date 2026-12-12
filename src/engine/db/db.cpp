@@ -3280,6 +3280,20 @@ void ZoneReset::ResetZoneEssential() {
 							if (!(obj_to = GetObjByRnumInContent(reset_cmd.arg3, world[arg2]->contents))) {
 								break;
 							}
+						} else if (zone_data.vnum >= dungeons::kZoneStartDungeons) {
+							// В данже контейнер ищем только внутри него самого. Номера данжей
+							// переиспользуются, и предмет с тем же рнумом от прошлой копии другой
+							// зоны может лежать где угодно в мире -- поиск по всему миру находил его,
+							// и команда отключалась с "attempt put obj to non container".
+							const auto zone_vnum = zone_data.vnum;
+							const auto container = world_objects.find_if([&reset_cmd, zone_vnum](const ObjData::shared_ptr &o) {
+								const auto room = get_room_where_obj(o.get());
+								return o->get_rnum() == reset_cmd.arg3 && room != kNowhere && room / 100 == zone_vnum;
+							});
+							if (!(obj_to = container.get())) {
+								LogZoneError(zone_data, cmd_no, "target obj not found in dungeon, command omited");
+								break;
+							}
 						} else {
 							if (!(obj_to = target_resolver::FindObjByRnum(reset_cmd.arg3))) {
 								LogZoneError(zone_data, cmd_no, "target obj not found in word, command omited");
