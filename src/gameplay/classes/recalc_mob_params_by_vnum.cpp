@@ -5,6 +5,7 @@
  * \brief Пересчёт параметров мобов по зонам/ролям.
  **/
 
+#include "gameplay/classes/recalc_mob_params_by_vnum.h"
 #include "gameplay/classes/mob_classes_info.h"
 #include "gameplay/mechanics/minions.h"
 #include "engine/entities/char_data.h"
@@ -12,6 +13,10 @@
 #include "gameplay/magic/magic.h"
 #include "utils/utils.h"
 #include "gameplay/mechanics/dungeons.h"
+
+#include <set>
+#include <string>
+#include <vector>
 
 static constexpr int kWorstPossibleSaving = 300;
 static constexpr int kMaxMobResist = 95;
@@ -169,6 +174,86 @@ static const mob_classes::MobClassInfo *FindMobClassInfoPlain(EMobClass id) {
 	return nullptr;
 }
 
+// Роли, с которыми моб будет пересчитан: его собственные, разбойник при стабе, треш при пустом списке.
+// Ничего не меняет -- ApplyMobParams проставляет эти роли сам, уже после проверки, что есть по чему считать.
+static std::vector<EMobClass> RolesToApply(const CharData *ch) {
+	std::vector<EMobClass> roles;
+	for (int role_index = (int)EMobClass::kBoss; role_index < (int)EMobClass::kTotal; ++role_index) {
+		const auto role = (EMobClass)role_index;
+		if (HasRole(ch, role) || (role == EMobClass::kRogue && GetSkill(ch, ESkill::kBackstab) > 0)) {
+			roles.push_back(role);
+		}
+	}
+	if (roles.empty()) {
+		roles.push_back(EMobClass::kTrash);
+	}
+	return roles;
+}
+
+// Есть ли хоть у одной роли моба доступный класс. Без него пересчитывать моба не по чему.
+static bool HasClassToApply(const CharData *ch) {
+	for (const auto role : RolesToApply(ch)) {
+		if (FindMobClassInfoPlain(role)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Мобы зоны, которых пересчёт пропустил: ни у одной их роли нет доступного класса. Копит их по зоне,
+// чтобы написать в лог одну строку на зону, а не по строке на моба.
+class SkippedMobsLog {
+ public:
+	void Add(const CharData *ch) {
+		++count_;
+		if (vnums_.size() < kMaxVnums) {
+			vnums_.push_back(ch->get_rnum() >= 0 ? GET_MOB_VNUM(ch) : -1);
+		}
+		for (const auto role : RolesToApply(ch)) {
+			roles_.insert(role);
+		}
+	}
+
+	void Write(int zone_vnum) const {
+		if (count_ == 0) {
+			return;
+		}
+		std::string roles;
+		for (const auto role : roles_) {
+			if (!roles.empty()) {
+				roles += ", ";
+			}
+			roles += NAME_BY_ITEM(role);
+		}
+		std::string vnums;
+		for (const auto vnum : vnums_) {
+			if (!vnums.empty()) {
+				vnums += ", ";
+			}
+			vnums += std::to_string(vnum);
+		}
+		if (count_ > vnums_.size()) {
+			vnums += ", ...";
+		}
+		err_log("Mob class recalc: zone %d, %zu mob(s) left unchanged, no available mob class for roles %s (mobs %s).",
+				zone_vnum, count_, roles.c_str(), vnums.c_str());
+	}
+
+ private:
+	static constexpr std::size_t kMaxVnums = 10;
+	std::size_t count_{0};
+	std::vector<int> vnums_;
+	std::set<EMobClass> roles_;
+};
+
+// Ставит модификатор так, чтобы полный спасбросок моба стал равен desired. Сначала обнуляем
+// модификатор: CalcSaving учитывает его, а нам нужна база без него.
+static void ApplyDesiredSaving(CharData *ch, ESaving saving, int desired) {
+	SetSave(ch, saving, 0);
+	const int basic_saving = CalcSaving(ch, ch, saving, false);
+	SetSave(ch, saving, desired - basic_saving);
+}
+
 static void RemoveAllMobSpells(CharData *ch) {
 
 	ch->mob_specials.have_spell = false;
@@ -242,8 +327,15 @@ static EBaseStat BaseStatByIndex(int idx) {
 //
 // Возвращает true, если хоть что-то было применено.
 //
-static bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
+bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 	if (!ch || !ch->IsNpc() || IsCharmice(ch)) {
+		return false;
+	}
+
+	// Ни одного класса для ролей моба (файла нет, класс выключен): пересчёт снял бы флаги, стёр
+	// умения и заклинания и выставил худшие спасброски, ничего не дав взамен. Моба не трогаем.
+	// В лог пишет RecalcMobParamsInZone, одной строкой на зону.
+	if (!HasClassToApply(ch)) {
 		return false;
 	}
 
@@ -363,17 +455,16 @@ static bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty)
 
 	int applied_any = 0;
 
-	// сбрасываем модификаторы сейвов (чтобы потом в итоге получить ровно то, что в конфиге)
-	SetSave(ch, ESaving::kWill, 0);
-	SetSave(ch, ESaving::kCritical, 0);
-	SetSave(ch, ESaving::kStability, 0);
-	SetSave(ch, ESaving::kReflex, 0);
-
-	// desired = ИТОГОВЫЕ ("полные") сейвы из конфига
+	// desired = ИТОГОВЫЕ ("полные") сейвы из конфига. Спасбросок, который не задал ни один класс,
+	// остаётся мобу как есть: без этого он получал бы kWorstPossibleSaving.
 	int desired_will = kWorstPossibleSaving;
 	int desired_crit = kWorstPossibleSaving;
 	int desired_stab = kWorstPossibleSaving;
 	int desired_refl = kWorstPossibleSaving;
+	bool has_will = false;
+	bool has_crit = false;
+	bool has_stab = false;
+	bool has_refl = false;
 
 	int best_base[6];
 	int has_base[6];
@@ -435,18 +526,22 @@ static bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty)
 			switch (id) {
 			case ESaving::kWill:
 				if (base_value < desired_will) { desired_will = base_value; }
+				has_will = true;
 				applied_any = 1;
 				break;
 			case ESaving::kCritical:
 				if (base_value < desired_crit) { desired_crit = base_value; }
+				has_crit = true;
 				applied_any = 1;
 				break;
 			case ESaving::kStability:
 				if (base_value < desired_stab) { desired_stab = base_value; }
+				has_stab = true;
 				applied_any = 1;
 				break;
 			case ESaving::kReflex:
 				if (base_value < desired_refl) { desired_refl = base_value; }
+				has_refl = true;
 				applied_any = 1;
 				break;
 			default:
@@ -952,18 +1047,19 @@ static bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty)
 		}
 	}
 
-	// --- Применяем окончательные сависы ---
-	int basic_saving = CalcSaving(ch, ch, ESaving::kWill, false);
-	SetSave(ch, ESaving::kWill, desired_will - basic_saving);
-
-	basic_saving = CalcSaving(ch, ch, ESaving::kCritical, false);
-	SetSave(ch, ESaving::kCritical, desired_crit - basic_saving);
-
-	basic_saving = CalcSaving(ch, ch, ESaving::kStability, false);
-	SetSave(ch, ESaving::kStability, desired_stab - basic_saving);
-
-	basic_saving = CalcSaving(ch, ch, ESaving::kReflex, false);
-	SetSave(ch, ESaving::kReflex, desired_refl - basic_saving);
+	// --- Применяем окончательные сависы (только заданные классами) ---
+	if (has_will) {
+		ApplyDesiredSaving(ch, ESaving::kWill, desired_will);
+	}
+	if (has_crit) {
+		ApplyDesiredSaving(ch, ESaving::kCritical, desired_crit);
+	}
+	if (has_stab) {
+		ApplyDesiredSaving(ch, ESaving::kStability, desired_stab);
+	}
+	if (has_refl) {
+		ApplyDesiredSaving(ch, ESaving::kReflex, desired_refl);
+	}
 
 	// --- Проставляем окончательные способности ---
 	for (const auto &feat_pair : configured_feats) {
@@ -990,9 +1086,16 @@ void RecalcMobParamsInZone(int zone_vnum, int remorts, int level, int difficulty
 	MobRnum mrn_first = zone_table[zrn].RnumMobsLocation.first;
 	MobRnum mrn_last = zone_table[zrn].RnumMobsLocation.second;
 
+	SkippedMobsLog skipped;
 	for (MobRnum mrn = mrn_first; mrn <= mrn_last; ++mrn) {
-		ApplyMobParams(&mob_proto[mrn], level, remorts, difficulty);
+		CharData *mob = &mob_proto[mrn];
+		if (!HasClassToApply(mob)) {
+			skipped.Add(mob);
+			continue;
+		}
+		ApplyMobParams(mob, level, remorts, difficulty);
 	}
+	skipped.Write(zone_vnum);
 }
 
 // --------------------- Проставить уровни мобам ---------------------------

@@ -140,6 +140,7 @@ test_sources = files(
     'yaml_error_context.cpp',
     'map.sign.cpp',
     'mob_classes.loader.cpp',
+    'mob_classes.recalc.cpp',
     'world_load_order.cpp',
     'obj_decay_manager.cpp',
     # char.utilities.cpp removed: test_utils::CharacterBuilder is now an
