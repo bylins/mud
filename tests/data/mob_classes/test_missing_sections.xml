@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: each class lacks one optional section, the sections after it are present -->
+<mob_classes>
+    <global_vars lvl_per_difficulty="5" boss_add_lvl="10"/>
+    <!-- no <savings> -->
+    <mobclass id="kTrash" mode="kEnabled">
+        <base_stats>
+            <stat id="kStr" base="11" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </base_stats>
+        <resistances>
+            <resistance id="kFire" base="12" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </resistances>
+        <combat_stats>
+            <param id="kHitPoints" base="13" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </combat_stats>
+        <name rus="Trash" eng="TrashEng"/>
+        <skills>
+            <skill id="kPunch" base="14" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </skills>
+        <spells>
+            <spell id="kCureLight" base="15" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </spells>
+        <feats>
+            <feat id="kBerserker" threshold_mort="16"/>
+        </feats>
+    </mobclass>
+    <!-- no <skills> -->
+    <mobclass id="kBoss" mode="kEnabled">
+        <savings>
+            <saving id="kWill" base="21" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </savings>
+        <spells>
+            <spell id="kCureLight" base="25" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        </spells>
+        <feats>
+            <feat id="kBerserker" threshold_mort="26"/>
+        </feats>
+    </mobclass>
+</mob_classes>

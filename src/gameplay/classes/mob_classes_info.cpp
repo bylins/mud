@@ -186,7 +186,9 @@ void MobClassInfoBuilder::ParseBaseStats(ItemPtr &info, DataNode &node) {
 // ----- Savings -----
 
 void MobClassInfoBuilder::ParseSavings(ItemPtr &info, DataNode &node) {
-    node.GoToChild("savings");
+    if (!node.GoToChild("savings")) {
+        return;
+    }
     ParseSavingsData(info, node);
     node.GoToParent();
 }
@@ -360,7 +362,9 @@ void MobClassInfoBuilder::ParseCombatStatsData(ItemPtr &info, DataNode &node) {
 // ----- Skills -----
 
 void MobClassInfoBuilder::ParseMobSkills(ItemPtr &info, DataNode &node) {
-    node.GoToChild("skills");
+    if (!node.GoToChild("skills")) {
+        return;
+    }
     ParseMobSkillsData(info, node);
     node.GoToParent();
 }

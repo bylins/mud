@@ -218,6 +218,7 @@ files_to_copy = [
     ['data/boards/news.sample',       'data/boards/news.sample'],
     ['data/mob_classes/test_initial.xml', 'data/mob_classes/test_initial.xml'],
     ['data/mob_classes/test_updated.xml', 'data/mob_classes/test_updated.xml'],
+    ['data/mob_classes/test_missing_sections.xml', 'data/mob_classes/test_missing_sections.xml'],
     ['data/msg_container/test_messages.xml', 'data/msg_container/test_messages.xml'],
 ]
 

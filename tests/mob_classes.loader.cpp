@@ -48,4 +48,32 @@ TEST_F(MobClassesLoaderTest, Reload_WithGlobalVarsInXml_ReplacesData) {
 	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kBoss));
 }
 
+// <savings> and <skills> are optional, like the other sections. A class without one of them must
+// still read every section after it. Before the fix, the missing section moved the parser from
+// <mobclass> up to the root, and the later sections were silently lost.
+TEST_F(MobClassesLoaderTest, MissingSection_LaterSectionsStillParsed) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode data("data/mob_classes/test_missing_sections.xml");
+	loader.Reload(data);
+
+	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
+	const auto &no_savings = MUD::MobClasses()[EMobClass::kTrash];
+	EXPECT_TRUE(no_savings.savings_map.empty());
+	EXPECT_EQ(11, no_savings.base_stats_map.at(EBaseStat::kStr).base);
+	EXPECT_EQ(12, no_savings.resists_map.at(EResist::kFire).base);
+	ASSERT_TRUE(no_savings.has_hit_points);
+	EXPECT_EQ(13, no_savings.hit_points.base);
+	EXPECT_STREQ("TrashEng", no_savings.GetAbbr());
+	EXPECT_EQ(14, no_savings.mob_skills_map.at(ESkill::kPunch).base);
+	EXPECT_EQ(15, no_savings.mob_spells_map.at(ESpell::kCureLight).base);
+	EXPECT_EQ(16, no_savings.mob_feats_map.at(EFeat::kBerserker));
+
+	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
+	const auto &no_skills = MUD::MobClasses()[EMobClass::kBoss];
+	EXPECT_EQ(21, no_skills.savings_map.at(ESaving::kWill).base);
+	EXPECT_TRUE(no_skills.mob_skills_map.empty());
+	EXPECT_EQ(25, no_skills.mob_spells_map.at(ESpell::kCureLight).base);
+	EXPECT_EQ(26, no_skills.mob_feats_map.at(EFeat::kBerserker));
+}
+
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
