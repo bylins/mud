@@ -529,6 +529,20 @@ TEST_F(MobAutobalance, SpellRefill_UsesBalancedCharges) {
 	EXPECT_EQ(10, GET_SPELL_MEM(&mob_autobalance::GetProtoFor(mob.get()), ESpell::kCureLight));
 }
 
+// A boss always gets the top of the zone's range, whatever its own remorts, and 5 more levels on top:
+// remorts 10 at level 15, morale (30 + 2 * 10) * 15 / 30 = 25.
+TEST_F(MobAutobalance, Boss_GetsMaxRemortsAndBossLevels) {
+	proto().set_role(RoleBit(EMobClass::kBoss), true);
+	mob_autobalance::RebuildMob(0);
+	auto mob = Load();
+	EXPECT_EQ(15, GetRealLevel(mob.get()));
+	EXPECT_EQ(25, GET_MORALE(mob));
+
+	proto().set_remort(7);
+	mob_autobalance::RebuildMob(0);
+	EXPECT_EQ(25, GET_MORALE(Load()));
+}
+
 // Raised undead and other allies are not the zone's mobs: they always use the author's prototype.
 TEST_F(MobAutobalance, UncountedInstance_UsesPrototype) {
 	auto mob = std::make_shared<CharData>(proto());

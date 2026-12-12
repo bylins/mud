@@ -51,8 +51,12 @@ void Build(MobRnum rnum) {
 	}
 	const auto &zone = zone_table[zrn];
 	const CharData &proto = mob_proto[rnum];
-	const int remorts = std::clamp(proto.get_remort(), zone.autobalance_remort_min,
-								   std::max(zone.autobalance_remort_min, zone.autobalance_remort_max));
+	// Босс всегда получает верхний край диапазона зоны (добавку уровня босса к нему прибавит
+	// ApplyMobParams), остальные -- свои перевоплощения, сдвинутые в диапазон.
+	const int remort_max = std::max(zone.autobalance_remort_min, zone.autobalance_remort_max);
+	const int remorts = proto.get_role(RoleBit(EMobClass::kBoss))
+		? remort_max
+		: std::clamp(proto.get_remort(), zone.autobalance_remort_min, remort_max);
 
 	BalancedProto balanced(new CharData(proto));
 	if (!ApplyMobParams(balanced.get(), zone.vnum, proto.GetLevel(), remorts, 0)) {

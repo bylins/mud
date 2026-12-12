@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- mob_classes XML for unit tests: zone autobalancing. Values grow by 2 per remort (threshold 100, so
-     every remort counts at low_increment) and scale by level / 30. -->
+     every remort counts at low_increment) and scale by level / 30. A boss gets 5 more levels. -->
 <mob_classes>
     <global_vars>
         <lvl_per_dungeon_difficulty val="5"/>
-        <boss_add_lvl val="0"/>
+        <boss_add_lvl val="5"/>
         <remort_weight_in_levels val="0"/>
     </global_vars>
     <mobclass id="kTrash" mode="kEnabled">
