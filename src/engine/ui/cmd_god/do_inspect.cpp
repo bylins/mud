@@ -116,6 +116,7 @@ class ExtractedCharacterInfo {
 void ExtractedCharacterInfo::ExtractDataFromIndex(const PlayerIndexElement &index) {
 	online_ = (DescriptorByUid(index.uid()) != nullptr);
 	name_ = (index.name().empty() ? kUndefined : index.name());
+	native_text::capitalize_first(name_);
 	mail_ = (index.mail.empty() ? kUndefined : index.mail);
 	last_ip_ = (index.last_ip.empty() ? kIpNotTracked : index.last_ip);
 	class_name_ = MUD::Class(index.plr_class).GetName();
@@ -594,7 +595,7 @@ void InspectRequestChar::NoteVictimInfo(const PlayerIndexElement &index) {
 	mail_ = (index.mail.empty() ? kUndefined : index.mail);
 	last_ip_ = (index.last_ip.empty() ? kIpNotTracked : index.last_ip);
 	report_generator_.SetReportHeader(fmt::format(
-		"Incpecting character (e-mail or last IP): {}{}{}. E-mail: {} Last IP: {}\r\n",
+		"Inspecting character (e-mail or last IP): {}{}{}. E-mail: {} Last IP: {}\r\n",
 		kColorWht,
 		RawText(GetRequestText()),
 		kColorNrm,
