@@ -178,6 +178,51 @@ TEST_F(MobClassesRecalc, MobOwnValue_NotInCompetition) {
 	EXPECT_EQ(7, GET_DR(mob));
 }
 
+// A difficulty step moves the experience level by lvl_per_dungeon_difficulty from the config, as it
+// moves the mob level. Before the fix the experience level moved by a hardcoded 5.
+TEST_F(MobClassesRecalc, ExpLevel_UsesLvlPerDifficulty) {
+	LoadClasses("data/mob_classes/test_exp_difficulty.xml");
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 30, 0, 1));
+	// mob level 30 + 10; exp level 30 + 10 = 40: 300 * 40 / 30
+	EXPECT_EQ(40, GetRealLevel(mob.get()));
+	EXPECT_EQ(400, mob->get_exp());
+}
+
+// Below level 1 the experience is divided by 1 + the number of whole difficulty steps under it.
+// Player level 6, difficulty -1: exp level 6 - 10 = -4, five levels under 1, one step: 10 / 2.
+// With the old 5 the exp level was 1 and nothing was divided.
+TEST_F(MobClassesRecalc, ExpLevelUnderflow_UsesLvlPerDifficulty) {
+	LoadClasses("data/mob_classes/test_exp_difficulty.xml");
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 6, 0, -1));
+	EXPECT_EQ(5, mob->get_exp());
+}
+
+// Remorts raise the mob level by remort_weight_in_levels each (2 in the test file), in any zone.
+// Difficulty counts only in a dungeon: a regular zone has none, whatever was passed.
+TEST_F(MobClassesRecalc, Level_RemortsEverywhere_DifficultyOnlyInDungeon) {
+	LoadClasses("data/mob_classes/test_exp_difficulty.xml");
+
+	auto regular = MakeMob();
+	regular->set_role(RoleBit(EMobClass::kTrash), true);
+	EXPECT_TRUE(ApplyMobParams(regular.get(), kRegularZone, 30, 5, 1));
+	// 30 + 5 * 2; the experience level stays 30: 300 * 30 / 30
+	EXPECT_EQ(40, GetRealLevel(regular.get()));
+	EXPECT_EQ(300, regular->get_exp());
+
+	auto dungeon = MakeMob();
+	dungeon->set_role(RoleBit(EMobClass::kTrash), true);
+	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 5, 1));
+	// 30 + 5 * 2 + 1 * 10; the experience level is 30 + 10: 300 * 40 / 30
+	EXPECT_EQ(50, GetRealLevel(dungeon.get()));
+	EXPECT_EQ(400, dungeon->get_exp());
+}
+
 // Cleaning rules (<cleaning_rules> in mob_classes.xml) set and remove skills, so the skills table must be
 // loaded: without it SetSkill does nothing.
 class MobCleaningRules : public MobClassesRecalc {

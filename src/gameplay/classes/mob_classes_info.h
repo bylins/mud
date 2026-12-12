@@ -23,9 +23,12 @@ EMobClass FindAvailableMobClassId(const CharData *ch, const std::string &mob_cla
 
 namespace mob_classes {
 
-// Глобальные параметры перерасчёта сложности/уровня мобов, читаются из mob_classes.xml
-int GetLvlPerDifficulty();
+// Глобальные параметры перерасчёта уровня мобов, раздел <global_vars> в mob_classes.xml.
+// Уровень моба: уровень + перевоплощения * GetRemortWeightInLevels() + бонус босса
+// + (только в данже) сложность * GetLvlPerDungeonDifficulty().
+int GetLvlPerDungeonDifficulty();
 int GetBossAddLvl();
+int GetRemortWeightInLevels();
 
 class MobClassesLoader : virtual public cfg_manager::ICfgLoader {
 public:

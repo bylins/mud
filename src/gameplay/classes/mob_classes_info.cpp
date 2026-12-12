@@ -13,6 +13,8 @@
 #include "engine/entities/entities_constants.h"
 #include "gameplay/core/entity_names.h"
 
+#include <algorithm>
+
 EMobClass FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name) {
     for (const auto &it: MUD::MobClasses()) {
         if (it.IsAvailable()) {
@@ -36,16 +38,39 @@ using MobItemPtr = MobClassInfoBuilder::ItemPtr;
 
 namespace {
 
-    // Сколько уровней добавляет 1 единица difficulty
-    int g_lvl_per_difficulty = 0;
+    // Сколько уровней добавляет одна ступень сложности данжа
+    int g_lvl_per_dungeon_difficulty = 0;
 
     // Сколько уровней дополнительно получает моб с ролью kBoss
     int g_boss_add_lvl = 0;
 
+    // Сколько уровней добавляет одно перевоплощение
+    int g_remort_weight_in_levels = 0;
+
+    // Читает <name val="..."/> из <global_vars>. Нет элемента или число битое -- ошибка в лог, значение
+    // остаётся прежним. Отрицательное значение считается нулём.
+    void ReadGlobalVar(DataNode global_vars, const char *name, int &value) {
+        if (!global_vars.GoToChild(name)) {
+            err_log("mob_classes.xml: в <global_vars> нет <%s val=\"...\"/>, оставляю прежнее значение (%d).",
+                    name, value);
+            return;
+        }
+        try {
+            value = std::max(0, parse::ReadAsInt(global_vars.GetValue("val")));
+        } catch (...) {
+            err_log("mob_classes.xml: некорректный <%s val=\"...\"/>, оставляю прежнее значение (%d).",
+                    name, value);
+        }
+    }
+
 } // namespace
 
-int GetLvlPerDifficulty() {
-    return g_lvl_per_difficulty;
+int GetLvlPerDungeonDifficulty() {
+    return g_lvl_per_dungeon_difficulty;
+}
+
+int GetRemortWeightInLevels() {
+    return g_remort_weight_in_levels;
 }
 
 int GetBossAddLvl() {
@@ -68,26 +93,20 @@ void MobClassesLoader::Reload(DataNode data) {
 
 void MobClassesLoader::ParseGlobalVarsFromRoot(DataNode &data) {
     if (!data.GoToChild("global_vars")) {
+        err_log("mob_classes.xml: нет раздела <global_vars>, оставляю прежние значения.");
         return;
     }
 
-    // Читаем атрибуты global_vars, если их нет/битые ? оставляем текущие значения
-    try {
-        g_lvl_per_difficulty = parse::ReadAsInt(data.GetValue("lvl_per_difficulty"));
-    } catch (...) {
-        err_log("mob_classes.xml: некорректный lvl_per_difficulty, оставляю прежнее значение (%d).",
-                g_lvl_per_difficulty);
+    // Старый формат хранил значения в атрибутах: <global_vars lvl_per_difficulty="5" boss_add_lvl="5"/>.
+    // Молча его не читаем и не пропускаем: иначе мобы тихо потеряли бы уровни сложности и босса.
+    if (!parse::AttrStr(data, "lvl_per_difficulty").empty() || !parse::AttrStr(data, "boss_add_lvl").empty()) {
+        err_log("mob_classes.xml: формат <global_vars> сменился, значения теперь задаются вложенными тегами: "
+                "<lvl_per_dungeon_difficulty val=\"5\"/> <boss_add_lvl val=\"5\"/> <remort_weight_in_levels val=\"0\"/>.");
     }
 
-    try {
-        g_boss_add_lvl = parse::ReadAsInt(data.GetValue("boss_add_lvl"));
-    } catch (...) {
-        err_log("mob_classes.xml: некорректный boss_add_lvl, оставляю прежнее значение (%d).",
-                g_boss_add_lvl);
-    }
-
-    if (g_lvl_per_difficulty < 0) g_lvl_per_difficulty = 0;
-    if (g_boss_add_lvl < 0) g_boss_add_lvl = 0;
+    ReadGlobalVar(data, "lvl_per_dungeon_difficulty", g_lvl_per_dungeon_difficulty);
+    ReadGlobalVar(data, "boss_add_lvl", g_boss_add_lvl);
+    ReadGlobalVar(data, "remort_weight_in_levels", g_remort_weight_in_levels);
 
     data.GoToParent();
 }

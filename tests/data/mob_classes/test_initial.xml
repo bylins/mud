@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Minimal mob_classes XML for unit tests: initial state with kBoss -->
 <mob_classes>
-    <global_vars lvl_per_difficulty="3" boss_add_lvl="7"/>
+    <global_vars>
+        <lvl_per_dungeon_difficulty val="3"/>
+        <boss_add_lvl val="7"/>
+        <remort_weight_in_levels val="4"/>
+    </global_vars>
     <mobclass id="kBoss" mode="kEnabled">
         <name rus="Boss" eng="Boss"/>
         <savings>

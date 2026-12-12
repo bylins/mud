@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Minimal mob_classes XML for unit tests: updated state with kTrash (no kBoss) -->
 <mob_classes>
-    <global_vars lvl_per_difficulty="5" boss_add_lvl="10"/>
+    <global_vars>
+        <lvl_per_dungeon_difficulty val="5"/>
+        <boss_add_lvl val="10"/>
+        <remort_weight_in_levels val="2"/>
+    </global_vars>
     <mobclass id="kTrash" mode="kEnabled">
         <name rus="Trash" eng="Trash"/>
         <savings>

@@ -27,8 +27,9 @@ protected:
 
 // After Load with test_initial.xml, global vars and kBoss should be present.
 TEST_F(MobClassesLoaderTest, Load_SetsGlobalVarsAndMobClass) {
-	EXPECT_EQ(3, mob_classes::GetLvlPerDifficulty());
+	EXPECT_EQ(3, mob_classes::GetLvlPerDungeonDifficulty());
 	EXPECT_EQ(7, mob_classes::GetBossAddLvl());
+	EXPECT_EQ(4, mob_classes::GetRemortWeightInLevels());
 	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
 }
 
@@ -42,10 +43,23 @@ TEST_F(MobClassesLoaderTest, Reload_WithGlobalVarsInXml_ReplacesData) {
 	parser_wrapper::DataNode updated("data/mob_classes/test_updated.xml");
 	loader.Reload(updated);
 
-	EXPECT_EQ(5, mob_classes::GetLvlPerDifficulty());
+	EXPECT_EQ(5, mob_classes::GetLvlPerDungeonDifficulty());
 	EXPECT_EQ(10, mob_classes::GetBossAddLvl());
+	EXPECT_EQ(2, mob_classes::GetRemortWeightInLevels());
 	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
 	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kBoss));
+}
+
+// The old attribute format (<global_vars lvl_per_difficulty="99" boss_add_lvl="99"/>) is not read: the
+// values stay as they were and the error log says the format changed.
+TEST_F(MobClassesLoaderTest, Reload_OldGlobalVarsFormat_ValuesKept) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_global_vars.xml"));
+
+	EXPECT_EQ(3, mob_classes::GetLvlPerDungeonDifficulty());
+	EXPECT_EQ(7, mob_classes::GetBossAddLvl());
+	EXPECT_EQ(4, mob_classes::GetRemortWeightInLevels());
 }
 
 // <savings> and <skills> are optional, like the other sections. A class without one of them must

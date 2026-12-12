@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <mob_classes>
-    <global_vars lvl_per_difficulty="5" boss_add_lvl="5"/>
+    <global_vars>
+        <lvl_per_dungeon_difficulty val="5"/>
+        <boss_add_lvl val="5"/>
+        <remort_weight_in_levels val="0"/>
+    </global_vars>
     <!-- Правила чистки умений и заклинаний после пересчёта. Мобу данжа применяются <everywhere>, потом
          <dungeon>; мобу обычной зоны — <everywhere>, потом <regular_zone>. if_skill / if_spell: есть хоть
          одно из перечисленного; если заданы оба, нужны оба; без условий правило срабатывает всегда.

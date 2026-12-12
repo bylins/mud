@@ -2,7 +2,11 @@
 <!-- mob_classes XML for unit tests: cleaning rules. kTrash gives the mob every skill and spell the
      rules look at; boss_add_lvl is 0, so at level 30 the base values are taken as is. -->
 <mob_classes>
-    <global_vars lvl_per_difficulty="5" boss_add_lvl="0"/>
+    <global_vars>
+        <lvl_per_dungeon_difficulty val="5"/>
+        <boss_add_lvl val="0"/>
+        <remort_weight_in_levels val="0"/>
+    </global_vars>
     <cleaning_rules>
         <everywhere>
             <rule remove_spells="kPowerHold"/>

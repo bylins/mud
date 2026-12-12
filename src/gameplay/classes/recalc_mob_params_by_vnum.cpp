@@ -101,8 +101,10 @@ static int CalcBaseValue(const mob_classes::MobClassInfo::ParametersData *param_
 
 // Опыт считается как обычный параметр (как CalcBaseValue),
 // но по уровню игрока, а не по уровню моба.
-// difficulty двигает "уровень опыта" на 5 уровней за шаг.
-// Если "уровень опыта" уехал ниже 1 ? делим итоговый опыт на (1 + underflow_steps).
+// difficulty двигает "уровень опыта" на столько же уровней за шаг, на сколько и уровень моба
+// (lvl_per_dungeon_difficulty из mob_classes.xml): иначе опыт перестаёт соответствовать силе моба.
+// Вне данжа сложности нет: туда передаётся 0.
+// Если "уровень опыта" уехал ниже 1 -- делим итоговый опыт на (1 + underflow_steps).
 //
 static int CalcExpValue(const mob_classes::MobClassInfo::ParametersData *param_data,
 						int player_level,
@@ -115,9 +117,8 @@ static int CalcExpValue(const mob_classes::MobClassInfo::ParametersData *param_d
 	if (player_level < 1) player_level = 1;
 	if (remorts < 0) remorts = 0;
 
-	static constexpr int kExpLevelPerDifficulty = 5;
-
-	const int raw_exp_level = player_level + difficulty * kExpLevelPerDifficulty;
+	const int lvl_per_difficulty = mob_classes::GetLvlPerDungeonDifficulty();
+	const int raw_exp_level = player_level + difficulty * lvl_per_difficulty;
 
 	int underflow_levels = 0;
 	int exp_level = raw_exp_level;
@@ -130,9 +131,10 @@ static int CalcExpValue(const mob_classes::MobClassInfo::ParametersData *param_d
 	// ВАЖНО: опыт считаем ровно как CalcBaseValue, но по exp_level
 	int exp_value = CalcBaseValue(param_data, exp_level, remorts);
 
-	// Если "уровень опыта" ушёл ниже 1 ? штраф делением
+	// Если "уровень опыта" ушёл ниже 1 -- штраф делением. Ниже 1 он уходит только при
+	// lvl_per_difficulty > 0, так что делить на ноль здесь не придётся.
 	if (underflow_levels > 0) {
-		const int underflow_steps = (underflow_levels + (kExpLevelPerDifficulty - 1)) / kExpLevelPerDifficulty;
+		const int underflow_steps = (underflow_levels + (lvl_per_difficulty - 1)) / lvl_per_difficulty;
 		const int divisor = 1 + underflow_steps;
 
 		exp_value = exp_value / divisor;
@@ -421,11 +423,14 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		effective_remorts = 0;
 	}
 
-	// Сложность теперь повышает УРОВЕНЬ, а не морты
-	const int lvl_per_difficulty = mob_classes::GetLvlPerDifficulty();
-	const int boss_add_lvl = mob_classes::GetBossAddLvl();
+	// Сложность есть только у данжа: в обычной зоне её нет, даже если её передали.
+	const int dungeon_difficulty = zone_vnum >= dungeons::kZoneStartDungeons ? difficulty : 0;
 
-	int effective_level = level + difficulty * lvl_per_difficulty;
+	// Уровень моба растёт от перевоплощений и от сложности данжа.
+	const int boss_add_lvl = mob_classes::GetBossAddLvl();
+	int effective_level = level
+		+ effective_remorts * mob_classes::GetRemortWeightInLevels()
+		+ dungeon_difficulty * mob_classes::GetLvlPerDungeonDifficulty();
 
 	// Если моб - босс, добавляем бонусные уровни
 	if (HasRole(ch, EMobClass::kBoss)) {
@@ -496,7 +501,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 	ch->UnsetFlag(EMobFlag::kAware);
 	ch->UnsetFlag(EMobFlag::kProtect);
 
-	const int calc = effective_level;      // расчётный уровень с учётом difficulty и boss_add_lvl
+	const int calc = effective_level;      // расчётный уровень с учётом перевоплощений, сложности данжа и бонуса босса
 
 	GET_ABSORBE(ch) = 0;
 	GET_ARMOUR(ch) = 0;
@@ -660,7 +665,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		offer(info->has_size, info->size, mob_limits::kSize, best.size);
 		if (info->has_exp) {
 			// Опыт считается по уровню игрока, а не моба.
-			const int exp_value = CalcExpValue(&info->exp, player_level_for_exp, difficulty, effective_remorts);
+			const int exp_value = CalcExpValue(&info->exp, player_level_for_exp, dungeon_difficulty, effective_remorts);
 			best.exp.Offer(std::max(0, ApplyDeviation(&info->exp, exp_value)));
 			applied_any = 1;
 		}

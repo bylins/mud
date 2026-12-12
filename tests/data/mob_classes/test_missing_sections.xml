@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- mob_classes XML for unit tests: each class lacks one optional section, the sections after it are present -->
 <mob_classes>
-    <global_vars lvl_per_difficulty="5" boss_add_lvl="10"/>
+    <global_vars>
+        <lvl_per_dungeon_difficulty val="5"/>
+        <boss_add_lvl val="10"/>
+        <remort_weight_in_levels val="0"/>
+    </global_vars>
     <!-- no <savings> -->
     <mobclass id="kTrash" mode="kEnabled">
         <base_stats>

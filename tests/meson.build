@@ -225,6 +225,8 @@ files_to_copy = [
     ['data/mob_classes/test_breath_dice.xml', 'data/mob_classes/test_breath_dice.xml'],
     ['data/mob_classes/test_role_order.xml', 'data/mob_classes/test_role_order.xml'],
     ['data/mob_classes/test_cleaning_rules.xml', 'data/mob_classes/test_cleaning_rules.xml'],
+    ['data/mob_classes/test_exp_difficulty.xml', 'data/mob_classes/test_exp_difficulty.xml'],
+    ['data/mob_classes/test_old_global_vars.xml', 'data/mob_classes/test_old_global_vars.xml'],
     ['data/msg_container/test_messages.xml', 'data/msg_container/test_messages.xml'],
 ]
 
