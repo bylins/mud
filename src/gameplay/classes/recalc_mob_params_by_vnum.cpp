@@ -20,6 +20,7 @@
 #include <vector>
 
 static constexpr int kWorstPossibleSaving = 300;
+static constexpr double kBreathDiceFactor = 0.8;
 
 // ------------------------ Роли и уровень -------------------------------------
 
@@ -253,6 +254,12 @@ static void ApplyDesiredSaving(CharData *ch, ESaving saving, int desired) {
 	SetSave(ch, saving, mob_limits::kSaving.Clamp(desired - basic_saving));
 }
 
+// Дышащий моб бьёт ещё и дыханием, поэтому кубики его удара в руку урезаются. Меньше одного кубика
+// и одной грани не бывает: 1 * 0.8 давало 0, то есть моб совсем без урона в руку.
+static int CutBreathDice(int dice) {
+	return std::max(1, static_cast<int>(dice * kBreathDiceFactor));
+}
+
 static void RemoveAllMobSpells(CharData *ch) {
 
 	ch->mob_specials.have_spell = false;
@@ -477,6 +484,8 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 	int best_default_spell = 0;
 
 	bool is_first_role_pass = true;
+	bool has_dam_n_dice = false;
+	bool has_dam_s_dice = false;
 
 	// Обходим роли
 	for (int r = 0; r < role_count; ++r) {
@@ -666,9 +675,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 				}
 			}
 
-			if (is_breathing) {
-				GET_NDD(ch) *= 0.8;
-			}
+			has_dam_n_dice = true;
 			applied_any = 1;
 		}
 
@@ -687,9 +694,7 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 				}
 			}
 
-			if (is_breathing) {
-				GET_SDD(ch) *= 0.8;
-			}
+			has_dam_s_dice = true;
 			applied_any = 1;
 		}
 
@@ -973,6 +978,17 @@ bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
 			}
 		}
 		is_first_role_pass = false;
+	}
+
+	// Дышащему мобу кубики урезаем один раз, когда лучшие по всем ролям уже выбраны. Внутри цикла
+	// урезание копилось (0.8 -> 0.64 -> ...), и следующая роль сравнивала себя с уже урезанным значением.
+	if (is_breathing) {
+		if (has_dam_n_dice) {
+			GET_NDD(ch) = CutBreathDice(GET_NDD(ch));
+		}
+		if (has_dam_s_dice) {
+			GET_SDD(ch) = CutBreathDice(GET_SDD(ch));
+		}
 	}
 
 	// --- Проставляем умения и заклинания ---

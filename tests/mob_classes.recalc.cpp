@@ -119,4 +119,37 @@ TEST_F(MobClassesRecalc, ValuesOutOfLimits_Clamped) {
 	EXPECT_EQ(mob_limits::kSpellCharges.max, GET_SPELL_MEM(mob, ESpell::kCureLight));
 }
 
+// A breathing mob with two roles: kBoss gives 10 dice, kTrash 5. The best of the roles is 10, cut
+// once to 8. Before the fix the cut ran inside the role loop: kBoss set 10 and cut it to 8, kTrash
+// lost to 8 and cut it again to 6. The dice size of 1 was cut to 0, leaving no melee damage at all.
+TEST_F(MobClassesRecalc, BreathingMob_DiceCutOnce) {
+	LoadClasses("data/mob_classes/test_breath_dice.xml");
+	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
+	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kBoss), true);
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	mob->SetFlag(EMobFlag::kFireBreath);
+
+	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 0, 0));
+
+	EXPECT_EQ(8, GET_NDD(mob));
+	EXPECT_EQ(1, GET_SDD(mob));
+}
+
+// The same classes without breathing: no cut.
+TEST_F(MobClassesRecalc, NotBreathingMob_DiceNotCut) {
+	LoadClasses("data/mob_classes/test_breath_dice.xml");
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kBoss), true);
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+
+	EXPECT_TRUE(ApplyMobParams(mob.get(), 30, 0, 0));
+
+	EXPECT_EQ(10, GET_NDD(mob));
+	EXPECT_EQ(1, GET_SDD(mob));
+}
+
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
