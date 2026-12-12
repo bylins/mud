@@ -1,6 +1,10 @@
 #include "zone.h"
 
 #include "engine/db/global_objects.h"
+#include "engine/entities/mob_limits.h"
+#include "utils/logger.h"
+
+#include <algorithm>
 
 // (issue.ztypes-migrate) zone_types[] retired -- see engine/entities/zone_types.h.
 
@@ -23,6 +27,9 @@ ZoneData::ZoneData() : traffic(0),
 					   under_construction(0),
 					   locked(false),
 					   reset_idle(false),
+					   autobalance(false),
+					   autobalance_remort_min(0),
+					   autobalance_remort_max(0),
 					   used(false),
 					   activity(0),
 					   group(0),
@@ -61,6 +68,9 @@ ZoneData::ZoneData(ZoneData&& other) noexcept
 	  under_construction(other.under_construction),
 	  locked(other.locked),
 	  reset_idle(other.reset_idle),
+	  autobalance(other.autobalance),
+	  autobalance_remort_min(other.autobalance_remort_min),
+	  autobalance_remort_max(other.autobalance_remort_max),
 	  used(other.used),
 	  activity(other.activity),
 	  group(other.group),
@@ -112,6 +122,9 @@ ZoneData& ZoneData::operator=(ZoneData&& other) noexcept
 		under_construction = other.under_construction;
 		locked = other.locked;
 		reset_idle = other.reset_idle;
+		autobalance = other.autobalance;
+		autobalance_remort_min = other.autobalance_remort_min;
+		autobalance_remort_max = other.autobalance_remort_max;
 		used = other.used;
 		activity = other.activity;
 		group = other.group;
@@ -160,6 +173,17 @@ ZoneTable &zone_table = GlobalObjects::zone_table();    // zone table
 
 ZoneVnum GetZoneVnumByCharPlace(CharData *ch) {
 	return zone_table[world[ch->in_room]->zone_rn].vnum;
+}
+
+void NormalizeAutobalanceRemorts(ZoneData &zone) {
+	const int min = mob_limits::kRemort.Clamp(zone.autobalance_remort_min);
+	const int max = std::max(min, mob_limits::kRemort.Clamp(zone.autobalance_remort_max));
+	if (min != zone.autobalance_remort_min || max != zone.autobalance_remort_max) {
+		log("SYSERR: zone %d: autobalance remorts %d..%d out of range, set to %d..%d.", zone.vnum,
+			zone.autobalance_remort_min, zone.autobalance_remort_max, min, max);
+		zone.autobalance_remort_min = min;
+		zone.autobalance_remort_max = max;
+	}
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

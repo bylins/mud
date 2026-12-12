@@ -3,6 +3,7 @@
 // Part of Bylins http://www.mud.ru
 
 #include "gameplay/mechanics/condition.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include "utils/grammar/gender.h"
 #include "gameplay/mechanics/minions.h"
 #include "administration/privilege.h"
@@ -1141,17 +1142,20 @@ void CharData::restore_mob() {
 	this->set_move(this->get_real_max_move());
 	update_pos(this);
 
+	// Прототип -- сбалансированный, если зона моба с автобалансом.
+	const CharData &proto = mob_autobalance::GetProtoFor(this);
 	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
-		GET_SPELL_MEM(this, spell_id) = GET_SPELL_MEM(&mob_proto[this->get_rnum()], spell_id);
+		GET_SPELL_MEM(this, spell_id) = GET_SPELL_MEM(&proto, spell_id);
 	}
-	this->caster_level = (&mob_proto[this->get_rnum()])->caster_level;
+	this->caster_level = proto.caster_level;
 }
 //
 void CharData::restore_npc() {
 	if(!this->IsNpc()) return;
 	
 	was_attacked_ = false;
-	auto proto = (&mob_proto[this->get_rnum()]);
+	// Прототип -- сбалансированный, если зона моба с автобалансом.
+	const CharData *proto = &mob_autobalance::GetProtoFor(this);
 	// ресторим хпшки / мувы
 		
 	this->set_hit(1 + proto->get_hit());

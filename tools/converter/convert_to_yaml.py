@@ -1648,8 +1648,9 @@ class SqliteSaver(BaseSaver):
         cursor.execute('''
             INSERT OR REPLACE INTO zones (
                 vnum, name, comment, location, author, description, builders,
-                first_room, top_room, mode, zone_type, zone_group, entrance, lifespan, reset_mode, reset_idle, under_construction, enabled
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                first_room, top_room, mode, zone_type, zone_group, entrance, lifespan, reset_mode, reset_idle, under_construction,
+                autobalance, autobalance_remort_min, autobalance_remort_max, enabled
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             vnum,
             zone.get('name'),
@@ -1668,6 +1669,9 @@ class SqliteSaver(BaseSaver):
             zone.get('reset_mode', 2),
             zone.get('reset_idle', 0),
             zone.get('under_construction', 0),
+            zone.get('autobalance', 0),
+            zone.get('autobalance_remort_min', 0),
+            zone.get('autobalance_remort_max', 0),
             zone.get('enabled', 1),
         ))
 
@@ -3861,6 +3865,11 @@ def zon_to_yaml(zone):
         data['reset_mode'] = zone['reset_mode']
     if 'reset_idle' in zone:
         data['reset_idle'] = zone['reset_idle']
+    # Автобаланс мобов: пишется только у зон, где он задан (как и в движке).
+    if zone.get('autobalance') or zone.get('autobalance_remort_min') or zone.get('autobalance_remort_max'):
+        data['autobalance'] = zone.get('autobalance', 0)
+        data['autobalance_remort_min'] = zone.get('autobalance_remort_min', 0)
+        data['autobalance_remort_max'] = zone.get('autobalance_remort_max', 0)
     if zone.get('under_construction'):
         data['under_construction'] = zone['under_construction']
 

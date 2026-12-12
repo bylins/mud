@@ -240,6 +240,35 @@
                        placeholder="Верхняя граница диапазона VNUMов комнат зоны">
             </div>
         </div>
+
+        <div class="form-row form-row-2">
+            <div class="field-group">
+                <label for="autobalance" style="margin-bottom: 10px;">Автобаланс мобов (autobalance)</label>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; text-transform: none; letter-spacing: normal; font-weight: 400; font-size: 14px; color: #2d241e;">
+                        <input type="radio" name="autobalance" value="1"
+                               {{ 'checked' if zone["autobalance"] }}
+                               style="width: auto; accent-color: #b45309;">
+                        Да
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; text-transform: none; letter-spacing: normal; font-weight: 400; font-size: 14px; color: #2d241e;">
+                        <input type="radio" name="autobalance" value="0"
+                               {{ 'checked' if not zone["autobalance"] }}
+                               style="width: auto; accent-color: #b45309;">
+                        Нет
+                    </label>
+                </div>
+            </div>
+            <div class="field-group">
+                <label for="autobalance_remort_min">Перевоплощения автобаланса, от и до</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="number" id="autobalance_remort_min" name="autobalance_remort_min" min="0" max="100"
+                           value="{{ zone["autobalance_remort_min"]|default(0) }}">
+                    <input type="number" id="autobalance_remort_max" name="autobalance_remort_max" min="0" max="100"
+                           value="{{ zone["autobalance_remort_max"]|default(0) }}">
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- ===== SECTION 4: Technical Settings (Технические настройки) ===== -->
@@ -551,6 +580,19 @@
         var resetIdleEl = form.querySelector('[name="reset_idle"]:checked');
         if (resetIdleEl) {
             data.reset_idle = resetIdleEl.value === '1';
+        }
+
+        var autobalanceEl = form.querySelector('[name="autobalance"]:checked');
+        if (autobalanceEl) {
+            data.autobalance = autobalanceEl.value === '1';
+        }
+        var remortMinEl = form.querySelector('[name="autobalance_remort_min"]');
+        if (remortMinEl) {
+            data.autobalance_remort_min = parseInt(remortMinEl.value) || 0;
+        }
+        var remortMaxEl = form.querySelector('[name="autobalance_remort_max"]');
+        if (remortMaxEl) {
+            data.autobalance_remort_max = parseInt(remortMaxEl.value) || 0;
         }
 
         var underConstructionEl = form.querySelector('[name="under_construction"]:checked');

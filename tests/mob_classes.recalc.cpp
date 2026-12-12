@@ -2,9 +2,13 @@
 // Unit tests for ApplyMobParams: recalculating one mob by its mob classes (cfg/mob_classes.xml).
 
 #include "gameplay/classes/recalc_mob_params_by_vnum.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/classes/mob_classes_info.h"
 #include "gameplay/classes/mob_cleaning_rules.h"
 #include "gameplay/skills/skills_info.h"
+#include "gameplay/affects/affect_data.h"
+#include "engine/db/db.h"
+#include "engine/entities/zone.h"
 #include "gameplay/mechanics/saving.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
@@ -381,6 +385,158 @@ TEST(RecalcZoneArgs, RefusedZones) {
 	EXPECT_NE(std::string::npos, error.find("39999"));
 
 	zone_table.resize(saved_size);
+}
+
+// Zone autobalancing: a zone with the autobalance flag gets a balanced copy of each mob prototype,
+// recalculated by the mob classes with the mob's remorts pulled into the zone's range. The prototype --
+// the mob as the zone author wrote it -- never changes; loaded mobs copy the balanced one.
+class MobAutobalance : public MobClassesRecalc {
+	IndexData *saved_index_ = mob_index;
+	CharData *saved_proto_ = mob_proto;
+	MobRnum saved_top_ = top_of_mobt;
+	std::size_t saved_zones_ = zone_table.size();
+	std::vector<IndexData> index_{IndexData(10050)};
+	std::unique_ptr<CharData[]> proto_{new CharData[1]};
+
+ protected:
+	ZoneData *zone_{nullptr};
+	CharData &proto() { return proto_[0]; }
+	ZoneRnum zone_rnum() const { return index_[0].zone; }
+
+	void SetUp() override {
+		MobClassesRecalc::SetUp();
+		while (world.size() < 2) {
+			world.push_back(new RoomData());
+		}
+		LoadClasses("data/mob_classes/test_autobalance.xml");
+
+		ZoneData zone;
+		zone.vnum = 100;
+		zone.autobalance = true;
+		zone.autobalance_remort_min = 5;
+		zone.autobalance_remort_max = 10;
+		zone_table.push_back(std::move(zone));
+		zone_ = &zone_table.back();
+
+		index_[0].zone = static_cast<int>(zone_table.size() - 1);
+		mob_index = index_.data();
+		mob_proto = proto_.get();
+		top_of_mobt = 0;
+
+		auto &p = proto();
+		p.SetNpcAttribute(true);
+		p.player_specials = player_special_data::s_for_mobiles;
+		p.set_rnum(0);
+		p.SetFlag(EMobFlag::kNpc);
+		p.in_room = kNowhere;
+		p.set_level(10);
+		p.set_remort(0);
+		p.set_role(RoleBit(EMobClass::kTrash), true);
+		GET_MORALE(&p) = 3;
+		mob_autobalance::RebuildAll();
+	}
+
+	void TearDown() override {
+		// The balanced copies are global: drop this test's copy before the tables go back.
+		zone_->autobalance = false;
+		mob_autobalance::RebuildAll();
+		mob_index = saved_index_;
+		mob_proto = saved_proto_;
+		top_of_mobt = saved_top_;
+		zone_table.resize(saved_zones_);
+		MobClassesRecalc::TearDown();
+	}
+
+	// What ReadMobile does: copy the balanced prototype if there is one, else the prototype.
+	static CharData::shared_ptr Load() {
+		const CharData *balanced = mob_autobalance::FindBalancedProto(0);
+		auto mob = std::make_shared<CharData>(balanced ? *balanced : mob_proto[0]);
+		mob->set_rnum(0);
+		return mob;
+	}
+};
+
+// Remorts 0 are pulled up to the zone minimum 5: morale (30 + 2 * 5) * 10 / 30 = 13. The prototype keeps
+// the author's morale 3 and level 10.
+TEST_F(MobAutobalance, BalancedCopy_PrototypeUntouched) {
+	ASSERT_EQ(1u, mob_autobalance::Count());
+	const CharData *balanced = mob_autobalance::FindBalancedProto(0);
+	ASSERT_NE(nullptr, balanced);
+	EXPECT_EQ(13, GET_MORALE(balanced));
+	EXPECT_EQ(10, GET_SPELL_MEM(balanced, ESpell::kCureLight));
+
+	EXPECT_EQ(3, GET_MORALE(&proto()));
+	EXPECT_EQ(0, GET_SPELL_MEM(&proto(), ESpell::kCureLight));
+	EXPECT_EQ(10, proto().GetLevel());
+}
+
+// A loaded mob copies the balanced values.
+TEST_F(MobAutobalance, LoadedMob_CopiesBalanced) {
+	const auto mob = Load();
+	EXPECT_EQ(13, GET_MORALE(mob));
+	EXPECT_EQ(10, GET_SPELL_MEM(mob.get(), ESpell::kCureLight));
+}
+
+// Remorts above the range are pulled down to the zone maximum 10: (30 + 2 * 10) * 10 / 30 = 17.
+TEST_F(MobAutobalance, RemortsClampedToZoneRange) {
+	proto().set_remort(30);
+	mob_autobalance::RebuildMob(0);
+	EXPECT_EQ(17, GET_MORALE(Load()));
+}
+
+// A zone without the flag has no balanced copies: its mobs load as they are.
+TEST_F(MobAutobalance, ZoneWithoutFlag_MobAsIs) {
+	zone_->autobalance = false;
+	mob_autobalance::RebuildZone(zone_rnum());
+	EXPECT_EQ(nullptr, mob_autobalance::FindBalancedProto(0));
+	EXPECT_EQ(0u, mob_autobalance::Count());
+	EXPECT_EQ(3, GET_MORALE(Load()));
+}
+
+// A regular zone keeps the author's level: the dungeon floor of 15 does not apply.
+TEST_F(MobAutobalance, LowLevelMob_KeepsItsLevel) {
+	proto().set_level(3);
+	mob_autobalance::RebuildMob(0);
+	EXPECT_EQ(3, GetRealLevel(Load().get()));
+}
+
+// The balanced copy follows the prototype only when rebuilt: a changed prototype (medit) is picked up
+// by RebuildMob, and a changed zone range by RebuildZone.
+TEST_F(MobAutobalance, Rebuild_PicksUpChanges) {
+	proto().set_level(30);
+	EXPECT_EQ(13, GET_MORALE(Load()));
+	mob_autobalance::RebuildMob(0);
+	EXPECT_EQ(30 + 2 * 5, GET_MORALE(Load()));
+
+	zone_->autobalance_remort_min = 10;
+	zone_->autobalance_remort_max = 10;
+	mob_autobalance::RebuildZone(zone_rnum());
+	EXPECT_EQ(30 + 2 * 10, GET_MORALE(Load()));
+}
+
+// Recalculating the affects resets a mob's add_abils from its prototype. For an autobalanced mob that is
+// the balanced copy: the morale stays 13 instead of falling back to 3.
+TEST_F(MobAutobalance, AffectTotal_KeepsBalancedValues) {
+	const auto mob = Load();
+	mob->in_room = 1;
+	affect_total(mob.get());
+	EXPECT_EQ(13, GET_MORALE(mob));
+}
+
+// Spell charges refill up to the balanced charges, not to the prototype's.
+TEST_F(MobAutobalance, SpellRefill_UsesBalancedCharges) {
+	const auto mob = Load();
+	EXPECT_EQ(10, GET_SPELL_MEM(&mob_autobalance::GetProtoFor(mob.get()), ESpell::kCureLight));
+}
+
+// Raised undead and other allies are not the zone's mobs: they always use the author's prototype.
+TEST_F(MobAutobalance, UncountedInstance_UsesPrototype) {
+	auto mob = std::make_shared<CharData>(proto());
+	mob->SetUncountedInstance(true);
+	EXPECT_EQ(&proto(), &mob_autobalance::GetProtoFor(mob.get()));
+	mob->in_room = 1;
+	affect_total(mob.get());
+	EXPECT_EQ(3, GET_MORALE(mob));
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

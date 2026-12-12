@@ -324,6 +324,9 @@ void ZoneDataCopy(ZoneRnum zrn_from, ZoneRnum zrn_to, std::vector<ZrnComplexList
 	zone_to.reset_mode = 1; 
 	zone_to.lifespan = 480;
 	zone_to.reset_idle = true;
+	// Мобов данжа пересчитывает триггер (recalczone) по прототипам. Автобаланс при загрузке посчитал бы
+	// их второй раз, поэтому у копии он выключен, даже если включён у зоны-оригинала.
+	zone_to.autobalance = false;
 	zone_to.typeA_count = 0;
 	zone_to.typeB_count = 0;
 	zone_to.under_construction = zone_from.under_construction;

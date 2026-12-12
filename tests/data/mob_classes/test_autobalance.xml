@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: zone autobalancing. Values grow by 2 per remort (threshold 100, so
+     every remort counts at low_increment) and scale by level / 30. -->
+<mob_classes>
+    <global_vars>
+        <lvl_per_dungeon_difficulty val="5"/>
+        <boss_add_lvl val="0"/>
+        <remort_weight_in_levels val="0"/>
+    </global_vars>
+    <mobclass id="kTrash" mode="kEnabled">
+        <combat_stats>
+            <param id="kMorale" base="30" low_increment="2" threshold_mort="100" increment="0" deviation_type="0" deviation="0"/>
+        </combat_stats>
+        <spells>
+            <spell id="kCureLight" base="30" low_increment="0" threshold_mort="100" increment="0" deviation_type="0" deviation="0"/>
+        </spells>
+    </mobclass>
+</mob_classes>

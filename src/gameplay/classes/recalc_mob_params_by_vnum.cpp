@@ -427,8 +427,11 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		player_level_for_exp = 1;
 	}
 
-	// Минимальный уровень моба: ниже 15 быть не может
-	if (level < 15) {
+	const bool in_dungeon = zone_vnum >= dungeons::kZoneStartDungeons;
+
+	// Минимальный уровень моба в данже: ниже 15 быть не может. В обычной зоне моб с автобалансом
+	// остаётся на уровне, который дал ему автор.
+	if (in_dungeon && level < 15) {
 		level = 15;
 	}
 
@@ -437,7 +440,6 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		effective_remorts = 0;
 	}
 
-	const bool in_dungeon = zone_vnum >= dungeons::kZoneStartDungeons;
 	// Сложность есть только у данжа: в обычной зоне её нет, даже если её передали.
 	const int dungeon_difficulty = in_dungeon ? difficulty : 0;
 
@@ -452,10 +454,8 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		effective_level += boss_add_lvl;
 	}
 
-	// Минимальный реальный/расчётный уровень: 15
-	if (effective_level < 15) {
-		effective_level = 15;
-	}
+	// Минимальный реальный/расчётный уровень в данже: 15. Вне данжа -- хотя бы 1.
+	effective_level = std::max(effective_level, in_dungeon ? 15 : 1);
 
 	ch->set_level(effective_level);
 

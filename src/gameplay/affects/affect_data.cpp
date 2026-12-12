@@ -1,5 +1,6 @@
 #include "affect_data.h"
 #include "gameplay/affects/affect_messages.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/abilities/talents_actions.h"   // issue.character-affect-triggers: kExpired trigger
 #include <set>   // issue.character-affect-triggers: per-round dedup of multi-instance affects
 #include <map>   // issue #3971: сильнейший экземпляр аффекта на параметр
@@ -1183,7 +1184,8 @@ void affect_total(CharData *ch) {
 	{
 		saved = ch->char_specials.saved.affected_by;
 		if (ch->IsNpc()) {
-			ch->char_specials.saved.affected_by = mob_proto[ch->get_rnum()].char_specials.saved.affected_by;
+			// Прототип -- сбалансированный, если зона моба с автобалансом.
+			ch->char_specials.saved.affected_by = mob_autobalance::GetProtoFor(ch).char_specials.saved.affected_by;
 			// issue #3971: материализуемый баф (kAfMaterialize) ведёт его узел, а не флаг прототипа.
 			// Иначе снятое магией освящение возвращалось флагом на первом же пересчёте: ward-действия
 			// уходили вместе с узлом, а защита от подчинения и призыва (spell_charm, summon) и строка
@@ -1219,7 +1221,7 @@ void affect_total(CharData *ch) {
 //			GET_REAL_MAX_HIT(ch), add_hp_per_level, GET_HIT_ADD(ch), ch->get_start_stat(G_CON), GetRealLevel(ch));
 	}
 	if (ch->IsNpc()) {
-		(ch)->add_abils = (&mob_proto[ch->get_rnum()])->add_abils;
+		ch->add_abils = mob_autobalance::GetProtoFor(ch).add_abils;
 	}
 	// Отрицательные спас-броски с вещей, комплектов и вещевых аффектов копятся здесь и ложатся
 	// в спас одной сжатой суммой (ItemSavings, saving.h): каждое следующее очко с вещей даёт

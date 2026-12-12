@@ -777,10 +777,15 @@ void SqliteWorldDataSource::LoadZones()
 	zone_table.resize(zone_count);
 	log("   %d zones, %zd bytes.", zone_count, sizeof(ZoneData) * zone_count);
 
-	// Load zones
-	const char *sql = "SELECT vnum, name, comment, location, author, description, zone_group, "
-					  "top_room, lifespan, reset_mode, reset_idle, zone_type, mode, entrance, under_construction "
-					  "FROM zones WHERE enabled = 1 ORDER BY vnum";
+	// Load zones. Старая world.db может не знать столбцов автобаланса, если её не удалось дополнить
+	// (EnsureSyncTables): тогда зоны грузятся без автобаланса.
+	EnsureSyncTables();
+	const bool has_autobalance = HasColumn("zones", "autobalance");
+	const std::string sql_text = std::string("SELECT vnum, name, comment, location, author, description, zone_group, "
+					  "top_room, lifespan, reset_mode, reset_idle, zone_type, mode, entrance, under_construction")
+		+ (has_autobalance ? ", autobalance, autobalance_remort_min, autobalance_remort_max" : "")
+		+ " FROM zones WHERE enabled = 1 ORDER BY vnum";
+	const char *sql = sql_text.c_str();
 
 	sqlite3_stmt *stmt;
 	if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK)
@@ -812,6 +817,13 @@ void SqliteWorldDataSource::LoadZones()
 		// Initialize runtime fields (uses base class method)
 		int under_construction = sqlite3_column_int(stmt, 14);
 		InitializeZoneRuntimeFields(zone, under_construction);
+		if (has_autobalance)
+		{
+			zone.autobalance = sqlite3_column_int(stmt, 15) != 0;
+			zone.autobalance_remort_min = sqlite3_column_int(stmt, 16);
+			zone.autobalance_remort_max = sqlite3_column_int(stmt, 17);
+			NormalizeAutobalanceRemorts(zone);
+		}
 
 		// Load zone commands
 		LoadZoneCommands(zone);
@@ -2659,8 +2671,9 @@ void SqliteWorldDataSource::SaveZoneRecord(const ZoneData &zone)
 	const char *sql = 
 		"REPLACE INTO zones (vnum, name, comment, location, author, description, "
 		"first_room, top_room, mode, zone_type, zone_group, entrance, "
-		"lifespan, reset_mode, reset_idle, under_construction, enabled) "
-		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
+		"lifespan, reset_mode, reset_idle, under_construction, "
+		"autobalance, autobalance_remort_min, autobalance_remort_max, enabled) "
+		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
 
 	int rc = sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr);
 	if (rc != SQLITE_OK)
@@ -2686,6 +2699,9 @@ void SqliteWorldDataSource::SaveZoneRecord(const ZoneData &zone)
 	sqlite3_bind_int(stmt, 14, zone.reset_mode);
 	sqlite3_bind_int(stmt, 15, zone.reset_idle ? 1 : 0);
 	sqlite3_bind_int(stmt, 16, zone.under_construction);
+	sqlite3_bind_int(stmt, 17, zone.autobalance ? 1 : 0);
+	sqlite3_bind_int(stmt, 18, zone.autobalance_remort_min);
+	sqlite3_bind_int(stmt, 19, zone.autobalance_remort_max);
 
 	rc = sqlite3_step(stmt);
 	if (rc != SQLITE_DONE)
@@ -2871,6 +2887,8 @@ void SqliteWorldDataSource::SaveZone(int zone_rnum)
 
 	const ZoneData &zone = zone_table[zone_rnum];
 
+	// Старой world.db -- столбцы автобаланса, иначе запись зоны не пройдёт.
+	EnsureSyncTables();
 	if (!BeginTransaction())
 	{
 		return;

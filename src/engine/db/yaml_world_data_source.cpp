@@ -874,6 +874,10 @@ ZoneData YamlWorldDataSource::ParseZoneFile(const std::string &file_path)
 	zone.lifespan = GetInt(root, "lifespan", 30);
 	zone.reset_mode = GetInt(root, "reset_mode", 2);
 	zone.reset_idle = GetInt(root, "reset_idle", 0) != 0;
+	zone.autobalance = GetInt(root, "autobalance", 0) != 0;
+	zone.autobalance_remort_min = GetInt(root, "autobalance_remort_min", 0);
+	zone.autobalance_remort_max = GetInt(root, "autobalance_remort_max", 0);
+	NormalizeAutobalanceRemorts(zone);
 	zone.type = GetInt(root, "zone_type", 0);
 	zone.level = GetInt(root, "mode", 0);
 	zone.entrance = GetInt(root, "entrance", 0);
@@ -3012,6 +3016,17 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 
 	yaml.Key("reset_idle");
 	yaml.Value(zone.reset_idle ? 1 : 0);
+
+	// Автобаланс пишем только у зон, где он задан: файлы остальных зон не меняются.
+	if (zone.autobalance || zone.autobalance_remort_min != 0 || zone.autobalance_remort_max != 0)
+	{
+		yaml.Key("autobalance");
+		yaml.Value(zone.autobalance ? 1 : 0);
+		yaml.Key("autobalance_remort_min");
+		yaml.Value(zone.autobalance_remort_min);
+		yaml.Key("autobalance_remort_max");
+		yaml.Value(zone.autobalance_remort_max);
+	}
 
 	{
 		std::string zone_type_name = GetZoneTypeName(zone.type);

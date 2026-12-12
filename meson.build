@@ -1008,6 +1008,7 @@ main_sources = files(
   'src/gameplay/skills/addshot.cpp',
   'src/engine/db/player_index.cpp',
   'src/gameplay/classes/mob_classes_info.cpp',
+  'src/gameplay/classes/mob_autobalance.cpp',
   'src/gameplay/classes/mob_cleaning_rules.cpp',
   'src/gameplay/classes/recalc_mob_params_by_vnum.cpp',
   'src/engine/scripting/trigger_indenter.cpp',

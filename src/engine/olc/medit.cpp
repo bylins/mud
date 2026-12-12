@@ -45,6 +45,7 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/mem_queue.h"
 #include "gameplay/ai/spec_procs.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include <sys/stat.h>
 
 //#include <fmt/format.h>
@@ -515,6 +516,10 @@ void medit_save_internally(DescriptorData *d) {
 		OLC_MPROGL(d) = OLC_MPROGL(d)->next;
 	}
 #endif
+
+	// Прототип изменился -- пересчитываем его сбалансированную копию (если зона с автобалансом).
+	// Через эту же функцию сохраняет мобов и Admin API.
+	mob_autobalance::RebuildMob(GetMobRnum(OLC_NUM(d)));
 
 //	olc_add_to_save_list(zone_table[OLC_ZNUM(d)].vnum, OLC_SAVE_MOB);
 	// Save only this specific mob (vnum = OLC_NUM(d))

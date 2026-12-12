@@ -128,6 +128,7 @@ test_sources = files(
     'yaml_mob_saves_resistances.cpp',
     'world_checksum_serialization.cpp',
     'world_revision.cpp',
+    'zone_autobalance.cpp',
     'dg_string_matching.cpp',
     'dg_apply_names.cpp',
     'affect_short_desc_lookup.cpp',
@@ -228,6 +229,7 @@ files_to_copy = [
     ['data/mob_classes/test_exp_difficulty.xml', 'data/mob_classes/test_exp_difficulty.xml'],
     ['data/mob_classes/test_old_global_vars.xml', 'data/mob_classes/test_old_global_vars.xml'],
     ['data/mob_classes/test_fallback_class.xml', 'data/mob_classes/test_fallback_class.xml'],
+    ['data/mob_classes/test_autobalance.xml', 'data/mob_classes/test_autobalance.xml'],
     ['data/msg_container/test_messages.xml', 'data/msg_container/test_messages.xml'],
 ]
 
@@ -250,6 +252,8 @@ foreach pair : files_to_copy
 endforeach
 
 test_compile_args = []
+# Корень исходников: тесты берут из него словари мира (lib.template), не копируя их в каталог сборки.
+test_compile_args += '-DBYLINS_SOURCE_ROOT="' + meson.project_source_root() + '"'
 if host_machine.system() == 'windows'
     test_compile_args += '-DFMT_UNICODE=0'
 endif

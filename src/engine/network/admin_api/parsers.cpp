@@ -833,6 +833,22 @@ void ParseZoneUpdate(ZoneData* zone, const nlohmann::json& data)
 	{
 		zone->reset_idle = data["reset_idle"].get<bool>();
 	}
+	if (data.contains("autobalance"))
+	{
+		zone->autobalance = data["autobalance"].get<bool>();
+	}
+	if (data.contains("autobalance_remort_min"))
+	{
+		zone->autobalance_remort_min = data["autobalance_remort_min"].get<int>();
+	}
+	if (data.contains("autobalance_remort_max"))
+	{
+		zone->autobalance_remort_max = data["autobalance_remort_max"].get<int>();
+	}
+	if (data.contains("autobalance_remort_min") || data.contains("autobalance_remort_max"))
+	{
+		NormalizeAutobalanceRemorts(*zone);
+	}
 	if (data.contains("top"))
 	{
 		zone->top = data["top"].get<int>();

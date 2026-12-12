@@ -12,6 +12,7 @@
 #include "engine/db/global_objects.h"
 #include "engine/entities/entities_constants.h"
 #include "gameplay/core/entity_names.h"
+#include "gameplay/classes/mob_autobalance.h"
 
 #include <algorithm>
 
@@ -89,6 +90,9 @@ void MobClassesLoader::Reload(DataNode data) {
     ParseGlobalVarsFromRoot(data);
     LoadCleaningRules(data);
     MUD::MobClasses().Reload(data.Children("mobclass"));
+    // Таблица классов сменилась -- пересчитываем сбалансированные прототипы. Уже стоящие мобы остаются
+    // какими были, новые грузятся по новой таблице. При загрузке мира это делается отдельно, после неё.
+    mob_autobalance::RebuildAll();
 }
 
 void MobClassesLoader::ParseGlobalVarsFromRoot(DataNode &data) {

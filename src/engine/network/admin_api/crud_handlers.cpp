@@ -20,6 +20,7 @@
 #include "../../../engine/olc/olc.h"
 #include "../../../utils/utils.h"
 #include "../../../gameplay/core/constants.h"
+#include "gameplay/classes/mob_autobalance.h"
 
 // External declarations
 extern MobRnum top_of_mobt;
@@ -226,9 +227,18 @@ void HandleUpdateZone(DescriptorData* d, int zone_vnum, const char* json_data)
 	{
 		json data = json::parse(json_data);
 		ZoneData* zone = &zone_table[zrn];
+		const bool old_autobalance = zone->autobalance;
+		const int old_remort_min = zone->autobalance_remort_min;
+		const int old_remort_max = zone->autobalance_remort_max;
 
 		// Apply updates
 		ParseZoneUpdate(zone, data);
+
+		// Автобаланс поменялся -- пересчитываем сбалансированные прототипы мобов зоны.
+		if (zone->autobalance != old_autobalance || zone->autobalance_remort_min != old_remort_min
+			|| zone->autobalance_remort_max != old_remort_max) {
+			mob_autobalance::RebuildZone(zrn);
+		}
 
 		// Note: changes are applied directly to zone_table in memory and intentionally bypass
 		// the OLC pipeline. OLC (zedit) also edits zone headers in memory only -- it defers
