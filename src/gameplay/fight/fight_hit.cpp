@@ -47,6 +47,7 @@
 #include "gameplay/mechanics/armor.h"
 #include "gameplay/skills/addshot.h"
 #include "gameplay/mechanics/sight.h"
+#include "utils/accum_profiler.h"
 
 /**
 * Расчет множителя дамаги пушки с концентрацией силы.
@@ -941,6 +942,7 @@ std::string DescribeFighter(CharData *ch) {
 }  // namespace
 
 void hit(CharData *ch, CharData *victim, ESkill type, fight::AttackType weapon) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "hit");
 	if (!victim) {
 		return;
 	}

@@ -40,6 +40,7 @@
 #include "engine/observability/metrics.h"
 #include "utils/utils_time.h"
 #include "utils/utils_string.h"
+#include "utils/accum_profiler.h"
 
 char cast_argument[kMaxInputLength];
 
@@ -523,6 +524,7 @@ ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, f
 ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomData *rvict, ESpell spell_id, int level, float fixed_potency, double fixed_noise_z, int fixed_skill, int dir, const CastArgs &cast_args) {
 	SpellCastMetrics metrics(spell_id, caster, level, cvict, ovict, rvict);
 	utils::CSteppedProfiler profiler("Spell Cast", 0.030);
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast");
 
 	if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast)
 		return ECastResult::kNotCast;

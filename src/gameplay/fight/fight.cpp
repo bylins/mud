@@ -58,6 +58,7 @@
 #include "engine/observability/metrics.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/fight/fight_stuff.h"
+#include "utils/accum_profiler.h"
 
 // Structures
 std::list<combat_list_element> combat_list;
@@ -1872,11 +1873,13 @@ void process_npc_attack(CharData *ch) {
 	//    continue;
 
 	// Вызываем триггер перед началом боевых моба (магических или физических)
+	utils::CAccumScope trigger_scope(utils::ViolenceProfiler(), "npc.fight_trigger");
 	if (!fight_mtrigger(ch)) {
 		return;
 	}
 	// Срабатывание батл-триггеров амуниции
 	Bitvector trigger_code = fight_otrigger(ch);
+	trigger_scope.Stop();
 
 	// Боевые триггеры (mtrigger выше и otrigger только что) могли моба убить: в логе боевого
 	// это SYSERR "Using purged character (get_int)" со стеком
@@ -1900,12 +1903,15 @@ void process_npc_attack(CharData *ch) {
 		&& !AFF_FLAGGED(ch, EAffect::kMadness)
 		&& !mob_ai::TryGripSwitch(ch, false)
 		&& GetRealInt(ch) > number(15, 25)) {
+		utils::CAccumScope scope(utils::ViolenceProfiler(), "npc.switch");
 		mob_ai::perform_mob_switch(ch);
 	}
 
 	// Cast spells
-	if (MAY_LIKES(ch) && !IS_SET(trigger_code, kNoCastMagic))
+	if (MAY_LIKES(ch) && !IS_SET(trigger_code, kNoCastMagic)) {
+		utils::CAccumScope scope(utils::ViolenceProfiler(), "npc.casting");
 		mob_casting(ch);
+	}
 
 	if (!ch->GetEnemy()
 		|| ch->in_room != ch->GetEnemy()->in_room
@@ -1955,6 +1961,7 @@ void process_npc_attack(CharData *ch) {
 		}
 	} else if (!no_extra_attack && !AFF_FLAGGED(ch, EAffect::kCharmed)) {
 		//* применение скилов
+		utils::CAccumScope scope(utils::ViolenceProfiler(), "npc.skills");
 		using_mob_skills(ch);
 	}
 
@@ -2167,9 +2174,15 @@ bool stuff_before_round(CharData *ch) {
 void perform_violence() {
 	int max_init = -100, min_init = 100;
 	std::unordered_set<CharData *> msdp_report_chars;
+	auto &profiler = utils::ViolenceProfiler();
+	profiler.Start();
 
 	//* суммон хелперов
-	check_mob_helpers();
+	{
+		utils::CAccumScope scope(profiler, "helpers");
+		check_mob_helpers();
+	}
+	utils::CAccumScope before_round_scope(profiler, "before_round");
 	//* действия до раунда и расчет инициативы
 	// почистим удаленных между раундами боя
 	std::erase_if(combat_list, [](auto flag) {return flag.deleted;});
@@ -2196,6 +2209,7 @@ void perform_violence() {
 		roll_round_initiative(it.ch, min_init, max_init);
 		it.ch->battle_affects.set(kEafFirst);
 	}
+	before_round_scope.Stop();
 	int size = 0;
 	//* обработка раунда по очередности инициативы
 	for (int initiative = max_init; initiative >= min_init; initiative--) {
@@ -2225,8 +2239,10 @@ void perform_violence() {
 			utils::CExecutionTimer violence_timer;
 			//* выполнение атак в раунде
 			if (it.ch->IsNpc()) {
+				utils::CAccumScope scope(profiler, "attack.npc");
 				process_npc_attack(it.ch);
 			} else {
+				utils::CAccumScope scope(profiler, "attack.pc");
 				process_player_attack(it.ch, min_init);
 			}
 			if (violence_timer.delta().count() > 0.001) {
@@ -2237,8 +2253,12 @@ void perform_violence() {
 	// удалим помеченные (убитые)
 	std::erase_if(combat_list, [](auto flag) {return flag.deleted;});
 	//* обновление аффектов и лагов после раунда
-	update_round_affs();
+	{
+		utils::CAccumScope scope(profiler, "round_affs");
+		update_round_affs();
+	}
 
+	utils::CAccumScope msdp_scope(profiler, "msdp");
 	for (auto d = descriptor_list; d; d = d->next) {
 		if (d->state == EConState::kPlaying && d->character) {
 			for (const auto &ch : msdp_report_chars) {
@@ -2257,6 +2277,8 @@ void perform_violence() {
 			ch->desc->msdp_report(msdp::constants::GROUP);
 		}
 	}
+	msdp_scope.Stop();
+	profiler.Finish();
 }
 
 // returns 1 if only ch was outcasted
