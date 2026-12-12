@@ -550,7 +550,9 @@ areaCoefficient/isEntryAction/event`, read-write `ctx.tickDuration` and
 `ctx:spellAct`, `ctx:runDamage/runAffects/runUnaffects/runPoints`,
 `ctx:saving`, `ctx:moveCharacter`, `ctx:castSelfSpell`, `ctx:createNecroMob`,
 etc. The full, always-current method list and semantics live in
-`cfg/spells/lua/README.md` next to the handlers themselves.
+`cfg/spells/lua/README.md` next to the handlers themselves. The same file lists
+the handlers that have a Lua version, with the spells that use them, and all the
+commands that manage them (`luaspells`, `luaspelledit`, `reload spells`).
 
 The handler runs in a separate hardened environment, not through `RunTrigger`:
 the whole `mud.*` namespace is blocked (any access is a Lua error), `mud.wait`

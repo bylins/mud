@@ -556,7 +556,9 @@ potency/areaCoefficient/isEntryAction/event`, read-write `ctx.tickDuration` и
 `ctx:spellAct`, `ctx:runDamage/runAffects/runUnaffects/runPoints`, `ctx:saving`,
 `ctx:moveCharacter`, `ctx:castSelfSpell`, `ctx:createNecroMob` и т. д. Полный и
 всегда актуальный список методов и их семантика — в `cfg/spells/lua/README.md`
-рядом с самими обработчиками.
+рядом с самими обработчиками. Там же список обработчиков, у которых есть Lua-версия,
+с заклинаниями, которые их используют, и все команды управления (`luaspells`,
+`luaspelledit`, `reload spells`).
 
 Обработчик выполняется в отдельном hardened-окружении, не через `RunTrigger`:
 пространство `mud.*` для него целиком заблокировано (любое обращение — ошибка
