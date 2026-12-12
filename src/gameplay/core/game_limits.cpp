@@ -1636,18 +1636,25 @@ void ExtractRepopDecayObject(ObjData *obj) {
 }
 
 void DecayObjectsOnRepop(UniqueList<ZoneRnum> &zone_list) {
-	std::list<ObjData *> extract_list;
+	// Держим shared_ptr, а не сырой указатель: в списке бывают и контейнер, и его содержимое.
+	// Удаление контейнера удаляет и содержимое, и сырой указатель на него дальше по списку
+	// висел на освобожденной памяти (LOGIC ERROR: Couldn't find object at address).
+	std::vector<ObjData::shared_ptr> extract_list;
 
 	for (auto &zrn : zone_list) {
 		const auto zone_vnum = zone_table[zrn].vnum;
 		world_objects.foreach_in_zone(zone_vnum, [&extract_list](const ObjData::shared_ptr &j) {
 			if (j->has_flag(EObjFlag::kRepopDecay)) {
-				extract_list.push_back(j.get());
+				extract_list.push_back(j);
 			}
 		});
 	}
-	for (auto it : extract_list) {
-		ExtractRepopDecayObject(it);
+	for (const auto &obj : extract_list) {
+		// Уже удален вместе со своим контейнером.
+		if (obj->get_script()->is_purged()) {
+			continue;
+		}
+		ExtractRepopDecayObject(obj.get());
 	}
 }
 
