@@ -19,8 +19,9 @@
 #include <string>
 #include <vector>
 
-// События моба bribe, income, act, hitprcnt, start_fight, round_num, cast и timechange:
-// Lua-триггер такого типа срабатывает через DispatchTrigger и получает данные события в ctx.
+// Данные событий в ctx Lua-триггера: события моба bribe, income, act, hitprcnt, start_fight,
+// round_num, cast и timechange, которые раньше не доходили до Lua, и поля, которых Lua не хватало
+// у остальных событий (round, mode, isSkill, hand, killList).
 
 namespace {
 
@@ -110,8 +111,8 @@ class LuaMobEventsTest : public ::testing::Test {
 	}
 
 	Trigger *AddPrototype(int vnum, long trigger_type, int narg, const std::string &source,
-		TriggerScriptLanguage language = TriggerScriptLanguage::Lua) {
-		auto *prototype = new Trigger(top_of_trigt, "lua mob events test", MOB_TRIGGER, trigger_type);
+		TriggerScriptLanguage language = TriggerScriptLanguage::Lua, int attach_type = MOB_TRIGGER) {
+		auto *prototype = new Trigger(top_of_trigt, "lua mob events test", attach_type, trigger_type);
 		prototype->narg = narg;
 		prototype->set_script_language(language);
 		if (language == TriggerScriptLanguage::Lua) {
@@ -126,13 +127,18 @@ class LuaMobEventsTest : public ::testing::Test {
 		return prototype;
 	}
 
-	// Прикрепляет Lua-триггер к владельцу: вызов события должен его найти сам.
+	// Прикрепляет триггер к владельцу: вызов события должен его найти сам.
+	Trigger *AttachTo(Script *script, int attach_type, int vnum, long trigger_type, int narg,
+		const std::string &source, TriggerScriptLanguage language = TriggerScriptLanguage::Lua) {
+		AddPrototype(vnum, trigger_type, narg, source, language, attach_type);
+		auto *trigger = read_trigger(top_of_trigt - 1);
+		EXPECT_TRUE(add_trigger(script, trigger, -1));
+		return trigger;
+	}
+
 	Trigger *AttachToOwner(int vnum, long trigger_type, int narg, const std::string &source,
 		TriggerScriptLanguage language = TriggerScriptLanguage::Lua) {
-		AddPrototype(vnum, trigger_type, narg, source, language);
-		auto *trigger = read_trigger(top_of_trigt - 1);
-		EXPECT_TRUE(add_trigger(owner_->script.get(), trigger, -1));
-		return trigger;
+		return AttachTo(owner_->script.get(), MOB_TRIGGER, vnum, trigger_type, narg, source, language);
 	}
 
 	int Result(const std::string &name) {
@@ -368,6 +374,101 @@ TEST_F(LuaMobEventsTest, TimeChangePassesTime) {
 	timechange_mtrigger(owner_.get(), 7, 2);
 	EXPECT_EQ(Result("time"), 7);
 	EXPECT_EQ(Result("time_day"), 2);
+}
+
+TEST_F(LuaMobEventsTest, FightPassesRound) {
+	owner_->SetEnemy(actor_.get());
+	owner_->round_counter = 4;
+	AttachToOwner(8091, MTRIG_FIGHT, 100,
+		SetResult("round", "ctx.round")
+		+ SetResult("short_round", "tgRound")
+		+ SetResult("actor", "ctx.actor.uid"));
+
+	fight_mtrigger(owner_.get());
+	EXPECT_EQ(Result("round"), 4);
+	EXPECT_EQ(Result("short_round"), 4);
+	EXPECT_EQ(Result("actor"), 911002);
+}
+
+TEST_F(LuaMobEventsTest, DamagePassesIsSkill) {
+	AttachToOwner(8092, MTRIG_DAMAGE, 100,
+		SetResult("is_skill", "ctx.isSkill and 1 or 0")
+		+ SetResult("amount", "ctx.damageAmount"));
+
+	damage_mtrigger(actor_.get(), owner_.get(), 12, "пинок", 1, nullptr);
+	EXPECT_EQ(Result("is_skill"), 1);
+	EXPECT_EQ(Result("amount"), 12);
+
+	ClearResults();
+	damage_mtrigger(actor_.get(), owner_.get(), 7, "огненный шар", 0, nullptr);
+	EXPECT_EQ(Result("is_skill"), 0);
+}
+
+TEST_F(LuaMobEventsTest, KillPassesKillListOfCharactersStillInGame) {
+	owner_->kill_list = {911002, 999999};
+	AttachToOwner(8093, MTRIG_KILL, 0,
+		SetResult("count", "#ctx.killList")
+		+ SetResult("first", "ctx.killList[1].uid")
+		+ SetResult("short_count", "#tgKillList"));
+
+	kill_mtrigger(owner_.get(), actor_.get());
+	EXPECT_EQ(Result("count"), 1);
+	EXPECT_EQ(Result("first"), 911002);
+	EXPECT_EQ(Result("short_count"), 1);
+}
+
+TEST_F(LuaMobEventsTest, ObjectOpenAndCloseTellLockFromOpen) {
+	auto *object = MakeObject();
+	AttachTo(object->get_script().get(), OBJ_TRIGGER, 8094, OTRIG_OPEN | OTRIG_UNLOCK, 100,
+		SetResult("open_mode", "ctx.mode") + SetResult("open_short", "tgMode"));
+	AttachTo(object->get_script().get(), OBJ_TRIGGER, 8095, OTRIG_CLOSE | OTRIG_LOCK, 100,
+		SetResult("close_mode", "ctx.mode"));
+
+	open_otrigger(object, actor_.get(), 1);
+	EXPECT_EQ(Result("open_mode"), 1);
+	EXPECT_EQ(Result("open_short"), 1);
+	open_otrigger(object, actor_.get(), 0);
+	EXPECT_EQ(Result("open_mode"), 0);
+
+	close_otrigger(object, actor_.get(), 1);
+	EXPECT_EQ(Result("close_mode"), 1);
+	close_otrigger(object, actor_.get(), 0);
+	EXPECT_EQ(Result("close_mode"), 0);
+}
+
+TEST_F(LuaMobEventsTest, RoomOpenAndCloseTellLockFromOpen) {
+	auto *room = MakeRoom();
+	AttachTo(room->script.get(), WLD_TRIGGER, 8096, WTRIG_OPEN | WTRIG_UNLOCK, 100,
+		SetResult("open_mode", "ctx.mode") + SetResult("direction", "ctx.direction == 'east' and 1 or 0"));
+	AttachTo(room->script.get(), WLD_TRIGGER, 8097, WTRIG_CLOSE | WTRIG_LOCK, 100,
+		SetResult("close_mode", "ctx.mode"));
+
+	open_wtrigger(room, actor_.get(), EDirection::kEast, 1);
+	EXPECT_EQ(Result("open_mode"), 1);
+	EXPECT_EQ(Result("direction"), 1);
+	open_wtrigger(room, actor_.get(), EDirection::kEast, 0);
+	EXPECT_EQ(Result("open_mode"), 0);
+
+	close_wtrigger(room, actor_.get(), EDirection::kEast, 1);
+	EXPECT_EQ(Result("close_mode"), 1);
+	close_wtrigger(room, actor_.get(), EDirection::kEast, 0);
+	EXPECT_EQ(Result("close_mode"), 0);
+}
+
+TEST_F(LuaMobEventsTest, WeaponHitPassesRoundAndHand) {
+	auto *weapon = MakeObject();
+	actor_->round_counter = 3;
+	AttachTo(weapon->get_script().get(), OBJ_TRIGGER, 8098, OTRIG_WEAPON_HIT, 100,
+		SetResult("round", "ctx.round")
+		+ SetResult("hand", "ctx.hand == 'правая' and 1 or 0")
+		+ SetResult("short_hand", "tgHand == 'правая' and 1 or 0")
+		+ SetResult("amount", "ctx.damageAmount"));
+
+	weapon_hit_otrigger(weapon, actor_.get(), owner_.get(), 25);
+	EXPECT_EQ(Result("round"), 3);
+	EXPECT_EQ(Result("hand"), 1);
+	EXPECT_EQ(Result("short_hand"), 1);
+	EXPECT_EQ(Result("amount"), 25);
 }
 
 // DG-триггер тех же типов идёт через DispatchTrigger в прежний script_driver:
