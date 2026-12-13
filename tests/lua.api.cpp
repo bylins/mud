@@ -4,6 +4,10 @@
 
 #include "lua_trigger_fixture.h"
 
+#include "gameplay/economics/currencies.h"
+#include "gameplay/economics/currency_storage.h"
+#include "utils/parser_wrapper.h"
+
 #include <string>
 
 // Lua API для переноса DG-триггеров: то, чего не хватало Lua по сравнению с DG.
@@ -86,6 +90,23 @@ TEST_F(LuaApiTest, SyslogWritesNonEmptyMessage) {
 	EXPECT_EQ(RunScript("if mud.syslog == nil then return 7 end\n"
 		"return mud.syslog('создано подземелье') and 1 or 0"), 1);
 	EXPECT_EQ(RunScript("return mud.syslog('') and 1 or 0"), 0);
+}
+
+// DG %actor.Currency(id)% и %actor.AddCurrency(id, N)%.
+TEST_F(LuaApiTest, CurrencyReadsAndChangesByDelta) {
+	EXPECT_EQ(RunScript("if ctx.owner.currency == nil then return 7 end\n"
+		"return ctx.owner:currency('нет_такой_валюты') == nil and 1 or 0"), 1);
+
+	// Реестр валют в тестах пуст: грузим настоящий конфиг, как это делают тесты валют.
+	if (currencies::FindByTextIdNoCase(currencies::kGold).GetId() < 0) {
+		parser_wrapper::DataNode doc("cfg/economics/currencies.xml");
+		currencies::CurrenciesLoader().Load(doc);
+	}
+	ASSERT_GE(currencies::FindByTextIdNoCase(currencies::kGold).GetId(), 0);
+	const auto before = currencies::GetHand(*owner_, currencies::kGold);
+	EXPECT_EQ(RunScript("return ctx.owner:currency('kkuna', 30)"), before + 30);
+	EXPECT_EQ(RunScript("return ctx.owner:currency('kKuna', -10)"), before + 20);
+	EXPECT_EQ(RunScript("return ctx.owner:currency('kKuna') == ctx.owner:gold() and 1 or 0"), 1);
 }
 
 } // namespace

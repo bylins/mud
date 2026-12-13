@@ -762,6 +762,52 @@ long CharGold(const LuaEntityHandle &handle, const sol::object &delta)
 	return currencies::GetHand(*ch, currencies::kGold);
 }
 
+// Без delta -- сколько валюты id на руках. С ненулевой delta -- как DG %actor.AddCurrency(id, N)%:
+// начисляет или снимает, изменение игрока пишется в денежный лог. Неизвестная валюта -- nil.
+sol::object CharCurrency(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &handle,
+	const sol::object &id, const sol::object &delta)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch || !id.is<std::string>())
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+
+	const auto currency_id = id.as<std::string>();
+	const auto &currency = currencies::FindByTextIdNoCase(currency_id);
+	if (currency.GetId() < 0)
+	{
+		LogLuaApiError(runtime, ("ch:currency: unknown currency '" + currency_id + "'").c_str());
+		return sol::make_object(lua, sol::lua_nil);
+	}
+
+	const auto &text_id = currency.GetTextId();
+	if (delta.is<long>() && delta.as<long>() != 0)
+	{
+		const long amount = delta.as<long>();
+		const long before = currencies::GetHand(*ch, text_id);
+		if (amount > 0)
+		{
+			currencies::AddHand(*ch, text_id, amount);
+		}
+		else
+		{
+			currencies::RemoveHand(*ch, text_id, -amount);
+		}
+		const long change = currencies::GetHand(*ch, text_id) - before;
+		if (change != 0 && !ch->IsNpc())
+		{
+			const long abs_change = change > 0 ? change : -change;
+			mudlog(fmt::format("<{}> {{{}}} {} Lua-триггером {} {}. [Trigger: {}, Vnum: {}]",
+					GET_PAD(ch, 0), GET_ROOM_VNUM(ch->in_room), change > 0 ? "получил" : "потерял",
+					abs_change, currency.GetNameWithAmount(abs_change, grammar::ECase::kAcc),
+					GetTriggerName(runtime.trigger), GetTriggerVnum(runtime.trigger)),
+				NRM, kLvlGreatGod, MONEY_LOG, true);
+		}
+	}
+	return sol::make_object(lua, currencies::GetHand(*ch, text_id));
+}
+
 // DG %actor.hitp(N)%: хиты не опускаются ниже 1.
 bool SetCharHp(const LuaEntityHandle &handle, const sol::object &value)
 {
@@ -2214,6 +2260,16 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 					? static_cast<sol::object>(args[0])
 					: sol::make_object(lua, sol::lua_nil);
 				return CharPosition(handle, value);
+			}));
+		}
+		if (key == "currency")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object id,
+				sol::variadic_args args) {
+				const sol::object delta = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return CharCurrency(lua, runtime, handle, id, delta);
 			}));
 		}
 		if (key == "setHp")
