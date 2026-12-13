@@ -850,9 +850,9 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 		str = Depot::print_imm_where_obj(j);
 	}
 	if (str.empty()) {
-		for (ExchangeItem *tmp_obj = exchange_item_list; tmp_obj; tmp_obj = tmp_obj->next) {
-			if (GET_EXCHANGE_ITEM(tmp_obj)->get_unique_id() == j->get_unique_id()) {
-				str =  fmt::format("продается на базаре, лот #{}\r\n", GET_EXCHANGE_ITEM_LOT(tmp_obj));
+		for (const auto &tmp_obj : exchange_items) {
+			if (GET_EXCHANGE_ITEM(&tmp_obj)->get_unique_id() == j->get_unique_id()) {
+				str =  fmt::format("продается на базаре, лот #{}\r\n", GET_EXCHANGE_ITEM_LOT(&tmp_obj));
 				break;
 			}
 		}
