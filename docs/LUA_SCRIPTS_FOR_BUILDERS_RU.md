@@ -263,6 +263,11 @@ end
 | `ctx.spellId` | number | Номер заклинания для cast. |
 | `ctx.spellName` | string | Название заклинания для cast. |
 | `ctx.violent` | boolean | Для cast: заклинание враждебно владельцу триггера. |
+| `ctx.round` | number | Номер раунда боя для fight моба и предмета и для удара оружием. |
+| `ctx.mode` | number | Для open и close: `1` — отпирание или запирание, `0` — открытие или закрытие. |
+| `ctx.isSkill` | boolean | Для damage: урон нанесён умением, а не заклинанием. |
+| `ctx.hand` | string | Для удара оружием: `правая`, `левая` или `двуручное`. |
+| `ctx.killList` | массив Char | Для kill: кого убил моб; только те, кто ещё в игре. |
 | `ctx.where` | number | Дополнительное числовое поле события. |
 | `ctx.time` | number | Дополнительное поле времени. |
 | `ctx.timeDay` | number | Дополнительное поле времени суток. |
@@ -288,6 +293,20 @@ end
 
 `ctx.target`, как и `ctx.object`, после `mud.wait` указывает на тот же предмет, а если предмет за это время исчез — равен `nil`.
 
+### Дополнительные поля остальных событий
+
+| Событие | Поле `ctx` | DG-переменная |
+| --- | --- | --- |
+| fight моба, fight предмета, удар оружием | `round` | `%round%` |
+| open, close у предмета и комнаты | `mode` | `%mode%` |
+| damage моба | `isSkill` | `%is_skill%` |
+| удар оружием | `hand` | `%hand%` |
+| kill моба | `killList` | `%list%` |
+
+Один триггер может висеть сразу на «открыть» и «отпереть» (или «закрыть» и «запереть»); `ctx.mode` говорит, что именно произошло.
+
+`ctx.killList` после `mud.wait` собирается заново: в нём остаются только те, кто ещё в игре.
+
 Те же поля можно читать через короткие глобальные имена:
 
 | Имя | Эквивалент |
@@ -309,6 +328,11 @@ end
 | `tgSpellId` | `ctx.spellId` |
 | `tgSpellName` | `ctx.spellName` |
 | `tgViolent` | `ctx.violent` |
+| `tgRound` | `ctx.round` |
+| `tgMode` | `ctx.mode` |
+| `tgIsSkill` | `ctx.isSkill` |
+| `tgHand` | `ctx.hand` |
+| `tgKillList` | `ctx.killList` |
 | `tgWhere` | `ctx.where` |
 | `tgTime` | `ctx.time` |
 | `tgTimeDay` | `ctx.timeDay` |
