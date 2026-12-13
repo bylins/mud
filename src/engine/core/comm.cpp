@@ -2634,13 +2634,15 @@ void perform_act(const char *orig,
 																			  arena)));
 						i = nbuf;
 					}
-					dg_victim = (CharData *) vict_obj;
+					// $O и $P -- предмет: он уходит в %target%/ctx.target. Раньше указатель на предмет
+					// записывался в dg_victim как персонаж, а dg_target оставался пустым.
+					dg_target = (ObjData *) vict_obj;
 					break;
 
 				case 'p': CHECK_NULL(obj, arena::VisibleObjShort(obj, to, arena));
 					break;
 				case 'P': CHECK_NULL(vict_obj, arena::VisibleObjShort((const ObjData *) vict_obj, to, arena));
-					dg_victim = (CharData *) vict_obj;
+					dg_target = (ObjData *) vict_obj;
 					break;
 
 				case 't': i = kick_type.c_str();

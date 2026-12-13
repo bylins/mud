@@ -2,6 +2,7 @@
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
 
+#include "engine/core/comm.h"
 #include "engine/db/db.h"
 #include "engine/db/global_objects.h"
 #include "engine/db/world_characters.h"
@@ -22,6 +23,8 @@
 // Данные событий в ctx Lua-триггера: события моба bribe, income, act, hitprcnt, start_fight,
 // round_num, cast и timechange, которые раньше не доходили до Lua, и поля, которых Lua не хватало
 // у остальных событий (round, mode, isSkill, hand, killList).
+
+extern int dg_act_check;
 
 namespace {
 
@@ -266,6 +269,36 @@ TEST_F(LuaMobEventsTest, ActPassesParticipantsTargetAndArgument) {
 	EXPECT_EQ(Result("argument"), 1);
 
 	character_list.remove(victim);
+}
+
+// Через настоящий разбор act(): $O и $P -- предмет, он должен попасть в ctx.target, а не в
+// ctx.victim. Раньше perform_act клал указатель на предмет в dg_victim как персонажа.
+TEST_F(LuaMobEventsTest, ActFromPerformActPutsObjectArgumentIntoTarget) {
+	auto *knife = MakeObject();
+	auto bag = world_objects.create_raw_from_prototype_by_rnum(obj_proto.get_rnum(921001));
+	ASSERT_TRUE(bag);
+	auto *trigger = AttachToOwner(8023, MTRIG_ACT, 0,
+		SetResult("object", "ctx.object and ctx.object.id or 0")
+		+ SetResult("target", "ctx.target and ctx.target.id or 0")
+		+ SetResult("victim", "ctx.victim == nil and 1 or 0"));
+	trigger->arglist = "*";
+	// act() включает act-триггеры этим флагом перед вызовом perform_act.
+	const int saved_act_check = dg_act_check;
+	dg_act_check = 1;
+
+	perform_act("$n положил$g $o3 в $O3.", actor_.get(), knife, bag.get(), owner_.get());
+	EXPECT_EQ(Result("object"), knife->get_id());
+	EXPECT_EQ(Result("target"), bag->get_id());
+	EXPECT_EQ(Result("victim"), 1);
+
+	ClearResults();
+	perform_act("$n смотрит на $P.", actor_.get(), nullptr, bag.get(), owner_.get());
+	EXPECT_EQ(Result("target"), bag->get_id());
+	EXPECT_EQ(Result("victim"), 1);
+
+	dg_act_check = saved_act_check;
+	world_objects.AddToExtractedList(bag.get());
+	world_objects.PurgeExtractedList();
 }
 
 TEST_F(LuaMobEventsTest, ActTargetIsNilAfterWaitWhenObjectExtracted) {

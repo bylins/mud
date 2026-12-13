@@ -573,7 +573,8 @@ void act_mtrigger(CharData *ch, char *str, CharData *actor, CharData *victim,
 				}
 
 				if (target) {
-					ADD_UID_CHAR_VAR(t, target, "target", 0);
+					// target -- предмет ($O/$P): uid предмета, а не персонажа.
+					ADD_UID_OBJ_VAR(t, target, "target", 0);
 				}
 
 				if (arg) {
