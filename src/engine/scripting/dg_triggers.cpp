@@ -301,7 +301,9 @@ void bribe_mtrigger(CharData *ch, CharData *actor, int amount) {
 			&& (amount >= GET_TRIG_NARG(t))) {
 			add_var_cntx(t->var_list, "amount", fmt::format("{}", amount), 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			auto ctx = MakeMobLuaContext(t, ch, actor);
+			ctx.amount = amount;
+			DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, ctx);
 
 			break;
 		}
@@ -392,7 +394,11 @@ void income_mtrigger(CharData *ch, int dir) {
 				ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			}
 
-			script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			auto ctx = MakeMobLuaContext(t, ch, actor);
+			if (dir >= 0) {
+				ctx.direction = dirs[rev_dir[dir]];
+			}
+			DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, ctx);
 
 			break;
 		}
@@ -575,7 +581,15 @@ void act_mtrigger(CharData *ch, char *str, CharData *actor, CharData *victim,
 					add_var_cntx(t->var_list, "arg", arg, 0);
 				}
 
-				script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+				auto ctx = MakeMobLuaContext(t, ch, actor);
+				ctx.victim = victim;
+				// act() отдаёт предметы константными, а Lua-представление предмета изменяемое.
+				ctx.object = const_cast<ObjData *>(object);
+				ctx.target = const_cast<ObjData *>(target);
+				if (arg) {
+					ctx.argument = arg;
+				}
+				DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, ctx);
 
 				break;
 			}
@@ -649,9 +663,11 @@ void hitprcnt_mtrigger(CharData *ch) {
 			// issue #3658: событие HitPrcnt прилетает на каждый удар (в группе -- от каждого игрока).
 			// Если триггер висит на wait, не плодим копию (depth ненадёжен: TRIG_NEW сам ставит
 			// его в 1; проверяем именно пендинг-wait).
+			// Lua-триггер не пользуется wait_event: пока он выполняется или ждёт в mud.wait,
+			// у него выставлен depth, и копию не пропускает уже TRIGGER_CHECK выше.
 			if (!GET_TRIG_WAIT(t).time_remaining) {
 				ADD_UID_CHAR_VAR(t, ch->GetEnemy(), "actor", 0);
-				script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+				DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, ch->GetEnemy()));
 			}
 			break;
 		}
@@ -772,7 +788,7 @@ int start_fight_mtrigger(CharData *ch, CharData *actor) {
 		if (TRIGGER_CHECK(t, MTRIG_START_FIGHT)
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			return script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			return DispatchTrigger(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, actor));
 		}
 	}
 	return 1;
@@ -795,7 +811,7 @@ void round_num_mtrigger(CharData *ch, CharData *actor) {
 		if (TRIGGER_CHECK(t, MTRIG_ROUND_NUM)
 			&& ch->round_counter == GET_TRIG_NARG(t)) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, actor));
 			return;
 		}
 	}
@@ -827,12 +843,17 @@ int cast_mtrigger(CharData *ch, CharData *actor, ESpell spell_id) {
 			// (issue.ambiguous-spells) %violent% reflects the resolved sign of the cast
 			// from the trigger owner's standpoint -- A spells set "1" for an outsider-cast
 			// and "0" for an ally-cast. The script doesn't need to know about ambiguity.
-			if (MUD::Spell(spell_id).IsViolentAgainst(actor, ch)) {
+			const bool violent = MUD::Spell(spell_id).IsViolentAgainst(actor, ch);
+			if (violent) {
 				add_var_cntx(t->var_list, "violent", "1", 0);
 			} else {
 				add_var_cntx(t->var_list, "violent", "0", 0);
 			}
-			return script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			auto ctx = MakeMobLuaContext(t, ch, actor);
+			ctx.spell_id = to_underlying(spell_id);
+			ctx.spell_name = MUD::Spell(spell_id).GetCName();
+			ctx.violent = violent;
+			return DispatchTrigger(ch, t, MOB_TRIGGER, ctx);
 		}
 	}
 	return 1;
@@ -850,7 +871,10 @@ void timechange_mtrigger(CharData *ch, const int time, const int time_day) {
 		if (TRIGGER_CHECK(t, MTRIG_TIMECHANGE)) {
 			add_var_cntx(t->var_list, "time", fmt::format("{}", time), 0);
 			add_var_cntx(t->var_list, "timeday", fmt::format("{}", time_day), 0);
-			script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			auto ctx = MakeMobLuaContext(t, ch);
+			ctx.time = time;
+			ctx.time_day = time_day;
+			DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, ctx);
 			break;
 		}
 	}
