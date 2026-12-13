@@ -1082,6 +1082,25 @@ bool MudLog(LuaRuntimeContext runtime, const sol::object &message)
 	return true;
 }
 
+// DG syslog: строка в общий системный лог, а не в лог скриптов, как mud.log.
+bool MudSyslog(LuaRuntimeContext runtime, const sol::object &message)
+{
+	if (!message.is<std::string>())
+	{
+		return false;
+	}
+
+	const auto text = message.as<std::string>();
+	if (text.empty())
+	{
+		return false;
+	}
+
+	log("TRIGGER LOG (Lua trigger: %s, VNum: %d) : %s",
+		GetTriggerName(runtime.trigger), GetTriggerVnum(runtime.trigger), text.c_str());
+	return true;
+}
+
 bool ParseWaitDelay(sol::variadic_args args, long &time)
 {
 	time = 0;
@@ -1199,6 +1218,9 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	sol::table mud = lua.create_table();
 	mud["log"] = [runtime](const sol::object &message) {
 		return MudLog(CurrentRuntime(runtime), message);
+	};
+	mud["syslog"] = [runtime](const sol::object &message) {
+		return MudSyslog(CurrentRuntime(runtime), message);
 	};
 	mud["random"] = [](const sol::object &first, sol::optional<sol::object> second) {
 		return MudRandom(first, second.value_or(sol::lua_nil));

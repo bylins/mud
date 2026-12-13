@@ -81,6 +81,13 @@ TEST_F(LuaApiTest, ZoneCanEcho) {
 	zone_table.pop_back();
 }
 
+// DG syslog.
+TEST_F(LuaApiTest, SyslogWritesNonEmptyMessage) {
+	EXPECT_EQ(RunScript("if mud.syslog == nil then return 7 end\n"
+		"return mud.syslog('создано подземелье') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.syslog('') and 1 or 0"), 0);
+}
+
 } // namespace
 
 #endif // WITH_LUAJIT_PROTOTYPE
