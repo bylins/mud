@@ -160,6 +160,7 @@ void RetireLuaState(const std::shared_ptr<LuaWaitState> &state)
 	state->ctx.victim = nullptr;
 	state->ctx.owner_obj = nullptr;
 	state->ctx.object = nullptr;
+	state->ctx.target = nullptr;
 	state->ctx.owner_room = nullptr;
 	state->runtime = LuaRuntimeContext{};
 }
