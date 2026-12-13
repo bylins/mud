@@ -367,7 +367,8 @@ TEST_F(LuaMobEventsTest, StartFightWithoutReturnAllowsFight) {
 TEST_F(LuaMobEventsTest, RoundNumRunsOnlyOnMatchingRound) {
 	AttachToOwner(8051, MTRIG_ROUND_NUM, 3,
 		SetResult("runs", "(tonumber(mud.world.get(81, 'runs', 0)) or 0) + 1")
-		+ SetResult("actor", "ctx.actor.uid"));
+		+ SetResult("actor", "ctx.actor.uid")
+		+ SetResult("round", "ctx.round"));
 
 	owner_->round_counter = 2;
 	round_num_mtrigger(owner_.get(), actor_.get());
@@ -377,6 +378,7 @@ TEST_F(LuaMobEventsTest, RoundNumRunsOnlyOnMatchingRound) {
 	round_num_mtrigger(owner_.get(), actor_.get());
 	EXPECT_EQ(Result("runs"), 1);
 	EXPECT_EQ(Result("actor"), 911002);
+	EXPECT_EQ(Result("round"), 3);
 }
 
 TEST_F(LuaMobEventsTest, CastPassesSpellAndReturnCancelsCast) {

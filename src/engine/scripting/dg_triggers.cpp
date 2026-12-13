@@ -819,7 +819,9 @@ void round_num_mtrigger(CharData *ch, CharData *actor) {
 		if (TRIGGER_CHECK(t, MTRIG_ROUND_NUM)
 			&& ch->round_counter == GET_TRIG_NARG(t)) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, actor));
+			auto ctx = MakeMobLuaContext(t, ch, actor);
+			ctx.round = ch->round_counter;
+			DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, ctx);
 			return;
 		}
 	}

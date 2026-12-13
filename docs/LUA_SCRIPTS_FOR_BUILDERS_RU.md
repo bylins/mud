@@ -263,7 +263,7 @@ end
 | `ctx.spellId` | number | Номер заклинания для cast. |
 | `ctx.spellName` | string | Название заклинания для cast. |
 | `ctx.violent` | boolean | Для cast: заклинание враждебно владельцу триггера. |
-| `ctx.round` | number | Номер раунда боя для fight моба и предмета и для удара оружием. |
+| `ctx.round` | number | Номер раунда боя для fight и round_num моба, fight предмета и удара оружием. |
 | `ctx.mode` | number | Для open и close: `1` — отпирание или запирание, `0` — открытие или закрытие. |
 | `ctx.damageKind` | number | Для damage: вид урона — `0` магический, `1` физический, `2` яд, `3` чистый, `4` неопределённый. Те же числа, что в DG `%is_skill%`. |
 | `ctx.hand` | string | Для удара оружием: `правая`, `левая` или `двуручное`. |
@@ -297,7 +297,7 @@ end
 
 | Событие | Поле `ctx` | DG-переменная |
 | --- | --- | --- |
-| fight моба, fight предмета, удар оружием | `round` | `%round%` |
+| fight и round_num моба, fight предмета, удар оружием | `round` | `%round%` (у round_num в DG нет) |
 | open, close у предмета и комнаты | `mode` | `%mode%` |
 | damage моба | `damageKind` | `%is_skill%` |
 | удар оружием | `hand` | `%hand%` |
