@@ -58,7 +58,7 @@ LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room)
 	return handle;
 }
 
-LuaEntityHandle MakeObjHandle(ObjData *obj)
+LuaEntityHandle MakeObjHandle(const ObjData *obj)
 {
 	LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Obj);
 	handle.obj_id = obj ? obj->get_id() : 0;

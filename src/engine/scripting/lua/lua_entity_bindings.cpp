@@ -2653,7 +2653,7 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 	return sol::make_object(lua, view);
 }
 
-sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtime)
+sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext runtime)
 {
 	if (!obj)
 	{

@@ -122,7 +122,7 @@ inline constexpr const char *kLuaDisabledGlobals[] = {
 };
 
 LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room = kNowhere);
-LuaEntityHandle MakeObjHandle(ObjData *obj);
+LuaEntityHandle MakeObjHandle(const ObjData *obj);
 CharData *ResolveChar(const LuaEntityHandle &handle);
 bool GetLuaSkillId(const sol::object &value, ESkill &skill_id);
 bool GetLuaSpellId(const sol::object &value, ESpell &spell_id);
@@ -143,7 +143,7 @@ void HardenLuaState(sol::state &lua);
 void ConfigureLuaGc(sol::state &lua);
 sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runtime, RoomRnum required_room = kNowhere);
 sol::object BuildScriptContextView(sol::state &lua, Script *script, long context);
-sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtime);
+sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext runtime);
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime);
