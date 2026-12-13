@@ -517,6 +517,7 @@ main_sources = files(
   'src/engine/scripting/dg_triggers.cpp',
   'src/engine/scripting/dg_wldcmd.cpp',
   'src/engine/scripting/lua/lua_char_affects.cpp',
+  'src/engine/scripting/lua/lua_char_fields.cpp',
   'src/engine/scripting/lua/lua_entity_bindings.cpp',
   'src/engine/scripting/lua/lua_formatter.cpp',
   'src/engine/scripting/lua/lua_mud_api.cpp',

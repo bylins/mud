@@ -124,6 +124,8 @@ inline constexpr const char *kLuaDisabledGlobals[] = {
 LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room = kNowhere);
 LuaEntityHandle MakeObjHandle(ObjData *obj);
 CharData *ResolveChar(const LuaEntityHandle &handle);
+bool GetLuaSkillId(const sol::object &value, ESkill &skill_id);
+bool GetLuaSpellId(const sol::object &value, ESpell &spell_id);
 ObjData *ResolveObj(const LuaEntityHandle &handle);
 bool IsValidRoom(const LuaRoomView &view);
 std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &target);
@@ -132,6 +134,9 @@ const char *GetTriggerName(const Trigger *trigger);
 int GetOwnerVnum(const CharData *owner);
 long GetOwnerUid(const CharData *owner);
 bool LogLuaApiError(LuaRuntimeContext runtime, const char *message);
+// Изменение умений и заклинаний персонажа триггером -- в общий системный лог, как у DG
+// (AddSkill, trg_skillturn, trg_spellturn, trg_spellturntemp), чтобы накрутку можно было найти.
+void LogLuaCharChange(LuaRuntimeContext runtime, const CharData *ch, const std::string &change);
 void LogLuaError(LuaRuntimeContext runtime, const char *phase, const sol::error &err);
 void LogLuaReturnDiagnostic(LuaRuntimeContext runtime, const sol::object &value);
 void HardenLuaState(sol::state &lua);

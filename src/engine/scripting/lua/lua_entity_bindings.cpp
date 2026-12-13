@@ -1,5 +1,6 @@
 #include "engine/scripting/lua/lua_internal.h"
 #include "engine/scripting/lua/lua_char_affects.h"
+#include "engine/scripting/lua/lua_char_fields.h"
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
 
@@ -114,6 +115,9 @@ CharData *GetLuaCharFromObject(const sol::object &entity, LuaRuntimeContext)
 	return handle ? ResolveChar(*handle) : nullptr;
 }
 
+} // namespace
+
+// Имя или номер умения/заклинания из Lua; нужны и в lua_char_fields.cpp.
 bool GetLuaSkillId(const sol::object &value, ESkill &skill_id)
 {
 	if (value.is<std::string>())
@@ -167,6 +171,8 @@ bool GetLuaSpellId(const sol::object &value, ESpell &spell_id)
 	spell_id = static_cast<ESpell>(raw_id);
 	return true;
 }
+
+namespace {
 
 bool GetLuaTurnValue(const sol::object &value, bool &enabled)
 {
@@ -906,7 +912,8 @@ int CharSkill(const LuaEntityHandle &handle, const sol::object &skill, const sol
 	return GetSkill(ch, skill_id);
 }
 
-bool CharSkillTurn(const LuaEntityHandle &handle, const sol::object &skill, const sol::object &value)
+bool CharSkillTurn(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &skill,
+	const sol::object &value)
 {
 	auto *ch = ResolveChar(handle);
 	ESkill skill_id = ESkill::kUndefined;
@@ -920,7 +927,8 @@ bool CharSkillTurn(const LuaEntityHandle &handle, const sol::object &skill, cons
 		return false;
 	}
 
-	if (GetSkillBonus(ch, skill_id))
+	const int before = GetSkillBonus(ch, skill_id);
+	if (before)
 	{
 		if (!enabled)
 		{
@@ -931,10 +939,17 @@ bool CharSkillTurn(const LuaEntityHandle &handle, const sol::object &skill, cons
 	{
 		SetSkill(ch, skill_id, 5);
 	}
+	const int after = GetSkillBonus(ch, skill_id);
+	if (after != before)
+	{
+		LogLuaCharChange(runtime, ch, fmt::format("skillTurn: умение '{}' {} -> {}",
+			MUD::Skill(skill_id).GetName(), before, after));
+	}
 	return true;
 }
 
-bool CharSpellTurn(const LuaEntityHandle &handle, const sol::object &spell, const sol::object &value)
+bool CharSpellTurn(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &spell,
+	const sol::object &value)
 {
 	auto *ch = ResolveChar(handle);
 	ESpell spell_id = ESpell::kUndefined;
@@ -944,7 +959,8 @@ bool CharSpellTurn(const LuaEntityHandle &handle, const sol::object &spell, cons
 		return false;
 	}
 
-	if (IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kKnow))
+	const bool knew = IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kKnow);
+	if (knew)
 	{
 		if (!enabled)
 		{
@@ -958,6 +974,11 @@ bool CharSpellTurn(const LuaEntityHandle &handle, const sol::object &spell, cons
 	else if (enabled)
 	{
 		SET_BIT(GET_SPELL_TYPE(ch, spell_id), ESpellType::kKnow);
+	}
+	if (knew != enabled)
+	{
+		LogLuaCharChange(runtime, ch, fmt::format("spellTurn: заклинание '{}' {}",
+			MUD::Spell(spell_id).GetCName(), enabled ? "выучено" : "забыто"));
 	}
 	return true;
 }
@@ -2275,6 +2296,10 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
 	metatable[sol::meta_function::index] = [&lua, handle, runtime](sol::object, const std::string &key) -> sol::object {
+		if (auto member = CharFieldsMember(lua, runtime, handle, key))
+		{
+			return *member;
+		}
 		if (key == "name")
 		{
 			return sol::make_object(lua, GetCharName(handle));
@@ -2495,14 +2520,14 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		}
 		if (key == "skillTurn")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object skill, sol::object value) {
-				return CharSkillTurn(handle, skill, value);
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object skill, sol::object value) {
+				return CharSkillTurn(runtime, handle, skill, value);
 			}));
 		}
 		if (key == "spellTurn")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object spell, sol::object value) {
-				return CharSpellTurn(handle, spell, value);
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object spell, sol::object value) {
+				return CharSpellTurn(runtime, handle, spell, value);
 			}));
 		}
 		if (key == "canGetSkill")

@@ -162,6 +162,12 @@ bool LogLuaApiError(LuaRuntimeContext runtime, const char *message)
 	return false;
 }
 
+void LogLuaCharChange(LuaRuntimeContext runtime, const CharData *ch, const std::string &change)
+{
+	log("Lua trigger #%d (%s): %s: %s", GetTriggerVnum(runtime.trigger), GetTriggerName(runtime.trigger),
+		ch ? GET_NAME(ch) : "?", change.c_str());
+}
+
 void LogLuaError(LuaRuntimeContext runtime, const char *phase, const sol::error &err)
 {
 	char buf[kMaxStringLength];
