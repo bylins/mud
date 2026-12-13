@@ -251,6 +251,7 @@ end
 | `ctx.actor` | Char или nil | Персонаж, вызвавший событие. |
 | `ctx.victim` | Char или nil | Жертва события, если есть. |
 | `ctx.object` | Obj или nil | Объект события, если есть. |
+| `ctx.target` | Obj или nil | Второй предмет события act (DG `%target%`). |
 | `ctx.room` | Room или nil | Комната владельца/события. |
 | `ctx.command` | string | Команда для command-триггеров. |
 | `ctx.argument` | string | Аргументы команды. |
@@ -258,11 +259,34 @@ end
 | `ctx.direction` | string | Направление для move/door-событий. |
 | `ctx.damageAmount` | number | Величина урона для damage-событий. |
 | `ctx.damageType` | string | Тип урона строкой. |
+| `ctx.amount` | number | Сумма взятки для bribe. |
+| `ctx.spellId` | number | Номер заклинания для cast. |
+| `ctx.spellName` | string | Название заклинания для cast. |
+| `ctx.violent` | boolean | Для cast: заклинание враждебно владельцу триггера. |
 | `ctx.where` | number | Дополнительное числовое поле события. |
 | `ctx.time` | number | Дополнительное поле времени. |
 | `ctx.timeDay` | number | Дополнительное поле времени суток. |
 
 Не все поля заполнены во всех типах триггеров. Всегда проверяйте `nil`.
+
+### Поля по событиям моба
+
+Для событий, которые раньше работали только в DG:
+
+| Событие | Поля `ctx` | DG-переменные | Результат |
+| --- | --- | --- | --- |
+| bribe (взятка) | `actor`, `amount` | `%actor%`, `%amount%` | не влияет |
+| income, income_pc (моб пришёл в комнату) | `actor` — игрок в комнате или `nil`, `direction` — откуда пришёл | `%actor%`, `%direction%` | не влияет |
+| act | `actor`, `victim`, `object`, `target`, `argument` | `%actor%`, `%victim%`, `%object%`, `%target%`, `%arg%` | не влияет |
+| hitprcnt (здоровье ниже `narg` %) | `actor` — противник моба | `%actor%` | не влияет |
+| start_fight (начало боя) | `actor` | `%actor%` | `false` или `0` — бой не начинается |
+| round_num (раунд боя номер `narg`) | `actor` | `%actor%` | не влияет |
+| cast (каст в моба) | `actor`, `spellId`, `spellName`, `violent` | `%actor%`, `%castnum%`, `%castname%`, `%violent%` | `false` или `0` — заклинание отменяется |
+| timechange (смена часа) | `time`, `timeDay` | `%time%`, `%timeday%` | не влияет |
+
+Событие hitprcnt приходит на каждый удар. Пока триггер выполняется или ждёт в `mud.wait`, повторно он не запускается.
+
+`ctx.target`, как и `ctx.object`, после `mud.wait` указывает на тот же предмет, а если предмет за это время исчез — равен `nil`.
 
 Те же поля можно читать через короткие глобальные имена:
 
@@ -273,6 +297,7 @@ end
 | `tgActor` | `ctx.actor` |
 | `tgVictim` | `ctx.victim` |
 | `tgObject` | `ctx.object` |
+| `tgTarget` | `ctx.target` |
 | `tgRoom` | `ctx.room` |
 | `tgCommand` | `ctx.command` |
 | `tgArgument` | `ctx.argument` |
@@ -280,6 +305,10 @@ end
 | `tgDirection` | `ctx.direction` |
 | `tgDamageAmount` | `ctx.damageAmount` |
 | `tgDamageType` | `ctx.damageType` |
+| `tgAmount` | `ctx.amount` |
+| `tgSpellId` | `ctx.spellId` |
+| `tgSpellName` | `ctx.spellName` |
+| `tgViolent` | `ctx.violent` |
 | `tgWhere` | `ctx.where` |
 | `tgTime` | `ctx.time` |
 | `tgTimeDay` | `ctx.timeDay` |
