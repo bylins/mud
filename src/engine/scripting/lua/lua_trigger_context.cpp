@@ -102,9 +102,9 @@ const char *GetLuaContextGlobalField(const std::string &key)
 	{
 		return "mode";
 	}
-	if (key == "tgIsSkill")
+	if (key == "tgDamageKind")
 	{
-		return "isSkill";
+		return "damageKind";
 	}
 	if (key == "tgHand")
 	{
@@ -181,7 +181,7 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	ctx["violent"] = source.violent;
 	ctx["round"] = source.round;
 	ctx["mode"] = source.mode;
-	ctx["isSkill"] = source.is_skill;
+	ctx["damageKind"] = source.damage_kind;
 	ctx["hand"] = source.hand;
 	// Список убитых хранится uid'ами: при каждой сборке ctx (и после mud.wait) берём только
 	// тех, кто ещё в игре.

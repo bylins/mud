@@ -265,7 +265,7 @@ end
 | `ctx.violent` | boolean | Для cast: заклинание враждебно владельцу триггера. |
 | `ctx.round` | number | Номер раунда боя для fight моба и предмета и для удара оружием. |
 | `ctx.mode` | number | Для open и close: `1` — отпирание или запирание, `0` — открытие или закрытие. |
-| `ctx.isSkill` | boolean | Для damage: урон нанесён умением, а не заклинанием. |
+| `ctx.damageKind` | number | Для damage: вид урона — `0` магический, `1` физический, `2` яд, `3` чистый, `4` неопределённый. Те же числа, что в DG `%is_skill%`. |
 | `ctx.hand` | string | Для удара оружием: `правая`, `левая` или `двуручное`. |
 | `ctx.killList` | массив Char | Для kill: кого убил моб; только те, кто ещё в игре. |
 | `ctx.where` | number | Дополнительное числовое поле события. |
@@ -299,7 +299,7 @@ end
 | --- | --- | --- |
 | fight моба, fight предмета, удар оружием | `round` | `%round%` |
 | open, close у предмета и комнаты | `mode` | `%mode%` |
-| damage моба | `isSkill` | `%is_skill%` |
+| damage моба | `damageKind` | `%is_skill%` |
 | удар оружием | `hand` | `%hand%` |
 | kill моба | `killList` | `%list%` |
 
@@ -330,7 +330,7 @@ end
 | `tgViolent` | `ctx.violent` |
 | `tgRound` | `ctx.round` |
 | `tgMode` | `ctx.mode` |
-| `tgIsSkill` | `ctx.isSkill` |
+| `tgDamageKind` | `ctx.damageKind` |
 | `tgHand` | `ctx.hand` |
 | `tgKillList` | `ctx.killList` |
 | `tgWhere` | `ctx.where` |

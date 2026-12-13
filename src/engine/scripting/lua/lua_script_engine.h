@@ -35,7 +35,7 @@ struct LuaTriggerContext {
 	bool violent = false;
 	int round = 0;
 	int mode = 0;
-	bool is_skill = false;
+	int damage_kind = 0;
 	std::string hand;
 	std::vector<long> kill_list;
 	int where = -1;

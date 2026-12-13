@@ -22,7 +22,7 @@
 
 // Данные событий в ctx Lua-триггера: события моба bribe, income, act, hitprcnt, start_fight,
 // round_num, cast и timechange, которые раньше не доходили до Lua, и поля, которых Lua не хватало
-// у остальных событий (round, mode, isSkill, hand, killList).
+// у остальных событий (round, mode, damageKind, hand, killList).
 
 extern int dg_act_check;
 
@@ -423,18 +423,21 @@ TEST_F(LuaMobEventsTest, FightPassesRound) {
 	EXPECT_EQ(Result("actor"), 911002);
 }
 
-TEST_F(LuaMobEventsTest, DamagePassesIsSkill) {
+// ctx.damageKind -- то же число, что DG %is_skill%; яд, чистый и неопределённый урон не
+// склеиваются с физическим.
+TEST_F(LuaMobEventsTest, DamagePassesDamageKind) {
 	AttachToOwner(8092, MTRIG_DAMAGE, 100,
-		SetResult("is_skill", "ctx.isSkill and 1 or 0")
+		SetResult("kind", "ctx.damageKind")
+		+ SetResult("short_kind", "tgDamageKind")
 		+ SetResult("amount", "ctx.damageAmount"));
 
-	damage_mtrigger(actor_.get(), owner_.get(), 12, "пинок", 1, nullptr);
-	EXPECT_EQ(Result("is_skill"), 1);
-	EXPECT_EQ(Result("amount"), 12);
-
-	ClearResults();
-	damage_mtrigger(actor_.get(), owner_.get(), 7, "огненный шар", 0, nullptr);
-	EXPECT_EQ(Result("is_skill"), 0);
+	for (int kind = 0; kind <= 4; ++kind) {
+		ClearResults();
+		damage_mtrigger(actor_.get(), owner_.get(), 10 + kind, "урон", kind, nullptr);
+		EXPECT_EQ(Result("kind"), kind);
+		EXPECT_EQ(Result("short_kind"), kind);
+		EXPECT_EQ(Result("amount"), 10 + kind);
+	}
 }
 
 TEST_F(LuaMobEventsTest, KillPassesKillListOfCharactersStillInGame) {

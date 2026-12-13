@@ -644,7 +644,9 @@ int damage_mtrigger(CharData *damager, CharData *victim, int amount, const char*
 			ctx.object = obj;
 			ctx.damage_amount = amount;
 			ctx.damage_type = name_skillorspell ? name_skillorspell : "";
-			ctx.is_skill = is_skill != 0;
+			// Число как в DG %is_skill%: 0 -- магия, 1 -- физический, 2 -- яд, 3 -- чистый,
+			// 4 -- неопределённый (см. damage.cpp).
+			ctx.damage_kind = is_skill;
 			return DispatchTrigger(victim, t, MOB_TRIGGER, ctx);
 		}
 	}
