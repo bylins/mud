@@ -138,6 +138,7 @@ test_sources = files(
     'lua.trigger.mob_events.cpp',
     'lua.api.cpp',
     'lua.char_affects.cpp',
+    'lua.char_fields.cpp',
     'naws.parse.cpp',
     'output.pass.cpp',
     'yaml_error_context.cpp',
