@@ -139,7 +139,7 @@ void ConfigureLuaGc(sol::state &lua);
 sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runtime, RoomRnum required_room = kNowhere);
 sol::object BuildScriptContextView(sol::state &lua, Script *script, long context);
 sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtime);
-sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_echo, LuaRuntimeContext runtime);
+sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext runtime);
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime);
 RoomRnum GetRoomFromLua(const sol::object &room);

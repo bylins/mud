@@ -656,7 +656,7 @@ Room - Lua-view комнаты. Все поля read-only.
 
 | Метод | Возврат | Описание |
 | --- | --- | --- |
-| `room:echo(message)` | bool | Сообщение в комнату. Доступно для `ctx.room` и owner-room. Для `mud.room(vnum)` echo отключен. |
+| `room:echo(message)` | bool | Сообщение в комнату. Работает для любой комнаты, в том числе `mud.room(vnum)`. |
 | `room:people()` | live-view | Текущий список Char в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:objects()` | live-view | Текущий список Obj в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:wteleport(target, room)` | bool | Lua-аналог DG `wteleport`: переносит `target` из этой комнаты в указанную комнату с DG-обвязкой для charmice/лошадей, look и greet-триггеров. `target`: Char, `"all"` или `"allchar"`. |
@@ -722,7 +722,17 @@ if room then
 end
 ```
 
-Для `mud.room(vnum)` намеренно отключен `room:echo`; прямого аналога `wat <room> echo ...` сейчас нет.
+DG `wat <room> ...` (и `mat`, `oat`, `at`) переносится методами комнаты, полученной через `mud.room(vnum)`:
+
+```lua
+local room = mud.room(3001)
+if room then
+  room:echo("Где-то вдали гремит гром.")   -- wat 3001 echo ...
+  room:loadObj(30011)                       -- wat 3001 load obj ...
+end
+```
+
+`wat <room> echoaround %actor% ...` не нужен: `mud.echoaround(actor, message)` и так пишет в комнату, где актёр находится сейчас.
 
 `wteleport <target> <room>` покрывается методом комнаты:
 

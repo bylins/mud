@@ -2109,7 +2109,7 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		if (key == "room")
 		{
 			auto *ch = ResolveChar(handle);
-			return BuildRoomView(lua, ch ? LuaRoomView{ch->in_room} : LuaRoomView{}, true, runtime);
+			return BuildRoomView(lua, ch ? LuaRoomView{ch->in_room} : LuaRoomView{}, runtime);
 		}
 		if (key == "roomVnum")
 		{
@@ -2393,7 +2393,7 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 		if (key == "room")
 		{
 			auto *obj = ResolveObj(handle);
-			return BuildRoomView(lua, obj ? LuaRoomView{obj->get_in_room()} : LuaRoomView{}, true, runtime);
+			return BuildRoomView(lua, obj ? LuaRoomView{obj->get_in_room()} : LuaRoomView{}, runtime);
 		}
 		if (key == "carriedBy")
 		{
@@ -2479,7 +2479,7 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 	return sol::make_object(lua, view);
 }
 
-sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_echo, LuaRuntimeContext runtime)
+sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime)
 {
 	if (!IsValidRoom(room))
 	{
@@ -2491,7 +2491,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_e
 	handle.room_vnum = world[room.room]->vnum;
 	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
-	metatable[sol::meta_function::index] = [&lua, room, allow_echo, runtime](sol::object, const std::string &key) -> sol::object {
+	metatable[sol::meta_function::index] = [&lua, room, runtime](sol::object, const std::string &key) -> sol::object {
 		if (key == "vnum")
 		{
 			return sol::make_object(lua, GetRoomVnum(room));
@@ -2500,7 +2500,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_e
 		{
 			return sol::make_object(lua, GetRoomName(room));
 		}
-		if (allow_echo && key == "echo")
+		if (key == "echo")
 		{
 			return sol::make_object(lua, sol::as_function([room](sol::object, sol::object message) {
 				return EchoToRoom(room, message);
@@ -2530,7 +2530,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_e
 		if (key == "exit")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object, sol::object direction) {
-				return BuildRoomView(lua, LuaRoomView{GetRoomExit(room, direction)}, false, runtime);
+				return BuildRoomView(lua, LuaRoomView{GetRoomExit(room, direction)}, runtime);
 			}));
 		}
 		if (key == "setExit")
@@ -2591,7 +2591,7 @@ sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext ru
 		return sol::make_object(lua, sol::lua_nil);
 	}
 
-	return BuildRoomView(lua, LuaRoomView{owner->in_room}, true, runtime);
+	return BuildRoomView(lua, LuaRoomView{owner->in_room}, runtime);
 }
 
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime)
@@ -2602,7 +2602,7 @@ sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRun
 	}
 
 	const auto room = GetRoomRnum(vnum.as<int>());
-	return BuildRoomView(lua, LuaRoomView{room}, false, runtime);
+	return BuildRoomView(lua, LuaRoomView{room}, runtime);
 }
 
 RoomRnum GetRoomFromLua(const sol::object &room)
