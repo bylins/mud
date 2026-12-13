@@ -393,6 +393,15 @@ mud.world.delete(CTX, "maze_ready")
 
 Поля `mud.zone(vnum)`: `vnum`, `name`, `top`, `age`, `lifespan`, `resetMode`, `used`, `locked`, `underConstruction`.
 
+Метод `zone:echo(message)` — сообщение всем бодрствующим игрокам в комнатах зоны, аналог DG `zoneecho`/`wzoneecho`/`mzoneecho`/`ozoneecho`. Возвращает `false` для пустого сообщения:
+
+```lua
+local zone = mud.zone(207)
+if zone then
+  zone:echo("Поторопитесь, подземелье вот-вот закроется!")
+end
+```
+
 Для арифметики времени преобразуйте `mud.date("exact")` в число:
 
 ```lua

@@ -65,6 +65,22 @@ TEST_F(LuaApiTest, ExpChangesByDelta) {
 	EXPECT_EQ(owner_->get_exp(), 85);
 }
 
+// DG zoneecho <zone> <msg>.
+TEST_F(LuaApiTest, ZoneCanEcho) {
+	// Зону с наибольшим vnum добавляем в конец, чтобы не нарушить порядок zone_table.
+	const ZoneVnum zone_vnum = zone_table.empty() ? 9311 : zone_table.back().vnum + 1;
+	zone_table.emplace_back();
+	zone_table.back().vnum = zone_vnum;
+	const auto vnum = std::to_string(zone_vnum);
+
+	EXPECT_EQ(RunScript("local zone = mud.zone(" + vnum + ")\n"
+		"if zone == nil or zone.echo == nil then return 7 end\n"
+		"return zone:echo('Земля дрожит.') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.zone(" + vnum + "):echo('') and 1 or 0"), 0);
+
+	zone_table.pop_back();
+}
+
 } // namespace
 
 #endif // WITH_LUAJIT_PROTOTYPE

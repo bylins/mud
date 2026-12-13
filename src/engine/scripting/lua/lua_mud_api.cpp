@@ -1,5 +1,7 @@
 #include "engine/scripting/lua/lua_internal.h"
 #include "engine/core/comm.h"
+#include "engine/core/iosystem.h"
+#include "engine/network/descriptor_data.h"
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
 
@@ -725,6 +727,33 @@ int GetCurrentMobCount(const sol::object &vnum)
 	return mob_index[rnum].total_online;
 }
 
+// DG zoneecho: сообщение всем бодрствующим игрокам, которые сейчас в комнатах зоны.
+bool EchoToZone(ZoneVnum zone_vnum, const sol::object &message)
+{
+	if (!message.is<std::string>())
+	{
+		return false;
+	}
+	const auto text = message.as<std::string>();
+	const auto zone_rnum = GetZoneRnum(zone_vnum);
+	if (text.empty() || zone_rnum < 0)
+	{
+		return false;
+	}
+
+	const auto line = text + "\r\n";
+	for (auto *d = descriptor_list; d; d = d->next)
+	{
+		auto *ch = d->character.get();
+		if (d->state == EConState::kPlaying && ch && AWAKE(ch)
+			&& ch->in_room != kNowhere && world[ch->in_room]->zone_rn == zone_rnum)
+		{
+			iosystem::write_to_output(line, d);
+		}
+	}
+	return true;
+}
+
 sol::object BuildZoneView(sol::state &lua, const sol::object &vnum)
 {
 	if (!vnum.is<int>())
@@ -748,6 +777,10 @@ sol::object BuildZoneView(sol::state &lua, const sol::object &vnum)
 	zone["used"] = zone_table[rnum].used;
 	zone["locked"] = zone_table[rnum].locked;
 	zone["underConstruction"] = zone_table[rnum].under_construction;
+	const ZoneVnum zone_vnum = zone_table[rnum].vnum;
+	zone["echo"] = [zone_vnum](sol::object, const sol::object &message) {
+		return EchoToZone(zone_vnum, message);
+	};
 	return sol::make_object(lua, zone);
 }
 
