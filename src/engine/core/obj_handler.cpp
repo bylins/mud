@@ -368,11 +368,11 @@ void LogObjLife(const char *event, ObjData *obj) {
 		GET_OBJ_VNUM(obj), get_room_where_obj(obj), ObjLocDesc(obj).c_str());
 }
 
-void ExtractObjFromWorld(ObjData *obj, bool need_log) {
+void ExtractObjFromWorld(ObjData *obj, bool need_log, bool check_exchange) {
 	// Лот базара лежит "нигде": снят с персонажа и никуда не положен. Вещь в комнате, у
-	// персонажа или в контейнере лотом быть не может -- базар для нее не смотрим (рента
-	// персонажа выгружает так все его вещи разом).
-	const bool may_be_exchange_lot = obj->get_in_room() == kNowhere
+	// персонажа или в контейнере лотом быть не может -- базар для нее не смотрим.
+	const bool may_be_exchange_lot = check_exchange
+		&& obj->get_in_room() == kNowhere
 		&& !obj->get_carried_by()
 		&& !obj->get_worn_by()
 		&& !obj->get_in_obj();
@@ -411,7 +411,7 @@ void ExtractObjFromWorld(ObjData *obj, bool need_log) {
 				PlaceObjToRoom(temp, obj->get_in_room());
 				CheckObjDecay(temp);
 			} else {
-				ExtractObjFromWorld(temp, need_log);
+				ExtractObjFromWorld(temp, need_log, check_exchange);
 			}
 		}
 	}
@@ -433,7 +433,7 @@ void ExtractObjFromWorld(ObjData *obj, bool need_log) {
 
 	check_auction(nullptr, obj);
 	if (may_be_exchange_lot) {
-		check_exchange(obj);
+		::check_exchange(obj);
 	}
 	obj->get_script()->set_purged();
 	world_objects.remove(obj);

@@ -1839,7 +1839,8 @@ void Crash_extract_objs(ObjData *obj) {
 		if (obj->get_rnum() >= 0 && obj->get_timer() >= 0) {
 			obj_proto.inc_stored(obj->get_rnum());
 		}
-		ExtractObjFromWorld(obj, false);
+		// Вещи персонажа лотами базара быть не могут.
+		ExtractObjFromWorld(obj, false, false);
 	}
 }
 
