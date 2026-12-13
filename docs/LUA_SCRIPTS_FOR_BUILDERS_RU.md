@@ -548,8 +548,30 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch.class` | number | Числовой ID класса, как DG `%actor.class%`. |
 | `ch.sex` | number | Пол персонажа как в DG `%actor.sex%`: `0` - нейтральный, `1` - мужской, `2` - женский. |
 | `ch.context` | Context или nil | Переменные DG-контекста владельца. |
+| `ch.str`, `ch.dex`, `ch.int`, `ch.wis`, `ch.con`, `ch.cha` | number | Базовые характеристики, DG `%actor.str%` и т. д. |
+| `ch.strAdd` … `ch.chaAdd` | number | Прибавки к характеристикам, DG `%actor.stradd%` и т. д. |
+| `ch.realStr` … `ch.realCha` | number | Итоговые характеристики с прибавками, DG `%actor.realstr%` и т. д. |
+| `ch.remort` | number | Число перевоплощений, DG `%actor.remort%`. |
+| `ch.clan` | string или nil | Аббревиатура клана строчными буквами. Без клана (и у мобов) — `nil`, а не `0`, как в DG `%actor.clan%`: проверяйте `if ch.clan then`, а не сравнением с `"0"`. |
+| `ch.clanRank` | number | Ранг в клане, 0 без клана. DG `%actor.clanrank%`. |
+| `ch.religion` | number | 0 — язычник, 1 — христианин. DG `%actor.religion%`. |
+| `ch.race` | number | Номер расы, DG `%actor.race%`. |
+| `ch.align` | number | Склонность, DG `%actor.align%`. |
+| `ch.rentable` | bool | `false`, если игроку сейчас нельзя на постой (после боя с игроком). У мобов всегда `true`. DG `%actor.rentable%`. |
+| `ch.agressor` | number | VNUM комнаты, где игрок напал на другого игрока, или 0. DG `%actor.agressor%`. |
+| `ch.isCharmice` | bool | Зачарованный последователь, DG `%actor.ischarmice%`. |
+| `ch.isKiller`, `ch.isThief` | bool | Флаги игрока «убийца» и «вор», DG `%actor.iskiller%`, `%actor.isthief%`. |
+| `ch.linkdrop` | bool | Игрок без соединения, DG `%actor.linkdrop%`. |
+| `ch.hpAdd` | number | Прибавка к максимуму хитов, DG `%actor.hitpadd%`. |
+| `ch.maxRemortSkill` | number | Предел умений по числу перевоплощений, DG `%actor.maxremortskill%`. |
+| `ch.size` | number | Размер, DG `%actor.size%`. |
 
 Поля `ch.names`: `name`, `iname`, `rname`, `dname`, `vname`, `tname`, `pname`, `UPname`, `UPiname`, `UPrname`, `UPdname`, `UPvname`, `UPtname`, `UPpname`, `m`, `s`, `e`, `g`, `u`, `w`, `q`, `y`, `a`, `r`, `x`, `h`. Они соответствуют одноименным DG-подстановкам персонажа, например `%actor.iname%` -> `actor.names.iname`, `%actor.UPiname%` -> `actor.names.UPiname`, `%actor.u%` -> `actor.names.u`.
+
+DG `%actor.fighting%` в Lua — `actor:enemy()`, `%actor.uniq%` — `actor.uid` (у игрока).
+
+Методы с именем умения, заклинания, апплая или флага при неизвестном имени возвращают `nil`
+(`spellTemp` — `false`) и пишут причину в лог скрипта.
 
 ### Методы
 
@@ -569,6 +591,11 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch:removeApply(name)` | bool | Снимает прибавку из триггера к апплаю `name` (например, `kStr`), другие прибавки не трогает; `true`, если она была. DG `dgaffect <цель> <апплай> 0 0`. |
 | `ch:affectedBy(name)` | bool или nil | Есть ли у персонажа аффект типа `name`. DG `%actor.affectedby(name)%`. Неизвестное имя — `nil`. |
 | `ch:affectModifier(affect, apply)` | number или nil | Прибавка к апплаю `apply` у аффекта `affect`, 0 без аффекта. DG `%actor.affectedby(affect,apply)%`. Неизвестное имя — `nil`. |
+| `ch:applyValue(apply)` | number или nil | Сумма прибавок к апплаю `apply` (например, `kStr` или `сила`) по всем аффектам. DG `%actor.applyvalue(...)%`. |
+| `ch:statistic(n)` | number или nil | Счётчик статистики номер `n` (смерти, победы на арене и т. п.), DG `%actor.getstat(n)%`. |
+| `ch:hasMobFlag(name)` | bool или nil | Есть ли у моба флаг `name` (например, `kAgressive`); у игрока `false`. DG `%actor.mobflag(...)%`. |
+| `ch:group()` | table | Список Char группы: лидер первым, затем члены группы. Не в группе — пустой список. DG `%actor.group%`. |
+| `ch:inventory()` | table | Список Obj в инвентаре, DG `%actor.objs%`. Это снимок: предметы можно отдавать и удалять прямо в цикле обхода. |
 | `ch:dispel()` | bool | Снимает всё, что снимает магия; аффекты от надетых вещей и привязка призванного остаются. `true`, если что-то снялось. DG `%actor.dispel%`, но без сообщения «Вы словно заново родились!» — текст выводите сами. |
 | `ch:canSee(target)` | bool | Видит ли `ch` другого персонажа. |
 | `ch:enemy()` | Char или nil | Текущий противник. |
@@ -585,6 +612,11 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch:skill(skill_id, value)` | number | Устанавливает skill и возвращает значение. |
 | `ch:skillTurn(skill_id_or_name, true/false)` | bool | Включает или снимает умение по аналогии с DG `skillturn`: при включении ставит 5, при снятии ставит 0. Также принимает `"set"`/`"clear"`. |
 | `ch:spellTurn(spell_id_or_name, true/false)` | bool | Включает или снимает знание заклинания по аналогии с DG `spellturn`. Также принимает `"set"`/`"clear"`. |
+| `ch:skillAdd(skill, delta)` | number или nil | Прибавляет к умению `delta` (может быть отрицательной), результат не ниже 1 и не выше общего потолка умения (одинаков для всех, например 1000), а не `ch:maxSkill(...)` персонажа. Возвращает новое значение. DG `mskilladd`. Чтобы не пустить выше предела персонажа, ограничьте сами: `math.min(ch:maxSkill(s) - ch:skill(s), delta)`. |
+| `ch:maxSkill(skill)` | number или nil | Предел умения для персонажа, DG `%actor.maxskill(...)%`. |
+| `ch:spellTemp(spell, seconds)` | bool | Даёт заклинание на `seconds` секунд, если оно доступно персонажу. DG `mspellturntemp`. |
+| `ch:spellType(spell)` | number или nil | Битовая маска знания заклинания, как DG `%actor.spelltype(...)%`; 0 — не знает. |
+| `ch:spellCount(spell)` | number или nil | Сколько заклинаний заучено, DG `%actor.spellcount(...)%`. |
 | `ch:canGetSkill(skill_id_or_name)` | bool | Проверяет, может ли персонаж получить skill с учетом класса, уровня и ремортов. |
 | `ch:canGetSpell(spell_id_or_name)` | bool | Проверяет, может ли персонаж получить spell с учетом класса, уровня и ремортов. |
 | `ch:feat(feat_id)` | bool | Проверяет feat. |
@@ -601,7 +633,7 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch:act(message, options)` | bool | Вызывает игровой `act`. |
 | `ch:purge()` | bool | Удаляет NPC. PC удалить нельзя. Самопурж владельца триггера (текущий `ctx.owner`, если это NPC) разрешён — работает как в DG-триггерах (скрипт останавливается). |
 
-`ch:skillTurn(...)` и `ch:spellTurn(...)` меняют состояние тихо: они не отправляют персонажу сообщения и не пишут DG-style лог. Если нужно видимое сообщение, делайте его явно через `ch:send(...)` или `ch:act(...)`.
+`ch:skillTurn(...)`, `ch:spellTurn(...)`, `ch:skillAdd(...)` и `ch:spellTemp(...)` не отправляют персонажу сообщения, но каждое изменение пишут в системный лог (имя персонажа, vnum триггера, было и стало), как `ch:exp` и `ch:currency`. Если нужно видимое сообщение, делайте его явно через `ch:send(...)` или `ch:act(...)`.
 
 Пример `act`:
 
