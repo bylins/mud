@@ -10,6 +10,7 @@
 #include "engine/core/obj_handler.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/db/world_characters.h"
+#include "engine/db/id.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
@@ -1922,10 +1923,11 @@ bool PutObjIntoContainer(const LuaEntityHandle &handle, const sol::object &targe
 	return true;
 }
 
-// DG otransform: предмет принимает форму прототипа vnum. swap с keep_id оставляет предмету его id,
-// место и триггеры: Lua держит предметы по id, и без keep_id все представления предмета, его
-// ожидания и выполняющийся на нём триггер остались бы привязаны к временной форме, которую мы тут
-// же извлекаем. Надетый предмет снимается и надевается обратно, чтобы пересчитались аффекты формы.
+// DG otransform: предмет принимает форму прототипа vnum. Место и триггеры swap оставляет предмету,
+// а id -- нет, их он меняет местами. Lua держит предметы по id, поэтому id возвращаем: иначе
+// представления предмета, его ожидания и выполняющийся на нём триггер остались бы у временной
+// формы, которую мы тут же извлекаем. Надетый предмет снимается и надевается обратно, чтобы
+// пересчитались аффекты формы.
 bool TransformObj(const LuaEntityHandle &handle, const sol::object &vnum)
 {
 	auto *obj = ResolveObj(handle);
@@ -1946,7 +1948,12 @@ bool TransformObj(const LuaEntityHandle &handle, const sol::object &vnum)
 	{
 		UnequipChar(wearer, position, CharEquipFlags());
 	}
-	obj->swap(*form, true, true);
+	obj->swap(*form);
+	// set_id сам правит индекс world_objects по id. Форме сначала даём свежий id,
+	// чтобы прежний id предмета освободился в индексе.
+	const auto own_id = form->get_id();
+	form->set_id(max_id.allocate());
+	obj->set_id(own_id);
 	if (form->has_flag(EObjFlag::kTicktimer))
 	{
 		obj->set_extra_flag(EObjFlag::kTicktimer);
