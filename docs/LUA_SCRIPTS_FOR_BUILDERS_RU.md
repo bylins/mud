@@ -563,7 +563,13 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch:setHp(value)` | bool | Ставит текущие хиты, не ниже 1. DG `%actor.hitp(N)%`; для `+N`/`-N` пишите `ch:setHp(ch.hp + N)`. |
 | `ch:setMove(value)` | bool | Ставит очки движения, не ниже 0. DG `%actor.move(N)%`. |
 | `ch:exp([delta])` | number | Без аргумента — текущий опыт. С ненулевой `delta` начисляет или снимает опыт, как DG `%actor.exp(+N)%`/`%actor.exp(-N)%`, и пишет изменение в лог. Возвращает итоговый опыт. |
-| `ch:hasAffect(name)` | bool | Проверяет affect по строковому имени enum. |
+| `ch:hasAffect(name)` | bool | Стоит ли у персонажа флаг аффекта `name` (например, `kBlind`). Смотрит флаг, а не список аффектов, поэтому видит и флаги от предметов; аналог DG `affectedby` — `ch:affectedBy`. Неизвестное имя — `false`. |
+| `ch:addAffect{...}` | bool | Накладывает аффект, аналог DG `dgaffect` (см. «Аффекты» ниже). |
+| `ch:removeAffect(name)` | bool | Снимает аффект типа `name`; `true`, если он был. DG `dgaffect <цель> <аффект> 0 0`. |
+| `ch:removeApply(name)` | bool | Снимает прибавку из триггера к апплаю `name` (например, `kStr`), другие прибавки не трогает; `true`, если она была. DG `dgaffect <цель> <апплай> 0 0`. |
+| `ch:affectedBy(name)` | bool или nil | Есть ли у персонажа аффект типа `name`. DG `%actor.affectedby(name)%`. Неизвестное имя — `nil`. |
+| `ch:affectModifier(affect, apply)` | number или nil | Прибавка к апплаю `apply` у аффекта `affect`, 0 без аффекта. DG `%actor.affectedby(affect,apply)%`. Неизвестное имя — `nil`. |
+| `ch:dispel()` | bool | Снимает всё, что снимает магия; аффекты от надетых вещей и привязка призванного остаются. `true`, если что-то снялось. DG `%actor.dispel%`, но без сообщения «Вы словно заново родились!» — текст выводите сами. |
 | `ch:canSee(target)` | bool | Видит ли `ch` другого персонажа. |
 | `ch:enemy()` | Char или nil | Текущий противник. |
 | `ch:gold()` | number | Возвращает наличные деньги персонажа. |
@@ -608,6 +614,37 @@ ctx.owner:act("$n смотрит на $N3.", {
 ```
 
 `options.to`: `"room"`, `"char"`, `"victim"`, `"notvictim"`.
+
+### Аффекты
+
+```lua
+ch:addAffect{ apply = "kStr", value = 2, duration = 5 }   -- dgaffect %actor% сила 2 5
+ch:addAffect{ affect = "kBlind", duration = 3 }           -- dgaffect %actor% слепота 0 3
+ch:addAffect{ apply = "kExpBonus", value = 3, duration = 20, flags = {} }   -- dgaffect ... *множитель 3 20 0
+ch:removeApply("kStr")                                    -- dgaffect %actor% сила 0 0
+ch:removeAffect("kBlind")                                 -- dgaffect %actor% слепота 0 0
+```
+
+Поля `addAffect`:
+
+- `affect` или `apply` — ровно одно из двух. `affect` — именной аффект; `apply` — прибавка к
+  параметру, она вешается аффектом «чары» (`kWitchery`), как у `dgaffect`.
+- `value` — прибавка, целое; обязательно для `apply`.
+- `duration` — целое больше нуля, в тех же единицах, что у `dgaffect`: у аффекта, тикающего
+  пульсами в бою (`kAfPulsedec` и `kAfBattledec`), — раунды; только пульсами — пульсы; у
+  остальных — как обычная длительность `dgaffect`.
+- `flags` — необязательный список флагов. Без него все флаги берутся из `affects.xml`. Со
+  списком из `affects.xml` берутся все флаги, кроме тех, что триггер задаёт сам: `kAfBattledec`,
+  `kAfPulsedec`, `kAfSameTime`, `kAfDeadkeep` (как тикает), `kAfDispellable`, `kAfCurable`
+  (чем снимается), `kAfBuff`, `kAfDebuff` (природа). Пустой список `{}` — «без этих флагов»,
+  как явный `0` у `dgaffect`: так награду нельзя снять магией. Числовые флаги DG (`2`, `4`)
+  в Lua не пишутся — только имена.
+
+Имена аффектов, апплаев и флагов — id (`kBlind`, `kStr`, `kAfBuff`). Аффекты и апплаи можно
+писать и по-русски, как в DG: `слепота`, `мантия.теней`, `сила`, `макс.жизнь`.
+
+При неизвестном имени, недопустимом флаге или неверных полях метод ничего не делает,
+возвращает `false` (`nil` у `affectedBy` и `affectModifier`) и пишет причину в лог скрипта.
 
 ## Obj
 
@@ -730,27 +767,27 @@ local n = ctx.actor.names
 ctx.actor:send(n.UPiname .. " кивает" .. n.g .. ".")
 ```
 
-`wat <room> <command>` в Lua чаще не нужен: берите комнату явно и вызывайте нужный метод:
+DG `at <комната> <команда>` (и `mat`, `wat`, `oat`, `%at%`) в Lua не нужен: комнату берут через
+`mud.room(vnum)` и вызывают её метод или метод нужной сущности:
+
+| DG | Lua |
+| --- | --- |
+| `at 3001 load mob 30010` | `mud.room(3001):loadMob(30010)` |
+| `at 3001 load obj 30011` | `mud.room(3001):loadObj(30011)` |
+| `at 3001 echo Гремит гром.` | `mud.room(3001):echo("Гремит гром.")` |
+| `at 3001 echoaround %actor% ...` | `mud.echoaround(actor, "...")` — пишет в комнату, где актёр сейчас |
+| `at 3001 purge %obj%` | `obj:purge()` / `ch:purge()` |
+| `at 3001 send %actor% ...` | `actor:send("...")` |
+| `at 3001 teleport ...` | `mud.room(3001):wteleport(target, room)` |
+| `at 3001 door ...` | `mud.room(3001):setExit(...)` / `:purgeExit(...)` |
 
 ```lua
 local room = mud.room(3001)
 if room then
+  room:echo("Где-то вдали гремит гром.")
   room:loadMob(30010)
-  room:setExit("north", { toRoom = 3002 })
 end
 ```
-
-DG `wat <room> ...` (и `mat`, `oat`, `at`) переносится методами комнаты, полученной через `mud.room(vnum)`:
-
-```lua
-local room = mud.room(3001)
-if room then
-  room:echo("Где-то вдали гремит гром.")   -- wat 3001 echo ...
-  room:loadObj(30011)                       -- wat 3001 load obj ...
-end
-```
-
-`wat <room> echoaround %actor% ...` не нужен: `mud.echoaround(actor, message)` и так пишет в комнату, где актёр находится сейчас.
 
 `wteleport <target> <room>` покрывается методом комнаты:
 
