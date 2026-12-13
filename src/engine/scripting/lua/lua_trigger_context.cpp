@@ -46,6 +46,10 @@ const char *GetLuaContextGlobalField(const std::string &key)
 	{
 		return "object";
 	}
+	if (key == "tgTarget")
+	{
+		return "target";
+	}
 	if (key == "tgRoom")
 	{
 		return "room";
@@ -73,6 +77,22 @@ const char *GetLuaContextGlobalField(const std::string &key)
 	if (key == "tgDamageType")
 	{
 		return "damageType";
+	}
+	if (key == "tgAmount")
+	{
+		return "amount";
+	}
+	if (key == "tgSpellId")
+	{
+		return "spellId";
+	}
+	if (key == "tgSpellName")
+	{
+		return "spellName";
+	}
+	if (key == "tgViolent")
+	{
+		return "violent";
 	}
 	if (key == "tgWhere")
 	{
@@ -128,12 +148,17 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	ctx["actor"] = BuildCharView(lua, source.actor, runtime, context_room);
 	ctx["victim"] = BuildCharView(lua, source.victim, runtime, context_room);
 	ctx["object"] = BuildObjView(lua, source.object, runtime);
+	ctx["target"] = BuildObjView(lua, source.target, runtime);
 	ctx["command"] = source.command;
 	ctx["argument"] = source.argument;
 	ctx["speech"] = source.speech;
 	ctx["direction"] = source.direction;
 	ctx["damageAmount"] = source.damage_amount;
 	ctx["damageType"] = source.damage_type;
+	ctx["amount"] = source.amount;
+	ctx["spellId"] = source.spell_id;
+	ctx["spellName"] = source.spell_name;
+	ctx["violent"] = source.violent;
 	ctx["where"] = source.where;
 	ctx["time"] = source.time;
 	ctx["timeDay"] = source.time_day;

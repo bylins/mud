@@ -36,6 +36,7 @@ struct LuaWaitState {
 	long actor_uid = 0;
 	long victim_uid = 0;
 	object_id_t object_id = 0;
+	object_id_t target_id = 0;
 	std::weak_ptr<Script> owner_script;
 	bool waiting = false;
 	bool finished = false;
@@ -472,6 +473,7 @@ class LuaWaitRegistry {
 		state.ctx.actor = state.actor_uid != 0 ? ResolveCharacterByUid(state.actor_uid) : nullptr;
 		state.ctx.victim = state.victim_uid != 0 ? ResolveCharacterByUid(state.victim_uid) : nullptr;
 		state.ctx.object = state.object_id != 0 ? ResolveObjectById(state.object_id) : nullptr;
+		state.ctx.target = state.target_id != 0 ? ResolveObjectById(state.target_id) : nullptr;
 		state.runtime.owner_obj = state.ctx.owner_obj;
 		state.runtime.owner_room = ResolveOwnerRoom(state.ctx);
 		return true;
@@ -694,6 +696,7 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 	state->actor_uid = ctx.actor ? ctx.actor->get_uid() : 0;
 	state->victim_uid = ctx.victim ? ctx.victim->get_uid() : 0;
 	state->object_id = ctx.object ? ctx.object->get_id() : 0;
+	state->target_id = ctx.target ? ctx.target->get_id() : 0;
 	if (ctx.owner)
 	{
 		state->owner_script = ctx.owner->script;

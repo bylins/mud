@@ -21,12 +21,17 @@ struct LuaTriggerContext {
 	CharData *actor = nullptr;
 	CharData *victim = nullptr;
 	ObjData *object = nullptr;
+	ObjData *target = nullptr;
 	std::string command;
 	std::string argument;
 	std::string speech;
 	std::string direction;
 	std::string damage_type;
 	int damage_amount = 0;
+	int amount = 0;
+	int spell_id = 0;
+	std::string spell_name;
+	bool violent = false;
 	int where = -1;
 	int time = 0;
 	int time_day = 0;
