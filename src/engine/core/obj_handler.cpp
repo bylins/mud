@@ -369,6 +369,13 @@ void LogObjLife(const char *event, ObjData *obj) {
 }
 
 void ExtractObjFromWorld(ObjData *obj, bool need_log) {
+	// Лот базара лежит "нигде": снят с персонажа и никуда не положен. Вещь в комнате, у
+	// персонажа или в контейнере лотом быть не может -- базар для нее не смотрим (рента
+	// персонажа выгружает так все его вещи разом).
+	const bool may_be_exchange_lot = obj->get_in_room() == kNowhere
+		&& !obj->get_carried_by()
+		&& !obj->get_worn_by()
+		&& !obj->get_in_obj();
 	timechange_unregister_obj(obj);
 	RunObjAffectTrigger(obj, nullptr, talents_actions::EActionTrigger::kDecay);   // issue.obj-affects: obj is being destroyed
 	ObjData *temp;
@@ -425,7 +432,9 @@ void ExtractObjFromWorld(ObjData *obj, bool need_log) {
 	}
 
 	check_auction(nullptr, obj);
-	check_exchange(obj);
+	if (may_be_exchange_lot) {
+		check_exchange(obj);
+	}
 	obj->get_script()->set_purged();
 	world_objects.remove(obj);
 }
