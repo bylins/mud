@@ -135,6 +135,7 @@ test_sources = files(
     'dg_var_context.cpp',
     'trigger_type_names.cpp',
     'lua.trigger.exec.cpp',
+    'lua.trigger.mob_events.cpp',
     'naws.parse.cpp',
     'output.pass.cpp',
     'yaml_error_context.cpp',
