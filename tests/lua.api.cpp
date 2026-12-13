@@ -23,6 +23,48 @@ TEST_F(LuaApiTest, RoomByVnumCanEcho) {
 	EXPECT_EQ(RunScript("return mud.room(931001):echo('') and 1 or 0"), 0);
 }
 
+// DG %actor.hitp(N)%, %actor.move(N)%: установка с теми же нижними границами.
+TEST_F(LuaApiTest, SetHpAndMoveClampLikeDg) {
+	owner_->set_max_hit(100);
+	owner_->set_hit(50);
+	owner_->set_move(30);
+
+	EXPECT_EQ(RunScript("if ctx.owner.setHp == nil then return 7 end\n"
+		"return ctx.owner:setHp(80) and 1 or 0"), 1);
+	EXPECT_EQ(owner_->get_hit(), 80);
+	EXPECT_EQ(RunScript("return ctx.owner:setHp(-5) and 1 or 0"), 1);
+	EXPECT_EQ(owner_->get_hit(), 1);
+	EXPECT_EQ(RunScript("return ctx.owner:setHp('много') and 1 or 0"), 0);
+	EXPECT_EQ(owner_->get_hit(), 1);
+
+	EXPECT_EQ(RunScript("return ctx.owner:setMove(ctx.owner.move + 15) and 1 or 0"), 1);
+	EXPECT_EQ(owner_->get_move(), 45);
+	EXPECT_EQ(RunScript("return ctx.owner:setMove(-1) and 1 or 0"), 1);
+	EXPECT_EQ(owner_->get_move(), 0);
+}
+
+// DG %actor.position(N)%: без аргумента -- чтение, с аргументом -- установка с ограничением.
+TEST_F(LuaApiTest, PositionReadsAndSets) {
+	owner_->SetPosition(EPosition::kStand);
+	EXPECT_EQ(RunScript("return ctx.owner:position()"), static_cast<int>(EPosition::kStand));
+
+	EXPECT_EQ(RunScript("return ctx.owner:position(" + std::to_string(static_cast<int>(EPosition::kSit)) + ")"),
+		static_cast<int>(EPosition::kSit));
+	EXPECT_EQ(owner_->GetPosition(), EPosition::kSit);
+
+	RunScript("return ctx.owner:position(1000)");
+	EXPECT_EQ(owner_->GetPosition(), --EPosition::kLast);
+}
+
+// DG %actor.exp(+N)%/%actor.exp(-N)%.
+TEST_F(LuaApiTest, ExpChangesByDelta) {
+	owner_->set_exp(100);
+	EXPECT_EQ(RunScript("if ctx.owner.exp == nil then return 7 end\nreturn ctx.owner:exp()"), 100);
+	EXPECT_EQ(RunScript("return ctx.owner:exp(25)"), 125);
+	EXPECT_EQ(RunScript("return ctx.owner:exp(-40)"), 85);
+	EXPECT_EQ(owner_->get_exp(), 85);
+}
+
 } // namespace
 
 #endif // WITH_LUAJIT_PROTOTYPE

@@ -18,6 +18,7 @@
 #include "engine/ui/interpreter.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/core/constants.h"
+#include "gameplay/core/experience.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/fight/fight_constants.h"
 #include "gameplay/fight/fight.h"
@@ -465,12 +466,6 @@ int GetCharLevel(const LuaEntityHandle &handle)
 	return ch ? GetRealLevel(ch) : 0;
 }
 
-int GetCharPosition(const LuaEntityHandle &handle)
-{
-	auto *ch = ResolveChar(handle);
-	return ch ? static_cast<int>(ch->GetPosition()) : 0;
-}
-
 int GetCharClass(const LuaEntityHandle &handle)
 {
 	auto *ch = ResolveChar(handle);
@@ -765,6 +760,77 @@ long CharGold(const LuaEntityHandle &handle, const sol::object &delta)
 	}
 
 	return currencies::GetHand(*ch, currencies::kGold);
+}
+
+// DG %actor.hitp(N)%: хиты не опускаются ниже 1.
+bool SetCharHp(const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch || !value.is<int>())
+	{
+		return false;
+	}
+
+	ch->set_hit(std::max(1, value.as<int>()));
+	return true;
+}
+
+// DG %actor.move(N)%: очки движения не опускаются ниже 0.
+bool SetCharMove(const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch || !value.is<int>())
+	{
+		return false;
+	}
+
+	ch->set_move(std::max(0, value.as<int>()));
+	return true;
+}
+
+// Без аргумента -- текущая позиция. С аргументом -- как DG %actor.position(N)%: позиция
+// ограничивается допустимым диапазоном, всадника спешивают, бессмертных не трогают.
+int CharPosition(const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return 0;
+	}
+
+	if (value.is<int>() && !privilege::IsImmortal(ch))
+	{
+		const auto position = std::clamp(static_cast<EPosition>(value.as<int>()),
+			EPosition::kPerish, --EPosition::kLast);
+		if (mount::IsOnHorse(ch))
+		{
+			mount::Dismount(ch);
+		}
+		ch->SetPosition(position);
+	}
+	return static_cast<int>(ch->GetPosition());
+}
+
+// Без аргумента -- текущий опыт. С ненулевой дельтой -- как DG %actor.exp(+N)%/%actor.exp(-N)%:
+// опыт начисляется через EndowExpToChar, изменение пишется в лог.
+long CharExp(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &delta)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return 0;
+	}
+
+	if (delta.is<int>() && delta.as<int>() != 0)
+	{
+		const int amount = delta.as<int>();
+		experience::EndowExpToChar(ch, amount);
+		mudlog(fmt::format("SCRIPT_LOG (exp) у {} {} опыт на {} в Lua-триггере {}",
+				GET_NAME(ch), amount > 0 ? "увеличен" : "уменьшен", std::abs(amount),
+				GetTriggerVnum(runtime.trigger)),
+			BRF, kLvlGreatGod, ERRLOG, true);
+	}
+	return ch->get_exp();
 }
 
 bool TeleportChar(const LuaEntityHandle &handle, const sol::object &room)
@@ -2143,8 +2209,32 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		}
 		if (key == "position")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object) {
-				return GetCharPosition(handle);
+			return sol::make_object(lua, sol::as_function([&lua, handle](sol::object, sol::variadic_args args) {
+				const sol::object value = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return CharPosition(handle, value);
+			}));
+		}
+		if (key == "setHp")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object value) {
+				return SetCharHp(handle, value);
+			}));
+		}
+		if (key == "setMove")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object value) {
+				return SetCharMove(handle, value);
+			}));
+		}
+		if (key == "exp")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::variadic_args args) {
+				const sol::object delta = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return CharExp(runtime, handle, delta);
 			}));
 		}
 		if (key == "class")
