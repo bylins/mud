@@ -1,4 +1,5 @@
 #include "engine/scripting/lua/lua_internal.h"
+#include "engine/scripting/lua/lua_char_affects.h"
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
 
@@ -217,14 +218,8 @@ bool GetLuaAffectId(const sol::object &value, EAffect &affect_id)
 		return false;
 	}
 
-	const auto affect = ITEM_BY_NAME<EAffect>(value.as<std::string>());
-	if (affect == EAffect::kUndefined)
-	{
-		return false;
-	}
-
-	affect_id = affect;
-	return true;
+	// Неизвестное имя -- false, а не исключение из ITEM_BY_NAME.
+	return ResolveLuaAffectName(value.as<std::string>(), affect_id);
 }
 
 bool GetLuaDirection(const sol::object &value, int &dir)
@@ -2399,6 +2394,43 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object affect) {
 				return CharHasAffect(handle, affect);
+			}));
+		}
+		if (key == "addAffect")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object spec) {
+				return CharAddAffect(runtime, handle, spec);
+			}));
+		}
+		if (key == "removeAffect")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object name) {
+				return CharRemoveAffect(runtime, handle, name);
+			}));
+		}
+		if (key == "removeApply")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object name) {
+				return CharRemoveApply(runtime, handle, name);
+			}));
+		}
+		if (key == "affectedBy")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object name) {
+				return CharAffectedBy(lua, runtime, handle, name);
+			}));
+		}
+		if (key == "affectModifier")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object affect,
+				sol::object apply) {
+				return CharAffectModifier(lua, runtime, handle, affect, apply);
+			}));
+		}
+		if (key == "dispel")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object) {
+				return CharDispel(handle);
 			}));
 		}
 		if (key == "canSee")
