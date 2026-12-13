@@ -8,6 +8,7 @@ struct RoomData;
 
 #include <string>
 #include <optional>
+#include <vector>
 
 namespace lua_scripting {
 
@@ -32,6 +33,11 @@ struct LuaTriggerContext {
 	int spell_id = 0;
 	std::string spell_name;
 	bool violent = false;
+	int round = 0;
+	int mode = 0;
+	bool is_skill = false;
+	std::string hand;
+	std::vector<long> kill_list;
 	int where = -1;
 	int time = 0;
 	int time_day = 0;

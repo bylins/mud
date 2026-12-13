@@ -606,7 +606,9 @@ int fight_mtrigger(CharData *ch) {
 		if (TRIGGER_CHECK(t, MTRIG_FIGHT) && (number(1, 100) <= GET_TRIG_NARG(t))) {
 			add_var_cntx(t->var_list, "round", fmt::format("{}", ch->round_counter), 0);
 			ADD_UID_CHAR_VAR(t, ch->GetEnemy(), "actor", 0);
-			return DispatchTrigger(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, ch->GetEnemy()));
+			auto ctx = MakeMobLuaContext(t, ch, ch->GetEnemy());
+			ctx.round = ch->round_counter;
+			return DispatchTrigger(ch, t, MOB_TRIGGER, ctx);
 			break;
 		}
 	}
@@ -641,6 +643,7 @@ int damage_mtrigger(CharData *damager, CharData *victim, int amount, const char*
 			ctx.object = obj;
 			ctx.damage_amount = amount;
 			ctx.damage_type = name_skillorspell ? name_skillorspell : "";
+			ctx.is_skill = is_skill != 0;
 			return DispatchTrigger(victim, t, MOB_TRIGGER, ctx);
 		}
 	}
@@ -750,7 +753,9 @@ int kill_mtrigger(CharData *ch, CharData *actor) {
 			}
 			add_var_cntx(t->var_list, "list", out_list.str().c_str(), 0);
 
-			return DispatchTrigger(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, actor));
+			auto ctx = MakeMobLuaContext(t, ch, actor);
+			ctx.kill_list.assign(ch->kill_list.begin(), ch->kill_list.end());
+			return DispatchTrigger(ch, t, MOB_TRIGGER, ctx);
 		}
 	}
 
@@ -908,7 +913,9 @@ Bitvector try_run_fight_otriggers(CharData *actor, ObjData *obj, int mode) {
 		if (TRIGGER_CHECK(t, OTRIG_FIGHT) && IS_SET(GET_TRIG_NARG(t), mode)) {
 			add_var_cntx(t->var_list, "round", fmt::format("{}", actor->round_counter), 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			SET_BIT(result, DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor)));
+			auto ctx = MakeObjLuaContext(t, obj, actor);
+			ctx.round = actor->round_counter;
+			SET_BIT(result, DispatchTrigger(obj, t, OBJ_TRIGGER, ctx));
 		}
 	}
 	return result;
@@ -1081,6 +1088,8 @@ void weapon_hit_otrigger(ObjData *weapon, CharData *actor, CharData *victim, int
 		auto ctx = MakeObjLuaContext(t, weapon, actor);
 		ctx.victim = victim;
 		ctx.damage_amount = damage;
+		ctx.round = actor->round_counter;
+		ctx.hand = hand;
 		DispatchTriggerNoReturn(weapon, t, OBJ_TRIGGER, ctx);
 		// Триггер мог убрать оружие, бойца или цель -- дальше по списку не идем.
 		if (weapon->purged() || actor->purged() || victim->purged() || !weapon->get_script()) {
@@ -1215,7 +1224,9 @@ int open_otrigger(ObjData *obj, CharData *actor, int unlock) {
 			add_var_cntx(t->var_list, "mode", unlock ? "1" : "0", 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor));
+			auto ctx = MakeObjLuaContext(t, obj, actor);
+			ctx.mode = unlock ? 1 : 0;
+			return DispatchTrigger(obj, t, OBJ_TRIGGER, ctx);
 		}
 	}
 
@@ -1235,7 +1246,9 @@ int close_otrigger(ObjData *obj, CharData *actor, int lock) {
 			add_var_cntx(t->var_list, "mode", lock ? "1" : "0", 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor));
+			auto ctx = MakeObjLuaContext(t, obj, actor);
+			ctx.mode = lock ? 1 : 0;
+			return DispatchTrigger(obj, t, OBJ_TRIGGER, ctx);
 		}
 	}
 
@@ -1512,6 +1525,7 @@ int open_wtrigger(RoomData *room, CharData *actor, int dir, int unlock) {
 
 			auto ctx = MakeRoomLuaContext(t, room, actor);
 			ctx.direction = dirs[dir];
+			ctx.mode = unlock ? 1 : 0;
 			return DispatchTrigger(room, t, WLD_TRIGGER, ctx);
 		}
 	}
@@ -1536,6 +1550,7 @@ int close_wtrigger(RoomData *room, CharData *actor, int dir, int lock) {
 
 			auto ctx = MakeRoomLuaContext(t, room, actor);
 			ctx.direction = dirs[dir];
+			ctx.mode = lock ? 1 : 0;
 			return DispatchTrigger(room, t, WLD_TRIGGER, ctx);
 		}
 	}

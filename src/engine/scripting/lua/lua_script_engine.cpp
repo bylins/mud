@@ -62,7 +62,6 @@ class LuaWaitTriggerObserver : public TriggerEventObserver {
 	unsigned long long m_wait_id;
 };
 
-CharData *ResolveCharacterByUid(long uid);
 ObjData *ResolveObjectById(object_id_t id);
 RoomRnum ResolveObjectRoom(ObjData *obj, int depth = 0);
 RoomRnum ResolveOwnerRoom(const LuaTriggerContext &ctx);
@@ -506,18 +505,6 @@ class LuaWaitRegistry {
 	std::vector<DeferredExecCloneCleanup> m_deferred_exec_clones;
 };
 
-CharData *ResolveCharacterByUid(long uid)
-{
-	CharData *result = nullptr;
-	character_list.foreach([uid, &result](const CharData::shared_ptr &ch) {
-		if (!result && ch && ch->get_uid() == uid && !ch->purged())
-		{
-			result = ch.get();
-		}
-	});
-	return result;
-}
-
 ObjData *ResolveObjectById(object_id_t id)
 {
 	if (id == 0)
@@ -657,6 +644,18 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 }
 
 } // namespace
+
+CharData *ResolveCharacterByUid(long uid)
+{
+	CharData *result = nullptr;
+	character_list.foreach([uid, &result](const CharData::shared_ptr &ch) {
+		if (!result && ch && ch->get_uid() == uid && !ch->purged())
+		{
+			result = ch.get();
+		}
+	});
+	return result;
+}
 
 bool CanLuaTriggerWait(Trigger *trigger)
 {

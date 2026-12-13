@@ -94,6 +94,26 @@ const char *GetLuaContextGlobalField(const std::string &key)
 	{
 		return "violent";
 	}
+	if (key == "tgRound")
+	{
+		return "round";
+	}
+	if (key == "tgMode")
+	{
+		return "mode";
+	}
+	if (key == "tgIsSkill")
+	{
+		return "isSkill";
+	}
+	if (key == "tgHand")
+	{
+		return "hand";
+	}
+	if (key == "tgKillList")
+	{
+		return "killList";
+	}
 	if (key == "tgWhere")
 	{
 		return "where";
@@ -159,6 +179,22 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	ctx["spellId"] = source.spell_id;
 	ctx["spellName"] = source.spell_name;
 	ctx["violent"] = source.violent;
+	ctx["round"] = source.round;
+	ctx["mode"] = source.mode;
+	ctx["isSkill"] = source.is_skill;
+	ctx["hand"] = source.hand;
+	// Список убитых хранится uid'ами: при каждой сборке ctx (и после mud.wait) берём только
+	// тех, кто ещё в игре.
+	sol::table kill_list = lua.create_table();
+	int kill_index = 0;
+	for (const auto uid : source.kill_list)
+	{
+		if (auto *killed = ResolveCharacterByUid(uid))
+		{
+			kill_list[++kill_index] = BuildCharView(lua, killed, runtime);
+		}
+	}
+	ctx["killList"] = kill_list;
 	ctx["where"] = source.where;
 	ctx["time"] = source.time;
 	ctx["timeDay"] = source.time_day;
