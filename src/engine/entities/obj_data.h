@@ -818,7 +818,9 @@ class ObjData : public CObjectPrototype {
 	bool clone_olc_object_from_prototype(const ObjVnum vnum);
 	void copy_from(const CObjectPrototype *src);
 
-	void swap(ObjData &object, bool swap_trig = true);
+	// keep_id: оставить обоим объектам их прежние id (и записи в индексе world_objects по id).
+	// Без него объекты меняются id, и всё, что держит предмет по id, после swap видит другой объект.
+	void swap(ObjData &object, bool swap_trig = true, bool keep_id = false);
 	void set_tag(const char *tag);
 
 	void subscribe_for_id_change(const IDChangeObserver::shared_ptr &observer) { m_id_change_observers.insert(observer); }

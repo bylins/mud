@@ -147,6 +147,43 @@ TEST_F(LuaApiTest, ObjectTypeAndOwner) {
 	EXPECT_EQ(RunScript("return " + obj + ":owner(0)"), 0);
 }
 
+// DG otransform: предмет меняет форму из собственного триггера, триггер продолжает работу.
+TEST_F(LuaApiTest, ObjectTransformKeepsIdAndRunningTrigger) {
+	auto *item = MakeObject();
+	constexpr ObjVnum kForm = 921002;
+	if (obj_proto.get_rnum(kForm) == kNothing) {
+		obj_proto.add(std::make_shared<CObjectPrototype>(kForm), kForm);
+	}
+	ASSERT_GT(obj_proto.get_rnum(kForm), 0);
+	// Создание предмета из прототипа смотрит на зону прототипа (по умолчанию -- zone_table[0]).
+	const bool added_zone = zone_table.empty();
+	if (added_zone) {
+		zone_table.emplace_back();
+	}
+	const auto id = item->get_id();
+	AttachTo(item->get_script().get(), OBJ_TRIGGER, 8301, OTRIG_RANDOM, 100,
+		SetResult("before", "ctx.owner.vnum")
+		+ SetResult("ok", "ctx.owner:transform(" + std::to_string(kForm) + ") and 1 or 0")
+		+ SetResult("after", "ctx.owner.vnum")
+		+ SetResult("same_id", "ctx.owner.id == " + std::to_string(id) + " and 1 or 0"));
+
+	random_otrigger(item);
+	EXPECT_EQ(Result("before"), 921001);
+	EXPECT_EQ(Result("ok"), 1);
+	EXPECT_EQ(Result("after"), kForm);
+	EXPECT_EQ(Result("same_id"), 1);
+	EXPECT_EQ(item->get_vnum(), kForm);
+	EXPECT_EQ(item->get_id(), id);
+	EXPECT_EQ(world_objects.find_by_id(id).get(), item);
+	EXPECT_NE(item->get_script()->script_trig_list.find_by_vnum(8301), nullptr);
+
+	EXPECT_EQ(RunScript("return mud.objById(" + std::to_string(id) + "):transform(999999999) and 1 or 0"), 0);
+
+	if (added_zone) {
+		zone_table.pop_back();
+	}
+}
+
 } // namespace
 
 #endif // WITH_LUAJIT_PROTOTYPE

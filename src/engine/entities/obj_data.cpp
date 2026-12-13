@@ -559,7 +559,7 @@ void ObjData::copy_from(const CObjectPrototype *src) {
 	ex_descriptions() = src->get_ex_description();
 }
 
-void ObjData::swap(ObjData &object, bool swap_trig) {
+void ObjData::swap(ObjData &object, bool swap_trig, bool keep_id) {
 	if (this == &object) {
 		return;
 	}
@@ -605,6 +605,12 @@ void ObjData::swap(ObjData &object, bool swap_trig) {
 	// см ZONE_DECAY (c) Стрибог
 	set_vnum_zone_from((&object)->get_vnum_zone_from());
 	object.set_vnum_zone_from((&tmpobj)->get_vnum_zone_from());
+	if (keep_id) {
+		// Выше объекты обменялись id и записями индекса -- меняем обратно. Напрямую через m_id,
+		// а не set_id: наблюдатель set_id переписал бы индекс по одному объекту и затёр запись другого.
+		std::swap(m_id, object.m_id);
+		world_objects.swap_id(m_id, object.m_id);
+	}
 }
 
 void ObjData::set_tag(const char *tag) {

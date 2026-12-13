@@ -1906,6 +1906,45 @@ bool PutObjIntoContainer(const LuaEntityHandle &handle, const sol::object &targe
 	return true;
 }
 
+// DG otransform: предмет принимает форму прототипа vnum. swap с keep_id оставляет предмету его id,
+// место и триггеры: Lua держит предметы по id, и без keep_id все представления предмета, его
+// ожидания и выполняющийся на нём триггер остались бы привязаны к временной форме, которую мы тут
+// же извлекаем. Надетый предмет снимается и надевается обратно, чтобы пересчитались аффекты формы.
+bool TransformObj(const LuaEntityHandle &handle, const sol::object &vnum)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !vnum.is<int>() || GetObjRnum(vnum.as<int>()) <= 0)
+	{
+		// rnum 0 -- служебный прототип, из него движок делает трупы и деньги.
+		return false;
+	}
+	const auto form = world_objects.create_from_prototype_by_vnum(vnum.as<int>());
+	if (!form)
+	{
+		return false;
+	}
+
+	CharData *wearer = obj->get_worn_by();
+	const int position = wearer ? obj->get_worn_on() : -1;
+	if (wearer)
+	{
+		UnequipChar(wearer, position, CharEquipFlags());
+	}
+	obj->swap(*form, true, true);
+	if (form->has_flag(EObjFlag::kTicktimer))
+	{
+		obj->set_extra_flag(EObjFlag::kTicktimer);
+	}
+	// Таймер после swap посчитан без kTicktimer -- пересчитываем (#3213).
+	world_objects.decay_manager().on_timer_changed(obj);
+	if (wearer)
+	{
+		EquipObj(wearer, obj, position, CharEquipFlags());
+	}
+	world_objects.AddToExtractedList(form.get());
+	return true;
+}
+
 // DG %obj.owner%/%obj.owner(uid)%: без аргумента -- uid владельца (0 -- нет), с аргументом --
 // новый владелец: персонаж или uid, 0 снимает владельца.
 int ObjOwner(const LuaEntityHandle &handle, const sol::object &owner)
@@ -2623,6 +2662,12 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 					? static_cast<sol::object>(args[0])
 					: sol::make_object(lua, sol::lua_nil);
 				return ObjOwner(handle, owner);
+			}));
+		}
+		if (key == "transform")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object vnum) {
+				return TransformObj(handle, vnum);
 			}));
 		}
 		if (key == "putInto")
