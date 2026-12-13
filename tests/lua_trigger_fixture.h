@@ -63,6 +63,13 @@ class LuaTriggerTestBase : public ::testing::Test {
 			world_objects.PurgeExtractedList();
 		}
 		object_.reset();
+		for (auto &extra : extra_objects_) {
+			if (world_objects.get_by_raw_ptr(extra.get())) {
+				world_objects.AddToExtractedList(extra.get());
+			}
+		}
+		world_objects.PurgeExtractedList();
+		extra_objects_.clear();
 		world_objects.purge();
 		lua_scripting::LuaScriptEngine::HeartbeatCleanup();
 		ClearResults();
@@ -189,6 +196,14 @@ class LuaTriggerTestBase : public ::testing::Test {
 		return object_.get();
 	}
 
+	// Ещё один предмет того же тестового прототипа; извлекается в TearDown.
+	ObjData *MakeExtraObject() {
+		const auto rnum = obj_proto.get_rnum(921001);
+		EXPECT_NE(rnum, kNothing) << "сначала MakeObject()";
+		extra_objects_.push_back(world_objects.create_raw_from_prototype_by_rnum(rnum));
+		return extra_objects_.back().get();
+	}
+
 	RoomData *MakeRoom() {
 		if (world.empty()) {
 			dummy_room_ = new RoomData();
@@ -213,6 +228,7 @@ class LuaTriggerTestBase : public ::testing::Test {
 	std::shared_ptr<CharData> owner_;
 	std::shared_ptr<CharData> actor_;
 	ObjData::shared_ptr object_;
+	std::vector<ObjData::shared_ptr> extra_objects_;
 	RoomData *room_ = nullptr;
 	RoomData *dummy_room_ = nullptr;
 	IndexData *saved_mob_index_ = nullptr;

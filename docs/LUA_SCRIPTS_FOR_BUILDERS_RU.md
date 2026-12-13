@@ -628,6 +628,7 @@ Obj - Lua-view объекта. Все поля read-only.
 | `obj.wornBy` | Char или nil | На ком надет объект. |
 | `obj.container` | Obj или nil | Контейнер, в котором лежит объект. |
 | `obj.timer` | number | Таймер объекта. |
+| `obj.type` | number | Тип предмета числом (`EObjType`), как DG `%obj.type%`. |
 
 ### Методы
 
@@ -639,6 +640,8 @@ Obj - Lua-view объекта. Все поля read-only.
 | `obj:val(index, value)` | number | Устанавливает старый object value по индексу 0..3 и возвращает итоговое значение, как DG `%obj.valN(value)%`. |
 | `obj:movetoRoom(room)` | bool | Перемещает объект в комнату. |
 | `obj:giveTo(char)` | bool | Тихо кладет объект в инвентарь персонажа. Не показывает `give`-сообщения. |
+| `obj:putInto(container)` | bool | Перекладывает предмет в контейнер, как DG `%obj.put(контейнер)%`. Возвращает `false`, если `container` не контейнер, если это сам предмет или контейнер лежит внутри предмета. |
+| `obj:owner([owner])` | number | Без аргумента — uid владельца, `0` — владельца нет. С аргументом ставит владельца: персонажа или uid, `0` снимает. Аналог DG `%obj.owner%`/`%obj.owner(uid)%`. |
 | `obj:contains(vnum_or_name)` | Obj или nil | Ищет предмет только в непосредственном содержимом объекта. Число ищется как VNUM, строка - по aliases. |
 | `obj:attachTrigger(vnum)` | bool | Прикрепляет object trigger. |
 | `obj:detachTrigger(vnum)` | bool | Снимает object trigger. |

@@ -1879,6 +1879,57 @@ bool GiveObjToChar(LuaRuntimeContext runtime, const LuaEntityHandle &handle, con
 	return true;
 }
 
+// DG %obj.put(<контейнер>)%: переложить предмет в контейнер. Предмет нельзя положить в самого
+// себя или в контейнер, который лежит внутри него.
+bool PutObjIntoContainer(const LuaEntityHandle &handle, const sol::object &target)
+{
+	auto *obj = ResolveObj(handle);
+	const auto target_handle = GetViewHandle(target);
+	auto *container = target_handle ? ResolveObj(*target_handle) : nullptr;
+	if (!obj || !container || container->get_type() != EObjType::kContainer)
+	{
+		return false;
+	}
+	for (auto *outer = container; outer; outer = outer->get_in_obj())
+	{
+		if (outer == obj)
+		{
+			return false;
+		}
+	}
+	if (!RemoveObjFromCurrentLocation(obj))
+	{
+		return false;
+	}
+
+	PlaceObjIntoObj(obj, container);
+	return true;
+}
+
+// DG %obj.owner%/%obj.owner(uid)%: без аргумента -- uid владельца (0 -- нет), с аргументом --
+// новый владелец: персонаж или uid, 0 снимает владельца.
+int ObjOwner(const LuaEntityHandle &handle, const sol::object &owner)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj)
+	{
+		return 0;
+	}
+
+	if (owner.is<int>())
+	{
+		obj->set_owner(owner.as<int>());
+	}
+	else if (const auto owner_handle = GetViewHandle(owner))
+	{
+		if (auto *ch = ResolveChar(*owner_handle))
+		{
+			obj->set_owner(static_cast<int>(ch->get_uid()));
+		}
+	}
+	return obj->get_owner();
+}
+
 bool AttachTriggerToObj(const LuaEntityHandle &handle, const sol::object &vnum)
 {
 	auto *obj = ResolveObj(handle);
@@ -2559,6 +2610,26 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 		if (key == "timer")
 		{
 			return sol::make_object(lua, GetObjTimer(handle));
+		}
+		if (key == "type")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, static_cast<int>(obj->get_type())) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "owner")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, handle](sol::object, sol::variadic_args args) {
+				const sol::object owner = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return ObjOwner(handle, owner);
+			}));
+		}
+		if (key == "putInto")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object container) {
+				return PutObjIntoContainer(handle, container);
+			}));
 		}
 		if (key == "val")
 		{

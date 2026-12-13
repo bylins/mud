@@ -109,6 +109,44 @@ TEST_F(LuaApiTest, CurrencyReadsAndChangesByDelta) {
 	EXPECT_EQ(RunScript("return ctx.owner:currency('kKuna') == ctx.owner:gold() and 1 or 0"), 1);
 }
 
+// DG %obj.put(<контейнер>)%.
+TEST_F(LuaApiTest, PutIntoContainerRejectsNonContainersAndCycles) {
+	auto *item = MakeObject();
+	auto *bag = MakeExtraObject();
+	auto *box = MakeExtraObject();
+	bag->set_type(EObjType::kContainer);
+	box->set_type(EObjType::kContainer);
+	const auto id = [](ObjData *obj) { return "mud.objById(" + std::to_string(obj->get_id()) + ")"; };
+
+	EXPECT_EQ(RunScript("local item = " + id(item) + "\n"
+		"if item.putInto == nil then return 7 end\n"
+		"return item:putInto(" + id(bag) + ") and 1 or 0"), 1);
+	EXPECT_EQ(item->get_in_obj(), bag);
+
+	// Не контейнер.
+	EXPECT_EQ(RunScript("return " + id(box) + ":putInto(" + id(item) + ") and 1 or 0"), 0);
+	// Сам в себя.
+	EXPECT_EQ(RunScript("return " + id(bag) + ":putInto(" + id(bag) + ") and 1 or 0"), 0);
+	// Кольцо: box в bag, затем bag в box.
+	EXPECT_EQ(RunScript("return " + id(box) + ":putInto(" + id(bag) + ") and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return " + id(bag) + ":putInto(" + id(box) + ") and 1 or 0"), 0);
+	EXPECT_EQ(box->get_in_obj(), bag);
+	EXPECT_EQ(bag->get_in_obj(), nullptr);
+}
+
+// DG %obj.type% и %obj.owner%/%obj.owner(uid)%.
+TEST_F(LuaApiTest, ObjectTypeAndOwner) {
+	auto *item = MakeObject();
+	item->set_type(EObjType::kContainer);
+	const auto obj = "mud.objById(" + std::to_string(item->get_id()) + ")";
+
+	EXPECT_EQ(RunScript("return " + obj + ".type"), static_cast<int>(EObjType::kContainer));
+	EXPECT_EQ(RunScript("return " + obj + ":owner()"), 0);
+	EXPECT_EQ(RunScript("return " + obj + ":owner(ctx.actor)"), 911002);
+	EXPECT_EQ(item->get_owner(), 911002);
+	EXPECT_EQ(RunScript("return " + obj + ":owner(0)"), 0);
+}
+
 } // namespace
 
 #endif // WITH_LUAJIT_PROTOTYPE
