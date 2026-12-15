@@ -11,6 +11,7 @@
 #ifndef EXCHANGE_HPP_
 #define EXCHANGE_HPP_
 
+#include <list>
 #include <vector>
 #include <ctime>
 
@@ -26,10 +27,12 @@ struct ExchangeItem {
 	time_t time; // время
 	char *comment;        //коментарий
 	ObjData *obj;        //собственно предмет
-	ExchangeItem *next;    //для списка объектов базара
 };
 
-extern ExchangeItem *exchange_item_list;
+// Лоты базара. Новые встают в начало: в таком порядке их показывает "базар".
+// std::list -- чтобы указатели на лоты не плыли при вставке и удалении.
+using ExchangeItems = std::list<ExchangeItem>;
+extern ExchangeItems exchange_items;
 extern std::vector<bool> lot_usage;
 
 #define EXCHANGE_AUTOSAVETIME 300    //Кол-во секунд между автосохранениями Базара (0 для отключения)
@@ -53,6 +56,9 @@ const int EXCHANGE_MIN_CHAR_LEV = 8;
 #define GET_EXCHANGE_ITEM_COMMENT(item)  ((item)->comment)
 #define GET_EXCHANGE_ITEM(item)  ((item)->obj)
 
+ExchangeItem *create_exchange_item();
+void SetExchangeItemObj(ExchangeItem *item, ObjData *obj);
+ExchangeItem *FindExchangeLot(int lot);
 void extract_exchange_item(ExchangeItem *item);
 void check_exchange(ObjData *obj);
 
