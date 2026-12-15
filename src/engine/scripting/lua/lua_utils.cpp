@@ -58,7 +58,7 @@ LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room)
 	return handle;
 }
 
-LuaEntityHandle MakeObjHandle(ObjData *obj)
+LuaEntityHandle MakeObjHandle(const ObjData *obj)
 {
 	LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Obj);
 	handle.obj_id = obj ? obj->get_id() : 0;
@@ -160,6 +160,12 @@ bool LogLuaApiError(LuaRuntimeContext runtime, const char *message)
 		message);
 	script_log(buf, LogMode::OFF);
 	return false;
+}
+
+void LogLuaCharChange(LuaRuntimeContext runtime, const CharData *ch, const std::string &change)
+{
+	log("Lua trigger #%d (%s): %s: %s", GetTriggerVnum(runtime.trigger), GetTriggerName(runtime.trigger),
+		ch ? GET_NAME(ch) : "?", change.c_str());
 }
 
 void LogLuaError(LuaRuntimeContext runtime, const char *phase, const sol::error &err)

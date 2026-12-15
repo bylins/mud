@@ -1,4 +1,6 @@
 #include "engine/scripting/lua/lua_internal.h"
+#include "engine/scripting/lua/lua_char_affects.h"
+#include "engine/scripting/lua/lua_char_fields.h"
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
 
@@ -8,6 +10,7 @@
 #include "engine/core/obj_handler.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/db/world_characters.h"
+#include "engine/db/id.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
@@ -18,6 +21,7 @@
 #include "engine/ui/interpreter.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/core/constants.h"
+#include "gameplay/core/experience.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/fight/fight_constants.h"
 #include "gameplay/fight/fight.h"
@@ -112,6 +116,9 @@ CharData *GetLuaCharFromObject(const sol::object &entity, LuaRuntimeContext)
 	return handle ? ResolveChar(*handle) : nullptr;
 }
 
+} // namespace
+
+// Имя или номер умения/заклинания из Lua; нужны и в lua_char_fields.cpp.
 bool GetLuaSkillId(const sol::object &value, ESkill &skill_id)
 {
 	if (value.is<std::string>())
@@ -166,6 +173,8 @@ bool GetLuaSpellId(const sol::object &value, ESpell &spell_id)
 	return true;
 }
 
+namespace {
+
 bool GetLuaTurnValue(const sol::object &value, bool &enabled)
 {
 	if (value.is<bool>())
@@ -216,14 +225,8 @@ bool GetLuaAffectId(const sol::object &value, EAffect &affect_id)
 		return false;
 	}
 
-	const auto affect = ITEM_BY_NAME<EAffect>(value.as<std::string>());
-	if (affect == EAffect::kUndefined)
-	{
-		return false;
-	}
-
-	affect_id = affect;
-	return true;
+	// Неизвестное имя -- false, а не исключение из ITEM_BY_NAME.
+	return ResolveLuaAffectName(value.as<std::string>(), affect_id);
 }
 
 bool GetLuaDirection(const sol::object &value, int &dir)
@@ -463,12 +466,6 @@ int GetCharLevel(const LuaEntityHandle &handle)
 {
 	auto *ch = ResolveChar(handle);
 	return ch ? GetRealLevel(ch) : 0;
-}
-
-int GetCharPosition(const LuaEntityHandle &handle)
-{
-	auto *ch = ResolveChar(handle);
-	return ch ? static_cast<int>(ch->GetPosition()) : 0;
 }
 
 int GetCharClass(const LuaEntityHandle &handle)
@@ -767,6 +764,123 @@ long CharGold(const LuaEntityHandle &handle, const sol::object &delta)
 	return currencies::GetHand(*ch, currencies::kGold);
 }
 
+// Без delta -- сколько валюты id на руках. С ненулевой delta -- как DG %actor.AddCurrency(id, N)%:
+// начисляет или снимает, изменение игрока пишется в денежный лог. Неизвестная валюта -- nil.
+sol::object CharCurrency(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &handle,
+	const sol::object &id, const sol::object &delta)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch || !id.is<std::string>())
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+
+	const auto currency_id = id.as<std::string>();
+	const auto &currency = currencies::FindByTextIdNoCase(currency_id);
+	if (currency.GetId() < 0)
+	{
+		LogLuaApiError(runtime, ("ch:currency: unknown currency '" + currency_id + "'").c_str());
+		return sol::make_object(lua, sol::lua_nil);
+	}
+
+	const auto &text_id = currency.GetTextId();
+	if (delta.is<long>() && delta.as<long>() != 0)
+	{
+		const long amount = delta.as<long>();
+		const long before = currencies::GetHand(*ch, text_id);
+		if (amount > 0)
+		{
+			currencies::AddHand(*ch, text_id, amount);
+		}
+		else
+		{
+			currencies::RemoveHand(*ch, text_id, -amount);
+		}
+		const long change = currencies::GetHand(*ch, text_id) - before;
+		if (change != 0 && !ch->IsNpc())
+		{
+			const long abs_change = change > 0 ? change : -change;
+			mudlog(fmt::format("<{}> {{{}}} {} Lua-триггером {} {}. [Trigger: {}, Vnum: {}]",
+					GET_PAD(ch, 0), GET_ROOM_VNUM(ch->in_room), change > 0 ? "получил" : "потерял",
+					abs_change, currency.GetNameWithAmount(abs_change, grammar::ECase::kAcc),
+					GetTriggerName(runtime.trigger), GetTriggerVnum(runtime.trigger)),
+				NRM, kLvlGreatGod, MONEY_LOG, true);
+		}
+	}
+	return sol::make_object(lua, currencies::GetHand(*ch, text_id));
+}
+
+// DG %actor.hitp(N)%: хиты не опускаются ниже 1.
+bool SetCharHp(const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch || !value.is<int>())
+	{
+		return false;
+	}
+
+	ch->set_hit(std::max(1, value.as<int>()));
+	return true;
+}
+
+// DG %actor.move(N)%: очки движения не опускаются ниже 0.
+bool SetCharMove(const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch || !value.is<int>())
+	{
+		return false;
+	}
+
+	ch->set_move(std::max(0, value.as<int>()));
+	return true;
+}
+
+// Без аргумента -- текущая позиция. С аргументом -- как DG %actor.position(N)%: позиция
+// ограничивается допустимым диапазоном, всадника спешивают, бессмертных не трогают.
+int CharPosition(const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return 0;
+	}
+
+	if (value.is<int>() && !privilege::IsImmortal(ch))
+	{
+		const auto position = std::clamp(static_cast<EPosition>(value.as<int>()),
+			EPosition::kPerish, --EPosition::kLast);
+		if (mount::IsOnHorse(ch))
+		{
+			mount::Dismount(ch);
+		}
+		ch->SetPosition(position);
+	}
+	return static_cast<int>(ch->GetPosition());
+}
+
+// Без аргумента -- текущий опыт. С ненулевой дельтой -- как DG %actor.exp(+N)%/%actor.exp(-N)%:
+// опыт начисляется через EndowExpToChar, изменение пишется в лог.
+long CharExp(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &delta)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return 0;
+	}
+
+	if (delta.is<int>() && delta.as<int>() != 0)
+	{
+		const int amount = delta.as<int>();
+		experience::EndowExpToChar(ch, amount);
+		mudlog(fmt::format("SCRIPT_LOG (exp) у {} {} опыт на {} в Lua-триггере {}",
+				GET_NAME(ch), amount > 0 ? "увеличен" : "уменьшен", std::abs(amount),
+				GetTriggerVnum(runtime.trigger)),
+			BRF, kLvlGreatGod, ERRLOG, true);
+	}
+	return ch->get_exp();
+}
+
 bool TeleportChar(const LuaEntityHandle &handle, const sol::object &room)
 {
 	auto *ch = ResolveChar(handle);
@@ -799,7 +913,8 @@ int CharSkill(const LuaEntityHandle &handle, const sol::object &skill, const sol
 	return GetSkill(ch, skill_id);
 }
 
-bool CharSkillTurn(const LuaEntityHandle &handle, const sol::object &skill, const sol::object &value)
+bool CharSkillTurn(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &skill,
+	const sol::object &value)
 {
 	auto *ch = ResolveChar(handle);
 	ESkill skill_id = ESkill::kUndefined;
@@ -813,7 +928,8 @@ bool CharSkillTurn(const LuaEntityHandle &handle, const sol::object &skill, cons
 		return false;
 	}
 
-	if (GetSkillBonus(ch, skill_id))
+	const int before = GetSkillBonus(ch, skill_id);
+	if (before)
 	{
 		if (!enabled)
 		{
@@ -824,10 +940,17 @@ bool CharSkillTurn(const LuaEntityHandle &handle, const sol::object &skill, cons
 	{
 		SetSkill(ch, skill_id, 5);
 	}
+	const int after = GetSkillBonus(ch, skill_id);
+	if (after != before)
+	{
+		LogLuaCharChange(runtime, ch, fmt::format("skillTurn: умение '{}' {} -> {}",
+			MUD::Skill(skill_id).GetName(), before, after));
+	}
 	return true;
 }
 
-bool CharSpellTurn(const LuaEntityHandle &handle, const sol::object &spell, const sol::object &value)
+bool CharSpellTurn(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &spell,
+	const sol::object &value)
 {
 	auto *ch = ResolveChar(handle);
 	ESpell spell_id = ESpell::kUndefined;
@@ -837,7 +960,8 @@ bool CharSpellTurn(const LuaEntityHandle &handle, const sol::object &spell, cons
 		return false;
 	}
 
-	if (IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kKnow))
+	const bool knew = IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kKnow);
+	if (knew)
 	{
 		if (!enabled)
 		{
@@ -851,6 +975,11 @@ bool CharSpellTurn(const LuaEntityHandle &handle, const sol::object &spell, cons
 	else if (enabled)
 	{
 		SET_BIT(GET_SPELL_TYPE(ch, spell_id), ESpellType::kKnow);
+	}
+	if (knew != enabled)
+	{
+		LogLuaCharChange(runtime, ch, fmt::format("spellTurn: заклинание '{}' {}",
+			MUD::Spell(spell_id).GetCName(), enabled ? "выучено" : "забыто"));
 	}
 	return true;
 }
@@ -1767,6 +1896,102 @@ bool GiveObjToChar(LuaRuntimeContext runtime, const LuaEntityHandle &handle, con
 	return true;
 }
 
+// DG %obj.put(<контейнер>)%: переложить предмет в контейнер. Предмет нельзя положить в самого
+// себя или в контейнер, который лежит внутри него.
+bool PutObjIntoContainer(const LuaEntityHandle &handle, const sol::object &target)
+{
+	auto *obj = ResolveObj(handle);
+	const auto target_handle = GetViewHandle(target);
+	auto *container = target_handle ? ResolveObj(*target_handle) : nullptr;
+	if (!obj || !container || container->get_type() != EObjType::kContainer)
+	{
+		return false;
+	}
+	for (auto *outer = container; outer; outer = outer->get_in_obj())
+	{
+		if (outer == obj)
+		{
+			return false;
+		}
+	}
+	if (!RemoveObjFromCurrentLocation(obj))
+	{
+		return false;
+	}
+
+	PlaceObjIntoObj(obj, container);
+	return true;
+}
+
+// DG otransform: предмет принимает форму прототипа vnum. Место и триггеры swap оставляет предмету,
+// а id -- нет, их он меняет местами. Lua держит предметы по id, поэтому id возвращаем: иначе
+// представления предмета, его ожидания и выполняющийся на нём триггер остались бы у временной
+// формы, которую мы тут же извлекаем. Надетый предмет снимается и надевается обратно, чтобы
+// пересчитались аффекты формы.
+bool TransformObj(const LuaEntityHandle &handle, const sol::object &vnum)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !vnum.is<int>() || GetObjRnum(vnum.as<int>()) <= 0)
+	{
+		// rnum 0 -- служебный прототип, из него движок делает трупы и деньги.
+		return false;
+	}
+	const auto form = world_objects.create_from_prototype_by_vnum(vnum.as<int>());
+	if (!form)
+	{
+		return false;
+	}
+
+	CharData *wearer = obj->get_worn_by();
+	const int position = wearer ? obj->get_worn_on() : -1;
+	if (wearer)
+	{
+		UnequipChar(wearer, position, CharEquipFlags());
+	}
+	obj->swap(*form);
+	// set_id сам правит индекс world_objects по id. Форме сначала даём свежий id,
+	// чтобы прежний id предмета освободился в индексе.
+	const auto own_id = form->get_id();
+	form->set_id(max_id.allocate());
+	obj->set_id(own_id);
+	if (form->has_flag(EObjFlag::kTicktimer))
+	{
+		obj->set_extra_flag(EObjFlag::kTicktimer);
+	}
+	// Таймер после swap посчитан без kTicktimer -- пересчитываем (#3213).
+	world_objects.decay_manager().on_timer_changed(obj);
+	if (wearer)
+	{
+		EquipObj(wearer, obj, position, CharEquipFlags());
+	}
+	world_objects.AddToExtractedList(form.get());
+	return true;
+}
+
+// DG %obj.owner%/%obj.owner(uid)%: без аргумента -- uid владельца (0 -- нет), с аргументом --
+// новый владелец: персонаж или uid, 0 снимает владельца.
+int ObjOwner(const LuaEntityHandle &handle, const sol::object &owner)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj)
+	{
+		return 0;
+	}
+
+	if (owner.is<int>())
+	{
+		obj->set_owner(owner.as<int>());
+	}
+	else if (const auto owner_handle = GetViewHandle(owner))
+	{
+		if (auto *ch = ResolveChar(*owner_handle))
+		{
+			obj->set_owner(static_cast<int>(ch->get_uid()));
+		}
+	}
+	return obj->get_owner();
+}
+
 bool AttachTriggerToObj(const LuaEntityHandle &handle, const sol::object &vnum)
 {
 	auto *obj = ResolveObj(handle);
@@ -2078,6 +2303,10 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
 	metatable[sol::meta_function::index] = [&lua, handle, runtime](sol::object, const std::string &key) -> sol::object {
+		if (auto member = CharFieldsMember(lua, runtime, handle, key))
+		{
+			return *member;
+		}
 		if (key == "name")
 		{
 			return sol::make_object(lua, GetCharName(handle));
@@ -2109,7 +2338,7 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		if (key == "room")
 		{
 			auto *ch = ResolveChar(handle);
-			return BuildRoomView(lua, ch ? LuaRoomView{ch->in_room} : LuaRoomView{}, true, runtime);
+			return BuildRoomView(lua, ch ? LuaRoomView{ch->in_room} : LuaRoomView{}, runtime);
 		}
 		if (key == "roomVnum")
 		{
@@ -2143,8 +2372,42 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		}
 		if (key == "position")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object) {
-				return GetCharPosition(handle);
+			return sol::make_object(lua, sol::as_function([&lua, handle](sol::object, sol::variadic_args args) {
+				const sol::object value = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return CharPosition(handle, value);
+			}));
+		}
+		if (key == "currency")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object id,
+				sol::variadic_args args) {
+				const sol::object delta = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return CharCurrency(lua, runtime, handle, id, delta);
+			}));
+		}
+		if (key == "setHp")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object value) {
+				return SetCharHp(handle, value);
+			}));
+		}
+		if (key == "setMove")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object value) {
+				return SetCharMove(handle, value);
+			}));
+		}
+		if (key == "exp")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::variadic_args args) {
+				const sol::object delta = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return CharExp(runtime, handle, delta);
 			}));
 		}
 		if (key == "class")
@@ -2163,6 +2426,43 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object affect) {
 				return CharHasAffect(handle, affect);
+			}));
+		}
+		if (key == "addAffect")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object spec) {
+				return CharAddAffect(runtime, handle, spec);
+			}));
+		}
+		if (key == "removeAffect")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object name) {
+				return CharRemoveAffect(runtime, handle, name);
+			}));
+		}
+		if (key == "removeApply")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object name) {
+				return CharRemoveApply(runtime, handle, name);
+			}));
+		}
+		if (key == "affectedBy")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object name) {
+				return CharAffectedBy(lua, runtime, handle, name);
+			}));
+		}
+		if (key == "affectModifier")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object affect,
+				sol::object apply) {
+				return CharAffectModifier(lua, runtime, handle, affect, apply);
+			}));
+		}
+		if (key == "dispel")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object) {
+				return CharDispel(handle);
 			}));
 		}
 		if (key == "canSee")
@@ -2227,14 +2527,14 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		}
 		if (key == "skillTurn")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object skill, sol::object value) {
-				return CharSkillTurn(handle, skill, value);
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object skill, sol::object value) {
+				return CharSkillTurn(runtime, handle, skill, value);
 			}));
 		}
 		if (key == "spellTurn")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object spell, sol::object value) {
-				return CharSpellTurn(handle, spell, value);
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object spell, sol::object value) {
+				return CharSpellTurn(runtime, handle, spell, value);
 			}));
 		}
 		if (key == "canGetSkill")
@@ -2353,7 +2653,7 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 	return sol::make_object(lua, view);
 }
 
-sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtime)
+sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext runtime)
 {
 	if (!obj)
 	{
@@ -2393,7 +2693,7 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 		if (key == "room")
 		{
 			auto *obj = ResolveObj(handle);
-			return BuildRoomView(lua, obj ? LuaRoomView{obj->get_in_room()} : LuaRoomView{}, true, runtime);
+			return BuildRoomView(lua, obj ? LuaRoomView{obj->get_in_room()} : LuaRoomView{}, runtime);
 		}
 		if (key == "carriedBy")
 		{
@@ -2413,6 +2713,32 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 		if (key == "timer")
 		{
 			return sol::make_object(lua, GetObjTimer(handle));
+		}
+		if (key == "type")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, static_cast<int>(obj->get_type())) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "owner")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, handle](sol::object, sol::variadic_args args) {
+				const sol::object owner = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return ObjOwner(handle, owner);
+			}));
+		}
+		if (key == "transform")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object vnum) {
+				return TransformObj(handle, vnum);
+			}));
+		}
+		if (key == "putInto")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object container) {
+				return PutObjIntoContainer(handle, container);
+			}));
 		}
 		if (key == "val")
 		{
@@ -2479,7 +2805,7 @@ sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtim
 	return sol::make_object(lua, view);
 }
 
-sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_echo, LuaRuntimeContext runtime)
+sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime)
 {
 	if (!IsValidRoom(room))
 	{
@@ -2491,7 +2817,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_e
 	handle.room_vnum = world[room.room]->vnum;
 	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
-	metatable[sol::meta_function::index] = [&lua, room, allow_echo, runtime](sol::object, const std::string &key) -> sol::object {
+	metatable[sol::meta_function::index] = [&lua, room, runtime](sol::object, const std::string &key) -> sol::object {
 		if (key == "vnum")
 		{
 			return sol::make_object(lua, GetRoomVnum(room));
@@ -2500,7 +2826,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_e
 		{
 			return sol::make_object(lua, GetRoomName(room));
 		}
-		if (allow_echo && key == "echo")
+		if (key == "echo")
 		{
 			return sol::make_object(lua, sol::as_function([room](sol::object, sol::object message) {
 				return EchoToRoom(room, message);
@@ -2530,7 +2856,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_e
 		if (key == "exit")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object, sol::object direction) {
-				return BuildRoomView(lua, LuaRoomView{GetRoomExit(room, direction)}, false, runtime);
+				return BuildRoomView(lua, LuaRoomView{GetRoomExit(room, direction)}, runtime);
 			}));
 		}
 		if (key == "setExit")
@@ -2591,7 +2917,7 @@ sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext ru
 		return sol::make_object(lua, sol::lua_nil);
 	}
 
-	return BuildRoomView(lua, LuaRoomView{owner->in_room}, true, runtime);
+	return BuildRoomView(lua, LuaRoomView{owner->in_room}, runtime);
 }
 
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime)
@@ -2602,7 +2928,7 @@ sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRun
 	}
 
 	const auto room = GetRoomRnum(vnum.as<int>());
-	return BuildRoomView(lua, LuaRoomView{room}, false, runtime);
+	return BuildRoomView(lua, LuaRoomView{room}, runtime);
 }
 
 RoomRnum GetRoomFromLua(const sol::object &room)

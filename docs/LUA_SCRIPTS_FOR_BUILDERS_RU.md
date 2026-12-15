@@ -251,6 +251,7 @@ end
 | `ctx.actor` | Char или nil | Персонаж, вызвавший событие. |
 | `ctx.victim` | Char или nil | Жертва события, если есть. |
 | `ctx.object` | Obj или nil | Объект события, если есть. |
+| `ctx.target` | Obj или nil | Второй предмет события act (DG `%target%`). |
 | `ctx.room` | Room или nil | Комната владельца/события. |
 | `ctx.command` | string | Команда для command-триггеров. |
 | `ctx.argument` | string | Аргументы команды. |
@@ -258,11 +259,53 @@ end
 | `ctx.direction` | string | Направление для move/door-событий. |
 | `ctx.damageAmount` | number | Величина урона для damage-событий. |
 | `ctx.damageType` | string | Тип урона строкой. |
+| `ctx.amount` | number | Сумма взятки для bribe. |
+| `ctx.spellId` | number | Номер заклинания для cast. |
+| `ctx.spellName` | string | Название заклинания для cast. |
+| `ctx.violent` | boolean | Для cast: заклинание враждебно владельцу триггера. |
+| `ctx.round` | number | Номер раунда боя для fight и round_num моба, fight предмета и удара оружием. |
+| `ctx.mode` | number | Для open и close: `1` — отпирание или запирание, `0` — открытие или закрытие. |
+| `ctx.damageKind` | number | Для damage: вид урона — `0` магический, `1` физический, `2` яд, `3` чистый, `4` неопределённый. Те же числа, что в DG `%is_skill%`. |
+| `ctx.hand` | string | Для удара оружием: `правая`, `левая` или `двуручное`. |
+| `ctx.killList` | массив Char | Для kill: кого убил моб; только те, кто ещё в игре. |
 | `ctx.where` | number | Дополнительное числовое поле события. |
 | `ctx.time` | number | Дополнительное поле времени. |
 | `ctx.timeDay` | number | Дополнительное поле времени суток. |
 
 Не все поля заполнены во всех типах триггеров. Всегда проверяйте `nil`.
+
+### Поля по событиям моба
+
+Для событий, которые раньше работали только в DG:
+
+| Событие | Поля `ctx` | DG-переменные | Результат |
+| --- | --- | --- | --- |
+| bribe (взятка) | `actor`, `amount` | `%actor%`, `%amount%` | не влияет |
+| income, income_pc (моб пришёл в комнату) | `actor` — игрок в комнате или `nil`, `direction` — откуда пришёл | `%actor%`, `%direction%` | не влияет |
+| act | `actor`, `victim`, `object`, `target`, `argument` | `%actor%`, `%victim%`, `%object%`, `%target%`, `%arg%` | не влияет |
+| hitprcnt (здоровье ниже `narg` %) | `actor` — противник моба | `%actor%` | не влияет |
+| start_fight (начало боя) | `actor` | `%actor%` | `false` или `0` — бой не начинается |
+| round_num (раунд боя номер `narg`) | `actor` | `%actor%` | не влияет |
+| cast (каст в моба) | `actor`, `spellId`, `spellName`, `violent` | `%actor%`, `%castnum%`, `%castname%`, `%violent%` | `false` или `0` — заклинание отменяется |
+| timechange (смена часа) | `time`, `timeDay` | `%time%`, `%timeday%` | не влияет |
+
+Событие hitprcnt приходит на каждый удар. Пока триггер выполняется или ждёт в `mud.wait`, повторно он не запускается.
+
+`ctx.target`, как и `ctx.object`, после `mud.wait` указывает на тот же предмет, а если предмет за это время исчез — равен `nil`.
+
+### Дополнительные поля остальных событий
+
+| Событие | Поле `ctx` | DG-переменная |
+| --- | --- | --- |
+| fight и round_num моба, fight предмета, удар оружием | `round` | `%round%` (у round_num в DG нет) |
+| open, close у предмета и комнаты | `mode` | `%mode%` |
+| damage моба | `damageKind` | `%is_skill%` |
+| удар оружием | `hand` | `%hand%` |
+| kill моба | `killList` | `%list%` |
+
+Один триггер может висеть сразу на «открыть» и «отпереть» (или «закрыть» и «запереть»); `ctx.mode` говорит, что именно произошло.
+
+`ctx.killList` после `mud.wait` собирается заново: в нём остаются только те, кто ещё в игре.
 
 Те же поля можно читать через короткие глобальные имена:
 
@@ -273,6 +316,7 @@ end
 | `tgActor` | `ctx.actor` |
 | `tgVictim` | `ctx.victim` |
 | `tgObject` | `ctx.object` |
+| `tgTarget` | `ctx.target` |
 | `tgRoom` | `ctx.room` |
 | `tgCommand` | `ctx.command` |
 | `tgArgument` | `ctx.argument` |
@@ -280,6 +324,15 @@ end
 | `tgDirection` | `ctx.direction` |
 | `tgDamageAmount` | `ctx.damageAmount` |
 | `tgDamageType` | `ctx.damageType` |
+| `tgAmount` | `ctx.amount` |
+| `tgSpellId` | `ctx.spellId` |
+| `tgSpellName` | `ctx.spellName` |
+| `tgViolent` | `ctx.violent` |
+| `tgRound` | `ctx.round` |
+| `tgMode` | `ctx.mode` |
+| `tgDamageKind` | `ctx.damageKind` |
+| `tgHand` | `ctx.hand` |
+| `tgKillList` | `ctx.killList` |
 | `tgWhere` | `ctx.where` |
 | `tgTime` | `ctx.time` |
 | `tgTimeDay` | `ctx.timeDay` |
@@ -291,6 +344,7 @@ end
 | Вызов | Возврат | Описание |
 | --- | --- | --- |
 | `mud.log(message)` | bool | Пишет сообщение в script log с данными Lua-триггера. |
+| `mud.syslog(message)` | bool | Пишет сообщение в общий системный лог, аналог DG `syslog`. Удобно для отладки того, что затрагивает не только скрипты, например создания подземелий. |
 | `mud.random(limit)` | number | Случайное число от 1 до `limit`; при ошибке возвращает 0. Аналог DG `%random.N%`. |
 | `mud.random(m, n)` | number | Случайное число от `m` до `n` включительно; при ошибке возвращает 0. Аналог DG `%number.range(m,n)%`. |
 | `mud.roll(count, sides)` | number | Бросок `count` кубиков по `sides` граней. Ограничения: до 1000 кубиков и до 1000000 граней. |
@@ -339,6 +393,15 @@ mud.world.delete(CTX, "maze_ready")
 | `mud.weather()` | table | Данные погоды. |
 
 Поля `mud.zone(vnum)`: `vnum`, `name`, `top`, `age`, `lifespan`, `resetMode`, `used`, `locked`, `underConstruction`.
+
+Метод `zone:echo(message)` — сообщение всем бодрствующим игрокам в комнатах зоны, аналог DG `zoneecho`/`wzoneecho`/`mzoneecho`/`ozoneecho`. Возвращает `false` для пустого сообщения:
+
+```lua
+local zone = mud.zone(207)
+if zone then
+  zone:echo("Поторопитесь, подземелье вот-вот закроется!")
+end
+```
 
 Для арифметики времени преобразуйте `mud.date("exact")` в число:
 
@@ -485,8 +548,30 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch.class` | number | Числовой ID класса, как DG `%actor.class%`. |
 | `ch.sex` | number | Пол персонажа как в DG `%actor.sex%`: `0` - нейтральный, `1` - мужской, `2` - женский. |
 | `ch.context` | Context или nil | Переменные DG-контекста владельца. |
+| `ch.str`, `ch.dex`, `ch.int`, `ch.wis`, `ch.con`, `ch.cha` | number | Базовые характеристики, DG `%actor.str%` и т. д. |
+| `ch.strAdd` … `ch.chaAdd` | number | Прибавки к характеристикам, DG `%actor.stradd%` и т. д. |
+| `ch.realStr` … `ch.realCha` | number | Итоговые характеристики с прибавками, DG `%actor.realstr%` и т. д. |
+| `ch.remort` | number | Число перевоплощений, DG `%actor.remort%`. |
+| `ch.clan` | string или nil | Аббревиатура клана строчными буквами. Без клана (и у мобов) — `nil`, а не `0`, как в DG `%actor.clan%`: проверяйте `if ch.clan then`, а не сравнением с `"0"`. |
+| `ch.clanRank` | number | Ранг в клане, 0 без клана. DG `%actor.clanrank%`. |
+| `ch.religion` | number | 0 — язычник, 1 — христианин. DG `%actor.religion%`. |
+| `ch.race` | number | Номер расы, DG `%actor.race%`. |
+| `ch.align` | number | Склонность, DG `%actor.align%`. |
+| `ch.rentable` | bool | `false`, если игроку сейчас нельзя на постой (после боя с игроком). У мобов всегда `true`. DG `%actor.rentable%`. |
+| `ch.agressor` | number | VNUM комнаты, где игрок напал на другого игрока, или 0. DG `%actor.agressor%`. |
+| `ch.isCharmice` | bool | Зачарованный последователь, DG `%actor.ischarmice%`. |
+| `ch.isKiller`, `ch.isThief` | bool | Флаги игрока «убийца» и «вор», DG `%actor.iskiller%`, `%actor.isthief%`. |
+| `ch.linkdrop` | bool | Игрок без соединения, DG `%actor.linkdrop%`. |
+| `ch.hpAdd` | number | Прибавка к максимуму хитов, DG `%actor.hitpadd%`. |
+| `ch.maxRemortSkill` | number | Предел умений по числу перевоплощений, DG `%actor.maxremortskill%`. |
+| `ch.size` | number | Размер, DG `%actor.size%`. |
 
 Поля `ch.names`: `name`, `iname`, `rname`, `dname`, `vname`, `tname`, `pname`, `UPname`, `UPiname`, `UPrname`, `UPdname`, `UPvname`, `UPtname`, `UPpname`, `m`, `s`, `e`, `g`, `u`, `w`, `q`, `y`, `a`, `r`, `x`, `h`. Они соответствуют одноименным DG-подстановкам персонажа, например `%actor.iname%` -> `actor.names.iname`, `%actor.UPiname%` -> `actor.names.UPiname`, `%actor.u%` -> `actor.names.u`.
+
+DG `%actor.fighting%` в Lua — `actor:enemy()`, `%actor.uniq%` — `actor.uid` (у игрока).
+
+Методы с именем умения, заклинания, апплая или флага при неизвестном имени возвращают `nil`
+(`spellTemp` — `false`) и пишут причину в лог скрипта.
 
 ### Методы
 
@@ -496,12 +581,27 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch:isPc()` | bool | `true` для игрока. |
 | `ch:isImmortal()` | bool | `true` для имма. |
 | `ch:level()` | number | Реальный уровень. |
-| `ch:position()` | number | Текущая позиция числом. |
-| `ch:hasAffect(name)` | bool | Проверяет affect по строковому имени enum. |
+| `ch:position([pos])` | number | Без аргумента — текущая позиция числом. С аргументом — ставит позицию, как DG `%actor.position(N)%`: значение ограничивается допустимым диапазоном, всадника спешивают, бессмертным позицию не меняют. Возвращает итоговую позицию. |
+| `ch:setHp(value)` | bool | Ставит текущие хиты, не ниже 1. DG `%actor.hitp(N)%`; для `+N`/`-N` пишите `ch:setHp(ch.hp + N)`. |
+| `ch:setMove(value)` | bool | Ставит очки движения, не ниже 0. DG `%actor.move(N)%`. |
+| `ch:exp([delta])` | number | Без аргумента — текущий опыт. С ненулевой `delta` начисляет или снимает опыт, как DG `%actor.exp(+N)%`/`%actor.exp(-N)%`, и пишет изменение в лог. Возвращает итоговый опыт. |
+| `ch:hasAffect(name)` | bool | Стоит ли у персонажа флаг аффекта `name` (например, `kBlind`). Смотрит флаг, а не список аффектов, поэтому видит и флаги от предметов; аналог DG `affectedby` — `ch:affectedBy`. Неизвестное имя — `false`. |
+| `ch:addAffect{...}` | bool | Накладывает аффект, аналог DG `dgaffect` (см. «Аффекты» ниже). |
+| `ch:removeAffect(name)` | bool | Снимает аффект типа `name`; `true`, если он был. DG `dgaffect <цель> <аффект> 0 0`. |
+| `ch:removeApply(name)` | bool | Снимает прибавку из триггера к апплаю `name` (например, `kStr`), другие прибавки не трогает; `true`, если она была. DG `dgaffect <цель> <апплай> 0 0`. |
+| `ch:affectedBy(name)` | bool или nil | Есть ли у персонажа аффект типа `name`. DG `%actor.affectedby(name)%`. Неизвестное имя — `nil`. |
+| `ch:affectModifier(affect, apply)` | number или nil | Прибавка к апплаю `apply` у аффекта `affect`, 0 без аффекта. DG `%actor.affectedby(affect,apply)%`. Неизвестное имя — `nil`. |
+| `ch:applyValue(apply)` | number или nil | Сумма прибавок к апплаю `apply` (например, `kStr` или `сила`) по всем аффектам. DG `%actor.applyvalue(...)%`. |
+| `ch:statistic(n)` | number или nil | Счётчик статистики номер `n` (смерти, победы на арене и т. п.), DG `%actor.getstat(n)%`. |
+| `ch:hasMobFlag(name)` | bool или nil | Есть ли у моба флаг `name` (например, `kAgressive`); у игрока `false`. DG `%actor.mobflag(...)%`. |
+| `ch:group()` | table | Список Char группы: лидер первым, затем члены группы. Не в группе — пустой список. DG `%actor.group%`. |
+| `ch:inventory()` | table | Список Obj в инвентаре, DG `%actor.objs%`. Это снимок: предметы можно отдавать и удалять прямо в цикле обхода. |
+| `ch:dispel()` | bool | Снимает всё, что снимает магия; аффекты от надетых вещей и привязка призванного остаются. `true`, если что-то снялось. DG `%actor.dispel%`, но без сообщения «Вы словно заново родились!» — текст выводите сами. |
 | `ch:canSee(target)` | bool | Видит ли `ch` другого персонажа. |
 | `ch:enemy()` | Char или nil | Текущий противник. |
 | `ch:gold()` | number | Возвращает наличные деньги персонажа. |
 | `ch:gold(delta)` | number | Изменяет наличные на `delta` и возвращает итоговое значение. Положительное значение добавляет, отрицательное снимает. Заменяет DG `mgold` и `%actor.gold(+amount)%`. |
+| `ch:currency(id [, delta])` | number или nil | Сколько валюты `id` на руках (`id` — текстовый идентификатор валюты, например `kKuna`, регистр не важен). С ненулевой `delta` начисляет или снимает валюту, как DG `%actor.AddCurrency(id, N)%`, и пишет изменение игрока в денежный лог. Для неизвестной валюты возвращает `nil`. Аналог DG `%actor.Currency(id)%`. |
 | `ch:teleport(room)` | bool | Перемещает персонажа в комнату. |
 | `ch:equipment(pos)` | Obj или nil | Предмет в слоте экипировки `pos`, как DG `%actor.eq(pos)%`. |
 | `ch:eq(pos)` | Obj или nil | Короткий алиас для `ch:equipment(pos)`. |
@@ -512,6 +612,11 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch:skill(skill_id, value)` | number | Устанавливает skill и возвращает значение. |
 | `ch:skillTurn(skill_id_or_name, true/false)` | bool | Включает или снимает умение по аналогии с DG `skillturn`: при включении ставит 5, при снятии ставит 0. Также принимает `"set"`/`"clear"`. |
 | `ch:spellTurn(spell_id_or_name, true/false)` | bool | Включает или снимает знание заклинания по аналогии с DG `spellturn`. Также принимает `"set"`/`"clear"`. |
+| `ch:skillAdd(skill, delta)` | number или nil | Прибавляет к умению `delta` (может быть отрицательной), результат не ниже 1 и не выше общего потолка умения (одинаков для всех, например 1000), а не `ch:maxSkill(...)` персонажа. Возвращает новое значение. DG `mskilladd`. Чтобы не пустить выше предела персонажа, ограничьте сами: `math.min(ch:maxSkill(s) - ch:skill(s), delta)`. |
+| `ch:maxSkill(skill)` | number или nil | Предел умения для персонажа, DG `%actor.maxskill(...)%`. |
+| `ch:spellTemp(spell, seconds)` | bool | Даёт заклинание на `seconds` секунд, если оно доступно персонажу. DG `mspellturntemp`. |
+| `ch:spellType(spell)` | number или nil | Битовая маска знания заклинания, как DG `%actor.spelltype(...)%`; 0 — не знает. |
+| `ch:spellCount(spell)` | number или nil | Сколько заклинаний заучено, DG `%actor.spellcount(...)%`. |
 | `ch:canGetSkill(skill_id_or_name)` | bool | Проверяет, может ли персонаж получить skill с учетом класса, уровня и ремортов. |
 | `ch:canGetSpell(spell_id_or_name)` | bool | Проверяет, может ли персонаж получить spell с учетом класса, уровня и ремортов. |
 | `ch:feat(feat_id)` | bool | Проверяет feat. |
@@ -528,7 +633,7 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch:act(message, options)` | bool | Вызывает игровой `act`. |
 | `ch:purge()` | bool | Удаляет NPC. PC удалить нельзя. Самопурж владельца триггера (текущий `ctx.owner`, если это NPC) разрешён — работает как в DG-триггерах (скрипт останавливается). |
 
-`ch:skillTurn(...)` и `ch:spellTurn(...)` меняют состояние тихо: они не отправляют персонажу сообщения и не пишут DG-style лог. Если нужно видимое сообщение, делайте его явно через `ch:send(...)` или `ch:act(...)`.
+`ch:skillTurn(...)`, `ch:spellTurn(...)`, `ch:skillAdd(...)` и `ch:spellTemp(...)` не отправляют персонажу сообщения, но каждое изменение пишут в системный лог (имя персонажа, vnum триггера, было и стало), как `ch:exp` и `ch:currency`. Если нужно видимое сообщение, делайте его явно через `ch:send(...)` или `ch:act(...)`.
 
 Пример `act`:
 
@@ -541,6 +646,37 @@ ctx.owner:act("$n смотрит на $N3.", {
 ```
 
 `options.to`: `"room"`, `"char"`, `"victim"`, `"notvictim"`.
+
+### Аффекты
+
+```lua
+ch:addAffect{ apply = "kStr", value = 2, duration = 5 }   -- dgaffect %actor% сила 2 5
+ch:addAffect{ affect = "kBlind", duration = 3 }           -- dgaffect %actor% слепота 0 3
+ch:addAffect{ apply = "kExpBonus", value = 3, duration = 20, flags = {} }   -- dgaffect ... *множитель 3 20 0
+ch:removeApply("kStr")                                    -- dgaffect %actor% сила 0 0
+ch:removeAffect("kBlind")                                 -- dgaffect %actor% слепота 0 0
+```
+
+Поля `addAffect`:
+
+- `affect` или `apply` — ровно одно из двух. `affect` — именной аффект; `apply` — прибавка к
+  параметру, она вешается аффектом «чары» (`kWitchery`), как у `dgaffect`.
+- `value` — прибавка, целое; обязательно для `apply`.
+- `duration` — целое больше нуля, в тех же единицах, что у `dgaffect`: у аффекта, тикающего
+  пульсами в бою (`kAfPulsedec` и `kAfBattledec`), — раунды; только пульсами — пульсы; у
+  остальных — как обычная длительность `dgaffect`.
+- `flags` — необязательный список флагов. Без него все флаги берутся из `affects.xml`. Со
+  списком из `affects.xml` берутся все флаги, кроме тех, что триггер задаёт сам: `kAfBattledec`,
+  `kAfPulsedec`, `kAfSameTime`, `kAfDeadkeep` (как тикает), `kAfDispellable`, `kAfCurable`
+  (чем снимается), `kAfBuff`, `kAfDebuff` (природа). Пустой список `{}` — «без этих флагов»,
+  как явный `0` у `dgaffect`: так награду нельзя снять магией. Числовые флаги DG (`2`, `4`)
+  в Lua не пишутся — только имена.
+
+Имена аффектов, апплаев и флагов — id (`kBlind`, `kStr`, `kAfBuff`). Аффекты и апплаи можно
+писать и по-русски, как в DG: `слепота`, `мантия.теней`, `сила`, `макс.жизнь`.
+
+При неизвестном имени, недопустимом флаге или неверных полях метод ничего не делает,
+возвращает `false` (`nil` у `affectedBy` и `affectModifier`) и пишет причину в лог скрипта.
 
 ## Obj
 
@@ -561,6 +697,7 @@ Obj - Lua-view объекта. Все поля read-only.
 | `obj.wornBy` | Char или nil | На ком надет объект. |
 | `obj.container` | Obj или nil | Контейнер, в котором лежит объект. |
 | `obj.timer` | number | Таймер объекта. |
+| `obj.type` | number | Тип предмета числом (`EObjType`), как DG `%obj.type%`. |
 
 ### Методы
 
@@ -572,6 +709,9 @@ Obj - Lua-view объекта. Все поля read-only.
 | `obj:val(index, value)` | number | Устанавливает старый object value по индексу 0..3 и возвращает итоговое значение, как DG `%obj.valN(value)%`. |
 | `obj:movetoRoom(room)` | bool | Перемещает объект в комнату. |
 | `obj:giveTo(char)` | bool | Тихо кладет объект в инвентарь персонажа. Не показывает `give`-сообщения. |
+| `obj:putInto(container)` | bool | Перекладывает предмет в контейнер, как DG `%obj.put(контейнер)%`. Возвращает `false`, если `container` не контейнер, если это сам предмет или контейнер лежит внутри предмета. |
+| `obj:transform(vnum)` | bool | Предмет принимает форму прототипа `vnum`, как DG `otransform`. Предмет остаётся тем же: его id, место, содержимое и прикреплённые триггеры сохраняются, поэтому триггер, вызвавший `transform`, продолжает работу. Надетый предмет переодевается, чтобы применились свойства новой формы. Возвращает `false` для несуществующего или служебного прототипа. |
+| `obj:owner([owner])` | number | Без аргумента — uid владельца, `0` — владельца нет. С аргументом ставит владельца: персонажа или uid, `0` снимает. Аналог DG `%obj.owner%`/`%obj.owner(uid)%`. |
 | `obj:contains(vnum_or_name)` | Obj или nil | Ищет предмет только в непосредственном содержимом объекта. Число ищется как VNUM, строка - по aliases. |
 | `obj:attachTrigger(vnum)` | bool | Прикрепляет object trigger. |
 | `obj:detachTrigger(vnum)` | bool | Снимает object trigger. |
@@ -603,7 +743,7 @@ Room - Lua-view комнаты. Все поля read-only.
 
 | Метод | Возврат | Описание |
 | --- | --- | --- |
-| `room:echo(message)` | bool | Сообщение в комнату. Доступно для `ctx.room` и owner-room. Для `mud.room(vnum)` echo отключен. |
+| `room:echo(message)` | bool | Сообщение в комнату. Работает для любой комнаты, в том числе `mud.room(vnum)`. |
 | `room:people()` | live-view | Текущий список Char в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:objects()` | live-view | Текущий список Obj в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:wteleport(target, room)` | bool | Lua-аналог DG `wteleport`: переносит `target` из этой комнаты в указанную комнату с DG-обвязкой для charmice/лошадей, look и greet-триггеров. `target`: Char, `"all"` или `"allchar"`. |
@@ -659,17 +799,27 @@ local n = ctx.actor.names
 ctx.actor:send(n.UPiname .. " кивает" .. n.g .. ".")
 ```
 
-`wat <room> <command>` в Lua чаще не нужен: берите комнату явно и вызывайте нужный метод:
+DG `at <комната> <команда>` (и `mat`, `wat`, `oat`, `%at%`) в Lua не нужен: комнату берут через
+`mud.room(vnum)` и вызывают её метод или метод нужной сущности:
+
+| DG | Lua |
+| --- | --- |
+| `at 3001 load mob 30010` | `mud.room(3001):loadMob(30010)` |
+| `at 3001 load obj 30011` | `mud.room(3001):loadObj(30011)` |
+| `at 3001 echo Гремит гром.` | `mud.room(3001):echo("Гремит гром.")` |
+| `at 3001 echoaround %actor% ...` | `mud.echoaround(actor, "...")` — пишет в комнату, где актёр сейчас |
+| `at 3001 purge %obj%` | `obj:purge()` / `ch:purge()` |
+| `at 3001 send %actor% ...` | `actor:send("...")` |
+| `at 3001 teleport ...` | `mud.room(3001):wteleport(target, room)` |
+| `at 3001 door ...` | `mud.room(3001):setExit(...)` / `:purgeExit(...)` |
 
 ```lua
 local room = mud.room(3001)
 if room then
+  room:echo("Где-то вдали гремит гром.")
   room:loadMob(30010)
-  room:setExit("north", { toRoom = 3002 })
 end
 ```
-
-Для `mud.room(vnum)` намеренно отключен `room:echo`; прямого аналога `wat <room> echo ...` сейчас нет.
 
 `wteleport <target> <room>` покрывается методом комнаты:
 
