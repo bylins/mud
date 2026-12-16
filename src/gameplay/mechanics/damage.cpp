@@ -660,6 +660,13 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		|| (victim->IsNpc() && victim->IsFlagged(EMobFlag::kNoFight))) {
 		return 0;
 	}
+	// Начало боя с мобом: триггер kMobStartFight срабатывает не только когда моб нападает сам
+	// (mobact), но и когда нападают на него. return 0 в триггере -- боя нет и удар не прошел.
+	if (victim != ch && victim->IsNpc() && victim->GetEnemy() == nullptr) {
+		if (!start_fight_mtrigger(victim, ch) || ch->purged() || victim->purged()) {
+			return 0;
+		}
+	}
 	if (dam > 0) {
 		if (privilege::IsGod(victim)) {
 			dam = 0;
