@@ -1578,6 +1578,24 @@ static bool RemoveObjFromAnywhere(ObjData *obj) {
 	return true;
 }
 
+// Список UID через пробел для %world.zonepc/zonenpc/zonechar/zoneall%. Что не влезает в буфер,
+// отбрасывается целыми UID: обрезанный посередине указывал бы на чужого персонажа.
+// Запас нужен под саму команду ("set имя "): строка скрипта вместе со списком режется той же длиной.
+static void PrintUidList(Trigger *trig, std::vector<std::string> &uids, char *str, size_t str_size) {
+	const size_t kCommandReserve = 64;
+	const size_t total = uids.size();
+	std::string result = fmt::format("{}", fmt::join(uids, " "));
+
+	while (!uids.empty() && result.size() + kCommandReserve >= str_size) {
+		uids.pop_back();
+		result = fmt::format("{}", fmt::join(uids, " "));
+	}
+	if (uids.size() < total) {
+		trig_log(trig, fmt::format("список персонажей зоны не влез в строку: {} из {}", uids.size(), total));
+	}
+	snprintf(str, str_size, "%s", result.c_str());
+}
+
 void find_replacement(void *go,
 					  Script *sc,
 					  Trigger *trig,
@@ -1814,6 +1832,7 @@ void find_replacement(void *go,
 			} else if (!str_cmp(field, "people") && num > 0) {
 				snprintf(str, str_size, "%d", trgvar_in_room(num));
 			} else if (!str_cmp(field, "zonenpc") && num > 0) {
+				std::vector<std::string> uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1823,13 +1842,12 @@ void find_replacement(void *go,
 					for (const auto ch : world[rrn]->people) {
 						if (!ch->IsNpc() || IsCharmice(ch))
 							continue;
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids.push_back(fmt::format("{}{}", UID_CHAR, ch->get_uid()));
 					}
 				}
-				if (*str) {
-					str[strlen(str) - 1] = '\0';
-				}
+				PrintUidList(trig, uids, str, str_size);
 			} else if (!str_cmp(field, "zonechar") && num > 0) {
+				std::vector<std::string> uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1841,26 +1859,24 @@ void find_replacement(void *go,
 							continue;
 						if (GET_INVIS_LEV(ch) > 0)
 							continue;
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids.push_back(fmt::format("{}{}", UID_CHAR, ch->get_uid()));
 					}
 				}
-				if (*str) {
-					str[strlen(str) - 1] = '\0';
-				}
+				PrintUidList(trig, uids, str, str_size);
 			} else if (!str_cmp(field, "zonepc") && num > 0) {
+				std::vector<std::string> uids;
 				int from = 0, to = 0;
 				GetZoneRooms(GetZoneRnum(num), &from , &to);
 				for (auto d = descriptor_list; d; d = d->next) {
 					if (d->state != EConState::kPlaying || GET_INVIS_LEV(d->character) > 0)
 						continue;
 					if (d->character->in_room >= from && d->character->in_room <= to) {
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, d->character->get_uid());
+						uids.push_back(fmt::format("{}{}", UID_CHAR, d->character->get_uid()));
 					}
 				}
-				if (*str) {
-					str[strlen(str) - 1] = '\0';
-				}
+				PrintUidList(trig, uids, str, str_size);
 			} else if (!str_cmp(field, "zoneall") && num > 0) {
+				std::vector<std::string> uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1868,12 +1884,10 @@ void find_replacement(void *go,
 				}
 				for (RoomRnum rrn = from; rrn <= to; rrn++) {
 					for (const auto ch : world[rrn]->people) {
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids.push_back(fmt::format("{}{}", UID_CHAR, ch->get_uid()));
 					}
 				}
-				if (*str) {
-					str[strlen(str) - 1] = '\0';
-				}
+				PrintUidList(trig, uids, str, str_size);
 			} else if (!str_cmp(field, "runestonevnums")) {
 				const auto &runestone_vnums = MUD::Runestones().GetVnumRoster();
 				auto result = fmt::format("{}", fmt::join(runestone_vnums, " "));
