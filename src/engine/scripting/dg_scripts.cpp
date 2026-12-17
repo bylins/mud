@@ -1826,7 +1826,9 @@ void find_replacement(void *go,
 						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (*str) {
+					str[strlen(str) - 1] = '\0';
+				}
 			} else if (!str_cmp(field, "zonechar") && num > 0) {
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
@@ -1842,7 +1844,9 @@ void find_replacement(void *go,
 						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (*str) {
+					str[strlen(str) - 1] = '\0';
+				}
 			} else if (!str_cmp(field, "zonepc") && num > 0) {
 				int from = 0, to = 0;
 				GetZoneRooms(GetZoneRnum(num), &from , &to);
@@ -1853,7 +1857,9 @@ void find_replacement(void *go,
 						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, d->character->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (*str) {
+					str[strlen(str) - 1] = '\0';
+				}
 			} else if (!str_cmp(field, "zoneall") && num > 0) {
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
@@ -1865,7 +1871,9 @@ void find_replacement(void *go,
 						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (*str) {
+					str[strlen(str) - 1] = '\0';
+				}
 			} else if (!str_cmp(field, "runestonevnums")) {
 				const auto &runestone_vnums = MUD::Runestones().GetVnumRoster();
 				auto result = fmt::format("{}", fmt::join(runestone_vnums, " "));
