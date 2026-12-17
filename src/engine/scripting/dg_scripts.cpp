@@ -1814,6 +1814,7 @@ void find_replacement(void *go,
 			} else if (!str_cmp(field, "people") && num > 0) {
 				snprintf(str, str_size, "%d", trgvar_in_room(num));
 			} else if (!str_cmp(field, "zonenpc") && num > 0) {
+				std::string uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1823,11 +1824,18 @@ void find_replacement(void *go,
 					for (const auto ch : world[rrn]->people) {
 						if (!ch->IsNpc() || IsCharmice(ch))
 							continue;
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids += fmt::format("{}{} ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (!uids.empty()) {
+					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
+				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zonechar") && num > 0) {
+				std::string uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1839,22 +1847,36 @@ void find_replacement(void *go,
 							continue;
 						if (GET_INVIS_LEV(ch) > 0)
 							continue;
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids += fmt::format("{}{} ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (!uids.empty()) {
+					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
+				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zonepc") && num > 0) {
+				std::string uids;
 				int from = 0, to = 0;
 				GetZoneRooms(GetZoneRnum(num), &from , &to);
 				for (auto d = descriptor_list; d; d = d->next) {
 					if (d->state != EConState::kPlaying || GET_INVIS_LEV(d->character) > 0)
 						continue;
 					if (d->character->in_room >= from && d->character->in_room <= to) {
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, d->character->get_uid());
+						uids += fmt::format("{}{} ", UID_CHAR, d->character->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (!uids.empty()) {
+					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
+				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zoneall") && num > 0) {
+				std::string uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1862,10 +1884,16 @@ void find_replacement(void *go,
 				}
 				for (RoomRnum rrn = from; rrn <= to; rrn++) {
 					for (const auto ch : world[rrn]->people) {
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids += fmt::format("{}{} ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (!uids.empty()) {
+					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
+				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "runestonevnums")) {
 				const auto &runestone_vnums = MUD::Runestones().GetVnumRoster();
 				auto result = fmt::format("{}", fmt::join(runestone_vnums, " "));
