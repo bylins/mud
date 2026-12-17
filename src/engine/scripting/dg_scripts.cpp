@@ -1830,6 +1830,9 @@ void find_replacement(void *go,
 				if (!uids.empty()) {
 					uids.pop_back();
 				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
 				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zonechar") && num > 0) {
 				std::string uids;
@@ -1850,6 +1853,9 @@ void find_replacement(void *go,
 				if (!uids.empty()) {
 					uids.pop_back();
 				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
 				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zonepc") && num > 0) {
 				std::string uids;
@@ -1864,6 +1870,9 @@ void find_replacement(void *go,
 				}
 				if (!uids.empty()) {
 					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
 				}
 				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zoneall") && num > 0) {
@@ -1880,6 +1889,9 @@ void find_replacement(void *go,
 				}
 				if (!uids.empty()) {
 					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
 				}
 				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "runestonevnums")) {
