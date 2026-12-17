@@ -74,6 +74,7 @@ test_sources = files(
     'utils.run_script.cpp',
     'currencies.name_with_amount.cpp',
     'obj_save.buf_lines.cpp',
+    'obj_save.damage_gems.cpp',
     'currencies.clan_tax.cpp',
     'currencies.transfer_tax.cpp',
     'spells.stage_flags_check.cpp',
