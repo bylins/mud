@@ -299,7 +299,7 @@ void ActualizePlayersIndex(char *name) {
 				log("entry: char:%s level:%d mail:%s ip:%s", element.name().c_str(), element.level, element.mail.c_str(), element.last_ip.c_str());
 #endif
 
-				top_idnum = std::max(top_idnum, short_ch->get_uid());
+				top_uid = std::max(top_uid, short_ch->get_uid());
 				TopPlayer::Refresh(short_ch, true);
 
 				log("Adding new player %s", element.name().c_str());

@@ -150,7 +150,7 @@ std::vector<Affect<EApply>> BuildEquipmentMaterializedAffect(const ObjData *obj,
 		af.duration = timer;
 		af.location = loc;
 		af.modifier = mod;
-		af.caster_id = obj->get_id();
+		af.caster_id = obj->get_uid();
 		af.potency = cast_potency;
 		af.battleflag = affects::AffectFlagsByType(affect_type);
 		af.battleflag.set(EAffFlag::kAfFromEquipment);

@@ -18,7 +18,7 @@ class GoodsStorage {
  public:
 	using shared_ptr = std::shared_ptr<GoodsStorage>;
 
-	GoodsStorage() : m_object_uid_change_observer(new ObjectUIDChangeObserver(*this)) {}
+	GoodsStorage() : m_object_unique_id_change_observer(new ObjectUniqueIdChangeObserver(*this)) {}
 	~GoodsStorage() { clear(); }
 
 	const auto begin() const { return m_activities.begin(); }
@@ -33,11 +33,11 @@ class GoodsStorage {
 	using activities_t = std::unordered_map<ObjData * /* object pointer */, int /* to last activity */>;
 	using objects_by_uid_t = std::unordered_map<int /* UID */, ObjData * /* to object ponter */>;
 
-	friend class ObjectUIDChangeObserver;
+	friend class ObjectUniqueIdChangeObserver;
 
-	class ObjectUIDChangeObserver : public UIDChangeObserver {
+	class ObjectUniqueIdChangeObserver : public UniqueIdChangeObserver {
 	 public:
-		ObjectUIDChangeObserver(GoodsStorage &storage) : m_parent(storage) {}
+		ObjectUniqueIdChangeObserver(GoodsStorage &storage) : m_parent(storage) {}
 
 		virtual void notify(ObjData &object, const int old_uid) override;
 
@@ -48,7 +48,7 @@ class GoodsStorage {
 	activities_t m_activities;
 	objects_by_uid_t m_objects_by_uid;
 
-	ObjectUIDChangeObserver::shared_ptr m_object_uid_change_observer;
+	ObjectUniqueIdChangeObserver::shared_ptr m_object_unique_id_change_observer;
 };
 
 struct item_desc_node {

@@ -156,7 +156,7 @@ class LuaTriggerExecTest : public ::testing::Test {
 		}
 		object_ = world_objects.create_raw_from_prototype_by_rnum(rnum);
 		EXPECT_TRUE(object_);
-		object_id_ = object_->get_id();
+		object_id_ = object_->get_uid();
 		return object_.get();
 	}
 

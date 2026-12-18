@@ -76,7 +76,7 @@ int DispatchTrigger(RoomData *owner, Trigger *trigger, lua_scripting::LuaTrigger
 } // namespace
 
 void ADD_UID_CHAR_VAR(Trigger *trig, const ObjData *go, const char *name, const long context) {
-	add_var_cntx(trig->var_list, name, fmt::format("{}{}", UID_CHAR, go->get_id()), context);
+	add_var_cntx(trig->var_list, name, fmt::format("{}{}", UID_CHAR, go->get_uid()), context);
 }
 
 void ADD_UID_CHAR_VAR(Trigger *trig, const CharData *go, const char *name, const long context) {
@@ -84,7 +84,7 @@ void ADD_UID_CHAR_VAR(Trigger *trig, const CharData *go, const char *name, const
 }
 
 void ADD_UID_OBJ_VAR(Trigger *trig, const ObjData *go, const char *name, const long context) {
-	add_var_cntx(trig->var_list, name, fmt::format("{}{}", UID_OBJ, go->get_id()), context);
+	add_var_cntx(trig->var_list, name, fmt::format("{}{}", UID_OBJ, go->get_uid()), context);
 }
 
 void ADD_UID_OBJ_VAR(Trigger *trig, const CharData *go, const char *name, const long context) {

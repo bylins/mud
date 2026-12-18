@@ -1685,7 +1685,7 @@ int GetObjVnum(const LuaEntityHandle &handle)
 long GetObjId(const LuaEntityHandle &handle)
 {
 	auto *obj = ResolveObj(handle);
-	return obj ? obj->get_id() : 0;
+	return obj ? obj->get_uid() : 0;
 }
 
 std::string GetObjName(const LuaEntityHandle &handle)
@@ -1951,9 +1951,9 @@ bool TransformObj(const LuaEntityHandle &handle, const sol::object &vnum)
 	obj->swap(*form);
 	// set_id сам правит индекс world_objects по id. Форме сначала даём свежий id,
 	// чтобы прежний id предмета освободился в индексе.
-	const auto own_id = form->get_id();
-	form->set_id(max_id.allocate());
-	obj->set_id(own_id);
+	const auto own_id = form->get_uid();
+	form->set_uid(max_id.allocate());
+	obj->set_uid(own_id);
 	if (form->has_flag(EObjFlag::kTicktimer))
 	{
 		obj->set_extra_flag(EObjFlag::kTicktimer);
@@ -2984,7 +2984,7 @@ std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &targe
 		result.type = LuaTriggerOwnerType::Object;
 		result.object = object;
 		result.script = script;
-		result.object_id = object->get_id();
+		result.object_id = object->get_uid();
 		return result;
 	}
 	if (handle->type == LuaEntityHandle::LuaEntityType::Room)

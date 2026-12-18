@@ -4,6 +4,7 @@
 
 #include "lua_trigger_fixture.h"
 
+#include "engine/entities/zone.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/economics/currency_storage.h"
 #include "utils/parser_wrapper.h"
@@ -116,7 +117,7 @@ TEST_F(LuaApiTest, PutIntoContainerRejectsNonContainersAndCycles) {
 	auto *box = MakeExtraObject();
 	bag->set_type(EObjType::kContainer);
 	box->set_type(EObjType::kContainer);
-	const auto id = [](ObjData *obj) { return "mud.objById(" + std::to_string(obj->get_id()) + ")"; };
+	const auto id = [](ObjData *obj) { return "mud.objById(" + std::to_string(obj->get_uid()) + ")"; };
 
 	EXPECT_EQ(RunScript("local item = " + id(item) + "\n"
 		"if item.putInto == nil then return 7 end\n"
@@ -138,7 +139,7 @@ TEST_F(LuaApiTest, PutIntoContainerRejectsNonContainersAndCycles) {
 TEST_F(LuaApiTest, ObjectTypeAndOwner) {
 	auto *item = MakeObject();
 	item->set_type(EObjType::kContainer);
-	const auto obj = "mud.objById(" + std::to_string(item->get_id()) + ")";
+	const auto obj = "mud.objById(" + std::to_string(item->get_uid()) + ")";
 
 	EXPECT_EQ(RunScript("return " + obj + ".type"), static_cast<int>(EObjType::kContainer));
 	EXPECT_EQ(RunScript("return " + obj + ":owner()"), 0);
@@ -160,7 +161,7 @@ TEST_F(LuaApiTest, ObjectTransformKeepsIdAndRunningTrigger) {
 	if (added_zone) {
 		zone_table.emplace_back();
 	}
-	const auto id = item->get_id();
+	const auto id = item->get_uid();
 	AttachTo(item->get_script().get(), OBJ_TRIGGER, 8301, OTRIG_RANDOM, 100,
 		SetResult("before", "ctx.owner.vnum")
 		+ SetResult("ok", "ctx.owner:transform(" + std::to_string(kForm) + ") and 1 or 0")
@@ -173,8 +174,8 @@ TEST_F(LuaApiTest, ObjectTransformKeepsIdAndRunningTrigger) {
 	EXPECT_EQ(Result("after"), kForm);
 	EXPECT_EQ(Result("same_id"), 1);
 	EXPECT_EQ(item->get_vnum(), kForm);
-	EXPECT_EQ(item->get_id(), id);
-	EXPECT_EQ(world_objects.find_by_id(id).get(), item);
+	EXPECT_EQ(item->get_uid(), id);
+	EXPECT_EQ(world_objects.find_by_uid(id).get(), item);
 	EXPECT_NE(item->get_script()->script_trig_list.find_by_vnum(8301), nullptr);
 
 	EXPECT_EQ(RunScript("return mud.objById(" + std::to_string(id) + "):transform(999999999) and 1 or 0"), 0);

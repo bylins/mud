@@ -243,7 +243,7 @@ void SuppressSourceEquipmentAffect(CharData *victim, EAffect affect_type, double
 	}
 	for (int i = EEquipPos::kFirstEquipPos; i < EEquipPos::kNumEquipPos; ++i) {
 		ObjData *obj = GET_EQ(victim, i);
-		if (obj && obj->get_id() == src_id) {
+		if (obj && obj->get_uid() == src_id) {
 			obj_affects::SuppressEquipAffect(obj, affect_type, kEquipmentAffectSuppressHours, static_cast<float>(competence));
 			if (displaced) {
 				snprintf(msg, sizeof(msg), "Волшебство $o2 уступило несовместимым чарам.");

@@ -999,7 +999,7 @@ bool ReconcileEquipmentAffects(CharData *ch) {
 			// пометкой. Аффекты набора (kAfFromSet) живут своей сверкой и сюда не относятся.
 			bool present = false;
 			for (const auto &af : ch->affected) {
-				if (af && af->affect_type == j.aff_affect && af->caster_id == obj->get_id()
+				if (af && af->affect_type == j.aff_affect && af->caster_id == obj->get_uid()
 						&& IS_SET(af->battleflag, EAffFlag::kAfFromEquipment)
 						&& !IS_SET(af->battleflag, EAffFlag::kAfFromSet)) {
 					present = true;
@@ -1043,7 +1043,7 @@ std::vector<ObjData *> FindEquipmentAffectSources(CharData *ch, EAffect affect_t
 		}
 		for (int i = EEquipPos::kFirstEquipPos; i < EEquipPos::kNumEquipPos; ++i) {
 			ObjData *obj = GET_EQ(ch, i);
-			if (obj && obj->get_id() == af->caster_id) {
+			if (obj && obj->get_uid() == af->caster_id) {
 				remember(obj);
 			}
 		}

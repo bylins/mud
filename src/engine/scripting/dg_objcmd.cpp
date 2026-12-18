@@ -510,7 +510,9 @@ void do_dgoload(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 	CharData *mob;
 	char uid[kMaxInputLength], varname[kMaxInputLength] = "LoadedUid";
 	char uid_type;
-	int number = 0, idnum, room;
+	int number = 0;
+	long loaded_uid = 0;
+	int room;
 
 	two_arguments(argument, arg1, arg2);
 
@@ -530,7 +532,7 @@ void do_dgoload(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 			return;
 		}
 		uid_type = UID_CHAR;
-		idnum = mob->get_uid();
+		loaded_uid = mob->get_uid();
 		PlaceCharToRoom(mob, room);
 		load_mtrigger(mob);
 	} else if (utils::IsAbbr(arg1, "obj")) {
@@ -553,14 +555,14 @@ void do_dgoload(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 		log("Load obj #%d by %s (oload)", number, obj->get_aliases().c_str());
 		object->set_vnum_zone_from(zone_table[world[room]->zone_rn].vnum);
 		uid_type = UID_OBJ;
-		idnum = object->get_id();
+		loaded_uid = object->get_uid();
 		PlaceObjToRoom(object.get(), room);
 		load_otrigger(object.get());
 	} else {
 		obj_log(obj, trig, "oload: bad type");
 		return;
 	}
-	sprintf(uid, "%c%d", uid_type, idnum);
+	sprintf(uid, "%c%ld", uid_type, loaded_uid);
 	add_var_cntx(trig->var_list, varname, uid, 0);
 }
 

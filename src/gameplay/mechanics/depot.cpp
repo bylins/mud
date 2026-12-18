@@ -1442,7 +1442,7 @@ void reload_char(long uid, CharData *ch) {
 void CollectOnlineObjIds(std::unordered_set<long> &ids) {
 	for (const auto &it : depot_list) {
 		for (const auto &obj : it.second.pers_online) {
-			ids.insert(obj->get_id());
+			ids.insert(obj->get_uid());
 		}
 	}
 }
@@ -1452,7 +1452,7 @@ std::string print_imm_where_obj(const ObjData *obj) {
 	for (DepotListType::iterator it = depot_list.begin(); it != depot_list.end(); ++it) {
 		for (ObjListType::iterator obj_it = it->second.pers_online.begin(); obj_it != it->second.pers_online.end();
 			 ++obj_it) {
-			if (obj->get_id() ==  (*obj_it)->get_id()) {
+			if (obj->get_uid() ==  (*obj_it)->get_uid()) {
 				str = fmt::format("наход{}ся в персональном хранилище ({}).\r\n",
 						grammar::ObjPluralVerbEnding(((*obj_it))->get_sex()),
 						it->second.name.c_str());
