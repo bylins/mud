@@ -126,13 +126,13 @@ class VNumChangeObserver {
 	virtual void notify(CObjectPrototype &object, const ObjVnum old_vnum) = 0;
 };
 
-class IDChangeObserver {
+class UIDChangeObserver {
  public:
-	using shared_ptr = std::shared_ptr<IDChangeObserver>;
+	using shared_ptr = std::shared_ptr<UIDChangeObserver>;
 
-	virtual ~IDChangeObserver() {}
+	virtual ~UIDChangeObserver() {}
 
-	virtual void notify(ObjData &object, const object_id_t old_id) = 0;
+	virtual void notify(ObjData &object, const object_id_t old_uid) = 0;
 };
 
 class ObjectRNum_ChangeObserver {
@@ -144,11 +144,11 @@ class ObjectRNum_ChangeObserver {
 	virtual void notify(CObjectPrototype &object, const ObjRnum old_rnum) = 0;
 };
 
-class UIDChangeObserver {
+class UniqueIdChangeObserver {
  public:
-	using shared_ptr = std::shared_ptr<UIDChangeObserver>;
+	using shared_ptr = std::shared_ptr<UniqueIdChangeObserver>;
 
-	virtual ~UIDChangeObserver() {}
+	virtual ~UniqueIdChangeObserver() {}
 
 	virtual void notify(ObjData &object, const int old_uid) = 0;
 };
@@ -708,7 +708,7 @@ struct custom_label {
 
 	std::string text_label; // текст
 	std::string clan_abbrev;       // аббревиатура клана, если метка предназначена для клана
-	int author;       // кем нанесена: содержит результат ch->get_idnum(), по умолчанию -2
+	int author;       // кем нанесена: содержит результат ch->get_uid(), по умолчанию -2
 	std::string author_mail;// будем проверять по емейлу тоже
 };
 
@@ -765,7 +765,7 @@ class ObjData : public CObjectPrototype {
 	auto get_contains() const { return m_contains; }
 	auto get_craft_timer() const { return m_craft_timer; }
 	auto get_crafter_uid() const { return m_maker; }
-	auto get_id() const { return m_id; }
+	auto get_uid() const { return m_uid; }
 	auto get_in_obj() const { return m_in_obj; }
 	auto get_in_room() const { return m_in_room; }
 	auto get_is_rename() const { return m_is_rename; }
@@ -793,7 +793,7 @@ class ObjData : public CObjectPrototype {
 	void set_crafter_uid(const int _) { m_maker = _; }
 	void set_custom_label(const std::shared_ptr<custom_label> &_) { m_custom_label = _; }
 	void set_custom_label(custom_label *_) { m_custom_label.reset(_); }
-	void set_id(const long _);
+	void set_uid(const long _);
 	void set_in_obj(ObjData *_) { m_in_obj = _; }
 	void set_in_room(const RoomRnum _) { m_in_room = _; }
 	void set_is_rename(const bool _) { m_is_rename = _; }
@@ -821,13 +821,13 @@ class ObjData : public CObjectPrototype {
 	void swap(ObjData &object, bool swap_trig = true);
 	void set_tag(const char *tag);
 
-	void subscribe_for_id_change(const IDChangeObserver::shared_ptr &observer) { m_id_change_observers.insert(observer); }
-	void unsubscribe_from_id_change(const IDChangeObserver::shared_ptr &observer) { m_id_change_observers.erase(observer); }
+	void subscribe_for_uid_change(const UIDChangeObserver::shared_ptr &observer) { m_uid_change_observers.insert(observer); }
+	void unsubscribe_from_uid_change(const UIDChangeObserver::shared_ptr &observer) { m_uid_change_observers.erase(observer); }
 
-	void subscribe_for_unique_id_change(const UIDChangeObserver::shared_ptr &observer) {
+	void subscribe_for_unique_id_change(const UniqueIdChangeObserver::shared_ptr &observer) {
 		m_unique_id_change_observers.insert(observer);
 	}
-	void unsubscribe_from_unique_id_change(const UIDChangeObserver::shared_ptr &observer) {
+	void unsubscribe_from_unique_id_change(const UniqueIdChangeObserver::shared_ptr &observer) {
 		m_unique_id_change_observers.erase(observer);
 	}
 
@@ -865,7 +865,7 @@ class ObjData : public CObjectPrototype {
 
 	obj_affects::ObjAffects m_obj_affects;    ///< issue.obj-affects: affects on this item
 
-	long  m_id;            // used by DG triggers              //
+	long  m_uid;            // used by DG triggers              //
 	std::shared_ptr<Script> m_script;    // script info for the object       //
 
 	// порядковый номер в списке чаров (для name_list)
@@ -875,8 +875,8 @@ class ObjData : public CObjectPrototype {
 	// для сообщений сетов <активировано или нет, размер активатора>
 	std::pair<bool, int> m_activator;
 
-	std::unordered_set<IDChangeObserver::shared_ptr> m_id_change_observers;
-	std::unordered_set<UIDChangeObserver::shared_ptr> m_unique_id_change_observers;
+	std::unordered_set<UIDChangeObserver::shared_ptr> m_uid_change_observers;
+	std::unordered_set<UniqueIdChangeObserver::shared_ptr> m_unique_id_change_observers;
 };
 
 inline void CObjectPrototype::set_affected(const size_t index, const EApply location, const int modifier) {

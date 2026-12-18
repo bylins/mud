@@ -425,13 +425,13 @@ void RemoveTriggers(const TrigList &trigs, Script *sc) {
 	}
 }
 
-void RemoveFromObjLists(long uid) {
-	auto it = attached_objs.find(uid);
+void RemoveFromObjLists(long unique_id) {
+	auto it = attached_objs.find(unique_id);
 	if (it != attached_objs.end()) {
 		attached_objs.erase(it);
 	}
 
-	it = loaded_objs.find(uid);
+	it = loaded_objs.find(unique_id);
 	if (it != loaded_objs.end()) {
 		loaded_objs.erase(it);
 	}

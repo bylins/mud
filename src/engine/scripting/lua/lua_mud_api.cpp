@@ -227,7 +227,7 @@ ObjData *FindObjById(const sol::object &id)
 		return nullptr;
 	}
 
-	const auto obj = world_objects.find_by_id(static_cast<object_id_t>(value));
+	const auto obj = world_objects.find_by_uid(static_cast<object_id_t>(value));
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
 }
 

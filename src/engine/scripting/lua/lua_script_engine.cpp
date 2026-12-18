@@ -326,7 +326,7 @@ class LuaWaitRegistry {
 		}
 
 		std::vector<unsigned long long> ids;
-		const auto owner_obj_id = obj->get_id();
+		const auto owner_obj_id = obj->get_uid();
 		for (const auto &[id, state] : m_waits)
 		{
 			if (state->owner_obj_id == owner_obj_id)
@@ -512,7 +512,7 @@ ObjData *ResolveObjectById(object_id_t id)
 		return nullptr;
 	}
 
-	auto obj = world_objects.find_by_id(id);
+	auto obj = world_objects.find_by_uid(id);
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
 }
 
@@ -692,11 +692,11 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 		state->procedure = *procedure;
 	}
 	state->owner_uid = ctx.owner ? ctx.owner->get_uid() : 0;
-	state->owner_obj_id = ctx.owner_obj ? ctx.owner_obj->get_id() : 0;
+	state->owner_obj_id = ctx.owner_obj ? ctx.owner_obj->get_uid() : 0;
 	state->actor_uid = ctx.actor ? ctx.actor->get_uid() : 0;
 	state->victim_uid = ctx.victim ? ctx.victim->get_uid() : 0;
-	state->object_id = ctx.object ? ctx.object->get_id() : 0;
-	state->target_id = ctx.target ? ctx.target->get_id() : 0;
+	state->object_id = ctx.object ? ctx.object->get_uid() : 0;
+	state->target_id = ctx.target ? ctx.target->get_uid() : 0;
 	if (ctx.owner)
 	{
 		state->owner_script = ctx.owner->script;

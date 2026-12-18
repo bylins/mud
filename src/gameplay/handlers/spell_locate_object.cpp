@@ -209,10 +209,10 @@ EStageResult SpellLocateObject(ActionContext &ctx) {
 				Parcel::CollectObjIds(parcel_ids);
 				storages_collected = true;
 			}
-			if (depot_ids.contains(i->get_id())) {
+			if (depot_ids.contains(i->get_uid())) {
 				where = fmt::format("{} наход{}ся у кого-то в персональном хранилище.\r\n",
 									i->get_short_description(), grammar::ObjPluralVerbEnding((i)->get_sex()));
-			} else if (parcel_ids.contains(i->get_id())) {
+			} else if (parcel_ids.contains(i->get_uid())) {
 				where = fmt::format("{} наход{}ся у почтового голубя в инвентаре.\r\n",
 									i->get_short_description(), grammar::ObjPluralVerbEnding((i)->get_sex()));
 			} else {

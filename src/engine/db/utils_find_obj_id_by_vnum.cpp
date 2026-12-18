@@ -104,7 +104,7 @@ bool FindObjIDByVNUM::lookup_world_objects() {
 	ObjData::shared_ptr object = world_objects.find_by_vnum_and_dec_number(m_vnum, m_number, m_seen);
 
 	if (object) {
-		m_result = object->get_id();
+		m_result = object->get_uid();
 		return true;
 	}
 
@@ -129,11 +129,11 @@ bool FindObjIDByVNUM::lookup_worn(const CharData *character) {
 		if (equipment
 			&& equipment->get_vnum() == m_vnum) {
 			if (0 == m_number) {
-				m_result = equipment->get_id();
+				m_result = equipment->get_uid();
 				return true;
 			}
 
-			add_seen(equipment->get_id());
+			add_seen(equipment->get_uid());
 			--m_number;
 		}
 	}
@@ -157,11 +157,11 @@ bool FindObjIDByVNUM::lookup_list(const ObjData *list) {
 	while (list) {
 		if (list->get_vnum() == m_vnum) {
 			if (0 == m_number) {
-				m_result = list->get_id();
+				m_result = list->get_uid();
 				return true;
 			}
 
-			add_seen(list->get_id());
+			add_seen(list->get_uid());
 			--m_number;
 		}
 

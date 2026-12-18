@@ -61,7 +61,7 @@ LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room)
 LuaEntityHandle MakeObjHandle(const ObjData *obj)
 {
 	LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Obj);
-	handle.obj_id = obj ? obj->get_id() : 0;
+	handle.obj_id = obj ? obj->get_uid() : 0;
 	return handle;
 }
 
@@ -140,7 +140,7 @@ ObjData *ResolveObj(const LuaEntityHandle &handle)
 		return nullptr;
 	}
 
-	const auto obj = world_objects.find_by_id(handle.obj_id);
+	const auto obj = world_objects.find_by_uid(handle.obj_id);
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
 }
 

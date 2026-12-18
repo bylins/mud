@@ -479,7 +479,8 @@ void do_wload(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 	char arg1[kMaxInputLength], arg2[kMaxInputLength];
 	char uid[kMaxInputLength], varname[kMaxInputLength] = "LoadedUid";
 	char uid_type;
-	int number = 0, idnum;
+	int number = 0;
+	long loaded_uid = 0;
 	CharData *mob;
 
 	two_arguments(argument, arg1, arg2);
@@ -494,7 +495,7 @@ void do_wload(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 			return;
 		}
 		uid_type = UID_CHAR;
-		idnum = mob->get_uid();
+		loaded_uid = mob->get_uid();
 		PlaceCharToRoom(mob, GetRoomRnum(room->vnum));
 		load_mtrigger(mob);
 	} else if (utils::IsAbbr(arg1, "obj")) {
@@ -517,14 +518,14 @@ void do_wload(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 		log("Load obj #%d by %s (wload)", number, room->name);
 		object->set_vnum_zone_from(zone_table[room->zone_rn].vnum);
 		uid_type = UID_OBJ;
-		idnum = object->get_id();
+		loaded_uid = object->get_uid();
 		PlaceObjToRoom(object.get(), GetRoomRnum(room->vnum));
 		load_otrigger(object.get());
 	} else {
 		wld_log(room, trig, "wload: bad type");
 		return;
 	}
-	sprintf(uid, "%c%d", uid_type, idnum);
+	sprintf(uid, "%c%ld", uid_type, loaded_uid);
 	add_var_cntx(trig->var_list, varname, uid, 0);
 }
 

@@ -73,9 +73,9 @@ TEST_F(LuaMobEventsTest, ActPassesParticipantsTargetAndArgument) {
 	act_mtrigger(owner_.get(), text, actor_.get(), victim.get(), object, object, arg);
 	EXPECT_EQ(Result("actor"), 911002);
 	EXPECT_EQ(Result("victim"), 911003);
-	EXPECT_EQ(Result("object"), object->get_id());
-	EXPECT_EQ(Result("target"), object->get_id());
-	EXPECT_EQ(Result("short_target"), object->get_id());
+	EXPECT_EQ(Result("object"), object->get_uid());
+	EXPECT_EQ(Result("target"), object->get_uid());
+	EXPECT_EQ(Result("short_target"), object->get_uid());
 	EXPECT_EQ(Result("argument"), 1);
 
 	character_list.remove(victim);
@@ -97,13 +97,13 @@ TEST_F(LuaMobEventsTest, ActFromPerformActPutsObjectArgumentIntoTarget) {
 	dg_act_check = 1;
 
 	perform_act("$n положил$g $o3 в $O3.", actor_.get(), knife, bag.get(), owner_.get());
-	EXPECT_EQ(Result("object"), knife->get_id());
-	EXPECT_EQ(Result("target"), bag->get_id());
+	EXPECT_EQ(Result("object"), knife->get_uid());
+	EXPECT_EQ(Result("target"), bag->get_uid());
 	EXPECT_EQ(Result("victim"), 1);
 
 	ClearResults();
 	perform_act("$n смотрит на $P.", actor_.get(), nullptr, bag.get(), owner_.get());
-	EXPECT_EQ(Result("target"), bag->get_id());
+	EXPECT_EQ(Result("target"), bag->get_uid());
 	EXPECT_EQ(Result("victim"), 1);
 
 	dg_act_check = saved_act_check;

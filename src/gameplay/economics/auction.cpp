@@ -218,7 +218,7 @@ bool auction_drive(CharData *ch, char *argument) {
 					return false;
 				}
 			};
-			lotis->item_id = obj->get_id();
+			lotis->item_id = obj->get_uid();
 			lotis->item = obj;
 			lotis->cost = value;
 			lotis->tact = -1;
@@ -549,7 +549,7 @@ int check_sell(int lot) {
 	if (lot < 0 || lot >= kMaxAuctionLot || !(ch = GET_LOT(lot)->seller)
 		|| ch->get_uid() != GET_LOT(lot)->seller_unique || !(tch = GET_LOT(lot)->buyer)
 		|| tch->get_uid() != GET_LOT(lot)->buyer_unique || !(obj = GET_LOT(lot)->item)
-		|| obj->get_id() != GET_LOT(lot)->item_id)
+		|| obj->get_uid() != GET_LOT(lot)->item_id)
 		return (false);
 
 	if (obj->get_carried_by() != ch) {
@@ -816,7 +816,7 @@ void check_auction(CharData *ch, ObjData *obj) {
 		for (i = 0; i < kMaxAuctionLot; i++) {
 			if (!GET_LOT(i)->seller || !GET_LOT(i)->item)
 				continue;
-			if (GET_LOT(i)->item == obj || GET_LOT(i)->item_id == obj->get_id()) {
+			if (GET_LOT(i)->item == obj || GET_LOT(i)->item_id == obj->get_uid()) {
 				sprintf(tmpbuf, "Аукцион : лот %d(%s) снят с аукциона распорядителем.",
 						i, GET_LOT(i)->item->get_PName(grammar::ECase::kNom).c_str());
 				message_auction(tmpbuf, obj->get_carried_by());
@@ -898,7 +898,7 @@ AuctionItem *free_auction(int *lotnum) {
 int obj_on_auction(ObjData *obj) {
 	int i;
 	for (i = 0; i < kMaxAuctionLot; i++) {
-		if (GET_LOT(i)->item == obj && GET_LOT(i)->item_id == obj->get_id())
+		if (GET_LOT(i)->item == obj && GET_LOT(i)->item_id == obj->get_uid())
 			return (true);
 	}
 
