@@ -64,6 +64,8 @@ class Enchants {
 	std::string print_to_file() const;
 	void print(CharData *ch) const;
 	bool check(int type) const;
+	// сколько всего добавили к указанному APPLY все энчанты предмета
+	int GetTotalModifier(EApply location) const;
 	void add(const enchant &ench);
 	// сеты используют только вес (который накопительный, а не флаг), поэтому
 	// их допускается менять, т.к. сколько прибавили, столько можно и отнять
