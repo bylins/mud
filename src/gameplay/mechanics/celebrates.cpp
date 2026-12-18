@@ -35,15 +35,6 @@ CelebrateMobs &loaded_mobs = GlobalObjects::loaded_mobs();
 CelebrateObjs &attached_objs = GlobalObjects::attached_objs();
 CelebrateObjs &loaded_objs = GlobalObjects::loaded_objs();
 
-using CelebrateMobs_list = std::list<CelebrateMobs::mapped_type>;
-
-void MakeCelebratedMobsListFromCelebrateMobs(const CelebrateMobs &input, CelebrateMobs_list &result) {
-	result.clear();
-	for (const auto &mob : input) {
-		result.push_back(mob.second);
-	}
-}
-
 void AddMobToAttachList(long uid, CharData *mob) {
 	attached_mobs[uid] = mob;
 }
@@ -51,11 +42,14 @@ void AddMobToAttachList(long uid, CharData *mob) {
 void AddMobToLoadList(long uid, CharData *mob) {
 	loaded_mobs[uid] = mob;
 }
-void AddObjToAttachList(long uid, ObjData *obj) {
-	attached_objs[uid] = obj;
+// У только что созданного предмета uid еще 0: без InitUid все предметы праздника легли бы под один ключ.
+void AddObjToAttachList(ObjData *obj) {
+	InitUid(obj);
+	attached_objs[obj->get_unique_id()] = obj;
 }
-void AddObjToLoadList(long uid, ObjData *obj) {
-	loaded_objs[uid] = obj;
+void AddObjToLoadList(ObjData *obj) {
+	InitUid(obj);
+	loaded_objs[obj->get_unique_id()] = obj;
 }
 
 int GetRealHour() {
@@ -446,73 +440,57 @@ void RemoveFromMobLists(long uid) {
 		loaded_mobs.erase(it);
 }
 
-bool MakeClean(const CelebrateDataPtr &celebrate) {
-	CelebrateObjs::iterator obj_it;
-	CelebrateMobs::iterator mob_it;
+bool IsLoadedByCelebrate(const CelebrateDataPtr &celebrate, int vnum, LoadList CelebrateRoom::*load_list) {
+	for (const auto &rooms : celebrate->rooms) {
+		for (const auto &room : rooms.second) {
+			for (const auto &load : (*room).*load_list) {
+				if (load->vnum == vnum) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
 
-	for (mob_it = attached_mobs.begin(); mob_it != attached_mobs.end(); ++mob_it) {
-		const auto rnum = mob_it->second->get_rnum();
-		int vnum = mob_index[rnum].vnum;
+bool MakeClean(const CelebrateDataPtr &celebrate) {
+	for (const auto &[uid, mob] : attached_mobs) {
+		const int vnum = mob_index[mob->get_rnum()].vnum;
 		for (auto &it : celebrate->mobsToAttach) {
 			if (it.second.find(vnum) != it.second.end()) {
-				RemoveTriggers(it.second[vnum], mob_it->second->script.get());
+				RemoveTriggers(it.second[vnum], mob->script.get());
 			}
 		}
-
-		attached_mobs.erase(mob_it);
-		if (attached_mobs.empty()) {
-			break;
-		}
 	}
+	attached_mobs.clear();
 
-	for (obj_it = attached_objs.begin(); obj_it != attached_objs.end(); ++obj_it) {
-		int vnum = obj_it->second->get_rnum();
+	for (const auto &[uid, obj] : attached_objs) {
+		const int vnum = obj->get_vnum();
 		for (auto &it : celebrate->objsToAttach) {
 			if (it.second.find(vnum) != it.second.end()) {
-				RemoveTriggers(it.second[vnum], obj_it->second->get_script().get());
-			}
-		}
-
-		attached_objs.erase(obj_it);
-		if (attached_objs.empty()) {
-			break;
-		}
-	}
-
-	CelebrateMobs_list loaded_mobs_copy;
-	MakeCelebratedMobsListFromCelebrateMobs(loaded_mobs, loaded_mobs_copy);
-
-	for (const auto &mob : loaded_mobs_copy) {
-		const auto rnum = mob->get_rnum();
-		const int vnum = mob_index[rnum].vnum;
-		for (auto &rooms : celebrate->rooms) {
-			for (auto & room : rooms.second) {
-				for (auto &it : room->mobs) {
-					if (it->vnum == vnum) {
-						// This function is very bad because modifies global variable loaded_mobs
-						// Initially loop was over this global variable. Therefore, this loop constantly crashed.
-						// I've changed loop variable to the copy of loaded_mobs, but it's still a bad approach.
-						ExtractCharFromWorld(mob, 0);
-					}
-				}
+				RemoveTriggers(it.second[vnum], obj->get_script().get());
 			}
 		}
 	}
+	attached_objs.clear();
 
-	for (obj_it = loaded_objs.begin(); obj_it != loaded_objs.end(); ++obj_it) {
-		const int vnum = obj_it->second->get_rnum();
-		for (auto &rooms : celebrate->rooms) {
-			for (auto &room : rooms.second) {
-				for (auto &object : room->objects) {
-					if (object->vnum == vnum) {
-						ExtractObjFromWorld(obj_it->second);
-					}
-				}
-			}
+	// Удаление моба или предмета меняет loaded_mobs и loaded_objs, поэтому идем по копиям,
+	// а каждого ищем в списке заново: его могли удалить вместе с предыдущим.
+	const CelebrateMobs loaded_mobs_copy = loaded_mobs;
+	for (const auto &[uid, mob] : loaded_mobs_copy) {
+		if (loaded_mobs.contains(uid)
+			&& IsLoadedByCelebrate(celebrate, mob_index[mob->get_rnum()].vnum, &CelebrateRoom::mobs)) {
+			loaded_mobs.erase(uid);
+			ExtractCharFromWorld(mob, 0);
 		}
+	}
 
-		if (loaded_objs.empty()) {
-			break;
+	const CelebrateObjs loaded_objs_copy = loaded_objs;
+	for (const auto &[uid, obj] : loaded_objs_copy) {
+		if (loaded_objs.contains(uid)
+			&& IsLoadedByCelebrate(celebrate, obj->get_vnum(), &CelebrateRoom::objects)) {
+			loaded_objs.erase(uid);
+			ExtractObjFromWorld(obj);
 		}
 	}
 
@@ -558,6 +536,12 @@ void Sanitize() {
 	ClearMudCelebrates(mono_celebrates);
 }
 
+// Предмет без max_in_world (-1) грузится без ограничений, как и при сбросе зоны.
+bool IsBelowWorldLimit(ObjRnum rnum) {
+	const int max_in_world = obj_proto[rnum]->get_max_in_world();
+	return max_in_world == ObjData::UNLIMITED_GLOBAL_MAXIMUM || obj_proto.actual_count(rnum) < max_in_world;
+}
+
 void ProcessLoadCelebrate(CelebrateDataPtr &celebrate, int vnum) {
 	CelebrateRoomsList::iterator room;
 	LoadList::iterator load, load_in;
@@ -595,7 +579,7 @@ void ProcessLoadCelebrate(CelebrateDataPtr &celebrate, int vnum) {
 						for (load_in = (*load)->objects.begin(); load_in != (*load)->objects.end(); ++load_in) {
 							ObjRnum rnum = GetObjRnum((*load_in)->vnum);
 
-							if (obj_proto.actual_count(rnum) < obj_proto[rnum]->get_max_in_world()) {
+							if (IsBelowWorldLimit(rnum)) {
 								const auto obj = world_objects.create_from_prototype_by_vnum((*load_in)->vnum);
 								if (obj) {
 									PlaceObjToInventory(obj.get(), mob);
@@ -610,7 +594,7 @@ void ProcessLoadCelebrate(CelebrateDataPtr &celebrate, int vnum) {
 									world_objects.update_obj_indices(obj.get());
 
 									load_otrigger(obj.get());
-									AddObjToLoadList(obj->get_unique_id(), obj.get());
+									AddObjToLoadList(obj.get());
 								} else {
 									log("{Error] Processing celebrate %s while loading obj %d",
 										celebrate->name.c_str(),
@@ -640,8 +624,7 @@ void ProcessLoadCelebrate(CelebrateDataPtr &celebrate, int vnum) {
 					}
 				}
 
-				if ((obj_proto.actual_count(rnum) < obj_proto[rnum]->get_max_in_world())
-					&& (obj_in_room < (*load)->max)) {
+				if (IsBelowWorldLimit(rnum) && obj_in_room < (*load)->max) {
 					const auto obj = world_objects.create_from_prototype_by_vnum((*load)->vnum);
 					if (obj) {
 						for (int &trigger : (*load)->triggers) {
@@ -652,15 +635,15 @@ void ProcessLoadCelebrate(CelebrateDataPtr &celebrate, int vnum) {
 						}
 						world_objects.update_obj_indices(obj.get());
 						load_otrigger(obj.get());
-						AddObjToLoadList(obj->get_unique_id(), obj.get());
+						AddObjToLoadList(obj.get());
 
+						obj->set_vnum_zone_from(vnum);
 						PlaceObjToRoom(obj.get(), GetRoomRnum((*room)->vnum));
 
 						for (load_in = (*load)->objects.begin(); load_in != (*load)->objects.end(); ++load_in) {
 							ObjRnum current_obj_rnum = GetObjRnum((*load_in)->vnum);
 
-							if (obj_proto.actual_count(current_obj_rnum)
-								< obj_proto[current_obj_rnum]->get_max_in_world()) {
+							if (IsBelowWorldLimit(current_obj_rnum)) {
 								const auto obj_in = world_objects.create_from_prototype_by_vnum((*load_in)->vnum);
 								if (obj_in
 									&& obj->get_type() == EObjType::kContainer) {
@@ -676,7 +659,7 @@ void ProcessLoadCelebrate(CelebrateDataPtr &celebrate, int vnum) {
 									world_objects.update_obj_indices(obj_in.get());
 
 									load_otrigger(obj_in.get());
-									AddObjToLoadList(obj->get_unique_id(), obj.get());
+									AddObjToLoadList(obj.get());
 								} else {
 									log("{Error] Processing celebrate %s while loading obj %d",
 										celebrate->name.c_str(),
@@ -722,8 +705,8 @@ void ProcessAttachCelebrate(CelebrateDataPtr &celebrate, int zone_vnum) {
 		AttachList list = celebrate->objsToAttach[zone_vnum];
 
 		world_objects.foreach([&](const ObjData::shared_ptr &o) {
-		  if (o->get_rnum() > 0 && list.find(o->get_rnum()) != list.end()) {
-			  for (auto it = list[o->get_rnum()].begin(); it != list[o->get_rnum()].end(); ++it) {
+		  if (o->get_rnum() > 0 && list.find(o->get_vnum()) != list.end()) {
+			  for (auto it = list[o->get_vnum()].begin(); it != list[o->get_vnum()].end(); ++it) {
 				  auto trig = read_trigger(GetTriggerRnum(*it));
 				  if (!add_trigger(o->get_script().get(), trig, -1)) {
 					  ExtractTrigger(trig);
@@ -731,7 +714,7 @@ void ProcessAttachCelebrate(CelebrateDataPtr &celebrate, int zone_vnum) {
 			  }
 			  world_objects.update_obj_indices(o.get());
 
-			  AddObjToAttachList(o->get_unique_id(), o.get());
+			  AddObjToAttachList(o.get());
 		  }
 		});
 	}
