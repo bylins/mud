@@ -573,6 +573,7 @@ void ProcessLoadCelebrate(CelebrateDataPtr &celebrate, int vnum) {
 								ExtractTrigger(trig);
 							}
 						}
+						character_list.update_random_trigger_mob(mob);
 						load_mtrigger(mob);
 						PlaceCharToRoom(mob, GetRoomRnum((*room)->vnum));
 						AddMobToLoadList(mob->get_uid(), mob);
@@ -696,6 +697,7 @@ void ProcessAttachCelebrate(CelebrateDataPtr &celebrate, int zone_vnum) {
 					}
 				}
 
+				character_list.update_random_trigger_mob(ch.get());
 				AddMobToAttachList(ch->get_uid(), ch.get());
 			}
 		}
