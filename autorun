@@ -16,16 +16,29 @@ done
 BOARD_DIR="$WORLD_DIR/etc/board"
 
 CIRCLE_PID=""
-trap 'kill $CIRCLE_PID 2>/dev/null; exit' TERM INT
+# userdata в памяти (tmpfs): на каждый выход мада кладем свежий архив на диск.
+save_userdata() {
+  if [ "$(findmnt -no FSTYPE "$WORLD_DIR/userdata" 2>/dev/null)" = tmpfs ]; then
+    bash ./backup_plrs.sh >> syslog 2>&1
+  fi
+}
+
+# Мад по SIGTERM сам дописывает сейвы, поэтому архив -- только после его выхода.
+trap 'trap "" TERM INT; kill $CIRCLE_PID 2>/dev/null; wait $CIRCLE_PID; save_userdata; exit' TERM INT
 #############################################################################
 while ( : ) do
   DATE=`date`
   echo "autorun starting game $DATE" >> syslog
   echo "running $CIRCLE $@" >> syslog
+  if [ "$WORLD_DIR" = lib ] && ! bash ./restore_plrs.sh >> syslog 2>&1; then
+    echo "autorun: userdata не готово, мад не запускаю, см. syslog" | tee -a syslog
+    exit 1
+  fi
   chmod 660 "$BOARD_DIR"/* 2>/dev/null || true
   $CIRCLE "$@" >>sd.out &
   CIRCLE_PID=$!
   wait $CIRCLE_PID
+  save_userdata
   mv syslog.CRASH.1 syslog.CRASH.2
   mv syslog.CRASH syslog.CRASH.1
   tail -1000 syslog > syslog.CRASH
