@@ -218,7 +218,7 @@ static void ApplyTalentAffect(CharData *victim, Affect<EApply> &af, int max_stac
 			break;
 		}
 	}
-	affect_to_char(victim, af, extra_battleflag);
+	affect_to_char(victim, af, extra_battleflag, false);
 }
 
 // Apply the spell's <affects> talent block to `victim`, returning whether the affect actually
