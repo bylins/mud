@@ -1032,6 +1032,7 @@ bool AttachTriggerToChar(const LuaEntityHandle &handle, const sol::object &vnum)
 	if (result)
 	{
 		timechange_register_mob(ch);
+		character_list.update_random_trigger_mob(ch);
 	}
 	return result;
 }

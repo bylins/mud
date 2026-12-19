@@ -110,6 +110,7 @@ test_sources = files(
     'target_resolver.pet_master.cpp',
     'weapon.class.cpp',
     'sprintbitwd.cpp',
+    'random_trigger_mobs.cpp',
     'triggers.list.cpp',
     'fight_otrigger_return_codes.cpp',
     'compact.trie.cpp',
