@@ -43,7 +43,7 @@ while read -r archive; do
 		exit 0
 	fi
 	echo "restore_plrs: $archive не распаковался, беру предыдущий"
-done < <(ls -t "${DIRECTORY}"/backup/plrs.*.tgz 2>/dev/null)
+done < <(ls -t "${DIRECTORY}"/backup{,2}/plrs.*.tgz 2>/dev/null)
 
 echo "restore_plrs: целого архива нет, старт запрещен"
 exit 1

@@ -31,4 +31,16 @@ fi
 mv "$PART" "${DIRECTORY}/backup/${NAME}"
 find "${DIRECTORY}/backup/" -name "${PLRS_BACKUP_PREFIX}.*" -mmin +${KEEP_MINUTES} -delete
 
+# Копия на второй диск. Если он не подключен, не пишем: иначе архивы легли бы на тот же диск.
+MIRROR=${DIRECTORY}/backup2
+if findmnt -n "$MIRROR" >/dev/null; then
+	if nice -n 19 ionice -c2 -n7 cp -p "${DIRECTORY}/backup/${NAME}" "${MIRROR}/.${NAME}.part" \
+		&& mv "${MIRROR}/.${NAME}.part" "${MIRROR}/${NAME}"; then
+		find "${MIRROR}/" -maxdepth 1 -name "${PLRS_BACKUP_PREFIX}.*" -mmin +${KEEP_MINUTES} -delete
+	else
+		echo "backup_plrs: копия в $MIRROR не записалась" >&2
+		rm -f "${MIRROR}/.${NAME}.part"
+	fi
+fi
+
 # vim: set ts=4 sw=4 tw=0 noet :
