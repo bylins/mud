@@ -847,6 +847,7 @@ void do_mtransform(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Tr
 		GET_TRIG_DEPTH(trig_copy) = GET_TRIG_DEPTH(trig);
 		trig_copy->var_list = trig->var_list;
 		ch->script->script_trig_list.add(trig_copy);
+		character_list.update_random_trigger_mob(ch);
 		ch->script->global_vars = m->script->global_vars;
 		trig_copy->context = trig->context;
 		if (m->GetEnemy()) {

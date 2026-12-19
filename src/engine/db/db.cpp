@@ -3483,6 +3483,7 @@ void ZoneReset::ResetZoneEssential() {
 						auto trig = read_trigger(reset_cmd.arg2);
 						if (add_trigger(SCRIPT(tmob).get(), trig, -1)) {
 							add_trig_to_owner(-1, trig_index[reset_cmd.arg2]->vnum, GET_MOB_VNUM(tmob));
+							character_list.update_random_trigger_mob(tmob);
 						} else {
 							ExtractTrigger(trig);
 						}

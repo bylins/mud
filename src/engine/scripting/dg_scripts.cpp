@@ -799,16 +799,7 @@ void script_trigger_check(int mode) {
 
 	switch (mode) {
 		case MOB_TRIGGER:
-			for (auto ch : character_list) {
-				if (ch->purged())
-					return;
-				if (SCRIPT(ch)->has_triggers()) {
-					auto sc = SCRIPT(ch).get();
-					if (IS_SET(SCRIPT_TYPES(sc), MTRIG_RANDOM) || IS_SET(SCRIPT_TYPES(sc), MTRIG_RANDOM_GLOBAL)) {
-						random_mtrigger(ch.get());
-					}
-				}
-			}
+			character_list.foreach_random_trigger_mob(random_mtrigger);
 		break;
 		case OBJ_TRIGGER:
 			world_objects.foreach_named_obj([](ObjData *obj) {
@@ -1191,6 +1182,7 @@ void do_attach(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 					if (add_trigger(SCRIPT(victim).get(), trig, loc)) {
 						add_trig_to_owner(-1, tn, GET_MOB_VNUM(victim));
 						timechange_register_mob(victim);
+						character_list.update_random_trigger_mob(victim);
 					} else {
 						ExtractTrigger(trig);
 					}
@@ -5068,6 +5060,7 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (c) {
 		if (add_trigger(SCRIPT(c).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_MOB_VNUM(c));
+			character_list.update_random_trigger_mob(c);
 			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
 			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
 			//       trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
