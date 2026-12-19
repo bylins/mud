@@ -1541,7 +1541,7 @@ void ImposeAffect(CharData *ch, Affect<EApply> &af, bool add_dur, bool max_dur, 
 
 
 // Общий хвост affect_to_char и affect_to_char_with_own_flags: флаги экземпляра уже решены.
-static void AttachAffect(CharData *ch, const Affect<EApply>::shared_ptr &affected_alloc) {
+static void AttachAffect(CharData *ch, const Affect<EApply>::shared_ptr &affected_alloc, bool recalc = true) {
 	const Affect<EApply> &af = *affected_alloc;
 	// issue.mob-flag-affect-materialization: only register mobs that need per-tick affect processing.
 	// A permanent (duration -1) affect -- e.g. a materialized intrinsic buff -- never ticks or expires,
@@ -1555,13 +1555,15 @@ static void AttachAffect(CharData *ch, const Affect<EApply>::shared_ptr &affecte
 	if (af.affect_type != EAffect::kUndefined)
 		affect_modify(ch, af.location, af.modifier, af.affect_type, true);
 	//log("[AFFECT_TO_CHAR->AFFECT_TOTAL] Start");
-	affect_total(ch);
+	if (recalc) {
+		affect_total(ch);
+	}
 	EmitAffectEvent("affect_added", ch, af);
 }
 
 /* Insert an affect_type in a char_data structure
    Automatically sets appropriate bits and apply's */
-void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag) {
+void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag, bool recalc) {
 	Affect<EApply>::shared_ptr affected_alloc(new Affect<EApply>(af));
 	// issue.affect-migration Phase 2: effect behavior flags are sourced from affects.xml by
 	// affect_type; the caller only contributes the per-instance kAfFailed bit. Guarded on the table
@@ -1574,7 +1576,7 @@ void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &e
 		flags.merge(extra_battleflag);   // issue.vampirism-haste: action-requested per-instance flags (e.g. kAfBattledec)
 		affected_alloc->battleflag = flags;
 	}
-	AttachAffect(ch, affected_alloc);
+	AttachAffect(ch, affected_alloc, recalc);
 }
 
 void affect_to_char_with_own_flags(CharData *ch, const Affect<EApply> &af) {
