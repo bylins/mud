@@ -31,6 +31,7 @@
 #include "gameplay/core/genchar.h"
 #include "engine/core/target_resolver.h"
 #include "engine/entities/char_player.h"
+#include "glory.h"
 #include "glory_misc.h"
 #include "gameplay/statistics/top.h"
 #include "engine/db/global_objects.h"
@@ -636,6 +637,10 @@ void do_spend_glory(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		if (LoadPlayerCharacter(name.c_str(), vict, ELoadCharFlags::kFindId) < 0) {
 			SendMsgToChar(ch, "%s - некорректное имя персонажа.\r\n", name.c_str());
 			return;
+		}
+		// получатель уже в памяти: правим его, иначе его сохранение затрет запись в файле
+		if (CharData *loaded = Glory::FindLoadedPlayer(vict->get_uid())) {
+			vict = loaded;
 		}
 		if (str_cmp(GET_EMAIL(ch), GET_EMAIL(vict))) {
 			SendMsgToChar(ch, "Персонажи имеют разные email адреса.\r\n");
