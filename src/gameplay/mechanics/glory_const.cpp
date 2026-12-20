@@ -809,7 +809,8 @@ void do_glory(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
-	CharData *vict = target_resolver::FindPlayerVis(ch, name);
+	// FindPlayerVis не видит персонажа без связи, а его сохранение затерло бы правку в файле
+	CharData *vict = target_resolver::FindPlayer(ch, name);
 	if (vict && vict->desc && vict->desc->state == EConState::kGloryConst) {
 		SendMsgToChar("Персонаж в данный момент редактирует свою славу.\r\n", ch);
 		return;

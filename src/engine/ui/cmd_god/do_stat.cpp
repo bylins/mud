@@ -1342,7 +1342,7 @@ void do_stat(CharData *ch, char *argument, int cmd, int/* subcmd*/) {
 			if (target.empty()) {
 				SendMsgToChar("Карму какого игрока?\r\n", ch);
 			} else {
-				if ((victim = target_resolver::FindPlayerVis(ch, target)) != nullptr) {
+				if ((victim = target_resolver::FindPlayer(ch, target)) != nullptr) {
 					DoStatKarma(ch, victim);
 					return;
 				} else {
