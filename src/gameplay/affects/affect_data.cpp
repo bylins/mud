@@ -649,6 +649,10 @@ void mobile_affect_update() {
 	for (auto it = copy.begin(); it != copy.end(); ++it) {
 		utils::CExecutionTimer mob_timer;
 		const auto &ch = *it;
+		// Идем по копии: аффект предыдущего моба мог убить этого или снять с него последний временный аффект.
+		if (affected_mobs.find(ch) == affected_mobs.end()) {
+			continue;
+		}
 		int was_charmed = false;
 		bool was_purged = false;
 		bool need_recalc = false;
@@ -778,9 +782,7 @@ void mobile_affect_update() {
 				if (deathtrap::check_death_trap(ch)) {
 					profile.sections[static_cast<std::size_t>(Section::kDeathTrap)] += deathtrap_timer.delta().count();
 					profile.sections[static_cast<std::size_t>(Section::kMobLoop)] += mob_timer.delta().count();
-					profile.sections[static_cast<std::size_t>(Section::kTotal)] = total_timer.delta().count();
-					mobile_affect_update_profiler::record_run(profile);
-					return;
+					continue;
 				}
 				profile.sections[static_cast<std::size_t>(Section::kDeathTrap)] += deathtrap_timer.delta().count();
 			}
