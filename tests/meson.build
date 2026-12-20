@@ -54,6 +54,7 @@ test_sources = files(
     'charm.bond.extend.cpp',
     'char.offline_timer.cpp',
     'state_manager.cpp',
+    'saved_file.cpp',
     'dot.death.credit.cpp',
     'affects.loader.cpp',
     'animate_dead.grants.cpp',
