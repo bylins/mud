@@ -6,6 +6,7 @@
 #include "engine/db/global_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
+#include "gameplay/classes/classes_constants.h"
 #include "gameplay/clans/house.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/magic/magic_temp_spells.h"
@@ -151,6 +152,45 @@ sol::object CharHasMobFlag(sol::state &lua, LuaRuntimeContext runtime, CharData 
 		return FieldsNil(lua);
 	}
 	return sol::make_object(lua, ch->IsFlagged(flag));
+}
+
+// Роли моба (DG %mob.role%): только настоящие роли, kUndefined и kTotal ролью не считаются.
+bool CharRoleByName(const std::string &name, EMobClass &out)
+{
+	try
+	{
+		out = ITEM_BY_NAME<EMobClass>(name);
+	}
+	catch (const std::out_of_range &)
+	{
+		return false;
+	}
+	return out != EMobClass::kUndefined && out != EMobClass::kTotal;
+}
+
+sol::object CharRoles(sol::state &lua, CharData *ch)
+{
+	sol::table result = lua.create_table();
+	int index = 1;
+	for (auto role = EMobClass::kBoss; role < EMobClass::kTotal; ++role)
+	{
+		if (ch->get_role(RoleBit(role)))
+		{
+			result[index++] = NAME_BY_ITEM<EMobClass>(role);
+		}
+	}
+	return sol::make_object(lua, result);
+}
+
+sol::object CharHasRole(sol::state &lua, LuaRuntimeContext runtime, CharData *ch, const sol::object &name)
+{
+	EMobClass role = EMobClass::kUndefined;
+	if (!name.is<std::string>() || !CharRoleByName(name.as<std::string>(), role))
+	{
+		FieldsApiError(runtime, "ch:hasRole: unknown role");
+		return FieldsNil(lua);
+	}
+	return sol::make_object(lua, ch->get_role(RoleBit(role)));
 }
 
 sol::object CharMaxSkill(sol::state &lua, LuaRuntimeContext runtime, CharData *ch, const sol::object &skill)
@@ -366,6 +406,17 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 	{
 		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &name, const sol::object &) {
 			return CharHasMobFlag(lua, runtime, ch, name);
+		});
+	}
+	if (key == "roles")
+	{
+		auto *ch = ResolveChar(handle);
+		return ch ? CharRoles(lua, ch) : FieldsNil(lua);
+	}
+	if (key == "hasRole")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &name, const sol::object &) {
+			return CharHasRole(lua, runtime, ch, name);
 		});
 	}
 	if (key == "maxSkill")

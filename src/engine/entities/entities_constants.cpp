@@ -659,6 +659,80 @@ EMobFlag ITEM_BY_NAME<EMobFlag>(const std::string &name) {
 	return EMobFlag_value_by_name.at(name);
 }
 
+typedef std::map<ERoomFlag, std::string> ERoomFlag_name_by_value_t;
+typedef std::map<const std::string, ERoomFlag> ERoomFlag_value_by_name_t;
+ERoomFlag_name_by_value_t ERoomFlag_name_by_value;
+ERoomFlag_value_by_name_t ERoomFlag_value_by_name;
+
+void init_ERoomFlag_ITEM_NAMES() {
+	ERoomFlag_name_by_value.clear();
+	ERoomFlag_value_by_name.clear();
+
+	ERoomFlag_name_by_value[ERoomFlag::kDarked] = "kDarked";
+	ERoomFlag_name_by_value[ERoomFlag::kDeathTrap] = "kDeathTrap";
+	ERoomFlag_name_by_value[ERoomFlag::kNoEntryMob] = "kNoEntryMob";
+	ERoomFlag_name_by_value[ERoomFlag::kIndoors] = "kIndoors";
+	ERoomFlag_name_by_value[ERoomFlag::kPeaceful] = "kPeaceful";
+	ERoomFlag_name_by_value[ERoomFlag::kSoundproof] = "kSoundproof";
+	ERoomFlag_name_by_value[ERoomFlag::kNoTrack] = "kNoTrack";
+	ERoomFlag_name_by_value[ERoomFlag::kNoMagic] = "kNoMagic";
+	ERoomFlag_name_by_value[ERoomFlag::kTunnel] = "kTunnel";
+	ERoomFlag_name_by_value[ERoomFlag::kNoTeleportIn] = "kNoTeleportIn";
+	ERoomFlag_name_by_value[ERoomFlag::kGodsRoom] = "kGodsRoom";
+	ERoomFlag_name_by_value[ERoomFlag::kHouse] = "kHouse";
+	ERoomFlag_name_by_value[ERoomFlag::kHouseCrash] = "kHouseCrash";
+	ERoomFlag_name_by_value[ERoomFlag::kHouseEntry] = "kHouseEntry";
+	ERoomFlag_name_by_value[ERoomFlag::kBfsMark] = "kBfsMark";
+	ERoomFlag_name_by_value[ERoomFlag::kForMages] = "kForMages";
+	ERoomFlag_name_by_value[ERoomFlag::kForSorcerers] = "kForSorcerers";
+	ERoomFlag_name_by_value[ERoomFlag::kForThieves] = "kForThieves";
+	ERoomFlag_name_by_value[ERoomFlag::kForWarriors] = "kForWarriors";
+	ERoomFlag_name_by_value[ERoomFlag::kForAssasines] = "kForAssasines";
+	ERoomFlag_name_by_value[ERoomFlag::kForGuards] = "kForGuards";
+	ERoomFlag_name_by_value[ERoomFlag::kForPaladines] = "kForPaladines";
+	ERoomFlag_name_by_value[ERoomFlag::kForRangers] = "kForRangers";
+	ERoomFlag_name_by_value[ERoomFlag::kForPoly] = "kForPoly";
+	ERoomFlag_name_by_value[ERoomFlag::kForMono] = "kForMono";
+	ERoomFlag_name_by_value[ERoomFlag::kForge] = "kForge";
+	ERoomFlag_name_by_value[ERoomFlag::kForMerchants] = "kForMerchants";
+	ERoomFlag_name_by_value[ERoomFlag::kForMaguses] = "kForMaguses";
+	ERoomFlag_name_by_value[ERoomFlag::kArena] = "kArena";
+	ERoomFlag_name_by_value[ERoomFlag::kNoSummonOut] = "kNoSummonOut";
+	ERoomFlag_name_by_value[ERoomFlag::kNoTeleportOut] = "kNoTeleportOut";
+	ERoomFlag_name_by_value[ERoomFlag::kNohorse] = "kNohorse";
+	ERoomFlag_name_by_value[ERoomFlag::kNoWeather] = "kNoWeather";
+	ERoomFlag_name_by_value[ERoomFlag::kSlowDeathTrap] = "kSlowDeathTrap";
+	ERoomFlag_name_by_value[ERoomFlag::kIceTrap] = "kIceTrap";
+	ERoomFlag_name_by_value[ERoomFlag::kNoRelocateIn] = "kNoRelocateIn";
+	ERoomFlag_name_by_value[ERoomFlag::kTribune] = "kTribune";
+	ERoomFlag_name_by_value[ERoomFlag::kArenaSend] = "kArenaSend";
+	ERoomFlag_name_by_value[ERoomFlag::kNoBattle] = "kNoBattle";
+	ERoomFlag_name_by_value[ERoomFlag::kAlwaysLit] = "kAlwaysLit";
+	ERoomFlag_name_by_value[ERoomFlag::kNoMapper] = "kNoMapper";
+	ERoomFlag_name_by_value[ERoomFlag::kNoItem] = "kNoItem";
+	ERoomFlag_name_by_value[ERoomFlag::kDominationArena] = "kDominationArena";
+
+	for (const auto &i : ERoomFlag_name_by_value) {
+		ERoomFlag_value_by_name[i.second] = i.first;
+	}
+}
+
+template<>
+const std::string &NAME_BY_ITEM<ERoomFlag>(const ERoomFlag item) {
+	if (ERoomFlag_name_by_value.empty()) {
+		init_ERoomFlag_ITEM_NAMES();
+	}
+	return ERoomFlag_name_by_value.at(item);
+}
+
+template<>
+ERoomFlag ITEM_BY_NAME<ERoomFlag>(const std::string &name) {
+	if (ERoomFlag_name_by_value.empty()) {
+		init_ERoomFlag_ITEM_NAMES();
+	}
+	return ERoomFlag_value_by_name.at(name);
+}
+
 typedef std::map<ENpcFlag, std::string> ENpcFlag_name_by_value_t;
 typedef std::map<const std::string, ENpcFlag> ENpcFlag_value_by_name_t;
 ENpcFlag_name_by_value_t ENpcFlag_name_by_value;

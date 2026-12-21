@@ -1,5 +1,6 @@
 #include "engine/scripting/lua/lua_internal.h"
 
+#include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
 
 #if defined(WITH_LUAJIT_PROTOTYPE)

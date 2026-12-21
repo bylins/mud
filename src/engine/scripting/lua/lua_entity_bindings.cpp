@@ -8,6 +8,8 @@
 #include "engine/core/comm.h"
 #include "engine/core/char_handler.h"
 #include "engine/core/obj_handler.h"
+#include "engine/db/db.h"
+#include "engine/db/global_objects.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/db/world_characters.h"
 #include "engine/db/id.h"
@@ -2806,6 +2808,33 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 	return sol::make_object(lua, view);
 }
 
+// room:hasFlag("kPeaceful"): флаг комнаты по внутреннему имени, как ch:hasMobFlag. Неизвестное
+// имя -- nil и строка в лог скрипта.
+sol::object RoomHasFlag(sol::state &lua, LuaRuntimeContext runtime, const LuaRoomView &room, const sol::object &name)
+{
+	const auto nil = sol::make_object(lua, sol::lua_nil);
+	if (!name.is<std::string>())
+	{
+		LogLuaApiError(runtime, "room:hasFlag: flag name must be a string");
+		return nil;
+	}
+	ERoomFlag flag;
+	try
+	{
+		flag = ITEM_BY_NAME<ERoomFlag>(name.as<std::string>());
+	}
+	catch (const std::out_of_range &)
+	{
+		LogLuaApiError(runtime, ("room:hasFlag: unknown flag '" + name.as<std::string>() + "'").c_str());
+		return nil;
+	}
+	if (!IsValidRoom(room))
+	{
+		return nil;
+	}
+	return sol::make_object(lua, world[room.room]->get_flag(flag));
+}
+
 sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime)
 {
 	if (!IsValidRoom(room))
@@ -2843,6 +2872,12 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		{
 			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object) {
 				return BuildLiveRoomCollection(lua, room, runtime, false);
+			}));
+		}
+		if (key == "hasFlag")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, room](sol::object, sol::object name) {
+				return RoomHasFlag(lua, runtime, room, name);
 			}));
 		}
 		if (key == "wteleport")

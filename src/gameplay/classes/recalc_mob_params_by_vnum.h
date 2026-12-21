@@ -2,6 +2,7 @@
 #define recalc_mob_HPP_
 
 void DGRecalcZone(const char *argument);
+bool RecalcMobParamsInZoneWithLevel(int zone_vnum, int remorts, int set_level, int difficulty);
 void do_recalc_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/);
 #endif // recalc_mob_HPP__
 
