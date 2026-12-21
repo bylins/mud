@@ -580,7 +580,7 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch.class` | number | Числовой ID класса, как DG `%actor.class%`. |
 | `ch.roles` | table | Массив ролей моба (`{"kBoss", "kHealer"}`); у игрока и моба без ролей пустой. DG `%mob.role%`. |
 | `ch.sex` | number | Пол персонажа как в DG `%actor.sex%`: `0` - нейтральный, `1` - мужской, `2` - женский. |
-| `ch.context` | Context или nil | Переменные DG-контекста владельца. |
+| `ch.context` | Context или nil | Переменные скрипта этого персонажа (любого, не только владельца триггера) в контексте текущего триггера. Аналог DG `remote <var> <uid>` и `%uid.var%`. `nil`, если у персонажа нет скрипта. |
 | `ch.str`, `ch.dex`, `ch.int`, `ch.wis`, `ch.con`, `ch.cha` | number | Базовые характеристики, DG `%actor.str%` и т. д. |
 | `ch.strAdd` … `ch.chaAdd` | number | Прибавки к характеристикам, DG `%actor.stradd%` и т. д. |
 | `ch.realStr` … `ch.realCha` | number | Итоговые характеристики с прибавками, DG `%actor.realstr%` и т. д. |
@@ -792,7 +792,14 @@ Room - Lua-view комнаты. Все поля read-only.
 
 ## Context
 
-`context` доступен через `ctx.owner.context` для Char-owner. Это обертка над DG-переменными скрипта владельца.
+`context` есть у любого Char: `ctx.owner.context`, `ctx.actor.context`, `mud.charByUid(uid).context`.
+Это переменные скрипта этого персонажа в контексте текущего триггера, поэтому через него
+переносится и DG `remote <var> <uid>` — запись переменной другому персонажу.
+
+```lua
+-- DG: remote quest_step %actor%
+ctx.actor.context.quest_step = 2
+```
 
 ```lua
 ctx.owner.context.foo = "bar"
