@@ -993,15 +993,7 @@ void list_obj_to_char(ObjData *list, CharData *ch, int mode, int show) {
 
 void list_obj_to_char(const ObjData::obj_list_t &list, CharData *ch, int mode, int show) {
 	ObjData *push = nullptr;
-	bool found = false;
 	int push_count = 0;
-	std::ostringstream buffer;
-	long cost = 0, count = 0;
-
-	bool clan_chest = false;
-	if (mode == 1 && (show == 3 || show == 4)) {
-		clan_chest = true;
-	}
 
 	for (auto i : list) {
 		if (CanSeeObj(ch, i)) {
@@ -1010,32 +1002,15 @@ void list_obj_to_char(const ObjData::obj_list_t &list, CharData *ch, int mode, i
 				push_count = 1;
 			} else if ((!IsObjsStackable(i, push))
 				|| (quest_item(i))) {
-				if (clan_chest) {
-					buffer << show_obj_to_char(push, ch, mode, show, push_count);
-					count += push_count;
-					cost += push->get_rent_on() * push_count;
-				} else
-					show_obj_to_char(push, ch, mode, show, push_count);
+				show_obj_to_char(push, ch, mode, show, push_count);
 				push = i;
 				push_count = 1;
 			} else
 				push_count++;
-			found = true;
 		}
 	}
 	if (push && push_count) {
-		if (clan_chest) {
-			buffer << show_obj_to_char(push, ch, mode, show, push_count);
-			count += push_count;
-			cost += push->get_rent_on() * push_count;
-		} else
-			show_obj_to_char(push, ch, mode, show, push_count);
-	}
-	if (!found && show) {
-		SendMsgToChar(" \xce\xc9\xde\xc5\xc7\xd8.\r\n", ch);
-	}
-	if (clan_chest) {
-		SendMsgToChar(ch, "%s", buffer.str().c_str());
+		show_obj_to_char(push, ch, mode, show, push_count);
 	}
 }
 
