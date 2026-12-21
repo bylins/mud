@@ -142,6 +142,7 @@ test_sources = files(
     'lua.api.cpp',
     'lua.char_affects.cpp',
     'lua.char_fields.cpp',
+    'lua.zones_rooms_roles.cpp',
     'naws.parse.cpp',
     'output.pass.cpp',
     'yaml_error_context.cpp',
