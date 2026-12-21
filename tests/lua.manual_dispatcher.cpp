@@ -771,13 +771,13 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
 	operations->drink_container = [object, &lua_amount, &lua_liquid](std::uint64_t id)
 			-> std::optional<lua_scripting::LuaDrinkContainerState> {
-		EXPECT_EQ(static_cast<std::uint64_t>(object->get_id()), id);
+		EXPECT_EQ(static_cast<std::uint64_t>(object->get_uid()), id);
 		return lua_scripting::LuaDrinkContainerState{10, lua_amount, lua_liquid, lua_liquid == LIQ_WATER};
 	};
 	operations->fill_drink_container = [object, &filled, &lua_amount, &lua_liquid, &lua_weight, &fill_message](
 			std::uint64_t id, std::string_view liquid, int amount, bool announce) {
 		fill_message = announce;
-		filled = id == static_cast<std::uint64_t>(object->get_id())
+		filled = id == static_cast<std::uint64_t>(object->get_uid())
 				&& liquid == "water" && amount == 7;
 		if (filled) {
 			lua_amount += amount;
@@ -802,7 +802,7 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterMatchesCppFallbackSemantics) {
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
 	ctx.cvict_uid = target->get_uid();
-	ctx.ovict_id = object->get_id();
+	ctx.ovict_id = object->get_uid();
 	ctx.operations = operations;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellCreateWater", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
@@ -848,7 +848,7 @@ TEST_F(LuaManualRegistryTest, PilotCreateWaterRejectsMixedLiquidBeforeThirst) {
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
 	ctx.cvict_uid = target->get_uid();
-	ctx.ovict_id = object->get_id();
+	ctx.ovict_id = object->get_uid();
 	ctx.operations = operations;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellCreateWater", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
@@ -901,7 +901,7 @@ TEST_F(LuaManualRegistryTest, IdentifyHandlersMatchCppFallbackSemantics) {
 	bool wrong_target = false;
 	auto operations = std::make_shared<lua_scripting::LuaSpellOperations>();
 	operations->identify_object = [object, &object_power](std::uint64_t id, int power) {
-		object_power = id == static_cast<std::uint64_t>(object->get_id()) ? power : -1;
+		object_power = id == static_cast<std::uint64_t>(object->get_uid()) ? power : -1;
 		return object_power >= 0;
 	};
 	operations->identify_character = [caster, &character_power](long uid, int power) {
@@ -916,7 +916,7 @@ TEST_F(LuaManualRegistryTest, IdentifyHandlersMatchCppFallbackSemantics) {
 
 	lua_scripting::LuaSpellContext object_ctx;
 	object_ctx.caster_uid = caster->get_uid();
-	object_ctx.ovict_id = object->get_id();
+	object_ctx.ovict_id = object->get_uid();
 	object_ctx.operations = operations;
 	auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellIdentify", object_ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
@@ -1870,7 +1870,7 @@ TEST_F(LuaManualRegistryTest, LocateObjectSendsMatchesWithoutScanningClanChestsT
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = object->get_id();
+	ctx.ovict_id = object->get_uid();
 	ctx.level = 5;
 	ctx.argument = "sword";
 	ctx.operations = operations;
@@ -1910,7 +1910,7 @@ TEST_F(LuaManualRegistryTest, LocateObjectSendsCustomMsgOneWhenNothingFound) {
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = object->get_id();
+	ctx.ovict_id = object->get_uid();
 	ctx.level = 5;
 	ctx.argument = "nothing";
 	ctx.operations = operations;
@@ -1991,7 +1991,7 @@ TEST_F(LuaManualRegistryTest, AnimateDeadSpawnsSkeletonFromEmptyCorpseMatchesCpp
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = corpse->get_id();
+	ctx.ovict_id = corpse->get_uid();
 	ctx.operations = operations;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellAnimateDead", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
@@ -2030,7 +2030,7 @@ TEST_F(LuaManualRegistryTest, AnimateDeadAbortsWhenCharmiceLimitFails) {
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = corpse->get_id();
+	ctx.ovict_id = corpse->get_uid();
 	ctx.operations = operations;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellAnimateDead", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
@@ -2056,7 +2056,7 @@ TEST_F(LuaManualRegistryTest, ResurrectionRejectsCorpseWithoutMobVnum) {
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = corpse->get_id();
+	ctx.ovict_id = corpse->get_uid();
 	ctx.operations = operations;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellResurrection", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
@@ -2114,7 +2114,7 @@ TEST_F(LuaManualRegistryTest, ResurrectionHappyPathMatchesCppFallbackSemantics) 
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = corpse->get_id();
+	ctx.ovict_id = corpse->get_uid();
 	ctx.operations = operations;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellResurrection", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
@@ -2149,11 +2149,11 @@ TEST_F(LuaManualRegistryTest, AnimateDeadRejectsCorpseWhenNoConfiguredTierFits) 
 		refused = text == "Вы не сможете управлять столькими последователями.\r\n" && uid == caster->get_uid();
 		return refused;
 	};
-	operations->extract_corpse_object = [&](std::uint64_t id) { return consumed = id == corpse->get_id(); };
+	operations->extract_corpse_object = [&](std::uint64_t id) { return consumed = id == corpse->get_uid(); };
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = corpse->get_id();
+	ctx.ovict_id = corpse->get_uid();
 	ctx.operations = operations;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellAnimateDead", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);
@@ -2215,7 +2215,7 @@ TEST_F(LuaManualRegistryTest, AnimateDeadSkeletonGrantsLoyalAssistRescueAndIceSh
 
 	lua_scripting::LuaSpellContext ctx;
 	ctx.caster_uid = caster->get_uid();
-	ctx.ovict_id = corpse->get_id();
+	ctx.ovict_id = corpse->get_uid();
 	ctx.operations = operations;
 	const auto result = lua_scripting::LuaScriptEngine::RunSpellHandler("SpellAnimateDead", ctx);
 	EXPECT_EQ(lua_scripting::ELuaSpellHandlerStatus::kExecuted, result.status);

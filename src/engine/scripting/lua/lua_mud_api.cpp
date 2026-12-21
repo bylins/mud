@@ -1,5 +1,7 @@
 #include "engine/scripting/lua/lua_internal.h"
 #include "engine/core/comm.h"
+#include "engine/core/iosystem.h"
+#include "engine/network/descriptor_data.h"
 
 #if defined(WITH_LUAJIT_PROTOTYPE)
 
@@ -225,7 +227,7 @@ ObjData *FindObjById(const sol::object &id)
 		return nullptr;
 	}
 
-	const auto obj = world_objects.find_by_id(static_cast<object_id_t>(value));
+	const auto obj = world_objects.find_by_uid(static_cast<object_id_t>(value));
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
 }
 
@@ -725,6 +727,33 @@ int GetCurrentMobCount(const sol::object &vnum)
 	return mob_index[rnum].total_online;
 }
 
+// DG zoneecho: сообщение всем бодрствующим игрокам, которые сейчас в комнатах зоны.
+bool EchoToZone(ZoneVnum zone_vnum, const sol::object &message)
+{
+	if (!message.is<std::string>())
+	{
+		return false;
+	}
+	const auto text = message.as<std::string>();
+	const auto zone_rnum = GetZoneRnum(zone_vnum);
+	if (text.empty() || zone_rnum < 0)
+	{
+		return false;
+	}
+
+	const auto line = text + "\r\n";
+	for (auto *d = descriptor_list; d; d = d->next)
+	{
+		auto *ch = d->character.get();
+		if (d->state == EConState::kPlaying && ch && AWAKE(ch)
+			&& ch->in_room != kNowhere && world[ch->in_room]->zone_rn == zone_rnum)
+		{
+			iosystem::write_to_output(line, d);
+		}
+	}
+	return true;
+}
+
 sol::object BuildZoneView(sol::state &lua, const sol::object &vnum)
 {
 	if (!vnum.is<int>())
@@ -748,6 +777,10 @@ sol::object BuildZoneView(sol::state &lua, const sol::object &vnum)
 	zone["used"] = zone_table[rnum].used;
 	zone["locked"] = zone_table[rnum].locked;
 	zone["underConstruction"] = zone_table[rnum].under_construction;
+	const ZoneVnum zone_vnum = zone_table[rnum].vnum;
+	zone["echo"] = [zone_vnum](sol::object, const sol::object &message) {
+		return EchoToZone(zone_vnum, message);
+	};
 	return sol::make_object(lua, zone);
 }
 
@@ -1049,6 +1082,25 @@ bool MudLog(LuaRuntimeContext runtime, const sol::object &message)
 	return true;
 }
 
+// DG syslog: строка в общий системный лог, а не в лог скриптов, как mud.log.
+bool MudSyslog(LuaRuntimeContext runtime, const sol::object &message)
+{
+	if (!message.is<std::string>())
+	{
+		return false;
+	}
+
+	const auto text = message.as<std::string>();
+	if (text.empty())
+	{
+		return false;
+	}
+
+	log("TRIGGER LOG (Lua trigger: %s, VNum: %d) : %s",
+		GetTriggerName(runtime.trigger), GetTriggerVnum(runtime.trigger), text.c_str());
+	return true;
+}
+
 bool ParseWaitDelay(sol::variadic_args args, long &time)
 {
 	time = 0;
@@ -1166,6 +1218,9 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	sol::table mud = lua.create_table();
 	mud["log"] = [runtime](const sol::object &message) {
 		return MudLog(CurrentRuntime(runtime), message);
+	};
+	mud["syslog"] = [runtime](const sol::object &message) {
+		return MudSyslog(CurrentRuntime(runtime), message);
 	};
 	mud["random"] = [](const sol::object &first, sol::optional<sol::object> second) {
 		return MudRandom(first, second.value_or(sol::lua_nil));

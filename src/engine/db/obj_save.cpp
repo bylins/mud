@@ -197,6 +197,56 @@ int get_buf_lines(char **source, char *target) {
 	return (false);
 }
 
+// Камень 907 раньше давал 5% повреждений, теперь 3%. Гнезд не больше трех, поэтому сумма однозначно
+// говорит, сколько камней вплавлено: 8 = 5+3, 11 = 5+3+3, 13 = 5+5+3. Суммы из одних троек и все
+// непонятное не меняются, так что повторный пересчет ничего не портит.
+int RecalcDamageGems(int gems_percent) {
+	switch (gems_percent) {
+		case 5: return 3;
+		case 8:
+		case 10: return 6;
+		case 11:
+		case 13:
+		case 15: return 9;
+		default: return gems_percent;
+	}
+}
+
+// ВРЕМЕННО (2026-12-17): пересчет уже вплавленных камней 907 при чтении предмета.
+// УДАЛИТЬ после 2027-03-01: к тому времени у вещей, вплавленных по 5%, выйдет таймер.
+static void FixOldDamageGems(ObjData *obj, const CObjectPrototype *proto) {
+	if (!obj->has_flag(EObjFlag::kTransformed)) {
+		return;
+	}
+	for (const auto location : {EApply::kPhysicDamagePercent, EApply::kMagicDamagePercent}) {
+		// вклад камней -- это все, что сверх прототипа и не от рун
+		int gems = -obj->get_enchants().GetTotalModifier(location);
+		for (int i = 0; i < kMaxObjAffect; ++i) {
+			if (obj->get_affected(i).location == location) {
+				gems += obj->get_affected(i).modifier;
+			}
+			if (proto->get_affected(i).location == location) {
+				gems -= proto->get_affected(i).modifier;
+			}
+		}
+		const int excess = gems - RecalcDamageGems(gems);
+		if (excess <= 0) {
+			continue;
+		}
+		for (int i = 0; i < kMaxObjAffect; ++i) {
+			const int modifier = obj->get_affected(i).modifier;
+			if (obj->get_affected(i).location == location && modifier > excess) {
+				obj->set_affected(i, location, modifier - excess);
+				log("%s", fmt::format("Пересчет камней 907: [{}] {}, uid {}, {} повреждения {}% -> {}%",
+						obj->get_vnum(), obj->get_PName(grammar::ECase::kNom), obj->get_unique_id(),
+						location == EApply::kPhysicDamagePercent ? "физические" : "магические",
+						modifier, modifier - excess).c_str());
+				break;
+			}
+		}
+	}
+}
+
 // Данная процедура выбирает предмет из буфера.
 // с поддержкой нового формата вещей игроков [от 10.12.04].
 ObjData::shared_ptr read_one_object_new(char **data, int *error) {
@@ -684,6 +734,9 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		&& !obj_proto[rnum]->has_flag(EObjFlag::kNodrop)) {
 		// rnum -- прототип-оригинал по vnum (в obj-файле всегда оригиналы), посчитан выше
 		object->unset_extraflag(EObjFlag::kNodrop);
+	}
+	if (rnum >= 0) {
+		FixOldDamageGems(object.get(), obj_proto[rnum].get());
 	}
 	world_objects.decay_manager().insert(object.get());
 	return (object);
@@ -1839,7 +1892,8 @@ void Crash_extract_objs(ObjData *obj) {
 		if (obj->get_rnum() >= 0 && obj->get_timer() >= 0) {
 			obj_proto.inc_stored(obj->get_rnum());
 		}
-		ExtractObjFromWorld(obj, false);
+		// Вещи персонажа лотами базара быть не могут.
+		ExtractObjFromWorld(obj, false, false);
 	}
 }
 

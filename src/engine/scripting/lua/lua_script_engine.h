@@ -13,6 +13,7 @@ struct RoomData;
 #include <string_view>
 #include <vector>
 #include <optional>
+#include <vector>
 
 namespace lua_scripting {
 
@@ -25,13 +26,23 @@ struct LuaTriggerContext {
 	RoomData *owner_room = nullptr;
 	CharData *actor = nullptr;
 	CharData *victim = nullptr;
-	ObjData *object = nullptr;
-	std::string command;
-	std::string argument;
-	std::string speech;
-	std::string direction;
-	std::string damage_type;
+	const ObjData *object = nullptr;
+	const ObjData *target = nullptr;
+	std::string command{};
+	std::string argument{};
+	std::string speech{};
+	std::string direction{};
+	std::string damage_type{};
 	int damage_amount = 0;
+	int amount = 0;
+	int spell_id = 0;
+	std::string spell_name{};
+	bool violent = false;
+	int round = 0;
+	int mode = 0;
+	int damage_kind = 0;
+	std::string hand{};
+	std::vector<long> kill_list{};
 	int where = -1;
 	int time = 0;
 	int time_day = 0;

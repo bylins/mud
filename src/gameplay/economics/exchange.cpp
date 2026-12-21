@@ -8,6 +8,8 @@
 *  $Revision$                                                      *
 ************************************************************************ */
 
+#include <unordered_map>
+#include <algorithm>
 #include <vector>
 #include "exchange.h"
 #include "utils/native_text.h"
@@ -94,7 +96,10 @@ void do_exchange(CharData *ch, char *argument, int cmd, int subcmd);
 
 ExchangeItem *create_exchange_item();
 
-ExchangeItem *exchange_item_list = nullptr;
+ExchangeItems exchange_items;
+// Лот по предмету: check_exchange зовется из ExtractObjFromWorld на каждый удаляемый предмет
+// (рента с тысячей вещей -- тысяча вызовов), проход по всем лотам там стоил десятки мкс на вызов.
+static std::unordered_map<const ObjData *, ExchangeItems::iterator> exchange_item_by_obj;
 std::vector<bool> lot_usage;
 
 char arg1[kMaxInputLength], arg2[kMaxInputLength];
@@ -181,9 +186,8 @@ int exchange_exhibit(CharData *ch, char *arg) {
 	ObjData *obj;
 	char tmpbuf[kMaxInputLength];
 	ExchangeItem *item = nullptr;
-	ExchangeItem *j, *next_thing = nullptr;
-	int counter;
-	int counter_ming; //количиство ингридиентов
+	int counter = 0;
+	int counter_ming = 0; //количиство ингридиентов
 	int tax;    //налог
 
 	if (!*arg) {
@@ -256,10 +260,11 @@ int exchange_exhibit(CharData *ch, char *arg) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kNoTaxMoney) + "\r\n", ch);
 		return false;
 	}
-	for (j = exchange_item_list, counter = 0, counter_ming = 0;
-		 j && (counter + (counter_ming / 20) <= EXCHANGE_MAX_EXHIBIT_PER_CHAR + (remort::GetRealRemort(ch) * 2));
-		 j = next_thing) {
-		next_thing = j->next;
+	for (auto &lot_item : exchange_items) {
+		if (counter + (counter_ming / 20) > EXCHANGE_MAX_EXHIBIT_PER_CHAR + (remort::GetRealRemort(ch) * 2)) {
+			break;
+		}
+		const ExchangeItem *j = &lot_item;
 		if (GET_EXCHANGE_ITEM_SELLERID(j) == ch->get_uid()) {
 			if (GET_EXCHANGE_ITEM(j)->get_type() != EObjType::kMagicComponent
 				&& GET_EXCHANGE_ITEM(j)->get_type() != EObjType::kMagicIngredient) {
@@ -292,7 +297,7 @@ int exchange_exhibit(CharData *ch, char *arg) {
 
 	if (stable_objs::IsTimerUnlimited(obj)) // если нерушима таймер 1 неделя
 		obj->set_timer(10080);
-	GET_EXCHANGE_ITEM(item) = obj;
+	SetExchangeItemObj(item, obj);
 	RemoveObjFromChar(obj);
 
 	snprintf(tmpbuf, kMaxInputLength, "%s", fmt::format(fmt::runtime(specials::ExchMsg(specials::EExchMsg::kExhibited)), fmt::arg("lot", GET_EXCHANGE_ITEM_LOT(item)), fmt::arg("amount", item_cost), fmt::arg("currency", MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(item_cost, grammar::ECase::kNom).c_str())).c_str());
@@ -312,7 +317,7 @@ int exchange_exhibit(CharData *ch, char *arg) {
 }
 
 int exchange_change_cost(CharData *ch, char *arg) {
-	ExchangeItem *item = nullptr, *j, *next_thing = nullptr;
+	ExchangeItem *item = nullptr;
 	int lot, newcost, pay;
 	char tmpbuf[kMaxInputLength];
 
@@ -328,11 +333,7 @@ int exchange_change_cost(CharData *ch, char *arg) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kCostFormat) + "\r\n", ch);
 		return false;
 	}
-	for (j = exchange_item_list; j && (!item); j = next_thing) {
-		next_thing = j->next;
-		if (GET_EXCHANGE_ITEM_LOT(j) == lot)
-			item = j;
-	}
+	item = FindExchangeLot(lot);
 	if ((lot < 0) || (!item)) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kBadLotNum) + "\r\n", ch);
 		return false;
@@ -374,7 +375,7 @@ int exchange_change_cost(CharData *ch, char *arg) {
 }
 
 int exchange_withdraw(CharData *ch, char *arg) {
-	ExchangeItem *item = nullptr, *j, *next_thing = nullptr;
+	ExchangeItem *item = nullptr;
 	int lot;
 	char tmpbuf[kMaxInputLength];
 
@@ -391,11 +392,7 @@ int exchange_withdraw(CharData *ch, char *arg) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kNoLotNum) + "\r\n", ch);
 		return false;
 	}
-	for (j = exchange_item_list; j && (!item); j = next_thing) {
-		next_thing = j->next;
-		if (GET_EXCHANGE_ITEM_LOT(j) == lot)
-			item = j;
-	}
+	item = FindExchangeLot(lot);
 	if ((lot < 0) || (!item)) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kBadLotNum) + "\r\n", ch);
 		return false;
@@ -429,7 +426,7 @@ int exchange_withdraw(CharData *ch, char *arg) {
 }
 
 int exchange_information(CharData *ch, char *arg) {
-	ExchangeItem *item = nullptr, *j, *next_thing = nullptr;
+	ExchangeItem *item = nullptr;
 	int lot;
 	char buf2[kMaxInputLength];
 
@@ -441,11 +438,7 @@ int exchange_information(CharData *ch, char *arg) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kNoLotNum) + "\r\n", ch);
 		return false;
 	}
-	for (j = exchange_item_list; j && (!item); j = next_thing) {
-		next_thing = j->next;
-		if (GET_EXCHANGE_ITEM_LOT(j) == lot)
-			item = j;
-	}
+	item = FindExchangeLot(lot);
 	if ((lot < 0) || (!item)) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kBadLotNum) + "\r\n", ch);
 		return false;
@@ -493,7 +486,7 @@ int exchange_information(CharData *ch, char *arg) {
 }
 
 int exchange_identify(CharData *ch, char *arg) {
-	ExchangeItem *item = nullptr, *j, *next_thing = nullptr;
+	ExchangeItem *item = nullptr;
 	int lot;
 	if (!*arg) {
 		SendMsgToChar(info_message, ch);
@@ -503,11 +496,7 @@ int exchange_identify(CharData *ch, char *arg) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kNoLotNum) + "\r\n", ch);
 		return false;
 	}
-	for (j = exchange_item_list; j && (!item); j = next_thing) {
-		next_thing = j->next;
-		if (GET_EXCHANGE_ITEM_LOT(j) == lot)
-			item = j;
-	}
+	item = FindExchangeLot(lot);
 	if ((lot < 0) || (!item)) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kBadLotNum) + "\r\n", ch);
 		return false;
@@ -538,7 +527,7 @@ CharData *get_char_by_id(int id) {
 }
 
 int exchange_purchase(CharData *ch, char *arg) {
-	ExchangeItem *item = nullptr, *j, *next_thing = nullptr;
+	ExchangeItem *item = nullptr;
 	int lot;
 	char tmpbuf[kMaxInputLength];
 	CharData *seller;
@@ -556,11 +545,7 @@ int exchange_purchase(CharData *ch, char *arg) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kNoLotNum) + "\r\n", ch);
 		return false;
 	}
-	for (j = exchange_item_list; j && (!item); j = next_thing) {
-		next_thing = j->next;
-		if (GET_EXCHANGE_ITEM_LOT(j) == lot)
-			item = j;
-	}
+	item = FindExchangeLot(lot);
 	if ((lot < 0) || (!item)) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kBadLotNum) + "\r\n", ch);
 		return false;
@@ -745,47 +730,70 @@ bool exchange_setfilter(CharData *ch, char *argument) {
 	return true;
 }
 
-ExchangeItem *create_exchange_item(void) {
-	ExchangeItem *item;
-	CREATE(item, 1);
-	GET_EXCHANGE_ITEM_LOT(item) = -1;
-	GET_EXCHANGE_ITEM_SELLERID(item) = -1;
-	GET_EXCHANGE_ITEM_COST(item) = 0;
-	item->time = time(nullptr);
-	GET_EXCHANGE_ITEM_COMMENT(item) = nullptr;
-	GET_EXCHANGE_ITEM(item) = nullptr;
-	item->next = exchange_item_list;
-	exchange_item_list = item;
-	return (item);
+ExchangeItem *create_exchange_item() {
+	ExchangeItem &item = exchange_items.emplace_front();
+	GET_EXCHANGE_ITEM_LOT(&item) = -1;
+	GET_EXCHANGE_ITEM_SELLERID(&item) = -1;
+	GET_EXCHANGE_ITEM_COST(&item) = 0;
+	item.time = time(nullptr);
+	GET_EXCHANGE_ITEM_COMMENT(&item) = nullptr;
+	GET_EXCHANGE_ITEM(&item) = nullptr;
+	return &item;
+}
+
+static ExchangeItems::iterator FindExchangeItem(const ExchangeItem *item) {
+	if (GET_EXCHANGE_ITEM(item)) {
+		const auto by_obj = exchange_item_by_obj.find(GET_EXCHANGE_ITEM(item));
+		if (by_obj != exchange_item_by_obj.end() && &*by_obj->second == item) {
+			return by_obj->second;
+		}
+	}
+	return std::find_if(exchange_items.begin(), exchange_items.end(),
+						[item](const ExchangeItem &i) { return &i == item; });
+}
+
+void SetExchangeItemObj(ExchangeItem *item, ObjData *obj) {
+	const auto it = FindExchangeItem(item);
+	if (GET_EXCHANGE_ITEM(item)) {
+		exchange_item_by_obj.erase(GET_EXCHANGE_ITEM(item));
+	}
+	GET_EXCHANGE_ITEM(item) = obj;
+	if (obj && it != exchange_items.end()) {
+		exchange_item_by_obj[obj] = it;
+	}
+}
+
+ExchangeItem *FindExchangeLot(int lot) {
+	for (auto &item : exchange_items) {
+		if (GET_EXCHANGE_ITEM_LOT(&item) == lot) {
+			return &item;
+		}
+	}
+	return nullptr;
 }
 
 void extract_exchange_item(ExchangeItem *item) {
-	REMOVE_FROM_LIST(item, exchange_item_list);
+	const auto it = FindExchangeItem(item);
+	if (it == exchange_items.end()) {
+		return;
+	}
+	if (GET_EXCHANGE_ITEM(item)) {
+		exchange_item_by_obj.erase(GET_EXCHANGE_ITEM(item));
+	}
 	if (GET_EXCHANGE_ITEM_LOT(item) > 0 && GET_EXCHANGE_ITEM_LOT(item) <= (int) lot_usage.size())
 		lot_usage[GET_EXCHANGE_ITEM_LOT(item) - 1] = false;
 	if (item->comment)
 		free(item->comment);
-	free(item);
-
+	exchange_items.erase(it);
 }
 
 void check_exchange(ObjData *obj) {
 	if (!obj) {
 		return;
 	}
-	ExchangeItem *j, *next_thing;
-
-	for (j = exchange_item_list; j; j = next_thing) {
-		next_thing = j->next;
-		if (GET_EXCHANGE_ITEM(j) == obj) {
-			REMOVE_FROM_LIST(j, exchange_item_list);
-			lot_usage[GET_EXCHANGE_ITEM_LOT(j) - 1] = false;
-			if (j->comment) {
-				free(j->comment);
-			}
-			free(j);
-			break;
-		}
+	const auto it = exchange_item_by_obj.find(obj);
+	if (it != exchange_item_by_obj.end()) {
+		extract_exchange_item(&*it->second);
 	}
 }
 
@@ -850,7 +858,7 @@ ExchangeItem *exchange_read_one_object_new(char **data, int *error) {
 
 	*error = 0;
 
-	GET_EXCHANGE_ITEM(item) = read_one_object_new(data, error).get();
+	SetExchangeItemObj(item, read_one_object_new(data, error).get());
 	if (*error) {
 		*error = 9;
 	}
@@ -941,8 +949,8 @@ int LoadExchange() {
 	free(readdata);
 
 	lot_usage.resize(max_lot, false);
-	for (item = exchange_item_list; item; item = item->next)
-		lot_usage[GET_EXCHANGE_ITEM_LOT(item) - 1] = true;
+	for (const auto &lot_item : exchange_items)
+		lot_usage[GET_EXCHANGE_ITEM_LOT(&lot_item) - 1] = true;
 
 	log("Exchange: done loading database.");
 
@@ -952,13 +960,12 @@ int LoadExchange() {
 int exchange_database_reload(bool loadbackup) {
 	FILE *fl;
 	char *data, *readdata;
-	ExchangeItem *item, *j, *next_thing;
+	ExchangeItem *item;
 	int fsize, error, max_lot = 0;
 	char buffer[kMaxStringLength];
 
-	for (j = exchange_item_list; j; j = next_thing) {
-		next_thing = j->next;
-		extract_exchange_item(j);
+	while (!exchange_items.empty()) {
+		extract_exchange_item(&exchange_items.front());
 	}
 	if (loadbackup) {
 		log("Exchange: reloading backup of database... (exchange.cpp)");
@@ -1039,8 +1046,8 @@ int exchange_database_reload(bool loadbackup) {
 	free(readdata);
 
 	lot_usage.resize(max_lot, false);
-	for (item = exchange_item_list; item; item = item->next)
-		lot_usage[GET_EXCHANGE_ITEM_LOT(item) - 1] = true;
+	for (const auto &lot_item : exchange_items)
+		lot_usage[GET_EXCHANGE_ITEM_LOT(&lot_item) - 1] = true;
 
 	if (loadbackup)
 		log("Exchange: done reloading database backup.");
@@ -1059,14 +1066,12 @@ void exchange_database_save(bool backup) {
 
 	std::stringstream out;
 	out << "!NEW!\n";
-	ExchangeItem *j, *next_thing;
 	int lots_count = 0;
 	long lots_value = 0;
-	for (j = exchange_item_list; j; j = next_thing) {
-		next_thing = j->next;
-		exchange_write_one_object_new(out, j);
+	for (auto &lot_item : exchange_items) {
+		exchange_write_one_object_new(out, &lot_item);
 		++lots_count;
-		lots_value += GET_EXCHANGE_ITEM_COST(j);
+		lots_value += GET_EXCHANGE_ITEM_COST(&lot_item);
 	}
 	out << "$\n$\n";
 
@@ -1160,7 +1165,8 @@ void show_lots(const char *filter, short int show_type, const CharData *ch) {
 	item.reserve(kMaxInputLength);
 	std::string aff;
 	aff.reserve(kMaxInputLength);
-	for (ExchangeItem *j = exchange_item_list; j; j = j->next) {
+	for (auto &lot_item : exchange_items) {
+		ExchangeItem *j = &lot_item;
 		if (show_type == 1 && !isname(GET_NAME(ch), GetNameById(GET_EXCHANGE_ITEM_SELLERID(j))))
 			continue;
 		item.clear();
@@ -1243,13 +1249,7 @@ void clear_exchange_lot(ExchangeItem *lot) {
 	if (lot == nullptr) {
 		return;
 	}
-
-	REMOVE_FROM_LIST(lot, exchange_item_list);
-	lot_usage[GET_EXCHANGE_ITEM_LOT(lot) - 1] = false;
-	if (lot->comment) {
-		free(lot->comment);
-	}
-	free(lot);
+	extract_exchange_item(lot);
 }
 
 void do_exchange(CharData *ch, char *argument, int cmd, int/* subcmd*/) {

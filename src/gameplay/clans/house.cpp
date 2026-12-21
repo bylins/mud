@@ -4149,7 +4149,7 @@ std::string Clan::print_imm_where_obj(const ObjData *obj) {
 		for (auto chest : world[GetRoomRnum(ptr_clan->chest_room)]->contents) {
 			if (Clan::is_clan_chest(chest)) {
 				for (ObjData *chest_content = chest->get_contains(); chest_content; chest_content = chest_content->get_next_content()) {
-					if (obj->get_id() == chest_content->get_id()) {
+					if (obj->get_uid() == chest_content->get_uid()) {
 						str = fmt::format("наход{}ся в хранилище дружины '{}'.\r\n",
 								  grammar::ObjPluralVerbEnding(((chest_content))->get_sex()),
 								  ptr_clan->GetAbbrev());

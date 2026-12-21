@@ -1,5 +1,6 @@
 #include "affect_handler.h"
 
+#include "gameplay/affects/affect_data.h"
 #include "gameplay/mechanics/condition.h"   // condition::kDrunk, kDrunked
 #include "utils/utils.h"                     // GET_NAME, GET_COND, GET_DRUNK_STATE
 
@@ -19,7 +20,13 @@ CharData::char_affects_list_t::iterator RemoveAffect(CharData *ch,
 			log("SYSERR: player_specials is not set.");
 		}
 	}
-	return ch->affected.erase(affect_i);
+	const auto next = ch->affected.erase(affect_i);
+	// Временных аффектов не осталось -- мобу нечего делать в списке минутного обновления.
+	if (ch->IsNpc() && std::none_of(ch->affected.begin(), ch->affected.end(),
+			[](const auto &a) { return a && a->duration != kPermanentAffectDuration; })) {
+		affected_mobs.erase(ch);
+	}
+	return next;
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

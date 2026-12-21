@@ -236,12 +236,12 @@ void InfoContainer<IdEnum, Item, ItemBuilder>::Init(const NodeRange &data) {
 
 template<typename IdEnum, typename Item, typename ItemBuilder>
 const Item &InfoContainer<IdEnum, Item, ItemBuilder>::operator[](IdEnum id) const {
-	try {
-		return *(items_->at(id));
-	} catch (const std::out_of_range &) {
-		//err_log("Incorrect id (%d) passed into %s.", to_underlying(id), typeid(this).name()); ABYRVALG
-		return *(items_->at(IdEnum::kUndefined));
+	// Промах -- обычное дело (перебор всех id подряд), поэтому без исключения: оно намного дороже поиска.
+	const auto it = items_->find(id);
+	if (it != items_->end()) {
+		return *(it->second);
 	}
+	return *(items_->at(IdEnum::kUndefined));
 }
 
 template<typename IdEnum, typename Item, typename ItemBuilder>
@@ -563,11 +563,11 @@ void InfoContainer<int, Item, ItemBuilder>::BuildTextIdsRegister() {
 
 template<typename Item, typename ItemBuilder>
 const Item &InfoContainer<int, Item, ItemBuilder>::operator[](int id) const {
-	try {
-		return *(items_->at(id));
-	} catch (const std::out_of_range &) {
-		return *(items_->at(kUndefinedVnum));
+	const auto it = items_->find(id);
+	if (it != items_->end()) {
+		return *(it->second);
 	}
+	return *(items_->at(kUndefinedVnum));
 }
 
 template<typename Item, typename ItemBuilder>

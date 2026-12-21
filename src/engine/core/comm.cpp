@@ -537,7 +537,6 @@ void gifts() {
 }
 
 // functions in this file
-RETSIGTYPE reap(int sig);
 RETSIGTYPE checkpointing(int sig);
 RETSIGTYPE hupsig(int sig);
 ssize_t perform_socket_read(socket_t desc, char *read_point, size_t space_left);
@@ -2295,13 +2294,6 @@ sigfunc *my_signal(int signo, sigfunc *func) {
 #if defined(CIRCLE_UNIX) || defined(CIRCLE_MACINTOSH)
 #ifdef CIRCLE_UNIX
 
-// clean up our zombie kids to avoid defunct processes
-RETSIGTYPE reap(int/* sig*/) {
-	while (waitpid(-1, (int *) nullptr, WNOHANG) > 0);
-
-	my_signal(SIGCHLD, reap);
-}
-
 RETSIGTYPE crash_handle(int/* sig*/) {
 	log("Crash detected !");
 	// Сливаем файловые буферы.
@@ -2383,6 +2375,9 @@ void signal_setup(void) {
 	my_signal(SIGTERM, hupsig);
 	my_signal(SIGPIPE, SIG_IGN);
 	my_signal(SIGALRM, SIG_IGN);
+	// Внешние скрипты (utils::RunScriptDetached) никто не ждет: пусть система сама убирает
+	// завершившихся, иначе каждый остается зомби до конца работы мада.
+	my_signal(SIGCHLD, SIG_IGN);
 	my_signal(SIGSEGV, crash_handle);
 	my_signal(SIGBUS, crash_handle);
 
@@ -2646,13 +2641,15 @@ void perform_act(const char *orig,
 																			  arena)));
 						i = nbuf;
 					}
-					dg_victim = (CharData *) vict_obj;
+					// $O и $P -- предмет: он уходит в %target%/ctx.target. Раньше указатель на предмет
+					// записывался в dg_victim как персонаж, а dg_target оставался пустым.
+					dg_target = (ObjData *) vict_obj;
 					break;
 
 				case 'p': CHECK_NULL(obj, arena::VisibleObjShort(obj, to, arena));
 					break;
 				case 'P': CHECK_NULL(vict_obj, arena::VisibleObjShort((const ObjData *) vict_obj, to, arena));
-					dg_victim = (CharData *) vict_obj;
+					dg_target = (ObjData *) vict_obj;
 					break;
 
 				case 't': i = kick_type.c_str();

@@ -80,7 +80,8 @@ void DoGlory(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		}
 	}
 
-	CharData *vict = target_resolver::FindPlayerVis(ch, name);
+	// FindPlayerVis не видит персонажа без связи, а его сохранение затерло бы правку в файле
+	CharData *vict = target_resolver::FindPlayer(ch, name);
 	Player t_vict; // TODO: надо выносить во вторую функцию, чтобы зря не создавать
 	if (!vict) {
 		if (LoadPlayerCharacter(name, &t_vict, ELoadCharFlags::kFindId) < 0) {

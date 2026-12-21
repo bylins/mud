@@ -1660,8 +1660,11 @@ void mobile_activity(int activity_level, int missed_pulses) {
 		  }
 	  }
 
+	  // Отпущенный чармис/наемник (extract_timer) доживает последние тики и исчезнет: по своему
+	  // маршруту он не ходит -- уведенный из зоны, он только сыпал "can't find path" в лог.
 	  if (!holds_room
 		  && GET_DEST(ch) != kNowhere
+		  && ch->extract_timer == 0
 		  && ch->GetPosition() > EPosition::kFight
 		  && door == kBfsError) {
 		  npc_group(ch.get());

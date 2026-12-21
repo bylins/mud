@@ -3,6 +3,7 @@
 
 #include "mob_stat.h"
 #include "utils/native_text.h"
+#include "utils/saved_file.h"
 
 #include "third_party_libs/pugixml/pugixml.h"
 #include "utils/utils_parse.h"
@@ -371,14 +372,9 @@ void Save() {
 	// нужен ли он вообще (см. лог времени ниже). Через .tmp + rename для
 	// атомарности.
 	const std::string filename = MUD::StateManager().Path(state::EStateFile::kMobStatBin);
-	const std::string tmp = filename + ".tmp";
-	{
-		std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-		if (f.is_open()) {
-			f.write(buf.data(), static_cast<std::streamsize>(buf.size()));
-		}
+	if (!utils::WriteSavedFile(filename, buf)) {
+		return;
 	}
-	std::rename(tmp.c_str(), filename.c_str());
 
 	log(fmt::format("mob_stat::Save: {} mobs, {} bytes, {:.3f} ms",
 		mob_stat_register.size(), buf.size(), timer.delta().count() * 1000.0));

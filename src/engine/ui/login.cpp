@@ -928,7 +928,7 @@ void init_char(CharData *ch, PlayerIndexElement &element) {
 	ch->set_move(ch->get_max_move());
 	ch->real_abils.armor = 100;
 
-	ch->set_uid(++top_idnum);
+	ch->set_uid(++top_uid);
 	element.level = 0;
 	element.remorts = 0;
 	element.last_logon = -1;

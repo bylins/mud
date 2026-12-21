@@ -232,7 +232,7 @@ extern RoomRnum r_immort_start_room;
 extern RoomRnum r_named_start_room;
 extern RoomRnum r_unreg_start_room;
 
-extern long top_idnum;
+extern long top_uid;
 
 void SetGodSkills(CharData *ch);
 void CheckRoomForIncompatibleFlags(int rnum);

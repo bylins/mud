@@ -109,7 +109,7 @@ CharData *FindRuntimeCharacter(long uid) {
 
 ObjData *FindRuntimeObject(std::uint64_t id) {
 	if (id == 0) return nullptr;
-	const auto object = world_objects.find_by_id(static_cast<object_id_t>(id));
+	const auto object = world_objects.find_by_uid(static_cast<object_id_t>(id));
 	return object && !object->get_extracted_list() ? object.get() : nullptr;
 }
 
@@ -1550,7 +1550,7 @@ lua_scripting::LuaSpellContext BuildLuaSpellContext(
 	lua_scripting::LuaSpellContext result;
 	result.caster_uid = ctx.caster() ? ctx.caster()->get_uid() : 0;
 	result.cvict_uid = ctx.cvict ? ctx.cvict->get_uid() : 0;
-	result.ovict_id = ctx.ovict ? static_cast<std::uint64_t>(ctx.ovict->get_id()) : 0;
+	result.ovict_id = ctx.ovict ? static_cast<std::uint64_t>(ctx.ovict->get_uid()) : 0;
 	result.rvict_vnum = ctx.rvict ? static_cast<int>(ctx.rvict->vnum) : -1;
 	result.spell_id = static_cast<int>(ctx.spell_id());
 	result.level = ctx.level;
@@ -1567,7 +1567,7 @@ lua_scripting::LuaSpellContext BuildLuaSpellContext(
 	result.event.valid = event.valid();
 	result.event.trigger = static_cast<int>(event.trigger);
 	result.event.amount = event.amount;
-	result.event.weapon_id = event.weapon ? static_cast<std::uint64_t>(event.weapon->get_id()) : 0;
+	result.event.weapon_id = event.weapon ? static_cast<std::uint64_t>(event.weapon->get_uid()) : 0;
 	result.event.skill = static_cast<int>(event.skill);
 	result.event.actor_uid = event.actor ? event.actor->get_uid() : 0;
 	result.event.points_category = event.points_category;

@@ -669,6 +669,7 @@ void TriggerDistribution(DescriptorData *d) {
 						if (!add_trigger(ch->script.get(), trig, -1)) {
 							ExtractTrigger(trig);
 						}
+						character_list.update_random_trigger_mob(ch.get());
 					}
 				}
 			}

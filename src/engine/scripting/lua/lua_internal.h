@@ -127,8 +127,10 @@ inline constexpr const char *kLuaDisabledGlobals[] = {
 };
 
 LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room = kNowhere);
-LuaEntityHandle MakeObjHandle(ObjData *obj);
+LuaEntityHandle MakeObjHandle(const ObjData *obj);
 CharData *ResolveChar(const LuaEntityHandle &handle);
+bool GetLuaSkillId(const sol::object &value, ESkill &skill_id);
+bool GetLuaSpellId(const sol::object &value, ESpell &spell_id);
 ObjData *ResolveObj(const LuaEntityHandle &handle);
 bool IsValidRoom(const LuaRoomView &view);
 std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &target);
@@ -137,14 +139,17 @@ const char *GetTriggerName(const Trigger *trigger);
 int GetOwnerVnum(const CharData *owner);
 long GetOwnerUid(const CharData *owner);
 bool LogLuaApiError(LuaRuntimeContext runtime, const char *message);
+// Изменение умений и заклинаний персонажа триггером -- в общий системный лог, как у DG
+// (AddSkill, trg_skillturn, trg_spellturn, trg_spellturntemp), чтобы накрутку можно было найти.
+void LogLuaCharChange(LuaRuntimeContext runtime, const CharData *ch, const std::string &change);
 void LogLuaError(LuaRuntimeContext runtime, const char *phase, const sol::error &err);
 void LogLuaReturnDiagnostic(LuaRuntimeContext runtime, const sol::object &value);
 void HardenLuaState(sol::state &lua);
 void ConfigureLuaGc(sol::state &lua);
 sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runtime, RoomRnum required_room = kNowhere);
 sol::object BuildScriptContextView(sol::state &lua, Script *script, long context);
-sol::object BuildObjView(sol::state &lua, ObjData *obj, LuaRuntimeContext runtime);
-sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, bool allow_echo, LuaRuntimeContext runtime);
+sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext runtime);
+sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext runtime);
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime);
 RoomRnum GetRoomFromLua(const sol::object &room);
@@ -156,6 +161,7 @@ bool PushLuaLiveCollectionIpairs(lua_State *state);
 sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime);
 sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext &source, LuaRuntimeContext runtime);
+CharData *ResolveCharacterByUid(long uid);
 void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol::table ctx);
 
 } // namespace lua_scripting

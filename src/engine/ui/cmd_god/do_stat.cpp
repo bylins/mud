@@ -751,7 +751,7 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 	}
 
 	SendMsgToChar(ch, "VNum: [%s%7d%s], RNum: [%7d], UniqueID: [%ld], Id: [%ld]\r\n",
-				  kColorGrn, vnum, kColorNrm, j->get_rnum(), j->get_unique_id(), j->get_id());
+				  kColorGrn, vnum, kColorNrm, j->get_rnum(), j->get_unique_id(), j->get_uid());
 
 	SendMsgToChar(ch, "Расчет критерия: %f, мортов: (%f) \r\n", j->show_koef_obj(), j->show_mort_req());
 	SendMsgToChar(fmt::format("Тип: {}, СпецПроцедура: {}",
@@ -850,9 +850,9 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 		str = Depot::print_imm_where_obj(j);
 	}
 	if (str.empty()) {
-		for (ExchangeItem *tmp_obj = exchange_item_list; tmp_obj; tmp_obj = tmp_obj->next) {
-			if (GET_EXCHANGE_ITEM(tmp_obj)->get_unique_id() == j->get_unique_id()) {
-				str =  fmt::format("продается на базаре, лот #{}\r\n", GET_EXCHANGE_ITEM_LOT(tmp_obj));
+		for (const auto &tmp_obj : exchange_items) {
+			if (GET_EXCHANGE_ITEM(&tmp_obj)->get_unique_id() == j->get_unique_id()) {
+				str =  fmt::format("продается на базаре, лот #{}\r\n", GET_EXCHANGE_ITEM_LOT(&tmp_obj));
 				break;
 			}
 		}
@@ -1342,7 +1342,7 @@ void do_stat(CharData *ch, char *argument, int cmd, int/* subcmd*/) {
 			if (target.empty()) {
 				SendMsgToChar("Карму какого игрока?\r\n", ch);
 			} else {
-				if ((victim = target_resolver::FindPlayerVis(ch, target)) != nullptr) {
+				if ((victim = target_resolver::FindPlayer(ch, target)) != nullptr) {
 					DoStatKarma(ch, victim);
 					return;
 				} else {

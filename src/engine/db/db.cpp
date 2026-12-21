@@ -134,7 +134,7 @@ std::map<long, CharData *> chardata_by_uid;
 std::unordered_set<CharData *> chardata_wait_list;
 std::unordered_set<CharData *> chardata_cooldown_list;
 int global_uid = 0;
-long top_idnum = 0;        // highest idnum in use
+long top_uid = 0;        // highest player uid in use
 
 int circle_restrict = 0;    // level of game restriction
 bool enable_world_checksum = false;	// enable world checksum calculation
@@ -3319,7 +3319,7 @@ void ZoneReset::ResetZoneEssential() {
 							}
 							mudlog(fmt::format("SYSERR: ...found instead: {} #{} (type {}, id {}, parent rnum {}), {}, комната {}",
 									obj_to->get_short_description(), obj_to->get_vnum(),
-									NAME_BY_ITEM(obj_to->get_type()), obj_to->get_id(), obj_to->get_parent_rnum(),
+									NAME_BY_ITEM(obj_to->get_type()), obj_to->get_uid(), obj_to->get_parent_rnum(),
 									where, get_room_where_obj(obj_to)),
 								NRM, kLvlGod, SYSLOG, true);
 							reset_cmd.command = '*';
@@ -3483,6 +3483,7 @@ void ZoneReset::ResetZoneEssential() {
 						auto trig = read_trigger(reset_cmd.arg2);
 						if (add_trigger(SCRIPT(tmob).get(), trig, -1)) {
 							add_trig_to_owner(-1, trig_index[reset_cmd.arg2]->vnum, GET_MOB_VNUM(tmob));
+							character_list.update_random_trigger_mob(tmob);
 						} else {
 							ExtractTrigger(trig);
 						}

@@ -68,10 +68,13 @@ struct LuaWaitState {
 	long actor_uid = 0;
 	long victim_uid = 0;
 	object_id_t object_id = 0;
+	object_id_t target_id = 0;
 	std::weak_ptr<Script> owner_script;
 	bool waiting = false;
 	bool finished = false;
 	bool cancelled = false;
+	// Корутина сейчас внутри lua_resume: ее поток освобождает тот, кто ее запустил.
+	bool running = false;
 };
 
 struct LuaSpellHandlerEntry {
@@ -103,7 +106,6 @@ class LuaWaitTriggerObserver : public TriggerEventObserver {
 	unsigned long long m_wait_id;
 };
 
-CharData *ResolveCharacterByUid(long uid);
 ObjData *ResolveObjectById(object_id_t id);
 RoomRnum ResolveObjectRoom(ObjData *obj, int depth = 0);
 RoomRnum ResolveOwnerRoom(const LuaTriggerContext &ctx);
@@ -215,7 +217,7 @@ sol::object BuildSpellRoomView(sol::state &lua, int vnum)
 {
 	return BuildRestrictedSpellView(lua, [&lua, vnum] {
 		const auto room = vnum >= 0 ? GetRoomRnum(static_cast<RoomVnum>(vnum)) : kNowhere;
-		return BuildRoomView(lua, LuaRoomView{room}, true, {});
+		return BuildRoomView(lua, LuaRoomView{room}, {});
 	}, ESpellViewKind::kRoom, "room");
 }
 
@@ -2380,6 +2382,7 @@ void RetireLuaState(const std::shared_ptr<LuaWaitState> &state)
 	state->ctx.victim = nullptr;
 	state->ctx.owner_obj = nullptr;
 	state->ctx.object = nullptr;
+	state->ctx.target = nullptr;
 	state->ctx.owner_room = nullptr;
 	state->runtime = LuaRuntimeContext{};
 }
@@ -2476,7 +2479,6 @@ class LuaWaitRegistry {
 			trigger_list.unregister_remove_observer(state->runtime.trigger, state->trigger_observer);
 		}
 		state->trigger_observer.reset();
-		ReleaseLuaReferences(state);
 		state->finished = true;
 		m_state_ids.erase(state.get());
 		m_waits.erase(it);
@@ -2484,7 +2486,13 @@ class LuaWaitRegistry {
 		{
 			RemoveExecClone(state);
 		}
-		RetireLuaState(state);
+		// Триггер может снять сам себя, например purge своего предмета: тогда поток еще
+		// выполняется, и освободить его можно только после выхода из lua_resume.
+		if (!state->running)
+		{
+			ReleaseLuaReferences(state);
+			RetireLuaState(state);
+		}
 	}
 
 	void Cancel(unsigned long long id,
@@ -2546,7 +2554,7 @@ class LuaWaitRegistry {
 		}
 
 		std::vector<unsigned long long> ids;
-		const auto owner_obj_id = obj->get_id();
+		const auto owner_obj_id = obj->get_uid();
 		for (const auto &[id, state] : m_waits)
 		{
 			if (state->owner_obj_id == owner_obj_id)
@@ -2628,9 +2636,16 @@ class LuaWaitRegistry {
 		{
 			LuaRuntimeLimitsScope limits(state->thread, budget);
 			state->waiting = false;
+			state->running = true;
 			status = (lua_resume)(state->thread, 0);
+			state->running = false;
 		}
 		HandleResumeResult(id, *state, status);
+		if (state->finished)
+		{
+			ReleaseLuaReferences(state);
+			RetireLuaState(state);
+		}
 	}
 
 	bool Schedule(LuaRuntimeContext runtime, int pulses)
@@ -2693,6 +2708,7 @@ class LuaWaitRegistry {
 		state.ctx.actor = state.actor_uid != 0 ? ResolveCharacterByUid(state.actor_uid) : nullptr;
 		state.ctx.victim = state.victim_uid != 0 ? ResolveCharacterByUid(state.victim_uid) : nullptr;
 		state.ctx.object = state.object_id != 0 ? ResolveObjectById(state.object_id) : nullptr;
+		state.ctx.target = state.target_id != 0 ? ResolveObjectById(state.target_id) : nullptr;
 		state.runtime.owner_obj = state.ctx.owner_obj;
 		state.runtime.owner_room = ResolveOwnerRoom(state.ctx);
 		return true;
@@ -2724,18 +2740,6 @@ class LuaWaitRegistry {
 	std::vector<DeferredExecCloneCleanup> m_deferred_exec_clones;
 };
 
-CharData *ResolveCharacterByUid(long uid)
-{
-	CharData *result = nullptr;
-	character_list.foreach([uid, &result](const CharData::shared_ptr &ch) {
-		if (!result && ch && ch->get_uid() == uid && !ch->purged())
-		{
-			result = ch.get();
-		}
-	});
-	return result;
-}
-
 ObjData *ResolveObjectById(object_id_t id)
 {
 	if (id == 0)
@@ -2743,7 +2747,7 @@ ObjData *ResolveObjectById(object_id_t id)
 		return nullptr;
 	}
 
-	auto obj = world_objects.find_by_id(id);
+	auto obj = world_objects.find_by_uid(id);
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
 }
 
@@ -2840,7 +2844,9 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 
 	LuaExecutionBudget budget;
 	LuaRuntimeLimitsScope limits(state->thread, budget);
+	state->running = true;
 	const auto status = (lua_resume)(state->thread, 1);
+	state->running = false;
 	if (status == LUA_YIELD)
 	{
 		return state->runtime.default_result;
@@ -2875,6 +2881,18 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 }
 
 } // namespace
+
+CharData *ResolveCharacterByUid(long uid)
+{
+	CharData *result = nullptr;
+	character_list.foreach([uid, &result](const CharData::shared_ptr &ch) {
+		if (!result && ch && ch->get_uid() == uid && !ch->purged())
+		{
+			result = ch.get();
+		}
+	});
+	return result;
+}
 
 bool CanLuaTriggerWait(Trigger *trigger)
 {
@@ -2911,10 +2929,11 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 		state->procedure = *procedure;
 	}
 	state->owner_uid = ctx.owner ? ctx.owner->get_uid() : 0;
-	state->owner_obj_id = ctx.owner_obj ? ctx.owner_obj->get_id() : 0;
+	state->owner_obj_id = ctx.owner_obj ? ctx.owner_obj->get_uid() : 0;
 	state->actor_uid = ctx.actor ? ctx.actor->get_uid() : 0;
 	state->victim_uid = ctx.victim ? ctx.victim->get_uid() : 0;
-	state->object_id = ctx.object ? ctx.object->get_id() : 0;
+	state->object_id = ctx.object ? ctx.object->get_uid() : 0;
+	state->target_id = ctx.target ? ctx.target->get_uid() : 0;
 	if (ctx.owner)
 	{
 		state->owner_script = ctx.owner->script;
@@ -2983,7 +3002,12 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 
 	LuaWaitRegistry::Instance().Add(state);
 	const auto result = StartCoroutine(state);
-	if (!state->waiting)
+	if (state->finished)
+	{
+		ReleaseLuaReferences(state);
+		RetireLuaState(state);
+	}
+	else if (!state->waiting)
 	{
 		const auto wait_id = LuaWaitRegistry::Instance().FindId(state.get());
 		LuaWaitRegistry::Instance().Remove(wait_id);

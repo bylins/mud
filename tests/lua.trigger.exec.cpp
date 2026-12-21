@@ -156,7 +156,7 @@ class LuaTriggerExecTest : public ::testing::Test {
 		}
 		object_ = world_objects.create_raw_from_prototype_by_rnum(rnum);
 		EXPECT_TRUE(object_);
-		object_id_ = object_->get_id();
+		object_id_ = object_->get_uid();
 		return object_.get();
 	}
 
@@ -368,6 +368,25 @@ TEST_F(LuaTriggerExecTest, ObjectExtractionCancelsWaitingCloneSafely) {
 	lua_scripting::LuaScriptEngine::HeartbeatCleanup();
 	EXPECT_FALSE(trigger_list.has_triggers_with_rnum(child));
 	EXPECT_EQ(trig_index[child]->total_online, 0);
+}
+
+// Триггер снимает свой предмет и работает дальше: поток корутины нельзя освобождать до выхода из нее.
+TEST_F(LuaTriggerExecTest, TriggerPurgingItsOwnObjectFinishesSafely) {
+	auto *object = MakeObject();
+	const int rnum = AddPrototype(7461, R"(
+		ctx.owner:purge()
+		local sum = 0
+		for i = 1, 100 do
+			sum = sum + #tostring(i)
+		end
+		return sum - 185
+	)", OBJ_TRIGGER);
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[rnum]->proto;
+	context.owner_obj = object;
+	context.trigger_type = OBJ_TRIGGER;
+	EXPECT_EQ(Run(rnum, context), 7);
+	EXPECT_TRUE(object->get_extracted_list());
 }
 
 TEST_F(LuaTriggerExecTest, RepeatedLaunchesUseIndependentClones) {

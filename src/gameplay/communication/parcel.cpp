@@ -395,7 +395,7 @@ void CollectObjIds(std::unordered_set<long> &ids) {
 	for (const auto &receiver : parcel_list) {
 		for (const auto &sender : receiver.second) {
 			for (const auto &node : sender.second) {
-				ids.insert(node.obj_->get_id());
+				ids.insert(node.obj_->get_uid());
 			}
 		}
 	}
@@ -845,7 +845,7 @@ std::string FindParcelObj(const ObjData *obj) {
 	for (ParcelListType::const_iterator it = parcel_list.begin(); it != parcel_list.end(); ++it) {
 		for (SenderListType::const_iterator it2 = it->second.begin(); it2 != it->second.end(); ++it2) {
 			for (std::list<Node>::const_iterator it3 = it2->second.begin(); it3 != it2->second.end(); ++it3) {
-				if (obj->get_id() == it3->obj_->get_id()) {
+				if (obj->get_uid() == it3->obj_->get_uid()) {
 					std::string target = GetNameByUnique(it->first);
 					std::string sender = GetNameByUnique(it2->first);
 					

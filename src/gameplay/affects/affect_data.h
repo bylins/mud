@@ -160,7 +160,8 @@ void affect_total(CharData *ch);
 void affect_modify(CharData *ch, EApply loc, int mod, EAffect bitv, bool add);
 // issue #4005: per-instance пометки передаются типизированным набором (AffectFlags), а не словом:
 // флаги аффектов живут в четырёх плоскостях, и в 32-битное слово влезает только нулевая.
-void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag = {});
+// recalc = false: пересчёт не делается, вызывающий ОБЯЗАН позвать affect_total сам.
+void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag = {}, bool recalc = true);
 // #3675: то же, но флаги экземпляра берутся как есть, без affects.xml. Для аффекта, флаги которого
 // заданы явно: dgaffect с параметром флагов и загрузка из сейва, где флаги записаны (поле '@').
 void affect_to_char_with_own_flags(CharData *ch, const Affect<EApply> &af);

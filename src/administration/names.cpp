@@ -361,12 +361,8 @@ void do_name(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
-	CharData *vict;
-	if ((vict = target_resolver::FindPlayerVis(ch, name)) != nullptr) {
-		if (!(vict = target_resolver::FindPlayer(ch, name))) {
-			SendMsgToChar("Нет такого игрока.\r\n", ch);
-			return;
-		}
+	CharData *vict = target_resolver::FindPlayer(ch, name);
+	if (vict) {
 		go_name(ch, vict, action);
 	} else {
 		vict = new Player; // TODO: переделать на стек

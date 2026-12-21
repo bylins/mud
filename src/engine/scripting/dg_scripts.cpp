@@ -353,7 +353,7 @@ ObjData *get_obj_in_list(const char *name, ObjData *list) {
 		id = atoi(name + 1);
 
 		for (i = list; i; i = i->get_next_content()) {
-			if (id == i->get_id()) {
+			if (id == i->get_uid()) {
 				return i;
 			}
 		}
@@ -374,7 +374,7 @@ ObjData *get_obj_in_list(const char *name, const ObjData::obj_list_t &list) {
 	if (*name == UID_OBJ) {
 		id = atoi(name + 1);
 		for (auto i : list) {
-			if (id == i->get_id()) {
+			if (id == i->get_uid()) {
 				return i;
 			}
 		}
@@ -401,7 +401,7 @@ ObjData *get_object_in_equip(CharData *ch, const char *name) {
 
 		for (j = 0; j < EEquipPos::kNumEquipPos; j++)
 			if ((obj = GET_EQ(ch, j)))
-				if (id == obj->get_id())
+				if (id == obj->get_uid())
 					return (obj);
 	} else {
 		snprintf(tmp, sizeof(tmpname), "%s", name);
@@ -485,7 +485,7 @@ int find_id_by_obj_vnum(int vnum, int num = 0) {
 	if (!objs.empty()) {
 		for (auto it : objs) {
 			if (count++ == num) {
-				return it->get_id();
+				return it->get_uid();
 			}
 		}
 	}
@@ -561,7 +561,7 @@ ObjData *get_obj(const char *name, int/* vnum*/) {
 
 	if (*name == UID_OBJ) {
 		id = atoi(name + 1);
-		const auto result = world_objects.find_by_id(id);
+		const auto result = world_objects.find_by_uid(id);
 		return result.get();
 	} else {
 		const auto result = world_objects.find_by_name(name);
@@ -690,7 +690,7 @@ ObjData *get_obj_by_obj(ObjData *obj, const char *name) {
 		if (*name == UID_OBJ) {
 			id = atoi(name + 1);
 
-			if (id == obj->get_in_obj()->get_id()) {
+			if (id == obj->get_in_obj()->get_uid()) {
 				return obj->get_in_obj();
 			}
 		} else if (isname(name, obj->get_in_obj()->get_aliases())) {
@@ -707,7 +707,7 @@ ObjData *get_obj_by_obj(ObjData *obj, const char *name) {
 	if (*name == UID_OBJ) {
 		id = atoi(name + 1);
 
-		i = world_objects.find_by_id(id).get();
+		i = world_objects.find_by_uid(id).get();
 	} else {
 		i = world_objects.find_by_name(name).get();
 	}
@@ -726,12 +726,12 @@ ObjData *get_obj_by_room(RoomData *room, const char *name) {
 		id = atoi(name + 1);
 
 		for (auto obj : room->contents) {
-			if (id == obj->get_id()) {
+			if (id == obj->get_uid()) {
 				return obj;
 			}
 		}
 
-		return world_objects.find_by_id(id).get();
+		return world_objects.find_by_uid(id).get();
 	} else {
 		for (auto obj : room->contents) {
 			if (isname(name, obj->get_aliases())) {
@@ -757,13 +757,13 @@ ObjData *get_obj_by_char(CharData *ch, char *name) {
 		id = atoi(name + 1);
 		if (ch) {
 			for (obj = ch->carrying; obj; obj = obj->get_next_content()) {
-				if (id == obj->get_id()) {
+				if (id == obj->get_uid()) {
 					return obj;
 				}
 			}
 		}
 
-		return world_objects.find_by_id(id).get();
+		return world_objects.find_by_uid(id).get();
 	} else {
 		if (ch) {
 			for (obj = ch->carrying; obj; obj = obj->get_next_content()) {
@@ -799,16 +799,7 @@ void script_trigger_check(int mode) {
 
 	switch (mode) {
 		case MOB_TRIGGER:
-			for (auto ch : character_list) {
-				if (ch->purged())
-					return;
-				if (SCRIPT(ch)->has_triggers()) {
-					auto sc = SCRIPT(ch).get();
-					if (IS_SET(SCRIPT_TYPES(sc), MTRIG_RANDOM) || IS_SET(SCRIPT_TYPES(sc), MTRIG_RANDOM_GLOBAL)) {
-						random_mtrigger(ch.get());
-					}
-				}
-			}
+			character_list.foreach_random_trigger_mob(random_mtrigger);
 		break;
 		case OBJ_TRIGGER:
 			world_objects.foreach_named_obj([](ObjData *obj) {
@@ -1191,6 +1182,7 @@ void do_attach(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 					if (add_trigger(SCRIPT(victim).get(), trig, loc)) {
 						add_trig_to_owner(-1, tn, GET_MOB_VNUM(victim));
 						timechange_register_mob(victim);
+						character_list.update_random_trigger_mob(victim);
 					} else {
 						ExtractTrigger(trig);
 					}
@@ -1640,7 +1632,7 @@ void find_replacement(void *go,
 						uid_type = UID_CHAR;
 						break;
 
-					case OBJ_TRIGGER: uid = ((ObjData *) go)->get_id();
+					case OBJ_TRIGGER: uid = ((ObjData *) go)->get_uid();
 						uid_type = UID_OBJ;
 						break;
 
@@ -1814,6 +1806,7 @@ void find_replacement(void *go,
 			} else if (!str_cmp(field, "people") && num > 0) {
 				snprintf(str, str_size, "%d", trgvar_in_room(num));
 			} else if (!str_cmp(field, "zonenpc") && num > 0) {
+				std::string uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1823,11 +1816,18 @@ void find_replacement(void *go,
 					for (const auto ch : world[rrn]->people) {
 						if (!ch->IsNpc() || IsCharmice(ch))
 							continue;
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids += fmt::format("{}{} ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (!uids.empty()) {
+					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
+				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zonechar") && num > 0) {
+				std::string uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1839,22 +1839,36 @@ void find_replacement(void *go,
 							continue;
 						if (GET_INVIS_LEV(ch) > 0)
 							continue;
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids += fmt::format("{}{} ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (!uids.empty()) {
+					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
+				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zonepc") && num > 0) {
+				std::string uids;
 				int from = 0, to = 0;
 				GetZoneRooms(GetZoneRnum(num), &from , &to);
 				for (auto d = descriptor_list; d; d = d->next) {
 					if (d->state != EConState::kPlaying || GET_INVIS_LEV(d->character) > 0)
 						continue;
 					if (d->character->in_room >= from && d->character->in_room <= to) {
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, d->character->get_uid());
+						uids += fmt::format("{}{} ", UID_CHAR, d->character->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (!uids.empty()) {
+					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
+				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "zoneall") && num > 0) {
+				std::string uids;
 				int from =0, to = 0;
 				auto result = GetZoneRooms(GetZoneRnum(num), &from , &to);
 				if (result == 0) {
@@ -1862,10 +1876,16 @@ void find_replacement(void *go,
 				}
 				for (RoomRnum rrn = from; rrn <= to; rrn++) {
 					for (const auto ch : world[rrn]->people) {
-						snprintf(str + strlen(str), kMaxTrglineLength, "%c%ld ", UID_CHAR, ch->get_uid());
+						uids += fmt::format("{}{} ", UID_CHAR, ch->get_uid());
 					}
 				}
-				str[strlen(str) - 1] = '\0';
+				if (!uids.empty()) {
+					uids.pop_back();
+				}
+				if (uids.size() >= str_size) {
+					trig_log(trig, fmt::format("{}({}): список не влез в строку и обрезан, {} байт из {}", field, num, str_size - 1, uids.size()));
+				}
+				snprintf(str, str_size, "%s", uids.c_str());
 			} else if (!str_cmp(field, "runestonevnums")) {
 				const auto &runestone_vnums = MUD::Runestones().GetVnumRoster();
 				auto result = fmt::format("{}", fmt::join(runestone_vnums, " "));
@@ -3074,7 +3094,7 @@ void find_replacement(void *go,
 					if (!GET_EQ(mob, pos))
 						*str = '\0';
 					else
-						snprintf(str, str_size, "%c%ld", UID_OBJ, GET_EQ(mob, pos)->get_id());
+						snprintf(str, str_size, "%c%ld", UID_OBJ, GET_EQ(mob, pos)->get_uid());
 				}
 			} else if (!str_cmp(field, "haveobj") || !str_cmp(field, "haveobjs")) {
 				int pos;
@@ -3090,7 +3110,7 @@ void find_replacement(void *go,
 				}
 
 				if (tmp_obj) {
-					snprintf(str, str_size, "%c%ld", UID_OBJ, tmp_obj->get_id());
+					snprintf(str, str_size, "%c%ld", UID_OBJ, tmp_obj->get_uid());
 				} else {
 					snprintf(str, str_size, "0");
 				}
@@ -3328,7 +3348,7 @@ void find_replacement(void *go,
 			else if (!str_cmp(field, "objs")) {
 				size_t str_length = strlen(str);
 				for (tmp_obj = mob->carrying; tmp_obj; tmp_obj = tmp_obj->get_next_content()) {
-					int n = snprintf(tmp, kMaxTrglineLength, "%c%ld ", UID_OBJ, tmp_obj->get_id());
+					int n = snprintf(tmp, kMaxTrglineLength, "%c%ld ", UID_OBJ, tmp_obj->get_uid());
 					if (str_length + n < kMaxTrglineLength) // not counting the terminating null character
 					{
 						strncpy(str + str_length, tmp, str_size - str_length - 1);
@@ -3471,7 +3491,7 @@ void find_replacement(void *go,
 				snprintf(str, str_size, "%s.%s", first.c_str(), second.c_str());
 			}
 		} else if (!str_cmp(field, "id")) {
-			snprintf(str, str_size, "%c%ld", UID_OBJ, obj->get_id());
+			snprintf(str, str_size, "%c%ld", UID_OBJ, obj->get_uid());
 		} else if (!str_cmp(field, "unique")) {
 			if (!obj->get_unique_id()) {
 				InitUid(obj);
@@ -3777,7 +3797,7 @@ void find_replacement(void *go,
 				return;
 			}
 			if (*subfield == UID_OBJ) {
-				obj_to = world_objects.find_by_id(atoi(subfield + 1)).get();
+				obj_to = world_objects.find_by_uid(atoi(subfield + 1)).get();
 				if (!(obj_to
 					&& obj_to->get_type() == EObjType::kContainer)) {
 					trig_log(trig, "object.put: объект-приемник не найден или не является контейнером");
@@ -3902,7 +3922,7 @@ void find_replacement(void *go,
 			if (obj->get_type() == EObjType::kContainer) {
 				size_t str_length = strlen(str);
 				for (auto temp = obj->get_contains(); temp; temp = temp->get_next_content()) {
-					int n = snprintf(tmp, kMaxTrglineLength, "%c%ld ", UID_OBJ, temp->get_id());
+					int n = snprintf(tmp, kMaxTrglineLength, "%c%ld ", UID_OBJ, temp->get_uid());
 					if (str_length + n < kMaxTrglineLength) { // not counting the terminating null character
 					strncpy(str + str_length, tmp, str_size - str_length - 1);
 					str_length += n;
@@ -4074,7 +4094,7 @@ void find_replacement(void *go,
 
 			size_t str_length = strlen(str);
 			for (auto obj : world[inroom]->contents) {
-				int n = snprintf(tmp, kMaxTrglineLength, "%c%ld ", UID_OBJ, obj->get_id());
+				int n = snprintf(tmp, kMaxTrglineLength, "%c%ld ", UID_OBJ, obj->get_uid());
 				if (str_length + n < kMaxTrglineLength) // not counting the terminating null character
 				{
 					strncpy(str + str_length, tmp, str_size - str_length - 1);
@@ -4937,7 +4957,7 @@ namespace {
 						   c->get_uid());
 	}
 	if (o) {
-		return fmt::format("предмет '{}' #{} uid {}", o->get_short_description(), GET_OBJ_VNUM(o), o->get_id());
+		return fmt::format("предмет '{}' #{} uid {}", o->get_short_description(), GET_OBJ_VNUM(o), o->get_uid());
 	}
 	if (r) {
 		return fmt::format("комната #{}", r->vnum);
@@ -5040,6 +5060,7 @@ void process_attach(void * /*go*/, Script * /*sc*/, Trigger *trig, int /*type*/,
 	if (c) {
 		if (add_trigger(SCRIPT(c).get(), newtrig, -1)) {
 			add_trig_to_owner(trig_index[trig->get_rnum()]->vnum, trig_index[trignum]->vnum, GET_MOB_VNUM(c));
+			character_list.update_random_trigger_mob(c);
 			// issue #4207: временная диагностика, отключена -- состав триггеров смотрим статом; вернуть -- раскомментировать
 			// trig_log_quiet(trig, fmt::format("attach {} прикреплён: {}, теперь на цели: {}",
 			//       trignum_s, DescribeTriggerTarget(c, nullptr, nullptr),
@@ -5584,7 +5605,7 @@ std::string ListAllObjsByVnum(MobVnum mvn) {
 	std::stringstream ss;
 
 	world_objects.foreach_with_vnum(mvn, [&ss](const ObjData::shared_ptr &i) {
-		ss << UID_OBJ << i->get_id() << " ";
+		ss << UID_OBJ << i->get_uid() << " ";
 	});
 	if (!ss.str().empty()) {
 		str = ss.str();
