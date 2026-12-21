@@ -55,6 +55,7 @@ class LuaCharFieldsTest : public lua_trigger_test::LuaTriggerTestBase {
 		// ctx.victim виден только в комнате события.
 		player_->in_room = owner_->in_room;
 		character_list.push_front(player_);
+		chardata_by_uid[player_->get_uid()] = player_.get();
 		return player_.get();
 	}
 

@@ -49,6 +49,7 @@ class LuaTriggerExecTest : public ::testing::Test {
 		owner_->SetFlag(EMobFlag::kNpc);
 		owner_->set_uid(910001);
 		character_list.push_front(owner_);
+		chardata_by_uid[owner_->get_uid()] = owner_.get();
 		ClearWorldVars();
 	}
 
@@ -75,6 +76,7 @@ class LuaTriggerExecTest : public ::testing::Test {
 			}
 			top_of_world = world.empty() ? kNowhere : static_cast<RoomRnum>(world.size() - 1);
 		}
+		chardata_by_uid.clear();
 		character_list.remove(owner_);
 		owner_.reset();
 		character_list.purge();
@@ -201,9 +203,11 @@ TEST_F(LuaTriggerExecTest, MobExecInheritsContextAndChildFalseDoesNotStopParent)
 	auto actor = std::make_shared<CharData>();
 	actor->set_uid(910002);
 	character_list.push_front(actor);
+	chardata_by_uid[actor->get_uid()] = actor.get();
 	auto victim = std::make_shared<CharData>();
 	victim->set_uid(910003);
 	character_list.push_front(victim);
+	chardata_by_uid[victim->get_uid()] = victim.get();
 	const int parent = AddPrototype(7000, R"(
 		if not mud.exec(7001, ctx.owner) then return 9 end
 		return 42
