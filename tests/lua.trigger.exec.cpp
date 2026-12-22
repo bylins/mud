@@ -310,6 +310,29 @@ TEST_F(LuaTriggerExecTest, ActorTargetRequiresRegisteredViewAndOriginalRoom) {
 	EXPECT_EQ(Run(parent, context), 13);
 }
 
+TEST_F(LuaTriggerExecTest, RoomEnterActorFromNeighbourRoomIsVisible) {
+	auto *room = MakeRoom();
+	auto *from = new RoomData();
+	from->vnum = 930000;
+	world.insert(world.end() - 1, from);
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+	const int trigger = AddPrototype(7212, R"(
+		return ctx.actor.uid == 910001 and ctx.actor.roomVnum == 930000 and 42 or 13
+	)", WLD_TRIGGER);
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[trigger]->proto;
+	context.trigger_type = WLD_TRIGGER;
+	context.owner_room = room;
+	context.actor = owner_.get();
+
+	owner_->in_room = GetRoomRnum(from->vnum);
+	EXPECT_EQ(Run(trigger, context), 42);
+	owner_->in_room = kNowhere;
+	world.erase(world.end() - 2);
+	delete from;
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+}
+
 TEST_F(LuaTriggerExecTest, WaitingCloneLivesUntilResumeThenIsRemoved) {
 	const int child = AddPrototype(7301, R"(
 		mud.world.set(79, 'phase', 1)
