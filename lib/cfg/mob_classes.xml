@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <mob_classes>
     <global_vars>
-        <lvl_per_dungeon_difficulty val="5"/>
-        <boss_add_lvl val="5"/>
-        <remort_weight_in_levels val="0"/>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="5"/>
+        <remort_weight_in_levels val="1"/>
     </global_vars>
     <!-- Правила чистки умений и заклинаний после пересчёта. Мобу данжа применяются <everywhere>, потом
          <dungeon>; мобу обычной зоны — <everywhere>, потом <regular_zone>. if_skill / if_spell: есть хоть
@@ -27,950 +28,950 @@
     <mobclass id="kUndefined" mode="kEnabled">
         <name eng="Undefined"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kBoss" mode="kEnabled">
         <name eng="Boss"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kTrash" mode="kEnabled">
         <name eng="Trash"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kTank" mode="kEnabled">
         <name eng="Tank"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kMelleeDmg" mode="kEnabled">
         <name eng="MelleeDmg"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kArcher" mode="kEnabled">
         <name eng="Archer"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kRogue" mode="kEnabled">
         <name eng="Rogue"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kBackstab" base="20" low_increment="1" threshold_mort="45" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kBackstab" base="0.6666666667" low_level_increment="0.6666666667" high_level_increment="0.6666666667" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kMageDmg" mode="kEnabled">
         <name eng="MageDmg"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kMageBuff" mode="kEnabled">
         <name eng="MageBuff"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 
     <mobclass id="kHealer" mode="kEnabled">
         <name eng="Healer"/>
         <base_stats>
-            <stat id="kStr" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kDex" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCon" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kWis" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kInt" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
-            <stat id="kCha" base="15" low_increment="1" threshold_mort="35" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
         </base_stats>
 
         <savings>
-            <saving id="kReflex" base="0" low_increment="-0" threshold_mort="11" increment="-6" deviation_type="0" deviation="0"/>
-            <saving id="kWill" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kStability" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
-            <saving id="kCritical" base="0" low_increment="-0" threshold_mort="11" increment="-5" deviation_type="0" deviation="0"/>
+            <saving id="kReflex" base="0"/>
+            <saving id="kWill" base="0"/>
+            <saving id="kStability" base="0"/>
+            <saving id="kCritical" base="0"/>
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="70" low_increment="2.8" threshold_mort="40" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kPunch" base="80" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kAirMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kFireMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kWaterMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kEarthMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLightMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kDarkMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kMindMagic" base="1" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <skill id="kLifeMagic" base="10" low_increment="0.7" threshold_mort="30" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
+            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="3" low_increment="0.4" threshold_mort="10" increment="0" deviation_type="1" deviation="0"/>
+            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
-            <resistance id="kFire" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kAir" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kWater" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kEarth" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kVitality" base="0" low_increment="0" threshold_mort="10" increment="0.6" deviation_type="0" deviation="0"/>
-            <resistance id="kMind" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kImmunity" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kDark" base="0" low_increment="0" threshold_mort="20" increment="0.5" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kPhysicResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kAffectResist" base="0" low_increment="0.05" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="0"/>
+            <resistance id="kAir" base="0"/>
+            <resistance id="kWater" base="0"/>
+            <resistance id="kEarth" base="0"/>
+            <resistance id="kVitality" base="0"/>
+            <resistance id="kMind" base="0"/>
+            <resistance id="kImmunity" base="0"/>
+            <resistance id="kDark" base="0"/>
+            <resistance id="kMagicResist" base="0"/>
+            <resistance id="kPhysicResist" base="0"/>
+            <resistance id="kAffectResist" base="0"/>
         </resistances>
 
         <combat_stats>
-            <param id="kArmour" base="0" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kAbsorb" base="0" low_increment="0" threshold_mort="10" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kDamNoDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kDamSizeDice" base="4" low_increment="0.5" threshold_mort="10" increment="0.36" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="0" low_increment="1" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kDamroll" base="1" low_increment="0.5" threshold_mort="20" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kMorale" base="10" low_increment="0" threshold_mort="10" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-7" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="0" low_increment="1" threshold_mort="50" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitPoints" base="1800" low_increment="0" threshold_mort="0" increment="60" deviation_type="1" deviation="0"/>
-            <param id="kSize" base="10" low_increment="0" threshold_mort="5" increment="1" deviation_type="0" deviation="0"/>
-            <param id="kExp" base="100000" low_increment="0" threshold_mort="17" increment="5000" deviation_type="1" deviation="0"/>
-            <param id="kLikesWork" base="15" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="0" low_increment="0" threshold_mort="20" increment="0.1" deviation_type="0" deviation="0"/>
-            <param id="kSpellPower" base="0" low_increment="0" threshold_mort="0" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kArmour" base="0"/>
+            <param id="kAbsorb" base="0"/>
+            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
+            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
+            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
+            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
+            <param id="kPhysDamage" base="0"/>
+            <param id="kSpellPower" base="0"/>
         </combat_stats>
 
         <feats>
-            <feat id="kBerserker" threshold_mort="100"/>
-            <feat id="kBlindFight" threshold_mort="100"/>
-            <feat id="kParryArrow" threshold_mort="100"/>
-            <feat id="kImpregnable" threshold_mort="100"/>
-            <feat id="kWoodenSkin" threshold_mort="100"/>
-            <feat id="kIronSkin" threshold_mort="100"/>
-            <feat id="kPowerAttack" threshold_mort="100"/>
-            <feat id="kLightingReflex" threshold_mort="100"/>
-            <feat id="kWarriorSpirit" threshold_mort="100"/>
-            <feat id="kGreatFortitude" threshold_mort="100"/>
-            <feat id="kSplendidHealth" threshold_mort="100"/>
-            <feat id="kCombatCasting" threshold_mort="100"/>
-            <feat id="kPunchFocus" threshold_mort="100"/>
-            <feat id="kPunchMaster" threshold_mort="100"/>
-            <feat id="kLuckyGuy" threshold_mort="100"/>
-            <feat id="kBestDestiny" threshold_mort="100"/>
-            <feat id="kGreatPowerAttack" threshold_mort="100"/>
-            <feat id="kStrongImmunity" threshold_mort="100"/>
-            <feat id="kMobility" threshold_mort="100"/>
-            <feat id="kInjure" threshold_mort="100"/>
-            <feat id="kStrengthConcentration" threshold_mort="100"/>
+            <feat id="kBerserker" min_level="130"/>
+            <feat id="kBlindFight" min_level="130"/>
+            <feat id="kParryArrow" min_level="130"/>
+            <feat id="kImpregnable" min_level="130"/>
+            <feat id="kWoodenSkin" min_level="130"/>
+            <feat id="kIronSkin" min_level="130"/>
+            <feat id="kPowerAttack" min_level="130"/>
+            <feat id="kLightingReflex" min_level="130"/>
+            <feat id="kWarriorSpirit" min_level="130"/>
+            <feat id="kGreatFortitude" min_level="130"/>
+            <feat id="kSplendidHealth" min_level="130"/>
+            <feat id="kCombatCasting" min_level="130"/>
+            <feat id="kPunchFocus" min_level="130"/>
+            <feat id="kPunchMaster" min_level="130"/>
+            <feat id="kLuckyGuy" min_level="130"/>
+            <feat id="kBestDestiny" min_level="130"/>
+            <feat id="kGreatPowerAttack" min_level="130"/>
+            <feat id="kStrongImmunity" min_level="130"/>
+            <feat id="kMobility" min_level="130"/>
+            <feat id="kInjure" min_level="130"/>
+            <feat id="kStrengthConcentration" min_level="130"/>
 
-            <feat id="kLiveShield" threshold_mort="100"/>
-            <feat id="kSlashMaster" threshold_mort="100"/>
+            <feat id="kLiveShield" min_level="130"/>
+            <feat id="kSlashMaster" min_level="130"/>
         </feats>
     </mobclass>
 </mob_classes>

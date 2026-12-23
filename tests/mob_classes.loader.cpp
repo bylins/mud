@@ -27,9 +27,10 @@ protected:
 
 // After Load with test_initial.xml, global vars and kBoss should be present.
 TEST_F(MobClassesLoaderTest, Load_SetsGlobalVarsAndMobClass) {
-	EXPECT_EQ(3, mob_classes::GetLvlPerDungeonDifficulty());
-	EXPECT_EQ(7, mob_classes::GetBossAddLvl());
-	EXPECT_EQ(4, mob_classes::GetRemortWeightInLevels());
+	EXPECT_EQ(20, mob_classes::GetLowLevelThreshold());
+	EXPECT_EQ(3, mob_classes::GetRemortsPerDungeonDifficulty());
+	EXPECT_EQ(7, mob_classes::GetBossAddRemorts());
+	EXPECT_DOUBLE_EQ(4.0, mob_classes::GetRemortWeightInLevels());
 	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
 }
 
@@ -43,9 +44,10 @@ TEST_F(MobClassesLoaderTest, Reload_WithGlobalVarsInXml_ReplacesData) {
 	parser_wrapper::DataNode updated("data/mob_classes/test_updated.xml");
 	loader.Reload(updated);
 
-	EXPECT_EQ(5, mob_classes::GetLvlPerDungeonDifficulty());
-	EXPECT_EQ(10, mob_classes::GetBossAddLvl());
-	EXPECT_EQ(2, mob_classes::GetRemortWeightInLevels());
+	EXPECT_EQ(25, mob_classes::GetLowLevelThreshold());
+	EXPECT_EQ(5, mob_classes::GetRemortsPerDungeonDifficulty());
+	EXPECT_EQ(10, mob_classes::GetBossAddRemorts());
+	EXPECT_DOUBLE_EQ(0.5, mob_classes::GetRemortWeightInLevels());
 	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
 	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kBoss));
 }
@@ -57,9 +59,55 @@ TEST_F(MobClassesLoaderTest, Reload_OldGlobalVarsFormat_ValuesKept) {
 	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
 	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_global_vars.xml"));
 
-	EXPECT_EQ(3, mob_classes::GetLvlPerDungeonDifficulty());
-	EXPECT_EQ(7, mob_classes::GetBossAddLvl());
-	EXPECT_EQ(4, mob_classes::GetRemortWeightInLevels());
+	EXPECT_EQ(20, mob_classes::GetLowLevelThreshold());
+	EXPECT_EQ(3, mob_classes::GetRemortsPerDungeonDifficulty());
+	EXPECT_EQ(7, mob_classes::GetBossAddRemorts());
+	EXPECT_DOUBLE_EQ(4.0, mob_classes::GetRemortWeightInLevels());
+}
+
+// The level-based names (lvl_per_dungeon_difficulty, boss_add_lvl) are not read as their remort-based
+// replacements: levels must not silently turn into remorts. The values stay as they were.
+TEST_F(MobClassesLoaderTest, Reload_OldGlobalVarNames_NotRead) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_global_names.xml"));
+
+	EXPECT_EQ(3, mob_classes::GetRemortsPerDungeonDifficulty());
+	EXPECT_EQ(7, mob_classes::GetBossAddRemorts());
+}
+
+// A parameter in the old format (low_increment, threshold_mort, increment) is a parse error, not a
+// parameter with zero increments: the reload is canceled and the previous classes stay.
+TEST_F(MobClassesLoaderTest, Reload_OldParamFormat_Refused) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_param_format.xml"));
+
+	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
+	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kTank));
+}
+
+// The shipped cfg/mob_classes.xml is in the current format: every <mobclass> in it loads. A class that
+// fails to parse (an old attribute, a typo) is dropped from the table, and its mobs would silently fall
+// back to kUndefined or not be recalculated at all.
+TEST_F(MobClassesLoaderTest, ShippedConfig_AllClassesLoad) {
+	const std::string path = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.xml";
+	parser_wrapper::DataNode data(path);
+	std::size_t classes = 0;
+	for (const auto &node : data.Children("mobclass")) {
+		(void) node;
+		++classes;
+	}
+	ASSERT_GT(classes, 0u);
+
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode(path));
+	std::size_t loaded = 0;
+	for (const auto &info : MUD::MobClasses()) {
+		(void) info;
+		++loaded;
+	}
+	EXPECT_EQ(classes, loaded);
 }
 
 // <savings> and <skills> are optional, like the other sections. A class without one of them must
@@ -73,21 +121,21 @@ TEST_F(MobClassesLoaderTest, MissingSection_LaterSectionsStillParsed) {
 	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
 	const auto &no_savings = MUD::MobClasses()[EMobClass::kTrash];
 	EXPECT_TRUE(no_savings.savings_map.empty());
-	EXPECT_EQ(11, no_savings.base_stats_map.at(EBaseStat::kStr).base);
-	EXPECT_EQ(12, no_savings.resists_map.at(EResist::kFire).base);
+	EXPECT_FLOAT_EQ(11, no_savings.base_stats_map.at(EBaseStat::kStr).base);
+	EXPECT_FLOAT_EQ(12, no_savings.resists_map.at(EResist::kFire).base);
 	ASSERT_TRUE(no_savings.has_hit_points);
-	EXPECT_EQ(13, no_savings.hit_points.base);
+	EXPECT_FLOAT_EQ(13, no_savings.hit_points.base);
 	EXPECT_STREQ("TrashEng", no_savings.GetAbbr());
-	EXPECT_EQ(14, no_savings.mob_skills_map.at(ESkill::kPunch).base);
-	EXPECT_EQ(15, no_savings.mob_spells_map.at(ESpell::kCureLight).base);
-	EXPECT_EQ(16, no_savings.mob_feats_map.at(EFeat::kBerserker));
+	EXPECT_FLOAT_EQ(14, no_savings.mob_skills_map.at(ESkill::kPunch).base);
+	EXPECT_FLOAT_EQ(15, no_savings.mob_spells_map.at(ESpell::kCureLight).base);
+	EXPECT_EQ(46, no_savings.mob_feats_map.at(EFeat::kBerserker));
 
 	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
 	const auto &no_skills = MUD::MobClasses()[EMobClass::kBoss];
-	EXPECT_EQ(21, no_skills.savings_map.at(ESaving::kWill).base);
+	EXPECT_FLOAT_EQ(21, no_skills.savings_map.at(ESaving::kWill).base);
 	EXPECT_TRUE(no_skills.mob_skills_map.empty());
-	EXPECT_EQ(25, no_skills.mob_spells_map.at(ESpell::kCureLight).base);
-	EXPECT_EQ(26, no_skills.mob_feats_map.at(EFeat::kBerserker));
+	EXPECT_FLOAT_EQ(25, no_skills.mob_spells_map.at(ESpell::kCureLight).base);
+	EXPECT_EQ(56, no_skills.mob_feats_map.at(EFeat::kBerserker));
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

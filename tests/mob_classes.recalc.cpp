@@ -95,9 +95,10 @@ TEST_F(MobClassesRecalc, SavesNotInClass_KeepMobValues) {
 
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 10, 0));
 
-	// level 30 + boss_add_lvl 10 = 40; will = round(21 * 40 / 30) = 28
-	EXPECT_EQ(40, GetRealLevel(mob.get()));
-	EXPECT_EQ(28, CalcSaving(mob.get(), mob.get(), ESaving::kWill, false));
+	// The boss keeps level 30 and gets boss_add_remorts 10 on top of its 10 remorts; the will save is flat.
+	EXPECT_EQ(30, GetRealLevel(mob.get()));
+	EXPECT_EQ(20, mob->get_remort());
+	EXPECT_EQ(21, CalcSaving(mob.get(), mob.get(), ESaving::kWill, false));
 	EXPECT_EQ(7, GetSave(mob.get(), ESaving::kCritical));
 	EXPECT_EQ(8, GetSave(mob.get(), ESaving::kStability));
 	EXPECT_EQ(9, GetSave(mob.get(), ESaving::kReflex));
@@ -182,51 +183,102 @@ TEST_F(MobClassesRecalc, MobOwnValue_NotInCompetition) {
 	EXPECT_EQ(7, GET_DR(mob));
 }
 
-// A difficulty step moves the experience level by lvl_per_dungeon_difficulty from the config, as it
-// moves the mob level. Before the fix the experience level moved by a hardcoded 5.
-TEST_F(MobClassesRecalc, ExpLevel_UsesLvlPerDifficulty) {
+// A difficulty step adds remorts_per_dungeon_difficulty remorts (10 in the test file), not levels. The
+// experience is counted by the player's level and those remorts: 10 + 10 * 24 + 10 * 5 + 2 * 10 = 320.
+TEST_F(MobClassesRecalc, Difficulty_AddsRemorts) {
 	LoadClasses("data/mob_classes/test_exp_difficulty.xml");
 
 	auto mob = MakeMob();
 	mob->set_role(RoleBit(EMobClass::kTrash), true);
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 30, 0, 1));
-	// mob level 30 + 10; exp level 30 + 10 = 40: 300 * 40 / 30
-	EXPECT_EQ(40, GetRealLevel(mob.get()));
-	EXPECT_EQ(400, mob->get_exp());
+	EXPECT_EQ(30, GetRealLevel(mob.get()));
+	EXPECT_EQ(10, mob->get_remort());
+	EXPECT_EQ(320, mob->get_exp());
 }
 
-// Below level 1 the experience is divided by 1 + the number of whole difficulty steps under it.
-// Player level 6, difficulty -1: exp level 6 - 10 = -4, five levels under 1, one step: 10 / 2.
-// With the old 5 the exp level was 1 and nothing was divided.
-TEST_F(MobClassesRecalc, ExpLevelUnderflow_UsesLvlPerDifficulty) {
+// A negative difficulty takes remorts away, but not below zero. Player level 6, remorts 5, difficulty -1:
+// remorts 0, experience 10 + 10 * 5 = 60 by the player's level; the mob itself gets the dungeon floor 15.
+TEST_F(MobClassesRecalc, NegativeDifficulty_RemortsNotBelowZero) {
 	LoadClasses("data/mob_classes/test_exp_difficulty.xml");
 
 	auto mob = MakeMob();
 	mob->set_role(RoleBit(EMobClass::kTrash), true);
-	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 6, 0, -1));
-	EXPECT_EQ(5, mob->get_exp());
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 6, 5, -1));
+	EXPECT_EQ(15, GetRealLevel(mob.get()));
+	EXPECT_EQ(0, mob->get_remort());
+	EXPECT_EQ(60, mob->get_exp());
 }
 
-// Remorts raise the mob level by remort_weight_in_levels each (2 in the test file), in any zone.
-// Difficulty counts only in a dungeon: a regular zone has none, whatever was passed. The class
-// experience (kExp) is applied only in a dungeon: a regular zone mob keeps the experience its zone gives.
-TEST_F(MobClassesRecalc, Level_RemortsEverywhere_DifficultyAndExpOnlyInDungeon) {
+// Remorts no longer add levels: the mob keeps its level and gets the remorts. Difficulty counts only in a
+// dungeon: a regular zone has none, whatever was passed. The class experience (kExp) is applied only in a
+// dungeon: a regular zone mob keeps the experience its zone gives.
+TEST_F(MobClassesRecalc, Remorts_DifficultyAndExpOnlyInDungeon) {
 	LoadClasses("data/mob_classes/test_exp_difficulty.xml");
 
 	auto regular = MakeMob();
 	regular->set_role(RoleBit(EMobClass::kTrash), true);
 	regular->set_exp(123);
 	EXPECT_TRUE(ApplyMobParams(regular.get(), kRegularZone, 30, 5, 1));
-	// 30 + 5 * 2
-	EXPECT_EQ(40, GetRealLevel(regular.get()));
+	EXPECT_EQ(30, GetRealLevel(regular.get()));
+	EXPECT_EQ(5, regular->get_remort());
 	EXPECT_EQ(123, regular->get_exp());
 
 	auto dungeon = MakeMob();
 	dungeon->set_role(RoleBit(EMobClass::kTrash), true);
 	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 5, 1));
-	// 30 + 5 * 2 + 1 * 10; the experience level is 30 + 10: 300 * 40 / 30
-	EXPECT_EQ(50, GetRealLevel(dungeon.get()));
-	EXPECT_EQ(400, dungeon->get_exp());
+	// remorts 5 + 1 * 10; experience 10 + 10 * 24 + 10 * 5 + 2 * 15
+	EXPECT_EQ(30, GetRealLevel(dungeon.get()));
+	EXPECT_EQ(15, dungeon->get_remort());
+	EXPECT_EQ(330, dungeon->get_exp());
+}
+
+// The parameter formula (test_formula.xml): morale base 10, +1 per low level and +4 per high level (above
+// 25); a remort adds 0.5, plus 0.1 per low level and 0.2 per high level.
+TEST_F(MobClassesRecalc, Formula_LowAndHighLevels_Remorts) {
+	LoadClasses("data/mob_classes/test_formula.xml");
+
+	const auto morale = [](int level, int remorts) {
+		auto mob = MakeMob();
+		mob->set_role(RoleBit(EMobClass::kTrash), true);
+		EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, level, remorts, 0));
+		return GET_MORALE(mob);
+	};
+	EXPECT_EQ(10, morale(1, 0));
+	EXPECT_EQ(10 + 24, morale(25, 0));
+	EXPECT_EQ(10 + 24 + 4 * 5, morale(30, 0));
+	// 54 + 10 * (0.5 + 0.1 * 24 + 0.2 * 5)
+	EXPECT_EQ(54 + 39, morale(30, 10));
+	// 19 + 10 * (0.5 + 0.1 * 9)
+	EXPECT_EQ(19 + 14, morale(10, 10));
+	EXPECT_EQ(10 + 5, morale(1, 10));
+}
+
+// A half written in decimals rounds as written: 0.7 + 0.7 * 14 = 10.5 gives 11, although in binary the sum
+// is 10.4999... A file converted from the old formula (base / 30 per level) hits such halves often.
+TEST_F(MobClassesRecalc, Formula_DecimalHalfRoundsUp) {
+	LoadClasses("data/mob_classes/test_formula.xml");
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 15, 0, 0));
+	EXPECT_EQ(11, GET_HR(mob));
+}
+
+// A feat comes at an effective level (level + remorts * remort_weight_in_levels), here 40: level 30 with
+// 10 remorts gets it, with 9 does not. A feat the mob had but the class gives only later is taken away.
+TEST_F(MobClassesRecalc, Feat_ByEffectiveLevel) {
+	LoadClasses("data/mob_classes/test_formula.xml");
+
+	auto with = MakeMob();
+	with->set_role(RoleBit(EMobClass::kTrash), true);
+	EXPECT_TRUE(ApplyMobParams(with.get(), kRegularZone, 30, 10, 0));
+	EXPECT_TRUE(with->HaveFeat(EFeat::kBerserker));
+
+	auto without = MakeMob();
+	without->set_role(RoleBit(EMobClass::kTrash), true);
+	without->SetFeat(EFeat::kBerserker);
+	EXPECT_TRUE(ApplyMobParams(without.get(), kRegularZone, 30, 9, 0));
+	EXPECT_FALSE(without->HaveFeat(EFeat::kBerserker));
 }
 
 // kUndefined is the fallback class: a role without its own class is recalculated by it. A kTrash mob
@@ -456,13 +508,13 @@ class MobAutobalance : public MobClassesRecalc {
 	}
 };
 
-// Remorts 0 are pulled up to the zone minimum 5: morale (30 + 2 * 5) * 10 / 30 = 13. The prototype keeps
+// Remorts 0 are pulled up to the zone minimum 5: morale 10 + 9 + 2 * 5 = 29. The prototype keeps
 // the author's morale 3 and level 10.
 TEST_F(MobAutobalance, BalancedCopy_PrototypeUntouched) {
 	ASSERT_EQ(1u, mob_autobalance::Count());
 	const CharData *balanced = mob_autobalance::FindBalancedProto(0);
 	ASSERT_NE(nullptr, balanced);
-	EXPECT_EQ(13, GET_MORALE(balanced));
+	EXPECT_EQ(29, GET_MORALE(balanced));
 	EXPECT_EQ(10, GET_SPELL_MEM(balanced, ESpell::kCureLight));
 
 	EXPECT_EQ(3, GET_MORALE(&proto()));
@@ -473,15 +525,16 @@ TEST_F(MobAutobalance, BalancedCopy_PrototypeUntouched) {
 // A loaded mob copies the balanced values.
 TEST_F(MobAutobalance, LoadedMob_CopiesBalanced) {
 	const auto mob = Load();
-	EXPECT_EQ(13, GET_MORALE(mob));
+	EXPECT_EQ(29, GET_MORALE(mob));
 	EXPECT_EQ(10, GET_SPELL_MEM(mob.get(), ESpell::kCureLight));
+	EXPECT_EQ(5, mob->get_remort());
 }
 
-// Remorts above the range are pulled down to the zone maximum 10: (30 + 2 * 10) * 10 / 30 = 17.
+// Remorts above the range are pulled down to the zone maximum 10: 10 + 9 + 2 * 10 = 39.
 TEST_F(MobAutobalance, RemortsClampedToZoneRange) {
 	proto().set_remort(30);
 	mob_autobalance::RebuildMob(0);
-	EXPECT_EQ(17, GET_MORALE(Load()));
+	EXPECT_EQ(39, GET_MORALE(Load()));
 }
 
 // A zone without the flag has no balanced copies: its mobs load as they are.
@@ -504,23 +557,23 @@ TEST_F(MobAutobalance, LowLevelMob_KeepsItsLevel) {
 // by RebuildMob, and a changed zone range by RebuildZone.
 TEST_F(MobAutobalance, Rebuild_PicksUpChanges) {
 	proto().set_level(30);
-	EXPECT_EQ(13, GET_MORALE(Load()));
+	EXPECT_EQ(29, GET_MORALE(Load()));
 	mob_autobalance::RebuildMob(0);
-	EXPECT_EQ(30 + 2 * 5, GET_MORALE(Load()));
+	EXPECT_EQ(10 + 29 + 2 * 5, GET_MORALE(Load()));
 
 	zone_->autobalance_remort_min = 10;
 	zone_->autobalance_remort_max = 10;
 	mob_autobalance::RebuildZone(zone_rnum());
-	EXPECT_EQ(30 + 2 * 10, GET_MORALE(Load()));
+	EXPECT_EQ(10 + 29 + 2 * 10, GET_MORALE(Load()));
 }
 
 // Recalculating the affects resets a mob's add_abils from its prototype. For an autobalanced mob that is
-// the balanced copy: the morale stays 13 instead of falling back to 3.
+// the balanced copy: the morale stays 29 instead of falling back to 3.
 TEST_F(MobAutobalance, AffectTotal_KeepsBalancedValues) {
 	const auto mob = Load();
 	mob->in_room = 1;
 	affect_total(mob.get());
-	EXPECT_EQ(13, GET_MORALE(mob));
+	EXPECT_EQ(29, GET_MORALE(mob));
 }
 
 // Spell charges refill up to the balanced charges, not to the prototype's.
@@ -529,18 +582,19 @@ TEST_F(MobAutobalance, SpellRefill_UsesBalancedCharges) {
 	EXPECT_EQ(10, GET_SPELL_MEM(&mob_autobalance::GetProtoFor(mob.get()), ESpell::kCureLight));
 }
 
-// A boss always gets the top of the zone's range, whatever its own remorts, and 5 more levels on top:
-// remorts 10 at level 15, morale (30 + 2 * 10) * 15 / 30 = 25.
-TEST_F(MobAutobalance, Boss_GetsMaxRemortsAndBossLevels) {
+// A boss always gets the top of the zone's range, whatever its own remorts, and boss_add_remorts 5 on top:
+// remorts 15 at its own level 10, morale 10 + 9 + 2 * 15 = 49.
+TEST_F(MobAutobalance, Boss_GetsMaxRemortsAndBossRemorts) {
 	proto().set_role(RoleBit(EMobClass::kBoss), true);
 	mob_autobalance::RebuildMob(0);
 	auto mob = Load();
-	EXPECT_EQ(15, GetRealLevel(mob.get()));
-	EXPECT_EQ(25, GET_MORALE(mob));
+	EXPECT_EQ(10, GetRealLevel(mob.get()));
+	EXPECT_EQ(15, mob->get_remort());
+	EXPECT_EQ(49, GET_MORALE(mob));
 
 	proto().set_remort(7);
 	mob_autobalance::RebuildMob(0);
-	EXPECT_EQ(25, GET_MORALE(Load()));
+	EXPECT_EQ(49, GET_MORALE(Load()));
 }
 
 // A mob flagged for manual balance gets no balanced copy, even in an autobalanced zone: it loads as the

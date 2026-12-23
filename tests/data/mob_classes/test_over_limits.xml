@@ -2,28 +2,29 @@
 <!-- mob_classes XML for unit tests: every value is far outside the mob limits (mob_limits.h) -->
 <mob_classes>
     <global_vars>
-        <lvl_per_dungeon_difficulty val="5"/>
-        <boss_add_lvl val="10"/>
-        <remort_weight_in_levels val="0"/>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="10"/>
+        <remort_weight_in_levels val="1"/>
     </global_vars>
     <mobclass id="kTrash" mode="kEnabled">
         <base_stats>
-            <stat id="kStr" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="1000"/>
         </base_stats>
         <resistances>
-            <resistance id="kFire" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
-            <resistance id="kMagicResist" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="1000"/>
+            <resistance id="kMagicResist" base="1000"/>
         </resistances>
         <combat_stats>
-            <param id="kMorale" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kInitiative" base="-1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kCastSuccess" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kHitroll" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kPhysDamage" base="5000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
-            <param id="kSize" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kMorale" base="1000"/>
+            <param id="kInitiative" base="-1000"/>
+            <param id="kCastSuccess" base="1000"/>
+            <param id="kHitroll" base="1000"/>
+            <param id="kPhysDamage" base="5000"/>
+            <param id="kSize" base="1000"/>
         </combat_stats>
         <spells>
-            <spell id="kCureLight" base="1000" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kCureLight" base="1000"/>
         </spells>
     </mobclass>
 </mob_classes>

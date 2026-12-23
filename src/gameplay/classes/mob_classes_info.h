@@ -27,12 +27,20 @@ std::optional<EMobClass> FindAvailableMobClassId(const CharData *ch, const std::
 
 namespace mob_classes {
 
-// Глобальные параметры перерасчёта уровня мобов, раздел <global_vars> в mob_classes.xml.
-// Уровень моба: уровень + перевоплощения * GetRemortWeightInLevels() + бонус босса
-// + (только в данже) сложность * GetLvlPerDungeonDifficulty().
-int GetLvlPerDungeonDifficulty();
-int GetBossAddLvl();
-int GetRemortWeightInLevels();
+// Глобальные параметры пересчёта мобов, раздел <global_vars> в mob_classes.xml.
+
+// Последний "низкий" уровень: до него включительно параметры растут по низким прибавкам, выше -- по высоким.
+int GetLowLevelThreshold();
+// Сколько перевоплощений добавляет одна ступень сложности данжа.
+int GetRemortsPerDungeonDifficulty();
+// Сколько перевоплощений дополнительно получает моб с ролью kBoss.
+int GetBossAddRemorts();
+// Сколько уровней стоит одно перевоплощение в эффективном уровне моба.
+double GetRemortWeightInLevels();
+
+// Эффективный уровень моба: уровень + перевоплощения * GetRemortWeightInLevels(). По нему моб получает
+// способности (<feats>), а не по одному уровню или одним перевоплощениям.
+int CalcEffectiveLevel(int level, int remorts);
 
 class MobClassesLoader : virtual public cfg_manager::ICfgLoader {
 public:
@@ -54,16 +62,26 @@ public:
     [[nodiscard]] const char *GetAbbr() const { return eng_name.c_str(); }
     void Print(CharData *ch, std::ostringstream &buffer) const;
 
+    // Параметр класса. Значение на уровне L с R перевоплощениями (без отклонения):
+    //   low  = min(L, T) - 1, high = max(0, L - T), T -- GetLowLevelThreshold();
+    //   base + low_level_increment * low + high_level_increment * high
+    //   + R * (remort_increment + low_level_remort_increment * low + high_level_remort_increment * high).
+    // На первом уровне без перевоплощений это ровно base.
     struct ParametersData {
-        int   base{0};
-        float low_increment{0.f};
-        int   threshold_mort{1};
-        float increment{0.f};
+        double base{0.0};
+        double low_level_increment{0.0};
+        double high_level_increment{0.0};
+        double remort_increment{0.0};
+        double low_level_remort_increment{0.0};
+        double high_level_remort_increment{0.0};
         // это показывает какой тип отклонения использовать
         // 0 - прибавление/вычитание, 1 - умножение
         int deviation_type{0};
         // на сколько отклоняемся
         float deviation{0.f};
+
+        // Значение на уровне level с remorts перевоплощениями, без отклонения.
+        [[nodiscard]] int Calc(int level, int remorts) const;
     };
 
     // Base stats (Str/Dex/Con/Wis/Int/Cha)
@@ -135,30 +153,9 @@ public:
         return mob_spells_map.find(id) != mob_spells_map.end();
     }
 
-    // Feats (binary: has / not has)
+    // Feats (binary: has / not has): способность -> эффективный уровень, с которого моб её получает.
     std::unordered_map<EFeat, int> mob_feats_map;
     void PrintMobFeatsTable(CharData *ch, std::ostringstream &buffer) const;
-
-    auto GetBaseStatBase(EBaseStat id) const { return base_stats_map.at(id).base; }
-    auto GetBaseStatIncrement(EBaseStat id) const { return base_stats_map.at(id).increment; }
-    auto GetBaseStatDeviation(EBaseStat id) const { return base_stats_map.at(id).deviation; }
-
-    auto GetSavingBase(ESaving id) const { return savings_map.at(id).base; }
-    auto GetSavingIncrement(ESaving id) const { return savings_map.at(id).increment; }
-    auto GetSavingDeviation(ESaving id) const { return savings_map.at(id).deviation; }
-
-    auto GetResistBase(EResist id) const { return resists_map.at(id).base; }
-    auto GetResistIncrement(EResist id) const { return resists_map.at(id).increment; }
-    auto GetResistDeviation(EResist id) const { return resists_map.at(id).deviation; }
-
-    auto GetMobSkillBase(ESkill id) const { return mob_skills_map.at(id).base; }
-    auto GetMobSkillIncrement(ESkill id) const { return mob_skills_map.at(id).increment; }
-    auto GetMobSkillDeviation(ESkill id) const { return mob_skills_map.at(id).deviation; }
-    auto GetMobLowSkillIncrement(ESkill id) const { return mob_skills_map.at(id).low_increment; }
-
-    auto GetMobSpellBase(ESpell id) const { return mob_spells_map.at(id).base; }
-    auto GetMobSpellIncrement(ESpell id) const { return mob_spells_map.at(id).increment; }
-    auto GetMobSpellDeviation(ESpell id) const { return mob_spells_map.at(id).deviation; }
 
     inline bool IsFeatConfigured(EFeat feat_id) const {
         return mob_feats_map.find(feat_id) != mob_feats_map.end();

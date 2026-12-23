@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- mob_classes XML for unit tests: zone autobalancing. Values grow by 2 per remort (threshold 100, so
-     every remort counts at low_increment) and scale by level / 30. A boss gets 5 more levels. -->
+<!-- mob_classes XML for unit tests: zone autobalancing. Morale is 10 at level 1, +1 per level and +2 per
+     remort; spell charges are flat. A boss gets 5 more remorts. -->
 <mob_classes>
     <global_vars>
-        <lvl_per_dungeon_difficulty val="5"/>
-        <boss_add_lvl val="5"/>
-        <remort_weight_in_levels val="0"/>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="5"/>
+        <remort_weight_in_levels val="1"/>
     </global_vars>
     <mobclass id="kTrash" mode="kEnabled">
         <combat_stats>
-            <param id="kMorale" base="30" low_increment="2" threshold_mort="100" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kMorale" base="10" low_level_increment="1" high_level_increment="1" remort_increment="2"/>
         </combat_stats>
         <spells>
-            <spell id="kCureLight" base="30" low_increment="0" threshold_mort="100" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kCureLight" base="10"/>
         </spells>
     </mobclass>
 </mob_classes>

@@ -2,42 +2,43 @@
 <!-- mob_classes XML for unit tests: each class lacks one optional section, the sections after it are present -->
 <mob_classes>
     <global_vars>
-        <lvl_per_dungeon_difficulty val="5"/>
-        <boss_add_lvl val="10"/>
-        <remort_weight_in_levels val="0"/>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="10"/>
+        <remort_weight_in_levels val="1"/>
     </global_vars>
     <!-- no <savings> -->
     <mobclass id="kTrash" mode="kEnabled">
         <base_stats>
-            <stat id="kStr" base="11" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <stat id="kStr" base="11"/>
         </base_stats>
         <resistances>
-            <resistance id="kFire" base="12" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <resistance id="kFire" base="12"/>
         </resistances>
         <combat_stats>
-            <param id="kHitPoints" base="13" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kHitPoints" base="13"/>
         </combat_stats>
         <name rus="Trash" eng="TrashEng"/>
         <skills>
-            <skill id="kPunch" base="14" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kPunch" base="14"/>
         </skills>
         <spells>
-            <spell id="kCureLight" base="15" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kCureLight" base="15"/>
         </spells>
         <feats>
-            <feat id="kBerserker" threshold_mort="16"/>
+            <feat id="kBerserker" min_level="46"/>
         </feats>
     </mobclass>
     <!-- no <skills> -->
     <mobclass id="kBoss" mode="kEnabled">
         <savings>
-            <saving id="kWill" base="21" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <saving id="kWill" base="21"/>
         </savings>
         <spells>
-            <spell id="kCureLight" base="25" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <spell id="kCureLight" base="25"/>
         </spells>
         <feats>
-            <feat id="kBerserker" threshold_mort="26"/>
+            <feat id="kBerserker" min_level="56"/>
         </feats>
     </mobclass>
 </mob_classes>

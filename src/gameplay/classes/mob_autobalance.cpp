@@ -55,7 +55,7 @@ void Build(MobRnum rnum) {
 	if (proto.IsFlagged(EMobFlag::kManualBalance)) {
 		return;
 	}
-	// Босс всегда получает верхний край диапазона зоны (добавку уровня босса к нему прибавит
+	// Босс всегда получает верхний край диапазона зоны (добавку перевоплощений босса к нему прибавит
 	// ApplyMobParams), остальные -- свои перевоплощения, сдвинутые в диапазон.
 	const int remort_max = std::max(zone.autobalance_remort_min, zone.autobalance_remort_max);
 	const int remorts = proto.get_role(RoleBit(EMobClass::kBoss))

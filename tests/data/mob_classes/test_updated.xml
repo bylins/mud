@@ -2,17 +2,18 @@
 <!-- Minimal mob_classes XML for unit tests: updated state with kTrash (no kBoss) -->
 <mob_classes>
     <global_vars>
-        <lvl_per_dungeon_difficulty val="5"/>
-        <boss_add_lvl val="10"/>
-        <remort_weight_in_levels val="2"/>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="5"/>
+        <boss_add_remorts val="10"/>
+        <remort_weight_in_levels val="0.5"/>
     </global_vars>
     <mobclass id="kTrash" mode="kEnabled">
         <name rus="Trash" eng="Trash"/>
         <savings>
-            <saving id="kWill" base="0" low_increment="0" threshold_mort="1" increment="-1" deviation_type="0" deviation="0"/>
+            <saving id="kWill" base="0" remort_increment="-1"/>
         </savings>
         <skills>
-            <skill id="kUndefined" base="50" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <skill id="kUndefined" base="50"/>
         </skills>
     </mobclass>
 </mob_classes>

@@ -15,6 +15,9 @@
 #include "gameplay/classes/mob_autobalance.h"
 
 #include <algorithm>
+#include <cmath>
+#include <string>
+#include <type_traits>
 
 std::optional<EMobClass> FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name) {
     for (const auto &it: MUD::MobClasses()) {
@@ -39,43 +42,113 @@ using MobItemPtr = MobClassInfoBuilder::ItemPtr;
 
 namespace {
 
-    // Сколько уровней добавляет одна ступень сложности данжа
-    int g_lvl_per_dungeon_difficulty = 0;
+    // Последний "низкий" уровень параметров класса
+    int g_low_level_threshold = 25;
 
-    // Сколько уровней дополнительно получает моб с ролью kBoss
-    int g_boss_add_lvl = 0;
+    // Сколько перевоплощений добавляет одна ступень сложности данжа
+    int g_remorts_per_dungeon_difficulty = 1;
 
-    // Сколько уровней добавляет одно перевоплощение
-    int g_remort_weight_in_levels = 0;
+    // Сколько перевоплощений дополнительно получает моб с ролью kBoss
+    int g_boss_add_remorts = 0;
+
+    // Сколько уровней стоит одно перевоплощение в эффективном уровне
+    double g_remort_weight_in_levels = 1.0;
 
     // Читает <name val="..."/> из <global_vars>. Нет элемента или число битое -- ошибка в лог, значение
-    // остаётся прежним. Отрицательное значение считается нулём.
-    void ReadGlobalVar(DataNode global_vars, const char *name, int &value) {
+    // остаётся прежним. Значение ниже min считается равным min.
+    template<typename T>
+    void ReadGlobalVar(DataNode global_vars, const char *name, T &value, T min) {
         if (!global_vars.GoToChild(name)) {
-            err_log("mob_classes.xml: в <global_vars> нет <%s val=\"...\"/>, оставляю прежнее значение (%d).",
-                    name, value);
+            err_log("mob_classes.xml: в <global_vars> нет <%s val=\"...\"/>, оставляю прежнее значение (%s).",
+                    name, std::to_string(value).c_str());
             return;
         }
         try {
-            value = std::max(0, parse::ReadAsInt(global_vars.GetValue("val")));
+            const char *text = global_vars.GetValue("val");
+            if constexpr (std::is_same_v<T, int>) {
+                value = std::max(min, parse::ReadAsInt(text));
+            } else {
+                value = std::max(min, parse::ReadAsDouble(text));
+            }
         } catch (...) {
-            err_log("mob_classes.xml: некорректный <%s val=\"...\"/>, оставляю прежнее значение (%d).",
-                    name, value);
+            err_log("mob_classes.xml: некорректный <%s val=\"...\"/>, оставляю прежнее значение (%s).",
+                    name, std::to_string(value).c_str());
         }
+    }
+
+    // Атрибуты параметра класса. Прибавки необязательны (по умолчанию 0), base обязателен.
+    constexpr const char *kParamIncrements[] = {
+        "low_level_increment", "high_level_increment", "remort_increment",
+        "low_level_remort_increment", "high_level_remort_increment",
+    };
+
+    double ReadOptionalDouble(const DataNode &node, const char *key) {
+        const char *text = node.GetValue(key);
+        return *text ? parse::ReadAsDouble(text) : 0.0;
+    }
+
+    // Читает параметр класса (base, прибавки, отклонение). Любой другой атрибут, кроме id, -- ошибка:
+    // так старый формат (low_increment, threshold_mort, increment) не прочитается молча как нули.
+    MobClassInfo::ParametersData ReadParametersData(const DataNode &node) {
+        for (const auto &[key, value] : node.Attributes()) {
+            if (key == "id" || key == "base" || key == "deviation_type" || key == "deviation"
+                || std::find_if(std::begin(kParamIncrements), std::end(kParamIncrements),
+                                [&key](const char *name) { return key == name; }) != std::end(kParamIncrements)) {
+                continue;
+            }
+            throw std::runtime_error("unknown attribute " + key);
+        }
+        MobClassInfo::ParametersData data;
+        data.base = parse::ReadAsDouble(node.GetValue("base"));
+        data.low_level_increment = ReadOptionalDouble(node, "low_level_increment");
+        data.high_level_increment = ReadOptionalDouble(node, "high_level_increment");
+        data.remort_increment = ReadOptionalDouble(node, "remort_increment");
+        data.low_level_remort_increment = ReadOptionalDouble(node, "low_level_remort_increment");
+        data.high_level_remort_increment = ReadOptionalDouble(node, "high_level_remort_increment");
+        const char *deviation_type = node.GetValue("deviation_type");
+        data.deviation_type = *deviation_type ? parse::ReadAsInt(deviation_type) : 0;
+        data.deviation = static_cast<float>(ReadOptionalDouble(node, "deviation"));
+        return data;
     }
 
 } // namespace
 
-int GetLvlPerDungeonDifficulty() {
-    return g_lvl_per_dungeon_difficulty;
+int GetLowLevelThreshold() {
+    return g_low_level_threshold;
 }
 
-int GetRemortWeightInLevels() {
+int GetRemortsPerDungeonDifficulty() {
+    return g_remorts_per_dungeon_difficulty;
+}
+
+int GetBossAddRemorts() {
+    return g_boss_add_remorts;
+}
+
+double GetRemortWeightInLevels() {
     return g_remort_weight_in_levels;
 }
 
-int GetBossAddLvl() {
-    return g_boss_add_lvl;
+int CalcEffectiveLevel(int level, int remorts) {
+    return level + static_cast<int>(std::lround(std::max(0, remorts) * g_remort_weight_in_levels));
+}
+
+namespace {
+constexpr double kRoundingNudge = 1e-6;
+} // namespace
+
+int MobClassInfo::ParametersData::Calc(int level, int remorts) const {
+    level = std::max(1, level);
+    remorts = std::max(0, remorts);
+    const int low = std::min(level, g_low_level_threshold) - 1;
+    const int high = std::max(0, level - g_low_level_threshold);
+    const double value = base
+        + low_level_increment * low
+        + high_level_increment * high
+        + remorts * (remort_increment + low_level_remort_increment * low + high_level_remort_increment * high);
+    // Прибавки пишутся десятичными дробями, а 0.7 в двоичном виде -- 0.6999...: ровная половина вроде 3.5
+    // иначе округлилась бы вниз. Сдвигаем на крошку от нуля, чтобы половина округлялась как записана.
+    return static_cast<int>(std::lround(value + std::copysign(kRoundingNudge, value)));
 }
 
 // ------- Loader -------
@@ -102,15 +175,26 @@ void MobClassesLoader::ParseGlobalVarsFromRoot(DataNode &data) {
     }
 
     // Старый формат хранил значения в атрибутах: <global_vars lvl_per_difficulty="5" boss_add_lvl="5"/>.
-    // Молча его не читаем и не пропускаем: иначе мобы тихо потеряли бы уровни сложности и босса.
+    // Молча его не читаем и не пропускаем: иначе мобы тихо потеряли бы сложность и добавку босса.
     if (!parse::AttrStr(data, "lvl_per_difficulty").empty() || !parse::AttrStr(data, "boss_add_lvl").empty()) {
         err_log("mob_classes.xml: формат <global_vars> сменился, значения теперь задаются вложенными тегами: "
-                "<lvl_per_dungeon_difficulty val=\"5\"/> <boss_add_lvl val=\"5\"/> <remort_weight_in_levels val=\"0\"/>.");
+                "<low_level_threshold val=\"25\"/> <remorts_per_dungeon_difficulty val=\"1\"/> "
+                "<boss_add_remorts val=\"0\"/> <remort_weight_in_levels val=\"1\"/>.");
+    }
+    // Сложность и добавка босса теперь в перевоплощениях, а не в уровнях: старые имена не читаем, чтобы
+    // уровни не стали перевоплощениями незаметно.
+    for (const char *old_name : {"lvl_per_dungeon_difficulty", "boss_add_lvl"}) {
+        if (data.GoToChild(old_name)) {
+            data.GoToParent();
+            err_log("mob_classes.xml: <%s> больше не читается: сложность и добавка босса задаются в "
+                    "перевоплощениях, <remorts_per_dungeon_difficulty> и <boss_add_remorts>.", old_name);
+        }
     }
 
-    ReadGlobalVar(data, "lvl_per_dungeon_difficulty", g_lvl_per_dungeon_difficulty);
-    ReadGlobalVar(data, "boss_add_lvl", g_boss_add_lvl);
-    ReadGlobalVar(data, "remort_weight_in_levels", g_remort_weight_in_levels);
+    ReadGlobalVar(data, "low_level_threshold", g_low_level_threshold, 1);
+    ReadGlobalVar(data, "remorts_per_dungeon_difficulty", g_remorts_per_dungeon_difficulty, 0);
+    ReadGlobalVar(data, "boss_add_remorts", g_boss_add_remorts, 0);
+    ReadGlobalVar(data, "remort_weight_in_levels", g_remort_weight_in_levels, 0.0);
 
     data.GoToParent();
 }
@@ -193,12 +277,7 @@ void MobClassInfoBuilder::ParseBaseStats(ItemPtr &info, DataNode &node) {
         EBaseStat id;
         try {
             id = parse::ReadAsConstant<EBaseStat>(stat_node.GetValue("id"));
-            stat_data.base = parse::ReadAsInt(stat_node.GetValue("base"));
-            stat_data.low_increment = parse::ReadAsFloat(stat_node.GetValue("low_increment"));
-            stat_data.threshold_mort = parse::ReadAsInt(stat_node.GetValue("threshold_mort"));
-            stat_data.increment = parse::ReadAsFloat(stat_node.GetValue("increment"));
-            stat_data.deviation_type = parse::ReadAsInt(stat_node.GetValue("deviation_type"));
-            stat_data.deviation = parse::ReadAsFloat(stat_node.GetValue("deviation"));
+            stat_data = ReadParametersData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect base stat format (wrong value: " << e.what() << ").";
@@ -225,12 +304,7 @@ void MobClassInfoBuilder::ParseSavingsData(ItemPtr &info, DataNode &node) {
         ESaving id;
         try {
             id = parse::ReadAsConstant<ESaving>(stat_node.GetValue("id"));
-            saving_data.base = parse::ReadAsInt(stat_node.GetValue("base"));
-            saving_data.low_increment = parse::ReadAsFloat(stat_node.GetValue("low_increment"));
-            saving_data.threshold_mort = parse::ReadAsInt(stat_node.GetValue("threshold_mort"));
-            saving_data.increment = parse::ReadAsFloat(stat_node.GetValue("increment"));
-            saving_data.deviation_type = parse::ReadAsInt(stat_node.GetValue("deviation_type"));
-            saving_data.deviation = parse::ReadAsFloat(stat_node.GetValue("deviation"));
+            saving_data = ReadParametersData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect base saving format (wrong value: " << e.what() << ").";
@@ -259,12 +333,7 @@ void MobClassInfoBuilder::ParseResistanceData(ItemPtr &info, DataNode &node) {
         const std::string id_str{id_cstr};
 
         try {
-            resistance_data.base = parse::ReadAsInt(stat_node.GetValue("base"));
-            resistance_data.low_increment = parse::ReadAsFloat(stat_node.GetValue("low_increment"));
-            resistance_data.threshold_mort = parse::ReadAsInt(stat_node.GetValue("threshold_mort"));
-            resistance_data.increment = parse::ReadAsFloat(stat_node.GetValue("increment"));
-            resistance_data.deviation_type = parse::ReadAsInt(stat_node.GetValue("deviation_type"));
-            resistance_data.deviation = parse::ReadAsFloat(stat_node.GetValue("deviation"));
+            resistance_data = ReadParametersData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect resistance format (wrong value: " << e.what() << ").";
@@ -320,12 +389,7 @@ void MobClassInfoBuilder::ParseCombatStatsData(ItemPtr &info, DataNode &node) {
         const std::string id_str{id_cstr};
 
         try {
-            data.base = parse::ReadAsInt(stat_node.GetValue("base"));
-            data.low_increment = parse::ReadAsFloat(stat_node.GetValue("low_increment"));
-            data.threshold_mort = parse::ReadAsInt(stat_node.GetValue("threshold_mort"));
-            data.increment = parse::ReadAsFloat(stat_node.GetValue("increment"));
-            data.deviation_type = parse::ReadAsInt(stat_node.GetValue("deviation_type"));
-            data.deviation = parse::ReadAsFloat(stat_node.GetValue("deviation"));
+            data = ReadParametersData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect combat stat format (wrong value: " << e.what() << ").";
@@ -401,12 +465,7 @@ void MobClassInfoBuilder::ParseMobSkillsData(ItemPtr &info, DataNode &node) {
         ESkill id;
         try {
             id = parse::ReadAsConstant<ESkill>(stat_node.GetValue("id"));
-            mob_skills_data.base = parse::ReadAsInt(stat_node.GetValue("base"));
-            mob_skills_data.low_increment = parse::ReadAsFloat(stat_node.GetValue("low_increment"));
-            mob_skills_data.threshold_mort = parse::ReadAsInt(stat_node.GetValue("threshold_mort"));
-            mob_skills_data.increment = parse::ReadAsFloat(stat_node.GetValue("increment"));
-            mob_skills_data.deviation_type = parse::ReadAsInt(stat_node.GetValue("deviation_type"));
-            mob_skills_data.deviation = parse::ReadAsFloat(stat_node.GetValue("deviation"));
+            mob_skills_data = ReadParametersData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect skill format (wrong value: " << e.what() << ").";
@@ -429,12 +488,7 @@ void MobClassInfoBuilder::ParseMobSpells(ItemPtr &info, DataNode &node) {
         try {
             id = parse::ReadAsConstant<ESpell>(spell_node.GetValue("id"));
 
-            spell_data.base = parse::ReadAsInt(spell_node.GetValue("base"));
-            spell_data.low_increment = parse::ReadAsFloat(spell_node.GetValue("low_increment"));
-            spell_data.threshold_mort = parse::ReadAsInt(spell_node.GetValue("threshold_mort"));
-            spell_data.increment = parse::ReadAsFloat(spell_node.GetValue("increment"));
-            spell_data.deviation_type = parse::ReadAsInt(spell_node.GetValue("deviation_type"));
-            spell_data.deviation = parse::ReadAsFloat(spell_node.GetValue("deviation"));
+            spell_data = ReadParametersData(spell_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect spell format (wrong value: " << e.what() << ").";
@@ -458,22 +512,22 @@ void MobClassInfoBuilder::ParseMobFeats(ItemPtr &info, DataNode &node) {
     void MobClassInfoBuilder::ParseMobFeatsData(ItemPtr &info, DataNode &node) {
     for (const auto &feat_node : node.Children("feat")) {
         EFeat feat_id{};
-        int threshold_mort = 1;
+        int min_level = 1;
 
         try {
+            // Старый порог в перевоплощениях (threshold_mort) молча как уровень не читаем.
+            if (*feat_node.GetValue("threshold_mort")) {
+                throw std::runtime_error("threshold_mort is replaced by min_level (effective level)");
+            }
             feat_id = parse::ReadAsConstant<EFeat>(feat_node.GetValue("id"));
-            threshold_mort = parse::ReadAsInt(feat_node.GetValue("threshold_mort"));
+            min_level = parse::ReadAsInt(feat_node.GetValue("min_level"));
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect feat format (wrong value: " << e.what() << ").";
             throw std::runtime_error(out.str());
         }
 
-        if (threshold_mort < 1) {
-            threshold_mort = 1;
-        }
-
-        info->mob_feats_map[feat_id] = threshold_mort;
+        info->mob_feats_map[feat_id] = std::max(1, min_level);
     }
 }
 
@@ -485,376 +539,140 @@ static const char *DeviationTypeToString(int deviation_type) {
 
 // ----- Print -----
 
+namespace {
+
+void AddParamHeader(table_wrapper::Table &table, const char *first_column) {
+    table << table_wrapper::kHeader
+          << first_column << "Base" << "LowLvl" << "HighLvl" << "Rem" << "LowLvlRem" << "HighLvlRem"
+          << "Grad" << "Deviation"
+          << table_wrapper::kEndRow;
+}
+
+void AddParamRow(table_wrapper::Table &table, const std::string &name, const MobClassInfo::ParametersData &data) {
+    table << name
+          << data.base
+          << data.low_level_increment
+          << data.high_level_increment
+          << data.remort_increment
+          << data.low_level_remort_increment
+          << data.high_level_remort_increment
+          << DeviationTypeToString(data.deviation_type)
+          << data.deviation
+          << table_wrapper::kEndRow;
+}
+
+void PrintTable(CharData *ch, std::ostringstream &buffer, const char *title, table_wrapper::Table &table) {
+    buffer << "\r\n" << kColorGrn << " " << title << ":" << kColorNrm << "\r\n";
+    table_wrapper::DecorateNoBorderTable(ch, table);
+    table_wrapper::PrintTableToStream(buffer, table);
+}
+
+} // namespace
+
 void MobClassInfo::PrintBaseStatsTable(CharData *ch, std::ostringstream &buffer) const {
     if (base_stats_map.empty()) {
         return;
     }
-
-    buffer << "\r\n" << kColorGrn << " Base stats:" << kColorNrm << "\r\n";
-
     table_wrapper::Table table;
-    table << table_wrapper::kHeader
-          << "Stat" << "Base" << "LowInc" << "IncThLvl" << "Inc" << "Grad" << "Deviation"
-          << table_wrapper::kEndRow;
-
-
-    for (const auto &stat_pair : base_stats_map) {
-        const auto &data = stat_pair.second;
-        table << NAME_BY_ITEM<EBaseStat>(stat_pair.first)
-              << data.base
-              << data.low_increment
-              << data.threshold_mort
-              << data.increment
-              << DeviationTypeToString(data.deviation_type)
-              << data.deviation
-              << table_wrapper::kEndRow;
+    AddParamHeader(table, "Stat");
+    for (const auto &[id, data] : base_stats_map) {
+        AddParamRow(table, NAME_BY_ITEM<EBaseStat>(id), data);
     }
-
-    table_wrapper::DecorateNoBorderTable(ch, table);
-    table_wrapper::PrintTableToStream(buffer, table);
+    PrintTable(ch, buffer, "Base stats", table);
 }
 
 void MobClassInfo::PrintSavingsTable(CharData *ch, std::ostringstream &buffer) const {
-    buffer << "\r\n" << kColorGrn << " Savings:" << kColorNrm << "\r\n";
-
     table_wrapper::Table table;
-    table << table_wrapper::kHeader
-    << "Saving" << "Base" << "LowInc" << "IncThLvl" << "Inc" << "Grad" << "Deviation"
-    << table_wrapper::kEndRow;
-    for (const auto &saving : savings_map) {
-        table << NAME_BY_ITEM<ESaving>(saving.first)
-              << saving.second.base
-              << saving.second.low_increment
-              << saving.second.threshold_mort
-              << saving.second.increment
-              << DeviationTypeToString(saving.second.deviation_type)
-              << saving.second.deviation
-              << table_wrapper::kEndRow;
+    AddParamHeader(table, "Saving");
+    for (const auto &[id, data] : savings_map) {
+        AddParamRow(table, NAME_BY_ITEM<ESaving>(id), data);
     }
-    table_wrapper::DecorateNoBorderTable(ch, table);
-    table_wrapper::PrintTableToStream(buffer, table);
+    PrintTable(ch, buffer, "Savings", table);
 }
 
 void MobClassInfo::PrintResistancesTable(CharData *ch, std::ostringstream &buffer) const {
-    buffer << "\r\n" << kColorGrn << " Resistances:" << kColorNrm << "\r\n";
-
     table_wrapper::Table table;
-    table << table_wrapper::kHeader
-          << "Resistance" << "Base" << "LowInc" << "IncThLvl" << "Inc" << "Grad" << "Deviation" << table_wrapper::kEndRow;
-
-    // Обычные резисты
-    for (const auto &resistance : resists_map) {
-        table << NAME_BY_ITEM<EResist>(resistance.first)
-              << resistance.second.base
-              << resistance.second.low_increment
-              << resistance.second.threshold_mort
-              << resistance.second.increment
-              << DeviationTypeToString(resistance.second.deviation_type)
-              << resistance.second.deviation
-              << table_wrapper::kEndRow;
+    AddParamHeader(table, "Resistance");
+    for (const auto &[id, data] : resists_map) {
+        AddParamRow(table, NAME_BY_ITEM<EResist>(id), data);
     }
-
     // Доп. резисты
     if (has_magic_resist) {
-        table << "MagicResist"
-              << magic_resist.base
-              << magic_resist.low_increment
-              << magic_resist.threshold_mort
-              << magic_resist.increment
-              << DeviationTypeToString(magic_resist.deviation_type)
-              << magic_resist.deviation
-              << table_wrapper::kEndRow;
+        AddParamRow(table, "MagicResist", magic_resist);
     }
     if (has_physical_resist) {
-        table << "PhysicResist"
-              << physical_resist.base
-              << physical_resist.low_increment
-              << physical_resist.threshold_mort
-              << physical_resist.increment
-              << DeviationTypeToString(physical_resist.deviation_type)
-              << physical_resist.deviation
-              << table_wrapper::kEndRow;
+        AddParamRow(table, "PhysicResist", physical_resist);
     }
     if (has_affect_resist) {
-        table << "AffectResist"
-              << affect_resist.base
-              << affect_resist.low_increment
-              << affect_resist.threshold_mort
-              << affect_resist.increment
-              << DeviationTypeToString(affect_resist.deviation_type)
-              << affect_resist.deviation
-              << table_wrapper::kEndRow;
+        AddParamRow(table, "AffectResist", affect_resist);
     }
-
-    table_wrapper::DecorateNoBorderTable(ch, table);
-    table_wrapper::PrintTableToStream(buffer, table);
+    PrintTable(ch, buffer, "Resistances", table);
 }
-
-
 
 void MobClassInfo::PrintCombatStatsTable(CharData *ch, std::ostringstream &buffer) const {
-    if (!has_armour
-        && !has_absorb
-        && !has_dam_n_dice
-        && !has_dam_s_dice
-        && !has_hitroll
-        && !has_morale
-        && !has_cast_success
-        && !has_hit_points
-        && !has_size
-        && !has_exp
-        && !has_likes_work
-        && !has_phys_damage
-        && !has_spell_power
-        && !has_initiative) {
-        return;
-        }
-
-    buffer << "\r\n" << kColorGrn << " Combat stats:" << kColorNrm << "\r\n";
-
+    const std::pair<bool, std::pair<const char *, const ParametersData *>> params[] = {
+        {has_armour, {"Armour", &armour}},
+        {has_absorb, {"Absorb", &absorb}},
+        {has_dam_n_dice, {"DamNoDice", &dam_n_dice}},
+        {has_dam_s_dice, {"DamSizeDice", &dam_s_dice}},
+        {has_hitroll, {"Hitroll", &hitroll}},
+        {has_damroll, {"Damroll", &damroll}},
+        {has_morale, {"Morale", &morale}},
+        {has_initiative, {"Initiative", &initiative}},
+        {has_cast_success, {"CastSuccess", &cast_success}},
+        {has_hit_points, {"HitPoints", &hit_points}},
+        {has_size, {"Size", &size}},
+        {has_exp, {"Exp", &exp}},
+        {has_likes_work, {"LikesWork", &likes_work}},
+        {has_phys_damage, {"+PhysDamage%", &phys_damage}},
+        {has_spell_power, {"+SpellPower%", &spell_power}},
+    };
     table_wrapper::Table table;
-    table << table_wrapper::kHeader
-          << "Param" << "Base" << "LowInc" << "IncThLvl" << "Inc" << "Grad" << "Deviation" << table_wrapper::kEndRow;
-
-    if (has_armour) {
-        table << "Armour"
-              << armour.base
-              << armour.low_increment
-              << armour.threshold_mort
-              << armour.increment
-              << DeviationTypeToString(armour.deviation_type)
-              << armour.deviation
-              << table_wrapper::kEndRow;
+    AddParamHeader(table, "Param");
+    bool any = false;
+    for (const auto &[has, param] : params) {
+        if (has) {
+            AddParamRow(table, param.first, *param.second);
+            any = true;
+        }
     }
-
-    if (has_absorb) {
-        table << "Absorb"
-              << absorb.base
-              << absorb.low_increment
-              << absorb.threshold_mort
-              << absorb.increment
-              << DeviationTypeToString(absorb.deviation_type)
-              << absorb.deviation
-              << table_wrapper::kEndRow;
+    if (any) {
+        PrintTable(ch, buffer, "Combat stats", table);
     }
-
-    if (has_dam_n_dice) {
-        table << "DamNoDice"
-              << dam_n_dice.base
-              << dam_n_dice.low_increment
-              << dam_n_dice.threshold_mort
-              << dam_n_dice.increment
-              << DeviationTypeToString(dam_n_dice.deviation_type)
-              << dam_n_dice.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_dam_s_dice) {
-        table << "DamSizeDice"
-              << dam_s_dice.base
-              << dam_s_dice.low_increment
-              << dam_s_dice.threshold_mort
-              << dam_s_dice.increment
-              << DeviationTypeToString(dam_s_dice.deviation_type)
-              << dam_s_dice.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_hitroll) {
-        table << "Hitroll"
-              << hitroll.base
-              << hitroll.low_increment
-              << hitroll.threshold_mort
-              << hitroll.increment
-              << DeviationTypeToString(hitroll.deviation_type)
-              << hitroll.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_damroll) {
-        table << "Damroll"
-              << damroll.base
-              << damroll.low_increment
-              << damroll.threshold_mort
-              << damroll.increment
-              << DeviationTypeToString(damroll.deviation_type)
-              << damroll.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_morale) {
-        table << "Morale"
-              << morale.base
-              << morale.low_increment
-              << morale.threshold_mort
-              << morale.increment
-              << DeviationTypeToString(morale.deviation_type)
-              << morale.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_initiative) {
-        table << "Initiative"
-              << initiative.base
-              << initiative.low_increment
-              << initiative.threshold_mort
-              << initiative.increment
-              << DeviationTypeToString(initiative.deviation_type)
-              << initiative.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_cast_success) {
-        table << "CastSuccess"
-              << cast_success.base
-              << cast_success.low_increment
-              << cast_success.threshold_mort
-              << cast_success.increment
-              << DeviationTypeToString(cast_success.deviation_type)
-              << cast_success.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_hit_points) {
-        table << "HitPoints"
-              << hit_points.base
-              << hit_points.low_increment
-              << hit_points.threshold_mort
-              << hit_points.increment
-              << DeviationTypeToString(hit_points.deviation_type)
-              << hit_points.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_size) {
-        table << "Size"
-              << size.base
-              << size.low_increment
-              << size.threshold_mort
-              << size.increment
-              << DeviationTypeToString(size.deviation_type)
-              << size.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_exp) {
-        table << "Exp"
-              << exp.base
-              << exp.low_increment
-              << exp.threshold_mort
-              << exp.increment
-              << DeviationTypeToString(exp.deviation_type)
-              << exp.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_likes_work) {
-        table << "LikesWork"
-              << likes_work.base
-              << likes_work.low_increment
-              << likes_work.threshold_mort
-              << likes_work.increment
-              << DeviationTypeToString(likes_work.deviation_type)
-              << likes_work.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_phys_damage) {
-        table << "+PhysDamage%"
-              << phys_damage.base
-              << phys_damage.low_increment
-              << phys_damage.threshold_mort
-              << phys_damage.increment
-              << DeviationTypeToString(phys_damage.deviation_type)
-              << phys_damage.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    if (has_spell_power) {
-        table << "+SpellPower%"
-              << spell_power.base
-              << spell_power.low_increment
-              << spell_power.threshold_mort
-              << spell_power.increment
-              << DeviationTypeToString(spell_power.deviation_type)
-              << spell_power.deviation
-              << table_wrapper::kEndRow;
-    }
-
-    table_wrapper::DecorateNoBorderTable(ch, table);
-    table_wrapper::PrintTableToStream(buffer, table);
 }
-
 
 void MobClassInfo::PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer) const {
-    buffer << "\r\n" << kColorGrn << " Skills:" << kColorNrm << "\r\n";
-
     table_wrapper::Table table;
-    table << table_wrapper::kHeader
-          << "Skill" << "Base" << "LowInc" << "IncThLvl" << "Inc" << "Grad" << "Deviation" << table_wrapper::kEndRow;
-    for (const auto &mob_skill : mob_skills_map) {
-        table << NAME_BY_ITEM<ESkill>(mob_skill.first)
-              << mob_skill.second.base
-              << mob_skill.second.low_increment
-              << mob_skill.second.threshold_mort
-              << mob_skill.second.increment
-              << DeviationTypeToString(mob_skill.second.deviation_type)
-              << mob_skill.second.deviation
-              << table_wrapper::kEndRow;
+    AddParamHeader(table, "Skill");
+    for (const auto &[id, data] : mob_skills_map) {
+        AddParamRow(table, NAME_BY_ITEM<ESkill>(id), data);
     }
-    table_wrapper::DecorateNoBorderTable(ch, table);
-    table_wrapper::PrintTableToStream(buffer, table);
+    PrintTable(ch, buffer, "Skills", table);
 }
 
-    void MobClassInfo::PrintMobSpellsTable(CharData *ch, std::ostringstream &buffer) const {
+void MobClassInfo::PrintMobSpellsTable(CharData *ch, std::ostringstream &buffer) const {
     if (mob_spells_map.empty()) {
         return;
     }
-
-    buffer << "\r\n" << kColorGrn << " Spells:" << kColorNrm << "\r\n";
-
     table_wrapper::Table table;
-    table << table_wrapper::kHeader
-          << "Spell" << "Charges" << "LowInc" << "IncThLvl" << "Inc" << "Grad" << "Deviation" << table_wrapper::kEndRow;
-
-    for (const auto &spell_pair : mob_spells_map) {
-        const auto &data = spell_pair.second;
-        table << NAME_BY_ITEM<ESpell>(spell_pair.first)
-              << data.base
-              << data.low_increment
-              << data.threshold_mort
-              << data.increment
-              << DeviationTypeToString(data.deviation_type)
-              << data.deviation
-              << table_wrapper::kEndRow;
+    AddParamHeader(table, "Spell");
+    for (const auto &[id, data] : mob_spells_map) {
+        AddParamRow(table, NAME_BY_ITEM<ESpell>(id), data);
     }
-
-    table_wrapper::DecorateNoBorderTable(ch, table);
-    table_wrapper::PrintTableToStream(buffer, table);
+    PrintTable(ch, buffer, "Spells", table);
 }
 
 void MobClassInfo::PrintMobFeatsTable(CharData *ch, std::ostringstream &buffer) const {
     if (mob_feats_map.empty()) {
         return;
     }
-
-    buffer << "\r\n" << kColorGrn << " Feats:" << kColorNrm << "\r\n";
-
     table_wrapper::Table table;
-    table << table_wrapper::kHeader
-          << "Feat" << "ThresholdMort"
-          << table_wrapper::kEndRow;
-
-    for (const auto &feat_pair : mob_feats_map) {
-        table << NAME_BY_ITEM<EFeat>(feat_pair.first)
-              << feat_pair.second
-              << table_wrapper::kEndRow;
+    table << table_wrapper::kHeader << "Feat" << "MinLevel" << table_wrapper::kEndRow;
+    for (const auto &[id, min_level] : mob_feats_map) {
+        table << NAME_BY_ITEM<EFeat>(id) << min_level << table_wrapper::kEndRow;
     }
-
-    table_wrapper::DecorateNoBorderTable(ch, table);
-    table_wrapper::PrintTableToStream(buffer, table);
+    PrintTable(ch, buffer, "Feats", table);
 }
-
 
 void MobClassInfo::Print(CharData *ch, std::ostringstream &buffer) const {
     buffer << "Print mob class:\r\n"

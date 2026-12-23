@@ -81,72 +81,6 @@ static void EnsureTrashRole(CharData *ch) {
 //      ПРИМЕНЕНИЕ ПАРАМЕТРОВ
 // =====================================
 
-// Расчёт базового значения проставляемого параметра
-static int CalcBaseValue(const mob_classes::MobClassInfo::ParametersData *param_data, int level, int remorts) {
-	if (level < 1) level = 1;
-
-	int threshold = param_data->threshold_mort;
-	if (threshold < 0) threshold = 0;
-
-	const int low_morts  = std::min(remorts, threshold);
-	const int high_morts = std::max(0, remorts - threshold);
-
-	const double inc_sum =
-		(double)param_data->low_increment * (double)low_morts +
-		(double)param_data->increment      * (double)high_morts;
-
-	const double scale = (double)level / 30.0;
-
-	const double raw =
-		((double)param_data->base + inc_sum) * scale;
-
-	return (int)std::lround(raw);
-}
-
-// Опыт считается как обычный параметр (как CalcBaseValue),
-// но по уровню игрока, а не по уровню моба.
-// difficulty двигает "уровень опыта" на столько же уровней за шаг, на сколько и уровень моба
-// (lvl_per_dungeon_difficulty из mob_classes.xml): иначе опыт перестаёт соответствовать силе моба.
-// Вне данжа сложности нет: туда передаётся 0.
-// Если "уровень опыта" уехал ниже 1 -- делим итоговый опыт на (1 + underflow_steps).
-//
-static int CalcExpValue(const mob_classes::MobClassInfo::ParametersData *param_data,
-						int player_level,
-						int difficulty,
-						int remorts) {
-	if (!param_data) {
-		return 0;
-	}
-
-	if (player_level < 1) player_level = 1;
-	if (remorts < 0) remorts = 0;
-
-	const int lvl_per_difficulty = mob_classes::GetLvlPerDungeonDifficulty();
-	const int raw_exp_level = player_level + difficulty * lvl_per_difficulty;
-
-	int underflow_levels = 0;
-	int exp_level = raw_exp_level;
-
-	if (exp_level < 1) {
-		underflow_levels = 1 - exp_level;
-		exp_level = 1;
-	}
-
-	// ВАЖНО: опыт считаем ровно как CalcBaseValue, но по exp_level
-	int exp_value = CalcBaseValue(param_data, exp_level, remorts);
-
-	// Если "уровень опыта" ушёл ниже 1 -- штраф делением. Ниже 1 он уходит только при
-	// lvl_per_difficulty > 0, так что делить на ноль здесь не придётся.
-	if (underflow_levels > 0) {
-		const int underflow_steps = (underflow_levels + (lvl_per_difficulty - 1)) / lvl_per_difficulty;
-		const int divisor = 1 + underflow_steps;
-
-		exp_value = exp_value / divisor;
-	}
-
-	return exp_value;
-}
-
 // --- Отклонение ---
 static int ApplyDeviation(const mob_classes::MobClassInfo::ParametersData *param, int base_value) {
 	if (!param) {
@@ -421,43 +355,35 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		return false;
 	}
 
-	// Уровень игрока для расчёта опыта (НЕ зависит от минимального уровня моба)
-	int player_level_for_exp = level;
-	if (player_level_for_exp < 1) {
-		player_level_for_exp = 1;
-	}
-
 	const bool in_dungeon = zone_vnum >= dungeons::kZoneStartDungeons;
+
+	// Уровень игрока для расчёта опыта (НЕ зависит от минимального уровня моба)
+	const int player_level_for_exp = std::max(1, level);
 
 	// Минимальный уровень моба в данже: ниже 15 быть не может. В обычной зоне моб с автобалансом
 	// остаётся на уровне, который дал ему автор.
-	if (in_dungeon && level < 15) {
-		level = 15;
-	}
+	level = std::max(level, in_dungeon ? 15 : 1);
 
-	int effective_remorts = remorts;
-	if (effective_remorts < 0) {
-		effective_remorts = 0;
-	}
-
-	// Сложность есть только у данжа: в обычной зоне её нет, даже если её передали.
+	// Сложность есть только у данжа: в обычной зоне её нет, даже если её передали. Каждая ступень
+	// сложности -- перевоплощения, а не уровни; отрицательная сложность их убавляет, но не ниже нуля.
 	const int dungeon_difficulty = in_dungeon ? difficulty : 0;
+	const int difficulty_remorts = remorts + dungeon_difficulty * mob_classes::GetRemortsPerDungeonDifficulty();
 
-	// Уровень моба растёт от перевоплощений и от сложности данжа.
-	const int boss_add_lvl = mob_classes::GetBossAddLvl();
-	int effective_level = level
-		+ effective_remorts * mob_classes::GetRemortWeightInLevels()
-		+ dungeon_difficulty * mob_classes::GetLvlPerDungeonDifficulty();
+	// Опыт считается по уровню и перевоплощениям игрока со сложностью, без добавки босса.
+	const int exp_remorts = mob_limits::kRemort.Clamp(difficulty_remorts);
 
-	// Если моб - босс, добавляем бонусные уровни
+	// Босс получает ещё перевоплощений.
+	int mob_remorts = difficulty_remorts;
 	if (HasRole(ch, EMobClass::kBoss)) {
-		effective_level += boss_add_lvl;
+		mob_remorts += mob_classes::GetBossAddRemorts();
 	}
+	mob_remorts = mob_limits::kRemort.Clamp(mob_remorts);
 
-	// Минимальный реальный/расчётный уровень в данже: 15. Вне данжа -- хотя бы 1.
-	effective_level = std::max(effective_level, in_dungeon ? 15 : 1);
+	ch->set_level(level);
+	ch->set_remort(mob_remorts);
 
-	ch->set_level(effective_level);
+	// По эффективному уровню моб получает способности.
+	const int effective_level = mob_classes::CalcEffectiveLevel(level, mob_remorts);
 
 	// Количество дополнительных атак
 	ch->mob_specials.extra_attack = 1;
@@ -516,8 +442,6 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 	ch->UnsetFlag(EMobFlag::kAware);
 	ch->UnsetFlag(EMobFlag::kProtect);
 
-	const int calc = effective_level;      // расчётный уровень с учётом перевоплощений, сложности данжа и бонуса босса
-
 	GET_ABSORBE(ch) = 0;
 	GET_ARMOUR(ch) = 0;
 	GET_INITIATIVE(ch) = 0;
@@ -571,9 +495,9 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 	BestParams best;
 
 	// Значение параметра по классу роли, обрезанное пределами моба.
-	auto calc_param = [calc, effective_remorts](const mob_classes::MobClassInfo::ParametersData &data,
-												 const mob_limits::Range &range) {
-		return range.Clamp(ApplyDeviation(&data, CalcBaseValue(&data, calc, effective_remorts)));
+	auto calc_param = [level, mob_remorts](const mob_classes::MobClassInfo::ParametersData &data,
+											 const mob_limits::Range &range) {
+		return range.Clamp(ApplyDeviation(&data, data.Calc(level, mob_remorts)));
 	};
 	// Предлагает значение роли, если её класс параметр задаёт.
 	auto offer = [&calc_param, &applied_any](bool configured,
@@ -601,7 +525,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 			EBaseStat id = it.first;
 			p_data = &it.second;
 
-			int v = CalcBaseValue(p_data, calc, effective_remorts);
+			int v = p_data->Calc(level, mob_remorts);
 			v = ApplyDeviation(p_data, v);
 			v = std::max(0, v);
 
@@ -621,7 +545,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 			ESaving id = it.first;
 			p_data = &it.second;
 
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
+			int base_value = p_data->Calc(level, mob_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
 
 			// берём лучший, то есть минимальный
@@ -680,7 +604,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		offer(info->has_size, info->size, mob_limits::kSize, best.size);
 		if (info->has_exp) {
 			// Опыт считается по уровню игрока, а не моба.
-			const int exp_value = CalcExpValue(&info->exp, player_level_for_exp, dungeon_difficulty, effective_remorts);
+			const int exp_value = info->exp.Calc(player_level_for_exp, exp_remorts);
 			best.exp.Offer(std::max(0, ApplyDeviation(&info->exp, exp_value)));
 			applied_any = 1;
 		}
@@ -696,7 +620,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		auto def_skill_it = info->mob_skills_map.find(ESkill::kUndefined);
 		if (def_skill_it != info->mob_skills_map.end()) {
 			const auto *p = &def_skill_it->second;
-			int dv = CalcBaseValue(p, calc, effective_remorts);
+			int dv = p->Calc(level, mob_remorts);
 			dv = ApplyDeviation(p, dv);
 			dv = std::max(0, dv);
 
@@ -714,7 +638,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 
 			p_data = &it.second;
 
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
+			int base_value = p_data->Calc(level, mob_remorts);
 			base_value = ApplyDeviation(p_data, base_value);
 			base_value = std::max(0, base_value);
 
@@ -733,7 +657,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		auto def_spell_it = info->mob_spells_map.find(ESpell::kUndefined);
 		if (def_spell_it != info->mob_spells_map.end()) {
 			const auto *p = &def_spell_it->second;
-			int dv = CalcBaseValue(p, calc, effective_remorts);
+			int dv = p->Calc(level, mob_remorts);
 			dv = ApplyDeviation(p, dv);
 			dv = mob_limits::kSpellCharges.Clamp(dv);
 
@@ -751,7 +675,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 
 			p_data = &it.second;
 
-			int charges = CalcBaseValue(p_data, calc, effective_remorts);
+			int charges = p_data->Calc(level, mob_remorts);
 			charges = ApplyDeviation(p_data, charges);
 			charges = mob_limits::kSpellCharges.Clamp(charges);
 
@@ -766,11 +690,11 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 
 		for (const auto &feat_pair : info->mob_feats_map) {
 			const EFeat feat_id = feat_pair.first;
-			const int threshold_mort = feat_pair.second;
+			const int min_level = feat_pair.second;
 
 			configured_feats[feat_id] = true;
 
-			if (effective_remorts >= threshold_mort) {
+			if (effective_level >= min_level) {
 				planned_feats[feat_id] = true;
 			}
 		}

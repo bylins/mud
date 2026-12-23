@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- mob_classes XML for unit tests: level, experience and difficulty. lvl_per_dungeon_difficulty is 10,
-     not the 5 that was hardcoded for the experience level; a remort adds 2 levels.
-     Experience is base * exp_level / 30. -->
+<!-- mob_classes XML for unit tests: remorts, experience and difficulty. A difficulty step adds 10 remorts.
+     Experience: 10 per level, 2 per remort. -->
 <mob_classes>
     <global_vars>
-        <lvl_per_dungeon_difficulty val="10"/>
-        <boss_add_lvl val="0"/>
-        <remort_weight_in_levels val="2"/>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="10"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
     </global_vars>
     <mobclass id="kTrash" mode="kEnabled">
         <combat_stats>
-            <param id="kExp" base="300" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kExp" base="10" low_level_increment="10" high_level_increment="10" remort_increment="2"/>
         </combat_stats>
     </mobclass>
 </mob_classes>
