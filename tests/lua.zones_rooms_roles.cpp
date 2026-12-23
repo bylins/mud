@@ -21,6 +21,7 @@ class LuaZonesRoomsRolesTest : public lua_trigger_test::LuaTriggerTestBase {
 	void TearDown() override {
 		if (player_) {
 			player_->in_room = kNowhere;
+			chardata_by_uid.erase(player_->get_uid());
 			character_list.remove(player_);
 			player_.reset();
 		}
@@ -60,6 +61,7 @@ class LuaZonesRoomsRolesTest : public lua_trigger_test::LuaTriggerTestBase {
 		player_->in_room = top_of_world;
 		world[top_of_world]->people.push_front(player_.get());
 		character_list.push_front(player_);
+		chardata_by_uid[player_->get_uid()] = player_.get();
 		return player_.get();
 	}
 
