@@ -151,7 +151,6 @@
 #include "engine/ui/cmd/do_time.h"
 #include "engine/ui/cmd/do_retreat.h"
 #include "engine/ui/cmd/do_sleep.h"
-#include "engine/ui/cmd/do_telegram.h"
 #include "engine/ui/cmd/do_learn.h"
 #include "engine/ui/cmd/do_features.h"
 #include "engine/ui/cmd/do_skills.h"
@@ -692,7 +691,6 @@ cpp_extern const struct command_info cmd_info[] =
 		{"стиль", EPosition::kRest, DoStyle, 0, 0, 0},
 		{"строка", EPosition::kDead, do_display, 0, 0, 0},
 		{"счет", EPosition::kDead, DoScore, 0, 0, 0},
-		{"телега", EPosition::kDead, do_telegram, 0, 0, -1},
 		{"тень", EPosition::kFight, DoThrow, 0, kScmdShadowThrow, -1},
 		{"титул", EPosition::kDead, TitleSystem::do_title, 0, 0, 0},
 		{"трусость", EPosition::kDead, do_wimpy, 0, 0, 0},
@@ -933,7 +931,6 @@ cpp_extern const struct command_info cmd_info[] =
 		{"imlog", EPosition::kDead, DoSyslog, kLvlBuilder, IMLOG, 0},
 		{"take", EPosition::kRest, do_get, 0, 0, 500},
 		{"taste", EPosition::kRest, do_eat, 0, kScmdTaste, 500},
-		{"telegram", EPosition::kDead, do_telegram, kLvlImmortal, 0, -1},
 		{"teleport", EPosition::kDead, DoTeleport, kLvlGreatGod, 0, -1},
 		{"tell", EPosition::kRest, do_tell, 0, 0, -1},
 		{"throwout", EPosition::kFight, DoThrowout, 0, 0, 0},

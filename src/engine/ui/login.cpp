@@ -26,7 +26,6 @@
 #ifdef ENABLE_ADMIN_API
 #include "engine/network/admin_api.h"
 #endif
-#include "engine/ui/cmd/do_telegram.h"
 #include "engine/core/comm.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/crafting/craft_commands.h"

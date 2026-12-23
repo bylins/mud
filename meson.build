@@ -132,24 +132,6 @@ if iconv_opt != 'disabled'
     dependencies += iconv_dep
 endif
 
-telegram_opt = get_option('telegram')
-if telegram_opt != 'disabled'
-    if telegram_opt == 'builtin'
-        curl_sub = subproject('curl', default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
-        curl_dep = curl_sub.get_variable('curl_dep')
-        ssl_sub = subproject('openssl', default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
-        ssl_dep = ssl_sub.get_variable('openssl_dep')
-    elif telegram_opt == 'system'
-        curl_dep = dependency('libcurl', required: true, allow_fallback: false)
-        ssl_dep = dependency('openssl', required: true, allow_fallback: false)
-    else
-        curl_dep = dependency('libcurl', required: true, fallback: ['curl', 'curl_dep'], default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
-        ssl_dep = dependency('openssl', required: true, fallback: ['openssl', 'openssl_dep'], default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
-    endif
-    project_args += '-DHAVE_TG'
-    dependencies += [curl_dep, ssl_dep]
-endif
-
 boost_opt = get_option('boost')
 if boost_opt != 'disabled'
     boost_modules = ['system', 'filesystem']
@@ -374,9 +356,6 @@ if luajit_opt != 'disabled'
 endif
 if lua_formatter_enabled
     feature_flags += 'lua_formatter'
-endif
-if telegram_opt != 'disabled'
-    feature_flags += 'telegram'
 endif
 if otel_opt != 'disabled'
     feature_flags += 'otel'
@@ -729,7 +708,6 @@ main_sources = files(
   'src/gameplay/skills/track.cpp',
   'src/engine/ui/cmd/do_flee.cpp',
   'src/engine/ui/cmd/do_hire.cpp',
-  'src/engine/ui/cmd/do_telegram.cpp',
   'src/engine/ui/cmd_god/do_stat.cpp',
   'src/engine/ui/cmd_god/do_godtest.cpp',
   'src/engine/ui/cmd/do_learn.cpp',
@@ -1145,6 +1123,5 @@ summary({
     'emmyluacodestyle': emmylua_opt,
     'SQLite':          sqlite_opt,
     'YAML':            yaml_opt,
-    'Telegram':        telegram_opt,
     'OpenTelemetry':   otel_opt,
 }, section: 'Dependencies')
