@@ -479,7 +479,7 @@ void do_dg_cast(void *go, Trigger *trig, int type, std::string cmd);
 void do_dg_affect(void *go, Script *sc, Trigger *trig, int type, std::string cmd);
 
 void add_var_cntx(std::list<TriggerVar> &var_list, std::string name, std::string value, long id);
-TriggerVar find_var_cntx(std::list<TriggerVar>, std::string name, long id);
+TriggerVar find_var_cntx(const std::list<TriggerVar> &var_list, std::string name, long id);
 int remove_var_cntx(std::list<TriggerVar> &var_list, std::string name, long id);
 
 // Строковые поля переменной: %var.strlen%, %var.trim%, %var.fullword(...)%,
