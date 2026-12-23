@@ -4,7 +4,7 @@
 
 #include "utils/logger.h"
 
-#include "third_party_libs/pugixml/pugixml.h"
+#include "third_party_libs/pugixml/pugixml.hpp"
 
 #include <sstream>
 

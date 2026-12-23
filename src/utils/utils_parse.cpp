@@ -3,7 +3,7 @@
 
 #include "utils_parse.h"
 
-#include "third_party_libs/pugixml/pugixml.h"
+#include "third_party_libs/pugixml/pugixml.hpp"
 #include "utils/parser_wrapper.h"
 #include "utils/native_text.h"   // issue.xml-parse-cleaning: AttrInt/AttrStr over DataNode
 

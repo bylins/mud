@@ -32,7 +32,7 @@
 #include "engine/db/player_index.h"
 #include "gameplay/core/remort.h"
 
-#include <third_party_libs/pugixml/pugixml.h>
+#include <third_party_libs/pugixml/pugixml.hpp>
 
 extern RoomRnum r_helled_start_room;
 extern RoomRnum r_named_start_room;

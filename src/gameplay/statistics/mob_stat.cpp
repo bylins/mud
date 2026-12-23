@@ -5,7 +5,7 @@
 #include "utils/native_text.h"
 #include "utils/saved_file.h"
 
-#include "third_party_libs/pugixml/pugixml.h"
+#include "third_party_libs/pugixml/pugixml.hpp"
 #include "utils/utils_parse.h"
 #include "utils/logger.h"
 #include "utils/utils_time.h"

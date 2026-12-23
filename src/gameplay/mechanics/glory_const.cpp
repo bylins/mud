@@ -22,7 +22,7 @@
 #include "administration/karma.h"
 #include "utils/logger.h"
 #include "utils/utils.h"
-#include "third_party_libs/pugixml/pugixml.h"
+#include "third_party_libs/pugixml/pugixml.hpp"
 #include "engine/structs/structs.h"
 #include "engine/ui/color.h"
 #include "engine/entities/char_data.h"

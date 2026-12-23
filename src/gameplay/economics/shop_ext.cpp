@@ -12,7 +12,7 @@
 #include "gameplay/ai/special_messages.h"
 #include "gameplay/mechanics/identify.h"
 
-#include "third_party_libs/pugixml/pugixml.h"
+#include "third_party_libs/pugixml/pugixml.hpp"
 
 #include "engine/db/global_objects.h"
 #include "engine/db/obj_prototypes.h"

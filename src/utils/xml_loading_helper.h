@@ -3,7 +3,7 @@
 
 #include "logger.h"
 #include "engine/structs/bitset_flags.h"
-#include "third_party_libs/pugixml/pugixml.h"
+#include "third_party_libs/pugixml/pugixml.hpp"
 #include "engine/structs/flag_data.h"
 #include "utils/utils.h"
 
