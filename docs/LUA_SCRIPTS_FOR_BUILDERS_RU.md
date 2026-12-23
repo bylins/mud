@@ -794,7 +794,7 @@ Room - Lua-view комнаты. Все поля read-only.
 | Метод | Возврат | Описание |
 | --- | --- | --- |
 | `room:echo(message)` | bool | Сообщение в комнату. Работает для любой комнаты, в том числе `mud.room(vnum)`. |
-| `room:hasFlag(name)` | bool или nil | Есть ли у комнаты флаг `name` (например, `kPeaceful`, `kNoBattle`, `kDarked`). Неизвестное имя — `nil` и строка в лог скрипта. DG `%room.flag(...)%`. |
+| `room:hasFlag(name)` | bool или nil | Есть ли у комнаты флаг `name`. Имена те же, что в OLC и DG `%room.flag(...)%`: `"мирная"`, `"нет магии"`, `"нельзя атаковать"`, `"темная"`. Имя пишется целиком, сокращения не принимаются. Неизвестное имя — `nil` и строка в лог скрипта. |
 | `room:people()` | live-view | Текущий список Char в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:objects()` | live-view | Текущий список Obj в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:wteleport(target, room)` | bool | Lua-аналог DG `wteleport`: переносит `target` из этой комнаты в указанную комнату с DG-обвязкой для charmice/лошадей, look и greet-триггеров. `target`: Char, `"all"` или `"allchar"`. |

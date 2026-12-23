@@ -213,16 +213,21 @@ TEST_F(LuaZonesRoomsRolesTest, CanLoadObjFollowsMaxInWorld) {
 		"return (ok and r == false) and 1 or 0"), 1);
 }
 
-TEST_F(LuaZonesRoomsRolesTest, RoomHasFlagByInternalName) {
+// Имена флагов -- из room_bits, как в OLC и DG %room.flag(...)%; второй план битов тоже находится.
+TEST_F(LuaZonesRoomsRolesTest, RoomHasFlagByRoomBitsName) {
 	auto *room = MakeRoom();
 	owner_->in_room = top_of_world;
 	room->set_flag(ERoomFlag::kPeaceful);
-	EXPECT_EQ(RunScript("return mud.room(931001):hasFlag('kPeaceful') and 1 or 0"), 1);
-	EXPECT_EQ(RunScript("return mud.room(931001):hasFlag('kNoBattle') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return mud.room(931001):hasFlag('мирная') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):hasFlag('нельзя атаковать') and 1 or 0"), 0);
 	room->set_flag(ERoomFlag::kNoBattle);
-	EXPECT_EQ(RunScript("return mud.room(931001):hasFlag('kNoBattle') and 1 or 0"), 1);
-	EXPECT_EQ(RunScript("local ok, r = pcall(function() return mud.room(931001):hasFlag('мирная') end)\n"
-		"return (ok and r == nil) and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):hasFlag('нельзя атаковать') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):hasFlag('нет магии') and 1 or 0"), 0);
+	// Префиксы не принимаются, внутренние имена тоже.
+	for (const char *bad : {"мирн", "kPeaceful", ""}) {
+		EXPECT_EQ(RunScript(std::string("local ok, r = pcall(function() return mud.room(931001):hasFlag('") + bad
+			+ "') end)\nreturn (ok and r == nil) and 1 or 0"), 1) << bad;
+	}
 }
 
 TEST_F(LuaZonesRoomsRolesTest, MobRoles) {

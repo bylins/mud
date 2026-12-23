@@ -2818,14 +2818,13 @@ sol::object RoomHasFlag(sol::state &lua, LuaRuntimeContext runtime, const LuaRoo
 		LogLuaApiError(runtime, "room:hasFlag: flag name must be a string");
 		return nil;
 	}
-	ERoomFlag flag;
-	try
+	// Имена те же, что показывает OLC и понимает DG %room.flag(...)%: массив room_bits.
+	// Сравнение точное, без префиксов: «для» не должно молча означать «для магов».
+	const auto flag_name = name.as<std::string>();
+	const Bitvector flag = ext_search_block(flag_name.c_str(), room_bits, true);
+	if (!flag)
 	{
-		flag = ITEM_BY_NAME<ERoomFlag>(name.as<std::string>());
-	}
-	catch (const std::out_of_range &)
-	{
-		LogLuaApiError(runtime, ("room:hasFlag: unknown flag '" + name.as<std::string>() + "'").c_str());
+		LogLuaApiError(runtime, ("room:hasFlag: unknown flag '" + flag_name + "'").c_str());
 		return nil;
 	}
 	if (!IsValidRoom(room))

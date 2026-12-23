@@ -617,11 +617,6 @@ struct flag_index_mapping<ERoomFlag> {
 	}
 };
 
-template<>
-ERoomFlag ITEM_BY_NAME<ERoomFlag>(const std::string &name);
-template<>
-const std::string &NAME_BY_ITEM<ERoomFlag>(ERoomFlag item);
-
 /**
  * Exit info: used in room_data.dir_option.exit_info
  */
