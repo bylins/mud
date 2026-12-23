@@ -1,6 +1,4 @@
 project('bylins', 'cpp',
-    # issue.versioning: major.minor.patch from the explicit repo-root VERSION file (single
-    # source of truth). The runtime string appends the commit count (see generate_version.py).
     version: run_command('cat', files('VERSION.txt'), check: false).stdout().strip(),
     default_options: ['cpp_std=c++20', 'buildtype=plain', 'warning_level=2', 'unity=on']
 )
@@ -14,15 +12,6 @@ dependencies = []
 
 build_profile = get_option('build_profile')
 
-# hunt: собираем ровно как release, но с -D_FORTIFY_SOURCE=3 -- ловец переполнений в
-# sprintf/strcpy/memcpy и т.п., падает в момент записи за границу с бэктрейсом. Дальше
-# ведём себя как release.
-#
-# Уровень 3 (нужен gcc 12+) отличается от 2 тем, что берёт размер цели не только когда он
-# известен на этапе компиляции, но и через __builtin_dynamic_object_size -- то есть видит
-# буферы, выделенные в рантайме, а не только char buf[N]. Замеры: на чистой строковой
-# молотилке 2 даёт +21%, 3 даёт +30% к времени; на загрузке мира разница между ними тонет
-# в шуме между прогонами.
 fortify_source = false
 if build_profile == 'hunt'
     build_profile = 'release'
@@ -31,8 +20,6 @@ endif
 
 buildtype = {'release': 'Release', 'debug': 'Debug', 'dev': 'Dev', 'fasttest': 'FastTest', 'custom': 'Custom'}[build_profile]
 if fortify_source
-    # hunt ведёт себя как release, но в версии/summary помечаем отдельно, чтобы было
-    # видно, что бинарь собран с _FORTIFY_SOURCE (иначе писал бы "Release").
     buildtype = 'Hunt'
 endif
 
@@ -58,20 +45,10 @@ if cpp.get_argument_syntax() == 'gcc'
         project_args += ['-Ofast']
     endif
     project_args += ['-Wno-format-truncation']
-
-    # Переполнение буфера строкой формата -- ошибка, а не предупреждение. Компилятор считает,
-    # сколько байт запишет sprintf, и сравнивает с размером буфера; предупреждение об этом
-    # входит в -Wall и лежало в логе сборки, пока по нему не начали падать боевые процессы
-    # (#3751, #3752): русский текст в UTF-8 занимает вдвое больше, чем занимал в KOI8-R,
-    # и фразы, укладывавшиеся впритык, перестали влезать. Числа в коде при этом нет -- растёт
-    # сам литерал, поэтому глазами и грепом такое не ищется, а компилятором ищется даром.
-    #
-    # Уровень по умолчанию, не =2: тот цепляется к теоретической оценке ширины %f.
     if cpp.has_argument('-Werror=format-overflow')
         project_args += ['-Werror=format-overflow']
     endif
     if fortify_source
-        # -U на случай, если тулчейн уже определил _FORTIFY_SOURCE (иначе redefine-варнинг)
         project_args += ['-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=3']
     endif
     if host_system != 'windows' and build_profile != 'fasttest'
@@ -102,9 +79,6 @@ endif
 
 
 cpu = host_machine.cpu_family()
-# GNU-driver compilers only. clang-cl (get_id()=='clang-cl') takes its arch from the MSVC
-# environment; handing it the GNU -m64 flag confused the target and stripped __vector_size__
-# from clang's own intrinsic types (mmintrin.h). MSVC/clang-cl use get_argument_syntax()=='msvc'.
 if cpp.get_argument_syntax() != 'msvc'
     if cpu == 'x86_64'
         project_args += '-m64'
@@ -130,14 +104,15 @@ if linker_choice != ''
 endif
 
 zlib_opt = get_option('zlib')
+zlib_opts = ['default_library=static', 'tests=disabled', 'unity=off', 'optimization=2']
 if zlib_opt != 'disabled'
     if zlib_opt == 'builtin'
-        zlib_sub = subproject('zlib', default_options: ['default_library=static', 'tests=disabled', 'unity=off', 'optimization=2'])
+        zlib_sub = subproject('zlib', default_options: zlib_opts)
         zlib_dep = zlib_sub.get_variable('zlib_dep')
     elif zlib_opt == 'system'
         zlib_dep = dependency('zlib', required: true, allow_fallback: false)
     else
-        zlib_dep = dependency('zlib', required: true, fallback: ['zlib', 'zlib_dep'], default_options: ['default_library=static', 'tests=disabled', 'unity=off', 'optimization=2'])
+        zlib_dep = dependency('zlib', required: true, fallback: ['zlib', 'zlib_dep'], default_options: zlib_opts)
     endif
     project_args += '-DHAVE_ZLIB'
     dependencies += zlib_dep
@@ -222,15 +197,16 @@ threads_dep = dependency('threads')
 dependencies += threads_dep
 
 luajit_opt = get_option('luajit')
+luajit_opts = ['default_library=static', 'luajit=false']
 lua_formatter_enabled = false
 if luajit_opt != 'disabled'
     if luajit_opt == 'builtin'
-        luajit_sub = subproject('luajit', default_options: ['default_library=static', 'luajit=false'])
+        luajit_sub = subproject('luajit', default_options: luajit_opts)
         luajit_dep = dependency('luajit')
     elif luajit_opt == 'system'
         luajit_dep = dependency('luajit', required: true, allow_fallback: false)
     else
-        luajit_dep = dependency('luajit', required: true, fallback: ['luajit'], default_options: ['default_library=static', 'luajit=false'])
+        luajit_dep = dependency('luajit', required: true, fallback: ['luajit'], default_options: luajit_opts)
     endif
     meson.override_dependency('lua', luajit_dep)
     sol2_root = get_option('sol2_root')
@@ -250,13 +226,16 @@ if luajit_opt != 'disabled'
     project_args += '-DWITH_LUAJIT_PROTOTYPE'
     dependencies += [luajit_dep, sol2_dep]
     if get_option('lua_formatter')
-        emmy_dep = dependency(
-            'emmyluacodestyle',
-            fallback: ['emmyluacodestyle', 'emmyluacodestyle_dep'],
-            # optimization выставляем явно: верхний уровень собирается с buildtype=plain,
-            # и без этого подпроект получает вообще никакого -O (issue: см. tools/check_build_optimization.py)
-            default_options: ['warning_level=0', 'optimization=2'],
-        )
+        emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']
+        emmylua_opt = get_option('emmylua')
+        if emmylua_opt == 'builtin'
+            emmylua_sub = subproject('emmyluacodestyle', default_options: emmylua_opts)
+            emmy_dep = emmylua_sub.get_variable('emmyluacodestyle_dep')
+        elif emmylua_opt == 'system'
+            emmy_dep = dependency('emmyluacodestyle', required: true, allow_fallback: false)
+        else
+            emmy_dep = dependency('emmyluacodestyle', required: true, fallback: ['emmyluacodestyle', 'emmyluacodestyle_dep'], default_options: emmylua_opts)
+        endif        
         dependencies += emmy_dep
         project_args += '-DWITH_LUA_FORMATTER'
         lua_formatter_enabled = true
@@ -285,14 +264,15 @@ endif
 
 
 yaml_opt = get_option('yaml')
+yaml_opts = ['default_library=static', 'tests=disabled', 'optimization=2']
 if yaml_opt != 'disabled'
     if yaml_opt == 'builtin'
-        yaml_sub = subproject('yaml-cpp', default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
+        yaml_sub = subproject('yaml-cpp', default_options: yaml_opts)
         yaml_dep = yaml_sub.get_variable('yaml_cpp_dep')
     elif yaml_opt == 'system'
         yaml_dep = dependency('yaml-cpp', required: true, allow_fallback: false)
     else
-        yaml_dep = dependency('yaml-cpp', required: true, fallback: ['yaml-cpp', 'yaml_cpp_dep'], default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
+        yaml_dep = dependency('yaml-cpp', required: true, fallback: ['yaml-cpp', 'yaml_cpp_dep'], default_options: yaml_opts)
     endif
     project_args += '-DHAVE_YAML'
     dependencies += yaml_dep
@@ -303,13 +283,6 @@ if otel_opt == 'builtin'
     error('-Dotel=builtin не поддерживается: subproject opentelemetry-cpp отсутствует, используйте -Dotel=system')
 endif
 if otel_opt != 'disabled'
-    # opentelemetry-cpp ищется через pkg-config, а не через cmake-конфиги:
-    # в них есть generator expressions ($<LINK_ONLY:...>, $<PLATFORM_ID:...>),
-    # которые meson не умеет раскрывать и на которые ругается при setup.
-    # У upstream .pc-файлов неполные Requires (нет protobuf и curl), а для
-    # opentelemetry_proto и opentelemetry_http_client_curl .pc не ставится
-    # вовсе -- эти зависимости добираем ниже вручную. Порядок важен для
-    # статической линковки: сначала экспортёры, потом то, от чего они зависят.
     otel_pc_modules = [
         'opentelemetry_exporter_otlp_http',
         'opentelemetry_exporter_otlp_http_metric',
@@ -338,43 +311,43 @@ endif
 
 has_epoll_opt = get_option('has_epoll')
 epoll_enabled = false
+
 if has_epoll_opt
     if host_system == 'linux'
         epoll_enabled = true
-    elif host_system == 'freebsd'
+    else
         epoll_shim_dep = dependency('epoll-shim-interpose', required: false)
+        if not epoll_shim_dep.found()
+            epoll_shim_dep = dependency('epoll-shim', required: false)
+        endif
         if epoll_shim_dep.found()
             epoll_enabled = true
             dependencies += epoll_shim_dep
-            message('Using epoll via libepoll-shim')
+            message('Using epoll via epoll-shim on ' + host_system)
         else
-            warning('has_epoll enabled but libepoll-shim not found. Install it with: pkg install libepoll-shim')
+            warning('has_epoll enabled but epoll-shim not found on ' + host_system + '. Install libepoll-shim / epoll-shim.')
         endif
-    else
-        epoll_enabled = false
     endif
 endif
+
 if epoll_enabled
     project_args += '-DHAS_EPOLL'
 endif
 
 fmt_opt = get_option('fmt')
+fmt_opts = ['default_library=static', 'optimization=2']
 if fmt_opt == 'builtin'
-    fmt_sub = subproject('fmt', default_options: ['default_library=static', 'optimization=2'])
+    fmt_sub = subproject('fmt', default_options: fmt_opts)
     fmt_dep = fmt_sub.get_variable('fmt_dep')
 elif fmt_opt == 'system'
     fmt_dep = dependency('fmt', required: true, allow_fallback: false)
 else
-    fmt_dep = dependency('fmt', required: true, fallback: ['fmt', 'fmt_dep'], default_options: ['default_library=static', 'optimization=2'])
+    fmt_dep = dependency('fmt', required: true, fallback: ['fmt', 'fmt_dep'], default_options: fmt_opts)
 endif
 
 subdir('src/third_party_libs/libfort')
 dependencies += [fmt_dep, fort_dep]
 
-# Исходники обязаны быть в UTF-8 (issue #3681). Дерево, выкаченное до флипа, при
-# переключении ветки остаётся в KOI8-R -- git молчит, дерево числится чистым, а
-# собранный отсюда бинарь получает кои-восьмые строковые литералы, и движок расходится
-# сам с собой. Ловим это здесь, а не по кракозябрам в логе боевого сервера.
 encoding_check = run_command(py3, files('tools/meson/check_sources_utf8.py'), meson.project_source_root(), check: false)
 if encoding_check.returncode() != 0
     error(encoding_check.stdout().strip())
@@ -399,8 +372,6 @@ endif
 if luajit_opt != 'disabled'
     feature_flags += 'luajit'
 endif
-# issue: флаг показывался только в сводке meson setup, а в строку версии не попадал --
-# по выводу version нельзя было понять, собран ли форматтер.
 if lua_formatter_enabled
     feature_flags += 'lua_formatter'
 endif
@@ -429,14 +400,6 @@ compiler_id = '@0@ @1@ (@2@-@3@)'.format(
     host_machine.system(),
 )
 
-# Ревизия попадала в бинарь на одну сборку позже. version.cpp -- сгенерированный
-# исходник, а meson включает такие в unity-блок и вешает их на объект ЗАВИСИМОСТЬЮ
-# ПОРЯДКА (`|| version.cpp`): «сначала сгенерируй», но не «пересоберись, если
-# изменилось». Дальше всё решал момент: ninja считает объект чистым на разборе
-# графа, когда version.cpp ещё со старой ревизией, и только потом запускает
-# генератор. Изменение уезжало в следующую сборку -- отсюда «ревизия старая, пока
-# не сотрёшь бинарь». Лечится ниже отдельной целью с выключенным unity: там
-# version.cpp -- настоящий вход компиляции, и порядок внутри одной сборки верный.
 version_cpp = custom_target('version_gen',
   input: 'src/version.cpp.in',
   output: 'version.cpp',
@@ -1038,10 +1001,11 @@ main_sources = files(
   'src/engine/db/yaml_error_context.cpp',
   'src/engine/db/composite_world_data_source.cpp',
   # Crafting
-  'src/gameplay/crafting/craft_commands.cpp',
-  'src/gameplay/crafting/craft.cpp',
-  'src/gameplay/crafting/craft_logger.cpp',
-  'src/gameplay/crafting/craft_static.cpp'
+  # выключим до востребования
+  # 'src/gameplay/crafting/craft_commands.cpp',
+  # 'src/gameplay/crafting/craft.cpp',
+  # 'src/gameplay/crafting/craft_logger.cpp',
+  # 'src/gameplay/crafting/craft_static.cpp'
 )
 
 msdp_sources = files(
@@ -1096,11 +1060,6 @@ if use_pch
     pch_headers = ['src/pch.h']
 endif
 
-# Отдельная цель ради unity=off: только так сгенерированный version.cpp становится
-# прямым входом компиляции, а не зависимостью порядка (см. version_gen выше).
-# link_whole вкладывает объект прямо в libcircle -- иначе две статические библиотеки
-# ссылались бы друг на друга (version.cpp зовёт SendMsgToChar, а ShowBuildInfo зовут
-# из команд), и порядок архивов при линковке стал бы важен.
 version_lib = static_library('circle_version',
     version_cpp,
     include_directories: include_directories('src'),
@@ -1183,6 +1142,7 @@ summary({
     'gtest':             gtest_opt,
     'LuaJIT':          luajit_opt,
     'Lua formatter':   lua_formatter_enabled,
+    'emmyluacodestyle': emmylua_opt,
     'SQLite':          sqlite_opt,
     'YAML':            yaml_opt,
     'Telegram':        telegram_opt,
