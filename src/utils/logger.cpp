@@ -127,7 +127,7 @@ static std::string make_timestamp() {
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
     char time_str[64];
     std::strftime(time_str, sizeof(time_str), "%Y-%m-%d %H:%M:%S", local_tm);
-    std::snprintf(time_str + std::strlen(time_str), sizeof(time_str) - std::strlen(time_str), ".%03lld", ms.count());
+    std::snprintf(time_str + std::strlen(time_str), sizeof(time_str) - std::strlen(time_str), ".%03lld", static_cast<long long>(ms.count()));
     return time_str;
 #endif
 }
