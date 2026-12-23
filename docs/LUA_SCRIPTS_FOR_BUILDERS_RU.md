@@ -382,6 +382,22 @@ end
 mud.world.delete(CTX, "maze_ready")
 ```
 
+DG-переменные Lua читает отдельной функцией:
+
+| Функция | Возвращает | Описание |
+|---|---|---|
+| `mud.dg.get(context, name [, owner])` | string или nil | Без `owner` -- мировая DG-переменная (`worlds`). С `owner` (Char, Obj или Room) -- его DG-переменная (`global`, `remote`). Поиск строгий по паре имя:контекст, как в DG: к контексту `0` при промахе не откатывается. Имя без учета регистра. |
+
+```lua
+local CTX = 2005
+
+-- мировая: в DG "context 2005", "worlds имя"
+local value = mud.dg.get(CTX, "имя")
+
+-- переменная комнаты триггера: в DG "context 2005", "global имя"
+local owned = mud.dg.get(CTX, "имя", ctx.room)
+```
+
 ### Комнаты, зоны, время и погода
 
 | Вызов | Возврат | Описание |

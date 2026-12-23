@@ -255,6 +255,26 @@ TEST_F(LuaTriggerExecTest, ObjectAndRoomTargetsBecomeChildOwner) {
 	EXPECT_EQ(trigger_list.get_triggers_with_rnum(room_child).size(), 1u);
 }
 
+TEST_F(LuaTriggerExecTest, DgGetReadsDgVariablesInGivenContext) {
+	auto *room = MakeRoom();
+	add_var_cntx(worlds_vars, "dgtest", "11", 77);
+	add_var_cntx(worlds_vars, "dgtest", "22", 0);
+	add_var_cntx(owner_->script->global_vars, "dgtest", "33", 5);
+	add_var_cntx(room->script->global_vars, "dgtest", "44", 77);
+
+	EXPECT_EQ(Eval("mud.dg.get(77, 'dgtest')"), 11);
+	EXPECT_EQ(Eval("mud.dg.get(0, 'DgTest')"), 22);
+	// Поиск строгий: в контексте 78 переменной нет, к нулевому не откатывается.
+	EXPECT_EQ(Eval("mud.dg.get(78, 'dgtest') == nil and 1 or 0"), 1);
+	EXPECT_EQ(Eval("mud.dg.get(5, 'dgtest', ctx.owner)"), 33);
+	EXPECT_EQ(Eval("mud.dg.get(77, 'dgtest', ctx.owner) == nil and 1 or 0"), 1);
+	EXPECT_EQ(Eval("mud.dg.get(77, 'dgtest', mud.room(930001))"), 44);
+	EXPECT_EQ(Eval("mud.dg.get('x', 'dgtest') == nil and 1 or 0"), 1);
+
+	remove_var_cntx(worlds_vars, "dgtest", 77);
+	remove_var_cntx(worlds_vars, "dgtest", 0);
+}
+
 TEST_F(LuaTriggerExecTest, RejectsMissingDetachedDgAndInvalidTargetsWithoutClones) {
 	const int detached = AddPrototype(7201, "return true");
 	const int dg = AddPrototype(7202, "", MOB_TRIGGER, TriggerScriptLanguage::Dg);

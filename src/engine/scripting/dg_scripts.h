@@ -419,6 +419,7 @@ void do_sstat_room(CharData *ch);
 void do_sstat_object(CharData *ch, ObjData *j);
 void do_sstat_character(CharData *ch, CharData *k);
 void print_worlds_vars(CharData *ch, std::optional<long> context);
+extern std::list<TriggerVar> worlds_vars;
 
 void script_log(const char *msg,
 				LogMode type = LogMode::OFF);//type нужен чтоб не спамить мессаги тем у кого errlog не полный а краткий например
