@@ -2808,8 +2808,8 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 	return sol::make_object(lua, view);
 }
 
-// room:hasFlag("kPeaceful"): флаг комнаты по внутреннему имени, как ch:hasMobFlag. Неизвестное
-// имя -- nil и строка в лог скрипта.
+// room:hasFlag("мирная"): флаг комнаты по имени из room_bits. Неизвестное имя -- nil и строка
+// в лог скрипта.
 sol::object RoomHasFlag(sol::state &lua, LuaRuntimeContext runtime, const LuaRoomView &room, const sol::object &name)
 {
 	const auto nil = sol::make_object(lua, sol::lua_nil);
