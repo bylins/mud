@@ -38,56 +38,45 @@ char *matching_quote(char *p);
 
 namespace {
 
-lua_scripting::LuaTriggerContext MakeMobLuaContext(Trigger *trigger, CharData *owner, CharData *actor = nullptr)
-{
-	lua_scripting::LuaTriggerContext ctx;
-	ctx.trigger = trigger;
-	ctx.owner = owner;
-	ctx.actor = actor;
-	ctx.trigger_type = MOB_TRIGGER;
-	return ctx;
-}
-
-lua_scripting::LuaTriggerContext MakeObjLuaContext(Trigger *trigger, ObjData *owner, CharData *actor = nullptr)
-{
-	lua_scripting::LuaTriggerContext ctx;
-	ctx.trigger = trigger;
-	ctx.owner_obj = owner;
-	ctx.actor = actor;
-	ctx.trigger_type = OBJ_TRIGGER;
-	return ctx;
-}
-
-lua_scripting::LuaTriggerContext MakeRoomLuaContext(Trigger *trigger, RoomData *owner, CharData *actor = nullptr)
-{
-	lua_scripting::LuaTriggerContext ctx;
-	ctx.trigger = trigger;
-	ctx.owner_room = owner;
-	ctx.actor = actor;
-	ctx.trigger_type = WLD_TRIGGER;
-	return ctx;
-}
-
-int DispatchTrigger(void *go, Trigger *trigger, int type, const lua_scripting::LuaTriggerContext &ctx)
+int RunTriggerByLanguage(void *go, Trigger *trigger, lua_scripting::LuaTriggerContext &ctx)
 {
 	if (trigger->get_script_language() == TriggerScriptLanguage::Lua) {
 		trigger->clear_var_list();
+		ctx.trigger = trigger;
 		// The Lua callback can detach itself and release this instance.
 		return lua_scripting::LuaScriptEngine::RunTrigger(trigger, ctx);
 	}
 
-	return script_driver(go, trigger, type, TRIG_NEW);
+	return script_driver(go, trigger, ctx.trigger_type, TRIG_NEW);
 }
 
-void DispatchTriggerNoReturn(void *go, Trigger *trigger, int type, const lua_scripting::LuaTriggerContext &ctx)
+// Триггер, владельца и тип заполняет перегрузка по типу владельца, вызывающий задаёт только
+// поля события: DispatchTrigger(ch, t, {.actor = actor, .amount = amount}).
+int DispatchTrigger(CharData *owner, Trigger *trigger, lua_scripting::LuaTriggerContext ctx = {})
 {
-	DispatchTrigger(go, trigger, type, ctx);
+	ctx.owner = owner;
+	ctx.trigger_type = MOB_TRIGGER;
+	return RunTriggerByLanguage(owner, trigger, ctx);
+}
+
+int DispatchTrigger(ObjData *owner, Trigger *trigger, lua_scripting::LuaTriggerContext ctx = {})
+{
+	ctx.owner_obj = owner;
+	ctx.trigger_type = OBJ_TRIGGER;
+	return RunTriggerByLanguage(owner, trigger, ctx);
+}
+
+int DispatchTrigger(RoomData *owner, Trigger *trigger, lua_scripting::LuaTriggerContext ctx = {})
+{
+	ctx.owner_room = owner;
+	ctx.trigger_type = WLD_TRIGGER;
+	return RunTriggerByLanguage(owner, trigger, ctx);
 }
 
 } // namespace
 
 void ADD_UID_CHAR_VAR(Trigger *trig, const ObjData *go, const char *name, const long context) {
-	add_var_cntx(trig->var_list, name, fmt::format("{}{}", UID_CHAR, go->get_id()), context);
+	add_var_cntx(trig->var_list, name, fmt::format("{}{}", UID_CHAR, go->get_uid()), context);
 }
 
 void ADD_UID_CHAR_VAR(Trigger *trig, const CharData *go, const char *name, const long context) {
@@ -95,7 +84,7 @@ void ADD_UID_CHAR_VAR(Trigger *trig, const CharData *go, const char *name, const
 }
 
 void ADD_UID_OBJ_VAR(Trigger *trig, const ObjData *go, const char *name, const long context) {
-	add_var_cntx(trig->var_list, name, fmt::format("{}{}", UID_OBJ, go->get_id()), context);
+	add_var_cntx(trig->var_list, name, fmt::format("{}{}", UID_OBJ, go->get_uid()), context);
 }
 
 void ADD_UID_OBJ_VAR(Trigger *trig, const CharData *go, const char *name, const long context) {
@@ -278,7 +267,7 @@ void random_mtrigger(CharData *ch) {
 
 		if ((TRIGGER_CHECK(t, MTRIG_RANDOM_GLOBAL) || (TRIGGER_CHECK(t, MTRIG_RANDOM) && zone_table[world[ch->in_room]->zone_rn].used))
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
-			DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch));
+			DispatchTrigger(ch, t);
 			break;
 		}
 	}
@@ -301,7 +290,7 @@ void bribe_mtrigger(CharData *ch, CharData *actor, int amount) {
 			&& (amount >= GET_TRIG_NARG(t))) {
 			add_var_cntx(t->var_list, "amount", fmt::format("{}", amount), 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			DispatchTrigger(ch, t, {.actor = actor, .amount = amount});
 
 			break;
 		}
@@ -345,11 +334,7 @@ void greet_mtrigger(CharData *actor, int dir) {
 				}
 
 				ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-				auto ctx = MakeMobLuaContext(t, ch, actor);
-				if (dir >= 0) {
-					ctx.direction = dirs[rev_dir[dir]];
-				}
-				DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, ctx);
+				DispatchTrigger(ch, t, {.actor = actor, .direction = dir >= 0 ? dirs[rev_dir[dir]] : ""});
 
 				if (ch->purged()) {
 					break;
@@ -392,7 +377,7 @@ void income_mtrigger(CharData *ch, int dir) {
 				ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			}
 
-			script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			DispatchTrigger(ch, t, {.actor = actor, .direction = dir >= 0 ? dirs[rev_dir[dir]] : ""});
 
 			break;
 		}
@@ -413,7 +398,7 @@ int entry_mtrigger(CharData *ch) {
 	for (auto t : SCRIPT(ch)->script_trig_list) {
 		if (TRIGGER_CHECK(t, MTRIG_ENTRY)
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
-			return DispatchTrigger(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch));
+			return DispatchTrigger(ch, t);
 		}
 	}
 
@@ -488,10 +473,7 @@ int command_mtrigger(CharData *actor, char *cmd, const char *argument) {
 					skip_spaces(&cmd);
 					add_var_cntx(t->var_list, "cmd", cmd, 0);
 
-					auto ctx = MakeMobLuaContext(t, ch, actor);
-					ctx.command = cmd;
-					ctx.argument = argument;
-					if (DispatchTrigger(ch, t, MOB_TRIGGER, ctx)) {
+					if (DispatchTrigger(ch, t, {.actor = actor, .command = cmd, .argument = argument})) {
 						return 1;
 					}
 				}
@@ -527,9 +509,7 @@ void speech_mtrigger(CharData *actor, char *str) {
 				if (compare_cmd(GET_TRIG_NARG(t), t->arglist.c_str(), str)) {
 					ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 					add_var_cntx(t->var_list, "speech", str, 0);
-					auto ctx = MakeMobLuaContext(t, ch, actor);
-					ctx.speech = str;
-					DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, ctx);
+					DispatchTrigger(ch, t, {.actor = actor, .speech = str});
 
 					break;
 				}
@@ -567,7 +547,8 @@ void act_mtrigger(CharData *ch, char *str, CharData *actor, CharData *victim,
 				}
 
 				if (target) {
-					ADD_UID_CHAR_VAR(t, target, "target", 0);
+					// target -- предмет ($O/$P): uid предмета, а не персонажа.
+					ADD_UID_OBJ_VAR(t, target, "target", 0);
 				}
 
 				if (arg) {
@@ -575,7 +556,8 @@ void act_mtrigger(CharData *ch, char *str, CharData *actor, CharData *victim,
 					add_var_cntx(t->var_list, "arg", arg, 0);
 				}
 
-				script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+				DispatchTrigger(ch, t, {.actor = actor, .victim = victim, .object = object, .target = target,
+					.argument = arg ? arg : ""});
 
 				break;
 			}
@@ -592,7 +574,7 @@ int fight_mtrigger(CharData *ch) {
 		if (TRIGGER_CHECK(t, MTRIG_FIGHT) && (number(1, 100) <= GET_TRIG_NARG(t))) {
 			add_var_cntx(t->var_list, "round", fmt::format("{}", ch->round_counter), 0);
 			ADD_UID_CHAR_VAR(t, ch->GetEnemy(), "actor", 0);
-			return DispatchTrigger(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, ch->GetEnemy()));
+			return DispatchTrigger(ch, t, {.actor = ch->GetEnemy(), .round = ch->round_counter});
 			break;
 		}
 	}
@@ -622,12 +604,11 @@ int damage_mtrigger(CharData *damager, CharData *victim, int amount, const char*
 			if(obj) {
 				ADD_UID_OBJ_VAR(t, obj, "weapon", 0);
 			}
-			auto ctx = MakeMobLuaContext(t, victim, damager);
-			ctx.victim = victim;
-			ctx.object = obj;
-			ctx.damage_amount = amount;
-			ctx.damage_type = name_skillorspell ? name_skillorspell : "";
-			return DispatchTrigger(victim, t, MOB_TRIGGER, ctx);
+			// damage_kind -- число как в DG %is_skill%: 0 -- магия, 1 -- физический, 2 -- яд,
+			// 3 -- чистый, 4 -- неопределённый (см. damage.cpp).
+			return DispatchTrigger(victim, t, {.actor = damager, .victim = victim, .object = obj,
+				.damage_type = name_skillorspell ? name_skillorspell : "", .damage_amount = amount,
+				.damage_kind = is_skill});
 		}
 	}
 
@@ -649,9 +630,11 @@ void hitprcnt_mtrigger(CharData *ch) {
 			// issue #3658: событие HitPrcnt прилетает на каждый удар (в группе -- от каждого игрока).
 			// Если триггер висит на wait, не плодим копию (depth ненадёжен: TRIG_NEW сам ставит
 			// его в 1; проверяем именно пендинг-wait).
+			// Lua-триггер не пользуется wait_event: пока он выполняется или ждёт в mud.wait,
+			// у него выставлен depth, и копию не пропускает уже TRIGGER_CHECK выше.
 			if (!GET_TRIG_WAIT(t).time_remaining) {
 				ADD_UID_CHAR_VAR(t, ch->GetEnemy(), "actor", 0);
-				script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+				DispatchTrigger(ch, t, {.actor = ch->GetEnemy()});
 			}
 			break;
 		}
@@ -673,9 +656,7 @@ int receive_mtrigger(CharData *ch, CharData *actor, ObjData *obj) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			ADD_UID_OBJ_VAR(t, obj, "object", 0);
 
-			auto ctx = MakeMobLuaContext(t, ch, actor);
-			ctx.object = obj;
-			return DispatchTrigger(ch, t, MOB_TRIGGER, ctx);
+			return DispatchTrigger(ch, t, {.actor = actor, .object = obj});
 		}
 	}
 
@@ -699,7 +680,7 @@ int death_mtrigger(CharData *ch, CharData *actor) {
 				ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			}
 
-			return DispatchTrigger(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, actor));
+			return DispatchTrigger(ch, t, {.actor = actor});
 		}
 	}
 
@@ -734,7 +715,8 @@ int kill_mtrigger(CharData *ch, CharData *actor) {
 			}
 			add_var_cntx(t->var_list, "list", out_list.str().c_str(), 0);
 
-			return DispatchTrigger(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch, actor));
+			return DispatchTrigger(ch, t, {.actor = actor,
+				.kill_list = std::vector<long>(ch->kill_list.begin(), ch->kill_list.end())});
 		}
 	}
 
@@ -752,7 +734,7 @@ void load_mtrigger(CharData *ch) {
 	for (auto t : SCRIPT(ch)->script_trig_list) {
 		if (TRIGGER_CHECK(t, MTRIG_LOAD)
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
-			DispatchTriggerNoReturn(ch, t, MOB_TRIGGER, MakeMobLuaContext(t, ch));
+			DispatchTrigger(ch, t);
 
 			break;
 		}
@@ -772,7 +754,7 @@ int start_fight_mtrigger(CharData *ch, CharData *actor) {
 		if (TRIGGER_CHECK(t, MTRIG_START_FIGHT)
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			return script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			return DispatchTrigger(ch, t, {.actor = actor});
 		}
 	}
 	return 1;
@@ -795,7 +777,7 @@ void round_num_mtrigger(CharData *ch, CharData *actor) {
 		if (TRIGGER_CHECK(t, MTRIG_ROUND_NUM)
 			&& ch->round_counter == GET_TRIG_NARG(t)) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			DispatchTrigger(ch, t, {.actor = actor, .round = ch->round_counter});
 			return;
 		}
 	}
@@ -827,12 +809,14 @@ int cast_mtrigger(CharData *ch, CharData *actor, ESpell spell_id) {
 			// (issue.ambiguous-spells) %violent% reflects the resolved sign of the cast
 			// from the trigger owner's standpoint -- A spells set "1" for an outsider-cast
 			// and "0" for an ally-cast. The script doesn't need to know about ambiguity.
-			if (MUD::Spell(spell_id).IsViolentAgainst(actor, ch)) {
+			const bool violent = MUD::Spell(spell_id).IsViolentAgainst(actor, ch);
+			if (violent) {
 				add_var_cntx(t->var_list, "violent", "1", 0);
 			} else {
 				add_var_cntx(t->var_list, "violent", "0", 0);
 			}
-			return script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			return DispatchTrigger(ch, t, {.actor = actor, .spell_id = to_underlying(spell_id),
+				.spell_name = MUD::Spell(spell_id).GetCName(), .violent = violent});
 		}
 	}
 	return 1;
@@ -850,7 +834,7 @@ void timechange_mtrigger(CharData *ch, const int time, const int time_day) {
 		if (TRIGGER_CHECK(t, MTRIG_TIMECHANGE)) {
 			add_var_cntx(t->var_list, "time", fmt::format("{}", time), 0);
 			add_var_cntx(t->var_list, "timeday", fmt::format("{}", time_day), 0);
-			script_driver(ch, t, MOB_TRIGGER, TRIG_NEW);
+			DispatchTrigger(ch, t, {.time = time, .time_day = time_day});
 			break;
 		}
 	}
@@ -867,7 +851,7 @@ void random_otrigger(ObjData *obj) {
 				|| (TRIGGER_CHECK(t, OTRIG_RANDOM) && obj->get_in_room() == kNowhere) //в инве или одет
 				|| (TRIGGER_CHECK(t, OTRIG_RANDOM) && obj->get_in_room() != kNowhere && zone_table[world[obj->get_in_room()]->zone_rn].used)) {
 			if (number(1, 100) <= GET_TRIG_NARG(t)) {
-				DispatchTriggerNoReturn(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj));
+				DispatchTrigger(obj, t);
 				break;
 			}
 		}
@@ -884,7 +868,7 @@ Bitvector try_run_fight_otriggers(CharData *actor, ObjData *obj, int mode) {
 		if (TRIGGER_CHECK(t, OTRIG_FIGHT) && IS_SET(GET_TRIG_NARG(t), mode)) {
 			add_var_cntx(t->var_list, "round", fmt::format("{}", actor->round_counter), 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			SET_BIT(result, DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor)));
+			SET_BIT(result, DispatchTrigger(obj, t, {.actor = actor, .round = actor->round_counter}));
 		}
 	}
 	return result;
@@ -910,7 +894,7 @@ void timer_otrigger(ObjData *obj) {
 
 	for (auto t : obj->get_script()->script_trig_list) {
 		if (TRIGGER_CHECK(t, OTRIG_TIMER)) {
-			DispatchTriggerNoReturn(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj));
+			DispatchTrigger(obj, t);
 		}
 	}
 }
@@ -924,7 +908,7 @@ int get_otrigger(ObjData *obj, CharData *actor) {
 		if (TRIGGER_CHECK(t, OTRIG_GET)
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor));
+			return DispatchTrigger(obj, t, {.actor = actor});
 		}
 	}
 
@@ -971,10 +955,7 @@ int cmd_otrig(ObjData *obj, CharData *actor, char *cmd, const char *argument, in
 				skip_spaces(&cmd);
 				add_var_cntx(t->var_list, "cmd", cmd, 0);
 
-				auto ctx = MakeObjLuaContext(t, obj, actor);
-				ctx.command = cmd;
-				ctx.argument = argument;
-				if (DispatchTrigger(obj, t, OBJ_TRIGGER, ctx)) {
+				if (DispatchTrigger(obj, t, {.actor = actor, .command = cmd, .argument = argument})) {
 					return 1;
 				}
 			}
@@ -1017,9 +998,7 @@ int wear_otrigger(ObjData *obj, CharData *actor, int where) {
 		if (TRIGGER_CHECK(t, OTRIG_WEAR)) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			add_var_cntx(t->var_list, "where", fmt::format("{}", where), 0);
-			auto ctx = MakeObjLuaContext(t, obj, actor);
-			ctx.where = where;
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, ctx);
+			return DispatchTrigger(obj, t, {.actor = actor, .where = where});
 		}
 	}
 
@@ -1054,10 +1033,8 @@ void weapon_hit_otrigger(ObjData *weapon, CharData *actor, CharData *victim, int
 		add_var_cntx(t->var_list, "amount", std::to_string(damage).c_str(), 0);
 		add_var_cntx(t->var_list, "round", std::to_string(actor->round_counter).c_str(), 0);
 		add_var_cntx(t->var_list, "hand", hand, 0);
-		auto ctx = MakeObjLuaContext(t, weapon, actor);
-		ctx.victim = victim;
-		ctx.damage_amount = damage;
-		DispatchTriggerNoReturn(weapon, t, OBJ_TRIGGER, ctx);
+		DispatchTrigger(weapon, t, {.actor = actor, .victim = victim, .damage_amount = damage,
+			.round = actor->round_counter, .hand = hand});
 		// Триггер мог убрать оружие, бойца или цель -- дальше по списку не идем.
 		if (weapon->purged() || actor->purged() || victim->purged() || !weapon->get_script()) {
 			break;
@@ -1075,9 +1052,7 @@ int put_otrigger(ObjData *obj, CharData *actor, ObjData *cont) {
 		if (TRIGGER_CHECK(t, OTRIG_PUT)) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			ADD_UID_OBJ_VAR(t, obj, "object", 0);
-			auto ctx = MakeObjLuaContext(t, cont, actor);
-			ctx.object = obj;
-			return DispatchTrigger(cont, t, OBJ_TRIGGER, ctx);
+			return DispatchTrigger(cont, t, {.actor = actor, .object = obj});
 		}
 	}
 
@@ -1092,7 +1067,7 @@ int remove_otrigger(ObjData *obj, CharData *actor) {
 	for (auto t : obj->get_script()->script_trig_list) {
 		if (TRIGGER_CHECK(t, OTRIG_REMOVE)) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor));
+			return DispatchTrigger(obj, t, {.actor = actor});
 		}
 	}
 
@@ -1110,7 +1085,7 @@ int drop_otrigger(ObjData *obj, CharData *actor, const Bitvector  argument) {
 			int tmpvar = atoi(t->arglist.c_str());
 			if (tmpvar == 0 || IS_SET(tmpvar, argument)) {
 				ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-				return DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor));
+				return DispatchTrigger(obj, t, {.actor = actor});
 			}
 		}
 	}
@@ -1128,9 +1103,7 @@ int give_otrigger(ObjData *obj, CharData *actor, CharData *victim) {
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			ADD_UID_CHAR_VAR(t, victim, "victim", 0);
-			auto ctx = MakeObjLuaContext(t, obj, actor);
-			ctx.victim = victim;
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, ctx);
+			return DispatchTrigger(obj, t, {.actor = actor, .victim = victim});
 		}
 	}
 
@@ -1145,7 +1118,7 @@ void load_otrigger(ObjData *obj) {
 	for (auto t : obj->get_script()->script_trig_list) {
 		if (TRIGGER_CHECK(t, OTRIG_LOAD)
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
-			DispatchTriggerNoReturn(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj));
+			DispatchTrigger(obj, t);
 			break;
 		}
 	}
@@ -1157,7 +1130,7 @@ void purge_otrigger(ObjData *obj) {
 	}
 	for (auto t : obj->get_script()->script_trig_list) {
 		if (TRIGGER_CHECK(t, OTRIG_PURGE) && (number(1, 100) <= GET_TRIG_NARG(t))) {
-			DispatchTriggerNoReturn(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj));
+			DispatchTrigger(obj, t);
 			break;
 		}
 	}
@@ -1172,7 +1145,7 @@ int pick_otrigger(ObjData *obj, CharData *actor) {
 		if (TRIGGER_CHECK(t, OTRIG_PICK)
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor));
+			return DispatchTrigger(obj, t, {.actor = actor});
 		}
 	}
 	return 1;
@@ -1191,7 +1164,7 @@ int open_otrigger(ObjData *obj, CharData *actor, int unlock) {
 			add_var_cntx(t->var_list, "mode", unlock ? "1" : "0", 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor));
+			return DispatchTrigger(obj, t, {.actor = actor, .mode = unlock ? 1 : 0});
 		}
 	}
 
@@ -1211,7 +1184,7 @@ int close_otrigger(ObjData *obj, CharData *actor, int lock) {
 			add_var_cntx(t->var_list, "mode", lock ? "1" : "0", 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 
-			return DispatchTrigger(obj, t, OBJ_TRIGGER, MakeObjLuaContext(t, obj, actor));
+			return DispatchTrigger(obj, t, {.actor = actor, .mode = lock ? 1 : 0});
 		}
 	}
 
@@ -1238,11 +1211,7 @@ void greet_otrigger(CharData *actor, int dir) {
 					add_var_cntx(t->var_list, "direction", dirs[rev_dir[dir]], 0);
 				}
 
-				auto ctx = MakeObjLuaContext(t, obj, actor);
-				if (dir >= 0) {
-					ctx.direction = dirs[rev_dir[dir]];
-				}
-				DispatchTriggerNoReturn(obj, t, OBJ_TRIGGER, ctx);
+				DispatchTrigger(obj, t, {.actor = actor, .direction = dir >= 0 ? dirs[rev_dir[dir]] : ""});
 			}
 		}
 	}
@@ -1256,10 +1225,7 @@ int timechange_otrigger(ObjData *obj, const int time, const int time_day) {
 		if (TRIGGER_CHECK(t, OTRIG_TIMECHANGE)) {
 			add_var_cntx(t->var_list, "time", fmt::format("{}", time), 0);
 			add_var_cntx(t->var_list, "timeday", fmt::format("{}", time_day), 0);
-			auto ctx = MakeObjLuaContext(t, obj);
-			ctx.time = time;
-			ctx.time_day = time_day;
-			DispatchTriggerNoReturn(obj, t, OBJ_TRIGGER, ctx);
+			DispatchTrigger(obj, t, {.time = time, .time_day = time_day});
 			break;
 		}
 	}
@@ -1276,7 +1242,7 @@ void reset_wtrigger(RoomData *room) {
 	for (auto t : SCRIPT(room)->script_trig_list) {
 		if (TRIGGER_CHECK(t, WTRIG_RESET)
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
-			DispatchTriggerNoReturn(room, t, WLD_TRIGGER, MakeRoomLuaContext(t, room));
+			DispatchTrigger(room, t);
 			break;
 		}
 	}
@@ -1289,7 +1255,7 @@ void random_wtrigger(RoomData *room, const TriggersList &) {
 	for (auto t : SCRIPT(room)->script_trig_list) {
 		if ((TRIGGER_CHECK(t, WTRIG_RANDOM_GLOBAL) || (TRIGGER_CHECK(t, WTRIG_RANDOM) && zone_table[room->zone_rn].used))
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
-			DispatchTriggerNoReturn(room, t, WLD_TRIGGER, MakeRoomLuaContext(t, room));
+			DispatchTrigger(room, t);
 			break;
 		}
 	}
@@ -1310,14 +1276,13 @@ int enter_wtrigger(RoomData *room, CharData *actor, int dir) {
 				&& !actor->IsNpc()))
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
-			auto ctx = MakeRoomLuaContext(t, room, actor);
 			if (dir >= 0) {
 				add_var_cntx(t->var_list, "direction", dirs[rev_dir[dir]], 0);
-				ctx.direction = dirs[rev_dir[dir]];
 			// триггер может удалить выход, но не вернуть 0 (есть такие билдеры)
-				return (DispatchTrigger(room, t, WLD_TRIGGER, ctx) && CAN_GO(actor, dir));
+				return (DispatchTrigger(room, t, {.actor = actor, .direction = dirs[rev_dir[dir]]})
+					&& CAN_GO(actor, dir));
 			} else {
-				return DispatchTrigger(room, t, WLD_TRIGGER, ctx);
+				return DispatchTrigger(room, t, {.actor = actor});
 			}
 		}
 	}
@@ -1374,10 +1339,7 @@ int command_wtrigger(CharData *actor, char *cmd, const char *argument) {
 			skip_spaces(&cmd);
 			add_var_cntx(t->var_list, "cmd", cmd, 0);
 
-			auto ctx = MakeRoomLuaContext(t, room, actor);
-			ctx.command = cmd;
-			ctx.argument = argument;
-			return DispatchTrigger(room, t, WLD_TRIGGER, ctx);
+			return DispatchTrigger(room, t, {.actor = actor, .command = cmd, .argument = argument});
 		}
 	}
 	return 0;
@@ -1393,9 +1355,7 @@ void kill_pc_wtrigger(CharData *killer, CharData *victim) {
 		}
 		ADD_UID_CHAR_VAR(t, killer, "killer", 0);
 		ADD_UID_CHAR_VAR(t, victim, "victim", 0);
-		auto ctx = MakeRoomLuaContext(t, room, killer);
-		ctx.victim = victim;
-		DispatchTriggerNoReturn(room, t, WLD_TRIGGER, ctx);
+		DispatchTrigger(room, t, {.actor = killer, .victim = victim});
 		break;
 	}
 
@@ -1419,9 +1379,7 @@ void speech_wtrigger(CharData *actor, char *str) {
 		if (compare_cmd(GET_TRIG_NARG(t), t->arglist.c_str(), str)) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			add_var_cntx(t->var_list, "speech", str, 0);
-			auto ctx = MakeRoomLuaContext(t, room, actor);
-			ctx.speech = str;
-			DispatchTriggerNoReturn(room, t, WLD_TRIGGER, ctx);
+			DispatchTrigger(room, t, {.actor = actor, .speech = str});
 
 			break;
 		}
@@ -1442,9 +1400,7 @@ int drop_wtrigger(ObjData *obj, CharData *actor) {
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 			ADD_UID_OBJ_VAR(t, obj, "object", 0);
 
-			auto ctx = MakeRoomLuaContext(t, room, actor);
-			ctx.object = obj;
-			return DispatchTrigger(room, t, WLD_TRIGGER, ctx);
+			return DispatchTrigger(room, t, {.actor = actor, .object = obj});
 		}
 	}
 
@@ -1463,9 +1419,7 @@ int pick_wtrigger(RoomData *room, CharData *actor, int dir) {
 			add_var_cntx(t->var_list, "direction", dirs[dir], 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 
-			auto ctx = MakeRoomLuaContext(t, room, actor);
-			ctx.direction = dirs[dir];
-			return DispatchTrigger(room, t, WLD_TRIGGER, ctx);
+			return DispatchTrigger(room, t, {.actor = actor, .direction = dirs[dir]});
 		}
 	}
 
@@ -1486,9 +1440,7 @@ int open_wtrigger(RoomData *room, CharData *actor, int dir, int unlock) {
 			add_var_cntx(t->var_list, "direction", dirs[dir], 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 
-			auto ctx = MakeRoomLuaContext(t, room, actor);
-			ctx.direction = dirs[dir];
-			return DispatchTrigger(room, t, WLD_TRIGGER, ctx);
+			return DispatchTrigger(room, t, {.actor = actor, .direction = dirs[dir], .mode = unlock ? 1 : 0});
 		}
 	}
 
@@ -1510,9 +1462,7 @@ int close_wtrigger(RoomData *room, CharData *actor, int dir, int lock) {
 			add_var_cntx(t->var_list, "direction", dirs[dir], 0);
 			ADD_UID_CHAR_VAR(t, actor, "actor", 0);
 
-			auto ctx = MakeRoomLuaContext(t, room, actor);
-			ctx.direction = dirs[dir];
-			return DispatchTrigger(room, t, WLD_TRIGGER, ctx);
+			return DispatchTrigger(room, t, {.actor = actor, .direction = dirs[dir], .mode = lock ? 1 : 0});
 		}
 	}
 
@@ -1528,10 +1478,7 @@ int timechange_wtrigger(RoomData *room, const int time, const int time_day) {
 		if (TRIGGER_CHECK(t, WTRIG_TIMECHANGE)) {
 			add_var_cntx(t->var_list, "time", fmt::format("{}", time), 0);
 			add_var_cntx(t->var_list, "timeday", fmt::format("{}", time_day), 0);
-			auto ctx = MakeRoomLuaContext(t, room);
-			ctx.time = time;
-			ctx.time_day = time_day;
-			DispatchTriggerNoReturn(room, t, WLD_TRIGGER, ctx);
+			DispatchTrigger(room, t, {.time = time, .time_day = time_day});
 			break;;
 		}
 	}

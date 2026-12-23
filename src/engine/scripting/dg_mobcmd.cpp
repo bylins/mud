@@ -354,7 +354,8 @@ void do_mload(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 	CharData *mob;
 	char uid[kMaxInputLength], varname[kMaxInputLength] = "LoadedUid";
 	char uid_type;
-	int number = 0, idnum;
+	int number = 0;
+	long loaded_uid = 0;
 
 	if (AFF_FLAGGED(ch, EAffect::kCharmed)) {
 		mob_log(ch, trig, "mload: попытка почармленным мобом загрузать моба/предмет.");
@@ -374,7 +375,7 @@ void do_mload(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 		}
 		log("Load mob #%d by %s (mload)", number, GET_NAME(ch));
 		uid_type = UID_CHAR;
-		idnum = mob->get_uid();
+		loaded_uid = mob->get_uid();
 		PlaceCharToRoom(mob, ch->in_room);
 		load_mtrigger(mob);
 	} else if (utils::IsAbbr(arg1, "obj")) {
@@ -397,7 +398,7 @@ void do_mload(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 		log("Load obj #%d by %s (mload)", number, GET_NAME(ch));
 		object->set_vnum_zone_from(GetZoneVnumByCharPlace(ch));
 		uid_type = UID_OBJ;
-		idnum = object->get_id();
+		loaded_uid = object->get_uid();
 		if (CAN_WEAR(object.get(), EWearFlag::kTake)) {
 			PlaceObjToInventory(object.get(), ch);
 		} else {
@@ -408,7 +409,7 @@ void do_mload(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 		mob_log(ch, trig, "mload: bad type");
 		return;
 	}
-	sprintf(uid, "%c%d", uid_type, idnum);
+	sprintf(uid, "%c%ld", uid_type, loaded_uid);
 	add_var_cntx(trig->var_list, varname, uid, 0);
 }
 
@@ -846,6 +847,7 @@ void do_mtransform(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Tr
 		GET_TRIG_DEPTH(trig_copy) = GET_TRIG_DEPTH(trig);
 		trig_copy->var_list = trig->var_list;
 		ch->script->script_trig_list.add(trig_copy);
+		character_list.update_random_trigger_mob(ch);
 		ch->script->global_vars = m->script->global_vars;
 		trig_copy->context = trig->context;
 		if (m->GetEnemy()) {

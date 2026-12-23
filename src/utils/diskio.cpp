@@ -13,6 +13,7 @@
 #include <string>
 #include <cstring>
 #include "utils/native_text.h"
+#include "utils/saved_file.h"
 #include "engine/core/sysdep.h"
 #include "utils/utils.h"
 #include "diskio.h"
@@ -260,22 +261,19 @@ size_t fbclose_for_write(FBFILE *fbfl) {
 	}
 
 	const size_t bytes_written = fwrite(fbfl->buf, sizeof(char), len, fl);
-	if (bytes_written < len) {
-		fclose(fl);
+	const int close_status = fclose(fl);
+	const bool complete = bytes_written == len && close_status == 0;
+	if (!complete) {
+		log("SYSERR: cannot write or close '%s'", tname);
 		remove(tname);
-		free(tname);
-		return 0;
 	}
-
-	fclose(fl);
-	remove(fbfl->name);
-	rename(tname, fbfl->name);
+	const bool saved = complete && utils::ReplaceSavedFile(tname, fbfl->name);
 	free(tname);
 	free(fbfl->name);
 	free(fbfl->buf);
 	free(fbfl);
 
-	return bytes_written;
+	return saved ? bytes_written : 0;
 }
 
 size_t fbclose(FBFILE *fbfl) {

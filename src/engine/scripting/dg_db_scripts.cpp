@@ -345,6 +345,7 @@ void assign_triggers(void *i, int type) {
 							if (IS_SET(GET_TRIG_TYPE(trig), MTRIG_TIMECHANGE)) {
 								timechange_register_mob(mob);
 							}
+							character_list.update_random_trigger_mob(mob);
 						} else {
 							ExtractTrigger(trig);
 						}

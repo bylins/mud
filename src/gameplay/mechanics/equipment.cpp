@@ -400,7 +400,7 @@ ObjData *UnequipChar(CharData *ch, int pos, const CharEquipFlags& equip_flags) {
 		}
 
 		// issue.equipment-affects-improve: strip this item's materialized equipment affects.
-		RemoveEquipmentAffects(ch, obj->get_id());
+		RemoveEquipmentAffects(ch, obj->get_uid());
 
 		if ((obj->has_flag(EObjFlag::kSetItem)) && (SetSystem::is_big_set(obj)))
 			obj->deactivate_obj(activation());

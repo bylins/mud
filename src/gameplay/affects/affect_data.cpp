@@ -650,6 +650,10 @@ void mobile_affect_update() {
 	for (auto it = copy.begin(); it != copy.end(); ++it) {
 		utils::CExecutionTimer mob_timer;
 		const auto &ch = *it;
+		// Идем по копии: аффект предыдущего моба мог убить этого или снять с него последний временный аффект.
+		if (affected_mobs.find(ch) == affected_mobs.end()) {
+			continue;
+		}
 		int was_charmed = false;
 		bool was_purged = false;
 		bool need_recalc = false;
@@ -779,9 +783,7 @@ void mobile_affect_update() {
 				if (deathtrap::check_death_trap(ch)) {
 					profile.sections[static_cast<std::size_t>(Section::kDeathTrap)] += deathtrap_timer.delta().count();
 					profile.sections[static_cast<std::size_t>(Section::kMobLoop)] += mob_timer.delta().count();
-					profile.sections[static_cast<std::size_t>(Section::kTotal)] = total_timer.delta().count();
-					mobile_affect_update_profiler::record_run(profile);
-					return;
+					continue;
 				}
 				profile.sections[static_cast<std::size_t>(Section::kDeathTrap)] += deathtrap_timer.delta().count();
 			}
@@ -1000,7 +1002,7 @@ bool ReconcileEquipmentAffects(CharData *ch) {
 			// пометкой. Аффекты набора (kAfFromSet) живут своей сверкой и сюда не относятся.
 			bool present = false;
 			for (const auto &af : ch->affected) {
-				if (af && af->affect_type == j.aff_affect && af->caster_id == obj->get_id()
+				if (af && af->affect_type == j.aff_affect && af->caster_id == obj->get_uid()
 						&& IS_SET(af->battleflag, EAffFlag::kAfFromEquipment)
 						&& !IS_SET(af->battleflag, EAffFlag::kAfFromSet)) {
 					present = true;
@@ -1044,7 +1046,7 @@ std::vector<ObjData *> FindEquipmentAffectSources(CharData *ch, EAffect affect_t
 		}
 		for (int i = EEquipPos::kFirstEquipPos; i < EEquipPos::kNumEquipPos; ++i) {
 			ObjData *obj = GET_EQ(ch, i);
-			if (obj && obj->get_id() == af->caster_id) {
+			if (obj && obj->get_uid() == af->caster_id) {
 				remember(obj);
 			}
 		}
@@ -1543,7 +1545,7 @@ void ImposeAffect(CharData *ch, Affect<EApply> &af, bool add_dur, bool max_dur, 
 
 
 // Общий хвост affect_to_char и affect_to_char_with_own_flags: флаги экземпляра уже решены.
-static void AttachAffect(CharData *ch, const Affect<EApply>::shared_ptr &affected_alloc) {
+static void AttachAffect(CharData *ch, const Affect<EApply>::shared_ptr &affected_alloc, bool recalc = true) {
 	const Affect<EApply> &af = *affected_alloc;
 	// issue.mob-flag-affect-materialization: only register mobs that need per-tick affect processing.
 	// A permanent (duration -1) affect -- e.g. a materialized intrinsic buff -- never ticks or expires,
@@ -1557,13 +1559,15 @@ static void AttachAffect(CharData *ch, const Affect<EApply>::shared_ptr &affecte
 	if (af.affect_type != EAffect::kUndefined)
 		affect_modify(ch, af.location, af.modifier, af.affect_type, true);
 	//log("[AFFECT_TO_CHAR->AFFECT_TOTAL] Start");
-	affect_total(ch);
+	if (recalc) {
+		affect_total(ch);
+	}
 	EmitAffectEvent("affect_added", ch, af);
 }
 
 /* Insert an affect_type in a char_data structure
    Automatically sets appropriate bits and apply's */
-void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag) {
+void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag, bool recalc) {
 	Affect<EApply>::shared_ptr affected_alloc(new Affect<EApply>(af));
 	// issue.affect-migration Phase 2: effect behavior flags are sourced from affects.xml by
 	// affect_type; the caller only contributes the per-instance kAfFailed bit. Guarded on the table
@@ -1576,7 +1580,7 @@ void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &e
 		flags.merge(extra_battleflag);   // issue.vampirism-haste: action-requested per-instance flags (e.g. kAfBattledec)
 		affected_alloc->battleflag = flags;
 	}
-	AttachAffect(ch, affected_alloc);
+	AttachAffect(ch, affected_alloc, recalc);
 }
 
 void affect_to_char_with_own_flags(CharData *ch, const Affect<EApply> &af) {

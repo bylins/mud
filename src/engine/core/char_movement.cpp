@@ -12,6 +12,7 @@
 *  $Revision$                                                       *
 ************************************************************************ */
 #include "char_movement.h"
+#include "utils/accum_profiler.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/mechanics/minions.h"
@@ -702,6 +703,7 @@ bool PerformSimpleMove(CharData *ch, int dir, int following, CharData *leader, E
 }
 
 bool PerformMove(CharData *ch, int dir, int need_specials_check, int checkmob, CharData *master) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "move");
 	if (AFF_FLAGGED(ch, EAffect::kBandage)) {
 		SendMsgToChar("Перевязка была прервана!\r\n", ch);
 		RemoveAffectFromChar(ch, EAffect::kBandage);

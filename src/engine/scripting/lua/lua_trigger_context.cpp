@@ -46,6 +46,10 @@ const char *GetLuaContextGlobalField(const std::string &key)
 	{
 		return "object";
 	}
+	if (key == "tgTarget")
+	{
+		return "target";
+	}
 	if (key == "tgRoom")
 	{
 		return "room";
@@ -74,6 +78,42 @@ const char *GetLuaContextGlobalField(const std::string &key)
 	{
 		return "damageType";
 	}
+	if (key == "tgAmount")
+	{
+		return "amount";
+	}
+	if (key == "tgSpellId")
+	{
+		return "spellId";
+	}
+	if (key == "tgSpellName")
+	{
+		return "spellName";
+	}
+	if (key == "tgViolent")
+	{
+		return "violent";
+	}
+	if (key == "tgRound")
+	{
+		return "round";
+	}
+	if (key == "tgMode")
+	{
+		return "mode";
+	}
+	if (key == "tgDamageKind")
+	{
+		return "damageKind";
+	}
+	if (key == "tgHand")
+	{
+		return "hand";
+	}
+	if (key == "tgKillList")
+	{
+		return "killList";
+	}
 	if (key == "tgWhere")
 	{
 		return "where";
@@ -95,6 +135,14 @@ sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, Lua
 {
 	sol::table ctx = lua.create_table();
 	RefreshLuaContext(lua, ctx, source, runtime);
+	// Входящий в комнату еще стоит в соседней клетке. Привязка к комнате триггера сделала бы
+	// ctx.actor пустым, поэтому при запуске берем клетку, где он стоит. После mud.wait
+	// RefreshLuaContext снова привязывает его к комнате триггера.
+	if (runtime.owner_room != kNowhere && source.actor && source.actor->in_room != kNowhere
+		&& source.actor->in_room != runtime.owner_room)
+	{
+		ctx["actor"] = BuildCharView(lua, source.actor, runtime, source.actor->in_room);
+	}
 	return ctx;
 }
 
@@ -119,7 +167,7 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	}
 	else if (source.owner_room)
 	{
-		ctx["owner"] = BuildRoomView(lua, LuaRoomView{GetRoomRnum(source.owner_room->vnum)}, true, runtime);
+		ctx["owner"] = BuildRoomView(lua, LuaRoomView{GetRoomRnum(source.owner_room->vnum)}, runtime);
 	}
 	else
 	{
@@ -128,12 +176,33 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	ctx["actor"] = BuildCharView(lua, source.actor, runtime, context_room);
 	ctx["victim"] = BuildCharView(lua, source.victim, runtime, context_room);
 	ctx["object"] = BuildObjView(lua, source.object, runtime);
+	ctx["target"] = BuildObjView(lua, source.target, runtime);
 	ctx["command"] = source.command;
 	ctx["argument"] = source.argument;
 	ctx["speech"] = source.speech;
 	ctx["direction"] = source.direction;
 	ctx["damageAmount"] = source.damage_amount;
 	ctx["damageType"] = source.damage_type;
+	ctx["amount"] = source.amount;
+	ctx["spellId"] = source.spell_id;
+	ctx["spellName"] = source.spell_name;
+	ctx["violent"] = source.violent;
+	ctx["round"] = source.round;
+	ctx["mode"] = source.mode;
+	ctx["damageKind"] = source.damage_kind;
+	ctx["hand"] = source.hand;
+	// Список убитых хранится uid'ами: при каждой сборке ctx (и после mud.wait) берём только
+	// тех, кто ещё в игре.
+	sol::table kill_list = lua.create_table();
+	int kill_index = 0;
+	for (const auto uid : source.kill_list)
+	{
+		if (auto *killed = ResolveCharacterByUid(uid))
+		{
+			kill_list[++kill_index] = BuildCharView(lua, killed, runtime);
+		}
+	}
+	ctx["killList"] = kill_list;
 	ctx["where"] = source.where;
 	ctx["time"] = source.time;
 	ctx["timeDay"] = source.time_day;
@@ -143,11 +212,11 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	}
 	else if (source.owner_obj)
 	{
-		ctx["room"] = BuildRoomView(lua, LuaRoomView{runtime.owner_room}, true, runtime);
+		ctx["room"] = BuildRoomView(lua, LuaRoomView{runtime.owner_room}, runtime);
 	}
 	else if (source.owner_room)
 	{
-		ctx["room"] = BuildRoomView(lua, LuaRoomView{GetRoomRnum(source.owner_room->vnum)}, true, runtime);
+		ctx["room"] = BuildRoomView(lua, LuaRoomView{GetRoomRnum(source.owner_room->vnum)}, runtime);
 	}
 	else
 	{

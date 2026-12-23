@@ -537,7 +537,6 @@ void gifts() {
 }
 
 // functions in this file
-RETSIGTYPE reap(int sig);
 RETSIGTYPE checkpointing(int sig);
 RETSIGTYPE hupsig(int sig);
 ssize_t perform_socket_read(socket_t desc, char *read_point, size_t space_left);
@@ -925,6 +924,16 @@ void stop_game(ush_int port) {
 	if (shutdown_parameters.need_normal_shutdown()) {
 		log("Entering Crash_save_all_rent");
 		Crash_save_all_rent();    //save all
+	} else {
+		// Останов без ренты (SIGTERM, shutdown now). Тех, кто на связи, пишет close_socket
+		// ниже, а потерявших связь больше некому: периодический сейв идет только по дескрипторам.
+		log("Saving link-dead players");
+		character_list.foreach_on_copy([](const CharData::shared_ptr &ch) {
+			if (!ch->IsNpc() && !ch->desc) {
+				ch->save_char();
+				Crash_ldsave(ch.get());
+			}
+		});
 	}
 
 	SaveGlobalUID();
@@ -1003,17 +1012,26 @@ void stop_game(ush_int port) {
 			}
 		}
 	}
+	int exit_code = 0;
 	if (shutdown_parameters.reboot_after_shutdown()) {
 		log("Rebooting.");
-		// Гасим телеметрию последней: Shutdown() дожимает буфер в коллектор и переводит
-		// вывод на файл. Стояла она раньше в начале stop_game -- и весь хвост выключения
-		// (сохранение ренты, сброс очереди зон, "Closing all sockets", "Rebooting") уходил
-		// в никуда: в файловом сислоге он есть, а в Loki этих строк не было вовсе.
-		observability::OtelProvider::Instance().Shutdown();
-		exit(52);    // what's so great about HHGTTG, anyhow?
+		exit_code = 52;    // what's so great about HHGTTG, anyhow?
+	} else {
+		log("Normal termination of game.");
 	}
-	log("Normal termination of game.");
-	observability::OtelProvider::Instance().Shutdown();   // см. комментарий выше
+	// Гасим телеметрию последней: Shutdown() дожимает буфер в коллектор и переводит
+	// вывод на файл. Стояла она раньше в начале stop_game -- и весь хвост выключения
+	// (сохранение ренты, сброс очереди зон, "Closing all sockets", "Rebooting") уходил
+	// в никуда: в файловом сислоге он есть, а в Loki этих строк не было вовсе.
+	observability::OtelProvider::Instance().Shutdown();
+
+	// Мир на выходе не разбираем. Хранилище GlobalObjects строится еще при статической
+	// инициализации, поэтому разрушается последним -- уже после кэшей и реестров, к которым
+	// обращаются деструкторы мобов и предметов (caching::character_cache, LuaWaitRegistry),
+	// и выход падал. Все сохранено выше, память вернет система.
+	GlobalObjects::stop_output_thread();
+	fflush(nullptr);
+	std::_Exit(exit_code);
 }
 
 /*
@@ -2283,13 +2301,6 @@ sigfunc *my_signal(int signo, sigfunc *func) {
 #if defined(CIRCLE_UNIX) || defined(CIRCLE_MACINTOSH)
 #ifdef CIRCLE_UNIX
 
-// clean up our zombie kids to avoid defunct processes
-RETSIGTYPE reap(int/* sig*/) {
-	while (waitpid(-1, (int *) nullptr, WNOHANG) > 0);
-
-	my_signal(SIGCHLD, reap);
-}
-
 RETSIGTYPE crash_handle(int/* sig*/) {
 	log("Crash detected !");
 	// Сливаем файловые буферы.
@@ -2371,6 +2382,9 @@ void signal_setup(void) {
 	my_signal(SIGTERM, hupsig);
 	my_signal(SIGPIPE, SIG_IGN);
 	my_signal(SIGALRM, SIG_IGN);
+	// Внешние скрипты (utils::RunScriptDetached) никто не ждет: пусть система сама убирает
+	// завершившихся, иначе каждый остается зомби до конца работы мада.
+	my_signal(SIGCHLD, SIG_IGN);
 	my_signal(SIGSEGV, crash_handle);
 	my_signal(SIGBUS, crash_handle);
 
@@ -2634,13 +2648,15 @@ void perform_act(const char *orig,
 																			  arena)));
 						i = nbuf;
 					}
-					dg_victim = (CharData *) vict_obj;
+					// $O и $P -- предмет: он уходит в %target%/ctx.target. Раньше указатель на предмет
+					// записывался в dg_victim как персонаж, а dg_target оставался пустым.
+					dg_target = (ObjData *) vict_obj;
 					break;
 
 				case 'p': CHECK_NULL(obj, arena::VisibleObjShort(obj, to, arena));
 					break;
 				case 'P': CHECK_NULL(vict_obj, arena::VisibleObjShort((const ObjData *) vict_obj, to, arena));
-					dg_victim = (CharData *) vict_obj;
+					dg_target = (ObjData *) vict_obj;
 					break;
 
 				case 't': i = kick_type.c_str();

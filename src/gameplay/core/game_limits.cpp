@@ -1174,9 +1174,9 @@ void room_point_update() {
 }
 
 void exchange_point_update() {
-	ExchangeItem *exch_item, *next_exch_item;
-	for (exch_item = exchange_item_list; exch_item; exch_item = next_exch_item) {
-		next_exch_item = exch_item->next;
+	for (auto it = exchange_items.begin(); it != exchange_items.end();) {
+		ExchangeItem *exch_item = &*it;
+		++it;    // extract_exchange_item удаляет текущий лот
 
 		if (GET_EXCHANGE_ITEM(exch_item)->get_timer() == 0) {
 			std::string cap = GET_EXCHANGE_ITEM(exch_item)->get_PName(grammar::ECase::kNom);

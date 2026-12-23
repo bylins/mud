@@ -1216,7 +1216,7 @@
 			</action>
 		</talent_actions>
 	</spell>
-	<spell id="kRemovePoison" element="kLife" mode="kEnabled">
+	<spell id="kRemovePoison" element="kLight" mode="kEnabled">
 		<name val="remove poison" />
 		<components>
 			<verbal />

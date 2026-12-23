@@ -53,6 +53,7 @@ void Characters::push_front(const CharData::shared_ptr &character) {
 		m_vnum_to_characters_set[mob_index[rnum].vnum].insert(character.get());
 	}
 	character->subscribe_for_rnum_changes(m_rnum_change_observer);
+	update_random_trigger_mob(character.get());
 
 	if (!character->IsNpc()) {
 		m_players.insert(character.get());    // #3414: все игроки в игре
@@ -176,6 +177,7 @@ void Characters::remove(CharData *character) {
 	}
 	m_active.erase(character);     // #3414: убрать из активного набора
 	m_players.erase(character);    // #3414: убрать из списка игроков
+	m_random_trigger_mobs.erase(character);
 	m_list.erase(index_i->second);
 	m_character_raw_ptr_to_character_ptr.erase(index_i);
 	auto tmp_it = std::find_if(combat_list.begin(), combat_list.end(), [character] (auto it) {return (it.ch == character); });
@@ -184,6 +186,36 @@ void Characters::remove(CharData *character) {
 		tmp_it->deleted = true;
 	}
 	character->set_purged();
+}
+
+static bool HasRandomTriggers(const CharData *ch) {
+	return ch->script
+		&& ch->script->has_triggers()
+		&& (IS_SET(SCRIPT_TYPES(ch->script), MTRIG_RANDOM) || IS_SET(SCRIPT_TYPES(ch->script), MTRIG_RANDOM_GLOBAL));
+}
+
+void Characters::update_random_trigger_mob(CharData *ch) {
+	// Кто не в списке мира, того не берем: его удаление мимо remove() оставило бы тут битый указатель.
+	if (HasRandomTriggers(ch) && m_character_raw_ptr_to_character_ptr.contains(ch)) {
+		m_random_trigger_mobs.insert(ch);
+	} else {
+		m_random_trigger_mobs.erase(ch);
+	}
+}
+
+void Characters::foreach_random_trigger_mob(const std::function<void(CharData *)> &function) {
+	// Триггер может загрузить, убрать или превратить любого моба, поэтому идем по копии.
+	const std::vector<CharData *> snapshot(m_random_trigger_mobs.begin(), m_random_trigger_mobs.end());
+	for (auto *ch : snapshot) {
+		if (!m_random_trigger_mobs.contains(ch) || ch->purged()) {
+			continue;
+		}
+		if (!HasRandomTriggers(ch)) {
+			m_random_trigger_mobs.erase(ch);
+			continue;
+		}
+		function(ch);
+	}
 }
 
 void Characters::purge() {

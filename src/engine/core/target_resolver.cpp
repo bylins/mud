@@ -1065,7 +1065,7 @@ ObjData *get_obj_vis_and_dec_num(CharData *ch,
 				if (--number == 0) {
 					return item;
 				}
-				id_obj_set.insert(item->get_id());
+				id_obj_set.insert(item->get_uid());
 			}
 		}
 	}
@@ -1084,7 +1084,7 @@ ObjData *get_obj_vis_and_dec_num(CharData *ch,
 				if (--number == 0) {
 					return item;
 				}
-				id_obj_set.insert(item->get_id());
+				id_obj_set.insert(item->get_uid());
 			}
 		}
 	}
@@ -1105,7 +1105,7 @@ ObjData *get_obj_vis_and_dec_num(CharData *ch,
 				if (--number == 0) {
 					return item;
 				}
-				id_obj_set.insert(item->get_id());
+				id_obj_set.insert(item->get_uid());
 			}
 		}
 	}

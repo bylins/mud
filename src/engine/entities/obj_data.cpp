@@ -52,7 +52,7 @@ ObjData::ObjData(const CObjectPrototype &other) :
 	m_next_content(nullptr),
 	m_next(nullptr),
 	m_craft_timer(0),
-	m_id(0),
+	m_uid(0),
 	m_script(new Script()),
 	m_serial_number(0),
 	m_purged(false),
@@ -75,7 +75,7 @@ void ObjData::zero_init() {
 	m_worn_on = kNowhere;
 	m_in_obj = nullptr;
 	m_contains = nullptr;
-	m_id = 0;
+	m_uid = 0;
 	m_next_content = nullptr;
 	m_next = nullptr;
 	m_room_was_in = kNowhere;
@@ -185,13 +185,13 @@ void ObjData::remove_me_from_objects_list(ObjData *&head) {
 	REMOVE_FROM_LIST(this, head, [](auto list) -> auto & { return list->m_next; });
 }
 
-void ObjData::set_id(const long _) {
-	if (_ != m_id) {
-		const auto old_id = m_id;
+void ObjData::set_uid(const long _) {
+	if (_ != m_uid) {
+		const auto old_uid = m_uid;
 
-		m_id = _;
-		for (const auto &observer : m_id_change_observers) {
-			observer->notify(*this, old_id);
+		m_uid = _;
+		for (const auto &observer : m_uid_change_observers) {
+			observer->notify(*this, old_uid);
 		}
 	}
 }
@@ -589,7 +589,7 @@ void ObjData::swap(ObjData &object, bool swap_trig) {
 	object.set_timer(tmpobj.get_timer());
 	set_contains(object.get_contains());
 	object.set_contains(tmpobj.get_contains());
-	world_objects.swap_id(get_id(), object.get_id());
+	world_objects.swap_uid(get_uid(), object.get_uid());
 	if (swap_trig) {
 		set_script(object.get_script());
 		object.set_script(tmpobj.get_script());
@@ -738,7 +738,7 @@ void ObjData::dec_timer(int time, bool ignore_utimer, bool /*exchange*/) {
 		|| this->get_type() == EObjType::kWorm
 		|| this->get_type() == EObjType::kWeapon)) {
 		buffer << "У предмета [" << GET_OBJ_VNUM(this)
-			   << "] имя: " << this->get_PName(grammar::ECase::kNom).c_str() << ", id: " << get_id() << ", таймер > 100к равен: "
+			   << "] имя: " << this->get_PName(grammar::ECase::kNom).c_str() << ", id: " << get_uid() << ", таймер > 100к равен: "
 			   << get_timer();
 		if (get_in_room() != kNowhere) {
 			buffer << ", находится в комнате vnum: " << world[get_in_room()]->vnum;

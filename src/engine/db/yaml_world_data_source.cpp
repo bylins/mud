@@ -7,6 +7,7 @@
 
 #include "world_revision.h"
 #include "utils/native_text.h"
+#include "utils/saved_file.h"
 #include "utils/utils_encoding.h"
 #include "dictionary_loader.h"
 #include "trigger_type_names.h"
@@ -74,12 +75,7 @@ namespace {
 // в кодировку диска и вернул бы зону в KOI8-R. Загрузка принимает обе кодировки
 // (from_disk_text), так что мир, переведённый не целиком, читается и таким.
 bool WriteWorldFile(const std::string &path, const std::string &text) {
-	std::ofstream out(path, std::ios::binary);
-	if (!out) {
-		return false;
-	}
-	out.write(text.data(), static_cast<std::streamsize>(text.size()));
-	return out.good();
+	return utils::WriteSavedFile(path, text);
 }
 
 }  // namespace
@@ -2814,8 +2810,6 @@ std::string YamlWorldDataSource::ReverseLookupEnum(const std::string &dict_name,
 
 bool YamlWorldDataSource::WriteYamlAtomic(const std::string &filepath, const YAML::Node &node) const
 {
-	std::string temp_filepath = filepath + ".tmp";
-
 	try
 	{
 		YAML::Emitter emitter;
@@ -2824,14 +2818,7 @@ bool YamlWorldDataSource::WriteYamlAtomic(const std::string &filepath, const YAM
 		// Мир пишется как есть, в нативной кодировке -- см. WriteWorldFile выше (issue #3787).
 		std::ostringstream out;
 		out << emitter.c_str();
-		if (!WriteWorldFile(temp_filepath, out.str()))
-		{
-			log("SYSERR: Failed to open temp file for writing: %s", temp_filepath.c_str());
-			return false;
-		}
-
-		std::rename(temp_filepath.c_str(), filepath.c_str());
-		return true;
+		return WriteWorldFile(filepath, out.str());
 	}
 	catch (const std::exception &e)
 	{
@@ -2850,7 +2837,6 @@ bool YamlWorldDataSource::WriteIndexYaml(const std::string &filepath,
 	{
 		fs::create_directories(fs::path(filepath).parent_path());
 
-		std::string temp_filepath = filepath + ".tmp";
 		std::ostringstream out;
 		// Match the layout the Python converter emits and the loader expects:
 		//   <top_key>:
@@ -2868,13 +2854,7 @@ bool YamlWorldDataSource::WriteIndexYaml(const std::string &filepath,
 				out << "- " << v << "\n";
 			}
 		}
-		if (!WriteWorldFile(temp_filepath, out.str()))
-		{
-			log("SYSERR: Failed to open temp file for index: %s", temp_filepath.c_str());
-			return false;
-		}
-		std::rename(temp_filepath.c_str(), filepath.c_str());
-		return true;
+		return WriteWorldFile(filepath, out.str());
 	}
 	catch (const std::exception &e)
 	{
@@ -2955,7 +2935,6 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 	world_revision::NoteZoneSaved(zone.vnum, "зона");
 	std::string zone_dir = m_world_dir + "/zones/" + std::to_string(zone.vnum);
 	std::string zone_file = zone_dir + "/zone.yaml";
-	std::string temp_file = zone_file + ".tmp";
 
 	namespace fs = std::filesystem;
 	if (!fs::exists(zone_dir))
@@ -3281,14 +3260,10 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 		yaml.DecreaseIndent();
 	}
 
-	if (!WriteWorldFile(temp_file, out.str()))
+	if (!WriteWorldFile(zone_file, out.str()))
 	{
-		log("SYSERR: Failed to open temp file for writing: %s", temp_file.c_str());
 		return;
 	}
-	std::rename(temp_file.c_str(), zone_file.c_str());
-
-	log("Saved zone %d to YAML file", zone.vnum);
 
 	// Top-level zones/index.yaml snapshot. Skip dungeon zones (vnum >=
 	// kZoneStartDungeons) -- they are generated in-memory by
@@ -3304,7 +3279,11 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 		}
 	}
 	std::sort(zone_vnums.begin(), zone_vnums.end());
-	WriteIndexYaml(m_world_dir + "/zones/index.yaml", "zones", zone_vnums);
+	if (!WriteIndexYaml(m_world_dir + "/zones/index.yaml", "zones", zone_vnums))
+	{
+		return;
+	}
+	log("Saved zone %d to YAML file", zone.vnum);
 }
 
 // Remove the artifacts of the layout we did NOT just write, so a save migrates
@@ -3469,7 +3448,6 @@ bool YamlWorldDataSource::SaveTriggers(int zone_rnum, int specific_vnum, int not
 		// Flat layout ignores specific_vnum: the whole zone file is rewritten
 		// from the in-memory prototypes (which already reflect the edit).
 		const std::string flat_path = m_world_dir + "/zones/" + std::to_string(zone.vnum) + "/triggers.yaml";
-		const std::string temp_file = flat_path + ".tmp";
 		std::ostringstream out;
 		YamlScalarSafeEmitter yaml(out);
 		yaml.Comment("Triggers for zone " + std::to_string(zone.vnum));
@@ -3482,14 +3460,8 @@ bool YamlWorldDataSource::SaveTriggers(int zone_rnum, int specific_vnum, int not
 			EmitTriggerBody(yaml, trig);
 			yaml.DecreaseIndent();
 		}
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(flat_path, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			return false;
-		}
-		if (std::rename(temp_file.c_str(), flat_path.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), flat_path.c_str());
 			return false;
 		}
 		log("Saved %zu triggers (flat) for zone %d", entries.size(), zone.vnum);
@@ -3512,7 +3484,6 @@ bool YamlWorldDataSource::SaveTriggers(int zone_rnum, int specific_vnum, int not
 		std::ostringstream trig_file_ss;
 		trig_file_ss << trig_dir << "/" << std::setfill('0') << std::setw(2) << rel_num << ".yaml";
 		const std::string trig_file = trig_file_ss.str();
-		const std::string temp_file = trig_file + ".tmp";
 		std::ostringstream out;
 
 		YamlScalarSafeEmitter yaml(out);
@@ -3520,21 +3491,18 @@ bool YamlWorldDataSource::SaveTriggers(int zone_rnum, int specific_vnum, int not
 		yaml.EmptyLine();
 		EmitTriggerBody(yaml, trig);
 
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(trig_file, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			continue;
-		}
-		if (std::rename(temp_file.c_str(), trig_file.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), trig_file.c_str());
-			continue;
+			return false;
 		}
 		++saved_count;
 	}
 
+	if (!RebuildPerZoneIndex(zone.vnum, "triggers"))
+	{
+		return false;
+	}
 	log("Saved %d triggers for zone %d", saved_count, zone.vnum);
-	RebuildPerZoneIndex(zone.vnum, "triggers");
 	CleanupOtherLayout(zone.vnum, "triggers", YamlLayout::PerFile);
 	return true;
 }
@@ -3777,7 +3745,6 @@ void YamlWorldDataSource::SaveRooms(int zone_rnum, int specific_vnum)
 	if (m_save_layout == YamlLayout::Flat)
 	{
 		const std::string flat_path = m_world_dir + "/zones/" + std::to_string(zone.vnum) + "/rooms.yaml";
-		const std::string temp_file = flat_path + ".tmp";
 		std::ostringstream out;
 		YamlScalarSafeEmitter yaml(out);
 		yaml.Comment("Rooms for zone " + std::to_string(zone.vnum));
@@ -3790,14 +3757,8 @@ void YamlWorldDataSource::SaveRooms(int zone_rnum, int specific_vnum)
 			EmitRoomBody(yaml, out, room);
 			yaml.DecreaseIndent();
 		}
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(flat_path, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			return;
-		}
-		if (std::rename(temp_file.c_str(), flat_path.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), flat_path.c_str());
 			return;
 		}
 		log("Saved %zu rooms (flat) for zone %d", entries.size(), zone.vnum);
@@ -3818,7 +3779,6 @@ void YamlWorldDataSource::SaveRooms(int zone_rnum, int specific_vnum)
 
 		int rel_num = vnum % 100;
 		std::string room_file = rooms_dir + "/" + fmt::format("{:02d}", rel_num) + ".yaml";
-		std::string temp_file = room_file + ".tmp";
 		std::ostringstream out;
 
 		YamlScalarSafeEmitter yaml(out);
@@ -3826,21 +3786,18 @@ void YamlWorldDataSource::SaveRooms(int zone_rnum, int specific_vnum)
 		yaml.EmptyLine();
 		EmitRoomBody(yaml, out, room);
 
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(room_file, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			continue;
-		}
-		if (std::rename(temp_file.c_str(), room_file.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), room_file.c_str());
-			continue;
+			return;
 		}
 		++saved_count;
 	}
 
+	if (!RebuildPerZoneIndex(zone.vnum, "rooms"))
+	{
+		return;
+	}
 	log("Saved %d rooms for zone %d", saved_count, zone.vnum);
-	RebuildPerZoneIndex(zone.vnum, "rooms");
 	CleanupOtherLayout(zone.vnum, "rooms", YamlLayout::PerFile);
 }
 
@@ -4426,7 +4383,6 @@ void YamlWorldDataSource::SaveMobs(int zone_rnum, int specific_vnum)
 	if (m_save_layout == YamlLayout::Flat)
 	{
 		const std::string flat_path = m_world_dir + "/zones/" + std::to_string(zone.vnum) + "/mobs.yaml";
-		const std::string temp_file = flat_path + ".tmp";
 		std::ostringstream out;
 		YamlScalarSafeEmitter yaml(out);
 		yaml.Comment("Mobs for zone " + std::to_string(zone.vnum));
@@ -4439,14 +4395,8 @@ void YamlWorldDataSource::SaveMobs(int zone_rnum, int specific_vnum)
 			EmitMobBody(yaml, out, *mob);
 			yaml.DecreaseIndent();
 		}
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(flat_path, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			return;
-		}
-		if (std::rename(temp_file.c_str(), flat_path.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), flat_path.c_str());
 			return;
 		}
 		log("Saved %zu mobs (flat) for zone %d", entries.size(), zone.vnum);
@@ -4469,7 +4419,6 @@ void YamlWorldDataSource::SaveMobs(int zone_rnum, int specific_vnum)
 		std::ostringstream mob_file_ss;
 		mob_file_ss << mobs_dir << "/" << std::setfill('0') << std::setw(2) << rel_num << ".yaml";
 		std::string mob_file = mob_file_ss.str();
-		std::string temp_file = mob_file + ".tmp";
 		std::ostringstream out;
 
 		YamlScalarSafeEmitter yaml(out);
@@ -4477,21 +4426,18 @@ void YamlWorldDataSource::SaveMobs(int zone_rnum, int specific_vnum)
 		yaml.EmptyLine();
 		EmitMobBody(yaml, out, *mob);
 
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(mob_file, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			continue;
-		}
-		if (std::rename(temp_file.c_str(), mob_file.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), mob_file.c_str());
-			continue;
+			return;
 		}
 		++saved_count;
 	}
 
+	if (!RebuildPerZoneIndex(zone.vnum, "mobs"))
+	{
+		return;
+	}
 	log("Saved %d mobs for zone %d", saved_count, zone.vnum);
-	RebuildPerZoneIndex(zone.vnum, "mobs");
 	CleanupOtherLayout(zone.vnum, "mobs", YamlLayout::PerFile);
 }
 void YamlWorldDataSource::EmitObjectBody(YamlScalarSafeEmitter &yaml, std::ostream &out, CObjectPrototype *obj)
@@ -4903,7 +4849,6 @@ void YamlWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 	if (m_save_layout == YamlLayout::Flat)
 	{
 		const std::string flat_path = m_world_dir + "/zones/" + std::to_string(zone.vnum) + "/objects.yaml";
-		const std::string temp_file = flat_path + ".tmp";
 		std::ostringstream out;
 		YamlScalarSafeEmitter yaml(out);
 		yaml.Comment("Objects for zone " + std::to_string(zone.vnum));
@@ -4916,14 +4861,8 @@ void YamlWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 			EmitObjectBody(yaml, out, obj);
 			yaml.DecreaseIndent();
 		}
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(flat_path, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			return;
-		}
-		if (std::rename(temp_file.c_str(), flat_path.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), flat_path.c_str());
 			return;
 		}
 		log("Saved %zu objects (flat) for zone %d", entries.size(), zone.vnum);
@@ -4946,7 +4885,6 @@ void YamlWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 		std::ostringstream obj_file_ss;
 		obj_file_ss << objs_dir << "/" << std::setfill('0') << std::setw(2) << rel_num << ".yaml";
 		std::string obj_file = obj_file_ss.str();
-		std::string temp_file = obj_file + ".tmp";
 		std::ostringstream out;
 
 		YamlScalarSafeEmitter yaml(out);
@@ -4954,21 +4892,18 @@ void YamlWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 		yaml.EmptyLine();
 		EmitObjectBody(yaml, out, obj);
 
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(obj_file, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			continue;
-		}
-		if (std::rename(temp_file.c_str(), obj_file.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), obj_file.c_str());
-			continue;
+			return;
 		}
 		++saved_count;
 	}
 
+	if (!RebuildPerZoneIndex(zone.vnum, "objects"))
+	{
+		return;
+	}
 	log("Saved %d objects for zone %d", saved_count, zone.vnum);
-	RebuildPerZoneIndex(zone.vnum, "objects");
 	CleanupOtherLayout(zone.vnum, "objects", YamlLayout::PerFile);
 }
 // ============================================================================

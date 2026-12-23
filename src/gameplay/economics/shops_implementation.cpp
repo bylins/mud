@@ -105,7 +105,7 @@ static long PayGlory(CharData *ch, long price, const std::string &colored_name) 
 	return temp_part;
 }
 
-void GoodsStorage::ObjectUIDChangeObserver::notify(ObjData &object, const int old_uid) {
+void GoodsStorage::ObjectUniqueIdChangeObserver::notify(ObjData &object, const int old_uid) {
 	const auto i = m_parent.m_objects_by_uid.find(old_uid);
 	if (i == m_parent.m_objects_by_uid.end()) {
 		log("LOGIC ERROR: Got notification about changing UID %d of the object that is not registered. "
@@ -143,13 +143,13 @@ void GoodsStorage::add(ObjData *object) {
 
 	m_activities.emplace(object, static_cast<int>(time(nullptr)));
 	m_objects_by_uid.emplace(object->get_unique_id(), object);
-	object->subscribe_for_unique_id_change(m_object_uid_change_observer);
+	object->subscribe_for_unique_id_change(m_object_unique_id_change_observer);
 }
 
 void GoodsStorage::remove(ObjData *object) {
 	std::stringstream error;
 
-	object->unsubscribe_from_unique_id_change(m_object_uid_change_observer);
+	object->unsubscribe_from_unique_id_change(m_object_unique_id_change_observer);
 
 	const auto uid = object->get_unique_id();
 	const auto object_by_uid_i = m_objects_by_uid.find(uid);
@@ -186,7 +186,7 @@ ObjData *GoodsStorage::get_by_uid(const int uid) const {
 void GoodsStorage::clear() {
 	m_activities.clear();
 	for (const auto &uid_pair : m_objects_by_uid) {
-		uid_pair.second->unsubscribe_from_unique_id_change(m_object_uid_change_observer);
+		uid_pair.second->unsubscribe_from_unique_id_change(m_object_unique_id_change_observer);
 	}
 	m_objects_by_uid.clear();
 }

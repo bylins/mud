@@ -70,33 +70,39 @@ void WorldObjects::WO_RNumChangeObserver::notify(CObjectPrototype &object, const
 	}
 }
 
-void WorldObjects::WO_IDChangeObserver::notify(ObjData &object, const object_id_t old_id) {
-	if (old_id != object.get_id()) {
+void WorldObjects::WO_UIDChangeObserver::notify(ObjData &object, const object_id_t old_uid) {
+	if (old_uid != object.get_uid()) {
 		// find shared_ptr
 		auto i = m_parent.m_object_raw_ptr_to_object_ptr.find(&object);
 		if (i == m_parent.m_object_raw_ptr_to_object_ptr.end()) {
-			log("LOGIC ERROR: object with ID %ld has not been found in world objects container. New GetAbilityId is %ld.",
-				old_id, object.get_id());
+			log("LOGIC ERROR: object with UID %ld has not been found in world objects container. New UID is %ld.",
+				old_uid, object.get_uid());
 			return;
 		}
 
 		ObjData::shared_ptr object_ptr = *i->second;
 
 		// remove old index entry
-		auto id_to_object_ptr_i = m_parent.m_id_to_object_ptr.find(old_id);
-		if (id_to_object_ptr_i != m_parent.m_id_to_object_ptr.end()) {
-			m_parent.m_id_to_object_ptr.erase(id_to_object_ptr_i);
+		auto uid_to_object_ptr_i = m_parent.m_uid_to_object_ptr.find(old_uid);
+		if (uid_to_object_ptr_i != m_parent.m_uid_to_object_ptr.end()) {
+			m_parent.m_uid_to_object_ptr.erase(uid_to_object_ptr_i);
 		}
 		// insert new entry to the index
-		const auto vnum = object_ptr->get_id();
-		m_parent.m_id_to_object_ptr[vnum] = object_ptr;
+		const auto uid = object_ptr->get_uid();
+		m_parent.m_uid_to_object_ptr[uid] = object_ptr;
 	}
 }
 
+void WorldObjects::WO_UniqueIdChangeObserver::notify(ObjData &object, const int old_unique_id) {
+	m_parent.remove_from_unique_id_index(&object, old_unique_id);
+	m_parent.add_to_unique_id_index(&object, object.get_unique_id());
+}
+
 WorldObjects::WorldObjects() :
-	m_id_change_observer(new WO_IDChangeObserver(*this)),
+	m_uid_change_observer(new WO_UIDChangeObserver(*this)),
 	m_rnum_change_observer(new WO_RNumChangeObserver(*this)),
-	m_vnum_change_observer(new WO_VNumChangeObserver(*this)) {
+	m_vnum_change_observer(new WO_VNumChangeObserver(*this)),
+	m_unique_id_change_observer(new WO_UniqueIdChangeObserver(*this)) {
 }
 
 ObjData::shared_ptr WorldObjects::create_blank() {
@@ -167,7 +173,7 @@ ObjData::shared_ptr WorldObjects::create_raw_from_prototype_by_rnum(ObjRnum rnum
 	const auto id = max_id.allocate();
 
 	obj_proto.inc_number(rnum);
-	new_object->set_id(id);
+	new_object->set_uid(id);
 	world_objects.add(new_object);
 	if (new_object->get_vnum() / 100  >= dungeons::kZoneStartDungeons && new_object->get_parent_rnum() == -1) {
 		ZoneVnum zvn = new_object->get_vnum() / 100;
@@ -180,9 +186,10 @@ void WorldObjects::add(const ObjData::shared_ptr &object) {
 	m_objects_list.push_front(object);
 	add_to_index(m_objects_list.begin());
 
-	object->subscribe_for_id_change(m_id_change_observer);
+	object->subscribe_for_uid_change(m_uid_change_observer);
 	object->subscribe_for_rnum_changes(m_rnum_change_observer);
 	object->subscribe_for_vnum_changes(m_vnum_change_observer);
+	object->subscribe_for_unique_id_change(m_unique_id_change_observer);
 }
 
 void WorldObjects::remove(ObjData *object) {
@@ -194,11 +201,13 @@ void WorldObjects::remove(ObjData *object) {
 
 	const ObjData::shared_ptr object_ptr = get_by_raw_ptr(object);
 	obj_proto.dec_number(object->get_rnum());
-	object_ptr->unsubscribe_from_id_change(m_id_change_observer);
+	object_ptr->unsubscribe_from_uid_change(m_uid_change_observer);
 	object_ptr->unsubscribe_from_rnum_changes(m_rnum_change_observer);
 	object_ptr->unsubscribe_from_vnum_changes(m_vnum_change_observer);
+	object_ptr->unsubscribe_from_unique_id_change(m_unique_id_change_observer);
 
-	m_id_to_object_ptr.erase(object_ptr->get_id());
+	remove_from_unique_id_index(object, object->get_unique_id());
+	m_uid_to_object_ptr.erase(object_ptr->get_uid());
 	m_vnum_to_object_ptr[object_ptr->get_vnum()].erase(object_ptr);
 	m_rnum_to_object_ptr[object_ptr->get_rnum()].erase(object_ptr);
 	m_zone_to_object_ptr[object_ptr->get_vnum() / 100].erase(object_ptr);
@@ -240,6 +249,13 @@ void WorldObjects::foreach_with_vnum(const ObjVnum vnum, const foreach_f &functi
 void WorldObjects::foreach_with_rnum(const ObjRnum rnum, const foreach_f &function) const {
 	const auto set_i = m_rnum_to_object_ptr.find(rnum);
 	if (set_i != m_rnum_to_object_ptr.end()) {
+		std::for_each(set_i->second.begin(), set_i->second.end(), function);
+	}
+}
+
+void WorldObjects::foreach_with_unique_id(const long unique_id, const std::function<void(ObjData *)> &function) const {
+	const auto set_i = m_unique_id_to_objects.find(unique_id);
+	if (set_i != m_unique_id_to_objects.end()) {
 		std::for_each(set_i->second.begin(), set_i->second.end(), function);
 	}
 }
@@ -312,13 +328,13 @@ ObjData::shared_ptr WorldObjects::find_by_name(const char *name) const {
 	});
 }
 
-void WorldObjects::swap_id(const object_id_t from_id, const object_id_t to_id) {
-	std::swap(m_id_to_object_ptr[from_id], m_id_to_object_ptr[to_id]);
+void WorldObjects::swap_uid(const object_id_t from_id, const object_id_t to_id) {
+	std::swap(m_uid_to_object_ptr[from_id], m_uid_to_object_ptr[to_id]);
 }
 
-ObjData::shared_ptr WorldObjects::find_by_id(const object_id_t id) const {
-	const auto it = m_id_to_object_ptr.find(id);
-	if (it != m_id_to_object_ptr.end()) {
+ObjData::shared_ptr WorldObjects::find_by_uid(const object_id_t id) const {
+	const auto it = m_uid_to_object_ptr.find(id);
+	if (it != m_uid_to_object_ptr.end()) {
 		return it->second;
 	}
 	return nullptr;
@@ -339,7 +355,7 @@ ObjData::shared_ptr WorldObjects::find_by_vnum_and_dec_number(const ObjVnum vnum
 	const auto set_i = m_vnum_to_object_ptr.find(vnum);
 	if (set_i != m_vnum_to_object_ptr.end()) {
 		for (const auto &object : set_i->second) {
-			if (except.find(object->get_id()) == except.end()) {
+			if (except.find(object->get_uid()) == except.end()) {
 				if (0 == number) {
 					return object;
 				}
@@ -362,7 +378,7 @@ ObjData::shared_ptr WorldObjects::find_by_rnum(const ObjRnum rnum, unsigned numb
 	// (зависит от хешей указателей, т.е. от раскладки кучи). Раньше это давало
 	// недетерминированный выбор, когда в мире несколько экземпляров одного
 	// прототипа: например, ресет зоны с командой 'P' клал предмет в случайный
-	// из нескольких одинаковых контейнеров. Упорядочиваем по get_id() (строго
+	// из нескольких одинаковых контейнеров. Упорядочиваем по get_uid() (строго
 	// монотонный счётчик создания, max_id.allocate), чтобы выбор был стабильным
 	// и воспроизводимым. Путь холодный (единственный вызыватель -- ветка 'P' в
 	// ResetZoneEssential через SearchObjByRnum), бакет мал, так что сортировка
@@ -370,7 +386,7 @@ ObjData::shared_ptr WorldObjects::find_by_rnum(const ObjRnum rnum, unsigned numb
 	std::vector<ObjData::shared_ptr> ordered(set_i->second.begin(), set_i->second.end());
 	std::sort(ordered.begin(), ordered.end(),
 		[](const ObjData::shared_ptr &lhs, const ObjData::shared_ptr &rhs) {
-			return lhs->get_id() < rhs->get_id();
+			return lhs->get_uid() < rhs->get_uid();
 		});
 
 	if (number < ordered.size()) {
@@ -432,10 +448,28 @@ void WorldObjects::add_to_index(const list_t::iterator &object_i) {
 	const auto object = *object_i;
 	const auto vnum = object->get_vnum();
 	m_vnum_to_object_ptr[vnum].insert(object);
-	m_id_to_object_ptr[object->get_id()] = object;
+	m_uid_to_object_ptr[object->get_uid()] = object;
 	m_rnum_to_object_ptr[object->get_rnum()].insert(object);
 	m_zone_to_object_ptr[vnum / 100].insert(object);
 	m_object_raw_ptr_to_object_ptr.emplace(object.get(), object_i);
+	add_to_unique_id_index(object.get(), object->get_unique_id());
+}
+
+void WorldObjects::add_to_unique_id_index(ObjData *object, const long unique_id) {
+	if (unique_id != 0) {
+		m_unique_id_to_objects[unique_id].insert(object);
+	}
+}
+
+void WorldObjects::remove_from_unique_id_index(ObjData *object, const long unique_id) {
+	const auto set_i = m_unique_id_to_objects.find(unique_id);
+	if (set_i == m_unique_id_to_objects.end()) {
+		return;
+	}
+	set_i->second.erase(object);
+	if (set_i->second.empty()) {
+		m_unique_id_to_objects.erase(set_i);
+	}
 }
 
 WorldObjects &world_objects = GlobalObjects::world_objects();    // contains all objects in the world
