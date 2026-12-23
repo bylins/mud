@@ -3170,7 +3170,9 @@ void ZoneReset::ResetZoneEssential() {
 								   BRF, kLvlBuilder, SYSLOG, true);
 							return;
 						}
-						if (!(mob_proto[mob->get_rnum()].get_role_bits().any() || ROOM_FLAGGED(reset_cmd.arg3, ERoomFlag::kArena))) {
+						// Роли смотрим у самого моба, а не у прототипа: сбалансированная копия (автобаланс зоны)
+						// получает роль при пересчёте, даже если у прототипа ролей нет, и её уровень дрожать не должен.
+						if (!(mob->get_role_bits().any() || ROOM_FLAGGED(reset_cmd.arg3, ERoomFlag::kArena))) {
 							int rndlev = mob->GetLevel();
 							rndlev += number(-2, +2);
 							mob->set_level(std::clamp(rndlev, 1, mob_limits::kLevel.max));

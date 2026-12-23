@@ -1,8 +1,11 @@
 #include "engine/entities/mob_limits.h"
 
+#include "engine/structs/structs.h"
 #include "utils/logger.h"
 
 namespace mob_limits {
+
+static_assert(kRemort.max == kMaxRemort, "mob remorts are capped like the players'");
 
 int ClampOnLoad(const Range &range, int value, int mob_vnum, const char *field) {
 	const int clamped = range.Clamp(value);

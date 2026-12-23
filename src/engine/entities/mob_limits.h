@@ -69,7 +69,9 @@ inline constexpr Range kSize{0, 100};
 inline constexpr Range kHeight{0, 200};
 inline constexpr Range kWeight{0, 200};
 inline constexpr Range kLikeWork{0, 100};
-inline constexpr Range kRemort{0, 100};
+// Перевоплощения -- столько же, сколько у игроков (kMaxRemort): в данже моб получает перевоплощения
+// открывшего его игрока со сложностью, а в автобалансе -- диапазон зоны.
+inline constexpr Range kRemort{0, 150};
 
 // Обрезает значение, прочитанное из файла мира, и пишет в лог, если пришлось обрезать:
 // мир хранит значение, которое игра не примет, и билдер должен об этом узнать.

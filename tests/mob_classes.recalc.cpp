@@ -417,6 +417,9 @@ TEST(RecalcZoneArgs, Parse) {
 	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "5x", "30", "1"}, error));
 	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "", "30", "1"}, error));
 	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "-1", "30", "1"}, error));
+	// Mob remorts go up to the players' limit, 150.
+	EXPECT_TRUE(ParseRecalcZoneArgs({"30001", "150", "30", "1"}, error));
+	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "151", "30", "1"}, error));
 	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "5", "0", "1"}, error));
 	EXPECT_FALSE(ParseRecalcZoneArgs({"30001", "5", "101", "1"}, error));
 }
@@ -595,6 +598,28 @@ TEST_F(MobAutobalance, Boss_GetsMaxRemortsAndBossRemorts) {
 	proto().set_remort(7);
 	mob_autobalance::RebuildMob(0);
 	EXPECT_EQ(49, GET_MORALE(Load()));
+}
+
+// The balanced copy is capped at level 30, the last mortal level: a level-45 prototype gets a level-30 copy,
+// morale 10 + 29 + 2 * 5 = 49. The prototype keeps the author's level.
+TEST_F(MobAutobalance, Level_CappedAt30) {
+	proto().set_level(45);
+	mob_autobalance::RebuildMob(0);
+	const auto mob = Load();
+	EXPECT_EQ(30, GetRealLevel(mob.get()));
+	EXPECT_EQ(49, GET_MORALE(mob));
+	EXPECT_EQ(45, proto().GetLevel());
+}
+
+// Remorts with the boss bonus are clamped to the mob limit, 150 like the players': 148 + 5 = 153 -> 150.
+// The test file has a kTrash class only, so the boss is recalculated by its kTrash role.
+TEST_F(MobAutobalance, Remorts_ClampedToMobLimit) {
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kBoss), true);
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 10, 148, 0));
+	EXPECT_EQ(mob_limits::kRemort.max, mob->get_remort());
+	EXPECT_EQ(150, mob->get_remort());
 }
 
 // A mob flagged for manual balance gets no balanced copy, even in an autobalanced zone: it loads as the

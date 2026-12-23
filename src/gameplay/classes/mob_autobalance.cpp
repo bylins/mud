@@ -26,6 +26,9 @@ struct BalancedProtoDeleter {
 };
 
 using BalancedProto = std::unique_ptr<CharData, BalancedProtoDeleter>;
+
+// Потолок уровня сбалансированной копии: последний уровень смертного игрока.
+constexpr int kMaxBalancedLevel = kLvlImmortal - 1;
 using Table = std::unordered_map<MobVnum, BalancedProto>;
 
 // Таблица не удаляется никогда, как и сами прототипы (mob_proto): деструктор моба лезет в другие
@@ -62,8 +65,11 @@ void Build(MobRnum rnum) {
 		? remort_max
 		: std::clamp(proto.get_remort(), zone.autobalance_remort_min, remort_max);
 
+	// Уровень копии -- не выше смертного потолка: сверх него моба делают сильнее перевоплощения зоны.
+	const int level = std::min(proto.GetLevel(), kMaxBalancedLevel);
+
 	BalancedProto balanced(new CharData(proto));
-	if (!ApplyMobParams(balanced.get(), zone.vnum, proto.GetLevel(), remorts, 0)) {
+	if (!ApplyMobParams(balanced.get(), zone.vnum, level, remorts, 0)) {
 		return;
 	}
 	Protos().emplace(vnum, std::move(balanced));
