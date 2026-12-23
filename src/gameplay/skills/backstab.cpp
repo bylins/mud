@@ -1,4 +1,5 @@
 #include "backstab.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "utils/logger.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/condition.h"
@@ -181,15 +182,15 @@ bool ProcessBackstab(CharData *ch, CharData *victim, HitData &hit_data) {
 	}
 	if (CanUseFeat(ch, EFeat::kShadowStrike)) {
 		hit_data.dam *=
-			GetBackstabMultiplier(GetRealLevel(ch)) * (1.0 + GetSkill(ch, ESkill::kNoParryHit) / 200.0);
+			GetBackstabMultiplier(GetEffectiveLevel(ch)) * (1.0 + GetSkill(ch, ESkill::kNoParryHit) / 200.0);
 	} else if (CanUseFeat(ch, EFeat::kThieveStrike)) {
 		if (victim->GetEnemy()) {
-			hit_data.dam *= GetBackstabMultiplier(GetRealLevel(ch));
+			hit_data.dam *= GetBackstabMultiplier(GetEffectiveLevel(ch));
 		} else {
-			hit_data.dam *= GetBackstabMultiplier(GetRealLevel(ch)) * 1.3;
+			hit_data.dam *= GetBackstabMultiplier(GetEffectiveLevel(ch)) * 1.3;
 		}
 	} else {
-		hit_data.dam *= GetBackstabMultiplier(GetRealLevel(ch));
+		hit_data.dam *= GetBackstabMultiplier(GetEffectiveLevel(ch));
 	}
 
 	if (!ch->IsNpc()

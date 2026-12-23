@@ -13,11 +13,19 @@
 #include "engine/entities/entities_constants.h"
 #include "gameplay/core/entity_names.h"
 #include "gameplay/classes/mob_autobalance.h"
+#include "gameplay/core/remort.h"
 
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <type_traits>
+
+int GetEffectiveLevel(const CharData *ch) {
+    if (!ch->IsNpc()) {
+        return GetRealLevel(ch);
+    }
+    return mob_classes::CalcEffectiveLevel(GetRealLevel(ch), remort::GetRealRemort(ch));
+}
 
 std::optional<EMobClass> FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name) {
     for (const auto &it: MUD::MobClasses()) {

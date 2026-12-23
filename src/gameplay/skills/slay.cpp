@@ -3,6 +3,7 @@
 //
 
 #include "slay.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "administration/privilege.h"
 #include "skill_messages.h"
 #include "engine/db/global_objects.h"
@@ -62,7 +63,7 @@ void go_slay(CharData *ch, CharData *vict) {
 						  + ((GetRealDamroll(ch)) * 2)) / 1.25),
 					  ceil((((GetRealStr(ch) + weapon_dmg) / 1.2) * (GetSkill(ch, ESkill::kSlay) / 6)
 						  + ((GetRealDamroll(ch)) * 2)) * 1.25)) *
-			GetRealLevel(ch)) / 30;
+			GetEffectiveLevel(ch)) / 30;
 
 		Damage dmg(SkillDmg(ESkill::kSlay), dam, fight::kPhysDmg, ch->equipment[EEquipPos::kWield]);
 		dmg.flags.set(fight::kIgnoreBlink);

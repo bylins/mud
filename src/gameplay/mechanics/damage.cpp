@@ -7,6 +7,7 @@
 */
 
 #include "damage.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "gameplay/core/experience.h"
 #include "utils/logger.h"
 #include "administration/privilege.h"
@@ -183,11 +184,11 @@ void Damage::ProcessBlink(CharData *ch, CharData *victim) {
 	// issue.mob-flag-affect-materialization: gate on the miss-chance APPLY, not the AFF flag. kCloudly/
 	// kBlink now grant kSpelledBlinkMag/Phys from every source -- cast (affects.xml <apply>), worn item
 	// (GetApplyByEquipmentAffect) and materialized flag-only mob (BuildMaterializedAffect) -- so the flag
-	// check is redundant. NPC bearers still take level+remort; PCs take the apply value.
+	// check is redundant. NPC bearers take their effective level (level + remorts); PCs take the apply value.
 	if (dmg_type == fight::kMagicDmg) {
 		if (victim->add_abils.percent_spell_blink_mag > 0) {
 			if (victim->IsNpc()) {
-				blink = GetRealLevel(victim) + remort::GetRealRemort(victim);
+				blink = GetEffectiveLevel(victim);
 			} else {
 				blink = victim->add_abils.percent_spell_blink_mag;
 			}
@@ -195,7 +196,7 @@ void Damage::ProcessBlink(CharData *ch, CharData *victim) {
 	} else if(dmg_type == fight::kPhysDmg) {
 		if (victim->add_abils.percent_spell_blink_phys > 0) {
 			if (victim->IsNpc()) {
-				blink = GetRealLevel(victim) + remort::GetRealRemort(victim);
+				blink = GetEffectiveLevel(victim);
 			} else {
 				blink = victim->add_abils.percent_spell_blink_phys;
 			}

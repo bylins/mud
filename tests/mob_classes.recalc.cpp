@@ -264,6 +264,25 @@ TEST_F(MobClassesRecalc, Formula_DecimalHalfRoundsUp) {
 	EXPECT_EQ(11, GET_HR(mob));
 }
 
+// The effective level of a mob is level + remorts * remort_weight_in_levels; abilities (backstab, kick,
+// blink, dodge counts...) use it. A player keeps the real level: player formulas do not change.
+TEST_F(MobClassesRecalc, EffectiveLevel_MobAddsRemorts_PlayerUnchanged) {
+	LoadClasses("data/mob_classes/test_formula.xml");   // weight 1
+	auto mob = MakeMob();
+	mob->set_level(30);
+	mob->set_remort(15);
+	EXPECT_EQ(45, GetEffectiveLevel(mob.get()));
+
+	auto player = std::make_shared<CharData>();
+	player->set_level(20);
+	player->set_remort(15);
+	ASSERT_FALSE(player->IsNpc());
+	EXPECT_EQ(GetRealLevel(player.get()), GetEffectiveLevel(player.get()));
+
+	LoadClasses("data/mob_classes/test_updated.xml");   // weight 0.5: 30 + 7.5, rounded
+	EXPECT_EQ(38, GetEffectiveLevel(mob.get()));
+}
+
 // A feat comes at an effective level (level + remorts * remort_weight_in_levels), here 40: level 30 with
 // 10 remorts gets it, with 9 does not. A feat the mob had but the class gives only later is taken away.
 TEST_F(MobClassesRecalc, Feat_ByEffectiveLevel) {

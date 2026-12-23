@@ -3,6 +3,7 @@
 //
 
 #include "charge.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "gameplay/mechanics/mount.h"
 
 #include "skill_messages.h"
@@ -73,7 +74,7 @@ void GoCharge(CharData *ch, int direction) {
 		is_awake = true;
 	}
 	auto skill_charge = GetSkill(ch, ESkill::kCharge);
-	int dam = (number(ceil(skill_charge * 3 / 1.25), ceil(skill_charge * 3 * 1.25)) * GetRealLevel(ch)) / 30;
+	int dam = (number(ceil(skill_charge * 3 / 1.25), ceil(skill_charge * 3 * 1.25)) * GetEffectiveLevel(ch)) / 30;
 
 	if (is_awake) {
 		dam /= 2;
