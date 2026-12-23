@@ -924,6 +924,16 @@ void stop_game(ush_int port) {
 	if (shutdown_parameters.need_normal_shutdown()) {
 		log("Entering Crash_save_all_rent");
 		Crash_save_all_rent();    //save all
+	} else {
+		// Останов без ренты (SIGTERM, shutdown now). Тех, кто на связи, пишет close_socket
+		// ниже, а потерявших связь больше некому: периодический сейв идет только по дескрипторам.
+		log("Saving link-dead players");
+		character_list.foreach_on_copy([](const CharData::shared_ptr &ch) {
+			if (!ch->IsNpc() && !ch->desc) {
+				ch->save_char();
+				Crash_ldsave(ch.get());
+			}
+		});
 	}
 
 	SaveGlobalUID();
