@@ -532,7 +532,7 @@ void Clan::ClanLoadSingle(const std::string &index) {
 		}
 		Boards::Static::clan_delete_message(tempClan->abbrev, tempClan->rent / 100);
 		char smallbuf[128];
-		sprintf(smallbuf, "неактивность");
+		snprintf(smallbuf, sizeof(smallbuf), "неактивность");
 		DestroyClan(tempClan, smallbuf);
 		log("Clan deleted: %s", filename.c_str());
 	}
@@ -626,7 +626,7 @@ void Clan::ClanLoadSingle(const std::string &index) {
 	if ((tempClan->bank <= 0) && (tempClan->m_members.size() > 0) && !tempClan->test_clan) {
 		Boards::Static::clan_delete_message(tempClan->abbrev, tempClan->rent / 100);
 		char smallbuf[128];
-		sprintf(smallbuf, "банк_пуст");
+		snprintf(smallbuf, sizeof(smallbuf), "банк_пуст");
 		DestroyClan(tempClan, smallbuf);
 		log("Clan deleted bank 0: %s", filename.c_str());
 	}
@@ -1371,7 +1371,7 @@ void Clan::HouseRemove(CharData *ch, std::string &buffer) {
 		SendMsgToChar("Вы можете исключить из дружины только персонажа со званием ниже вашего.\r\n", ch);
 	} else {
 		char tmpstr[kMaxInputLength];
-		sprintf(tmpstr, "%s", GET_NAME(ch));
+		snprintf(tmpstr, sizeof(tmpstr), "%s", GET_NAME(ch));
 		remove_member(it->first, tmpstr);
 	}
 }
@@ -1387,7 +1387,7 @@ void Clan::HouseLeave(CharData *ch) {
 	const auto it = this->m_members.find(member_id);
 	if (it != this->m_members.end()) {
 		char tmpstr[kMaxInputLength];
-		sprintf(tmpstr, "самовыход");
+		snprintf(tmpstr, sizeof(tmpstr), "самовыход");
 		remove_member(member_id, tmpstr);
 	}
 }
@@ -1460,7 +1460,7 @@ void Clan::hcon_outcast(CharData *ch, std::string &buffer) {
 				return;
 			}
 			char tmpstr[kMaxInputLength];
-			sprintf(tmpstr, "Богом %s", GET_NAME(ch));
+			snprintf(tmpstr, sizeof(tmpstr), "Богом %s", GET_NAME(ch));
 			clan->remove_member(member_uid, tmpstr);
 			native_text::capitalize_first(name);
 			SendMsgToChar(ch, "%s исключен(a) из дружины '%s'.\r\n", name.c_str(), clan->name.c_str());
@@ -2152,7 +2152,7 @@ void Clan::HcontrolDestroy(CharData *ch, std::string &buffer) {
 		return;
 	}
 	char smallbuf[128];
-	sprintf(smallbuf, "распущена_богами");
+	snprintf(smallbuf, sizeof(smallbuf), "распущена_богами");
 	DestroyClan(*clan, smallbuf);
 
 	SendMsgToChar("Дружина распущена.\r\n", ch);
@@ -2244,7 +2244,7 @@ void Clan::DestroyClan(Clan::shared_ptr clan, char *reason) {
 		Player p_vict;
 		CharData *vict = &p_vict;
 		if (LoadPlayerCharacter(it.second->name.c_str(), vict, ELoadCharFlags::kFindId) > -1) {
-			sprintf(smallbuf, "Исключен(а) из дружины '%s'. (распущена)", clan->get_abbrev().c_str());
+			snprintf(smallbuf, sizeof(smallbuf), "Исключен(а) из дружины '%s'. (распущена)", clan->get_abbrev().c_str());
 			AddKarma(vict, smallbuf, reason);
 			vict->save_char();
 		}
@@ -3602,7 +3602,7 @@ void Clan::hcon_owner(CharData *ch, std::string &text) {
 			const auto member_uid = it.first;
 			// ахтунг, удаляется элемент дерева, по которому мы и идем в цикле
 			char tmpstr[kMaxInputLength];
-			sprintf(tmpstr, "смена воеводы");
+			snprintf(tmpstr, sizeof(tmpstr), "смена воеводы");
 			(*clan)->remove_member(member_uid, tmpstr);
 			break;
 		}

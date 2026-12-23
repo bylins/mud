@@ -63,7 +63,7 @@ enum EPlayerFile {
 	kAliasFile = 1, kScriptVarsFile, kPlayersFile, kTextCrashFile,
 	kTimeCrashFile, kPersDepotFile, kShareDepotFile, kPurgeDepotFile,
 };
-int get_filename(const char *orig_name, char *filename, int mode);
+int get_filename(const char *orig_name, char *filename, size_t filename_size, int mode);
 CharData *find_char(long n);
 CharData *find_pc(long n);
 void CharTimerUpdate();

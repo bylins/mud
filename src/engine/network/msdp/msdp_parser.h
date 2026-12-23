@@ -35,6 +35,7 @@ class Serializeable {
 	virtual size_t required_size() const = 0;
 	virtual size_t serialize(char *buffer, size_t size) const = 0;
 	virtual void dump(const size_t level = 0) const = 0;
+  virtual ~Serializeable() = default;
 };
 
 class Value : public Serializeable {

@@ -162,7 +162,7 @@ void LoadGlobalUid();
 void AssignMobiles();
 void AssignObjects();
 void AssignRooms();
-int ReadFileToBuffer(const char *name, char *destination_buf);
+int ReadFileToBuffer(const char *name, char *destination_buf, size_t buf_size);
 void CheckStartRooms();
 void AddVirtualRoomsToAllZones();
 void CalculateFirstAndLastRooms();
@@ -2133,11 +2133,11 @@ void SetZoneRnumForTriggers() {
 
 void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 	int cmd_no, a, b, c, olda, oldb, oldc;
-	char local_buf[128];
+	char local_buf[256];
 	int i;
 	for (i = 0; i < zone_data.typeA_count; i++) {
 		if (GetZoneRnum(zone_data.typeA_list[i]) == kNoZone) {
-			sprintf(local_buf,
+			snprintf(local_buf, sizeof(local_buf),
 					"SYSERROR: некорректное значение в typeA (%d) для зоны: %d",
 					zone_data.typeA_list[i],
 					zone_data.vnum);
@@ -2146,7 +2146,7 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 	}
 	for (i = 0; i < zone_data.typeB_count; i++) {
 		if (GetZoneRnum(zone_data.typeB_list[i]) == kNoZone) {
-			sprintf(local_buf,
+			snprintf(local_buf, sizeof(local_buf),
 					"SYSERROR: некорректное значение в typeB (%d) для зоны: %d",
 					zone_data.typeB_list[i],
 					zone_data.vnum);
@@ -2224,7 +2224,7 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 				break;
 		}
 		if (a < 0 || b < 0 || c < 0) {
-			sprintf(local_buf, "Invalid vnum %d, cmd disabled", (a < 0) ? olda : ((b < 0) ? oldb : oldc));
+			snprintf(local_buf, sizeof(local_buf), "Invalid vnum %d, cmd disabled", (a < 0) ? olda : ((b < 0) ? oldb : oldc));
 			LogZoneError(zone_data, cmd_no, local_buf);
 			reset_cmd.command = '*';
 		} else if (reset_cmd.command == 'E') {
@@ -2248,11 +2248,11 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 								  ? EWearFlag::kNeck
 								  : (pos_in_range ? WearFlagByEquipPos(pos) : EWearFlag::kUndefined);
 			if (proto && pos == EEquipPos::kLight && proto->get_type() != EObjType::kLightSource) {
-				sprintf(local_buf, "obj #%d on mob #%d is not worn in slot %d, it is not a light source",
+				snprintf(local_buf, sizeof(local_buf), "obj #%d on mob #%d is not worn in slot %d, it is not a light source",
 						proto->get_vnum(), last_mob, reset_cmd.arg3);
 				LogZoneError(zone_data, cmd_no, local_buf);
 			} else if (proto && required != EWearFlag::kUndefined && !CAN_WEAR(proto.get(), required)) {
-				sprintf(local_buf, "obj #%d on mob #%d is not worn in slot %d, its wear flags forbid it",
+				snprintf(local_buf, sizeof(local_buf), "obj #%d on mob #%d is not worn in slot %d, its wear flags forbid it",
 						proto->get_vnum(), last_mob, reset_cmd.arg3);
 				LogZoneError(zone_data, cmd_no, local_buf);
 			}
@@ -3038,10 +3038,10 @@ void paste_on_reset(RoomData *to_room) {
 void LogZoneError(const ZoneData &zone_data, int cmd_no, const char *message) {
 	char local_buf[256];
 
-	sprintf(local_buf, "SYSERR: zone file %d.zon: %s", zone_data.vnum, message);
+	snprintf(local_buf, sizeof(local_buf), "SYSERR: zone file %d.zon: %s", zone_data.vnum, message);
 	mudlog(local_buf, NRM, kLvlGod, SYSLOG, true);
 
-	sprintf(local_buf, "SYSERR: ...offending cmd: '%c' cmd in zone #%d, line %d",
+	snprintf(local_buf, sizeof(local_buf), "SYSERR: ...offending cmd: '%c' cmd in zone #%d, line %d",
 			zone_data.cmd[cmd_no].command, zone_data.vnum, zone_data.cmd[cmd_no].line);
 	mudlog(local_buf, NRM, kLvlGod, SYSLOG, true);
 }
@@ -3084,7 +3084,6 @@ bool ZoneReset::HandleZoneCmdQ(const MobRnum rnum) const {
 		return extracted;
 	}
 	character_list.get_mobs_by_vnum(mob_index[rnum].vnum, mobs);
-	const auto get_mobs_time = get_mobs_timer.delta();
 
 	utils::CExecutionTimer extract_timer;
 	for (const auto &mob : mobs) {
@@ -3093,7 +3092,6 @@ bool ZoneReset::HandleZoneCmdQ(const MobRnum rnum) const {
 			extracted = true;
 		}
 	}
-	const auto extract_time = extract_timer.delta();
 
 	const auto execution_time = overall_timer.delta();
 
@@ -3749,7 +3747,7 @@ int AllocateBufferForFile(const char *name, char **destination_buf) {
 	}
 
 	// Lets not free() what used to be there unless we succeeded.
-	if (ReadFileToBuffer(name, temp) < 0) {
+	if (ReadFileToBuffer(name, temp, sizeof(temp)) < 0) {
 		return (-1);
 	}
 
@@ -3762,7 +3760,7 @@ int AllocateBufferForFile(const char *name, char **destination_buf) {
 }
 
 // read contents of a text file, and place in destination_buf
-int ReadFileToBuffer(const char *name, char *destination_buf) {
+int ReadFileToBuffer(const char *name, char *destination_buf, size_t buf_size) {
 	FILE *fl;
 	char tmp[READ_SIZE + 3];
 
@@ -3770,7 +3768,8 @@ int ReadFileToBuffer(const char *name, char *destination_buf) {
 
 	if (!(fl = fopen(name, "r"))) {
 		log("SYSERR: reading %s: %s", name, strerror(errno));
-		sprintf(destination_buf + strlen(destination_buf), "Error: file '%s' is empty.\r\n", name);
+		int buf_len = strlen(destination_buf);
+		snprintf(destination_buf + buf_len, buf_size - buf_len, "Error: file '%s' is empty.\r\n", name);
 		return (0);
 	}
 	// Цикл идёт по результату fgets. Прежний do/while обрабатывал tmp и после неудачного чтения:
@@ -3936,7 +3935,7 @@ Rooms::~Rooms() {
 	}
 }
 
-int get_filename(const char *orig_name, char *filename, int mode) {
+int get_filename(const char *orig_name, char *filename, size_t filename_size, int mode) {
 	const char *prefix, *middle, *suffix;
 	char name[64];
 
@@ -4013,7 +4012,7 @@ int get_filename(const char *orig_name, char *filename, int mode) {
 			break;
 	}
 
-	sprintf(filename, "%s%s" SLASH "%s.%s", prefix, middle, name, suffix);
+	snprintf(filename, filename_size, "%s%s" SLASH "%s.%s", prefix, middle, name, suffix);
 	return (1);
 }
 

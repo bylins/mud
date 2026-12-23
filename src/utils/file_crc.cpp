@@ -42,7 +42,7 @@ void add_message(const char *text, ...) {
 	char out[kMaxStringLength];
 
 	va_start(args, text);
-	vsprintf(out, text, args);
+	vsnprintf(out, sizeof(out), text, args);
 	va_end(args);
 
 	mudlog(out, DEF, kLvlImmortal, SYSLOG, true);

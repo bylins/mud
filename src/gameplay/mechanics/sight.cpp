@@ -919,16 +919,16 @@ void do_auto_exits(CharData *ch) {
 			if (EXIT_FLAGGED(EXIT(ch, door), EExitFlag::kClosed)) {
 				// Печатаем первую БУКВУ направления: под UTF-8 у русской буквы два байта, и %c
 				// выводил половину (issue #3681).
-				slen += sprintf(buf + slen, "(");
+				slen += snprintf(buf + slen, sizeof(buf) - slen, "(");
 				slen += static_cast<int>(native_text::copy_lower_char(dirs[door], buf + slen));
-				slen += sprintf(buf + slen, ") ");
+				slen += snprintf(buf + slen, sizeof(buf) - slen, ") ");
 			} else if (!EXIT_FLAGGED(EXIT(ch, door), EExitFlag::kHidden)) {
 				if (world[EXIT(ch, door)->to_room()]->zone_rn == world[ch->in_room]->zone_rn) {
 					slen += static_cast<int>(native_text::copy_lower_char(dirs[door], buf + slen));
-					slen += sprintf(buf + slen, " ");
+					slen += snprintf(buf + slen, sizeof(buf) - slen, " ");
 				} else {
 					slen += static_cast<int>(native_text::copy_upper_char(dirs[door], buf + slen));
-					slen += sprintf(buf + slen, " ");
+					slen += snprintf(buf + slen, sizeof(buf) - slen, " ");
 				}
 			}
 		}
@@ -942,7 +942,6 @@ void list_obj_to_char(ObjData *list, CharData *ch, int mode, int show) {
 	bool found = false;
 	int push_count = 0;
 	std::ostringstream buffer;
-	long cost = 0, count = 0;
 
 	bool clan_chest = false;
 	if (mode == 1 && (show == 3 || show == 4)) {
@@ -958,8 +957,6 @@ void list_obj_to_char(ObjData *list, CharData *ch, int mode, int show) {
 				|| (quest_item(i))) {
 				if (clan_chest) {
 					buffer << show_obj_to_char(push, ch, mode, show, push_count);
-					count += push_count;
-					cost += push->get_rent_on() * push_count;
 				} else
 					show_obj_to_char(push, ch, mode, show, push_count);
 				push = i;
@@ -972,8 +969,6 @@ void list_obj_to_char(ObjData *list, CharData *ch, int mode, int show) {
 	if (push && push_count) {
 		if (clan_chest) {
 			buffer << show_obj_to_char(push, ch, mode, show, push_count);
-			count += push_count;
-			cost += push->get_rent_on() * push_count;
 		} else
 			show_obj_to_char(push, ch, mode, show, push_count);
 	}
@@ -996,8 +991,6 @@ void list_obj_to_char(const ObjData::obj_list_t &list, CharData *ch, int mode, i
 	bool found = false;
 	int push_count = 0;
 	std::ostringstream buffer;
-	long cost = 0, count = 0;
-
 	bool clan_chest = false;
 	if (mode == 1 && (show == 3 || show == 4)) {
 		clan_chest = true;
@@ -1012,8 +1005,6 @@ void list_obj_to_char(const ObjData::obj_list_t &list, CharData *ch, int mode, i
 				|| (quest_item(i))) {
 				if (clan_chest) {
 					buffer << show_obj_to_char(push, ch, mode, show, push_count);
-					count += push_count;
-					cost += push->get_rent_on() * push_count;
 				} else
 					show_obj_to_char(push, ch, mode, show, push_count);
 				push = i;
@@ -1026,8 +1017,6 @@ void list_obj_to_char(const ObjData::obj_list_t &list, CharData *ch, int mode, i
 	if (push && push_count) {
 		if (clan_chest) {
 			buffer << show_obj_to_char(push, ch, mode, show, push_count);
-			count += push_count;
-			cost += push->get_rent_on() * push_count;
 		} else
 			show_obj_to_char(push, ch, mode, show, push_count);
 	}
@@ -1545,7 +1534,7 @@ char *diag_obj_to_char(ObjData *obj, int mode) {
 	}
 
 	if (mode == 1)
-		sprintf(out_str, " %s<%s>%s", color, ObjState[percent][0], kColorNrm);
+		snprintf(out_str, sizeof(out_str), " %s<%s>%s", color, ObjState[percent][0], kColorNrm);
 	else if (mode == 2)
 		strcpy(out_str, ObjState[percent][1]);
 	return out_str;
@@ -1628,10 +1617,13 @@ void diag_char_to_char(CharData *i, CharData *ch) {
 //buf это буфер в который дописывать инфу, в нем уже может быть что-то иначе надо перед вызовом присвоить *buf='\0'
 void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 	int j;
+	int buf_size = kMaxStringLength;
+	int buf_len = strlen(buf);
 	if (CanUseFeat(ch, EFeat::kSkilledTrader) || ch->IsFlagged(EPrf::kHolylight) || GetSkill(ch, ESkill::kJewelry)) {
-		sprintf(buf + strlen(buf), "Материал : %s", kColorCyn);
-		sprinttype(obj->get_material(), material_name, buf + strlen(buf));
-		sprintf(buf + strlen(buf), "\r\n%s", kColorNrm);
+		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Материал : %s", kColorCyn);
+		sprinttype(obj->get_material(), material_name, buf + buf_len);
+		buf_len = strlen(buf);
+		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "\r\n%s", kColorNrm);
 	}
 
 	if (obj->get_type() == EObjType::kMagicComponent
@@ -1640,30 +1632,31 @@ void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 		for (j = 0; imtypes[j].id != GET_OBJ_VAL(obj, IM_TYPE_SLOT) && j <= top_imtypes;) {
 			j++;
 		}
-		sprintf(buf + strlen(buf), "Это ингредиент вида '%s'.\r\n", imtypes[j].name);
+		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Это ингредиент вида '%s'.\r\n", imtypes[j].name);
 		const int imquality = GET_OBJ_VAL(obj, IM_POWER_SLOT);
 		if (GetRealLevel(ch) >= imquality) {
-			sprintf(buf + strlen(buf), "Качество ингредиента ");
+			buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Качество ингредиента ");
 			if (imquality > 25)
-				strcat(buf + strlen(buf), "наилучшее.\r\n");
+				strcat(buf + buf_len, "наилучшее.\r\n");
 			else if (imquality > 20)
-				strcat(buf + strlen(buf), "отличное.\r\n");
+				strcat(buf + buf_len, "отличное.\r\n");
 			else if (imquality > 15)
-				strcat(buf + strlen(buf), "очень хорошее.\r\n");
+				strcat(buf + buf_len, "очень хорошее.\r\n");
 			else if (imquality > 10)
-				strcat(buf + strlen(buf), "выше среднего.\r\n");
+				strcat(buf + buf_len, "выше среднего.\r\n");
 			else if (imquality > 5)
-				strcat(buf + strlen(buf), "весьма посредственное.\r\n");
+				strcat(buf + buf_len, "весьма посредственное.\r\n");
 			else
-				strcat(buf + strlen(buf), "хуже не бывает.\r\n");
+				strcat(buf + buf_len, "хуже не бывает.\r\n");
 		} else {
-			strcat(buf + strlen(buf), "Вы не в состоянии определить качество этого ингредиента.\r\n");
+			strcat(buf + buf_len, "Вы не в состоянии определить качество этого ингредиента.\r\n");
 		}
+		buf_len = strlen(buf);
 	}
 
 	//|| EPrf::FLAGGED(ch, EPrf::HOLYLIGHT)
 	if (CanUseFeat(ch, EFeat::kJeweller)) {
-		sprintf(buf + strlen(buf), "Слоты : %s", kColorCyn);
+		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Слоты : %s", kColorCyn);
 		if (obj->has_flag(EObjFlag::kHasThreeSlots)) {
 			strcat(buf, "доступно 3 слота\r\n");
 		} else if (obj->has_flag(EObjFlag::kHasTwoSlots)) {
@@ -1673,7 +1666,8 @@ void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 		} else {
 			strcat(buf, "нет слотов\r\n");
 		}
-		sprintf(buf + strlen(buf), "\r\n%s", kColorNrm);
+		buf_len = strlen(buf);
+		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "\r\n%s", kColorNrm);
 	}
 	if (AUTH_CUSTOM_LABEL(obj, ch) && !obj->get_custom_label()->text_label.empty()) {
 		if (!obj->get_custom_label()->clan_abbrev.empty()) {
@@ -1681,18 +1675,19 @@ void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 		} else {
 			strcat(buf, "Ваши метки: ");
 		}
-		sprintf(buf + strlen(buf), "%s\r\n", obj->get_custom_label()->text_label.c_str());
+		buf_len = strlen(buf);
+		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "%s\r\n", obj->get_custom_label()->text_label.c_str());
 	}
-	sprintf(buf + strlen(buf), "%s", diag_uses_to_char(obj, ch));
-	sprintf(buf + strlen(buf), "%s", diag_shot_to_char(obj, ch));
+	buf_len += snprintf(buf + buf_len, buf_size - buf_len, "%s", diag_uses_to_char(obj, ch));
+	buf_len += snprintf(buf + buf_len, buf_size - buf_len, "%s", diag_shot_to_char(obj, ch));
 	if (GET_OBJ_VNUM(obj) >= DUPLICATE_MINI_SET_VNUM) {
-		sprintf(buf + strlen(buf), "Светится белым сиянием.\r\n");
+		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Светится белым сиянием.\r\n");
 	}
 
 	if (((obj->get_type() == EObjType::kLiquidContainer)
 		&& (GET_OBJ_VAL(obj, 1) > 0))
 		|| (obj->get_type() == EObjType::kFood)) {
-		sprintf(buf + strlen(buf), "Качество: %s\r\n", drinkcon::diag_liquid_timer(obj));
+		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Качество: %s\r\n", drinkcon::diag_liquid_timer(obj));
 	}
 }
 
@@ -1790,7 +1785,7 @@ static void ShowAffectAuras(CharData *i, CharData *ch) {
 
 void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 	int sector = ESector::kCity;
-	char aura_txt[200];
+	char aura_txt[128];
 	const char *positions[] =
 		{
 			"лежит здесь, мертвый. ",
@@ -2023,7 +2018,7 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 					line += "(черная аура) ";
 			}
 		} else {
-			AddPkAuraDescription(i, aura_txt);
+			AddPkAuraDescription(i, aura_txt, sizeof(aura_txt));
 			line += aura_txt;
 			line += " ";
 		}
@@ -2055,89 +2050,90 @@ char *diag_weapon_to_char(const CObjectPrototype *obj, int show_wear) {
 		// показывалось никогда.
 		const auto skill = static_cast<ESkill>(obj->get_spec_param());
 		if (IsWeaponSkill(skill)) {
-			sprintf(out_str, "Принадлежит к классу \"%s\".\r\n", MUD::Skill(skill).name.c_str());
+			snprintf(out_str, sizeof(out_str), "Принадлежит к классу \"%s\".\r\n", MUD::Skill(skill).name.c_str());
 		} else {
-			sprintf(out_str, "!! Не принадлежит к известным типам оружия - сообщите Богам (skill=%d) !!\r\n", obj->get_spec_param());
+			snprintf(out_str, sizeof(out_str), "!! Не принадлежит к известным типам оружия - сообщите Богам (skill=%d) !!\r\n", obj->get_spec_param());
 		}
 	}
+	int str_len = strlen(out_str);
 	if (show_wear) {
 		if (CAN_WEAR(obj, EWearFlag::kFinger)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на палец.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на палец.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kNeck)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на шею.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на шею.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kBody)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на туловище.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на туловище.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kHead)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на голову.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на голову.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kLegs)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на ноги.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на ноги.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kFeet)) {
-			sprintf(out_str + strlen(out_str), "Можно обуть.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно обуть.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kHands)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на кисти.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на кисти.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kArms)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на руки.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на руки.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kShoulders)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на плечи.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на плечи.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kWaist)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на пояс.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на пояс.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kQuiver)) {
-			sprintf(out_str + strlen(out_str), "Можно использовать как колчан.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно использовать как колчан.\r\n");
 		}
 		if (CAN_WEAR(obj, EWearFlag::kWrist)) {
-			sprintf(out_str + strlen(out_str), "Можно надеть на запястья.\r\n");
+			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на запястья.\r\n");
 		}
 		if (show_wear > 1) {
 			if (CAN_WEAR(obj, EWearFlag::kShield)) {
 				need_str = std::max(0, calc_str_req((obj->get_weight() + 1) / 2, STR_HOLD_W));
-				sprintf(out_str + strlen(out_str),
+				str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len,
 						"Можно использовать как щит (требуется %d %s).\r\n",
 						need_str,
 						grammar::GetDeclensionInNumber(need_str, grammar::EWhat::kStr));
 			}
 			if (CAN_WEAR(obj, EWearFlag::kWield)) {
 				need_str = std::max(0, calc_str_req(obj->get_weight(), STR_WIELD_W));
-				sprintf(out_str + strlen(out_str),
+				str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len,
 						"Можно взять в правую руку (требуется %d %s).\r\n",
 						need_str,
 						grammar::GetDeclensionInNumber(need_str, grammar::EWhat::kStr));
 			}
 			if (CAN_WEAR(obj, EWearFlag::kHold)) {
 				need_str = std::max(0, calc_str_req(obj->get_weight(), STR_HOLD_W));
-				sprintf(out_str + strlen(out_str),
+				str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len,
 						"Можно взять в левую руку (требуется %d %s).\r\n",
 						need_str,
 						grammar::GetDeclensionInNumber(need_str, grammar::EWhat::kStr));
 			}
 			if (CAN_WEAR(obj, EWearFlag::kBoth)) {
 				need_str = std::max(0, calc_str_req(obj->get_weight(), STR_BOTH_W));
-				sprintf(out_str + strlen(out_str),
+				str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len,
 						"Можно взять в обе руки (требуется %d %s).\r\n",
 						need_str,
 						grammar::GetDeclensionInNumber(need_str, grammar::EWhat::kStr));
 			}
 		} else {
 			if (CAN_WEAR(obj, EWearFlag::kShield)) {
-				sprintf(out_str + strlen(out_str), "Можно использовать как щит.\r\n");
+				str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно использовать как щит.\r\n");
 			}
 			if (CAN_WEAR(obj, EWearFlag::kWield)) {
-				sprintf(out_str + strlen(out_str), "Можно взять в правую руку.\r\n");
+				str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно взять в правую руку.\r\n");
 			}
 			if (CAN_WEAR(obj, EWearFlag::kHold)) {
-				sprintf(out_str + strlen(out_str), "Можно взять в левую руку.\r\n");
+				str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно взять в левую руку.\r\n");
 			}
 			if (CAN_WEAR(obj, EWearFlag::kBoth)) {
-				sprintf(out_str + strlen(out_str), "Можно взять в обе руки.\r\n");
+				str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно взять в обе руки.\r\n");
 			}
 		}
 	}
@@ -2160,7 +2156,7 @@ std::string diag_armor_type_to_char(const ObjData *obj) {
 char *diag_timer_to_char(const ObjData *obj) {
 	static char out_str[kMaxStringLength];
 	*out_str = 0;
-	sprintf(out_str, "Состояние: %s.", diag_obj_timer(obj));
+	snprintf(out_str, sizeof(out_str), "Состояние: %s.", diag_obj_timer(obj));
 	return (out_str);
 }
 
@@ -2173,10 +2169,11 @@ char *diag_uses_to_char(ObjData *obj, CharData *ch) {
 		&& IS_MANA_CASTER(ch)) {
 		int i = -1;
 		if ((i = GetObjRnum(GET_OBJ_VAL(obj, 1))) >= 0) {
-			sprintf(out_str, "Прототип: %s%s%s.\r\n",
+			snprintf(out_str, sizeof(out_str), "Прототип: %s%s%s.\r\n",
 					kColorBoldCyn, obj_proto[i]->get_PName(grammar::ECase::kNom).c_str(), kColorNrm);
 		}
-		sprintf(out_str + strlen(out_str), "Осталось применений: %s%d&n.\r\n",
+		int str_len = strlen(out_str);
+		snprintf(out_str + str_len, sizeof(out_str) - str_len, "Осталось применений: %s%d&n.\r\n",
 				GET_OBJ_VAL(obj, 2) > 100 ? "&G" : "&R", GET_OBJ_VAL(obj, 2));
 	}
 	return (out_str);
@@ -2188,7 +2185,7 @@ char *diag_shot_to_char(ObjData *obj, CharData *ch) {
 	*out_str = 0;
 	if (obj->get_type() == EObjType::kMagicContaner
 		&& (ch->GetClass() == ECharClass::kRanger || ch->GetClass() == ECharClass::kCharmer || IS_MANA_CASTER(ch))) {
-		sprintf(out_str + strlen(out_str), "Осталось стрел: %s%d&n.\r\n",
+		snprintf(out_str, sizeof(out_str), "Осталось стрел: %s%d&n.\r\n",
 				GET_OBJ_VAL(obj, 2) > 3 ? "&G" : "&R", GET_OBJ_VAL(obj, 2));
 	}
 	return (out_str);

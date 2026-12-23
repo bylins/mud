@@ -784,15 +784,11 @@ void update_timers() {
 
 // * Иммский 'show stats' интересу и статистики ради.
 void show_stats(CharData *ch) {
-	int targets = 0, returned = 0, objs = 0, reserved_money = 0;
+	int objs = 0;
 	for (ParcelListType::const_iterator it = parcel_list.begin(); it != parcel_list.end(); ++it) {
-		++targets;
 		for (SenderListType::const_iterator it2 = it->second.begin(); it2 != it->second.end(); ++it2) {
 			for (std::list<Node>::const_iterator it3 = it2->second.begin(); it3 != it2->second.end(); ++it3) {
 				++objs;
-				reserved_money += it3->money_;
-				if (it3->timer_ == RETURNED_TIMER)
-					++returned;
 			}
 		}
 	}

@@ -545,7 +545,7 @@ int process_input(DescriptorData *t) {
 		if ((space_left <= 0) && (ptr < nl_pos)) {
 			char buffer[kMaxInputLength + 64];
 
-			sprintf(buffer, "Line too long.  Truncated to:\r\n%s\r\n", tmp);
+			snprintf(buffer, sizeof(buffer), "Line too long.  Truncated to:\r\n%s\r\n", tmp);
 		iosystem::write_to_output(buffer, t);
 		}
 		if (t->snoop_by) {

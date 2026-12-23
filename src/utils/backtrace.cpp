@@ -50,7 +50,7 @@ void linux_backtrace(FILE *file) {
 }
 #else
 // заглушка для musl или других систем без execinfo.h
-void linux_backtrace(FILE *file) {}
+void linux_backtrace(FILE * /*file*/) {}
 #endif
 
 void backtrace(FILE *file) {

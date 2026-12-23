@@ -2210,14 +2210,11 @@ void perform_violence() {
 		it.ch->battle_affects.set(kEafFirst);
 	}
 	before_round_scope.Stop();
-	int size = 0;
 	//* обработка раунда по очередности инициативы
 	for (int initiative = max_init; initiative >= min_init; initiative--) {
-		size = 0;
 		for (auto &it : combat_list) {
 			if (it.deleted)
 				continue;
-			size++;
 			if (it.ch->initiative != initiative || it.ch->in_room == kNowhere) {
 				continue;
 			}

@@ -12,7 +12,7 @@
 struct RoomData;
 class CharData;
 class CObjectPrototype;
-struct Trigger;
+class Trigger;
 
 namespace world_loader
 {

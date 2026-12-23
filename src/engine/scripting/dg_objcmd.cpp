@@ -562,7 +562,7 @@ void do_dgoload(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 		obj_log(obj, trig, "oload: bad type");
 		return;
 	}
-	sprintf(uid, "%c%ld", uid_type, loaded_uid);
+	snprintf(uid, sizeof(uid), "%c%ld", uid_type, loaded_uid);
 	add_var_cntx(trig->var_list, varname, uid, 0);
 }
 

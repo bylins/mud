@@ -77,48 +77,49 @@ char *how_good(int skill_level, int skill_cap) {
 	if (skill_level < 0)
 		strcpy(out_str, " !Ошибка! ");
 	else if (skill_level == 0)
-		sprintf(out_str, " %s(не изучено)", kColorBoldBlk);
+		snprintf(out_str, sizeof(out_str), " %s(не изучено)", kColorBoldBlk);
 	else if (skill_percent <= 10)
-		sprintf(out_str, " %s(ужасно)", kColorBoldBlk);
+		snprintf(out_str, sizeof(out_str), " %s(ужасно)", kColorBoldBlk);
 	else if (skill_percent <= 20)
-		sprintf(out_str, " %s(очень плохо)", kColorRed);
+		snprintf(out_str, sizeof(out_str), " %s(очень плохо)", kColorRed);
 	else if (skill_percent <= 30)
-		sprintf(out_str, " %s(плохо)", kColorRed);
+		snprintf(out_str, sizeof(out_str), " %s(плохо)", kColorRed);
 	else if (skill_percent <= 40)
-		sprintf(out_str, " %s(слабо)", kColorBoldRed);
+		snprintf(out_str, sizeof(out_str), " %s(слабо)", kColorBoldRed);
 	else if (skill_percent <= 50)
-		sprintf(out_str, " %s(ниже среднего)", kColorBoldRed);
+		snprintf(out_str, sizeof(out_str), " %s(ниже среднего)", kColorBoldRed);
 	else if (skill_percent <= 55)
-		sprintf(out_str, " %s(средне)", kColorYel);
+		snprintf(out_str, sizeof(out_str), " %s(средне)", kColorYel);
 	else if (skill_percent <= 60)
-		sprintf(out_str, " %s(выше среднего)", kColorYel);
+		snprintf(out_str, sizeof(out_str), " %s(выше среднего)", kColorYel);
 	else if (skill_percent <= 70)
-		sprintf(out_str, " %s(хорошо)", kColorYel);
+		snprintf(out_str, sizeof(out_str), " %s(хорошо)", kColorYel);
 	else if (skill_percent <= 75)
-		sprintf(out_str, " %s(очень хорошо)", kColorBoldYel);
+		snprintf(out_str, sizeof(out_str), " %s(очень хорошо)", kColorBoldYel);
 	else if (skill_percent <= 80)
-		sprintf(out_str, " %s(отлично)", kColorBoldYel);
+		snprintf(out_str, sizeof(out_str), " %s(отлично)", kColorBoldYel);
 	else if (skill_percent <= 90)
-		sprintf(out_str, " %s(превосходно)", kColorGrn);
+		snprintf(out_str, sizeof(out_str), " %s(превосходно)", kColorGrn);
 	else if (skill_percent <= 95)
-		sprintf(out_str, " %s(великолепно)", kColorGrn);
+		snprintf(out_str, sizeof(out_str), " %s(великолепно)", kColorGrn);
 	else if (skill_percent <= 100)
-		sprintf(out_str, " %s(мастерски)", kColorBoldGrn);
+		snprintf(out_str, sizeof(out_str), " %s(мастерски)", kColorBoldGrn);
 	else if (skill_percent <= 110)
-		sprintf(out_str, " %s(идеально)", kColorBoldGrn);
+		snprintf(out_str, sizeof(out_str), " %s(идеально)", kColorBoldGrn);
 	else if (skill_percent <= 120)
-		sprintf(out_str, " %s(совершенно)", kColorMag);
+		snprintf(out_str, sizeof(out_str), " %s(совершенно)", kColorMag);
 	else if (skill_percent <= 130)
-		sprintf(out_str, " %s(бесподобно)", kColorMag);
+		snprintf(out_str, sizeof(out_str), " %s(бесподобно)", kColorMag);
 	else if (skill_percent <= 140)
-		sprintf(out_str, " %s(возвышенно)", kColorCyn);
+		snprintf(out_str, sizeof(out_str), " %s(возвышенно)", kColorCyn);
 	else if (skill_percent <= 150)
-		sprintf(out_str, " %s(заоблачно)", kColorBoldCyn);
+		snprintf(out_str, sizeof(out_str), " %s(заоблачно)", kColorBoldCyn);
 	else if (skill_percent <= 160)
-		sprintf(out_str, " %s(божественно)", kColorWht);
+		snprintf(out_str, sizeof(out_str), " %s(божественно)", kColorWht);
 	else
-		sprintf(out_str, " %s(недостижимо)", kColorWht);
-	sprintf(out_str + strlen(out_str), " %d", skill_level);
+		snprintf(out_str, sizeof(out_str), " %s(недостижимо)", kColorWht);
+	int str_len = strlen(out_str);
+	snprintf(out_str + str_len, sizeof(out_str) - str_len, " %d", skill_level);
 	return out_str;
 }
 
@@ -148,7 +149,7 @@ class WeapForAct {
 	auto type() const { return m_type; }
 	const auto &get_prototype_shared_ptr() const;
 	auto get_prototype_raw_ptr() const;
-	const auto get_object_ptr() const;
+	auto get_object_ptr() const;
 
  private:
 	WeapForAct &operator=(const WeapForAct &);
@@ -177,7 +178,7 @@ auto WeapForAct::get_prototype_raw_ptr() const {
 	return m_prototype_raw_ptr;
 }
 
-const auto WeapForAct::get_object_ptr() const {
+auto WeapForAct::get_object_ptr() const {
 	if (check_type(EWT_OBJECT_RAW_PTR, false)) {
 		return m_prototype_raw_ptr;
 	} else if (check_type(EWT_PROTOTYPE_SHARED_PTR, false)) {

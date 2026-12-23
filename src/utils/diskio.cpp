@@ -231,7 +231,6 @@ size_t fbclose_for_read(FBFILE *fbfl) {
 
 size_t fbclose_for_write(FBFILE *fbfl) {
 	const char *arg;
-	char *tname;
 	FILE *fl;
 
 	if (!fbfl || !fbfl->name || fbfl->ptr == fbfl->buf) {
@@ -244,19 +243,14 @@ size_t fbclose_for_write(FBFILE *fbfl) {
 		arg = "w";
 	}
 
-	if (!(tname = (char *) malloc(strlen(fbfl->name) + 6))) {
-		return 0;
-	}
-
 	size_t len = strlen(fbfl->buf);
 	if (0 == len) {
-		free(tname);
 		return 0;
 	}
-	sprintf(tname, "%s.tmp", fbfl->name);
+	std::string tname_str = std::string(fbfl->name) + ".tmp";
+	const char* tname = tname_str.c_str();
 
 	if (!(fl = fopen(tname, arg))) {
-		free(tname);
 		return 0;
 	}
 
@@ -268,7 +262,6 @@ size_t fbclose_for_write(FBFILE *fbfl) {
 		remove(tname);
 	}
 	const bool saved = complete && utils::ReplaceSavedFile(tname, fbfl->name);
-	free(tname);
 	free(fbfl->name);
 	free(fbfl->buf);
 	free(fbfl);
@@ -300,7 +293,7 @@ int fbprintf(FBFILE *fbfl, const char *format, ...) {
 	}
 
 	va_start(args, format);
-	bytes_written = vsprintf(fbfl->ptr, format, args);
+	bytes_written = vsnprintf(fbfl->ptr, fbfl->size - length, format, args);
 	va_end(args);
 
 	fbfl->ptr += bytes_written;

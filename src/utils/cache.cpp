@@ -9,9 +9,6 @@ namespace caching {
 template
 class Cache<CharData *>;
 
-template<class CashedType>
-IdType Cache<CashedType>::max_id = 0;
-
 CharacterCache character_cache;
 
 template

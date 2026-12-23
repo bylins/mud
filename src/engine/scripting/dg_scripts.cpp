@@ -6540,7 +6540,7 @@ void read_saved_vars(CharData *ch) {
 	char context_str[16], *c;
 
 	// find the file that holds the saved variables and open it
-	get_filename(GET_NAME(ch), fn, kScriptVarsFile);
+	get_filename(GET_NAME(ch), fn, sizeof(fn), kScriptVarsFile);
 	file = fopen(fn, "r");
 
 	// if we failed to open the file, return
@@ -6582,7 +6582,7 @@ void save_char_vars(CharData *ch) {
 		return;
 	if (ch->script->global_vars.empty())
 		return;
-	get_filename(GET_NAME(ch), fn, kScriptVarsFile);
+	get_filename(GET_NAME(ch), fn, sizeof(fn), kScriptVarsFile);
 	std::remove(fn);
 	file = fopen(fn, "wt");
 	for (auto vars: ch->script->global_vars) {

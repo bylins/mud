@@ -1666,7 +1666,7 @@ void game_loop(socket_t mother_desc)
 			const auto missed_seconds = missed_pulses / kPassesPerSec;
 			const auto current_pulse = GlobalObjects::heartbeat().pulse_number();
 			char tmpbuf[256];
-			sprintf(tmpbuf,"WARNING: Missed %d seconds worth of pulses (%d) on the pulse %d.",
+			snprintf(tmpbuf, sizeof(tmpbuf), "WARNING: Missed %d seconds worth of pulses (%d) on the pulse %d.",
 				static_cast<int>(missed_seconds), missed_pulses, current_pulse);
 			mudlog(tmpbuf, LGH, kLvlImmortal, SYSLOG, true);
 			missed_pulses = 1 * kPassesPerSec;
@@ -2378,7 +2378,7 @@ void signal_setup(void) {
 **************************************************************** */
 void send_stat_char(const CharData *ch) {
 	char fline[256];
-	sprintf(fline, "%d[%d]HP %d[%d]Mv %ldG %dL ",
+	snprintf(fline, sizeof(fline), "%d[%d]HP %d[%d]Mv %ldG %dL ",
 			ch->get_hit(), ch->get_real_max_hit(), ch->get_move(), ch->get_real_max_move(), currencies::GetHand(*ch, currencies::kGold), GetRealLevel(ch));
 	iosystem::write_to_output(fline, ch->desc);
 }

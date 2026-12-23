@@ -329,7 +329,6 @@ void parse_action(int command, char *string, DescriptorData *d) {
 				}
 				const char *pos = d->writer->get_string();
 
-				unsigned int total_len = 0;
 				while (pos && (i < line_low)) {
 					if ((pos = strchr(pos, '\n')) != nullptr) {
 						i++;
@@ -346,7 +345,6 @@ void parse_action(int command, char *string, DescriptorData *d) {
 				while (pos && (i <= line_high)) {
 					if ((pos = strchr(pos, '\n')) != nullptr) {
 						i++;
-						total_len++;
 						pos++;
 					}
 				}
@@ -403,7 +401,6 @@ void parse_action(int command, char *string, DescriptorData *d) {
 			{
 				std::string out;
 				const char *pos = d->writer->get_string();
-				unsigned int total_len = 0;
 				const auto append_line = [&out, as_is = IsEditingScript(d)](std::string_view line) {
 					if (as_is) {
 						out += RawText(line);
@@ -428,7 +425,6 @@ void parse_action(int command, char *string, DescriptorData *d) {
 				while (pos && (i <= line_high)) {
 					if ((pos = strchr(pos, '\n')) != nullptr) {
 						i++;
-						total_len++;
 						pos++;
 						out += fmt::format("{:4}:\r\n", i - 1);
 						append_line(std::string_view(beginning, pos - beginning));

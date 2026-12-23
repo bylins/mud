@@ -42,88 +42,88 @@ class Player : public CharData {
  public:
 	Player();
 
-	int get_pfilepos() const;
-	void set_pfilepos(int pfilepos);
+	int get_pfilepos() const override;
+	void set_pfilepos(int pfilepos) override;
 
-	RoomRnum get_was_in_room() const;
-	void set_was_in_room(RoomRnum was_in_room);
+	RoomRnum get_was_in_room() const override;
+	void set_was_in_room(RoomRnum was_in_room) override;
 
-	std::string const &get_passwd() const;
-	void set_passwd(std::string const &passwd);
+	std::string const &get_passwd() const override;
+	void set_passwd(std::string const &passwd) override;
 
-	RoomRnum get_from_room() const;
-	void set_from_room(RoomRnum was_in_room);
+	RoomRnum get_from_room() const override;
+	void set_from_room(RoomRnum was_in_room) override;
 
-	void remort();
-	void reset();
+	void remort() override;
+	void reset() override;
 
 	int get_start_stat(int num) const override;
-	void set_start_stat(int stat_num, int number);
+	void set_start_stat(int stat_num, int number) override;
 
-	void set_last_tell(const char *text);
-	std::string const &get_last_tell();
+	void set_last_tell(const char *text) override;
+	std::string const &get_last_tell() override;
 
-	void set_answer_id(int id);
-	int get_answer_id() const;
+	void set_answer_id(int id) override;
+	int get_answer_id() const override;
 
 	// обертка на CharRemember
-	virtual void remember_add(const std::string &text, int flag);
-	std::string remember_get(int flag) const;
-	bool remember_set_num(unsigned int num);
-	unsigned int remember_get_num() const;
+	virtual void remember_add(const std::string &text, int flag) override;
+	std::string remember_get(int flag) const override;
+	bool remember_set_num(unsigned int num) override;
+	unsigned int remember_get_num() const override;
 
 	// обертка на Quested
-	void quested_add(CharData *ch, int vnum, char *text);
-	bool quested_remove(int vnum);
-	bool quested_get(int vnum) const;
-	std::string quested_get_text(int vnum) const;
-	std::string quested_print() const;
-	void quested_save(BufferedFileWriter &saved) const;
+	void quested_add(CharData *ch, int vnum, char *text) override;
+	bool quested_remove(int vnum) override;
+	bool quested_get(int vnum) const override;
+	std::string quested_get_text(int vnum) const override;
+	std::string quested_print() const override;
+	void quested_save(BufferedFileWriter &saved) const override;
 
 	// обертка на MobMax
-	int mobmax_get(int vnum) const;
-	void mobmax_add(CharData *ch, int vnum, int count, int level);
-	void mobmax_load(CharData *ch, int vnum, int count, int level);
-	void mobmax_remove(int vnum);
-	void mobmax_save(BufferedFileWriter &saved) const;
+	int mobmax_get(int vnum) const override;
+	void mobmax_add(CharData *ch, int vnum, int count, int level) override;
+	void mobmax_load(CharData *ch, int vnum, int count, int level) override;
+	void mobmax_remove(int vnum) override;
+	void mobmax_save(BufferedFileWriter &saved) const override;
 	void show_mobmax();
 
 	// обертка на Dps
-	void dps_add_dmg(int type, int dmg, int over_dmg, CharData *ch = nullptr);
-	void dps_clear(int type);
-	void dps_print_stats(CharData *coder = nullptr, bool hide_over_dmg = false);
-	void dps_print_group_stats(CharData *ch, CharData *coder = nullptr, bool hide_over_dmg = false);
-	void dps_set(DpsSystem::Dps *dps);
-	void dps_copy(CharData *ch);
-	void dps_end_round(int type, CharData *ch = nullptr);
-	void dps_add_exp(int exp, bool battle = false);
+	void dps_add_dmg(int type, int dmg, int over_dmg, CharData *ch = nullptr) override;
+	void dps_clear(int type) override;
+	void dps_print_stats(CharData *coder = nullptr, bool hide_over_dmg = false) override;
+	void dps_print_group_stats(CharData *ch, CharData *coder = nullptr, bool hide_over_dmg = false) override;
+	void dps_set(DpsSystem::Dps *dps) override;
+	void dps_copy(CharData *ch) override;
+	void dps_end_round(int type, CharData *ch = nullptr) override;
+	void dps_add_exp(int exp, bool battle = false) override;
 
-	void save_char(bool update_save_time = true);
+	void save_char(bool update_save_time = true) override;
 	int load_char_ascii(const char *name, int load_flags) override;
 
-	bool get_disposable_flag(int num);
-	void set_disposable_flag(int num);
+	bool get_disposable_flag(int num) override;
+	void set_disposable_flag(int num) override;
 
 	// пока только как обертка на motion_, но может быть допилено
-	bool is_active() const;
-	void set_motion(bool flag);
+	bool is_active() const override;
+	void set_motion(bool flag) override;
 
-	void map_olc();
-	void map_olc_save();
-	bool map_check_option(int num) const;
-	void map_set_option(unsigned num);
-	void map_print_to_snooper(CharData *imm);
-	void map_text_olc(const char *arg);
-	const MapSystem::Options *get_map_options() const;
+	void map_olc() override;
+	void map_olc_save() override;
+	bool map_check_option(int num) const override;
+	void map_set_option(unsigned num) override;
+	void map_print_to_snooper(CharData *imm) override;
+	void map_text_olc(const char *arg) override;
+	const MapSystem::Options *get_map_options() const override;
 
-	int get_reset_stats_cnt(stats_reset::Type type) const;
-	void inc_reset_stats_cnt(stats_reset::Type type);
+	int get_reset_stats_cnt(stats_reset::Type type) const override;
+	void inc_reset_stats_cnt(stats_reset::Type type) override;
 
-	time_t get_board_date(Boards::BoardTypes type) const;
-	void set_board_date(Boards::BoardTypes type, time_t date);
+	time_t get_board_date(Boards::BoardTypes type) const override;
+	void set_board_date(Boards::BoardTypes type, time_t date) override;
 
 
-	int death_player_count();
+	int death_player_count() override;
 
 	bool is_arena_player();
 
@@ -135,21 +135,21 @@ class Player : public CharData {
 	int get_spent_hryvn();
 	void reset_daily_quest();
 
-	void str_to_cities(std::string str);
+	void str_to_cities(std::string str) override;
 	std::string cities_to_str();
-	bool check_city(const std::string &id);
-	void mark_city(const std::string &id);
+	bool check_city(const std::string &id) override;
+	void mark_city(const std::string &id) override;
 	/*void touch_stigma(char *arg);
 	void add_stigma(int wear, int id_stigma);
 	int get_stigma(int wear);*/
 	void dquest(int id) override;
-	void complete_quest(int id);
+	void complete_quest(int id) override;
 
-	std::shared_ptr<Account> get_account();
+	std::shared_ptr<Account> get_account() override;
 	// добавить/обновить чармиса в историю игрока
-	void updateCharmee(int vnum, int gold);
+	void updateCharmee(int vnum, int gold) override;
 	// получить список чармисов игрока
-	std::map<int, MERCDATA> *getMercList();
+	std::map<int, MERCDATA> *getMercList() override;
 	// метод выставления chat_id
 	void setTelegramId(unsigned long chat_id) override;
 	unsigned long int getTelegramId() override;
@@ -201,15 +201,15 @@ class Player : public CharData {
 	// список зон, где чар умер и в каком количестве
 	std::map<int, int> count_death_zone;
 	// время, когда были выполнены все дейлики
-	time_t time_daily;
+  [[maybe_unused]] time_t time_daily;
 	// сколько дней подряд выполнялись дейлики
-	int count_daily_quest;
+  [[maybe_unused]] int count_daily_quest;
 	// Отметка о том, в каких городах был наш чар
 	std::set<std::string> cities_visited_;
 	// здесь храним инфу о татуировках
 	//std::map<unsigned int, StigmaWear> stigmas;
 	// режим !бот
-	bool setmode_dontbot;
+  [[maybe_unused]] bool setmode_dontbot;
 	// гривны
 	// ногаты
 	// id задания и сколько раз было выполненно задание

@@ -403,7 +403,7 @@ void auto_loot(CharData *ch, CharData *killer, ObjData *corpse, int local_gold) 
 		&& killer->IsFlagged(EPrf::kAutoloot)
 		&& (corpse != nullptr)
 		&& can_loot(killer)) {
-		sprintf(obj, "all");
+		snprintf(obj, sizeof(obj), "all");
 		get_from_container(killer, corpse, obj, EFind::kObjInventory, 1, true);
 	} else if (ch->IsNpc()
 		&& !killer->IsNpc()
@@ -411,7 +411,7 @@ void auto_loot(CharData *ch, CharData *killer, ObjData *corpse, int local_gold) 
 		&& killer->IsFlagged(EPrf::kAutomoney)
 		&& (corpse != nullptr)
 		&& can_loot(killer)) {
-		sprintf(obj, "all.coin");
+		snprintf(obj, sizeof(obj), "all.coin");
 		get_from_container(killer, corpse, obj, EFind::kObjInventory, 1, false);
 	} else if (ch->IsNpc()
 		&& killer->IsNpc()
@@ -421,7 +421,7 @@ void auto_loot(CharData *ch, CharData *killer, ObjData *corpse, int local_gold) 
 		&& killer->in_room == killer->get_master()->in_room
 		&& killer->get_master()->IsFlagged(EPrf::kAutoloot)
 		&& can_loot(killer->get_master())) {
-		sprintf(obj, "all");
+		snprintf(obj, sizeof(obj), "all");
 		get_from_container(killer->get_master(), corpse, obj, EFind::kObjInventory, 1, true);
 	} else if (ch->IsNpc()
 		&& killer->IsNpc()
@@ -432,7 +432,7 @@ void auto_loot(CharData *ch, CharData *killer, ObjData *corpse, int local_gold) 
 		&& killer->in_room == killer->get_master()->in_room
 		&& killer->get_master()->IsFlagged(EPrf::kAutomoney)
 		&& can_loot(killer->get_master())) {
-		sprintf(obj, "all.coin");
+		snprintf(obj, sizeof(obj), "all.coin");
 		get_from_container(killer->get_master(), corpse, obj, EFind::kObjInventory, 1, false);
 	}
 }

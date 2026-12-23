@@ -588,7 +588,7 @@ void Heartbeat::operator()(const int missed_pulses) {
 //		log("SYSERR: Long-running tick #%d worked for %.4f seconds (missed pulses argument has value %d)",
 //			pulse_number(), execution_time.count(), missed_pulses);
 		char tmpbuf[256];
-		sprintf(tmpbuf, "WARNING: Long-running tick #%d worked for %.4f seconds (missed pulses argument has value %d), last trig %d",
+		snprintf(tmpbuf, sizeof(tmpbuf), "WARNING: Long-running tick #%d worked for %.4f seconds (missed pulses argument has value %d), last trig %d",
 			pulse_number(), execution_time.count(), missed_pulses, last_trig_vnum);
 		mudlog(tmpbuf, LGH, kLvlImmortal, SYSLOG, true);
 	}

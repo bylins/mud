@@ -82,7 +82,6 @@ void DoWho(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 	// Флаги для опций
 	int low = 0, high = kLvlImplementator;
-	int num_can_see = 0;
 	int imms_num = 0, morts_num = 0, demigods_num = 0;
 	bool localwho = false, short_list = false;
 	bool who_room = false, showname = false;
@@ -230,7 +229,6 @@ void DoWho(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		// Строка игрока собирается в свою std::string: глобальный buf на это не годится --
 		// он общий на весь процесс и переполняется молча (issue #3807).
 		std::string line;
-		num_can_see++;
 		if (short_list) {
 			if (detailed_short) {
 				const bool god = privilege::IsGod(tch.get());

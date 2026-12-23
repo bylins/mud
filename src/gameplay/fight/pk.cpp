@@ -571,25 +571,25 @@ const char *GetPkNameColor(CharData *victim) {
 	}
 }
 
-void AddPkAuraDescription(CharData *victim, char *s) {
+void AddPkAuraDescription(CharData *victim, char *str, size_t str_size) {
 	auto i = pk_count(victim);
 	if (i >= FifthPK) {
-		sprintf(s, "%s(кровавая аура)%s", kColorRed, kColorBoldRed);
+		snprintf(str, str_size, "%s(кровавая аура)%s", kColorRed, kColorBoldRed);
 		return;
 	} else if (i >= FourthPK) {
-		sprintf(s, "%s(пурпурная аура)%s", kColorBoldMag, kColorBoldRed);
+		snprintf(str, str_size, "%s(пурпурная аура)%s", kColorBoldMag, kColorBoldRed);
 		return;
 	} else if (i >= ThirdPK) {
-		sprintf(s, "%s(желтая аура)%s", kColorBoldYel, kColorBoldRed);
+		snprintf(str, str_size, "%s(желтая аура)%s", kColorBoldYel, kColorBoldRed);
 		return;
 	} else if (i >= SecondPK) {
-		sprintf(s, "%s(голубая аура)%s", kColorBoldCyn, kColorBoldRed);
+		snprintf(str, str_size, "%s(голубая аура)%s", kColorBoldCyn, kColorBoldRed);
 		return;
 	} else if (i >= FirstPK) {
-		sprintf(s, "%s(зеленая аура)%s", kColorBoldGrn, kColorBoldRed);
+		snprintf(str, str_size, "%s(зеленая аура)%s", kColorBoldGrn, kColorBoldRed);
 		return;
 	} else {
-		sprintf(s, "%s(чистая аура)%s", kColorBoldBlk, kColorBoldRed);
+		snprintf(str, str_size, "%s(чистая аура)%s", kColorBoldBlk, kColorBoldRed);
 		return;
 	}
 }

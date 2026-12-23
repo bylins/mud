@@ -138,7 +138,7 @@ int make_hole(CharData *ch) {
 
 void break_inst(CharData *ch) {
 	int i;
-	char buf[300];
+	char buf[256];
 
 	for (i = EEquipPos::kWield; i <= EEquipPos::kBoths; i++) {
 		if (GET_EQ(ch, i)
@@ -153,7 +153,7 @@ void break_inst(CharData *ch) {
 				GET_EQ(ch, i)->set_timer(0);
 			}
 			if (GET_EQ(ch, i)->get_current_durability() <= 1 && number(1, 3) == 1) {
-				sprintf(buf, "Ваша %s трескается!\r\n", GET_EQ(ch, i)->get_short_description().c_str());
+				snprintf(buf, sizeof(buf), "Ваша %s трескается!\r\n", GET_EQ(ch, i)->get_short_description().c_str());
 				SendMsgToChar(buf, ch);
 			}
 		}
@@ -175,13 +175,13 @@ int check_for_dig(CharData *ch) {
 }
 
 void dig_obj(CharData *ch, ObjData *obj) {
-	char textbuf[300];
+	char textbuf[256];
 
 	if (GetObjMIW(obj->get_rnum()) >= obj_proto.actual_count(obj->get_rnum())
 		|| GetObjMIW(obj->get_rnum()) == ObjData::UNLIMITED_GLOBAL_MAXIMUM) {
-		sprintf(textbuf, "Вы нашли %s!\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
+		snprintf(textbuf, sizeof(textbuf), "Вы нашли %s!\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
 		SendMsgToChar(textbuf, ch);
-		sprintf(textbuf, "$n выкопал$g %s!\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
+		snprintf(textbuf, sizeof(textbuf), "$n выкопал$g %s!\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
 		act(textbuf, false, ch, nullptr, nullptr, kToRoom);
 		if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch)) {
 			SendMsgToChar("Вы не смогли унести столько предметов.\r\n", ch);
@@ -197,7 +197,7 @@ void dig_obj(CharData *ch, ObjData *obj) {
 
 void do_dig(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
 	CharData *mob;
-	char textbuf[300];
+	char textbuf[256];
 	int percent, prob;
 	int random_stone;
 	int vnum;
@@ -252,7 +252,7 @@ void do_dig(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
 		int gold = number(40000, 60000);
 		SendMsgToChar("Вы нашли клад!\r\n", ch);
 		act("$n выкопал$g клад!", false, ch, nullptr, nullptr, kToRoom);
-		sprintf(textbuf, "Вы насчитали %i монет.\r\n", gold);
+		snprintf(textbuf, sizeof(textbuf), "Вы насчитали %i монет.\r\n", gold);
 		SendMsgToChar(textbuf, ch);
 		currencies::AddHand(*ch, currencies::kGold, gold);
 		mudlog(fmt::format("<{}> {{{}}} нарыл {} кун.", ch->get_name(), GET_ROOM_VNUM(ch->in_room), gold),
@@ -267,9 +267,9 @@ void do_dig(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
 		if (mob) {
 			if (GetRealLevel(mob) <= GetRealLevel(ch)) {
 				mob->SetFlag(EMobFlag::kAgressive);
-				sprintf(textbuf, "Вы выкопали %s!\r\n", mob->player_data.PNames[grammar::ECase::kAcc].c_str());
+				snprintf(textbuf, sizeof(textbuf), "Вы выкопали %s!\r\n", mob->player_data.PNames[grammar::ECase::kAcc].c_str());
 				SendMsgToChar(textbuf, ch);
-				sprintf(textbuf, "$n выкопал$g %s!\r\n", mob->player_data.PNames[grammar::ECase::kAcc].c_str());
+				snprintf(textbuf, sizeof(textbuf), "$n выкопал$g %s!\r\n", mob->player_data.PNames[grammar::ECase::kAcc].c_str());
 				act(textbuf, false, ch, nullptr, nullptr, kToRoom);
 				PlaceCharToRoom(mob, ch->in_room);
 				return;

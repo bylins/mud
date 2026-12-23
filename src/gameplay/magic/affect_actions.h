@@ -14,7 +14,7 @@
 #include <vector>
 
 class CharData;
-class RoomData;
+struct RoomData;
 
 // Run an affect's own (trigger-filtered) actions on the room each tick, cycled
 // by phase. Context from ctx_spell; tick_duration (when non-null) carries the affect's current duration

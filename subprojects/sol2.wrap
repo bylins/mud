@@ -2,7 +2,7 @@
 directory = sol2
 url = https://github.com/ThePhD/sol2.git
 revision = v3.3.0
-diff_files = sol2/0001-Fix-emplace.patch
+diff_files = sol2/0001-Fix-emplace.patch, sol2/0002-fix-clang-detection.patch, sol2/0003-fix-unicode-warnings.patch
 
 [provide]
 sol2 = sol2_dep

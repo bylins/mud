@@ -232,7 +232,7 @@ class TriggerEventObserver {
  public:
 	using shared_ptr = std::shared_ptr<TriggerEventObserver>;
 
-	~TriggerEventObserver() = default;
+	virtual ~TriggerEventObserver() = default;
 
 	virtual void notify(Trigger *trigger) = 0;
 };
@@ -467,7 +467,7 @@ private:
 
 extern GlobalTriggersStorage &trigger_list;
 
-void dg_obj_trigger(char *line, ObjData *obj);
+void dg_obj_trigger(char *line, size_t line_size, ObjData *obj);
 void assign_triggers(void *i, int type);
 int GetTriggerRnum(int vnum);
 

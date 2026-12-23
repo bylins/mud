@@ -36,11 +36,11 @@ class Characters {
 	void push_front(CharData *character) { push_front(CharData::shared_ptr(character)); }
 
 	const auto &get_list() const { return m_list; }
-	const auto get_character_by_address(const CharData *character) const;
+	auto get_character_by_address(const CharData *character) const;
 	void get_mobs_by_vnum(const MobVnum vnum, list_t &result);
 	void mobs_by_vnum_remove(CharData *character, MobVnum vnum);
-	const auto begin() const { return m_list.begin(); }
-	const auto end() const { return m_list.end(); }
+	auto begin() const { return m_list.begin(); }
+	auto end() const { return m_list.end(); }
 
 	void foreach(const foreach_f &function) const;
 	void foreach_on_copy(const foreach_f function) const;
@@ -94,7 +94,7 @@ class Characters {
 	set_t m_purge_set;
 };
 
-inline const auto Characters::get_character_by_address(const CharData *character) const {
+inline auto Characters::get_character_by_address(const CharData *character) const {
 	const auto i = m_character_raw_ptr_to_character_ptr.find(character);
 	return i != m_character_raw_ptr_to_character_ptr.end() ? *i->second : list_t::value_type();
 }

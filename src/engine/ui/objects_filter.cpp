@@ -466,7 +466,7 @@ static bool SameAffectName(const char *str, const char *affect_name) {
 	return utils::FixDot(str) == utils::FixDot(affect_name);
 }
 
-bool ParseFilter::init_affect(char *str, size_t str_len) {
+bool ParseFilter::init_affect(char *str, size_t str_len, size_t str_size) {
 	// Аимя!
 	bool strong = false;
 	if (str_len > 1 && str[str_len - 1] == '!') {
@@ -476,11 +476,11 @@ bool ParseFilter::init_affect(char *str, size_t str_len) {
 	// А1, А2, А3
 	if (str_len == 1) {
 		switch (*str) {
-			case '1': sprintf(str, "можно вплавить 1 камень");
+			case '1': snprintf(str, str_size, "можно вплавить 1 камень");
 				break;
-			case '2': sprintf(str, "можно вплавить 2 камня");
+			case '2': snprintf(str, str_size, "можно вплавить 2 камня");
 				break;
-			case '3': sprintf(str, "можно вплавить 3 камня");
+			case '3': snprintf(str, str_size, "можно вплавить 3 камня");
 				break;
 		}
 	}
@@ -898,7 +898,7 @@ bool ParseFilter::parse_filter(const CharData *ch, ParseFilter &filter, const ch
 				if (filter.affects_cnt() >= 3) {
 					break;
 				}
-				if (!filter.init_affect(buf_tmp, len)) {
+				if (!filter.init_affect(buf_tmp, len, sizeof(buf_tmp))) {
 					SendMsgToChar(ch, "Неверный аффект предмета: '%s'.\r\n", buf_tmp);
 					return false;
 				}
