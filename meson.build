@@ -39,8 +39,14 @@ profile_target_opts = {
 }[build_profile]
 
 if cpp.get_argument_syntax() == 'gcc'
+    debug_flags = []
+    if host_system == 'darwin' and cpp.get_id() == 'gcc'
+        debug_flags = ['-ggdb2']
+    else
+        debug_flags = ['-ggdb3']
+    endif
     if build_profile in ['release', 'debug']
-        project_args += ['-ggdb3']
+        project_args += debug_flags
     elif build_profile == 'fasttest'
         project_args += ['-Ofast']
     endif
@@ -62,7 +68,7 @@ if cpp.get_argument_syntax() == 'gcc'
 endif
 
 if get_option('with_asan')
-  profile_target_opts += ['b_sanitize=address']
+    profile_target_opts += ['b_sanitize=address']
 endif
 
 if cpp.get_argument_syntax() == 'msvc' and build_profile in ['debug', 'dev']
@@ -181,6 +187,7 @@ dependencies += threads_dep
 luajit_opt = get_option('luajit')
 luajit_opts = ['default_library=static', 'luajit=false']
 lua_formatter_enabled = false
+emmylua_status = 'unused'
 if luajit_opt != 'disabled'
     if luajit_opt == 'builtin'
         luajit_sub = subproject('luajit', default_options: luajit_opts)
@@ -210,6 +217,7 @@ if luajit_opt != 'disabled'
     if get_option('lua_formatter')
         emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']
         emmylua_opt = get_option('emmylua')
+        emmylua_status = emmylua_opt
         if emmylua_opt == 'builtin'
             emmylua_sub = subproject('emmyluacodestyle', default_options: emmylua_opts)
             emmy_dep = emmylua_sub.get_variable('emmyluacodestyle_dep')
@@ -1120,7 +1128,7 @@ summary({
     'gtest':             gtest_opt,
     'LuaJIT':          luajit_opt,
     'Lua formatter':   lua_formatter_enabled,
-    'emmyluacodestyle': emmylua_opt,
+    'emmyluacodestyle': emmylua_status,
     'SQLite':          sqlite_opt,
     'YAML':            yaml_opt,
     'OpenTelemetry':   otel_opt,
