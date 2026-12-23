@@ -87,6 +87,7 @@ class LuaTriggerTestBase : public ::testing::Test {
 			}
 			top_of_world = world.empty() ? kNowhere : static_cast<RoomRnum>(world.size() - 1);
 		}
+		chardata_by_uid.clear();
 		character_list.remove(owner_);
 		character_list.remove(actor_);
 		owner_.reset();
@@ -115,6 +116,7 @@ class LuaTriggerTestBase : public ::testing::Test {
 		mob->SetFlag(EMobFlag::kNpc);
 		mob->set_uid(uid);
 		character_list.push_front(mob);
+		chardata_by_uid[uid] = mob.get();
 		return mob;
 	}
 

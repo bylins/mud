@@ -119,13 +119,7 @@ CharData *ResolveChar(const LuaEntityHandle &handle)
 		return nullptr;
 	}
 
-	CharData *result = nullptr;
-	character_list.foreach([&result, uid = handle.char_uid](const CharData::shared_ptr &ch) {
-		if (!result && ch && ch->get_uid() == uid && !ch->purged())
-		{
-			result = ch.get();
-		}
-	});
+	CharData *result = ResolveCharacterByUid(handle.char_uid);
 	if (result && handle.required_room != kNowhere && result->in_room != handle.required_room)
 	{
 		return nullptr;

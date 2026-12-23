@@ -40,6 +40,16 @@ class WorldObjects {
 		WorldObjects &m_parent;
 	};
 
+	class WO_UniqueIdChangeObserver : public UniqueIdChangeObserver {
+	 public:
+		WO_UniqueIdChangeObserver(WorldObjects &parent) : m_parent(parent) {}
+
+		virtual void notify(ObjData &object, const int old_unique_id) override;
+
+	 private:
+		WorldObjects &m_parent;
+	};
+
  public:
 	using list_t = std::list<ObjData::shared_ptr>;
 	using foreach_f = std::function<void(const ObjData::shared_ptr &)>;
@@ -77,6 +87,8 @@ class WorldObjects {
 	void foreach_on_copy_while(const foreach_while_f &function) const;
 	void foreach_with_vnum(const ObjVnum vnum, const foreach_f &function) const;
 	void foreach_with_rnum(const ObjRnum rnum, const foreach_f &function) const;
+	// Предметы мира с данным сохраняемым UID (unique_id). Нулевой UID не индексируется.
+	void foreach_with_unique_id(const long unique_id, const std::function<void(ObjData *)> &function) const;
 	void foreach_in_zone(const ZoneVnum zone_vnum, const foreach_f &function) const;
 	void foreach_random_trigger_obj(const std::function<void(ObjData *)> &function) const;
 	void foreach_named_obj(const std::function<void(ObjData *)> &function) const;
@@ -111,6 +123,8 @@ class WorldObjects {
 	using zone_to_object_ptr_t = std::unordered_map<ZoneVnum, objects_set_t>;
 
 	void add_to_index(const list_t::iterator &object_i);
+	void add_to_unique_id_index(ObjData *object, long unique_id);
+	void remove_from_unique_id_index(ObjData *object, long unique_id);
 
 	list_t m_objects_list;
 	std::unordered_set<ObjData *> m_extracted_list;
@@ -119,6 +133,7 @@ class WorldObjects {
 	uid_to_object_ptr_t m_uid_to_object_ptr;
 	rnum_to_object_ptr_t m_rnum_to_object_ptr;
 	zone_to_object_ptr_t m_zone_to_object_ptr;
+	std::unordered_map<long, std::unordered_set<ObjData *>> m_unique_id_to_objects;
 	std::unordered_set<ObjData *> m_random_trigger_objs;
 	std::unordered_set<ObjData *> m_named_objs;
 	ObjDecayManager m_decay_manager;
@@ -126,6 +141,7 @@ class WorldObjects {
 	WO_UIDChangeObserver::shared_ptr m_uid_change_observer;
 	WO_RNumChangeObserver::shared_ptr m_rnum_change_observer;
 	WO_VNumChangeObserver::shared_ptr m_vnum_change_observer;
+	UniqueIdChangeObserver::shared_ptr m_unique_id_change_observer;
 
 	list_t m_purge_list;
 };

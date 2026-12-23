@@ -181,6 +181,39 @@ sol::object GetLuaWorldVar(
 	return sol::make_object(lua, it->second);
 }
 
+// Чтение DG-переменной: без владельца -- мировой (worlds), с владельцем -- его global.
+// Поиск строгий по паре имя:контекст, как у самого DG.
+sol::object GetDgVar(
+	sol::state &lua,
+	const sol::object &context,
+	const sol::object &name,
+	const sol::object &owner)
+{
+	long context_id = 0;
+	if (!GetLuaLong(context, context_id) || !name.is<std::string>())
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+
+	const std::list<TriggerVar> *vars = &worlds_vars;
+	if (owner.valid() && owner.get_type() != sol::type::lua_nil)
+	{
+		const auto target = ResolveLuaTriggerTarget(owner);
+		if (!target)
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		vars = &target->script->global_vars;
+	}
+
+	const auto vd = find_var_cntx(*vars, name.as<std::string>(), context_id);
+	if (vd.name.empty())
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	return sol::make_object(lua, vd.value);
+}
+
 bool DeleteLuaWorldVar(const sol::object &context, const sol::object &name)
 {
 	LuaWorldVarKey key;
@@ -1335,6 +1368,15 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 		return ClearLuaWorldContext(context);
 	};
 	mud["world"] = world_table;
+
+	sol::table dg_table = lua.create_table();
+	dg_table["get"] = [&lua](const sol::object &context, const sol::object &name, sol::variadic_args args) {
+		const sol::object owner = args.size() > 0
+			? static_cast<sol::object>(args[0])
+			: sol::make_object(lua, sol::lua_nil);
+		return GetDgVar(lua, context, name, owner);
+	};
+	mud["dg"] = dg_table;
 
 	return mud;
 }

@@ -16,6 +16,7 @@ done
 BOARD_DIR="$WORLD_DIR/etc/board"
 
 CIRCLE_PID=""
+STOP=""
 # userdata в памяти (tmpfs): на каждый выход мада кладем свежий архив на диск.
 save_userdata() {
   if [ "$(findmnt -no FSTYPE "$WORLD_DIR/userdata" 2>/dev/null)" = tmpfs ]; then
@@ -23,10 +24,12 @@ save_userdata() {
   fi
 }
 
-# Мад по SIGTERM сам дописывает сейвы, поэтому архив -- только после его выхода.
-trap 'trap "" TERM INT; kill $CIRCLE_PID 2>/dev/null; wait $CIRCLE_PID; save_userdata; exit' TERM INT
+# Мад по SIGTERM сам дописывает сейвы. Ловушка только передает ему сигнал и ставит отметку:
+# цикл дождется выхода, положит архив, разберет сислог и кору и уже потом выйдет. Раньше она
+# выходила сразу, и после остановки службы сислог не ротировался, а кора оставалась в lib.
+trap 'STOP=1; kill $CIRCLE_PID 2>/dev/null' TERM INT
 #############################################################################
-while ( : ) do
+while [ -z "$STOP" ]; do
   DATE=`date`
   echo "autorun starting game $DATE" >> syslog
   echo "running $CIRCLE $@" >> syslog
@@ -37,7 +40,9 @@ while ( : ) do
   chmod 660 "$BOARD_DIR"/* 2>/dev/null || true
   $CIRCLE "$@" >>sd.out &
   CIRCLE_PID=$!
-  wait $CIRCLE_PID
+  # wait прерывается пойманным сигналом -- ждем, пока мад действительно выйдет
+  while kill -0 $CIRCLE_PID 2>/dev/null; do wait $CIRCLE_PID; done
+  CIRCLE_PID=""
   save_userdata
   mv syslog.CRASH.1 syslog.CRASH.2
   mv syslog.CRASH syslog.CRASH.1
@@ -64,6 +69,10 @@ while ( : ) do
     chmod 660 core.1
   fi
 
+  if [ -n "$STOP" ]; then
+    echo "autorun stopped by signal $(date)" >> syslog
+    exit
+  fi
   if [ -r .killscript ]; then
     DATE=`date`;
     echo "autoscript killed $DATE"  >>syslog

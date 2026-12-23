@@ -1354,7 +1354,7 @@ void add_var_cntx(std::list<TriggerVar> &var_list, std::string name, std::string
 	vd.name = name;
 	vd.value = value;
 	vd.context = id;
-	auto it = std::find_if(var_list.begin(), var_list.end(), [&name, id](TriggerVar vd) { return (vd.name == name) && (vd.context == id); });
+	auto it = std::find_if(var_list.begin(), var_list.end(), [&name, id](const TriggerVar &vd) { return (vd.name == name) && (vd.context == id); });
 	if (it != var_list.end()) {
 		*it = vd;
 	} else {
@@ -1362,21 +1362,9 @@ void add_var_cntx(std::list<TriggerVar> &var_list, std::string name, std::string
 	}
 }
 
-TriggerVar find_var_cntx(std::list<TriggerVar> var_list, std::string name, long id) {
-/*		Поиск переменной с учетом контекста (НЕСТРОГИЙ поиск).
-
-		Поиск осуществляется по паре ИМЯ:КОНТЕКСТ.
-		1. Имя переменной должно совпадать с параметром name
-		2. Контекст переменной должен совпадать с параметром id, если
-		   такой переменной нет, производится попытка найти переменную
-		   с контекстом 0.
-
-		var_list	- указатель на первый элемент списка переменных
-		name		- имя переменной
-		id			- контекст переменной
-	--*/
+TriggerVar find_var_cntx(const std::list<TriggerVar> &var_list, std::string name, long id) {
 	utils::ConvertToLow(name);
-	auto it = std::find_if(var_list.begin(), var_list.end(), [&name, id](TriggerVar vd) { return (vd.name == name) && (vd.context == id); });
+	auto it = std::find_if(var_list.begin(), var_list.end(), [&name, id](const TriggerVar &vd) { return (vd.name == name) && (vd.context == id); });
 	if (it != var_list.end()) {
 		return *it;
 	}
@@ -1399,7 +1387,7 @@ int remove_var_cntx(std::list<TriggerVar> &var_list, std::string name, long id) 
 
 --*/
 	utils::ConvertToLow(name);
-	auto erased = std::erase_if(var_list, [&name, id](TriggerVar vd) { return (vd.name == name) && (vd.context == id); });
+	auto erased = std::erase_if(var_list, [&name, id](const TriggerVar &vd) { return (vd.name == name) && (vd.context == id); });
 	if (erased > 0) {
 		return 1;
 	}
@@ -5690,7 +5678,7 @@ void ClearContextVar(Trigger *trig,char *cmd) {
 		trig_log(trig, fmt::format("clearcontext попытка удалить в 0 контексте, команда: '{}'", cmd));
 		return;
 	}
-	std::erase_if(worlds_vars, [id](TriggerVar vd) { return (vd.context == id); });
+	std::erase_if(worlds_vars, [id](const TriggerVar &vd) { return (vd.context == id); });
 }
 
 /*

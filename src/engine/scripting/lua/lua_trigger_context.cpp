@@ -136,6 +136,14 @@ sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, Lua
 {
 	sol::table ctx = lua.create_table();
 	RefreshLuaContext(lua, ctx, source, runtime);
+	// Входящий в комнату еще стоит в соседней клетке. Привязка к комнате триггера сделала бы
+	// ctx.actor пустым, поэтому при запуске берем клетку, где он стоит. После mud.wait
+	// RefreshLuaContext снова привязывает его к комнате триггера.
+	if (runtime.owner_room != kNowhere && source.actor && source.actor->in_room != kNowhere
+		&& source.actor->in_room != runtime.owner_room)
+	{
+		ctx["actor"] = BuildCharView(lua, source.actor, runtime, source.actor->in_room);
+	}
 	return ctx;
 }
 

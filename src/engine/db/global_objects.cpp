@@ -337,6 +337,11 @@ OutputThread &GlobalObjects::output_thread() {
 	return *global_objects().output_thread;
 }
 
+// Деструктор потока дописывает очередь и ждет его завершения.
+void GlobalObjects::stop_output_thread() {
+	global_objects().output_thread.reset();
+}
+
 ZoneTable &GlobalObjects::zone_table() {
 	return global_objects().zone_table;
 }
