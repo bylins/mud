@@ -239,19 +239,19 @@ if admin_api_opt
 endif
 
 sqlite_opt = get_option('sqlite')
+sqlite_opts = ['default_library=static', 'optimization=2']
 if sqlite_opt != 'disabled'
     if sqlite_opt == 'builtin'
-        sqlite_sub = subproject('sqlite3', default_options: ['optimization=2'])
+        sqlite_sub = subproject('sqlite3', default_options: sqlite_opts)
         sqlite_dep = sqlite_sub.get_variable('sqlite3_dep')
     elif sqlite_opt == 'system'
         sqlite_dep = dependency('sqlite3', required: true, allow_fallback: false)
     else
-        sqlite_dep = dependency('sqlite3', required: true, fallback: ['sqlite3', 'sqlite3_dep'])
+        sqlite_dep = dependency('sqlite3', required: true, fallback: ['sqlite3', 'sqlite3_dep'], default_options: sqlite_opts)
     endif
     project_args += '-DHAVE_SQLITE'
     dependencies += sqlite_dep
 endif
-
 
 yaml_opt = get_option('yaml')
 yaml_opts = ['default_library=static', 'tests=disabled', 'optimization=2']

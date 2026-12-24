@@ -1,0 +1,8 @@
+[wrap-git]
+directory = sqlite3
+url = https://github.com/sqlite/sqlite.git
+revision = version-3.55.0
+patch_directory = sqlite3
+
+[provide]
+dependency_names = sqlite3
