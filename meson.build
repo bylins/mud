@@ -83,7 +83,6 @@ if host_system == 'windows'
     endif
 endif
 
-
 cpu = host_machine.cpu_family()
 if cpp.get_argument_syntax() != 'msvc'
     if cpu == 'x86_64'
@@ -107,6 +106,45 @@ endif
 linker_choice = get_option('linker')
 if linker_choice != ''
     add_project_link_arguments('-fuse-ld=' + linker_choice, language: ['c', 'cpp'])
+endif
+
+threads_dep = dependency('threads', required: true)
+dependencies += threads_dep
+
+has_epoll_opt = get_option('has_epoll')
+epoll_enabled = false
+
+if has_epoll_opt
+    if host_system == 'linux'
+        epoll_enabled = true
+    elif host_system != 'windows'
+        epoll_shim_dep = dependency('epoll-shim-interpose', required: false)
+        if not epoll_shim_dep.found()
+            epoll_shim_dep = dependency('epoll-shim', required: false)
+        endif
+        if epoll_shim_dep.found()
+            epoll_enabled = true
+            dependencies += epoll_shim_dep
+            message('Using epoll via epoll-shim on ' + host_system)
+        else
+            warning('has_epoll enabled but epoll-shim not found on ' + host_system + '. Install libepoll-shim / epoll-shim.')
+        endif
+    endif
+endif
+
+if epoll_enabled
+    project_args += '-DHAS_EPOLL'
+endif
+
+admin_api_opt = get_option('admin_api')
+if admin_api_opt and host_system == 'windows'
+    error('admin_api is not supported on Windows: it requires Unix domain sockets. Reconfigure with -Dadmin_api=false')
+endif
+if admin_api_opt and not epoll_enabled
+    error('admin_api requires epoll support')
+endif
+if admin_api_opt
+    project_args += '-DENABLE_ADMIN_API'
 endif
 
 crypt_opt = get_option('crypt')
@@ -149,34 +187,6 @@ else
     has_crypt = true
 endif
 
-has_epoll_opt = get_option('has_epoll')
-epoll_enabled = false
-
-if has_epoll_opt
-    if host_system == 'linux'
-        epoll_enabled = true
-    elif host_system != 'windows'
-        epoll_shim_dep = dependency('epoll-shim-interpose', required: false)
-        if not epoll_shim_dep.found()
-            epoll_shim_dep = dependency('epoll-shim', required: false)
-        endif
-        if epoll_shim_dep.found()
-            epoll_enabled = true
-            dependencies += epoll_shim_dep
-            message('Using epoll via epoll-shim on ' + host_system)
-        else
-            warning('has_epoll enabled but epoll-shim not found on ' + host_system + '. Install libepoll-shim / epoll-shim.')
-        endif
-    endif
-endif
-
-if epoll_enabled
-    project_args += '-DHAS_EPOLL'
-endif
-
-threads_dep = dependency('threads', required: true)
-dependencies += threads_dep
-
 zlib_opt = get_option('zlib')
 zlib_opts = ['default_library=static', 'tests=disabled', 'unity=off', 'optimization=2']
 if zlib_opt != 'disabled'
@@ -206,6 +216,21 @@ if iconv_opt != 'disabled'
     dependencies += iconv_dep
 endif
 
+fmt_opt = get_option('fmt')
+fmt_opts = ['default_library=static', 'optimization=2']
+if fmt_opt == 'builtin'
+    fmt_sub = subproject('fmt', default_options: fmt_opts)
+    fmt_dep = fmt_sub.get_variable('fmt_dep')
+elif fmt_opt == 'system'
+    fmt_dep = dependency('fmt', required: true, allow_fallback: false)
+else
+    fmt_dep = dependency('fmt', required: true, fallback: ['fmt', 'fmt_dep'], default_options: fmt_opts)
+endif
+dependencies += fmt_dep
+
+subdir('src/third_party_libs/libfort')
+dependencies += fort_dep
+
 boost_opt = get_option('boost')
 if boost_opt != 'disabled'
     boost_modules = ['system', 'filesystem']
@@ -233,7 +258,7 @@ if boost_opt != 'disabled'
 endif
 
 luajit_opt = get_option('luajit')
-luajit_opts = ['default_library=static', 'luajit=false', 'optimization=2']
+luajit_opts = ['default_library=static', 'luajit=false', 'warning_level=0', 'optimization=2']
 lua_formatter_enabled = false
 emmylua_status = 'unused'
 if luajit_opt != 'disabled'
@@ -280,18 +305,6 @@ if luajit_opt != 'disabled'
     endif
 endif
 
-# Admin API
-admin_api_opt = get_option('admin_api')
-if admin_api_opt and host_system == 'windows'
-    error('admin_api is not supported on Windows: it requires Unix domain sockets. Reconfigure with -Dadmin_api=false')
-endif
-if admin_api_opt and not epoll_enabled
-    error('admin_api requires epoll support')
-endif
-if admin_api_opt
-    project_args += '-DENABLE_ADMIN_API'
-endif
-
 sqlite_opt = get_option('sqlite')
 sqlite_opts = ['default_library=static', 'optimization=2']
 if sqlite_opt != 'disabled'
@@ -325,8 +338,7 @@ endif
 otel_opt = get_option('otel')
 if otel_opt == 'builtin'
     error('-Dotel=builtin не поддерживается: subproject opentelemetry-cpp отсутствует, используйте -Dotel=system')
-endif
-if otel_opt != 'disabled'
+elif otel_opt != 'disabled'
     otel_pc_modules = [
         'opentelemetry_exporter_otlp_http',
         'opentelemetry_exporter_otlp_http_metric',
@@ -344,28 +356,13 @@ if otel_opt != 'disabled'
         otel_deps += dependency(otel_module, method: 'pkg-config', required: true)
     endforeach
     otel_libdir = otel_deps[-1].get_variable(pkgconfig: 'libdir')
-    cxx = meson.get_compiler('cpp')
-    otel_proto_dep = cxx.find_library('opentelemetry_proto', dirs: [otel_libdir], required: true)
-    otel_curl_client_dep = cxx.find_library('opentelemetry_http_client_curl', dirs: [otel_libdir], required: true)
-    protobuf_dep = dependency('protobuf', method: 'pkg-config', required: true)
+    otel_proto_dep = cpp.find_library('opentelemetry_proto', dirs: [otel_libdir], required: true)
+    otel_curl_client_dep = cpp.find_library('opentelemetry_http_client_curl', dirs: [otel_libdir], required: true)
+    protobuf_dep = dependency('protobuf', required: true)
     curl_dep = dependency('libcurl', required: true, allow_fallback: false)
     project_args += '-DWITH_OTEL'
     dependencies += otel_deps + [otel_proto_dep, otel_curl_client_dep, protobuf_dep, curl_dep]
 endif
-
-fmt_opt = get_option('fmt')
-fmt_opts = ['default_library=static', 'optimization=2']
-if fmt_opt == 'builtin'
-    fmt_sub = subproject('fmt', default_options: fmt_opts)
-    fmt_dep = fmt_sub.get_variable('fmt_dep')
-elif fmt_opt == 'system'
-    fmt_dep = dependency('fmt', required: true, allow_fallback: false)
-else
-    fmt_dep = dependency('fmt', required: true, fallback: ['fmt', 'fmt_dep'], default_options: fmt_opts)
-endif
-
-subdir('src/third_party_libs/libfort')
-dependencies += [fmt_dep, fort_dep]
 
 encoding_check = run_command(py3, files('tools/meson/check_sources_utf8.py'), meson.project_source_root(), check: false)
 if encoding_check.returncode() != 0
