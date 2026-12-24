@@ -2865,6 +2865,7 @@ void act(const char *str,
 	int to_sleeping, check_deaf, check_nodeaf, to_arena = 0, arena_room_rnum;
 	int to_brief_shields = 0, to_no_brief_shields = 0;
 	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "act");
+	const RoomDarknessScope darkness_scope;
 
 	if (!str || !*str) {
 		return;
