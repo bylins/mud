@@ -2,7 +2,6 @@ option('build_profile', type: 'combo',choices: ['release', 'debug', 'dev', 'fast
 
 option('linker', type: 'string', value: '', description: 'Linker to use: gold, mold, lld, bfd, or empty for system default')
 option('build_tests', type: 'boolean', value: true, description: 'Build and run tests.')
-option('nocrypt', type: 'boolean', value: false, description: 'Disable use of crypt()')
 option('has_epoll', type: 'boolean', value: true, description: 'Use epoll (Linux or *bsd)')
 option('scripting', type: 'boolean', value: false, description: 'Enable scripting support (Python + Boost.Python)')
 option('sol2_root', type: 'string', value: '', description: 'Optional path to sol2 root for luajit_prototype; empty uses Meson dependency/fallback')
@@ -29,6 +28,7 @@ option('fmt', type: 'combo', choices: ['auto', 'system', 'builtin'], value: 'bui
 option('gtest', type: 'combo', choices: ['auto', 'system', 'builtin'], value: 'builtin', description: 'GTest library source (used when build_tests is enabled)')
 option('zlib', type: 'combo', choices: ['auto', 'system', 'builtin', 'disabled'], value: 'auto', description: 'Enable MCCP support via ZLib')
 option('iconv', type: 'combo', choices: ['auto', 'system', 'builtin', 'disabled'], value: 'disabled', description: 'Detect and use iconv')
+option('crypt', type: 'combo', choices: ['auto', 'system', 'builtin', 'disabled'], value: 'auto', description: 'Enable crypt')
 option('luajit', type: 'combo', choices: ['auto', 'system', 'builtin', 'disabled'], value: 'disabled', description: 'Enable optional sol2 + LuaJIT prototype')
 option('emmylua', type: 'combo', choices: ['auto', 'system', 'builtin'], value: 'auto', description: 'building method for emmyluacodestyle lua formatter')
 option('boost', type: 'combo', choices: ['auto', 'system', 'builtin', 'disabled'], value: 'disabled', description: 'Enable Boost usage')

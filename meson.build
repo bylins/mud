@@ -106,8 +106,76 @@ endif
 
 linker_choice = get_option('linker')
 if linker_choice != ''
-    add_project_link_arguments('-fuse-ld=' + linker_choice, language: 'cpp')
+    add_project_link_arguments('-fuse-ld=' + linker_choice, language: ['c', 'cpp'])
 endif
+
+crypt_opt = get_option('crypt')
+crypt_opts = ['default_library=static', 'optimization=2']
+if build_profile in ['dev', 'fasttest'] and crypt_opt == 'auto'
+    crypt_opt = 'disabled'
+endif
+
+has_crypt = false
+if crypt_opt == 'disabled'
+    project_args += '-DNOCRYPT'
+else
+    crypt_needed = true
+    if crypt_opt == 'builtin'
+        crypt_sub = subproject('crypt', default_options: crypt_opts)
+        crypt_dep = crypt_sub.get_variable('crypt_dep')
+    else
+        crypt_needed = not cpp.has_function('crypt', prefix: '#include <unistd.h>')
+        if not crypt_needed
+            message('crypt() found in system library, no libcrypt needed')
+        elif crypt_opt == 'system'
+            crypt_dep = dependency('libcrypt', 'libxcrypt', required: false, allow_fallback: false)
+            if not crypt_dep.found()
+                crypt_dep = cpp.find_library('crypt', required: true)
+            endif
+        else
+            crypt_dep = dependency('libcrypt', 'libxcrypt', required: false, allow_fallback: false)
+            if not crypt_dep.found()
+                crypt_dep = cpp.find_library('crypt', required: false)
+            endif
+            if not crypt_dep.found()
+                crypt_sub = subproject('crypt', default_options: crypt_opts)
+                crypt_dep = crypt_sub.get_variable('crypt_dep')
+            endif
+        endif
+    endif
+    if crypt_needed and crypt_dep.found()
+        dependencies += crypt_dep
+    endif
+    has_crypt = true
+endif
+
+has_epoll_opt = get_option('has_epoll')
+epoll_enabled = false
+
+if has_epoll_opt
+    if host_system == 'linux'
+        epoll_enabled = true
+    elif host_system != 'windows'
+        epoll_shim_dep = dependency('epoll-shim-interpose', required: false)
+        if not epoll_shim_dep.found()
+            epoll_shim_dep = dependency('epoll-shim', required: false)
+        endif
+        if epoll_shim_dep.found()
+            epoll_enabled = true
+            dependencies += epoll_shim_dep
+            message('Using epoll via epoll-shim on ' + host_system)
+        else
+            warning('has_epoll enabled but epoll-shim not found on ' + host_system + '. Install libepoll-shim / epoll-shim.')
+        endif
+    endif
+endif
+
+if epoll_enabled
+    project_args += '-DHAS_EPOLL'
+endif
+
+threads_dep = dependency('threads', required: true)
+dependencies += threads_dep
 
 zlib_opt = get_option('zlib')
 zlib_opts = ['default_library=static', 'tests=disabled', 'unity=off', 'optimization=2']
@@ -164,28 +232,8 @@ if boost_opt != 'disabled'
     endif
 endif
 
-has_crypt = false
-if get_option('nocrypt') or build_profile in ['dev', 'fasttest']
-    project_args += '-DNOCRYPT'
-else
-    libcrypt = cpp.find_library('crypt', required: false)
-    if libcrypt.found()
-        dependencies += libcrypt
-        has_crypt = true
-    elif cpp.has_function('crypt', prefix: '#include <unistd.h>')
-        message('crypt() found in system library, no libcrypt needed')
-        has_crypt = true
-    else
-        warning('crypt() not found, building without crypt support')
-        project_args += '-DNOCRYPT'
-    endif
-endif
-
-threads_dep = dependency('threads')
-dependencies += threads_dep
-
 luajit_opt = get_option('luajit')
-luajit_opts = ['default_library=static', 'luajit=false']
+luajit_opts = ['default_library=static', 'luajit=false', 'optimization=2']
 lua_formatter_enabled = false
 emmylua_status = 'unused'
 if luajit_opt != 'disabled'
@@ -234,6 +282,12 @@ endif
 
 # Admin API
 admin_api_opt = get_option('admin_api')
+if admin_api_opt and host_system == 'windows'
+    error('admin_api is not supported on Windows: it requires Unix domain sockets. Reconfigure with -Dadmin_api=false')
+endif
+if admin_api_opt and not epoll_enabled
+    error('admin_api requires epoll support')
+endif
 if admin_api_opt
     project_args += '-DENABLE_ADMIN_API'
 endif
@@ -299,31 +353,6 @@ if otel_opt != 'disabled'
     dependencies += otel_deps + [otel_proto_dep, otel_curl_client_dep, protobuf_dep, curl_dep]
 endif
 
-has_epoll_opt = get_option('has_epoll')
-epoll_enabled = false
-
-if has_epoll_opt
-    if host_system == 'linux'
-        epoll_enabled = true
-    else
-        epoll_shim_dep = dependency('epoll-shim-interpose', required: false)
-        if not epoll_shim_dep.found()
-            epoll_shim_dep = dependency('epoll-shim', required: false)
-        endif
-        if epoll_shim_dep.found()
-            epoll_enabled = true
-            dependencies += epoll_shim_dep
-            message('Using epoll via epoll-shim on ' + host_system)
-        else
-            warning('has_epoll enabled but epoll-shim not found on ' + host_system + '. Install libepoll-shim / epoll-shim.')
-        endif
-    endif
-endif
-
-if epoll_enabled
-    project_args += '-DHAS_EPOLL'
-endif
-
 fmt_opt = get_option('fmt')
 fmt_opts = ['default_library=static', 'optimization=2']
 if fmt_opt == 'builtin'
@@ -352,6 +381,9 @@ endif
 feature_flags = []
 if admin_api_opt
     feature_flags += 'admin_api'
+endif
+if has_crypt
+    feature_flags += 'crypt'
 endif
 if yaml_opt != 'disabled'
     feature_flags += 'yaml'
@@ -1123,6 +1155,7 @@ summary({
 summary({
     'zlib':            zlib_opt,
     'iconv':           iconv_opt,
+    'crypt': crypt_opt,
     'Boost':           boost_opt,
     'fmt':             fmt_opt,
     'gtest':             gtest_opt,
