@@ -1,0 +1,15 @@
+diff --git a/src/meson.build b/src/meson.build
+index fe2c591..d203ab6 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -98,6 +98,10 @@ luajit_lib_flags = [
+   '-U_FORTIFY_SOURCE',
+ ]
+ 
++if host_machine.system() == 'linux'
++  luajit_lib_flags += '-D_GNU_SOURCE'
++endif
++
+ luajit_lib_src = [buildvm_headers, lj_vm, luajit_h]
+ if get_option('amalgam')
+   luajit_lib_src += 'ljamalg.c'

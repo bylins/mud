@@ -4,6 +4,7 @@ url = https://github.com/LuaJIT/LuaJIT.git
 revision = b82d612fe6d4d9901e63cb9fb9d7ddd201b03180
 depth = 1
 patch_directory = luajit
+diff_files = luajit/0001-fix-gnu-define.patch
 wrapdb_version = 2.1.1795877850
 
 [provide]
