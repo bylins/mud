@@ -5,6 +5,10 @@
 */
 
 #include "magic_internal.h"
+#include "lua_manual_dispatcher.h"
+#include "engine/scripting/lua/lua_script_engine.h"
+
+#include <algorithm>
 
 #include "gameplay/handlers/spell_handlers.h"
 #include "engine/core/obj_handler.h"
@@ -186,8 +190,26 @@ static const std::map<std::string, std::function<EStageResult(ActionContext &)>>
 	{"SkeletonHit", handlers::SkeletonHit},
 };
 
-bool IsManualHandlerRegistered(const std::string &name) {
+bool IsCppManualHandlerRegistered(const std::string &name) {
 	return kManualHandlers.count(name) > 0;
+}
+
+bool IsManualHandlerRegistered(const std::string &name) {
+	if (IsCppManualHandlerRegistered(name)) {
+		return true;
+	}
+	const auto lua_names = lua_scripting::LuaScriptEngine::SpellHandlerNames();
+	return std::find(lua_names.begin(), lua_names.end(), name) != lua_names.end();
+}
+
+EStageResult RunCppManualHandler(const std::string &name, ActionContext &ctx) {
+	const auto it = kManualHandlers.find(name);
+	if (it == kManualHandlers.end()) {
+		err_log("CastManual: unknown handler '%s' for spell %s", name.c_str(),
+				NAME_BY_ITEM<ESpell>(ctx.spell_id()).c_str());
+		return EStageResult::kSuccess;
+	}
+	return it->second(ctx);
 }
 
 // Registered handler names (sorted), so the Vedun editor can offer a pick-list and reject unknown
@@ -198,8 +220,20 @@ std::vector<std::string> AlterObjHandlerNames() {
 std::vector<std::string> ObjCreationHandlerNames() {
 	std::vector<std::string> v; for (const auto &p : kCreationHandlers) v.push_back(p.first); return v;
 }
+std::vector<std::string> CppManualHandlerNames() {
+	std::vector<std::string> v;
+	for (const auto &p : kManualHandlers) {
+		v.push_back(p.first);
+	}
+	return v;
+}
 std::vector<std::string> ManualHandlerNames() {
-	std::vector<std::string> v; for (const auto &p : kManualHandlers) v.push_back(p.first); return v;
+	auto v = CppManualHandlerNames();
+	const auto lua_names = lua_scripting::LuaScriptEngine::SpellHandlerNames();
+	v.insert(v.end(), lua_names.begin(), lua_names.end());
+	std::sort(v.begin(), v.end());
+	v.erase(std::unique(v.begin(), v.end()), v.end());
+	return v;
 }
 
 EStageResult CastManual(ActionContext &ctx) {
@@ -207,13 +241,19 @@ EStageResult CastManual(ActionContext &ctx) {
 	if (name.empty()) {
 		return EStageResult::kSuccess;
 	}
-	const auto it = kManualHandlers.find(name);
-	if (it == kManualHandlers.end()) {
-		err_log("CastManual: unknown handler '%s' for spell %s", name.c_str(),
-				NAME_BY_ITEM<ESpell>(ctx.spell_id()).c_str());
-		return EStageResult::kSuccess;
+
+	const auto lua_result = LuaManualDispatcher::Run(name, ctx);
+	switch (lua_result.status) {
+		case ELuaManualStatus::kExecuted:
+			return lua_result.stage_result;
+		case ELuaManualStatus::kNotFound:
+		case ELuaManualStatus::kUnavailable:
+			return RunCppManualHandler(name, ctx);
+		case ELuaManualStatus::kRuntimeError:
+			return EStageResult::kSuccess;
 	}
-	return it->second(ctx);
+
+	return EStageResult::kSuccess;
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

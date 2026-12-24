@@ -13,6 +13,25 @@
 
 namespace handlers {
 
+void ApplyHolystrikeHit(CharData *ch, CharData *target) {
+	ActionContext hs_ctx(ch, ESpell::kHolystrike, GetRealLevel(ch), {});
+	hs_ctx.cvict = target;
+	CastDamage(hs_ctx);
+	if (CastUnaffects(hs_ctx) == EStageResult::kBreak) {
+		return;
+	}
+	CastAffect(hs_ctx);
+}
+
+void ExtractFirstCorpseFromRoom(RoomData *room) {
+	for (auto *obj : room->contents) {
+		if (IS_CORPSE(obj)) {
+			ExtractObjFromWorld(obj);
+			break;
+		}
+	}
+}
+
 EStageResult SpellHolystrike(ActionContext &ctx) {
 	CharData *ch = ctx.caster();
 	const char *msg1 = "Земля под вами засветилась и всех поглотил плотный туман.";
@@ -37,35 +56,13 @@ EStageResult SpellHolystrike(ActionContext &ctx) {
 			}
 		}
 
-		// per-target order is Damage -> Unaffect -> Affect (matches
-		// CallMagic's stage order). kHolystrike's <unaffect> dispels kEviless on the target and
-		// returns kBreak, which skips the hold imposition for that just-dispelled minion. Damage
-		// always lands first, so the high-damage replacement for the old instant_death still
-		// bites kEviless minions on the way through.
-		ActionContext hs_ctx(ch, ESpell::kHolystrike, GetRealLevel(ch), {});
-		hs_ctx.cvict = tch;
-		CastDamage(hs_ctx);
-		if (CastUnaffects(hs_ctx) == EStageResult::kBreak) {
-			continue;
-		}
-		CastAffect(hs_ctx);
+		ApplyHolystrikeHit(ch, tch);
 	}
 
 	act(msg2, false, ch, nullptr, nullptr, kToChar);
 	act(msg2, false, ch, nullptr, nullptr, kToRoom | kToArenaListen);
 
-	ObjData *o = nullptr;
-	do {
-		for (auto o : world[ch->in_room]->contents) {
-			if (!IS_CORPSE(o)) {
-				continue;
-			}
-
-			ExtractObjFromWorld(o);
-
-			break;
-		}
-	} while (o);
+	ExtractFirstCorpseFromRoom(world[ch->in_room]);
 	return EStageResult::kSuccess;
 }
 

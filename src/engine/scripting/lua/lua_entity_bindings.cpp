@@ -462,10 +462,22 @@ bool IsCharImmortal(const LuaEntityHandle &handle)
 	return ch && privilege::IsImmortal(ch);
 }
 
+bool IsCharGod(const LuaEntityHandle &handle)
+{
+	auto *ch = ResolveChar(handle);
+	return ch && privilege::IsGod(ch);
+}
+
 int GetCharLevel(const LuaEntityHandle &handle)
 {
 	auto *ch = ResolveChar(handle);
 	return ch ? GetRealLevel(ch) : 0;
+}
+
+int GetCharIntellect(const LuaEntityHandle &handle)
+{
+	auto *ch = ResolveChar(handle);
+	return ch ? GetRealInt(ch) : 0;
 }
 
 int GetCharClass(const LuaEntityHandle &handle)
@@ -1950,8 +1962,8 @@ bool TransformObj(const LuaEntityHandle &handle, const sol::object &vnum)
 		UnequipChar(wearer, position, CharEquipFlags());
 	}
 	obj->swap(*form);
-	// set_id сам правит индекс world_objects по id. Форме сначала даём свежий id,
-	// чтобы прежний id предмета освободился в индексе.
+	// set_uid сам правит индекс world_objects по uid. Форме сначала даём свежий uid,
+	// чтобы прежний uid предмета освободился в индексе.
 	const auto own_id = form->get_uid();
 	form->set_uid(max_id.allocate());
 	obj->set_uid(own_id);
@@ -2365,10 +2377,22 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return IsCharImmortal(handle);
 			}));
 		}
+		if (key == "isGod")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object) {
+				return IsCharGod(handle);
+			}));
+		}
 		if (key == "level")
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object) {
 				return GetCharLevel(handle);
+			}));
+		}
+		if (key == "intellect")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object) {
+				return GetCharIntellect(handle);
 			}));
 		}
 		if (key == "position")

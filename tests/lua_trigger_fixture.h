@@ -50,6 +50,19 @@ class LuaTriggerTestBase : public ::testing::Test {
 		mob_proto = mob_proto_storage_.get();
 		top_of_mobt = 0;
 
+		// Lua находит персонажа как find_char -- только стоящего в комнате, поэтому мобам фикстуры
+		// нужна своя комната.
+		if (world.empty()) {
+			dummy_room_ = new RoomData();
+			dummy_room_->vnum = kNowhere;
+			world.push_back(dummy_room_);
+		}
+		home_room_ = new RoomData();
+		home_room_->vnum = 931000;
+		world.push_back(home_room_);
+		home_room_rnum_ = static_cast<RoomRnum>(world.size() - 1);
+		top_of_world = home_room_rnum_;
+
 		owner_ = MakeMob(911001);
 		actor_ = MakeMob(911002);
 		ClearResults();
@@ -79,14 +92,18 @@ class LuaTriggerTestBase : public ::testing::Test {
 			world.pop_back();
 			delete room_;
 			room_ = nullptr;
-			if (dummy_room_) {
-				ASSERT_EQ(world.back(), dummy_room_);
-				world.pop_back();
-				delete dummy_room_;
-				dummy_room_ = nullptr;
-			}
-			top_of_world = world.empty() ? kNowhere : static_cast<RoomRnum>(world.size() - 1);
 		}
+		ASSERT_EQ(world.back(), home_room_);
+		world.pop_back();
+		delete home_room_;
+		home_room_ = nullptr;
+		if (dummy_room_) {
+			ASSERT_EQ(world.back(), dummy_room_);
+			world.pop_back();
+			delete dummy_room_;
+			dummy_room_ = nullptr;
+		}
+		top_of_world = world.empty() ? kNowhere : static_cast<RoomRnum>(world.size() - 1);
 		chardata_by_uid.clear();
 		character_list.remove(owner_);
 		character_list.remove(actor_);
@@ -115,6 +132,8 @@ class LuaTriggerTestBase : public ::testing::Test {
 		mob->set_rnum(0);
 		mob->SetFlag(EMobFlag::kNpc);
 		mob->set_uid(uid);
+		mob->in_room = home_room_rnum_;
+		home_room_->people.push_back(mob.get());
 		character_list.push_front(mob);
 		chardata_by_uid[uid] = mob.get();
 		return mob;
@@ -232,6 +251,8 @@ class LuaTriggerTestBase : public ::testing::Test {
 	ObjData::shared_ptr object_;
 	std::vector<ObjData::shared_ptr> extra_objects_;
 	RoomData *room_ = nullptr;
+	RoomData *home_room_ = nullptr;
+	RoomRnum home_room_rnum_ = kNowhere;
 	RoomData *dummy_room_ = nullptr;
 	IndexData *saved_mob_index_ = nullptr;
 	CharData *saved_mob_proto_ = nullptr;

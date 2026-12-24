@@ -92,7 +92,8 @@ static const std::vector<const char*> connection_descriptions = 	{
 	"Admin API",
 	"Vedun",
 	// 60
-	"Agreement"
+	"Agreement",
+	"Lua spell handler edit"
 };
 
 const char *GetConDescription(EConState state) {

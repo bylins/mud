@@ -42,12 +42,26 @@ class LuaTriggerExecTest : public ::testing::Test {
 		mob_proto = mob_proto_storage_.get();
 		top_of_mobt = 0;
 
+		// Lua находит персонажа как find_char -- только стоящего в комнате.
+		if (world.empty()) {
+			dummy_room_ = new RoomData();
+			dummy_room_->vnum = kNowhere;
+			world.push_back(dummy_room_);
+		}
+		home_room_ = new RoomData();
+		home_room_->vnum = 929999;
+		world.push_back(home_room_);
+		home_room_rnum_ = static_cast<RoomRnum>(world.size() - 1);
+		top_of_world = home_room_rnum_;
+
 		owner_ = std::make_shared<CharData>();
 		owner_->SetNpcAttribute(true);
 		owner_->player_specials = player_special_data::s_for_mobiles;
 		owner_->set_rnum(0);
 		owner_->SetFlag(EMobFlag::kNpc);
 		owner_->set_uid(910001);
+		owner_->in_room = home_room_rnum_;
+		home_room_->people.push_back(owner_.get());
 		character_list.push_front(owner_);
 		chardata_by_uid[owner_->get_uid()] = owner_.get();
 		ClearWorldVars();
@@ -68,14 +82,18 @@ class LuaTriggerExecTest : public ::testing::Test {
 			world.pop_back();
 			delete room_;
 			room_ = nullptr;
-			if (dummy_room_) {
-				ASSERT_EQ(world.back(), dummy_room_);
-				world.pop_back();
-				delete dummy_room_;
-				dummy_room_ = nullptr;
-			}
-			top_of_world = world.empty() ? kNowhere : static_cast<RoomRnum>(world.size() - 1);
 		}
+		ASSERT_EQ(world.back(), home_room_);
+		world.pop_back();
+		delete home_room_;
+		home_room_ = nullptr;
+		if (dummy_room_) {
+			ASSERT_EQ(world.back(), dummy_room_);
+			world.pop_back();
+			delete dummy_room_;
+			dummy_room_ = nullptr;
+		}
+		top_of_world = world.empty() ? kNowhere : static_cast<RoomRnum>(world.size() - 1);
 		chardata_by_uid.clear();
 		character_list.remove(owner_);
 		owner_.reset();
@@ -180,6 +198,8 @@ class LuaTriggerExecTest : public ::testing::Test {
 	ObjData::shared_ptr object_;
 	object_id_t object_id_ = 0;
 	RoomData *room_ = nullptr;
+	RoomData *home_room_ = nullptr;
+	RoomRnum home_room_rnum_ = kNowhere;
 	RoomData *dummy_room_ = nullptr;
 	IndexData *saved_mob_index_ = nullptr;
 	CharData *saved_mob_proto_ = nullptr;
@@ -202,10 +222,14 @@ TEST_F(LuaTriggerExecTest, MobExecInheritsContextAndChildFalseDoesNotStopParent)
 
 	auto actor = std::make_shared<CharData>();
 	actor->set_uid(910002);
+	actor->in_room = home_room_rnum_;
+	home_room_->people.push_back(actor.get());
 	character_list.push_front(actor);
 	chardata_by_uid[actor->get_uid()] = actor.get();
 	auto victim = std::make_shared<CharData>();
 	victim->set_uid(910003);
+	victim->in_room = home_room_rnum_;
+	home_room_->people.push_back(victim.get());
 	character_list.push_front(victim);
 	chardata_by_uid[victim->get_uid()] = victim.get();
 	const int parent = AddPrototype(7000, R"(
@@ -347,7 +371,7 @@ TEST_F(LuaTriggerExecTest, RoomEnterActorFromNeighbourRoomIsVisible) {
 
 	owner_->in_room = GetRoomRnum(from->vnum);
 	EXPECT_EQ(Run(trigger, context), 42);
-	owner_->in_room = kNowhere;
+	owner_->in_room = home_room_rnum_;
 	world.erase(world.end() - 2);
 	delete from;
 	top_of_world = static_cast<RoomRnum>(world.size() - 1);

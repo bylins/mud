@@ -17,6 +17,13 @@ enum class ESpell;
 // formula (the same ComputeApplyModifier the affect modifiers use).
 int SummonScaledStat(const ActionContext &ctx, double min, double weight, double beta, int cap = 0);
 
+// Zero out the pocket-money/carry-weight fields a freshly summoned mob shouldn't start with
+// (issue.spellhandlers stage 9: extracted out of FinalizeSummonedMob so other summon-flavored
+// handlers -- e.g. SummonTutelar's Lua manual-cast path -- can reuse just this part without also
+// taking on FinalizeSummonedMob's kCharmed affect/messaging/placement, which don't fit every
+// summon).
+void ZeroSummonedMobResources(CharData *mob);
+
 // Charm a freshly-read summoned mob to `ch`, place it in the caster's room, return the charm
 // duration (callers reuse it for follow-on affects).
 int FinalizeSummonedMob(CharData *ch, CharData *mob, ESpell spell_id, bool keeper);

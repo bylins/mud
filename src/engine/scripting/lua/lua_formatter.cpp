@@ -5,7 +5,6 @@
 #if defined(WITH_LUA_FORMATTER)
 #include "CodeFormatCLib.h"
 #include "utils/logger.h"
-#include "utils/utils_encoding.h"
 
 extern "C" {
 #include <lauxlib.h>
@@ -18,7 +17,6 @@ extern "C" {
 #include <memory>
 #include <thread>
 #include <utility>
-#include <vector>
 #endif
 
 namespace lua_scripting {
@@ -71,11 +69,6 @@ bool FormatLuaSource(lua_State* lua, const std::string& source, std::string& for
 			return false;
 		}
 
-		std::vector<char> koi_input(source.begin(), source.end());
-		koi_input.push_back('\0');
-		std::vector<char> utf8_input(source.size() * 3 + 1, '\0');
-		codepages::koi_to_utf8(koi_input.data(), utf8_input.data());
-
 		FormattingOptions options{};
 		options.indent_size = 2;
 		options.use_tabs = false;
@@ -83,28 +76,14 @@ bool FormatLuaSource(lua_State* lua, const std::string& source, std::string& for
 		options.non_standard_symbol = false;
 
 		using FormatResultPtr = std::unique_ptr<char, decltype(&FreeReformatResult)>;
-		FormatResultPtr result(ReformatLuaCode(utf8_input.data(), "trigger.lua", options), FreeReformatResult);
+		// Engine text is UTF-8 end to end, which is what the formatter expects -- no recoding.
+		FormatResultPtr result(ReformatLuaCode(source.c_str(), "trigger.lua", options), FreeReformatResult);
 		if (!result) {
 			error = "Форматтер Lua не смог разобрать исходный код";
 			return false;
 		}
+		formatted = result.get();
 
-		const std::string formatted_utf8(result.get());
-		std::vector<char> utf8_output(formatted_utf8.begin(), formatted_utf8.end());
-		utf8_output.push_back('\0');
-		std::vector<char> koi_output(formatted_utf8.size() + 1, '\0');
-		codepages::utf8_to_koi(utf8_output.data(), koi_output.data());
-		formatted = koi_output.data();
-
-		std::vector<char> round_trip_input(formatted.begin(), formatted.end());
-		round_trip_input.push_back('\0');
-		std::vector<char> round_trip_utf8(formatted.size() * 3 + 1, '\0');
-		codepages::koi_to_utf8(round_trip_input.data(), round_trip_utf8.data());
-		if (formatted_utf8 != round_trip_utf8.data()) {
-			formatted.clear();
-			error = "Результат форматирования Lua нельзя представить в KOI8-R";
-			return false;
-		}
 		std::string syntax_error;
 		if (!ValidateLuaSource(lua, formatted, syntax_error)) {
 			formatted.clear();

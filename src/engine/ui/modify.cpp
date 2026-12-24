@@ -701,6 +701,7 @@ void string_add(DescriptorData *d, char *str) {
 		extern void redit_disp_exit_menu(DescriptorData *d);
 		extern void medit_disp_menu(DescriptorData *d);
 		extern void trigedit_disp_menu(DescriptorData *d);
+		extern void FinishLuaSpellEditSession(DescriptorData *d, int terminator);
 
 #if defined(OASIS_MPROG)
 		extern void medit_change_mprog(DescriptorData * d);
@@ -833,6 +834,11 @@ void string_add(DescriptorData *d, char *str) {
 				d->writer.reset();
 			}
 			d->state = EConState::kPlaying;
+		} else if (d->state == EConState::kLuaSpellEdit) {
+			// issue.lua-spells-admin: only ends the '3) edit' pass and returns to the menu in
+			// do_luaspelledit.cpp, which drives format-check and save-on-quit -- this is a thin
+			// dispatch, matching medit_disp_menu/trigedit_disp_menu above.
+			FinishLuaSpellEditSession(d, terminator);
 		} else if (d->state == EConState::kPlaying && (d->character->IsFlagged(EPlrFlag::kMailing))) {
 			if ((terminator == 1) && d->writer->get_string()) {
 				mail::add(d->mail_to, d->character->get_uid(), d->writer->get_string());
