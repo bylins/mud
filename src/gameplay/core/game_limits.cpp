@@ -1440,7 +1440,7 @@ void obj_point_update() {
 			ExtractObjFromWorld(j);
 		}
 	}
-	log("obj_point_update stop, size %ld,  delta %f", world_objects.decay_manager().size(), timer.delta().count());
+	log("obj_point_update stop, size %zu,  delta %f", world_objects.decay_manager().size(), timer.delta().count());
 
 }
 

@@ -837,7 +837,7 @@ void stop_game(ush_int port) {
 
 	log("Opening mother connection.");
 	mother_desc = init_socket(port);
-	if (mother_desc < 0) {
+	if (mother_desc == static_cast<socket_t>(SOCKET_ERROR)) {
 		log("SYSERR: Failed to bind to port %d. Server cannot start.", port);
 		fatal_log("Please check if another instance is running or if you have permission to use this port.");
 	}
