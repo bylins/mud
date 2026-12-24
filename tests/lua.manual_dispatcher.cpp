@@ -192,10 +192,13 @@ class LuaManualRegistryTest : public testing::Test {
 		character_list.push_front(character);
 		chardata_by_uid[uid] = character.get();
 		characters_.push_back(character);
+		PlaceInTestRoom(character.get());
 		return character.get();
 	}
 
-	// The dispatcher looks characters up through find_char, which refuses one outside any room.
+	static constexpr RoomVnum kTestRoomVnum = 999800;
+
+	// Lua looks characters up like find_char, which refuses one outside any room.
 	void PlaceInTestRoom(CharData *character) {
 		if (test_room_ == kNowhere) {
 			saved_world_size_ = world.size();
@@ -209,7 +212,7 @@ class LuaManualRegistryTest : public testing::Test {
 				world.push_back(new RoomData());
 			}
 			auto *room = new RoomData();
-			room->vnum = 999800;
+			room->vnum = kTestRoomVnum;
 			room->zone_rn = static_cast<ZoneRnum>(zone_table.size() - 1);
 			world.push_back(room);
 			test_room_ = static_cast<RoomRnum>(world.size() - 1);
@@ -589,12 +592,10 @@ TEST_F(LuaManualRegistryTest, RuntimeCharacterLookupMatchesFindChar) {
 	};
 
 	auto *indexed = MakeCharacter(75401, "IndexedCaster");
-	PlaceInTestRoom(indexed);
 	EXPECT_EQ(ELuaManualStatus::kExecuted, run_for(indexed));
 
 	// Still in character_list but gone from the index (extracted): not found, no fallback scan.
 	auto *unindexed = MakeCharacter(75402, "UnindexedCaster");
-	PlaceInTestRoom(unindexed);
 	chardata_by_uid.erase(unindexed->get_uid());
 	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(unindexed));
 
@@ -1693,10 +1694,9 @@ TEST_F(LuaManualRegistryTest, PortalSendsRawTextWhenTargetingOwnRoom) {
 	operations->same_group = [](long, long) -> std::optional<bool> { return true; };
 	operations->remort = [](long) -> std::optional<int> { return 9; };
 	operations->portal_target_room = [](long) -> std::optional<int> {
-		// A freshly created test character has no valid in_room, so ch.roomVnum
-		// resolves to 0 (GetCharRoomVnum's kNowhere fallback) -- match that here
-		// to exercise the "casting a portal to your own room" short-circuit.
-		return std::optional{0};
+		// The caster stands in the fixture's test room: a portal there is the
+		// "casting a portal to your own room" short-circuit.
+		return std::optional{static_cast<int>(kTestRoomVnum)};
 	};
 	operations->send_raw_text = [caster, &sent_raw](std::string_view text, long uid) {
 		sent_raw = uid == caster->get_uid() && !text.empty();
@@ -2834,8 +2834,6 @@ end
 
 	auto *caster = MakeCharacter(75231, "ForgetCaster");
 	auto *target = MakeCharacter(75232, "ForgetTarget");
-	PlaceInTestRoom(caster);
-	PlaceInTestRoom(target);
 	GET_SPELL_MEM(target, ESpell::kFear) = 3;
 	GET_SPELL_MEM(target, ESpell::kEnergyDrain) = 2;
 	target->caster_level = 17;
@@ -2865,8 +2863,6 @@ end
 
 	auto *caster = MakeCharacter(75111, "DomainCaster");
 	auto *target = MakeCharacter(75112, "DomainTarget");
-	PlaceInTestRoom(caster);
-	PlaceInTestRoom(target);
 	GET_COND(target, condition::kThirst) = 31;
 	auto *object = MakeObject();
 	object->set_type(EObjType::kLiquidContainer);
