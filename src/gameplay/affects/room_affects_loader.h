@@ -17,7 +17,7 @@ class RoomAffectsLoader : public cfg_manager::IEditableCfgLoader {  // cfg id "r
  public:
 	void Load(parser_wrapper::DataNode data) final;
 	void Reload(parser_wrapper::DataNode data) final;
-	// issue.vedun-editor: in-game editing of cfg/affects/room_affects.xml (`vedun room_affects`). Keyed by the
+	// issue.vedun-editor: in-game editing of cfg/affects/room_affects.xml (`vedun roomaffects`). Keyed by the
 	// <room_affect id=> (ERoomAffect token) -> default FindElementNode (child-by-id) is reused.
 	[[nodiscard]] std::string EditableWhat() const final;
 	[[nodiscard]] std::vector<cfg_manager::EditableElement> ListElements() const final;

@@ -13,7 +13,7 @@ class EquipmentAffectsLoader : public cfg_manager::IEditableCfgLoader {  // cfg 
  public:
 	void Load(parser_wrapper::DataNode data) final;
 	void Reload(parser_wrapper::DataNode data) final;
-	// issue.equipment-affects-vedun: in-game editing (`vedun equipment_affects`). Keyed by the
+	// issue.equipment-affects-vedun: in-game editing (`vedun equipmentaffects`). Keyed by the
 	// <affect id=> (EEquipmentAffect token); the default FindElementNode (child-by-id) is reused.
 	[[nodiscard]] std::string EditableWhat() const final;
 	[[nodiscard]] std::vector<cfg_manager::EditableElement> ListElements() const final;

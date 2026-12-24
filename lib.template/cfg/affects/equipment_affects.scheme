@@ -1,6 +1,6 @@
 <!--
   issue.equipment-affects-vedun: editor scheme for cfg/affects/equipment_affects.xml
-  (`vedun equipment_affects`). OPTIONAL sidecar describing field types so the Vedun editor offers enum
+  (`vedun equipmentaffects`). OPTIONAL sidecar describing field types so the Vedun editor offers enum
   pick-lists instead of bare strings; EquipmentAffectsLoader::Validate rejects a bad id/flag on save.
   Any attribute not declared here degrades to a plain string field and is still validated by the loader
   on reload. Enums resolve via the Vedun EnumRegistry: EEquipmentAffect (the identity), EAffect (the
