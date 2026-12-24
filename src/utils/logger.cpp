@@ -13,17 +13,20 @@
 #include "utils/accum_profiler.h"
 
 #include <iostream>
+#include <ctime>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <fmt/chrono.h>
 #include <fmt/format.h>
 
-#if defined(__clang__) || defined(__CYGWIN__)
+#include <ctime>
+
+#if defined(__clang__) || defined(__CYGWIN__) || \
+    (defined(__GNUC__) && !defined(__clang__) && __GNUC__ < 13)
 #define HAS_TIME_ZONE 0
 #else
 #define HAS_TIME_ZONE 1
-#include <ctime>
 #endif
 
 /**
