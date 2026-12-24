@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- mob_classes XML for unit tests: cleaning rules. kTrash gives the mob every skill and spell the
-     rules look at. The values are flat: only base, at any level. -->
+     rules look at. The values are flat: only base, at any level; the skills are 62.5% of the
+     skill cap, which is 50 at level 30 without remorts. -->
 <mob_classes>
     <global_vars>
         <low_level_threshold val="25"/>
@@ -31,11 +32,11 @@
     </cleaning_rules>
     <mobclass id="kTrash" mode="kEnabled">
         <skills>
-            <skill id="kBash" base="50"/>
-            <skill id="kHammer" base="50"/>
-            <skill id="kPunctual" base="50"/>
-            <skill id="kKick" base="50"/>
-            <skill id="kPunch" base="50"/>
+            <skill id="kBash" cap_percent="62.5"/>
+            <skill id="kHammer" cap_percent="62.5"/>
+            <skill id="kPunctual" cap_percent="62.5"/>
+            <skill id="kKick" cap_percent="62.5"/>
+            <skill id="kPunch" cap_percent="62.5"/>
         </skills>
         <spells>
             <spell id="kHold" base="5"/>

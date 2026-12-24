@@ -51,6 +51,10 @@ void Load(const parser_wrapper::DataNode &skills_root);
 // The remort cap: start + remort_increment * remort_count.
 [[nodiscard]] int RemortCap(int remort_count);
 
+// The level share of the remort cap without the wisdom part: RemortCap * level / full_level, the
+// level taken no higher than full_level. Mob skills are trained to a share of it (mob_classes.xml).
+[[nodiscard]] int LevelCap(int remort_count, int level);
+
 } // namespace skill_cap
 
 #endif // BYLINS_SRC_GAMEPLAY_SKILLS_SKILL_CAP_H_

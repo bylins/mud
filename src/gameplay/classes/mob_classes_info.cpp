@@ -119,6 +119,27 @@ namespace {
         return data;
     }
 
+    // Читает умение класса: cap_percent обязателен, deviation необязателен. Любой другой атрибут, кроме
+    // id, -- ошибка: так старый формат (base и прибавки) не прочитается молча.
+    MobClassInfo::SkillData ReadSkillData(const DataNode &node) {
+        for (const auto &[key, value] : node.Attributes()) {
+            if (key != "id" && key != "cap_percent" && key != "deviation") {
+                throw std::runtime_error("unknown attribute " + key + " (skills take cap_percent and deviation)");
+            }
+        }
+        MobClassInfo::SkillData data;
+        data.cap_percent = parse::ReadAsDouble(node.GetValue("cap_percent"));
+        if (data.cap_percent < 0) {
+            throw std::runtime_error("cap_percent must not be negative");
+        }
+        const char *deviation = node.GetValue("deviation");
+        data.deviation = *deviation ? parse::ReadAsInt(deviation) : 0;
+        if (data.deviation < 0) {
+            throw std::runtime_error("deviation must not be negative");
+        }
+        return data;
+    }
+
 } // namespace
 
 int GetLowLevelThreshold() {
@@ -468,12 +489,12 @@ void MobClassInfoBuilder::ParseMobSkills(ItemPtr &info, DataNode &node) {
 }
 
 void MobClassInfoBuilder::ParseMobSkillsData(ItemPtr &info, DataNode &node) {
-    auto mob_skills_data = MobClassInfo::ParametersData();
+    MobClassInfo::SkillData mob_skills_data;
     for (const auto &stat_node : node.Children("skill")) {
         ESkill id;
         try {
             id = parse::ReadAsConstant<ESkill>(stat_node.GetValue("id"));
-            mob_skills_data = ReadParametersData(stat_node);
+            mob_skills_data = ReadSkillData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect skill format (wrong value: " << e.what() << ").";
@@ -651,9 +672,9 @@ void MobClassInfo::PrintCombatStatsTable(CharData *ch, std::ostringstream &buffe
 
 void MobClassInfo::PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer) const {
     table_wrapper::Table table;
-    AddParamHeader(table, "Skill");
+    table << table_wrapper::kHeader << "Skill" << "CapPercent" << "Deviation" << table_wrapper::kEndRow;
     for (const auto &[id, data] : mob_skills_map) {
-        AddParamRow(table, NAME_BY_ITEM<ESkill>(id), data);
+        table << NAME_BY_ITEM<ESkill>(id) << data.cap_percent << data.deviation << table_wrapper::kEndRow;
     }
     PrintTable(ch, buffer, "Skills", table);
 }

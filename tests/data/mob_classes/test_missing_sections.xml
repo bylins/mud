@@ -20,7 +20,7 @@
         </combat_stats>
         <name rus="Trash" eng="TrashEng"/>
         <skills>
-            <skill id="kPunch" base="14"/>
+            <skill id="kPunch" cap_percent="17.5"/>
         </skills>
         <spells>
             <spell id="kCureLight" base="15"/>

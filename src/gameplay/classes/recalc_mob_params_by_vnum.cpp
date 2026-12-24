@@ -17,8 +17,11 @@
 #include "engine/entities/mob_limits.h"
 #include "engine/db/db.h"
 #include "utils/utils_string.h"
+#include "gameplay/skills/skill_cap.h"
 
+#include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <map>
 #include <sstream>
 #include <optional>
@@ -105,6 +108,19 @@ static int ApplyDeviation(const mob_classes::MobClassInfo::ParametersData *param
 	}
 
 	return value;
+}
+
+// Доля предела умения по классу с отклонением, в процентах.
+static double RollSkillPercent(const mob_classes::MobClassInfo::SkillData &data) {
+	const int deviation = data.deviation == 0 ? 0 : number(-data.deviation, data.deviation);
+	return std::max(0.0, data.cap_percent + deviation);
+}
+
+// Умение моба: доля предела на его уровне и перевоплощениях (без мудрости), не выше предела умения.
+// Половина округляется вверх, как написана (70% от 75 -- 53).
+static int CalcMobSkill(ESkill id, int level, int remorts, double cap_percent) {
+	const double value = skill_cap::LevelCap(remorts, level) * cap_percent / 100.0;
+	return std::min(MUD::Skill(id).cap, static_cast<int>(std::lround(value + 1e-6)));
 }
 
 // Находит описание класса моба
@@ -484,12 +500,13 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 	}
 
 	// --- План финальных навыков/заклинаний: выбираем лучшие (максимальные) из всех ролей ---
-	std::map<ESkill, int> planned_skills;
+	// Умения -- доля предела в процентах, заклинания -- заряды.
+	std::map<ESkill, double> planned_skills;
 	std::map<ESpell, int> planned_spells;
 	std::unordered_map<EFeat, bool> planned_feats;
 	std::unordered_map<EFeat, bool> configured_feats;
 
-	int best_default_skill = 0;
+	std::optional<double> best_default_skill;
 	int best_default_spell = 0;
 
 	BestParams best;
@@ -617,37 +634,17 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		// -------- Умения (планируемые) --------
 
 		// Значения умения по умолчанию (kUndefined) для данной роли
-		auto def_skill_it = info->mob_skills_map.find(ESkill::kUndefined);
-		if (def_skill_it != info->mob_skills_map.end()) {
-			const auto *p = &def_skill_it->second;
-			int dv = p->Calc(level, mob_remorts);
-			dv = ApplyDeviation(p, dv);
-			dv = std::max(0, dv);
-
-			if (dv > best_default_skill) {
-				best_default_skill = dv;
-			}
-		}
-
-		for (const auto & it : info->mob_skills_map) {
-			ESkill id = it.first;
-
+		for (const auto &[id, skill_data] : info->mob_skills_map) {
+			const double percent = RollSkillPercent(skill_data);
+			applied_any = 1;
 			if (id == ESkill::kUndefined) {
-				continue; // служебное: дефолт
+				// служебное: доля для умений моба, которых класс не задаёт
+				best_default_skill = std::max(best_default_skill.value_or(0.0), percent);
+				continue;
 			}
-
-			p_data = &it.second;
-
-			int base_value = p_data->Calc(level, mob_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, base_value);
-
-			if (base_value > 0) {
-				auto pit = planned_skills.find(id);
-				if (pit == planned_skills.end() || base_value > pit->second) {
-					planned_skills[id] = base_value; // берём лучший по ролям
-				}
-				applied_any = 1;
+			auto pit = planned_skills.find(id);
+			if (pit == planned_skills.end() || percent > pit->second) {
+				planned_skills[id] = percent; // берём лучший по ролям
 			}
 		}
 
@@ -740,17 +737,23 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 	RemoveAllMobSpells(ch);
 
 	// Проставляем умения из конфига класса
-	for (const auto &key_value : planned_skills) {
-		SetSkill(ch, key_value.first, key_value.second);
+	for (const auto &[id, percent] : planned_skills) {
+		const int value = CalcMobSkill(id, level, mob_remorts, percent);
+		if (value > 0) {
+			SetSkill(ch, id, value);
+		}
 	}
 
-	// Применяем значения по умолчанию для умений, которые есть у моба, но не прописаны в классе
-	if (best_default_skill > 0) {
+	// Умения, которые есть у моба, но не прописаны в классе, получают долю kUndefined
+	if (best_default_skill) {
 		for (ESkill id : old_skills) {
 			if (planned_skills.find(id) != planned_skills.end()) {
 				continue;
 			}
-			SetSkill(ch, id, best_default_skill);
+			const int value = CalcMobSkill(id, level, mob_remorts, *best_default_skill);
+			if (value > 0) {
+				SetSkill(ch, id, value);
+			}
 		}
 	}
 

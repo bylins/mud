@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: a skill in the old format (base and increments). Skills take a share
+     of the skill cap now; the old value must not be read as a zero share: the class is a parse error. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <mobclass id="kTank" mode="kEnabled">
+        <skills>
+            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
+        </skills>
+    </mobclass>
+</mob_classes>

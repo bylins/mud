@@ -150,7 +150,15 @@ public:
     bool has_physical_resist{false};
     bool has_affect_resist{false};
 
-    std::unordered_map<ESkill, ParametersData>   mob_skills_map;
+    // Умение класса -- доля предела умения на уровне и перевоплощениях моба (skill_cap::LevelCap, без
+    // мудрости), не выше предела самого умения.
+    struct SkillData {
+        double cap_percent{0.0};
+        // Отклонение в процентных пунктах: 70 +- 5 -- от 65 до 75 процентов.
+        int deviation{0};
+    };
+
+    std::unordered_map<ESkill, SkillData>   mob_skills_map;
     void PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer) const;
 
     std::unordered_map<ESpell, ParametersData> mob_spells_map;

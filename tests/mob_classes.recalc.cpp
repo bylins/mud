@@ -663,3 +663,64 @@ TEST_F(MobAutobalance, UncountedInstance_UsesPrototype) {
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
+
+// Skills from <skills> are a share of the skill cap without wisdom: skill_cap::LevelCap, that is
+// (80 + 5 * remorts) * level / 30 with the level no higher than 30, then the cap of the skill itself.
+class MobClassSkills : public MobClassesRecalc {
+ protected:
+	void SetUp() override {
+		MobClassesRecalc::SetUp();
+		parser_wrapper::DataNode skills(std::string("cfg/skills.xml"));
+		MUD::Skills().Reload(skills.Children("skill"));
+		LoadClasses("data/mob_classes/test_skills.xml");
+	}
+
+	static CharData::shared_ptr Recalc(int level, int remorts) {
+		auto mob = MakeMob();
+		mob->set_role(RoleBit(EMobClass::kTrash), true);
+		EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, level, remorts, 0));
+		return mob;
+	}
+};
+
+// Level 25 with 10 remorts: the cap is 130 * 25 / 30 = 108. kPunch 70% is 75.6, rounded to 76; kBash
+// 100% is the whole 108. The class adds the skills the mob did not have.
+TEST_F(MobClassSkills, ShareOfLevelCap) {
+	const auto mob = Recalc(25, 10);
+	EXPECT_EQ(76, GetTrainedSkill(mob.get(), ESkill::kPunch));
+	EXPECT_EQ(108, GetTrainedSkill(mob.get(), ESkill::kBash));
+}
+
+// Above level 30 the cap does not grow on: level 40 without remorts gets the cap of level 30, 80.
+TEST_F(MobClassSkills, LevelAboveFullLevel_CapOfFullLevel) {
+	EXPECT_EQ(80, GetTrainedSkill(Recalc(40, 0).get(), ESkill::kBash));
+}
+
+// 300% of 130 is 390, but kSteal itself goes no higher than 200 (cfg/skills.xml).
+TEST_F(MobClassSkills, SkillOwnCap) {
+	EXPECT_EQ(200, GetTrainedSkill(Recalc(30, 10).get(), ESkill::kSteal));
+}
+
+// A zero share gives no skill.
+TEST_F(MobClassSkills, ZeroShare_NoSkill) {
+	EXPECT_EQ(0, GetTrainedSkill(Recalc(30, 10).get(), ESkill::kKick));
+}
+
+// The mob's own skill the class does not list gets the kUndefined share: 50% of 80 at level 30.
+TEST_F(MobClassSkills, MobOwnSkill_GetsUndefinedShare) {
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	SetSkill(mob.get(), ESkill::kHammer, 5);
+	ASSERT_EQ(5, GetTrainedSkill(mob.get(), ESkill::kHammer));
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(40, GetTrainedSkill(mob.get(), ESkill::kHammer));
+}
+
+// Two roles give a skill: the larger share wins (kTank 90% over kTrash 70%), 72 of 80.
+TEST_F(MobClassSkills, SeveralRoles_LargerShare) {
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kTrash), true);
+	mob->set_role(RoleBit(EMobClass::kTank), true);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(72, GetTrainedSkill(mob.get(), ESkill::kPunch));
+}

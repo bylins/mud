@@ -87,6 +87,17 @@ TEST_F(MobClassesLoaderTest, Reload_OldParamFormat_Refused) {
 	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kTank));
 }
 
+// Skills take cap_percent now. A skill with the old base and increments must not be read as a zero share:
+// the class is a parse error, and a reload keeps the classes already loaded.
+TEST_F(MobClassesLoaderTest, Reload_OldSkillFormat_Refused) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_skill_format.xml"));
+
+	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
+	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kTank));
+}
+
 // The shipped cfg/mob_classes.xml is in the current format: every <mobclass> in it loads. A class that
 // fails to parse (an old attribute, a typo) is dropped from the table, and its mobs would silently fall
 // back to kUndefined or not be recalculated at all.
@@ -126,7 +137,7 @@ TEST_F(MobClassesLoaderTest, MissingSection_LaterSectionsStillParsed) {
 	ASSERT_TRUE(no_savings.has_hit_points);
 	EXPECT_FLOAT_EQ(13, no_savings.hit_points.base);
 	EXPECT_STREQ("TrashEng", no_savings.GetAbbr());
-	EXPECT_FLOAT_EQ(14, no_savings.mob_skills_map.at(ESkill::kPunch).base);
+	EXPECT_FLOAT_EQ(17.5, no_savings.mob_skills_map.at(ESkill::kPunch).cap_percent);
 	EXPECT_FLOAT_EQ(15, no_savings.mob_spells_map.at(ESpell::kCureLight).base);
 	EXPECT_EQ(46, no_savings.mob_feats_map.at(EFeat::kBerserker));
 

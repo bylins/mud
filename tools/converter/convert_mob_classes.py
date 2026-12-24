@@ -19,6 +19,16 @@ threshold being at least 1.
 <global_vars>: low_level_threshold 25, remorts_per_dungeon_difficulty 1, boss_add_remorts takes the old
 boss_add_lvl, remort_weight_in_levels 1.
 
+Skills, the second stage: a skill is a share of the skill cap (cap_percent), the cap being the one of
+cfg/skills.xml <skill_cap> without wisdom: (80 + 5 * R) * L / 30. The share is the skill's value at level
+30 with 0 remorts divided by 80, so a mob without remorts gets the same skill as before at any level. The
+remort growth of the old value is not kept: the cap grows by 5 per remort instead. The skills whose
+remort growth changes are listed on stderr. A deviation becomes percentage points of the cap at level 30
+with 0 remorts.
+
+The stages run as needed: a file in the oldest format goes through both, a file with the new parameters
+but the old skills only through the second one.
+
 The file is rewritten as text: comments and layout stay as they are.
 
 Usage: convert_mob_classes.py <input> [-o <output>]   (without -o the input is rewritten in place)
@@ -37,6 +47,13 @@ GLOBAL_VARS_RE = re.compile(r'(?P<indent>[ \t]*)<global_vars>.*?</global_vars>',
 # Remorts an old mob could have; the low slope is checked against it.
 OLD_REMORT_MAX = 100
 
+# The shipped <skill_cap> of cfg/skills.xml: start, remort_increment, full_level.
+SKILL_CAP_START = 80
+SKILL_CAP_REMORT_INCREMENT = 5
+SKILL_CAP_FULL_LEVEL = 30
+LOW_LEVEL_THRESHOLD = 25
+SKILL_RE = re.compile(r'<skill\b([^>]*?)\s*/>')
+
 
 def fmt(value):
     # 10 decimals: base / 30 is rarely a short decimal, and the engine rounds the sum once at the end.
@@ -53,6 +70,8 @@ class Converter:
         self.params = 0
         self.feats = 0
         self.approximated = []
+        self.skills = 0
+        self.skill_growth = []
         self.mob_class = '?'
 
     def convert_param(self, match):
@@ -94,6 +113,33 @@ class Converter:
         min_level = 30 + max(1, int(attrs['threshold_mort']))
         return '<feat id="%s" min_level="%d"/>' % (attrs['id'], min_level)
 
+    def convert_skill(self, match):
+        attrs = attrs_of(match.group(1))
+        if 'base' not in attrs:
+            return match.group(0)
+        value = lambda key: float(attrs.get(key, 0))
+        low = LOW_LEVEL_THRESHOLD - 1
+        high = SKILL_CAP_FULL_LEVEL - LOW_LEVEL_THRESHOLD
+        # The first stage writes base / 30 with 10 decimals; the sums are rounded back to whole values.
+        at_full_level = round(value('base') + value('low_level_increment') * low
+                              + value('high_level_increment') * high, 6)
+        per_remort = round(value('remort_increment') + value('low_level_remort_increment') * low
+                           + value('high_level_remort_increment') * high, 6)
+        percent = round(at_full_level * 100 / SKILL_CAP_START, 4)
+        new_per_remort = SKILL_CAP_REMORT_INCREMENT * percent / 100
+        if abs(per_remort - new_per_remort) > 1e-6:
+            self.skill_growth.append('%s skill %s: %s at level 30, %s per remort, now %s per remort'
+                                     % (self.mob_class, attrs.get('id', '?'), fmt(at_full_level),
+                                        fmt(per_remort), fmt(new_per_remort)))
+        text = 'id="%s" cap_percent="%s"' % (attrs.get('id'), fmt(percent))
+        deviation = value('deviation')
+        if deviation != 0:
+            # 0 -- skill points, 1 -- percent of the value
+            points = deviation if int(value('deviation_type')) == 0 else at_full_level * deviation / 100
+            text += ' deviation="%d"' % round(points * 100 / SKILL_CAP_START)
+        self.skills += 1
+        return '<skill %s/>' % text
+
     def convert_global_vars(self, text):
         match = GLOBAL_VARS_RE.search(text)
         if not match:
@@ -109,21 +155,28 @@ class Converter:
                  f'{indent}</global_vars>')
         return text[:match.start()] + block + text[match.end():]
 
-    def convert(self, text):
-        if 'low_increment=' not in text and 'threshold_mort=' not in text:
-            sys.exit('the file is already in the new format')
-        text = self.convert_global_vars(text)
+    def by_class(self, text, convert_block):
         # Class by class, to name the class in the report.
         out = []
         pos = 0
         for match in re.finditer(r'<mobclass\b[^>]*\bid="(\w+)"[^>]*>.*?</mobclass>', text, re.S):
             out.append(text[pos:match.start()])
             self.mob_class = match.group(1)
-            block = PARAM_RE.sub(self.convert_param, match.group(0))
-            out.append(FEAT_RE.sub(self.convert_feat, block))
+            out.append(convert_block(match.group(0)))
             pos = match.end()
         out.append(text[pos:])
         return ''.join(out)
+
+    def convert(self, text):
+        old_params = 'low_increment=' in text or 'threshold_mort=' in text
+        old_skills = any('base' in attrs_of(m.group(1)) for m in SKILL_RE.finditer(text))
+        if not old_params and not old_skills:
+            sys.exit('the file is already in the new format')
+        if old_params:
+            text = self.convert_global_vars(text)
+            text = self.by_class(text, lambda block: FEAT_RE.sub(self.convert_feat,
+                                                                 PARAM_RE.sub(self.convert_param, block)))
+        return self.by_class(text, lambda block: SKILL_RE.sub(self.convert_skill, block))
 
 
 def main():
@@ -139,11 +192,17 @@ def main():
     with open(args.output or args.input, 'w', encoding='utf-8') as f:
         f.write(result)
 
-    print('%d parameters, %d feats converted.' % (converter.params, converter.feats), file=sys.stderr)
+    print('%d parameters, %d feats, %d skills converted.' % (converter.params, converter.feats, converter.skills),
+          file=sys.stderr)
     if converter.approximated:
         print('%d parameters had two remort slopes; the low slope is kept, exact up to the threshold:'
               % len(converter.approximated), file=sys.stderr)
         for line in converter.approximated:
+            print('  ' + line, file=sys.stderr)
+    if converter.skill_growth:
+        print('%d skills grow per remort differently now (by the skill cap):' % len(converter.skill_growth),
+              file=sys.stderr)
+        for line in converter.skill_growth:
             print('  ' + line, file=sys.stderr)
 
 

@@ -44,16 +44,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -139,16 +139,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -234,16 +234,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -329,16 +329,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -424,16 +424,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -519,16 +519,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -614,17 +614,17 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kBackstab" base="0.6666666667" low_level_increment="0.6666666667" high_level_increment="0.6666666667" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kBackstab" cap_percent="25"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -709,16 +709,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -804,16 +804,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>
@@ -899,16 +899,16 @@
         </savings>
 
         <skills>
-            <skill id="kUndefined" base="2.3333333333" low_level_increment="2.3333333333" high_level_increment="2.3333333333" remort_increment="0.0933333333" low_level_remort_increment="0.0933333333" high_level_remort_increment="0.0933333333"/>
-            <skill id="kPunch" base="2.6666666667" low_level_increment="2.6666666667" high_level_increment="2.6666666667"/>
-            <skill id="kAirMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kFireMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kWaterMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kEarthMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLightMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kDarkMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kMindMagic" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333"/>
-            <skill id="kLifeMagic" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333" remort_increment="0.0233333333" low_level_remort_increment="0.0233333333" high_level_remort_increment="0.0233333333"/>
+            <skill id="kUndefined" cap_percent="87.5"/>
+            <skill id="kPunch" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="1.25"/>
+            <skill id="kFireMagic" cap_percent="1.25"/>
+            <skill id="kWaterMagic" cap_percent="1.25"/>
+            <skill id="kEarthMagic" cap_percent="1.25"/>
+            <skill id="kLightMagic" cap_percent="1.25"/>
+            <skill id="kDarkMagic" cap_percent="1.25"/>
+            <skill id="kMindMagic" cap_percent="1.25"/>
+            <skill id="kLifeMagic" cap_percent="12.5"/>
         </skills>
 
         <spells>

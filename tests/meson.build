@@ -240,6 +240,8 @@ files_to_copy = [
     ['data/mob_classes/test_autobalance.xml', 'data/mob_classes/test_autobalance.xml'],
     ['data/mob_classes/test_formula.xml', 'data/mob_classes/test_formula.xml'],
     ['data/mob_classes/test_old_param_format.xml', 'data/mob_classes/test_old_param_format.xml'],
+    ['data/mob_classes/test_old_skill_format.xml', 'data/mob_classes/test_old_skill_format.xml'],
+    ['data/mob_classes/test_skills.xml', 'data/mob_classes/test_skills.xml'],
     ['data/mob_classes/test_old_global_names.xml', 'data/mob_classes/test_old_global_names.xml'],
     ['data/msg_container/test_messages.xml', 'data/msg_container/test_messages.xml'],
 ]
