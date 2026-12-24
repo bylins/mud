@@ -4,6 +4,7 @@ url = https://github.com/fmtlib/fmt.git
 revision = 12.2.1
 depth = 1
 patch_directory = fmt
+diff_files = fmt/0001-fix-uint128-operator.patch
 wrapdb_version = 12.2.1
 
 [provide]
