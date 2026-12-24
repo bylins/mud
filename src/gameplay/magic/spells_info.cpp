@@ -143,6 +143,8 @@ bool RebuildAndCommitLuaRegistry(const std::filesystem::path &directory, const c
 	const auto handler_count = lua_registry.handler_names.size();
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(lua_registry.candidate));
 	LogLuaRegistryLoaded(handler_count, operation);
+	// The editor's ManualHandler list is built from the live registry; refresh it with the new names.
+	vedun::RegisterEditorEnums();
 	return true;
 }
 
@@ -158,11 +160,14 @@ void SpellsLoader::Load(DataNode data) {
 	if (!lua_registry.success) {
 		err_log("Lua manual handler registry load failed: %s. C++ fallback remains active.",
 				lua_registry.error.c_str());
-	} else {
-		std::string handler_error;
-		if (!ValidateManualHandlerNames(data, lua_registry.handler_names, handler_error)) {
-			err_log("Spell configuration validation failed: %s", handler_error.c_str());
-		}
+	}
+	// Without a Lua registry the names are checked against the C++ handlers alone, so a typo in
+	// <manual_cast> is still logged.
+	std::string handler_error;
+	const std::vector<std::string> no_lua_handlers;
+	if (!ValidateManualHandlerNames(data, lua_registry.success ? lua_registry.handler_names : no_lua_handlers,
+			handler_error)) {
+		err_log("Spell configuration validation failed: %s", handler_error.c_str());
 	}
 	MUD::Spells().Init(data.Children());
 	if (lua_registry.success) {

@@ -2882,15 +2882,6 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 
 } // namespace
 
-CharData *ResolveCharacterByUid(long uid)
-{
-	// find_char ищет по индексу, а не обходом character_list: обход стоил миллисекунды на каждое
-	// обращение Lua к персонажу, и удаление сотен мобов растягивало пульс на сотни мс. И не отдаёт
-	// персонажа, уже вынесенного из комнаты, но ещё не вычищенного из списков.
-	auto *character = find_char(uid);
-	return character && !character->purged() ? character : nullptr;
-}
-
 bool CanLuaTriggerWait(Trigger *trigger)
 {
 	return trigger
@@ -2904,6 +2895,15 @@ bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses)
 }
 
 #endif // WITH_LUAJIT_PROTOTYPE
+
+CharData *ResolveCharacterByUid(long uid)
+{
+	// find_char ищет по индексу, а не обходом character_list: обход стоил миллисекунды на каждое
+	// обращение Lua к персонажу, и удаление сотен мобов растягивало пульс на сотни мс. И не отдаёт
+	// персонажа, уже вынесенного из комнаты, но ещё не вычищенного из списков.
+	auto *character = find_char(uid);
+	return character && !character->purged() ? character : nullptr;
+}
 
 int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, int exec_depth, LuaProcedureFrame *procedure)
 {

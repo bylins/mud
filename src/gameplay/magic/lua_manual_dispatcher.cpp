@@ -90,10 +90,8 @@ struct LuaManualRuntime {
 };
 
 CharData *FindRuntimeCharacter(long uid) {
-	// find_char looks only at the uid index (no walk over the world for a stale uid) and refuses a
-	// character already taken out of its room but not yet purged from the lists.
-	auto *character = find_char(uid);
-	return character && !character->purged() ? character : nullptr;
+	// The same lookup Lua triggers use, so the rule lives in one place.
+	return lua_scripting::ResolveCharacterByUid(uid);
 }
 
 ObjData *FindRuntimeObject(std::uint64_t id) {
@@ -1573,12 +1571,15 @@ void ApplyLuaSpellOutputs(ActionContext &ctx, const lua_scripting::LuaSpellHandl
 }
 
 // A runtime error stops the handler without the C++ fallback (the effect may be half applied), so
-// at least say so: the caster hears that the spell failed, the gods get the reason (at err_log's
-// visibility, once a minute per handler; the engine logs every failure to syslog itself).
+// at least say so: the caster hears that the spell failed (once per cast, not once per target of an
+// area spell), the gods get the reason (at err_log's visibility, once a minute per handler; the
+// engine logs every failure to syslog itself).
 void ReportLuaRuntimeError(std::string_view handler_name, const ActionContext &ctx, const std::string &error) {
 	static LuaRuntimeErrorThrottle throttle;
+	static LuaCasterErrorNotice caster_notice;
 	CharData *caster = ctx.caster();
-	if (caster && !caster->purged()) {
+	if (caster && !caster->purged()
+			&& caster_notice.Allow(caster->get_uid(), GlobalObjects::heartbeat().global_pulse_number())) {
 		SendMsgToChar("Что-то пошло не так, заклинание не сработало.\r\n", caster);
 	}
 	if (!throttle.Allow(handler_name, LuaRuntimeErrorThrottle::Clock::now())) {
@@ -1606,6 +1607,15 @@ bool LuaRuntimeErrorThrottle::Allow(std::string_view handler_name, Clock::time_p
 	}
 	it->second = now;
 	return true;
+}
+
+bool LuaCasterErrorNotice::Allow(long caster_uid, unsigned long pulse) {
+	if (!has_pulse_ || pulse != pulse_) {
+		pulse_ = pulse;
+		has_pulse_ = true;
+		told_.clear();
+	}
+	return told_.insert(caster_uid).second;
 }
 
 LuaManualResult LuaManualDispatcher::Run(std::string_view handler_name, ActionContext &ctx) {

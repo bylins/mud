@@ -73,6 +73,10 @@ class LuaScriptEngine {
 	static void HeartbeatCleanup();
 };
 
+// Единое правило поиска персонажа по uid для Lua (триггеры и заклинания): только по индексу
+// (find_char), без вынесенных из комнаты и вычищенных.
+CharData *ResolveCharacterByUid(long uid);
+
 void PrintLuaWorldVars(CharData *ch, std::optional<long> context);
 
 } // namespace lua_scripting

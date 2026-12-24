@@ -798,7 +798,7 @@
 		<name val="оживить труп" />
 		<message type="kSummonToRoom" val="$n оживил труп!" />
 		<message type="kSummonToRoom" val="$n плюнул$g в тлен и ударил$g посохом. Мороз продрал по коже, когда лик мертвеца обратился к живому." />
-		<message type="kSummonToRoom" val="Чёрное слово сорвалось с уст $n - и мёртвая плоть поднялась, отряхая червей." />
+		<message type="kSummonToRoom" val="Чёрное слово сорвалось с уст $n1 - и мёртвая плоть поднялась, отряхая червей." />
 		<message type="kSummonToRoom" val="$n дыхнул гнильцой и мертвец восстал на костях своих, повинуясь хозяину." />
 		<message type="kCastPhraseHeathen" val="воскресе из мертвых" />
 		<message type="kCastPhraseChristian" val="... оживут мертвецы Твои, восстанут мертвые тела!" />

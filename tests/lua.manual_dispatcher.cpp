@@ -8,6 +8,7 @@
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/mechanics/liquid.h"
 
+#include "engine/olc/vedun/enum_registry.h"
 #include "engine/core/char_handler.h"
 #include "engine/core/obj_handler.h"
 #include "engine/db/db.h"
@@ -267,6 +268,25 @@ TEST_F(LuaManualRegistryTest, DisableAndEnableRenameFileAndRebuildRegistry) {
 	EXPECT_TRUE(lua_scripting::LuaScriptEngine::DisabledSpellHandlerNames(directory_).empty());
 }
 
+TEST_F(LuaManualRegistryTest, DisableAndEnableRefreshEditorHandlerList) {
+	Write("TestEditorToggle.lua", "return function(ctx) return true end\n");
+	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
+	ASSERT_TRUE(loaded.success) << loaded.error;
+	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
+	vedun::RegisterEditorEnums();
+	const auto &editor = vedun::EnumRegistry::Instance();
+	ASSERT_TRUE(editor.ValueOf("ManualHandler", "TestEditorToggle").has_value());
+
+	const auto off = spells::SetLuaSpellHandlerEnabled("TestEditorToggle", false, directory_);
+	ASSERT_TRUE(off.success) << off.error;
+	EXPECT_FALSE(editor.ValueOf("ManualHandler", "TestEditorToggle").has_value());
+	EXPECT_TRUE(editor.ValueOf("ManualHandler", "SpellCreateWater").has_value());
+
+	const auto on = spells::SetLuaSpellHandlerEnabled("TestEditorToggle", true, directory_);
+	ASSERT_TRUE(on.success) << on.error;
+	EXPECT_TRUE(editor.ValueOf("ManualHandler", "TestEditorToggle").has_value());
+}
+
 TEST_F(LuaManualRegistryTest, EnablingBrokenHandlerKeepsItDisabled) {
 	Write("TestKeep.lua", "return function(ctx) return true end\n");
 	Write("TestBroken.lua.off", "return function(ctx) if then end\n");
@@ -401,6 +421,15 @@ TEST(LuaRuntimeErrorThrottle, ReportsEachHandlerOncePerInterval) {
 	EXPECT_TRUE(throttle.Allow("SpellB", start + std::chrono::seconds(1)));
 	EXPECT_TRUE(throttle.Allow("SpellA", start + LuaRuntimeErrorThrottle::kInterval));
 	EXPECT_FALSE(throttle.Allow("SpellA", start + LuaRuntimeErrorThrottle::kInterval + std::chrono::seconds(1)));
+}
+
+TEST(LuaCasterErrorNotice, TellsEachCasterOncePerPulse) {
+	LuaCasterErrorNotice notice;
+	EXPECT_TRUE(notice.Allow(1, 100));
+	EXPECT_FALSE(notice.Allow(1, 100));	// следующая цель того же площадного каста
+	EXPECT_TRUE(notice.Allow(2, 100));
+	EXPECT_TRUE(notice.Allow(1, 101));	// новый каст
+	EXPECT_FALSE(notice.Allow(1, 101));
 }
 
 TEST_F(LuaManualRegistryTest, CompilesCachesAndExecutesHandler) {
