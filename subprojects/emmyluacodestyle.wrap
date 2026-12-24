@@ -4,6 +4,7 @@ url = https://github.com/CppCXY/EmmyLuaCodeStyle.git
 revision = 1.6.0
 depth = 1
 patch_directory = emmyluacodestyle
+diff_files = emmyluacodestyle/0001-fix-missing-includes.patch
 wrapdb_version = 1.6.0
 
 [provide]
