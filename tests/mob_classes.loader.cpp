@@ -191,4 +191,90 @@ TEST_F(MobClassesLoaderTest, MissingSection_LaterSectionsStillParsed) {
 	EXPECT_EQ(56, no_skills.mob_feats_map.at(EFeat::kBerserker));
 }
 
+// ---- Vedun editor ("vedun mobclass") ----
+
+// The shipped file has no problem the editor would refuse: otherwise no edit of it could be saved.
+TEST_F(MobClassesLoaderTest, Vedun_ShippedConfig_Valid) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode doc(std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.xml");
+	const auto result = loader.Validate(doc);
+	EXPECT_TRUE(result.ok) << result.error;
+}
+
+// The dry run changes nothing: the files have other global values and group modes, and the live ones stay.
+TEST_F(MobClassesLoaderTest, Vedun_Validate_DoesNotApply) {
+	using mob_classes::EGroupMode;
+	using mob_classes::EParamGroup;
+	using mob_classes::GetRegularZoneGroupMode;
+	mob_classes::MobClassesLoader loader;
+	ASSERT_EQ(EGroupMode::kExact, GetRegularZoneGroupMode(EParamGroup::kResistances));
+	parser_wrapper::DataNode updated("data/mob_classes/test_updated.xml");
+	EXPECT_TRUE(loader.Validate(updated).ok);
+	parser_wrapper::DataNode groups("data/mob_classes/test_regular_zone_groups.xml");   // resistances: floor
+	(void) loader.Validate(groups);
+	EXPECT_EQ(20, mob_classes::GetLowLevelThreshold());
+	EXPECT_EQ(EGroupMode::kExact, GetRegularZoneGroupMode(EParamGroup::kResistances));
+}
+
+// Whatever the loader would log or drop a class for refuses the save, with the place named.
+TEST_F(MobClassesLoaderTest, Vedun_Validate_RefusesBrokenClass) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode doc("data/mob_classes/test_old_skill_format.xml");
+	const auto result = loader.Validate(doc);
+	EXPECT_FALSE(result.ok);
+	EXPECT_NE(std::string::npos, result.error.find("kTank")) << result.error;
+}
+
+TEST_F(MobClassesLoaderTest, Vedun_Validate_RefusesUnknownGroup) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode doc("data/mob_classes/test_regular_zone_groups.xml");
+	const auto result = loader.Validate(doc);
+	EXPECT_FALSE(result.ok);
+	EXPECT_NE(std::string::npos, result.error.find("no_such_group")) << result.error;
+}
+
+TEST_F(MobClassesLoaderTest, Vedun_Validate_RefusesOldGlobalVars) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode doc("data/mob_classes/test_old_global_vars.xml");
+	EXPECT_FALSE(loader.Validate(doc).ok);
+}
+
+// Two classes with one id: the loader would keep the first and drop the second without a word.
+TEST_F(MobClassesLoaderTest, Vedun_Validate_RefusesDuplicateClass) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode doc("data/mob_classes/test_updated.xml");
+	auto duplicate = doc.AddChild("mobclass");
+	duplicate.SetValue("id", "kTrash");
+	const auto result = loader.Validate(doc);
+	EXPECT_FALSE(result.ok);
+	EXPECT_NE(std::string::npos, result.error.find("kTrash")) << result.error;
+}
+
+// Root sections are found by tag name, classes by id; ids resolve case-insensitively.
+TEST_F(MobClassesLoaderTest, Vedun_FindAndCanonicalId) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode doc("data/mob_classes/test_updated.xml");
+	EXPECT_STREQ("global_vars", loader.FindElementNode(doc, "global_vars").GetName());
+	EXPECT_STREQ("regular_zone_groups", loader.FindElementNode(doc, "regular_zone_groups").GetName());
+	EXPECT_STREQ("kTrash", loader.FindElementNode(doc, "kTrash").GetValue("id"));
+	EXPECT_TRUE(loader.FindElementNode(doc, "kTank").IsEmpty());
+	EXPECT_TRUE(loader.FindElementNode(doc, "cleaning_rules").IsEmpty());
+
+	EXPECT_EQ("cleaning_rules", loader.CanonicalElementId("CLEANING_RULES"));
+	EXPECT_EQ("kTank", loader.CanonicalElementId("ktank"));
+	EXPECT_EQ("", loader.CanonicalElementId("kNoSuchClass"));
+}
+
+// A missing section or class is created empty and is then found where the editor looks for it.
+TEST_F(MobClassesLoaderTest, Vedun_CreateElement) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode doc("data/mob_classes/test_updated.xml");
+	EXPECT_FALSE(loader.CreateElementNode(doc, "kTank").IsEmpty());
+	EXPECT_FALSE(loader.CreateElementNode(doc, "cleaning_rules").IsEmpty());
+	EXPECT_STREQ("kTank", loader.FindElementNode(doc, "kTank").GetValue("id"));
+	EXPECT_STREQ("cleaning_rules", loader.FindElementNode(doc, "cleaning_rules").GetName());
+	const auto result = loader.Validate(doc);
+	EXPECT_TRUE(result.ok) << result.error;
+}
+
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

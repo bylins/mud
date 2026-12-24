@@ -15,9 +15,13 @@
 #include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/core/remort.h"
 
+#include <fmt/format.h>
+
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
+#include <set>
 #include <string>
 #include <type_traits>
 
@@ -51,20 +55,22 @@ using MobItemPtr = MobClassInfoBuilder::ItemPtr;
 
 namespace {
 
-    // Последний "низкий" уровень параметров класса
-    int g_low_level_threshold = 25;
-
-    // Сколько перевоплощений добавляет одна ступень сложности данжа
-    int g_remorts_per_dungeon_difficulty = 1;
-
-    // Сколько перевоплощений дополнительно получает моб с ролью kBoss
-    int g_boss_add_remorts = 0;
-
-    // Сколько уровней стоит одно перевоплощение в эффективном уровне
-    double g_remort_weight_in_levels = 1.0;
+    // Глобальные параметры пересчёта, раздел <global_vars>.
+    struct GlobalVars {
+        // Последний "низкий" уровень параметров класса
+        int low_level_threshold{25};
+        // Сколько перевоплощений добавляет одна ступень сложности данжа
+        int remorts_per_dungeon_difficulty{1};
+        // Сколько перевоплощений дополнительно получает моб с ролью kBoss
+        int boss_add_remorts{0};
+        // Сколько уровней стоит одно перевоплощение в эффективном уровне
+        double remort_weight_in_levels{1.0};
+    };
+    GlobalVars g_global_vars;
 
     // Группы, которые пересчёт трогает в обычной зоне, и их режим (<regular_zone_groups>).
-    std::map<EParamGroup, EGroupMode> g_regular_zone_groups;
+    using RegularZoneGroups = std::map<EParamGroup, EGroupMode>;
+    RegularZoneGroups g_regular_zone_groups;
 
     // Имена групп -- имена разделов <mobclass>.
     constexpr std::pair<const char *, EParamGroup> kParamGroupNames[] = {
@@ -78,13 +84,13 @@ namespace {
         {"feats", EParamGroup::kFeats},
     };
 
-    // Читает <name val="..."/> из <global_vars>. Нет элемента или число битое -- ошибка в лог, значение
+    // Читает <name val="..."/> из <global_vars>. Нет элемента или число битое -- запись в problems, значение
     // остаётся прежним. Значение ниже min считается равным min.
     template<typename T>
-    void ReadGlobalVar(DataNode global_vars, const char *name, T &value, T min) {
+    void ReadGlobalVar(DataNode global_vars, const char *name, T &value, T min, std::vector<std::string> &problems) {
         if (!global_vars.GoToChild(name)) {
-            err_log("mob_classes.xml: в <global_vars> нет <%s val=\"...\"/>, оставляю прежнее значение (%s).",
-                    name, std::to_string(value).c_str());
+            problems.push_back(fmt::format("в <global_vars> нет <{} val=\"...\"/>, оставляю прежнее значение ({}).",
+                                           name, value));
             return;
         }
         try {
@@ -95,9 +101,109 @@ namespace {
                 value = std::max(min, parse::ReadAsDouble(text));
             }
         } catch (...) {
-            err_log("mob_classes.xml: некорректный <%s val=\"...\"/>, оставляю прежнее значение (%s).",
-                    name, std::to_string(value).c_str());
+            problems.push_back(fmt::format("некорректный <{} val=\"...\"/>, оставляю прежнее значение ({}).",
+                                           name, value));
         }
+    }
+
+    // Читает <global_vars>, начиная с прежних значений current: чего в файле нет или что не читается, остаётся
+    // прежним. Ошибки дописываются в problems.
+    GlobalVars ParseGlobalVars(DataNode data, GlobalVars current, std::vector<std::string> &problems) {
+        if (!data.GoToChild("global_vars")) {
+            problems.emplace_back("нет раздела <global_vars>, оставляю прежние значения.");
+            return current;
+        }
+
+        // Старый формат хранил значения в атрибутах: <global_vars lvl_per_difficulty="5" boss_add_lvl="5"/>.
+        // Молча его не читаем и не пропускаем: иначе мобы тихо потеряли бы сложность и добавку босса.
+        if (!parse::AttrStr(data, "lvl_per_difficulty").empty() || !parse::AttrStr(data, "boss_add_lvl").empty()) {
+            problems.emplace_back("формат <global_vars> сменился, значения теперь задаются вложенными тегами: "
+                                  "<low_level_threshold val=\"25\"/> <remorts_per_dungeon_difficulty val=\"1\"/> "
+                                  "<boss_add_remorts val=\"0\"/> <remort_weight_in_levels val=\"1\"/>.");
+        }
+        // Сложность и добавка босса теперь в перевоплощениях, а не в уровнях: старые имена не читаем, чтобы
+        // уровни не стали перевоплощениями незаметно.
+        for (const char *old_name : {"lvl_per_dungeon_difficulty", "boss_add_lvl"}) {
+            if (data.GoToChild(old_name)) {
+                data.GoToParent();
+                problems.push_back(fmt::format("<{}> больше не читается: сложность и добавка босса задаются в "
+                                               "перевоплощениях, <remorts_per_dungeon_difficulty> и "
+                                               "<boss_add_remorts>.", old_name));
+            }
+        }
+
+        ReadGlobalVar(data, "low_level_threshold", current.low_level_threshold, 1, problems);
+        ReadGlobalVar(data, "remorts_per_dungeon_difficulty", current.remorts_per_dungeon_difficulty, 0, problems);
+        ReadGlobalVar(data, "boss_add_remorts", current.boss_add_remorts, 0, problems);
+        ReadGlobalVar(data, "remort_weight_in_levels", current.remort_weight_in_levels, 0.0, problems);
+        return current;
+    }
+
+    // Нет раздела -- в обычной зоне пересчёт не трогает ни одной группы. Неизвестная группа или режим --
+    // запись в problems, и эта группа не включается: опечатка в режиме не должна молча стать "не хуже таблицы".
+    RegularZoneGroups ParseRegularZoneGroups(DataNode data, std::vector<std::string> &problems) {
+        RegularZoneGroups groups;
+        if (!data.GoToChild("regular_zone_groups")) {
+            return groups;
+        }
+        for (const auto &group_node : data.Children("group")) {
+            const std::string id = group_node.GetValue("id");
+            const auto name = std::find_if(std::begin(kParamGroupNames), std::end(kParamGroupNames),
+                                           [&id](const auto &entry) { return id == entry.first; });
+            if (name == std::end(kParamGroupNames)) {
+                problems.push_back(fmt::format("<regular_zone_groups>: неизвестная группа '{}', пропускаю.", id));
+                continue;
+            }
+            const std::string mode = group_node.GetValue("mode");
+            if (mode.empty() || mode == "floor") {
+                groups[name->second] = EGroupMode::kFloor;
+            } else if (mode == "exact") {
+                groups[name->second] = EGroupMode::kExact;
+            } else {
+                problems.push_back(fmt::format("<regular_zone_groups>: у группы '{}' неизвестный режим '{}' (floor "
+                                               "или exact), пропускаю.", id, mode));
+            }
+        }
+        return groups;
+    }
+
+    // Разделы корня mob_classes.xml, разобранные без применения.
+    struct RootSections {
+        GlobalVars global_vars;
+        RegularZoneGroups regular_zone_groups;
+        CleaningRules cleaning_rules;
+    };
+
+    RootSections ParseRootSections(DataNode data, std::vector<std::string> &problems) {
+        RootSections sections;
+        sections.global_vars = ParseGlobalVars(data, g_global_vars, problems);
+        sections.regular_zone_groups = ParseRegularZoneGroups(data, problems);
+        sections.cleaning_rules = ParseCleaningRules(data, problems);
+        return sections;
+    }
+
+    // Разбирает разделы корня, пишет их ошибки в лог и делает их действующими.
+    void LoadRootSections(DataNode data) {
+        std::vector<std::string> problems;
+        auto sections = ParseRootSections(data, problems);
+        for (const auto &problem : problems) {
+            err_log("mob_classes.xml: %s", problem.c_str());
+        }
+        g_global_vars = sections.global_vars;
+        g_regular_zone_groups = std::move(sections.regular_zone_groups);
+        SetCleaningRules(std::move(sections.cleaning_rules));
+    }
+
+    // Разделы корня, которые редактор Ведун правит как отдельные элементы (ключ -- имя тега).
+    const std::vector<cfg_manager::EditableElement> kRootSectionElements = {
+        {"global_vars", "Глобальные параметры пересчёта"},
+        {"regular_zone_groups", "Группы, пересчитываемые в обычных зонах"},
+        {"cleaning_rules", "Правила чистки умений и заклинаний"},
+    };
+
+    bool IsRootSection(const std::string &id) {
+        return std::any_of(kRootSectionElements.begin(), kRootSectionElements.end(),
+                           [&id](const auto &element) { return element.id == id; });
     }
 
     // Атрибуты параметра класса. Прибавки необязательны (по умолчанию 0), base обязателен.
@@ -159,19 +265,19 @@ namespace {
 } // namespace
 
 int GetLowLevelThreshold() {
-    return g_low_level_threshold;
+    return g_global_vars.low_level_threshold;
 }
 
 int GetRemortsPerDungeonDifficulty() {
-    return g_remorts_per_dungeon_difficulty;
+    return g_global_vars.remorts_per_dungeon_difficulty;
 }
 
 int GetBossAddRemorts() {
-    return g_boss_add_remorts;
+    return g_global_vars.boss_add_remorts;
 }
 
 double GetRemortWeightInLevels() {
-    return g_remort_weight_in_levels;
+    return g_global_vars.remort_weight_in_levels;
 }
 
 std::optional<EGroupMode> GetRegularZoneGroupMode(EParamGroup group) {
@@ -183,7 +289,7 @@ std::optional<EGroupMode> GetRegularZoneGroupMode(EParamGroup group) {
 }
 
 int CalcEffectiveLevel(int level, int remorts) {
-    return level + static_cast<int>(std::lround(std::max(0, remorts) * g_remort_weight_in_levels));
+    return level + static_cast<int>(std::lround(std::max(0, remorts) * g_global_vars.remort_weight_in_levels));
 }
 
 namespace {
@@ -193,8 +299,8 @@ constexpr double kRoundingNudge = 1e-6;
 int MobClassInfo::ParametersData::Calc(int level, int remorts) const {
     level = std::max(1, level);
     remorts = std::max(0, remorts);
-    const int low = std::min(level, g_low_level_threshold) - 1;
-    const int high = std::max(0, level - g_low_level_threshold);
+    const int low = std::min(level, g_global_vars.low_level_threshold) - 1;
+    const int high = std::max(0, level - g_global_vars.low_level_threshold);
     const double value = base
         + low_level_increment * low
         + high_level_increment * high
@@ -207,82 +313,90 @@ int MobClassInfo::ParametersData::Calc(int level, int remorts) const {
 // ------- Loader -------
 
 void MobClassesLoader::Load(DataNode data) {
-    ParseGlobalVarsFromRoot(data);
-    ParseRegularZoneGroups(data);
-    LoadCleaningRules(data);
+    LoadRootSections(data);
     MUD::MobClasses().Init(data.Children("mobclass"));
 }
 
 void MobClassesLoader::Reload(DataNode data) {
-    ParseGlobalVarsFromRoot(data);
-    ParseRegularZoneGroups(data);
-    LoadCleaningRules(data);
+    LoadRootSections(data);
     MUD::MobClasses().Reload(data.Children("mobclass"));
     // Таблица классов сменилась -- пересчитываем сбалансированные прототипы. Уже стоящие мобы остаются
     // какими были, новые грузятся по новой таблице. При загрузке мира это делается отдельно, после неё.
     mob_autobalance::RebuildAll();
 }
 
-void MobClassesLoader::ParseGlobalVarsFromRoot(DataNode &data) {
-    if (!data.GoToChild("global_vars")) {
-        err_log("mob_classes.xml: нет раздела <global_vars>, оставляю прежние значения.");
-        return;
-    }
+// ------- Редактор Ведун -------
 
-    // Старый формат хранил значения в атрибутах: <global_vars lvl_per_difficulty="5" boss_add_lvl="5"/>.
-    // Молча его не читаем и не пропускаем: иначе мобы тихо потеряли бы сложность и добавку босса.
-    if (!parse::AttrStr(data, "lvl_per_difficulty").empty() || !parse::AttrStr(data, "boss_add_lvl").empty()) {
-        err_log("mob_classes.xml: формат <global_vars> сменился, значения теперь задаются вложенными тегами: "
-                "<low_level_threshold val=\"25\"/> <remorts_per_dungeon_difficulty val=\"1\"/> "
-                "<boss_add_remorts val=\"0\"/> <remort_weight_in_levels val=\"1\"/>.");
+std::vector<cfg_manager::EditableElement> MobClassesLoader::ListElements() const {
+    auto elements = kRootSectionElements;
+    for (const auto &mob_class : MUD::MobClasses()) {
+        elements.push_back({NAME_BY_ITEM<EMobClass>(mob_class.GetId()), mob_class.GetName()});
     }
-    // Сложность и добавка босса теперь в перевоплощениях, а не в уровнях: старые имена не читаем, чтобы
-    // уровни не стали перевоплощениями незаметно.
-    for (const char *old_name : {"lvl_per_dungeon_difficulty", "boss_add_lvl"}) {
-        if (data.GoToChild(old_name)) {
-            data.GoToParent();
-            err_log("mob_classes.xml: <%s> больше не читается: сложность и добавка босса задаются в "
-                    "перевоплощениях, <remorts_per_dungeon_difficulty> и <boss_add_remorts>.", old_name);
-        }
-    }
-
-    ReadGlobalVar(data, "low_level_threshold", g_low_level_threshold, 1);
-    ReadGlobalVar(data, "remorts_per_dungeon_difficulty", g_remorts_per_dungeon_difficulty, 0);
-    ReadGlobalVar(data, "boss_add_remorts", g_boss_add_remorts, 0);
-    ReadGlobalVar(data, "remort_weight_in_levels", g_remort_weight_in_levels, 0.0);
-
-    data.GoToParent();
+    return elements;
 }
 
-// Нет раздела -- в обычной зоне пересчёт не трогает ни одной группы. Неизвестная группа или режим --
-// ошибка в лог, и эта группа не включается: опечатка в режиме не должна молча стать "не хуже таблицы".
-void MobClassesLoader::ParseRegularZoneGroups(DataNode &data) {
-    g_regular_zone_groups.clear();
-    if (!data.GoToChild("regular_zone_groups")) {
-        return;
-    }
-    for (const auto &group_node : data.Children("group")) {
-        const std::string id = group_node.GetValue("id");
-        const auto name = std::find_if(std::begin(kParamGroupNames), std::end(kParamGroupNames),
-                                       [&id](const auto &entry) { return id == entry.first; });
-        if (name == std::end(kParamGroupNames)) {
-            err_log("mob_classes.xml: <regular_zone_groups>: неизвестная группа '%s', пропускаю.", id.c_str());
+// Пробный разбор всего файла, ничего не меняя. Отказ -- на любой ошибке, которую загрузка записала бы в лог
+// или из-за которой выбросила бы класс: в редакторе это почти всегда опечатка, и сохранять её незачем.
+cfg_manager::ValidationResult MobClassesLoader::Validate(DataNode &doc) const {
+    std::vector<std::string> problems;
+    (void) ParseRootSections(doc, problems);
+    std::set<std::string> seen_classes;
+    for (const auto &node : doc.Children("mobclass")) {
+        const std::string id = node.GetValue("id");
+        if (!seen_classes.insert(id).second) {
+            problems.push_back(fmt::format("<mobclass id=\"{}\"> встречается дважды.", id));
             continue;
         }
-        const std::string mode = group_node.GetValue("mode");
-        EGroupMode group_mode;
-        if (mode.empty() || mode == "floor") {
-            group_mode = EGroupMode::kFloor;
-        } else if (mode == "exact") {
-            group_mode = EGroupMode::kExact;
-        } else {
-            err_log("mob_classes.xml: <regular_zone_groups>: у группы '%s' неизвестный режим '%s' (floor или "
-                    "exact), пропускаю.", id.c_str(), mode.c_str());
-            continue;
+        if (const auto error = MobClassInfoBuilder::FindError(node)) {
+            problems.push_back(fmt::format("<mobclass id=\"{}\">: {}", id, *error));
         }
-        g_regular_zone_groups[name->second] = group_mode;
     }
-    data.GoToParent();
+    if (problems.empty()) {
+        return {true, ""};
+    }
+    std::string error = "mob_classes: " + problems.front();
+    if (problems.size() > 1) {
+        error += fmt::format(" (и ещё ошибок: {})", problems.size() - 1);
+    }
+    return {false, error};
+}
+
+// Разделы корня ищутся по имени тега, классы -- по атрибуту id.
+DataNode MobClassesLoader::FindElementNode(DataNode root, const std::string &id) const {
+    const bool is_section = IsRootSection(id);
+    for (auto &child : root.Children()) {
+        if (is_section ? id == child.GetName()
+                       : std::strcmp(child.GetName(), "mobclass") == 0 && id == child.GetValue("id")) {
+            return child;
+        }
+    }
+    return DataNode{};
+}
+
+std::string MobClassesLoader::CanonicalElementId(const std::string &id) const {
+    for (const auto &element : kRootSectionElements) {
+        if (str_cmp(element.id, id) == 0) {
+            return element.id;
+        }
+    }
+    for (auto mob_class = EMobClass::kUndefined; mob_class < EMobClass::kTotal; ++mob_class) {
+        const auto &name = NAME_BY_ITEM<EMobClass>(mob_class);
+        if (str_cmp(name, id) == 0) {
+            return name;
+        }
+    }
+    return "";
+}
+
+// Недостающий раздел заводится пустым. Новый класс -- пустой <mobclass id="..."/>: пока его не заполнят,
+// он ничего не задаёт.
+DataNode MobClassesLoader::CreateElementNode(DataNode root, const std::string &id) const {
+    if (IsRootSection(id)) {
+        return root.AddChild(id);
+    }
+    auto node = root.AddChild("mobclass");
+    node.SetValue("id", id);
+    return node;
 }
 
 // ---------- Builder ----------
@@ -301,6 +415,15 @@ MobClassInfoBuilder::ItemPtr MobClassInfoBuilder::Build(DataNode &node) {
         err_log("Mob class parsing error (incorrect value '%s')", e.what());
         return nullptr;
     }
+}
+
+std::optional<std::string> MobClassInfoBuilder::FindError(DataNode node) {
+    try {
+        (void) ParseMobClass(node);
+    } catch (const std::exception &e) {
+        return e.what();
+    }
+    return std::nullopt;
 }
 
 MobClassInfoBuilder::ItemPtr MobClassInfoBuilder::ParseMobClass(DataNode node) {

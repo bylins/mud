@@ -34,6 +34,7 @@
 #include "gameplay/skills/skills.h"
 #include "utils/parser_wrapper.h"
 
+#include <string>
 #include <vector>
 
 class CharData;
@@ -55,9 +56,12 @@ struct CleaningRules {
 	std::vector<CleaningRule> regular_zone;
 };
 
-// Читает раздел <cleaning_rules> из корня mob_classes.xml и заменяет им действующие правила.
-// Нет раздела -- правил нет. Правило с ошибкой пропускается, о нём пишется в лог ошибок.
-void LoadCleaningRules(parser_wrapper::DataNode data);
+// Читает раздел <cleaning_rules> из корня mob_classes.xml, действующих правил не трогает. Нет раздела --
+// правил нет. Правило с ошибкой пропускается, а ошибка дописывается в problems.
+CleaningRules ParseCleaningRules(parser_wrapper::DataNode data, std::vector<std::string> &problems);
+
+// Заменяет действующие правила.
+void SetCleaningRules(CleaningRules rules);
 
 const CleaningRules &GetCleaningRules();
 

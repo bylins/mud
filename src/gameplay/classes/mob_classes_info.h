@@ -70,13 +70,21 @@ enum class EGroupMode {
 // в обычной зоне не трогает: nullopt. В данже пересчитываются все группы, ровно по таблице.
 std::optional<EGroupMode> GetRegularZoneGroupMode(EParamGroup group);
 
-class MobClassesLoader : virtual public cfg_manager::ICfgLoader {
+// Загрузчик mob_classes.xml. В редакторе Ведун -- набор "mobclass": разделы корня (global_vars,
+// regular_zone_groups, cleaning_rules) и классы <mobclass>.
+class MobClassesLoader : virtual public cfg_manager::IEditableCfgLoader {
 public:
     void Load(parser_wrapper::DataNode data) final;
     void Reload(parser_wrapper::DataNode data) final;
-private:
-    void ParseGlobalVarsFromRoot(parser_wrapper::DataNode &data);
-    static void ParseRegularZoneGroups(parser_wrapper::DataNode &data);
+
+    [[nodiscard]] std::string EditableWhat() const final { return "mobclass"; }
+    [[nodiscard]] std::vector<cfg_manager::EditableElement> ListElements() const final;
+    [[nodiscard]] cfg_manager::ValidationResult Validate(parser_wrapper::DataNode &doc) const final;
+    [[nodiscard]] parser_wrapper::DataNode FindElementNode(
+        parser_wrapper::DataNode root, const std::string &id) const final;
+    [[nodiscard]] std::string CanonicalElementId(const std::string &id) const final;
+    [[nodiscard]] parser_wrapper::DataNode CreateElementNode(
+        parser_wrapper::DataNode root, const std::string &id) const final;
 };
 
 class MobClassInfo : public info_container::BaseItem<EMobClass> {
@@ -205,6 +213,8 @@ public:
 class MobClassInfoBuilder : public info_container::IItemBuilder<MobClassInfo> {
 public:
     ItemPtr Build(parser_wrapper::DataNode &node) final;
+    // Ошибка разбора класса из node (то, из-за чего Build его выбросил бы), или nullopt.
+    static std::optional<std::string> FindError(parser_wrapper::DataNode node);
 
 private:
     static ItemPtr ParseMobClass(parser_wrapper::DataNode node);
