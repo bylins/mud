@@ -8,6 +8,7 @@
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/mechanics/liquid.h"
 
+#include "engine/core/char_handler.h"
 #include "engine/core/obj_handler.h"
 #include "engine/db/db.h"
 #include "engine/db/obj_prototypes.h"
@@ -151,7 +152,22 @@ class LuaManualRegistryTest : public testing::Test {
 		objects_.clear();
 		world_objects.purge();
 		for (const auto &character : characters_) {
+			if (character->in_room != kNowhere) {
+				RemoveCharFromRoom(character.get());
+			}
+			chardata_by_uid.erase(character->get_uid());
 			character_list.remove(character);
+		}
+		if (test_room_ != kNowhere) {
+			top_of_world = saved_top_of_world_;
+			while (world.size() > saved_world_size_) {
+				delete world.back();
+				world.pop_back();
+			}
+			while (zone_table.size() > saved_zone_table_size_) {
+				zone_table.pop_back();
+			}
+			test_room_ = kNowhere;
 		}
 		std::filesystem::remove_all(directory_);
 		auto empty = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
@@ -174,8 +190,32 @@ class LuaManualRegistryTest : public testing::Test {
 		character->set_uid(uid);
 		character->set_name(name.c_str());
 		character_list.push_front(character);
+		chardata_by_uid[uid] = character.get();
 		characters_.push_back(character);
 		return character.get();
+	}
+
+	// The dispatcher looks characters up through find_char, which refuses one outside any room.
+	void PlaceInTestRoom(CharData *character) {
+		if (test_room_ == kNowhere) {
+			saved_world_size_ = world.size();
+			saved_zone_table_size_ = zone_table.size();
+			saved_top_of_world_ = top_of_world;
+			ZoneData zone;
+			zone.vnum = 9998;
+			zone_table.push_back(std::move(zone));
+			// rnum 0 is a reserved slot in the engine; PlaceCharToRoom rejects it.
+			while (world.size() < kFirstRoom) {
+				world.push_back(new RoomData());
+			}
+			auto *room = new RoomData();
+			room->vnum = 999800;
+			room->zone_rn = static_cast<ZoneRnum>(zone_table.size() - 1);
+			world.push_back(room);
+			test_room_ = static_cast<RoomRnum>(world.size() - 1);
+			top_of_world = test_room_;
+		}
+		PlaceCharToRoom(character, test_room_, false);
 	}
 
 	ObjData *MakeObject() {
@@ -192,6 +232,10 @@ class LuaManualRegistryTest : public testing::Test {
 	std::filesystem::path directory_;
 	std::vector<CharData::shared_ptr> characters_;
 	std::vector<ObjData::shared_ptr> objects_;
+	RoomRnum test_room_{kNowhere};
+	std::size_t saved_world_size_{0};
+	std::size_t saved_zone_table_size_{0};
+	RoomRnum saved_top_of_world_{kNowhere};
 };
 
 TEST_F(LuaManualRegistryTest, DisableAndEnableRenameFileAndRebuildRegistry) {
@@ -531,54 +575,37 @@ end
 	EXPECT_EQ(1, *ctx.GetTriggerReturn());
 }
 
-// Lua operations find characters by uid through the engine's uid index, falling back to a scan of
-// character_list. The answer must stay what the plain scan gave: a live character in the world.
-TEST_F(LuaManualRegistryTest, RuntimeCharacterLookupMatchesWorldList) {
+// Lua operations find characters by uid like the engine's find_char: only through the uid index (a
+// stale uid must not cost a walk over the whole world), and never one already taken out of its room.
+TEST_F(LuaManualRegistryTest, RuntimeCharacterLookupMatchesFindChar) {
 	Write("LookupCaster.lua", "return function(ctx) ctx:lookAtRoom(\"caster\") return true end\n");
 	auto loaded = lua_scripting::LuaScriptEngine::BuildSpellHandlerRegistry(directory_);
 	ASSERT_TRUE(loaded.success) << loaded.error;
 	lua_scripting::LuaScriptEngine::CommitSpellHandlerRegistry(std::move(loaded.candidate));
 
-	struct IndexCleanup {
-		std::vector<long> uids;
-		~IndexCleanup() {
-			for (const auto uid : uids) {
-				chardata_by_uid.erase(uid);
-			}
-		}
-	} cleanup;
 	const auto run_for = [](CharData *caster) {
 		ActionContext ctx(caster, ESpell::kUndefined, 10, {});
 		return LuaManualDispatcher::Run("LookupCaster", ctx).status;
 	};
 
-	// In the world and in the index: found through the index.
 	auto *indexed = MakeCharacter(75401, "IndexedCaster");
-	chardata_by_uid[indexed->get_uid()] = indexed;
-	cleanup.uids.push_back(indexed->get_uid());
+	PlaceInTestRoom(indexed);
 	EXPECT_EQ(ELuaManualStatus::kExecuted, run_for(indexed));
 
-	// In the world but not in the index: found by the scan.
+	// Still in character_list but gone from the index (extracted): not found, no fallback scan.
 	auto *unindexed = MakeCharacter(75402, "UnindexedCaster");
-	EXPECT_EQ(ELuaManualStatus::kExecuted, run_for(unindexed));
+	PlaceInTestRoom(unindexed);
+	chardata_by_uid.erase(unindexed->get_uid());
+	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(unindexed));
 
-	// Purged: not found, even though the index still has it.
 	indexed->set_purged(true);
 	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(indexed));
 	indexed->set_purged(false);
 
-	// Not in the world: a stale index entry for it, or one pointing at another character, must not
-	// make it found.
-	simulator::CharacterBuilder builder;
-	builder.create_new();
-	auto outside = builder.get();
-	outside->SetNpcAttribute(false);
-	outside->set_uid(75403);
-	cleanup.uids.push_back(outside->get_uid());
-	chardata_by_uid[outside->get_uid()] = outside.get();
-	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(outside.get()));
-	chardata_by_uid[outside->get_uid()] = unindexed;
-	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(outside.get()));
+	// Taken out of its room but still in the index and the lists (a killed character before the end
+	// of the pulse): not found.
+	RemoveCharFromRoom(indexed);
+	EXPECT_EQ(ELuaManualStatus::kRuntimeError, run_for(indexed));
 }
 
 // A cast has one instruction budget: a handler nested in another (here through castAreaInRoom) spends
@@ -2807,6 +2834,8 @@ end
 
 	auto *caster = MakeCharacter(75231, "ForgetCaster");
 	auto *target = MakeCharacter(75232, "ForgetTarget");
+	PlaceInTestRoom(caster);
+	PlaceInTestRoom(target);
 	GET_SPELL_MEM(target, ESpell::kFear) = 3;
 	GET_SPELL_MEM(target, ESpell::kEnergyDrain) = 2;
 	target->caster_level = 17;
@@ -2836,6 +2865,8 @@ end
 
 	auto *caster = MakeCharacter(75111, "DomainCaster");
 	auto *target = MakeCharacter(75112, "DomainTarget");
+	PlaceInTestRoom(caster);
+	PlaceInTestRoom(target);
 	GET_COND(target, condition::kThirst) = 31;
 	auto *object = MakeObject();
 	object->set_type(EObjType::kLiquidContainer);

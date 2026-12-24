@@ -90,21 +90,10 @@ struct LuaManualRuntime {
 };
 
 CharData *FindRuntimeCharacter(long uid) {
-	// Fast path: the engine's uid index. has() looks the pointer up without dereferencing it, so a
-	// stale entry is harmless, and the uid check covers an address reused by a new character. has()
-	// also matches characters waiting to be freed, but Characters::remove() marks those purged().
-	const auto indexed = chardata_by_uid.find(uid);
-	if (indexed != chardata_by_uid.end() && character_list.has(indexed->second)
-			&& !indexed->second->purged() && indexed->second->get_uid() == uid) {
-		return indexed->second;
-	}
-	// Characters the index does not know (it is filled at login and in read_mobile) -- scan.
-	for (const auto &character : character_list) {
-		if (character && character->get_uid() == uid && !character->purged()) {
-			return character.get();
-		}
-	}
-	return nullptr;
+	// find_char looks only at the uid index (no walk over the world for a stale uid) and refuses a
+	// character already taken out of its room but not yet purged from the lists.
+	auto *character = find_char(uid);
+	return character && !character->purged() ? character : nullptr;
 }
 
 ObjData *FindRuntimeObject(std::uint64_t id) {
