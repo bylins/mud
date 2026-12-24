@@ -2,7 +2,9 @@
 directory = yaml-cpp
 url = https://github.com/jbeder/yaml-cpp.git
 revision = yaml-cpp-0.9.0
+depth = 1
 patch_directory = yaml-cpp
+wrapdb_version = 0.9.0
 
 [provide]
 dependency_names = yaml-cpp

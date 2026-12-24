@@ -1,8 +1,10 @@
 [wrap-git]
 directory = sol2
 url = https://github.com/ThePhD/sol2.git
-revision = v3.3.0
+revision = 7d21015d00aa1731b0b417f4b814371b7bc8291b
+depth = 1
 diff_files = sol2/0001-Fix-emplace.patch, sol2/0002-fix-clang-detection.patch, sol2/0003-fix-unicode-warnings.patch
+wrapdb_version = 3.3.0
 
 [provide]
 sol2 = sol2_dep
