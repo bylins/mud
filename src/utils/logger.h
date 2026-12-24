@@ -9,28 +9,29 @@
 #include <map>
 #include <string>
 #include <thread>
+#include "utils/printf_format.h"
 
 extern FILE *logfile;
 extern std::list<FILE *> opened_files;
 
-void pers_log(CharData *ch, const char *format, ...) __attribute__((format(printf, 2, 3)));
-void SendToTC(CharData *ch, bool to_impl, bool to_tester, bool to_coder, const char *msg, ...) __attribute__((format(printf, 5, 6)));
+void pers_log(CharData *ch, const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 2, 3)));
+void SendToTC(CharData *ch, bool to_impl, bool to_tester, bool to_coder, const char *msg, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 5, 6)));
 
 void log(std::string format);
-void log(const char *format, ...) __attribute__((format(printf, 1, 2)));
-void vlog(const char *format, va_list args) __attribute__((format(printf, 1, 0)));
-void vlog(const EOutputStream steam, const char *format, va_list args) __attribute__((format(printf, 2, 0)));
+void log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
+void vlog(const char *format, va_list args) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 0)));
+void vlog(const EOutputStream steam, const char *format, va_list args) __attribute__((format(BYLINS_PRINTF_FORMAT, 2, 0)));
 // Строка в лог + произвольные атрибуты. Атрибуты доезжают до Loki как structured
 // metadata, поэтому машиночитаемые поля события надо класть туда, а не в текст.
 // log_type задаёт назначение: типы из logging::kOtlpOnlyLogTypes на диск не пишутся.
 void log_event(const char *log_type, const std::map<std::string, std::string> &attributes,
-			   const char *format, ...) __attribute__((format(printf, 3, 4)));
-void shop_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
-void olc_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
-void imm_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
-void err_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+			   const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 3, 4)));
+void shop_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
+void olc_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
+void imm_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
+void err_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void admin_panel_access_log(const char *ip, const char *username);
-[[noreturn]] void fatal_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+[[noreturn]] void fatal_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void ip_log(const char *ip);
 
 // defines for mudlog() //
@@ -59,7 +60,7 @@ class AbstractLogger {
  public:
 	~AbstractLogger() {}
 
-	virtual void operator()(const char *format, ...) __attribute__((format(printf, 2, 3))) = 0;
+	virtual void operator()(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 2, 3))) = 0;
 };
 
 class Logger : public AbstractLogger {
@@ -76,7 +77,7 @@ class Logger : public AbstractLogger {
 
 	void operator()(const char *format, ...) override
 	__attribute__((
-	format(printf,
+	format(BYLINS_PRINTF_FORMAT,
 	2, 3)));
 
  private:

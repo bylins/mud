@@ -6,6 +6,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <string>
+#include "utils/printf_format.h"
 
 // printf-совместимый писатель в буфер std::string в памяти.
 //
@@ -24,7 +25,7 @@ class BufferedFileWriter {
 // poryadok TU peremeshivayetsya) MSVC padayet s C2059. Stavim guard
 // pryamo zdes, chtoby BufferedFileWriter byl include-order-agnostichnyy.
 #if defined(__GNUC__) || defined(__clang__)
-	__attribute__((format(printf, 2, 3)))
+	__attribute__((format(BYLINS_PRINTF_FORMAT, 2, 3)))
 #endif
 	void printf(const char *format, ...) {
 		va_list args;

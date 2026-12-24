@@ -1,0 +1,12 @@
+#ifndef BYLINS_UTILS_PRINTF_FORMAT_H_
+#define BYLINS_UTILS_PRINTF_FORMAT_H_
+
+#include <cstdio>
+
+#ifdef __MINGW_PRINTF_FORMAT
+#define BYLINS_PRINTF_FORMAT __MINGW_PRINTF_FORMAT
+#else
+#define BYLINS_PRINTF_FORMAT printf
+#endif
+
+#endif // BYLINS_UTILS_PRINTF_FORMAT_H_

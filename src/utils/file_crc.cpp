@@ -9,11 +9,12 @@
 #include "engine/db/global_objects.h"
 #include "logger.h"
 #include "utils/utils.h"
+#include "utils/printf_format.h"
 #include "engine/ui/interpreter.h"
 #include "engine/core/comm.h"
 
 namespace FileCRC {
-void add_message(const char *text, ...) __attribute__((format(printf, 1, 2)));
+void add_message(const char *text, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 
 class PlayerCRC {
  public:
