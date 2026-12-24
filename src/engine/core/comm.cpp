@@ -924,6 +924,16 @@ void stop_game(ush_int port) {
 	if (shutdown_parameters.need_normal_shutdown()) {
 		log("Entering Crash_save_all_rent");
 		Crash_save_all_rent();    //save all
+	} else {
+		// Останов без ренты (SIGTERM, shutdown now). Тех, кто на связи, пишет close_socket
+		// ниже, а потерявших связь больше некому: периодический сейв идет только по дескрипторам.
+		log("Saving link-dead players");
+		character_list.foreach_on_copy([](const CharData::shared_ptr &ch) {
+			if (!ch->IsNpc() && !ch->desc) {
+				ch->save_char();
+				Crash_ldsave(ch.get());
+			}
+		});
 	}
 
 	SaveGlobalUID();
@@ -1002,17 +1012,26 @@ void stop_game(ush_int port) {
 			}
 		}
 	}
+	int exit_code = 0;
 	if (shutdown_parameters.reboot_after_shutdown()) {
 		log("Rebooting.");
-		// Гасим телеметрию последней: Shutdown() дожимает буфер в коллектор и переводит
-		// вывод на файл. Стояла она раньше в начале stop_game -- и весь хвост выключения
-		// (сохранение ренты, сброс очереди зон, "Closing all sockets", "Rebooting") уходил
-		// в никуда: в файловом сислоге он есть, а в Loki этих строк не было вовсе.
-		observability::OtelProvider::Instance().Shutdown();
-		exit(52);    // what's so great about HHGTTG, anyhow?
+		exit_code = 52;    // what's so great about HHGTTG, anyhow?
+	} else {
+		log("Normal termination of game.");
 	}
-	log("Normal termination of game.");
-	observability::OtelProvider::Instance().Shutdown();   // см. комментарий выше
+	// Гасим телеметрию последней: Shutdown() дожимает буфер в коллектор и переводит
+	// вывод на файл. Стояла она раньше в начале stop_game -- и весь хвост выключения
+	// (сохранение ренты, сброс очереди зон, "Closing all sockets", "Rebooting") уходил
+	// в никуда: в файловом сислоге он есть, а в Loki этих строк не было вовсе.
+	observability::OtelProvider::Instance().Shutdown();
+
+	// Мир на выходе не разбираем. Хранилище GlobalObjects строится еще при статической
+	// инициализации, поэтому разрушается последним -- уже после кэшей и реестров, к которым
+	// обращаются деструкторы мобов и предметов (caching::character_cache, LuaWaitRegistry),
+	// и выход падал. Все сохранено выше, память вернет система.
+	GlobalObjects::stop_output_thread();
+	fflush(nullptr);
+	std::_Exit(exit_code);
 }
 
 /*

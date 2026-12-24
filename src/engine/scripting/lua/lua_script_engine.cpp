@@ -2884,14 +2884,14 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 
 CharData *ResolveCharacterByUid(long uid)
 {
-	CharData *result = nullptr;
-	character_list.foreach([uid, &result](const CharData::shared_ptr &ch) {
-		if (!result && ch && ch->get_uid() == uid && !ch->purged())
-		{
-			result = ch.get();
-		}
-	});
-	return result;
+	// Поиск по индексу, а не обходом character_list: обход стоил миллисекунды на каждое
+	// обращение Lua к персонажу, и удаление сотен мобов растягивало пульс на сотни мс.
+	const auto it = chardata_by_uid.find(uid);
+	if (it == chardata_by_uid.end() || !it->second || it->second->purged())
+	{
+		return nullptr;
+	}
+	return it->second;
 }
 
 bool CanLuaTriggerWait(Trigger *trigger)

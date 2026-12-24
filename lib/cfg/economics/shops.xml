@@ -8,15 +8,15 @@
 		<mob mob_vnum="1900" />
 		<item_set id="Gems" />
 	</shop>
-	<shop id="SpellbooknyShop" currency="kMagicIce" profit="20" waste_time_min="0" can_buy="false">
+	<shop id="SpellbooknyShop" currency="kSnowflake" profit="20" waste_time_min="0" can_buy="false">
 		<mob mob_vnum="40751" />
 		<item_set id="SpellsBookNy" />
 	</shop>
-	<shop id="RunesShop" currency="kMagicIce" profit="20" waste_time_min="0" can_buy="false">
+	<shop id="RunesShop" currency="kSnowflake" profit="20" waste_time_min="0" can_buy="false">
 		<mob mob_vnum="40708" />
 		<item_set id="RunesNyShop" />
 	</shop>
-	<shop id="RunesShop2" currency="kMagicIce" profit="20" waste_time_min="0" can_buy="false">
+	<shop id="RunesShop2" currency="kSnowflake" profit="20" waste_time_min="0" can_buy="false">
 		<mob mob_vnum="40752" />
 		<item_set id="NySets" />
 	</shop>
