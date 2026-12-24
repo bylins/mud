@@ -284,7 +284,8 @@ TEST_F(MobClassesRecalc, EffectiveLevel_MobAddsRemorts_PlayerUnchanged) {
 }
 
 // A feat comes at an effective level (level + remorts * remort_weight_in_levels), here 40: level 30 with
-// 10 remorts gets it, with 9 does not. A feat the mob had but the class gives only later is taken away.
+// 10 remorts gets it, with 9 does not. A feat the mob had but the class gives only later is taken away
+// in a dungeon; a regular zone takes nothing away, even in the exact mode.
 TEST_F(MobClassesRecalc, Feat_ByEffectiveLevel) {
 	LoadClasses("data/mob_classes/test_formula.xml");
 
@@ -295,9 +296,20 @@ TEST_F(MobClassesRecalc, Feat_ByEffectiveLevel) {
 
 	auto without = MakeMob();
 	without->set_role(RoleBit(EMobClass::kTrash), true);
-	without->SetFeat(EFeat::kBerserker);
 	EXPECT_TRUE(ApplyMobParams(without.get(), kRegularZone, 30, 9, 0));
 	EXPECT_FALSE(without->HaveFeat(EFeat::kBerserker));
+
+	auto dungeon = MakeMob();
+	dungeon->set_role(RoleBit(EMobClass::kTrash), true);
+	dungeon->SetFeat(EFeat::kBerserker);
+	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 9, 0));
+	EXPECT_FALSE(dungeon->HaveFeat(EFeat::kBerserker));
+
+	auto regular = MakeMob();
+	regular->set_role(RoleBit(EMobClass::kTrash), true);
+	regular->SetFeat(EFeat::kBerserker);
+	EXPECT_TRUE(ApplyMobParams(regular.get(), kRegularZone, 30, 9, 0));
+	EXPECT_TRUE(regular->HaveFeat(EFeat::kBerserker));
 }
 
 // kUndefined is the fallback class: a role without its own class is recalculated by it. A kTrash mob
@@ -723,4 +735,144 @@ TEST_F(MobClassSkills, SeveralRoles_LargerShare) {
 	mob->set_role(RoleBit(EMobClass::kTank), true);
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
 	EXPECT_EQ(72, GetTrainedSkill(mob.get(), ESkill::kPunch));
+}
+
+// A regular zone (autobalance) recalculates only the groups of <regular_zone_groups>, in their mode, and
+// removes nothing; a dungeon recalculates everything exactly. test_regular_zone_groups.xml at level 30
+// without remorts: the skill cap is 80.
+class MobRegularZoneGroups : public MobClassesRecalc {
+ protected:
+	void SetUp() override {
+		MobClassesRecalc::SetUp();
+		parser_wrapper::DataNode skills(std::string("cfg/skills.xml"));
+		MUD::Skills().Reload(skills.Children("skill"));
+		LoadClasses("data/mob_classes/test_regular_zone_groups.xml");
+	}
+
+	static CharData::shared_ptr MakeTrash() {
+		auto mob = MakeMob();
+		mob->set_role(RoleBit(EMobClass::kTrash), true);
+		return mob;
+	}
+};
+
+// combat_stats and feats are not listed, base_stats has a broken mode: the mob keeps its own values.
+TEST_F(MobRegularZoneGroups, GroupsNotListed_Untouched) {
+	auto mob = MakeTrash();
+	GET_MORALE(mob) = 7;
+	mob->set_str(11);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(7, GET_MORALE(mob));
+	EXPECT_EQ(11, mob->GetInbornStr());
+	EXPECT_FALSE(mob->HaveFeat(EFeat::kBerserker));
+
+	auto dungeon = MakeTrash();
+	GET_MORALE(dungeon) = 7;
+	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 0, 0));
+	EXPECT_EQ(40, GET_MORALE(dungeon));
+	EXPECT_EQ(50, dungeon->GetInbornStr());
+	EXPECT_TRUE(dungeon->HaveFeat(EFeat::kBerserker));
+}
+
+// Floor: the mob's own better resist stays, a worse one is raised to the table.
+TEST_F(MobRegularZoneGroups, Floor_KeepsBetterOwnValue) {
+	auto mob = MakeTrash();
+	GET_RESIST(mob, EResist::kFire) = 50;
+	GET_RESIST(mob, EResist::kAir) = 10;
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(50, GET_RESIST(mob, EResist::kFire));
+	EXPECT_EQ(30, GET_RESIST(mob, EResist::kAir));
+}
+
+// Exact: the table value even when the mob's own is better.
+TEST_F(MobRegularZoneGroups, Exact_SetsTableValue) {
+	auto mob = MakeTrash();
+	GET_MR(mob) = 90;
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(20, GET_MR(mob));
+}
+
+// Saves are better when smaller: floor keeps a full save below the table's 10 and lifts one above it.
+TEST_F(MobRegularZoneGroups, Floor_SavesSmallerIsBetter) {
+	auto probe = MakeTrash();
+	probe->set_level(30);
+	const int basic = CalcSaving(probe.get(), probe.get(), ESaving::kWill, false);
+
+	auto good = MakeTrash();
+	SetSave(good.get(), ESaving::kWill, 5 - basic);
+	EXPECT_TRUE(ApplyMobParams(good.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(5, CalcSaving(good.get(), good.get(), ESaving::kWill, false));
+
+	auto bad = MakeTrash();
+	SetSave(bad.get(), ESaving::kWill, 50 - basic);
+	EXPECT_TRUE(ApplyMobParams(bad.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(10, CalcSaving(bad.get(), bad.get(), ESaving::kWill, false));
+}
+
+// Skills exact: the class skill and the mob's own skills (kUndefined 25%) get exactly their share, also
+// when the mob had more. The class adds kPunch the mob did not have.
+TEST_F(MobRegularZoneGroups, SkillsExact) {
+	auto mob = MakeTrash();
+	SetSkill(mob.get(), ESkill::kHammer, 5);
+	SetSkill(mob.get(), ESkill::kKick, 70);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(40, GetTrainedSkill(mob.get(), ESkill::kPunch));
+	EXPECT_EQ(20, GetTrainedSkill(mob.get(), ESkill::kHammer));
+	EXPECT_EQ(20, GetTrainedSkill(mob.get(), ESkill::kKick));
+}
+
+// Spells floor: nothing is wiped. The mob's own spell keeps its larger charges, a smaller one is raised
+// to kUndefined, and the class adds its spell.
+TEST_F(MobRegularZoneGroups, SpellsFloor_NothingRemoved) {
+	auto mob = MakeTrash();
+	SET_SPELL_MEM(mob.get(), ESpell::kFireball, 9);
+	SET_SPELL_MEM(mob.get(), ESpell::kBlindness, 1);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(9, GET_SPELL_MEM(mob.get(), ESpell::kFireball));
+	EXPECT_EQ(2, GET_SPELL_MEM(mob.get(), ESpell::kBlindness));
+	EXPECT_EQ(3, GET_SPELL_MEM(mob.get(), ESpell::kCureLight));
+
+	auto dungeon = MakeTrash();
+	SET_SPELL_MEM(dungeon.get(), ESpell::kFireball, 9);
+	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 0, 0));
+	EXPECT_EQ(2, GET_SPELL_MEM(dungeon.get(), ESpell::kFireball));
+}
+
+// The changes written in code (flags, extra attacks, armour, the roles) are made only in a dungeon.
+TEST_F(MobRegularZoneGroups, CodeChanges_OnlyInDungeon) {
+	auto prepare = [](CharData *mob) {
+		mob->SetFlag(EMobFlag::kNoBash);
+		mob->mob_specials.extra_attack = 3;
+		GET_ARMOUR(mob) = 15;
+		SetSkill(mob, ESkill::kBackstab, 10);
+	};
+
+	auto regular = MakeTrash();
+	prepare(regular.get());
+	EXPECT_TRUE(ApplyMobParams(regular.get(), kRegularZone, 30, 0, 0));
+	EXPECT_TRUE(regular->IsFlagged(EMobFlag::kNoBash));
+	EXPECT_EQ(3, regular->mob_specials.extra_attack);
+	EXPECT_EQ(15, GET_ARMOUR(regular));
+	EXPECT_FALSE(regular->get_role(RoleBit(EMobClass::kRogue)));
+
+	auto dungeon = MakeTrash();
+	prepare(dungeon.get());
+	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 0, 0));
+	EXPECT_FALSE(dungeon->IsFlagged(EMobFlag::kNoBash));
+	EXPECT_EQ(1, dungeon->mob_specials.extra_attack);
+	EXPECT_EQ(0, GET_ARMOUR(dungeon));
+	EXPECT_TRUE(dungeon->get_role(RoleBit(EMobClass::kRogue)));
+}
+
+// A mob without roles is recalculated by kTrash in both places, but only a dungeon writes the role.
+TEST_F(MobRegularZoneGroups, NoRoles_TrashRoleWrittenOnlyInDungeon) {
+	auto regular = MakeMob();
+	GET_RESIST(regular, EResist::kAir) = 10;
+	EXPECT_TRUE(ApplyMobParams(regular.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(30, GET_RESIST(regular, EResist::kAir));
+	EXPECT_FALSE(regular->get_role(RoleBit(EMobClass::kTrash)));
+
+	auto dungeon = MakeMob();
+	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 0, 0));
+	EXPECT_TRUE(dungeon->get_role(RoleBit(EMobClass::kTrash)));
 }

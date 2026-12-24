@@ -48,12 +48,35 @@ double GetRemortWeightInLevels();
 // способности (<feats>), а не по одному уровню или одним перевоплощениям.
 int CalcEffectiveLevel(int level, int remorts);
 
+// Группы параметров класса -- разделы <mobclass> с тем же именем.
+enum class EParamGroup {
+    kBaseStats,         // <base_stats>
+    kSavings,           // <savings>
+    kResistances,       // <resistances>
+    kNpcResistances,    // <npc_resistances>: MR, PR, AR
+    kCombatStats,       // <combat_stats>
+    kSkills,            // <skills>
+    kSpells,            // <spells>
+    kFeats,             // <feats>
+};
+
+// Как пересчёт ставит значение группы.
+enum class EGroupMode {
+    kFloor,     // не хуже таблицы: своё значение моба остаётся, если оно лучше
+    kExact,     // ровно по таблице (с отклонением)
+};
+
+// Режим группы в обычной зоне (автобаланс), раздел <regular_zone_groups>. Группы, которой там нет, пересчёт
+// в обычной зоне не трогает: nullopt. В данже пересчитываются все группы, ровно по таблице.
+std::optional<EGroupMode> GetRegularZoneGroupMode(EParamGroup group);
+
 class MobClassesLoader : virtual public cfg_manager::ICfgLoader {
 public:
     void Load(parser_wrapper::DataNode data) final;
     void Reload(parser_wrapper::DataNode data) final;
 private:
     void ParseGlobalVarsFromRoot(parser_wrapper::DataNode &data);
+    static void ParseRegularZoneGroups(parser_wrapper::DataNode &data);
 };
 
 class MobClassInfo : public info_container::BaseItem<EMobClass> {
@@ -142,13 +165,14 @@ public:
 
     void PrintCombatStatsTable(CharData *ch, std::ostringstream &buffer) const;
 
-    // Extra resists: MR / PR / AR
+    // NPC resists: MR / PR / AR, раздел <npc_resistances>
     ParametersData magic_resist;
     ParametersData physical_resist;
     ParametersData affect_resist;
     bool has_magic_resist{false};
     bool has_physical_resist{false};
     bool has_affect_resist{false};
+    void PrintNpcResistancesTable(CharData *ch, std::ostringstream &buffer) const;
 
     // Умение класса -- доля предела умения на уровне и перевоплощениях моба (skill_cap::LevelCap, без
     // мудрости), не выше предела самого умения.
@@ -192,6 +216,7 @@ private:
     static void ParseSavings(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseResistanceData(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseResistances(ItemPtr &info, parser_wrapper::DataNode &node);
+    static void ParseNpcResistances(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseCombatStatsData(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseCombatStats(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseMobSkillsData(ItemPtr &info, parser_wrapper::DataNode &node);

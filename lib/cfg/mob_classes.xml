@@ -6,6 +6,17 @@
         <boss_add_remorts val="5"/>
         <remort_weight_in_levels val="1"/>
     </global_vars>
+    <!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа --
+         раздел <mobclass> с тем же именем: base_stats, savings, resistances, npc_resistances, combat_stats,
+         skills, spells, feats. mode="floor" (по умолчанию) -- не хуже таблицы: своё значение моба остаётся,
+         если оно лучше; mode="exact" -- ровно по таблице. Ничего не убирается: умения, заклинания и
+         способности автора остаются. Группы, которой здесь нет, пересчёт в обычной зоне не трогает. В данже
+         пересчитываются все группы, ровно по таблице. -->
+    <regular_zone_groups>
+        <group id="resistances"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+    </regular_zone_groups>
     <!-- Правила чистки умений и заклинаний после пересчёта. Мобу данжа применяются <everywhere>, потом
          <dungeon>; мобу обычной зоны — <everywhere>, потом <regular_zone>. if_skill / if_spell: есть хоть
          одно из перечисленного; если заданы оба, нужны оба; без условий правило срабатывает всегда.
@@ -69,10 +80,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -164,10 +177,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -259,10 +274,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -354,10 +371,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -449,10 +468,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -544,10 +565,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -640,10 +663,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -734,10 +759,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -829,10 +856,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>
@@ -924,10 +953,12 @@
             <resistance id="kMind" base="0"/>
             <resistance id="kImmunity" base="0"/>
             <resistance id="kDark" base="0"/>
+        </resistances>
+        <npc_resistances>
             <resistance id="kMagicResist" base="0"/>
             <resistance id="kPhysicResist" base="0"/>
             <resistance id="kAffectResist" base="0"/>
-        </resistances>
+        </npc_resistances>
 
         <combat_stats>
             <param id="kArmour" base="0"/>

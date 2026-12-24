@@ -26,8 +26,12 @@ remort growth of the old value is not kept: the cap grows by 5 per remort instea
 remort growth changes are listed on stderr. A deviation becomes percentage points of the cap at level 30
 with 0 remorts.
 
-The stages run as needed: a file in the oldest format goes through both, a file with the new parameters
-but the old skills only through the second one.
+The third stage: MR, PR and AR (kMagicResist, kPhysicResist, kAffectResist) move from <resistances> to
+their own <npc_resistances> section, right after it, and a file without <regular_zone_groups> gets the
+shipped list after <global_vars>: resistances (floor), skills and spells (exact).
+
+The stages run as needed: a file in the oldest format goes through all three, a converted one only
+through those it still needs.
 
 The file is rewritten as text: comments and layout stay as they are.
 
@@ -53,6 +57,20 @@ SKILL_CAP_REMORT_INCREMENT = 5
 SKILL_CAP_FULL_LEVEL = 30
 LOW_LEVEL_THRESHOLD = 25
 SKILL_RE = re.compile(r'<skill\b([^>]*?)\s*/>')
+NPC_RESISTS = ('kMagicResist', 'kPhysicResist', 'kAffectResist')
+NPC_RESIST_LINE_RE = re.compile(r'[ \t]*<resistance\b[^>]*\bid="(%s)"[^>]*/>[ \t]*\n' % '|'.join(NPC_RESISTS))
+RESISTANCES_RE = re.compile(r'(?P<indent>[ \t]*)<resistances>.*?</resistances>[ \t]*\n', re.S)
+REGULAR_ZONE_GROUPS = '''<!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа --
+     раздел <mobclass> с тем же именем: base_stats, savings, resistances, npc_resistances, combat_stats,
+     skills, spells, feats. mode="floor" (по умолчанию) -- не хуже таблицы: своё значение моба остаётся,
+     если оно лучше; mode="exact" -- ровно по таблице. Ничего не убирается: умения, заклинания и
+     способности автора остаются. Группы, которой здесь нет, пересчёт в обычной зоне не трогает. В данже
+     пересчитываются все группы, ровно по таблице. -->
+<regular_zone_groups>
+    <group id="resistances"/>
+    <group id="skills" mode="exact"/>
+    <group id="spells" mode="exact"/>
+</regular_zone_groups>'''
 
 
 def fmt(value):
@@ -72,6 +90,8 @@ class Converter:
         self.approximated = []
         self.skills = 0
         self.skill_growth = []
+        self.npc_resists = 0
+        self.added_groups = False
         self.mob_class = '?'
 
     def convert_param(self, match):
@@ -155,6 +175,28 @@ class Converter:
                  f'{indent}</global_vars>')
         return text[:match.start()] + block + text[match.end():]
 
+    def move_npc_resists(self, block):
+        match = RESISTANCES_RE.search(block)
+        if not match:
+            return block
+        moved = [line.group(0) for line in NPC_RESIST_LINE_RE.finditer(match.group(0))]
+        if not moved:
+            return block
+        self.npc_resists += len(moved)
+        rest = NPC_RESIST_LINE_RE.sub('', match.group(0))
+        indent = match.group('indent')
+        section = '%s<npc_resistances>\n%s%s</npc_resistances>\n' % (indent, ''.join(moved), indent)
+        return block[:match.start()] + rest + section + block[match.end():]
+
+    def add_regular_zone_groups(self, text):
+        if '<regular_zone_groups>' in text:
+            return text
+        match = GLOBAL_VARS_RE.search(text)
+        indent = match.group('indent')
+        block = '\n'.join(indent + line if line else line for line in REGULAR_ZONE_GROUPS.split('\n'))
+        self.added_groups = True
+        return text[:match.end()] + '\n' + block + text[match.end():]
+
     def by_class(self, text, convert_block):
         # Class by class, to name the class in the report.
         out = []
@@ -170,13 +212,16 @@ class Converter:
     def convert(self, text):
         old_params = 'low_increment=' in text or 'threshold_mort=' in text
         old_skills = any('base' in attrs_of(m.group(1)) for m in SKILL_RE.finditer(text))
-        if not old_params and not old_skills:
+        old_resists = any(NPC_RESIST_LINE_RE.search(m.group(0)) for m in RESISTANCES_RE.finditer(text))
+        no_groups = '<regular_zone_groups>' not in text
+        if not old_params and not old_skills and not old_resists and not no_groups:
             sys.exit('the file is already in the new format')
         if old_params:
             text = self.convert_global_vars(text)
             text = self.by_class(text, lambda block: FEAT_RE.sub(self.convert_feat,
                                                                  PARAM_RE.sub(self.convert_param, block)))
-        return self.by_class(text, lambda block: SKILL_RE.sub(self.convert_skill, block))
+        text = self.by_class(text, lambda block: self.move_npc_resists(SKILL_RE.sub(self.convert_skill, block)))
+        return self.add_regular_zone_groups(text)
 
 
 def main():
@@ -192,8 +237,9 @@ def main():
     with open(args.output or args.input, 'w', encoding='utf-8') as f:
         f.write(result)
 
-    print('%d parameters, %d feats, %d skills converted.' % (converter.params, converter.feats, converter.skills),
-          file=sys.stderr)
+    print('%d parameters, %d feats, %d skills converted, %d npc resistances moved%s.'
+          % (converter.params, converter.feats, converter.skills, converter.npc_resists,
+             ', <regular_zone_groups> added' if converter.added_groups else ''), file=sys.stderr)
     if converter.approximated:
         print('%d parameters had two remort slopes; the low slope is kept, exact up to the threshold:'
               % len(converter.approximated), file=sys.stderr)

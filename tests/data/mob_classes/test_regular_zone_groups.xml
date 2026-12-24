@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: the groups a regular zone recalculates. combat_stats and feats are
+     not listed, base_stats has a broken mode and is skipped, the unknown group too. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <regular_zone_groups>
+        <group id="resistances"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="savings" mode="floor"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells"/>
+        <group id="no_such_group"/>
+        <group id="base_stats" mode="exactly"/>
+    </regular_zone_groups>
+    <mobclass id="kTrash" mode="kEnabled">
+        <base_stats>
+            <stat id="kStr" base="50"/>
+        </base_stats>
+        <savings>
+            <saving id="kWill" base="10"/>
+        </savings>
+        <resistances>
+            <resistance id="kFire" base="30"/>
+            <resistance id="kAir" base="30"/>
+        </resistances>
+        <npc_resistances>
+            <resistance id="kMagicResist" base="20"/>
+        </npc_resistances>
+        <combat_stats>
+            <param id="kMorale" base="40"/>
+        </combat_stats>
+        <skills>
+            <skill id="kUndefined" cap_percent="25"/>
+            <skill id="kPunch" cap_percent="50"/>
+        </skills>
+        <spells>
+            <spell id="kUndefined" base="2"/>
+            <spell id="kCureLight" base="3"/>
+        </spells>
+        <feats>
+            <feat id="kBerserker" min_level="1"/>
+        </feats>
+    </mobclass>
+</mob_classes>

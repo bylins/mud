@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <string>
 #include <type_traits>
 
@@ -61,6 +62,21 @@ namespace {
 
     // Сколько уровней стоит одно перевоплощение в эффективном уровне
     double g_remort_weight_in_levels = 1.0;
+
+    // Группы, которые пересчёт трогает в обычной зоне, и их режим (<regular_zone_groups>).
+    std::map<EParamGroup, EGroupMode> g_regular_zone_groups;
+
+    // Имена групп -- имена разделов <mobclass>.
+    constexpr std::pair<const char *, EParamGroup> kParamGroupNames[] = {
+        {"base_stats", EParamGroup::kBaseStats},
+        {"savings", EParamGroup::kSavings},
+        {"resistances", EParamGroup::kResistances},
+        {"npc_resistances", EParamGroup::kNpcResistances},
+        {"combat_stats", EParamGroup::kCombatStats},
+        {"skills", EParamGroup::kSkills},
+        {"spells", EParamGroup::kSpells},
+        {"feats", EParamGroup::kFeats},
+    };
 
     // Читает <name val="..."/> из <global_vars>. Нет элемента или число битое -- ошибка в лог, значение
     // остаётся прежним. Значение ниже min считается равным min.
@@ -158,6 +174,14 @@ double GetRemortWeightInLevels() {
     return g_remort_weight_in_levels;
 }
 
+std::optional<EGroupMode> GetRegularZoneGroupMode(EParamGroup group) {
+    const auto it = g_regular_zone_groups.find(group);
+    if (it == g_regular_zone_groups.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
 int CalcEffectiveLevel(int level, int remorts) {
     return level + static_cast<int>(std::lround(std::max(0, remorts) * g_remort_weight_in_levels));
 }
@@ -184,12 +208,14 @@ int MobClassInfo::ParametersData::Calc(int level, int remorts) const {
 
 void MobClassesLoader::Load(DataNode data) {
     ParseGlobalVarsFromRoot(data);
+    ParseRegularZoneGroups(data);
     LoadCleaningRules(data);
     MUD::MobClasses().Init(data.Children("mobclass"));
 }
 
 void MobClassesLoader::Reload(DataNode data) {
     ParseGlobalVarsFromRoot(data);
+    ParseRegularZoneGroups(data);
     LoadCleaningRules(data);
     MUD::MobClasses().Reload(data.Children("mobclass"));
     // Таблица классов сменилась -- пересчитываем сбалансированные прототипы. Уже стоящие мобы остаются
@@ -228,6 +254,37 @@ void MobClassesLoader::ParseGlobalVarsFromRoot(DataNode &data) {
     data.GoToParent();
 }
 
+// Нет раздела -- в обычной зоне пересчёт не трогает ни одной группы. Неизвестная группа или режим --
+// ошибка в лог, и эта группа не включается: опечатка в режиме не должна молча стать "не хуже таблицы".
+void MobClassesLoader::ParseRegularZoneGroups(DataNode &data) {
+    g_regular_zone_groups.clear();
+    if (!data.GoToChild("regular_zone_groups")) {
+        return;
+    }
+    for (const auto &group_node : data.Children("group")) {
+        const std::string id = group_node.GetValue("id");
+        const auto name = std::find_if(std::begin(kParamGroupNames), std::end(kParamGroupNames),
+                                       [&id](const auto &entry) { return id == entry.first; });
+        if (name == std::end(kParamGroupNames)) {
+            err_log("mob_classes.xml: <regular_zone_groups>: неизвестная группа '%s', пропускаю.", id.c_str());
+            continue;
+        }
+        const std::string mode = group_node.GetValue("mode");
+        EGroupMode group_mode;
+        if (mode.empty() || mode == "floor") {
+            group_mode = EGroupMode::kFloor;
+        } else if (mode == "exact") {
+            group_mode = EGroupMode::kExact;
+        } else {
+            err_log("mob_classes.xml: <regular_zone_groups>: у группы '%s' неизвестный режим '%s' (floor или "
+                    "exact), пропускаю.", id.c_str(), mode.c_str());
+            continue;
+        }
+        g_regular_zone_groups[name->second] = group_mode;
+    }
+    data.GoToParent();
+}
+
 // ---------- Builder ----------
 
 MobClassInfoBuilder::ItemPtr MobClassInfoBuilder::Build(DataNode &node) {
@@ -251,6 +308,7 @@ MobClassInfoBuilder::ItemPtr MobClassInfoBuilder::ParseMobClass(DataNode node) {
     ParseBaseStats(info, node);
     ParseSavings(info, node);
     ParseResistances(info, node);
+    ParseNpcResistances(info, node);
     ParseCombatStats(info, node);
     ParseName(info, node);
     ParseMobSkills(info, node);
@@ -369,19 +427,9 @@ void MobClassInfoBuilder::ParseResistanceData(ItemPtr &info, DataNode &node) {
             throw std::runtime_error(out.str());
         }
 
-        // Спец-резисты: MR / PR / AR
-        if (id_str == "kMagicResist") {
-            info->magic_resist = resistance_data;
-            info->has_magic_resist = true;
-            continue;
-        } else if (id_str == "kPhysicResist") {
-            info->physical_resist = resistance_data;
-            info->has_physical_resist = true;
-            continue;
-        } else if (id_str == "kAffectResist") {
-            info->affect_resist = resistance_data;
-            info->has_affect_resist = true;
-            continue;
+        // MR / PR / AR живут в своём разделе: здесь они молча не читаются.
+        if (id_str == "kMagicResist" || id_str == "kPhysicResist" || id_str == "kAffectResist") {
+            throw std::runtime_error(id_str + " belongs to <npc_resistances>");
         }
 
         // Обычный EResist
@@ -399,6 +447,37 @@ void MobClassInfoBuilder::ParseResistanceData(ItemPtr &info, DataNode &node) {
 }
 
 
+
+// ----- NPC resists: MR / PR / AR -----
+
+void MobClassInfoBuilder::ParseNpcResistances(ItemPtr &info, DataNode &node) {
+    if (!node.GoToChild("npc_resistances")) {
+        return;
+    }
+    for (const auto &stat_node : node.Children("resistance")) {
+        const std::string id = stat_node.GetValue("id");
+        MobClassInfo::ParametersData data;
+        try {
+            data = ReadParametersData(stat_node);
+        } catch (const std::exception &e) {
+            throw std::runtime_error(std::string("Incorrect npc resistance format (wrong value: ") + e.what() + ").");
+        }
+        if (id == "kMagicResist") {
+            info->magic_resist = data;
+            info->has_magic_resist = true;
+        } else if (id == "kPhysicResist") {
+            info->physical_resist = data;
+            info->has_physical_resist = true;
+        } else if (id == "kAffectResist") {
+            info->affect_resist = data;
+            info->has_affect_resist = true;
+        } else {
+            throw std::runtime_error("Incorrect npc resistance id '" + id
+                                     + "' (kMagicResist, kPhysicResist or kAffectResist).");
+        }
+    }
+    node.GoToParent();
+}
 
 // ----- Combat stats -----
 void MobClassInfoBuilder::ParseCombatStats(ItemPtr &info, DataNode &node) {
@@ -625,7 +704,15 @@ void MobClassInfo::PrintResistancesTable(CharData *ch, std::ostringstream &buffe
     for (const auto &[id, data] : resists_map) {
         AddParamRow(table, NAME_BY_ITEM<EResist>(id), data);
     }
-    // Доп. резисты
+    PrintTable(ch, buffer, "Resistances", table);
+}
+
+void MobClassInfo::PrintNpcResistancesTable(CharData *ch, std::ostringstream &buffer) const {
+    if (!has_magic_resist && !has_physical_resist && !has_affect_resist) {
+        return;
+    }
+    table_wrapper::Table table;
+    AddParamHeader(table, "Resistance");
     if (has_magic_resist) {
         AddParamRow(table, "MagicResist", magic_resist);
     }
@@ -635,7 +722,7 @@ void MobClassInfo::PrintResistancesTable(CharData *ch, std::ostringstream &buffe
     if (has_affect_resist) {
         AddParamRow(table, "AffectResist", affect_resist);
     }
-    PrintTable(ch, buffer, "Resistances", table);
+    PrintTable(ch, buffer, "NPC resistances", table);
 }
 
 void MobClassInfo::PrintCombatStatsTable(CharData *ch, std::ostringstream &buffer) const {
@@ -712,6 +799,7 @@ void MobClassInfo::Print(CharData *ch, std::ostringstream &buffer) const {
     PrintBaseStatsTable(ch, buffer);
     PrintSavingsTable(ch, buffer);
     PrintResistancesTable(ch, buffer);
+    PrintNpcResistancesTable(ch, buffer);
     PrintCombatStatsTable(ch, buffer);
     PrintMobSkillsTable(ch, buffer);
     PrintMobSpellsTable(ch, buffer);

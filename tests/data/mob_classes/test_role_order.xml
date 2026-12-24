@@ -8,6 +8,17 @@
         <boss_add_remorts val="0"/>
         <remort_weight_in_levels val="1"/>
     </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
     <mobclass id="kBoss" mode="kEnabled">
         <combat_stats>
             <param id="kHitroll" base="20"/>

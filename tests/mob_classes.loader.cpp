@@ -98,6 +98,48 @@ TEST_F(MobClassesLoaderTest, Reload_OldSkillFormat_Refused) {
 	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kTank));
 }
 
+// MR / PR / AR live in <npc_resistances>. In <resistances> they must not be dropped silently: the class
+// is a parse error.
+TEST_F(MobClassesLoaderTest, Reload_NpcResistInResistances_Refused) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_npc_resist.xml"));
+
+	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
+	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kTank));
+}
+
+// <npc_resistances> is read into MR / PR / AR.
+TEST_F(MobClassesLoaderTest, NpcResistances_Parsed) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_regular_zone_groups.xml"));
+	const auto &trash = MUD::MobClasses()[EMobClass::kTrash];
+	ASSERT_TRUE(trash.has_magic_resist);
+	EXPECT_FLOAT_EQ(20, trash.magic_resist.base);
+	EXPECT_FALSE(trash.has_physical_resist);
+}
+
+// <regular_zone_groups>: a missing mode is floor; an unknown group or mode is skipped, not read as floor.
+// A file without the section enables no group.
+TEST_F(MobClassesLoaderTest, RegularZoneGroups_Parsed) {
+	using mob_classes::EGroupMode;
+	using mob_classes::EParamGroup;
+	using mob_classes::GetRegularZoneGroupMode;
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_regular_zone_groups.xml"));
+	EXPECT_EQ(EGroupMode::kFloor, GetRegularZoneGroupMode(EParamGroup::kResistances));
+	EXPECT_EQ(EGroupMode::kExact, GetRegularZoneGroupMode(EParamGroup::kNpcResistances));
+	EXPECT_EQ(EGroupMode::kFloor, GetRegularZoneGroupMode(EParamGroup::kSavings));
+	EXPECT_EQ(EGroupMode::kExact, GetRegularZoneGroupMode(EParamGroup::kSkills));
+	EXPECT_EQ(EGroupMode::kFloor, GetRegularZoneGroupMode(EParamGroup::kSpells));
+	EXPECT_FALSE(GetRegularZoneGroupMode(EParamGroup::kBaseStats));
+	EXPECT_FALSE(GetRegularZoneGroupMode(EParamGroup::kCombatStats));
+	EXPECT_FALSE(GetRegularZoneGroupMode(EParamGroup::kFeats));
+
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_npc_resist.xml"));
+	EXPECT_FALSE(GetRegularZoneGroupMode(EParamGroup::kResistances));
+}
+
 // The shipped cfg/mob_classes.xml is in the current format: every <mobclass> in it loads. A class that
 // fails to parse (an old attribute, a typo) is dropped from the table, and its mobs would silently fall
 // back to kUndefined or not be recalculated at all.
