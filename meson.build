@@ -228,6 +228,18 @@ else
 endif
 dependencies += fmt_dep
 
+pugixml_opt = get_option('pugixml')
+pugixml_opts = ['default_library=static', 'tests=false', 'optimization=2']
+if pugixml_opt == 'builtin'
+    pugixml_sub = subproject('pugixml', default_options: pugixml_opts)
+    pugixml_dep = pugixml_sub.get_variable('pugixml_dep')
+elif pugixml_opt == 'system'
+    pugixml_dep = dependency('pugixml', required: true, allow_fallback: false)
+else
+    pugixml_dep = dependency('pugixml', required: true, fallback: ['pugixml', 'pugixml_dep'], default_options: pugixml_opts)
+endif
+dependencies += pugixml_dep
+
 subdir('src/third_party_libs/libfort')
 dependencies += fort_dep
 
@@ -648,7 +660,6 @@ main_sources = files(
   'src/gameplay/mechanics/player_races.cpp',
   'src/gameplay/mechanics/pc_race_messages.cpp',
   'src/administration/privilege.cpp',
-  'src/third_party_libs/pugixml/pugixml.cpp',
   'src/gameplay/quests/quested.cpp',
   'src/utils/random.cpp',
   'src/engine/olc/redit.cpp',
@@ -1101,7 +1112,18 @@ circle_dep = declare_dependency(
 )
 
 gtest_opt = get_option('gtest')
+gtest_opts = ['default_library=static', 'optimization=2']
+gtest_status = 'unused'
 if get_option('build_tests')
+    if gtest_opt == 'builtin'
+        gtest_sub = subproject('gtest', default_options: gtest_opts)
+        gtest_dep = gtest_sub.get_variable('gtest_dep')
+    elif gtest_opt == 'system'
+        gtest_dep = dependency('gtest', required: true, allow_fallback: false)
+    else
+        gtest_dep = dependency('gtest', required: true, fallback: ['gtest', 'gtest_dep'], default_options: gtest_opts)
+    endif
+    gtest_status = gtest_opt
     subdir('tests')
 endif
 
@@ -1155,7 +1177,8 @@ summary({
     'crypt': crypt_opt,
     'Boost':           boost_opt,
     'fmt':             fmt_opt,
-    'gtest':             gtest_opt,
+    'pugixml': pugixml_opt,
+    'gtest':             gtest_status,
     'LuaJIT':          luajit_opt,
     'Lua formatter':   lua_formatter_enabled,
     'emmyluacodestyle': emmylua_status,

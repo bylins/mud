@@ -21,7 +21,7 @@
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/clans/house.h"
 #include "engine/scripting/dg_scripts.h"
-#include "third_party_libs/pugixml/pugixml.hpp"
+#include <pugixml.hpp>
 #include "utils/logger.h"
 #include "utils/utils.h"
 #include "engine/structs/structs.h"

@@ -8,7 +8,7 @@
 #include "pc_classes_info.h"
 
 #include "engine/ui/color.h"
-#include "third_party_libs/pugixml/pugixml.hpp"
+#include <pugixml.hpp>
 #include "engine/db/global_objects.h"
 //#include "utils/table_wrapper.h"
 #include "engine/entities/entities_constants.h"

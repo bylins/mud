@@ -67,4 +67,5 @@ subprojects/sqlite3
 subprojects/yaml-cpp
 subprojects/zlib
 subprojects/crypt
+subprojects/pugixml
 /1/
