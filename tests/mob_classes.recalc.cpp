@@ -764,6 +764,49 @@ TEST_F(MobClassSkills, MobOwnSkill_GetsUndefinedShare) {
 	EXPECT_EQ(40, GetTrainedSkill(mob.get(), ESkill::kHammer));
 }
 
+// own_min_percent raises a weak skill of the prototype: kBash 5 becomes 75% of 80 = 60.
+TEST_F(MobClassSkills, OwnMinPercent_RaisesWeakOwnSkill) {
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kHealer), true);
+	SetSkill(mob.get(), ESkill::kBash, 5);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(60, GetTrainedSkill(mob.get(), ESkill::kBash));
+}
+
+// It is a lower bound, not a value: kBash 70 stays 70 even though skills are recalculated exactly.
+TEST_F(MobClassSkills, OwnMinPercent_KeepsStrongOwnSkill) {
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kHealer), true);
+	SetSkill(mob.get(), ESkill::kBash, 70);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(70, GetTrainedSkill(mob.get(), ESkill::kBash));
+}
+
+// A listed skill the prototype has is raised too: kPunch 20% would be 16, the bound makes it 60.
+// The bound adds nothing the prototype did not have.
+TEST_F(MobClassSkills, OwnMinPercent_ListedOwnSkillRaised_NoNewSkills) {
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kHealer), true);
+	SetSkill(mob.get(), ESkill::kPunch, 5);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(60, GetTrainedSkill(mob.get(), ESkill::kPunch));
+	EXPECT_EQ(0, GetTrainedSkill(mob.get(), ESkill::kBash));
+
+	auto other = MakeMob();
+	other->set_role(RoleBit(EMobClass::kHealer), true);
+	EXPECT_TRUE(ApplyMobParams(other.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(16, GetTrainedSkill(other.get(), ESkill::kPunch));
+}
+
+// In a dungeon the skills are wiped first, but the prototype's ones come back at the bound.
+TEST_F(MobClassSkills, OwnMinPercent_Dungeon) {
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kHealer), true);
+	SetSkill(mob.get(), ESkill::kBash, 5);
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 30, 0, 0));
+	EXPECT_EQ(60, GetTrainedSkill(mob.get(), ESkill::kBash));
+}
+
 // Two roles give a skill: the larger share wins (kTank 90% over kTrash 70%), 72 of 80.
 TEST_F(MobClassSkills, SeveralRoles_LargerShare) {
 	auto mob = MakeMob();

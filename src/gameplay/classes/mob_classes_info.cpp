@@ -303,9 +303,9 @@ namespace {
     // самого <skills>. Нет other_cap_percent -- nullopt: такие умения остаются, какими их дал автор.
     std::optional<MobClassInfo::SkillData> ReadOtherSkills(const DataNode &skills) {
         for (const auto &[key, value] : skills.Attributes()) {
-            if (key != "other_cap_percent" && key != "other_deviation") {
+            if (key != "other_cap_percent" && key != "other_deviation" && key != "own_min_percent") {
                 throw std::runtime_error("unknown <skills> attribute " + key
-                                         + " (<skills> takes other_cap_percent and other_deviation)");
+                                         + " (<skills> takes other_cap_percent, other_deviation and own_min_percent)");
             }
         }
         const char *cap_percent = skills.GetValue("other_cap_percent");
@@ -326,6 +326,19 @@ namespace {
             throw std::runtime_error("other_deviation must not be negative");
         }
         return data;
+    }
+
+    // Нижняя граница для умений, что есть у моба до пересчёта: атрибут own_min_percent у <skills>.
+    std::optional<double> ReadOwnMinPercent(const DataNode &skills) {
+        const char *percent = skills.GetValue("own_min_percent");
+        if (!*percent) {
+            return std::nullopt;
+        }
+        const double value = parse::ReadAsDouble(percent);
+        if (value < 0) {
+            throw std::runtime_error("own_min_percent must not be negative");
+        }
+        return value;
     }
 
 } // namespace
@@ -741,6 +754,7 @@ void MobClassInfoBuilder::ParseMobSkills(ItemPtr &info, DataNode &node) {
 void MobClassInfoBuilder::ParseMobSkillsData(ItemPtr &info, DataNode &node) {
     try {
         info->other_skills = ReadOtherSkills(node);
+        info->own_min_percent = ReadOwnMinPercent(node);
     } catch (const std::exception &e) {
         throw std::runtime_error(std::string("Incorrect <skills> format (") + e.what() + ").");
     }
@@ -965,6 +979,9 @@ void MobClassInfo::PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer)
     table << table_wrapper::kHeader << "Skill" << "CapPercent" << "Deviation" << table_wrapper::kEndRow;
     if (other_skills) {
         table << "(other skills)" << other_skills->cap_percent << other_skills->deviation << table_wrapper::kEndRow;
+    }
+    if (own_min_percent) {
+        table << "(own skills, at least)" << *own_min_percent << "-" << table_wrapper::kEndRow;
     }
     for (const auto &[id, data] : mob_skills_map) {
         table << NAME_BY_ITEM<ESkill>(id) << data.cap_percent << data.deviation << table_wrapper::kEndRow;

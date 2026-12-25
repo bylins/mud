@@ -36,4 +36,10 @@
             <skill id="kPunch" cap_percent="90"/>
         </skills>
     </mobclass>
+    <!-- the mob's own skills are raised to at least 75%, never lowered -->
+    <mobclass id="kHealer" mode="kEnabled">
+        <skills own_min_percent="75">
+            <skill id="kPunch" cap_percent="20"/>
+        </skills>
+    </mobclass>
 </mob_classes>

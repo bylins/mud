@@ -160,7 +160,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="100"/>
             <skill id="kAxes" cap_percent="100"/>
             <skill id="kLongBlades" cap_percent="100"/>
@@ -371,7 +371,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="100"/>
             <skill id="kAxes" cap_percent="100"/>
             <skill id="kLongBlades" cap_percent="100"/>
@@ -480,7 +480,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="100"/>
             <skill id="kAxes" cap_percent="100"/>
             <skill id="kLongBlades" cap_percent="100"/>
@@ -585,7 +585,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="100"/>
             <skill id="kAxes" cap_percent="100"/>
             <skill id="kLongBlades" cap_percent="100"/>
@@ -692,7 +692,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="100"/>
             <skill id="kAxes" cap_percent="100"/>
             <skill id="kLongBlades" cap_percent="100"/>
@@ -798,7 +798,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="50"/>
             <skill id="kAxes" cap_percent="50"/>
             <skill id="kLongBlades" cap_percent="50"/>
@@ -903,7 +903,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="50"/>
             <skill id="kAxes" cap_percent="50"/>
             <skill id="kLongBlades" cap_percent="50"/>
@@ -1008,7 +1008,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="60"/>
             <skill id="kAxes" cap_percent="60"/>
             <skill id="kLongBlades" cap_percent="60"/>
@@ -1112,7 +1112,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="85"/>
             <skill id="kAxes" cap_percent="85"/>
             <skill id="kLongBlades" cap_percent="85"/>
@@ -1216,7 +1216,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
+        <skills own_min_percent="100">
             <skill id="kClubs" cap_percent="70"/>
             <skill id="kAxes" cap_percent="70"/>
             <skill id="kLongBlades" cap_percent="70"/>

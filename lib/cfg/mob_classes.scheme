@@ -180,6 +180,7 @@
 	<tag name="skills" desc="Умения: доля предела умения на уровне и перевоплощениях моба">
 		<attr name="other_cap_percent" type="double" min="0" desc="Доля предела для умений моба, которых класс не перечисляет (нет — такие умения не меняются)"/>
 		<attr name="other_deviation" type="int" min="0" desc="Отклонение other_cap_percent в процентных пунктах"/>
+		<attr name="own_min_percent" type="double" min="0" desc="Не меньше какой доли предела делать любое умение, что было у моба (выше — не трогается)"/>
 		<child tag="skill" multiple="Y"/>
 	</tag>
 

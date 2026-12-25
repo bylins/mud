@@ -207,6 +207,9 @@ public:
     // Доля для умений моба, которых класс не перечисляет (<skills other_cap_percent="...">). Нет её --
     // такие умения остаются, какими их дал автор (в данже они стираются).
     std::optional<SkillData> other_skills;
+    // Не меньше какой доли предела должно быть каждое умение, что есть у моба до пересчёта
+    // (<skills own_min_percent="...">): слабое умение прототипа поднимается до неё, сильное не трогается.
+    std::optional<double> own_min_percent;
     void PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer) const;
 
     std::unordered_map<ESpell, ParametersData> mob_spells_map;

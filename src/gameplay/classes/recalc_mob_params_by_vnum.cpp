@@ -500,6 +500,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 	std::set<EFeat> configured_feats;
 
 	std::optional<double> best_default_skill;
+	std::optional<double> best_own_min_skill;
 	int best_default_spell = 0;
 
 	BestParams best;
@@ -578,6 +579,9 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		// Доля для умений моба, которых класс не задаёт
 		if (info->other_skills) {
 			best_default_skill = std::max(best_default_skill.value_or(0.0), RollSkillPercent(*info->other_skills));
+		}
+		if (info->own_min_percent) {
+			best_own_min_skill = std::max(best_own_min_skill.value_or(0.0), *info->own_min_percent);
 		}
 		for (const auto &[id, skill_data] : info->mob_skills_map) {
 			const double percent = RollSkillPercent(skill_data);
@@ -687,6 +691,16 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 			for (ESkill id : old_skills) {
 				if (planned_skills.find(id) == planned_skills.end()) {
 					set_skill(id, *best_default_skill);
+				}
+			}
+		}
+		// Умения, что были у моба до пересчёта, поднимаются до own_min_percent, если ниже. Только вверх -- и
+		// в режиме exact: это нижняя граница, а не значение.
+		if (best_own_min_skill) {
+			for (ESkill id : old_skills) {
+				const int value = CalcMobSkill(id, level, mob_remorts, *best_own_min_skill);
+				if (value > GetTrainedSkill(ch, id)) {
+					SetSkill(ch, id, value);
 				}
 			}
 		}
