@@ -11,14 +11,14 @@
 
 namespace {
 
-CharData::shared_ptr MakeMob(int morale) {
+CharData::shared_ptr MakeMob(int luck) {
 	auto mob = std::make_shared<CharData>();
 	mob->SetNpcAttribute(true);
 	mob->player_specials = player_special_data::s_for_mobiles;
 	mob->set_rnum(-1);
 	mob->SetFlag(EMobFlag::kNpc);
 	mob->set_cha(0);
-	GET_MORALE(mob) = morale;
+	GET_LUCK(mob) = luck;
 	return mob;
 }
 
@@ -26,7 +26,7 @@ constexpr int kRolls = 20000;
 
 } // namespace
 
-// Удача -- половина обаяния плюс прибавки (apply kMorale), и прибавка может быть отрицательной.
+// Удача -- половина обаяния плюс прибавки (apply kLuck), и прибавка может быть отрицательной.
 TEST(LuckValue, HalfCharismaPlusApply) {
 	const auto mob = MakeMob(-30);
 	mob->set_cha(25);
@@ -47,7 +47,7 @@ double WinShare(CharData *actor, CharData *rival) {
 
 } // namespace
 
-// Без удачи против наибольшей морали -- всё равно около 5% побед; прежде ни одной.
+// Без удачи против наибольшей удачи -- всё равно около 5% побед; прежде ни одной.
 TEST(LuckContest, HopelessSideStillWinsForcedShare) {
 	const auto weak = MakeMob(-50);
 	const auto strong = MakeMob(200);
@@ -56,7 +56,7 @@ TEST(LuckContest, HopelessSideStillWinsForcedShare) {
 	EXPECT_LT(share, luck::kContestForcedPercent + 2.0);
 }
 
-// И наоборот: наибольшая мораль проигрывает около 5% бросков.
+// И наоборот: наибольшая удача проигрывает около 5% бросков.
 TEST(LuckContest, OverwhelmingSideStillLosesForcedShare) {
 	const auto weak = MakeMob(-50);
 	const auto strong = MakeMob(200);
@@ -65,8 +65,8 @@ TEST(LuckContest, OverwhelmingSideStillLosesForcedShare) {
 	EXPECT_LT(share, 100.0 - luck::kContestForcedPercent + 2.0);
 }
 
-// Равная мораль -- около половины.
-TEST(LuckContest, EqualMoraleAboutHalf) {
+// Равная удача -- около половины.
+TEST(LuckContest, EqualLuckAboutHalf) {
 	const auto a = MakeMob(100);
 	const auto b = MakeMob(100);
 	const double share = WinShare(a.get(), b.get());

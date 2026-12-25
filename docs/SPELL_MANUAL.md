@@ -1516,7 +1516,7 @@ The full enums live in C++ headers; the most-used values are listed here.
 ### 14.3 `EApply` (a curated subset — the full list is in `src/gameplay/affects/affect_contants.h`)
 
 `kNone` · `kStr`/`kDex`/`kCon`/`kInt`/`kWis`/`kCha` · `kHitroll` · `kDamroll`
-· `kAc` · `kMorale` · `kPoison` · `kManaRegen` · `kHpRegen` · `kMoveRegen` ·
+· `kAc` · `kLuck` · `kPoison` · `kManaRegen` · `kHpRegen` · `kMoveRegen` ·
 `kCastSuccess` · `kSavingReflex`/`kSavingStability`/`kSavingWill`/
 `kSavingCritical` · `kResistFire`/`kResistAir`/`kResistWater`/`kResistEarth`/
 `kResistDark`/`kResistVitality`/`kResistMind`/`kResistImmunity`

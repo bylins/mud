@@ -1518,7 +1518,7 @@ lifted    = number(1,100) ≤ threshold
 ### 14.3 `EApply` (избранное — полный список в `src/gameplay/affects/affect_contants.h`)
 
 `kNone` · `kStr`/`kDex`/`kCon`/`kInt`/`kWis`/`kCha` · `kHitroll` · `kDamroll`
-· `kAc` · `kMorale` · `kPoison` · `kManaRegen` · `kHpRegen` · `kMoveRegen` ·
+· `kAc` · `kLuck` · `kPoison` · `kManaRegen` · `kHpRegen` · `kMoveRegen` ·
 `kCastSuccess` · `kSavingReflex`/`kSavingStability`/`kSavingWill`/
 `kSavingCritical` · `kResistFire`/`kResistAir`/`kResistWater`/`kResistEarth`/
 `kResistDark`/`kResistVitality`/`kResistMind`/`kResistImmunity`

@@ -22,7 +22,7 @@
     </regular_zone_groups>
     <mobclass id="kTrash" mode="kEnabled">
         <combat_stats>
-            <param id="kMorale" base="10" low_level_increment="1" high_level_increment="4" remort_increment="0.5"
+            <param id="kLuck" base="10" low_level_increment="1" high_level_increment="4" remort_increment="0.5"
                    low_level_remort_increment="0.1" high_level_remort_increment="0.2"/>
             <!-- 0.7 + 0.7 * 14 is exactly 10.5 as written, 10.4999... in binary -->
             <param id="kHitroll" base="0.7" low_level_increment="0.7"/>

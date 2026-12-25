@@ -52,7 +52,7 @@ inline constexpr Range kAbsorb{-200, 200};
 inline constexpr Range kCastSuccess{-200, 300};
 // Удача решается только состязанием удачи (luck::Contest, gameplay/mechanics/luck.h), а не сравнением с броском
 // фиксированной величины, поэтому предела вроде 100 или 200 у неё нет. Отрицательная удача -- невезение.
-inline constexpr Range kMorale{-999, 999};
+inline constexpr Range kLuck{-999, 999};
 inline constexpr Range kInitiative{-200, 200};
 inline constexpr Range kHitReg{-200, 200};
 inline constexpr Range kManaReg{-200, 200};

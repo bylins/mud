@@ -85,7 +85,7 @@ struct char_played_ability_data {
 	int hr_add;
 	int dr_add;
 	int absorb;
-	int morale;
+	int luck;
 	int cast_success;
 	int initiative_add;
 	int poison_add;

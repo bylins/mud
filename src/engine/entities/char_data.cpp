@@ -1174,7 +1174,7 @@ void CharData::restore_npc() {
 	this->real_abils.damroll = proto->real_abils.damroll;
 	this->add_abils.armour = proto->add_abils.armour;
 	this->add_abils.initiative_add = proto->add_abils.initiative_add;
-	this->add_abils.morale = proto->add_abils.morale;
+	this->add_abils.luck = proto->add_abils.luck;
 	// ресторим резисты ФР/МР/АР
 	this->add_abils.aresist = proto->add_abils.aresist;
 	this->add_abils.mresist = proto->add_abils.mresist;

@@ -11,7 +11,7 @@
 namespace luck {
 
 int Value(const CharData *ch) {
-	return GetRealCha(ch) / 2 + GET_MORALE(ch);
+	return GetRealCha(ch) / 2 + GET_LUCK(ch);
 }
 
 bool Contest(const CharData *actor, const CharData *rival) {

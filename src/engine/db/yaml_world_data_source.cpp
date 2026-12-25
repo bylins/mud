@@ -1975,7 +1975,9 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root, int vnum)
 		mob.add_abils.armour = mob_limits::ClampOnLoad(mob_limits::kArmour, GetInt(enhanced, "armour_bonus", 0), vnum, "armour_bonus");
 		mob.add_abils.manareg = mob_limits::ClampOnLoad(mob_limits::kManaReg, GetInt(enhanced, "mana_regen", 0), vnum, "mana_regen");
 		mob.add_abils.cast_success = mob_limits::ClampOnLoad(mob_limits::kCastSuccess, GetInt(enhanced, "cast_success", 0), vnum, "cast_success");
-		mob.add_abils.morale = mob_limits::ClampOnLoad(mob_limits::kMorale, GetInt(enhanced, "morale", 0), vnum, "morale");
+		// DEPRECATED(luck-rename): "morale" -- старое имя ключа удачи. Удалить, когда мир пересохранят с "luck".
+		mob.add_abils.luck = mob_limits::ClampOnLoad(mob_limits::kLuck,
+			GetInt(enhanced, "luck", GetInt(enhanced, "morale", 0)), vnum, "luck");
 		mob.add_abils.initiative_add = mob_limits::ClampOnLoad(mob_limits::kInitiative, GetInt(enhanced, "initiative_add", 0), vnum, "initiative_add");
 		mob.add_abils.absorb = mob_limits::ClampOnLoad(mob_limits::kAbsorb, GetInt(enhanced, "absorb", 0), vnum, "absorb");
 		mob.add_abils.aresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, GetInt(enhanced, "aresist", 0), vnum, "aresist");
@@ -4109,10 +4111,10 @@ void YamlWorldDataSource::EmitMobBody(YamlScalarSafeEmitter &yaml, std::ostream 
 				yaml.Key("cast_success");
 				yaml.Value(mob.add_abils.cast_success);
 			}
-			if (mob.add_abils.morale != 0)
+			if (mob.add_abils.luck != 0)
 			{
-				yaml.Key("morale");
-				yaml.Value(mob.add_abils.morale);
+				yaml.Key("luck");
+				yaml.Value(mob.add_abils.luck);
 			}
 			if (mob.add_abils.initiative_add != 0)
 			{

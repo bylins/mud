@@ -103,7 +103,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -209,7 +209,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -314,7 +314,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -423,7 +423,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -528,7 +528,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -635,7 +635,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -742,7 +742,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -846,7 +846,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -951,7 +951,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -1056,7 +1056,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -1160,7 +1160,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
@@ -1264,7 +1264,7 @@
             <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
             <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
-            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kLuck" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
             <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
             <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>

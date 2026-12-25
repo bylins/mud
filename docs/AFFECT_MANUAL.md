@@ -225,7 +225,7 @@ removed — the affect vanishes only when the last stack goes. This makes
 
 Among sibling applies flagged `<apply … random="Y">`, **exactly one** is chosen
 per imposition (uniform). Unconditional applies always fire; the random ones share
-one pool. E.g. `kFailure`: one guaranteed morale penalty + one random stat penalty
+one pool. E.g. `kFailure`: one guaranteed luck penalty + one random stat penalty
 of six.
 
 ### 4.3 `<shield weight="N"/>`

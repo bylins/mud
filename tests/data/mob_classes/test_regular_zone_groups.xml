@@ -32,7 +32,7 @@
             <resistance id="kMagicResist" base="20"/>
         </npc_resistances>
         <combat_stats>
-            <param id="kMorale" base="40"/>
+            <param id="kLuck" base="40"/>
         </combat_stats>
         <skills other_cap_percent="25">
             <skill id="kPunch" cap_percent="50"/>

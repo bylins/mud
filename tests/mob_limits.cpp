@@ -23,8 +23,8 @@ TEST(MobLimits, ClampOnLoadReturnsClampedValue) {
 
 // The values agreed in #4223 / #4362: what OLC accepts is what survives a reboot.
 TEST(MobLimits, AgreedValues) {
-	EXPECT_EQ(999, mob_limits::kMorale.max);
-	EXPECT_EQ(-999, mob_limits::kMorale.min);
+	EXPECT_EQ(999, mob_limits::kLuck.max);
+	EXPECT_EQ(-999, mob_limits::kLuck.min);
 	EXPECT_EQ(200, mob_limits::kInitiative.max);
 	EXPECT_EQ(-200, mob_limits::kInitiative.min);
 	EXPECT_EQ(300, mob_limits::kCastSuccess.max);

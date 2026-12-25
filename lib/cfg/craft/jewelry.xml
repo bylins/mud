@@ -57,7 +57,7 @@
 			<apply id="kSize" val="20"/>
 			<apply id="kArmour" val="20"/>
 			<apply id="kSavingReflex" val="-20"/>
-			<apply id="kMorale" val="10"/>
+			<apply id="kLuck" val="10"/>
 		</gem>
 		<gem vnum="905">
 			<affect id="kSanctuary"/>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- mob_classes XML for unit tests: zone autobalancing. Morale is 10 at level 1, +1 per level and +2 per
+<!-- mob_classes XML for unit tests: zone autobalancing. Luck is 10 at level 1, +1 per level and +2 per
      remort; spell charges are flat. A boss gets 5 more remorts. -->
 <mob_classes>
     <global_vars>
@@ -21,7 +21,7 @@
     </regular_zone_groups>
     <mobclass id="kTrash" mode="kEnabled">
         <combat_stats>
-            <param id="kMorale" base="10" low_level_increment="1" high_level_increment="1" remort_increment="2"/>
+            <param id="kLuck" base="10" low_level_increment="1" high_level_increment="1" remort_increment="2"/>
         </combat_stats>
         <spells>
             <spell id="kCureLight" base="10"/>

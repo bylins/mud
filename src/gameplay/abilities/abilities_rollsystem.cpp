@@ -136,18 +136,18 @@ bool AbilityRoll::RevealCritsuccess(int roll) {
 };
 
 bool AbilityRoll::RevealCritfail(int roll) {
-	if ((roll > MUD::Ability(ability_).GetCritfailThreshold()) && IsActorMoraleFailure()) {
+	if ((roll > MUD::Ability(ability_).GetCritfailThreshold()) && IsActorLuckFailure()) {
 		return true;
 	}
 	return false;
 };
 
-bool AbilityRoll::IsActorMoraleFailure() {
+bool AbilityRoll::IsActorLuckFailure() {
 	return true;
 };
 
 // Провал способности по удаче: действующий проиграл состязание удачи сопернику (mechanics/luck.h).
-bool AgainstRivalRoll::IsActorMoraleFailure() {
+bool AgainstRivalRoll::IsActorLuckFailure() {
 	return !luck::Contest(actor_, rival_);
 };
 

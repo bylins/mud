@@ -43,7 +43,7 @@ class AbilityRoll {
 	virtual bool RevealCritsuccess(int roll);
 	virtual bool RevealCritfail(int roll);
 	virtual bool IsActorCantUseAbility();
-	virtual bool IsActorMoraleFailure() = 0;
+	virtual bool IsActorLuckFailure() = 0;
 	virtual int CalcTargetRating() = 0;
 	virtual int CalcRollBonus() = 0;
 	virtual int CalcBaseSkillRating() = 0;
@@ -81,7 +81,7 @@ class AgainstRivalRoll : public AbilityRoll {
 	int CalcTargetRating() override;
 	int CalcBaseSkillRating() override;
 	int CalcRollBonus() override;
-	bool IsActorMoraleFailure() override;
+	bool IsActorLuckFailure() override;
 
  public:
 	void Init(CharData *actor, abilities::EAbility ability_id, CharData *victim);

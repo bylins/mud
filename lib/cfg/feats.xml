@@ -383,7 +383,7 @@ base минус реморты / remort_divisor, но не меньше min. min
     <feat id="kLuckyGuy" mode="kEnabled">
         <talent_effects>
             <applies>
-                <apply location="kMorale" val="5" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
+                <apply location="kLuck" val="5" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
             </applies>
         </talent_effects>
     </feat>
@@ -395,7 +395,7 @@ base минус реморты / remort_divisor, но не меньше min. min
         </prerequisites>
         <talent_effects>
             <applies>
-                <apply location="kMorale" val="10" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
+                <apply location="kLuck" val="10" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
             </applies>
         </talent_effects>
     </feat>
@@ -451,7 +451,7 @@ base минус реморты / remort_divisor, но не меньше min. min
     <feat id="kBestDestiny" mode="kEnabled">
         <talent_effects>
             <applies>
-                <apply location="kMorale" val="5" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
+                <apply location="kLuck" val="5" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
             </applies>
         </talent_effects>
     </feat>

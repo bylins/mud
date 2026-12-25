@@ -350,7 +350,7 @@ void init_EApplyLocation_ITEM_NAMES() {
 	EApplyLocation_name_by_value[EApply::kPoison] = "kPoison";
 	EApplyLocation_name_by_value[EApply::kSavingReflex] = "kSavingReflex";
 	EApplyLocation_name_by_value[EApply::kCastSuccess] = "kCastSuccess";
-	EApplyLocation_name_by_value[EApply::kMorale] = "kMorale";
+	EApplyLocation_name_by_value[EApply::kLuck] = "kLuck";
 	EApplyLocation_name_by_value[EApply::kInitiative] = "kInitiative";
 	EApplyLocation_name_by_value[EApply::kReligion] = "kReligion";
 	EApplyLocation_name_by_value[EApply::kAbsorbe] = "kAbsorbe";

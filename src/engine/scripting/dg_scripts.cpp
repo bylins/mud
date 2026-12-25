@@ -2625,13 +2625,15 @@ void find_replacement(void *go,
 				snprintf(str, str_size, "%d", GET_AC_ADD(mob));
 		} else if (!str_cmp(field, "ac")) {
 			snprintf(str, str_size, "%d", GetRealAc(mob));
-		} else if (!str_cmp(field, "morale")) { // общая сумма морали
+		} else if (!str_cmp(field, "luck") || !str_cmp(field, "morale")) { // удача: обаяние/2 + прибавки
+			// DEPRECATED(luck-rename): "morale"/"moraleadd" -- старые имена полей удачи. Удалить, когда триггеры
+			// мира перепишут на "luck"/"luckadd".
 			snprintf(str, str_size, "%d", luck::Value(mob));
-		} else if (!str_cmp(field, "moraleadd")) {// добавочная мораль
+		} else if (!str_cmp(field, "luckadd") || !str_cmp(field, "moraleadd")) { // прибавка удачи
 			if (*subfield)
-				GET_MORALE(mob) = (int) gm_char_field(mob, field, subfield, (long) GET_MORALE(mob));
+				GET_LUCK(mob) = (int) gm_char_field(mob, field, subfield, (long) GET_LUCK(mob));
 			else
-				snprintf(str, str_size, "%d", GET_MORALE(mob));
+				snprintf(str, str_size, "%d", GET_LUCK(mob));
 		} else if (!str_cmp(field, "poison")) {
 			if (*subfield)
 				GET_POISON(mob) = (int) gm_char_field(mob, field, subfield, (long) GET_POISON(mob));

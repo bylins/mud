@@ -1197,7 +1197,7 @@
     armour_bonus: 20
     mana_regen: 80
     cast_success: 80
-    morale: 80
+    luck: 80
     initiative_add: 20
     mresist: 20
     bare_hand_attack: 4
@@ -2419,7 +2419,7 @@
   enhanced:
     hp_regen: 40
     armour_bonus: 90
-    morale: 95
+    luck: 95
     initiative_add: 70
     absorb: 50
     bare_hand_attack: 11
@@ -2563,7 +2563,7 @@
   enhanced:
     hp_regen: 200
     armour_bonus: 50
-    morale: 30
+    luck: 30
     initiative_add: 30
     absorb: 30
     aresist: 12
@@ -3321,7 +3321,7 @@
     armour_bonus: 30
     mana_regen: 200
     cast_success: 100
-    morale: 20
+    luck: 20
     absorb: 1
     bare_hand_attack: 8
     special_bitvector: l0x0
