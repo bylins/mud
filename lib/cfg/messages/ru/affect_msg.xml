@@ -178,6 +178,9 @@
 		<message type="kAffImposedToChar" val="Вы начали мигать." />
 		<message type="kAffExpiredToChar" val="Вы перестали мигать." />
 		<message type="kShortDesc" val="мигание" />
+		<message type="kTransformToChar" val="$N исчез$Q из вашего поля зрения." />
+		<message type="kTransformToVict" val="&amp;KНа мгновение вы исчезли из поля зрения противника.&amp;n" />
+		<message type="kTransformToRoom" val="$N исчез$Q из поля зрения $n1." />
 	</msg_sheaf>
 	<msg_sheaf id="kHorse">
 		<message type="kShortDesc" val="едете верхом" />
@@ -555,6 +558,9 @@
 		<message type="kAffExpiredToChar" val="Ваши очертания приобрели отчетливость." />
 		<message type="kAffExpiredToRoom" val="Очертания $n1 вновь стали отчетливыми." />
 		<message type="kShortDesc" val="затуманивание" />
+		<message type="kTransformToChar" val="$N исчез$Q из вашего поля зрения." />
+		<message type="kTransformToVict" val="&amp;KНа мгновение вы исчезли из поля зрения противника.&amp;n" />
+		<message type="kTransformToRoom" val="$N исчез$Q из поля зрения $n1." />
 	</msg_sheaf>
 	<msg_sheaf id="kConfused">
 		<message type="kShortDesc" val="ошарашен" />

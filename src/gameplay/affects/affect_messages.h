@@ -130,6 +130,11 @@ enum class EBuff { kNo, kYes, kAmbiguous };
 // the buffs realized as real (dispellable, duration=-1) affects on a flag-only NPC when its zone wakes.
 [[nodiscard]] const std::vector<EAffect> &MaterializableAffects();
 
+// Affect types with a kWardDamage <damage_change chance="<apply>">, cached at load. Such a change takes
+// its strength from the bearer's apply, so Damage runs it for a carrier of the bare AFF flag as well
+// (e.g. blink from a feat), not only for a real affect node.
+[[nodiscard]] const std::vector<EAffect> &AffectsWithWardDamageChance();
+
 // issue.damage-change: affect types flagged kAfFullAbsorb -- grant total damage immunity. The engine's
 // total-immunity block tests whether the victim has any of these AFF flags set (works for cast, worn and
 // flag-only holders alike), instead of hard-coding the kGodsShield affect id.

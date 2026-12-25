@@ -10,7 +10,7 @@
     </global_vars>
     <mobclass id="kTank" mode="kEnabled">
         <combat_stats>
-            <param id="kMorale" base="10" low_increment="1" threshold_mort="100" increment="0" deviation_type="0" deviation="0"/>
+            <param id="kLuck" base="10" low_increment="1" threshold_mort="100" increment="0" deviation_type="0" deviation="0"/>
         </combat_stats>
     </mobclass>
 </mob_classes>

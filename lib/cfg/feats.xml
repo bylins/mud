@@ -97,7 +97,7 @@ base минус реморты / remort_divisor, но не меньше min. min
     <feat id="kDodger" mode="kEnabled">
         <talent_effects>
             <applies>
-                <apply location="kSpelledBlinkPhys" val="5" affect="kBlink" lvl_bonus="0.2" remort_bonus="0.67" cap="30"/>
+                <apply location="kSpelledBlinkPhys" val="3" affect="kBlink" lvl_bonus="0.1" remort_bonus="0.335" cap="15"/>
                 <apply location="kSavingReflex" affect="kUndefinded" val="-10" lvl_bonus="1.0" remort_bonus="1.0" cap="-100"/>
             </applies>
         </talent_effects>
@@ -383,7 +383,7 @@ base минус реморты / remort_divisor, но не меньше min. min
     <feat id="kLuckyGuy" mode="kEnabled">
         <talent_effects>
             <applies>
-                <apply location="kMorale" val="5" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
+                <apply location="kLuck" val="5" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
             </applies>
         </talent_effects>
     </feat>
@@ -393,6 +393,11 @@ base минус реморты / remort_divisor, но не меньше min. min
                 <feat id="kGreatFortitude"/>
             </prerequisite>
         </prerequisites>
+        <talent_effects>
+            <applies>
+                <apply location="kLuck" val="10" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
+            </applies>
+        </talent_effects>
     </feat>
     <feat id="kReliableHealth" mode="kEnabled">
         <talent_effects>
@@ -446,7 +451,7 @@ base минус реморты / remort_divisor, но не меньше min. min
     <feat id="kBestDestiny" mode="kEnabled">
         <talent_effects>
             <applies>
-                <apply location="kMorale" val="5" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
+                <apply location="kLuck" val="5" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
             </applies>
         </talent_effects>
     </feat>

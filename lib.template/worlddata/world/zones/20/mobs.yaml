@@ -828,7 +828,7 @@
     armour_bonus: 15
     mana_regen: 5
     cast_success: 23
-    morale: 15
+    luck: 15
     initiative_add: 10
     absorb: 32
     aresist: 10
@@ -937,7 +937,7 @@
   enhanced:
     hp_regen: 150
     armour_bonus: 40
-    morale: 35
+    luck: 35
     initiative_add: 25
     absorb: 20
     aresist: 10
@@ -1077,7 +1077,7 @@
     armour_bonus: 15
     mana_regen: 5
     cast_success: 23
-    morale: 15
+    luck: 15
     initiative_add: 10
     absorb: 32
     aresist: 10
@@ -1196,7 +1196,7 @@
   enhanced:
     hp_regen: 150
     armour_bonus: 40
-    morale: 30
+    luck: 30
     initiative_add: 20
     absorb: 29
     aresist: 12
@@ -1543,7 +1543,7 @@
     armour_bonus: 10
     mana_regen: 10
     cast_success: 10
-    morale: 5
+    luck: 5
     initiative_add: 5
     absorb: 28
     like_work: 50
@@ -2250,7 +2250,7 @@
     armour_bonus: 60
     mana_regen: 5
     cast_success: 5
-    morale: 5
+    luck: 5
     initiative_add: 5
     absorb: 28
     bare_hand_attack: 3
@@ -2386,7 +2386,7 @@
     armour_bonus: 50
     mana_regen: 5
     cast_success: 23
-    morale: 15
+    luck: 15
     initiative_add: 10
     absorb: 32
     aresist: 10

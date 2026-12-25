@@ -472,7 +472,7 @@
     dgaffect %mob% повреждение %bonus% 720
     eval bonus (%actor.ac% +%actor.acadd%) -(%mob.ac% +%mob.acadd%)
     dgaffect %mob% защита %bonus% 720
-    eval bonus %actor.morale%-%mob.morale%
+    eval bonus %actor.luck%-%mob.luck%
     dgaffect %mob% удача %bonus% 720
     %mob.align(+%actor.align%)%
     set apply бонус.физ сила.закл волшебное.уклонение.от.физ волшебное.уклонение.от.маг

@@ -1576,7 +1576,7 @@ LoadedMob SqliteWorldDataSource::LoadMobRow(sqlite3_stmt *stmt)
 	mob.add_abils.armour = mob_limits::ClampOnLoad(mob_limits::kArmour, sqlite3_column_int(stmt, 41), vnum, "armour_bonus");
 	mob.add_abils.manareg = mob_limits::ClampOnLoad(mob_limits::kManaReg, sqlite3_column_int(stmt, 42), vnum, "mana_regen");
 	mob.add_abils.cast_success = mob_limits::ClampOnLoad(mob_limits::kCastSuccess, sqlite3_column_int(stmt, 43), vnum, "cast_success");
-	mob.add_abils.morale = mob_limits::ClampOnLoad(mob_limits::kMorale, sqlite3_column_int(stmt, 44), vnum, "morale");
+	mob.add_abils.luck = mob_limits::ClampOnLoad(mob_limits::kLuck, sqlite3_column_int(stmt, 44), vnum, "luck");
 	mob.add_abils.initiative_add = mob_limits::ClampOnLoad(mob_limits::kInitiative, sqlite3_column_int(stmt, 45), vnum, "initiative_add");
 	mob.add_abils.absorb = mob_limits::ClampOnLoad(mob_limits::kAbsorb, sqlite3_column_int(stmt, 46), vnum, "absorb");
 	mob.add_abils.aresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, sqlite3_column_int(stmt, 47), vnum, "aresist");
@@ -1639,7 +1639,7 @@ std::vector<LoadedMob> SqliteWorldDataSource::LoadMobs(const std::vector<int> *z
 					  "gold_dice_count, gold_dice_size, gold_bonus, experience, default_pos, start_pos, "
 					  "sex, size, height, weight, mob_class, race, "
 					  "attr_str, attr_dex, attr_int, attr_wis, attr_con, attr_cha, "
-					  "attr_str_add, hp_regen, armour_bonus, mana_regen, cast_success, morale, "
+					  "attr_str_add, hp_regen, armour_bonus, mana_regen, cast_success, luck, "
 					  "initiative_add, absorb, aresist, mresist, presist, bare_hand_attack, "
 					  "like_work, max_factor, extra_attack, mob_remort, special_bitvector, role, "
 					  "speed "
@@ -3344,7 +3344,7 @@ void SqliteWorldDataSource::SaveMobRecord(int mob_vnum, CharData &mob)
 		"gold_dice_count, gold_dice_size, gold_bonus, experience, default_pos, start_pos, "
 		"sex, size, height, weight, mob_class, race, "
 		"attr_str, attr_dex, attr_int, attr_wis, attr_con, attr_cha, "
-		"attr_str_add, hp_regen, armour_bonus, mana_regen, cast_success, morale, "
+		"attr_str_add, hp_regen, armour_bonus, mana_regen, cast_success, luck, "
 		"initiative_add, absorb, aresist, mresist, presist, bare_hand_attack, "
 		"like_work, max_factor, extra_attack, mob_remort, special_bitvector, role, speed, enabled) "
 		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)";
@@ -3435,7 +3435,7 @@ void SqliteWorldDataSource::SaveMobRecord(int mob_vnum, CharData &mob)
 	sqlite3_bind_int(stmt, col++, mob.add_abils.armour);
 	sqlite3_bind_int(stmt, col++, mob.add_abils.manareg);
 	sqlite3_bind_int(stmt, col++, mob.add_abils.cast_success);
-	sqlite3_bind_int(stmt, col++, mob.add_abils.morale);
+	sqlite3_bind_int(stmt, col++, mob.add_abils.luck);
 	sqlite3_bind_int(stmt, col++, mob.add_abils.initiative_add);
 	sqlite3_bind_int(stmt, col++, mob.add_abils.absorb);
 	sqlite3_bind_int(stmt, col++, mob.add_abils.aresist);

@@ -867,8 +867,8 @@ TODO в теле каждого обработчика). Пришло на за�
 > **`<instant_death prob="N"/>` *(новая механика, issue.instant-death)*.** После броска спасброска
 > попытка мгновенной смерти срабатывает только если по порядку: (1) цель **не босс** (роль
 > `EMobClass::kBoss`); (2) цель **провалила** спасбросок; (3) проходит бросок `prob` (в процентах, по
-> умолчанию 100); (4) кастер **выигрывает** встречную проверку удачи/морали (`AgainstRivalRoll::
-> OppositeLuckTest` — инверсия проверки провала морали актора, теперь вызывается отдельно). При успехе
+> умолчанию 100); (4) кастер **выигрывает** состязание удачи (`luck::Contest`,
+> `gameplay/mechanics/luck.h`; каждая сторона выигрывает и проигрывает не меньше 5% бросков). При успехе
 > обычный урон не имеет значения: **НПЦ** получает урон, достаточный для смерти (`hit + 11`, ниже порога
 > смерти −11 — именно убит, а не оглушён), а **игрок** остаётся ровно с **1 HP** (`hit − 1`, в
 > действительности не убивается). Смертельный удар игнорирует броню / поглощение / санкту / призму,
@@ -1518,7 +1518,7 @@ lifted    = number(1,100) ≤ threshold
 ### 14.3 `EApply` (избранное — полный список в `src/gameplay/affects/affect_contants.h`)
 
 `kNone` · `kStr`/`kDex`/`kCon`/`kInt`/`kWis`/`kCha` · `kHitroll` · `kDamroll`
-· `kAc` · `kMorale` · `kPoison` · `kManaRegen` · `kHpRegen` · `kMoveRegen` ·
+· `kAc` · `kLuck` · `kPoison` · `kManaRegen` · `kHpRegen` · `kMoveRegen` ·
 `kCastSuccess` · `kSavingReflex`/`kSavingStability`/`kSavingWill`/
 `kSavingCritical` · `kResistFire`/`kResistAir`/`kResistWater`/`kResistEarth`/
 `kResistDark`/`kResistVitality`/`kResistMind`/`kResistImmunity`
@@ -1695,7 +1695,7 @@ lifted    = number(1,100) ≤ threshold
 
 - **`<damage><instant_death prob="N"/>`** *(новое, §5)* — мгновенная смерть: при **провале**
   спасброска, удачном броске `prob` и **выигранной** кастером проверке удачи/морали
-  (`OppositeLuckTest`) заклинание убивает НПЦ наповал (`hit + 11`, ниже порога смерти −11) или
+  (`luck::Contest`) заклинание убивает НПЦ наповал (`hit + 11`, ниже порога смерти −11) или
   оставляет игрока ровно с 1 HP (`hit − 1`); **никогда** на мобах-боссах (`EMobClass::kBoss`).
 - **Спасбросок `<damage saving>` теперь работает (§5)** — раньше обычный урон ограничивался лишь
   магзащитой; теперь спасбросок действительно бросается (один раз, кэш в `ctx.last_saving_result`),

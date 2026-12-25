@@ -20,6 +20,7 @@
 #include "gameplay/affects/affect_data.h"
 #include "gameplay/mechanics/dungeons.h"
 #include "gameplay/mechanics/minions.h"
+#include "gameplay/mechanics/luck.h"
 
 #include <fmt/format.h>
 
@@ -95,7 +96,7 @@ long CalcHirePrice(CharData *ch, CharData *victim) {
 				   m_fire, m_air, m_water, m_earth, m_vita, m_mind, m_immu, m_dark);
 	price += m_fire + m_air + m_water + m_earth + m_vita + m_mind + m_immu + m_dark;
 	// удача и инициатива
-	int m_luck = victim->calc_morale() * 10;
+	int m_luck = luck::Value(victim) * 10;
 	int m_ini = GET_INITIATIVE(victim) * 10;
 	// сопротивления
 	int m_ar = GET_AR(victim) * 50;

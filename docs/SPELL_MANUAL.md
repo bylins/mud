@@ -856,8 +856,8 @@ reflection rates per spell.
 > **`<instant_death prob="N"/>` *(new mechanic, issue.instant-death)*.** After the save is rolled, an
 > instant-death attempt fires only when, in order: (1) the victim is **not a boss** (`EMobClass::kBoss`
 > role); (2) the victim **failed** the saving throw; (3) the `prob` roll passes (percent, default 100);
-> and (4) the caster **wins** the opposed luck/morale contest (`AgainstRivalRoll::OppositeLuckTest` —
-> the inverse of the actor-morale-failure test, now callable standalone). On success the normal damage
+> and (4) the caster **wins** the luck contest (`luck::Contest`, `gameplay/mechanics/luck.h`; each side
+> wins and loses at least 5% of rolls whatever the luck). On success the normal damage
 > is irrelevant: an **NPC** is dealt enough to die (`hit + 11`, past the −11 death floor — killed, not
 > merely incapacitated), and a **PC** is left at exactly **1 HP** (`hit − 1`, never actually killed).
 > The lethal hit ignores armour / absorb / sanctuary / prism so the computed amount lands exactly.
@@ -1516,7 +1516,7 @@ The full enums live in C++ headers; the most-used values are listed here.
 ### 14.3 `EApply` (a curated subset — the full list is in `src/gameplay/affects/affect_contants.h`)
 
 `kNone` · `kStr`/`kDex`/`kCon`/`kInt`/`kWis`/`kCha` · `kHitroll` · `kDamroll`
-· `kAc` · `kMorale` · `kPoison` · `kManaRegen` · `kHpRegen` · `kMoveRegen` ·
+· `kAc` · `kLuck` · `kPoison` · `kManaRegen` · `kHpRegen` · `kMoveRegen` ·
 `kCastSuccess` · `kSavingReflex`/`kSavingStability`/`kSavingWill`/
 `kSavingCritical` · `kResistFire`/`kResistAir`/`kResistWater`/`kResistEarth`/
 `kResistDark`/`kResistVitality`/`kResistMind`/`kResistImmunity`
@@ -1693,7 +1693,7 @@ finds them empty.
 `issue.debuff-decay` / `issue.instant-death` batch on `unstable` (changes since `7cc7cc4d4`):*
 
 - **`<damage><instant_death prob="N"/>`** *(new, §5)* — lethal-strike: on a **failed** save, a `prob`
-  roll, and a **won** caster luck/morale contest (`OppositeLuckTest`), the spell kills an NPC outright
+  roll, and a **won** caster luck contest (`luck::Contest`), the spell kills an NPC outright
   (`hit + 11`, past the −11 death floor) or leaves a PC at exactly 1 HP (`hit − 1`); **never** on
   `EMobClass::kBoss` mobs.
 - **The `<damage saving>` throw is now live (§5)** — previously regular spell damage was gated only by

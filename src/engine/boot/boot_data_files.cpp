@@ -1280,7 +1280,7 @@ void MobileFile::interpret_espec(const char *keyword, const char *value, int i, 
 	}
 
 	CASE("Success") {
-		mob_proto[i].add_abils.morale = mob_limits::ClampOnLoad(mob_limits::kMorale, num_arg, nr, "morale");
+		mob_proto[i].add_abils.luck = mob_limits::ClampOnLoad(mob_limits::kLuck, num_arg, nr, "luck");
 	}
 
 	CASE("Initiative") {

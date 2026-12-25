@@ -153,10 +153,14 @@ class Damage {
   bool CalcDmgAbsorption(CharData *ch, CharData *victim);
   void ProcessDeath(CharData *ch, CharData *victim) const;
   void SendCritHitMsg(CharData *ch, CharData *victim);
-  void ProcessBlink(CharData *ch, CharData *victim);
   // issue.damage-change: apply the victim's kWardDamage <damage_change> actions to this in-flight Damage
   // (data-driven incoming-damage modifiers: scale dam, edit flags), gated by type/element/flags.
   void ApplyAffectDamageChanges(CharData *ch, CharData *victim, bool late_stage);
+  // Какие <damage_change> аффекта проверять: все (у носителя есть узел аффекта) или только те, чей шанс --
+  // apply носителя (у него лишь голый флаг, например от способности).
+  enum EDamageChangeSet { kAllDamageChanges, kChanceDamageChangesOnly };
+  void ApplyAffectDamageChangesOf(CharData *ch, CharData *victim, EAffect at, bool late_stage,
+								  EDamageChangeSet which);
   // issue.damage-change: scan the victim's kWardDamage <retaliation> actions and append their thorns
   // contributions to reflect_pool_ (reads the PRE-reduction dam; never mutates it). Skipped for reflected
   // damage (kMagicReflect) to stop a Process->Process bounce. DealReflectPool deals the pool: passive hits
