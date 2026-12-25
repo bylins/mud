@@ -94,9 +94,12 @@ endif
 
 if host_system == 'windows'
     if cpp.get_argument_syntax() == 'msvc'   # MSVC and clang-cl
-        project_args += ['/MP', '/bigobj', '-DFMT_UNICODE=0', '/external:anglebrackets', '/external:W0']
+        project_args += ['/bigobj', '-DFMT_UNICODE=0']
         if cpp.get_id() == 'msvc'
-            project_args += ['/source-charset:utf-8', '/execution-charset:utf-8']
+            project_args += [
+                '/MP', '/external:anglebrackets', '/external:W0',
+                '/source-charset:utf-8', '/execution-charset:utf-8',
+            ]
         endif
     elif cpp.get_id() == 'gcc' or cpp.get_id() == 'clang'
         project_args += ['-Wa,-mbig-obj', '-D__USE_MINGW_ANSI_STDIO=1']
