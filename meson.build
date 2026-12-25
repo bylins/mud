@@ -257,32 +257,6 @@ else
 endif
 dependencies += nlohmann_json_dep
 
-boost_opt = get_option('boost')
-if boost_opt != 'disabled'
-    boost_modules = ['system', 'filesystem']
-    if host_system == 'windows'
-        boost_modules += 'locale'
-    endif
-    if get_option('scripting')
-        python_dep = dependency('python3', version: '>=3.4')
-        project_args += '-DWITH_SCRIPTING'
-        dependencies += python_dep
-        boost_modules += 'python3'
-    endif
-    if boost_opt == 'builtin'
-        boost_sub = subproject('boost')
-        boost_dep = boost_sub.get_variable('boost_dep')
-    elif boost_opt == 'system'
-        boost_dep = dependency('boost', modules: boost_modules, required: true, allow_fallback: false)
-    else
-        boost_dep = dependency('boost', modules: boost_modules, required: true, fallback: ['boost', 'boost_dep'])
-    endif
-    dependencies += boost_dep
-    if host_system != 'cygwin'
-        project_args += '-DBOOST_PYTHON_STATIC_LIB'
-    endif
-endif
-
 luajit_opt = get_option('luajit')
 luajit_opts = ['default_library=static', 'luajit=false', 'warning_level=0', 'optimization=2']
 lua_formatter_enabled = false
@@ -1056,10 +1030,6 @@ msdp_sources = files(
     'src/engine/network/msdp/msdp_senders.cpp'
 )
 
-if get_option('scripting')
-    main_sources += files('src/engine/scripting/scripting.cpp')
-endif
-
 if admin_api_opt
     main_sources += files(
         'src/engine/network/admin_api.cpp',
@@ -1178,7 +1148,6 @@ summary({
     'Unity build': get_option('unity'),
     'Coverage':        get_option('b_coverage'),
     'ASan':            get_option('with_asan'),
-    'Scripting':       get_option('scripting'),
     'Crypt': has_crypt,
     'Admin API':       get_option('admin_api'),
     'Epoll':           epoll_enabled,
@@ -1189,7 +1158,6 @@ summary({
     'zlib':            zlib_opt,
     'iconv':           iconv_opt,
     'crypt': crypt_opt,
-    'Boost':           boost_opt,
     'fmt':             fmt_opt,
     'pugixml': pugixml_opt,
     'nlohmann_json': nlohmann_json_opt,

@@ -137,10 +137,6 @@
 
 #include <ctime>
 
-#if defined WITH_SCRIPTING
-#include "scripting.hpp"
-#endif
-
 #include <fmt/format.h>
 #include "engine/ui/cmd/do_mode.h"
 #include "utils/utils_string.h"

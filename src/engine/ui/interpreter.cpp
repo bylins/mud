@@ -257,10 +257,6 @@
 #include "alias.h"
 #include "engine/db/player_index.h"
 
-#if defined WITH_SCRIPTING
-#include "scripting.hpp"
-#endif
-
 #ifndef WIN32
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -1150,12 +1146,6 @@ void command_interpreter(CharData *ch, char *argument) {
 			return;    // command trigger took over
 		}
 	}
-
-#if defined WITH_SCRIPTING
-	// Try scripting
-  if (scripting::execute_player_command(ch, arg, line))
-  return;
-#endif
 
 	// otherwise, find the command
 	for (cmd = 0; *cmd_info[cmd].command != '\n'; cmd++) {

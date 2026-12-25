@@ -463,9 +463,6 @@ void real_kill(CharData *ch, CharData *killer) {
 		AGRESSOR(ch) = 0;
 		AGRO(ch) = 0;
 		ch->agrobd = false;
-#if defined WITH_SCRIPTING
-		//scripting::on_pc_dead(ch, killer, corpse);
-#endif
 	} else {
 		if (killer && (!killer->IsNpc() || IsCharmice(killer))) {
 			log("Killed: %d %d %ld", GetRealLevel(ch), ch->get_max_hit(), ch->get_exp());
@@ -476,9 +473,6 @@ void real_kill(CharData *ch, CharData *killer) {
 			currencies::SetHand(*ch, currencies::kGold, 0);
 		}
 		dead_load::LoadObjFromDeadLoad(corpse, ch, nullptr, dead_load::kOrdinary);
-#if defined WITH_SCRIPTING
-		//scripting::on_npc_dead(ch, killer, corpse);
-#endif
 	}
 /*	до будущих времен
 	if (!ch->IsNpc() && remort::GetRealRemort(ch) > 7 && (GetRealLevel(ch) == 29 || GetRealLevel(ch) == 30))

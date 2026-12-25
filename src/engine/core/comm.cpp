@@ -95,10 +95,6 @@
 
 #include <fmt/format.h>
 
-#if defined WITH_SCRIPTING
-#include "scripting.hpp"
-#endif
-
 #ifdef HAS_EPOLL
 #include <sys/epoll.h>
 #endif
@@ -853,9 +849,6 @@ void stop_game(ush_int port) {
 	}
 #endif
 
-#if defined WITH_SCRIPTING
-	scripting::init();
-#endif
 	BootMudDataBase();
 #if defined(CIRCLE_UNIX) || defined(CIRCLE_MACINTOSH)
 	log("Signal trapping.");
@@ -946,9 +939,6 @@ void stop_game(ush_int port) {
 	ZoneExpStat::print_log();
 	print_rune_log();
 	ZoneTrafficSave();
-#if defined WITH_SCRIPTING
-	//scripting::terminate();
-#endif
 	mob_stat::Save();
 	SetsDrop::save_drop_table();
 	mail::save();
