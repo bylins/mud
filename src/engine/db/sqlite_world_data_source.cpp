@@ -595,7 +595,7 @@ void SaveFlagsToTable(sqlite3 *db, const std::string &table_name, const std::str
 		{
 			if (plane_bits & (1 << bit))
 			{
-				Bitvector bit_value = (plane << 30) | (1 << bit);
+				Bitvector bit_value = (static_cast<Bitvector>(plane) << 30) | (1u << bit);
 				std::string flag_name = ReverseLookupFlag(flag_map, bit_value);
 
 				if (flag_name.empty())
@@ -1096,7 +1096,7 @@ void SqliteWorldDataSource::LoadZoneGroups(ZoneData &zone)
 
 		if (!typeB_zones.empty())
 		{
-			zone.typeB_count = static_cast<size_t>(typeB_zones.size());
+			zone.typeB_count = static_cast<int>(typeB_zones.size());
 			CREATE(zone.typeB_list, zone.typeB_count);
 			CREATE(zone.typeB_flag, zone.typeB_count);
 			for (int i = 0; i < zone.typeB_count; i++)
