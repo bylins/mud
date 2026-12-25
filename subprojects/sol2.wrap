@@ -3,6 +3,7 @@ directory = sol2
 url = https://github.com/ThePhD/sol2.git
 revision = 7d21015d00aa1731b0b417f4b814371b7bc8291b
 depth = 1
+patch_directory = sol2
 diff_files = sol2/0001-Fix-emplace.patch, sol2/0002-fix-clang-detection.patch, sol2/0003-fix-unicode-warnings.patch
 wrapdb_version = 3.3.0
 
