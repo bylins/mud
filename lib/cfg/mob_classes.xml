@@ -462,8 +462,8 @@
         </feats>
     </mobclass>
 
-    <mobclass id="kMelleeDmg" mode="kEnabled">
-        <name eng="MelleeDmg"/>
+    <mobclass id="kMeleeDmg" mode="kEnabled">
+        <name eng="MeleeDmg"/>
         <base_stats>
             <stat id="kStr" base="25" remort_increment="2" max="90"/>
             <stat id="kDex" base="17" remort_increment="2" max="50"/>

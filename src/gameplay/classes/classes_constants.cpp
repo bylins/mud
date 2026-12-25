@@ -74,7 +74,7 @@ void init_EMobClass_ITEM_NAMES() {
 	EMobClass_name_by_value[EMobClass::kBoss] = "kBoss";
 	EMobClass_name_by_value[EMobClass::kTrash] = "kTrash";
 	EMobClass_name_by_value[EMobClass::kTank] = "kTank";
-	EMobClass_name_by_value[EMobClass::kMelleeDmg] = "kMelleeDmg";
+	EMobClass_name_by_value[EMobClass::kMeleeDmg] = "kMeleeDmg";
 	EMobClass_name_by_value[EMobClass::kArcher] = "kArcher";
 	EMobClass_name_by_value[EMobClass::kRogue] = "kRogue";
 	EMobClass_name_by_value[EMobClass::kMageDmg] = "kMageDmg";

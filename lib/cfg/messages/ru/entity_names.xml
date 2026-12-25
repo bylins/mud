@@ -12,7 +12,7 @@
 		<name id="kBoss" val="босс"/>
 		<name id="kTrash" val="треш"/>
 		<name id="kTank" val="танк"/>
-		<name id="kMelleeDmg" val="физ.дамаг"/>
+		<name id="kMeleeDmg" val="физ.дамаг"/>
 		<name id="kArcher" val="лучник"/>
 		<name id="kRogue" val="разбойник"/>
 		<name id="kMageDmg" val="маг.дамаг"/>
