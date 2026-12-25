@@ -66,7 +66,7 @@ sudo apt-get install -y \
 Сборка:
 
 ```bash
-meson setup build -Dbuild_profile=dev
+meson setup build -Dbuild_profile=release
 meson compile -C build
 build/circle 4000
 ```
@@ -77,7 +77,7 @@ WSL (Ubuntu под Windows) настраивается по [официальн�
 
 ```bash
 brew install openssl curl expat googletest meson ninja pkgconf
-meson setup build -Dbuild_profile=dev
+meson setup build -Dbuild_profile=release
 meson compile -C build
 build/circle 4000
 ```
@@ -85,14 +85,14 @@ build/circle 4000
 Сборка для Mac на процессорах Intel:
 
 ```bash
-meson setup build --native-file=toolchains/macos-x86_64-native.txt -Dbuild_profile=dev
+meson setup build --native-file=toolchains/macos-x86_64-native.txt -Dbuild_profile=release
 meson compile -C build
 ```
 
 Создание universal binary для двух архитектур одновременно:
 
 ```bash
-meson setup build --native-file=toolchains/macos-universal-native.txt -Dbuild_profile=dev
+meson setup build --native-file=toolchains/macos-universal-native.txt -Dbuild_profile=release
 meson compile -C build
 ```
 
@@ -109,7 +109,7 @@ pip install meson ninja
 
 ```powershell
 $env:PKG_CONFIG_PATH = "C:\vcpkg\installed\x64-windows\lib\pkgconfig"
-meson setup build -Dbuild_profile=dev
+meson setup build -Dbuild_profile=release
 meson compile -C build
 ```
 
@@ -128,7 +128,7 @@ pacman -S git mingw-w64-x86_64-gcc mingw-w64-x86_64-meson mingw-w64-x86_64-ninja
   mingw-w64-x86_64-pkg-config mingw-w64-x86_64-openssl \
   mingw-w64-x86_64-curl mingw-w64-x86_64-expat mingw-w64-x86_64-gtest
 
-meson setup build -Dbuild_profile=dev
+meson setup build -Dbuild_profile=release
 meson compile -C build
 ```
 
@@ -137,7 +137,7 @@ meson compile -C build
 В репозитории есть готовый toolchain-файл:
 
 ```bash
-meson setup build --cross-file toolchains/windows-mingw64-cross.txt -Dbuild_profile=dev
+meson setup build --cross-file toolchains/windows-mingw64-cross.txt -Dbuild_profile=release
 meson compile -C build
 ```
 
@@ -154,7 +154,7 @@ meson setup build_lua \
 meson compile -C build_lua
 ```
 
-`-Dluajit=builtin` включает LuaJIT и интеграцию через sol2. При включенном LuaJIT опция `lua_formatter` по умолчанию равна `true`; она указана в примере явно, чтобы конфигурация была очевидна. Meson использует subprojects из репозитория или загружает недостающие исходники через wrap-файлы.
+`-Dluajit=builtin` включает LuaJIT и интеграцию через sol2. При включенном LuaJIT опция `lua_formatter` по умолчанию равна `true`; она указана явно, чтобы конфигурация была очевидна.
 
 Если LuaJIT установлен в системе и доступен через `pkg-config`, вместо встроенной версии можно использовать:
 
@@ -173,7 +173,7 @@ meson configure build_lua -Dlua_formatter=false
 meson compile -C build_lua
 ```
 
-В итоговой сводке конфигурации Meson строки `LuaJIT` и `Lua formatter` показывают фактически выбранные режимы. Форматтер доступен в OLC только в сборке с LuaJIT.
+В редакторе OLC форматтер доступен только в сборке с LuaJIT.
 
 ---
 
@@ -188,11 +188,11 @@ meson setup build --unity=on
 # по умолчанию эта опция включена, поэтому допустимо
 meson setup build
 
-# Ускорение в 4-5x — подберите unity_size под число ядер вашего процессора
+# Ускорение в 4-5x - подберите unity_size под число ядер вашего процессора
 meson setup build -Dunity_size=45
 ```
 
-Рекомендуемые значения `unity_size`: 30–50. Чем больше ядер — тем большее значение имеет смысл пробовать. Флаг можно передать при первом `meson setup` или сбросить конфигурацию через `meson setup build --wipe`.
+Рекомендуемые значения `unity_size`: 30-50. Чем больше ядер - тем большее значение имеет смысл пробовать. Флаг можно передать при первом `meson setup` или сбросить конфигурацию через `meson setup build --wipe`.
 
 ---
 
@@ -224,7 +224,7 @@ meson setup --wipe build
 ## Тесты
 
 ```bash
-meson setup build -Dbuild_profile=dev
+meson setup build -Dbuild_profile=release
 meson compile -C build tests
 meson test -C build
 ```
@@ -257,7 +257,7 @@ ninja -C build coverage-xml   # для CI / Codecov
 ## Docker
 
 ```bash
-docker build -t mud-server --build-arg BUILD_TYPE=Test .
+docker build -t mud-server --build-arg BUILD_TYPE=release .
 docker run -d -p 4000:4000 -e MUD_PORT=4000 -v ./lib:/mud/lib --name mud mud-server
 ```
 
@@ -279,17 +279,16 @@ docker stop mud
 
 | Опция | Значения | По умолчанию | Описание |
 |---|---|---|---|
-| `build_profile` | `release`, `debug`, `dev`, `fasttest`, `custom` | `release` | `release`/`debug` — ggdb3 O0; `dev` — O3 + TEST\_BUILD; `fasttest` — Ofast + TEST\_BUILD; `custom` — без специфических флагов |
+| `build_profile` | `release`, `debug`, `dev`, `fasttest`, `custom`, `hunt` | `release` | `release` - `-Og` с отладочной информацией; `debug` - `-O0` с отладочной информацией; `dev` - `-O3`, `TEST_BUILD`, `LOG_AUTOFLUSH`; `fasttest` - `-Ofast`, `TEST_BUILD`; `custom` - без собственных флагов; `hunt` - как `release`, но с `_FORTIFY_SOURCE=3` |
 
 ### Функциональность
 
 | Опция | Тип | По умолчанию | Описание |
 |---|---|---|---|
 | `build_tests` | boolean | `true` | Собирать тесты |
-| `scripting` | boolean | `false` | Python-скриптинг через Boost.Python |
 | `admin_api` | boolean | `false` | Admin API и JSON-обработка |
-| `has_epoll` | boolean | `true` | Использовать epoll (Linux/FreeBSD) |
-| `nocrypt` | boolean | `false` | Отключить использование `crypt()` |
+| `has_epoll` | boolean | `true` | Использовать epoll (Linux/*BSD) |
+| `small_world` | boolean | `false` | Создавать данные мира для small-world сборки |
 | `with_asan` | boolean | `false` | Address Sanitizer |
 | `use_pch` | boolean | `true` | Предкомпилированные заголовки |
 | `lua_formatter` | boolean | `true` | Встроенный EmmyLuaCodeStyle; используется только при включенном LuaJIT |
@@ -305,29 +304,36 @@ docker stop mud
 meson setup build -Ddependency1=builtin -Ddependency2=system -Ddependency3=disabled -Ddependency4=auto
 ```
 
-Для каждой зависимости доступны значения: `auto` (сначала искать системную, при отсутствии собрать встроенную), `system` (использовать зависимость из системы или ошибка), `builtin` (сразу собрать встроенную), `disabled`.
+Для зависимостей используются режимы `auto` (сначала искать системную, при отсутствии собрать встроенную), `system` (использовать зависимость из системы или ошибка) и `builtin` (сразу собрать встроенную). У `zlib`, `iconv`, `crypt`, `luajit`, `sqlite`, `yaml` и `otel` есть также режим `disabled`.
 Если зависимость собирается из исходного кода впервые, Meson автоматически скачает её.
+
+Если планируется собирать все зависимости из исходного кода, получить их заранее можно так:
+
+```bash
+meson subprojects download
+```
 
 | Опция | По умолчанию | Описание |
 |---|---|---|
 | `zlib` | `auto` | Поддержка MCCP через ZLib |
 | `iconv` | `disabled` | Поддержка iconv |
-| `telegram` | `disabled` | Telegram-интеграция (требует CURL + OpenSSL) |
-| `luajit` | `disabled` | Lua-триггеры через LuaJIT и sol2; `builtin` собирает встроенные зависимости |
-| `boost` | `disabled` | Boost (нужен для scripting) |
+| `crypt` | `auto` | Использование `crypt()` |
+| `luajit` | `auto` | Lua-триггеры через LuaJIT и sol2; `builtin` собирает встроенные зависимости |
+| `emmylua` | `auto` | Сборка встроенного EmmyLuaCodeStyle для форматтера Lua |
 | `sqlite` | `disabled` | SQLite как источник данных мира |
-| `yaml` | `disabled` | YAML как источник данных мира |
+| `yaml` | `builtin` | YAML как источник данных мира |
 | `otel` | `disabled` | OpenTelemetry (трассировка и метрики) |
 | `fmt` | `builtin` | Библиотека fmt (обязательная зависимость) |
+| `pugixml` | `builtin` | Библиотека pugixml (обязательная зависимость) |
+| `nlohmann_json` | `builtin` | Библиотека nlohmann/json (обязательная зависимость) |
 | `gtest` | `builtin` | Google Test (используется при `build_tests=true`) |
 
 Стандартные опции Meson также доступны, например `-Db_coverage=true` для покрытия кода.
 
 ## Лицензии
 
-Код «Былин» — под условиями из [LICENSE](LICENSE) (наследие CircleMUD и DikuMUD).
+Код "Былин" - под условиями из [LICENSE](LICENSE) (наследие CircleMUD и DikuMUD).
 
-Сторонние библиотеки остаются под лицензиями своих авторов: libfort, pugixml, nlohmann/json
-лежат в дереве, fmt, yaml-cpp, zlib, LuaJIT, sol2, GoogleTest и EmmyLuaCodeStyle выкачиваются
-при сборке. Полный список с версиями, правообладателями и перечнем наших изменений —
+Сторонние библиотеки остаются под лицензиями своих авторов и подключаются как Meson
+subprojects. Список библиотек, версий, правообладателей и наших изменений -
 в [THIRD-PARTY.md](THIRD-PARTY.md).

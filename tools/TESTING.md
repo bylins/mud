@@ -47,7 +47,7 @@ FULL_WORLD_DIR=~/repos/world_yaml ./tools/run_load_tests.sh --world=full
 | `--no-checksums` | Run only the boot tests **without** checksum calculation. Also skips the checksum comparison section. |
 | `--quick` | Shortcut for `--loader=yaml --world=small --checksums`. |
 | `--rebuild` | Run `ninja -t clean` before building. |
-| `--build-type=TYPE` | Override the meson `build_profile` (`release`, `debug`, `dev`, `fasttest`, `custom`; CMake-style names such as `Debug` or `Release` are mapped). |
+| `--build-type=TYPE` | Override the meson `build_profile` (`release`, `debug`, `dev`, `fasttest`, `custom`, `hunt`; CMake-style names such as `Debug` or `Release` are mapped). |
 | `--recreate-builds` | Delete and recreate the build directories before configuring. |
 | `--help` | Print the usage header of the script. |
 
