@@ -26,6 +26,7 @@
 #include "utils/utils_time.h"
 #include "gameplay/ai/spec_procs.h"
 #include "gameplay/mechanics/deathtrap.h"
+#include "gameplay/classes/recalc_mob_params_by_vnum.h"
 
 #include <fmt/format.h>
 
@@ -688,6 +689,15 @@ std::string WhoInZone(ZoneRnum zrn) {
 }
 
 std::string CreateComplexDungeon(Trigger *trig, const std::vector<std::string> &tokens) {
+	std::string error;
+	auto result = CreateComplexDungeon(tokens, error);
+	if (!error.empty()) {
+		trig_log(trig, error.c_str());
+	}
+	return result;
+}
+
+std::string CreateComplexDungeon(const std::vector<std::string> &tokens, std::string &error) {
 	std::vector<ZrnComplexList> zrn_list;
 	ZoneVnum zvn;
 	ZoneRnum zrn;
@@ -702,7 +712,12 @@ std::string CreateComplexDungeon(Trigger *trig, const std::vector<std::string> &
 		zvn = atoi(it.c_str());
 		zrn = zvn > 0 ? GetZoneRnum(zvn) : kNoZone;
 		if (zrn <= 0) {
-			trig_log(trig, fmt::format("Ошибка в создании комплекса, данж {} не найден", it).c_str());
+			error = fmt::format("Ошибка в создании комплекса, данж {} не найден", it);
+			// Зонам списка до этой CheckDungionErrors уже занял место под копию -- освобождаем,
+			// иначе слот остаётся занятым до перезагрузки.
+			for (auto &i : zrn_list) {
+				zone_table[i.to].copy_from_zone = 0;
+			}
 			return "0";
 		}
 		zvn = CheckDungionErrors(zrn);
@@ -805,6 +820,23 @@ void DungeonReset(int zrn) {
 		mudlog(fmt::format("Попытка сбросить обычныю зону: {}", zone_table[zrn].vnum), LGH, kLvlGreatGod, SYSLOG, true);
 	}
 }
+bool RecalcDungeonZone(ZoneRnum zrn, int remorts, int level, int difficulty) {
+	if (zrn < 0 || zrn >= static_cast<ZoneRnum>(zone_table.size())
+		|| zone_table[zrn].vnum < kZoneStartDungeons) {
+		return false;
+	}
+	RecalcMobParamsInZoneWithLevel(zone_table[zrn].vnum, remorts, level, difficulty);
+	for (auto rrn = zone_table[zrn].RnumRoomsLocation.first; rrn <= zone_table[zrn].RnumRoomsLocation.second; rrn++) {
+		ClearRoom(world[rrn]);
+	}
+	ClearRoom(world[zone_table[zrn].RnumRoomsLocation.second + 1]); // виртуальная комната зоны
+	UniqueList<ZoneRnum> zone_repop_list;
+	zone_repop_list.push_back(zrn);
+	DecayObjectsOnRepop(zone_repop_list);
+	ResetZone(zrn);
+	return true;
+}
+
 void ClearRoom(RoomData *room) {
 		auto people_copy = room->people;
 		RoomRnum to_room;

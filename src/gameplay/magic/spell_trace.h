@@ -23,7 +23,13 @@ namespace spell_trace {
 // Format one diagnostic line and send it to the caster and to the victim, unless the victim's
 // recipient is the same as the caster's (e.g. the caster's own charmice). Self-gating
 // (no-op for non-testers, so a bare call is cheap); pass victim == nullptr for a caster-only line.
-void Line(CharData *caster, CharData *victim, const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+// Атрибут -- только под GCC/clang: MSVC-заглушка `#define __attribute__(x)` живёт в
+// engine/core/sysdep.h, а этот заголовок может оказаться первым в unity-блоке, до неё.
+void Line(CharData *caster, CharData *victim, const char *fmt, ...)
+#if defined(__GNUC__) || defined(__clang__)
+	__attribute__((format(printf, 3, 4)))
+#endif
+	;
 
 } // namespace spell_trace
 
