@@ -1,0 +1,15 @@
+diff --git a/meson.build b/meson.build
+index 6bbc30f..939df4d 100644
+--- a/meson.build
++++ b/meson.build
+@@ -16,6 +16,10 @@ if not cc.compiles('#include "lj_arch.h"', include_directories: include_director
+   error('unsupported architecture or configuration, see: https://luajit.org/status.html#architectures')
+ endif
+ 
++if host_machine.system() == 'windows'
++    add_project_arguments('-D_CRT_SECURE_NO_WARNINGS', language: 'c')
++endif
++
+ foreach _define : [
+   'LJ_ABI_SOFTFP',
+   'LJ_ARCH_BITS',
