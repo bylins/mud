@@ -977,7 +977,7 @@ void stop_game(ush_int port) {
 
 		for (entry = olc_save_list; entry; entry = next_entry) {
 			next_entry = entry->next;
-			if (static_cast<int>(entry->type) < 0 || static_cast<int>(entry->type) > 4) {
+			if (static_cast<unsigned char>(entry->type) > 4) {
 				log("OLC: Illegal save type %d!", entry->type);
 			} else if ((rznum = GetZoneRnum(entry->zone)) == -1) {
 				log("OLC: Illegal save zone %d!", entry->zone);
