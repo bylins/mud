@@ -30,7 +30,7 @@ namespace piety {
 constexpr bool kValuedOfferings{true};
 
 // The old way stops piety here: C = 0.35 + (Cha - 10) * 0.03 = 0.47 at charisma 14, which gives
-// +1 Str, +2 Hit, +5 morale and +47% regen -- about the old fixed favour table.
+// +1 Str, +2 Hit, +5 luck and +47% regen -- about the old fixed favour table.
 constexpr int kLegacyGrowthLimit{35};
 
 // How a gift is valued.

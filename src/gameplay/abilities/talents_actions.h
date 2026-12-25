@@ -199,6 +199,10 @@ struct Absorption {
 // value, element_mask bit = EElement value, flag masks bit = fight:: hit-flag index (< 64). 0 mask = "any".
 struct DamageChange {
 	int prob{100};                  // % chance the whole modification applies
+	// <damage_change chance=>: instead of the fixed prob, the chance is the bearer's value of this apply --
+	// the effect's own strength (e.g. kSpelledBlinkPhys for blink, rolled from the caster's potency). The
+	// apply value is the bearer's total, so a flag-only source (a feat) acts too. kNone => use prob.
+	EApply chance{EApply::kNone};
 	unsigned type_mask{0};          // <conditions><type> -- damage must be one of these (0 = any)
 	unsigned element_mask{0};       // <conditions><element> -- magic-damage element must be one of these (0 = any)
 	unsigned long long flags_present{0};   // <conditions><flags present=> -- all must be SET on the Damage
@@ -214,7 +218,9 @@ struct DamageChange {
 	int msg_variant{0};             // <damage_change msg=>: 0 (default) emit kTransformTo*; "crit" -> 1
 	                                // emit kTransformCrit* (a second flavor, e.g. ice "softened" vs "crit
 	                                // absorbed"); "none" -> 2 emit nothing (a silent modifier, e.g. fire's
-	                                // reflect-case reduction, whose flavor is the reflected hit itself).
+	                                // reflect-case reduction, whose flavor is the reflected hit itself);
+	                                // "always" -> 3 emit kTransformTo* to everyone, the brief-shields mode
+	                                // too (a blink is no shield tag, so it would be lost there).
 	bool present{false};
 };
 

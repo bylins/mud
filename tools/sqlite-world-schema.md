@@ -329,7 +329,7 @@ Mobile (NPC) definitions with all stats.
 | armour_bonus | INTEGER | 0 | Armour bonus |
 | mana_regen | INTEGER | 0 | Mana regeneration |
 | cast_success | INTEGER | 0 | Cast success |
-| morale | INTEGER | 0 | Morale |
+| luck | INTEGER | 0 | Luck |
 | initiative_add | INTEGER | 0 | Initiative bonus |
 | absorb | INTEGER | 0 | Absorb |
 | aresist | INTEGER | 0 | Affect resist |

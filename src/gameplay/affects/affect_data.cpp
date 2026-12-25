@@ -1093,7 +1093,7 @@ void RemoveCharmBond(CharData *ch, bool recalculate) {
 
 // issue #4002: продлить весь пакет призванного существа. У поднятой нежити флаг kAfCharmBond носит
 // не только сама привязка (kCharmed), но и прибавки, которые выдаёт ApplyVolatileUndeadStats --
-// броня, мораль, инициатива и штрафы, узлами с affect_type kUndefined. Поедание трупа продлевало
+// броня, удача, инициатива и штрафы, узлами с affect_type kUndefined. Поедание трупа продлевало
 // только привязку, и получалось двоякое: прибавки доживали до истечения и исчезали, а индикатор
 // «скоро уйдёт» (IsCharmExpiring смотрит ЛЮБОЙ узел пакета) горел до ближайшего тика, хотя
 // привязка была уже продлена. Срок берём как максимум: укорачивать пакет кормление не должно.
@@ -1800,7 +1800,7 @@ void affect_modify(CharData *ch, EApply loc, int mod, const EAffect bitv, bool a
 			break;
 		case EApply::kCastSuccess: GET_CAST_SUCCESS(ch) += mod;
 			break;
-		case EApply::kMorale: GET_MORALE(ch) += mod;
+		case EApply::kLuck: GET_LUCK(ch) += mod;
 			break;
 		case EApply::kInitiative: GET_INITIATIVE(ch) += mod;
 			break;

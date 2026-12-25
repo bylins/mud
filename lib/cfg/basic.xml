@@ -7,107 +7,107 @@
      wiz_mod  - по мудрости (wisdom), mana_amount - бывший mana[] -->
 <basic>
 	<cha_mod>
-		<mod val="0" leadership="-6" charms="10" luck="0" Illusive="-6" dam_to_hit_rate="26"/>
-		<mod val="1" leadership="-6" charms="50" luck="0" Illusive="-6" dam_to_hit_rate="26"/>
-		<mod val="2" leadership="-6" charms="80" luck="0" Illusive="-6" dam_to_hit_rate="26"/>
-		<mod val="3" leadership="-6" charms="100" luck="0" Illusive="-5" dam_to_hit_rate="26"/>
-		<mod val="4" leadership="-5" charms="150" luck="0" Illusive="-5" dam_to_hit_rate="26"/>
-		<mod val="5" leadership="-4" charms="200" luck="0" Illusive="-4" dam_to_hit_rate="26"/>
-		<mod val="6" leadership="-3" charms="250" luck="0" Illusive="-4" dam_to_hit_rate="26"/>
-		<mod val="7" leadership="-2" charms="300" luck="0" Illusive="-4" dam_to_hit_rate="26"/>
-		<mod val="8" leadership="-1" charms="400" luck="1" Illusive="-3" dam_to_hit_rate="26"/>
-		<mod val="9" leadership="0" charms="500" luck="2" Illusive="-3" dam_to_hit_rate="26"/>
-		<mod val="10" leadership="0" charms="600" luck="3" Illusive="-2" dam_to_hit_rate="26"/>
-		<mod val="11" leadership="1" charms="800" luck="4" Illusive="-1" dam_to_hit_rate="26"/>
-		<mod val="12" leadership="2" charms="1000" luck="5" Illusive="0" dam_to_hit_rate="25"/>
-		<mod val="13" leadership="3" charms="1200" luck="6" Illusive="1" dam_to_hit_rate="24"/>
-		<mod val="14" leadership="4" charms="1400" luck="7" Illusive="3" dam_to_hit_rate="23"/>
-		<mod val="15" leadership="5" charms="1600" luck="8" Illusive="4" dam_to_hit_rate="22"/>
-		<mod val="16" leadership="6" charms="1875" luck="9" Illusive="5" dam_to_hit_rate="21"/>
-		<mod val="17" leadership="7" charms="2100" luck="10" Illusive="6" dam_to_hit_rate="20"/>
-		<mod val="18" leadership="8" charms="2400" luck="11" Illusive="7" dam_to_hit_rate="20"/>
-		<mod val="19" leadership="9" charms="2780" luck="12" Illusive="9" dam_to_hit_rate="19"/>
-		<mod val="20" leadership="10" charms="3230" luck="13" Illusive="10" dam_to_hit_rate="19"/>
-		<mod val="21" leadership="11" charms="3620" luck="14" Illusive="11" dam_to_hit_rate="18"/>
-		<mod val="22" leadership="12" charms="3940" luck="15" Illusive="12" dam_to_hit_rate="18"/>
-		<mod val="23" leadership="13" charms="4210" luck="16" Illusive="13" dam_to_hit_rate="17"/>
-		<mod val="24" leadership="14" charms="4440" luck="17" Illusive="14" dam_to_hit_rate="17"/>
-		<mod val="25" leadership="15" charms="4778" luck="18" Illusive="15" dam_to_hit_rate="17"/>
-		<mod val="26" leadership="16" charms="5071" luck="19" Illusive="16" dam_to_hit_rate="17"/>
-		<mod val="27" leadership="17" charms="5334" luck="20" Illusive="17" dam_to_hit_rate="17"/>
-		<mod val="28" leadership="18" charms="5587" luck="21" Illusive="18" dam_to_hit_rate="17"/>
-		<mod val="29" leadership="19" charms="5830" luck="22" Illusive="19" dam_to_hit_rate="17"/>
-		<mod val="30" leadership="20" charms="6063" luck="23" Illusive="20" dam_to_hit_rate="17"/>
-		<mod val="31" leadership="21" charms="6286" luck="24" Illusive="21" dam_to_hit_rate="17"/>
-		<mod val="32" leadership="22" charms="6499" luck="25" Illusive="22" dam_to_hit_rate="17"/>
-		<mod val="33" leadership="23" charms="6702" luck="26" Illusive="23" dam_to_hit_rate="17"/>
-		<mod val="34" leadership="24" charms="6895" luck="27" Illusive="24" dam_to_hit_rate="17"/>
-		<mod val="35" leadership="25" charms="7088" luck="28" Illusive="25" dam_to_hit_rate="17"/>
-		<mod val="36" leadership="26" charms="7281" luck="29" Illusive="26" dam_to_hit_rate="17"/>
-		<mod val="37" leadership="27" charms="7474" luck="30" Illusive="27" dam_to_hit_rate="17"/>
-		<mod val="38" leadership="28" charms="7667" luck="31" Illusive="28" dam_to_hit_rate="17"/>
-		<mod val="39" leadership="29" charms="7860" luck="32" Illusive="29" dam_to_hit_rate="16"/>
-		<mod val="40" leadership="30" charms="8053" luck="33" Illusive="30" dam_to_hit_rate="16"/>
-		<mod val="41" leadership="31" charms="8246" luck="34" Illusive="31" dam_to_hit_rate="16"/>
-		<mod val="42" leadership="32" charms="8439" luck="35" Illusive="32" dam_to_hit_rate="16"/>
-		<mod val="43" leadership="33" charms="8632" luck="36" Illusive="33" dam_to_hit_rate="16"/>
-		<mod val="44" leadership="34" charms="8825" luck="37" Illusive="34" dam_to_hit_rate="16"/>
-		<mod val="45" leadership="35" charms="9018" luck="38" Illusive="35" dam_to_hit_rate="16"/>
-		<mod val="46" leadership="36" charms="9211" luck="39" Illusive="36" dam_to_hit_rate="15"/>
-		<mod val="47" leadership="37" charms="9404" luck="40" Illusive="37" dam_to_hit_rate="14"/>
-		<mod val="48" leadership="38" charms="9597" luck="41" Illusive="38" dam_to_hit_rate="13"/>
-		<mod val="49" leadership="39" charms="9790" luck="42" Illusive="39" dam_to_hit_rate="12"/>
-		<mod val="50" leadership="40" charms="9983" luck="43" Illusive="40" dam_to_hit_rate="12"/>
-		<mod val="51" leadership="41" charms="10104" luck="44" Illusive="41" dam_to_hit_rate="12"/>
-		<mod val="52" leadership="42" charms="10302" luck="45" Illusive="42" dam_to_hit_rate="12"/>
-		<mod val="53" leadership="43" charms="10492" luck="46" Illusive="43" dam_to_hit_rate="11"/>
-		<mod val="54" leadership="44" charms="10685" luck="47" Illusive="44" dam_to_hit_rate="11"/>
-		<mod val="55" leadership="44" charms="10825" luck="48" Illusive="45" dam_to_hit_rate="11"/>
-		<mod val="56" leadership="45" charms="10965" luck="49" Illusive="46" dam_to_hit_rate="11"/>
-		<mod val="57" leadership="46" charms="11105" luck="50" Illusive="47" dam_to_hit_rate="11"/>
-		<mod val="58" leadership="47" charms="11245" luck="51" Illusive="48" dam_to_hit_rate="11"/>
-		<mod val="59" leadership="48" charms="11385" luck="52" Illusive="49" dam_to_hit_rate="11"/>
-		<mod val="60" leadership="49" charms="11525" luck="53" Illusive="50" dam_to_hit_rate="11"/>
-		<mod val="61" leadership="50" charms="11665" luck="54" Illusive="51" dam_to_hit_rate="10"/>
-		<mod val="62" leadership="51" charms="11805" luck="55" Illusive="52" dam_to_hit_rate="10"/>
-		<mod val="63" leadership="52" charms="11945" luck="56" Illusive="53" dam_to_hit_rate="10"/>
-		<mod val="64" leadership="53" charms="12085" luck="57" Illusive="54" dam_to_hit_rate="10"/>
-		<mod val="65" leadership="54" charms="12225" luck="58" Illusive="55" dam_to_hit_rate="10"/>
-		<mod val="66" leadership="55" charms="12365" luck="59" Illusive="56" dam_to_hit_rate="10"/>
-		<mod val="67" leadership="56" charms="12505" luck="60" Illusive="57" dam_to_hit_rate="10"/>
-		<mod val="68" leadership="57" charms="12645" luck="61" Illusive="58" dam_to_hit_rate="10"/>
-		<mod val="69" leadership="58" charms="12785" luck="62" Illusive="59" dam_to_hit_rate="10"/>
-		<mod val="70" leadership="59" charms="12925" luck="63" Illusive="60" dam_to_hit_rate="10"/>
-		<mod val="71" leadership="60" charms="13065" luck="64" Illusive="61" dam_to_hit_rate="10"/>
-		<mod val="72" leadership="61" charms="13205" luck="65" Illusive="62" dam_to_hit_rate="9"/>
-		<mod val="73" leadership="62" charms="13345" luck="66" Illusive="62" dam_to_hit_rate="9"/>
-		<mod val="74" leadership="63" charms="13485" luck="67" Illusive="63" dam_to_hit_rate="9"/>
-		<mod val="75" leadership="65" charms="13625" luck="68" Illusive="64" dam_to_hit_rate="9"/>
-		<mod val="76" leadership="66" charms="13765" luck="69" Illusive="65" dam_to_hit_rate="9"/>
-		<mod val="77" leadership="67" charms="13905" luck="70" Illusive="66" dam_to_hit_rate="9"/>
-		<mod val="78" leadership="68" charms="14045" luck="71" Illusive="67" dam_to_hit_rate="9"/>
-		<mod val="79" leadership="69" charms="14185" luck="72" Illusive="68" dam_to_hit_rate="9"/>
-		<mod val="80" leadership="70" charms="14325" luck="73" Illusive="69" dam_to_hit_rate="9"/>
-		<mod val="81" leadership="71" charms="14465" luck="73" Illusive="70" dam_to_hit_rate="9"/>
-		<mod val="82" leadership="72" charms="14605" luck="74" Illusive="71" dam_to_hit_rate="9"/>
-		<mod val="83" leadership="73" charms="14745" luck="75" Illusive="71" dam_to_hit_rate="9"/>
-		<mod val="84" leadership="74" charms="14885" luck="76" Illusive="72" dam_to_hit_rate="9"/>
-		<mod val="85" leadership="75" charms="15025" luck="77" Illusive="73" dam_to_hit_rate="9"/>
-		<mod val="86" leadership="76" charms="15165" luck="77" Illusive="74" dam_to_hit_rate="9"/>
-		<mod val="87" leadership="77" charms="15305" luck="78" Illusive="75" dam_to_hit_rate="9"/>
-		<mod val="88" leadership="78" charms="15445" luck="79" Illusive="76" dam_to_hit_rate="9"/>
-		<mod val="89" leadership="79" charms="15585" luck="80" Illusive="77" dam_to_hit_rate="9"/>
-		<mod val="90" leadership="80" charms="15725" luck="81" Illusive="78" dam_to_hit_rate="9"/>
-		<mod val="91" leadership="81" charms="15865" luck="82" Illusive="81" dam_to_hit_rate="9"/>
-		<mod val="92" leadership="82" charms="16005" luck="83" Illusive="82" dam_to_hit_rate="9"/>
-		<mod val="93" leadership="83" charms="16145" luck="84" Illusive="83" dam_to_hit_rate="9"/>
-		<mod val="94" leadership="84" charms="16285" luck="85" Illusive="84" dam_to_hit_rate="9"/>
-		<mod val="95" leadership="85" charms="16425" luck="86" Illusive="85" dam_to_hit_rate="9"/>
-		<mod val="96" leadership="86" charms="16565" luck="87" Illusive="86" dam_to_hit_rate="9"/>
-		<mod val="97" leadership="87" charms="16705" luck="88" Illusive="87" dam_to_hit_rate="9"/>
-		<mod val="98" leadership="88" charms="16845" luck="89" Illusive="88" dam_to_hit_rate="9"/>
-		<mod val="99" leadership="89" charms="16985" luck="90" Illusive="89" dam_to_hit_rate="9"/>
-		<mod val="100" leadership="90" charms="17125" luck="91" Illusive="90" dam_to_hit_rate="9"/>
+		<mod val="0" leadership="-6" charms="10" Illusive="-6" dam_to_hit_rate="26"/>
+		<mod val="1" leadership="-6" charms="50" Illusive="-6" dam_to_hit_rate="26"/>
+		<mod val="2" leadership="-6" charms="80" Illusive="-6" dam_to_hit_rate="26"/>
+		<mod val="3" leadership="-6" charms="100" Illusive="-5" dam_to_hit_rate="26"/>
+		<mod val="4" leadership="-5" charms="150" Illusive="-5" dam_to_hit_rate="26"/>
+		<mod val="5" leadership="-4" charms="200" Illusive="-4" dam_to_hit_rate="26"/>
+		<mod val="6" leadership="-3" charms="250" Illusive="-4" dam_to_hit_rate="26"/>
+		<mod val="7" leadership="-2" charms="300" Illusive="-4" dam_to_hit_rate="26"/>
+		<mod val="8" leadership="-1" charms="400" Illusive="-3" dam_to_hit_rate="26"/>
+		<mod val="9" leadership="0" charms="500" Illusive="-3" dam_to_hit_rate="26"/>
+		<mod val="10" leadership="0" charms="600" Illusive="-2" dam_to_hit_rate="26"/>
+		<mod val="11" leadership="1" charms="800" Illusive="-1" dam_to_hit_rate="26"/>
+		<mod val="12" leadership="2" charms="1000" Illusive="0" dam_to_hit_rate="25"/>
+		<mod val="13" leadership="3" charms="1200" Illusive="1" dam_to_hit_rate="24"/>
+		<mod val="14" leadership="4" charms="1400" Illusive="3" dam_to_hit_rate="23"/>
+		<mod val="15" leadership="5" charms="1600" Illusive="4" dam_to_hit_rate="22"/>
+		<mod val="16" leadership="6" charms="1875" Illusive="5" dam_to_hit_rate="21"/>
+		<mod val="17" leadership="7" charms="2100" Illusive="6" dam_to_hit_rate="20"/>
+		<mod val="18" leadership="8" charms="2400" Illusive="7" dam_to_hit_rate="20"/>
+		<mod val="19" leadership="9" charms="2780" Illusive="9" dam_to_hit_rate="19"/>
+		<mod val="20" leadership="10" charms="3230" Illusive="10" dam_to_hit_rate="19"/>
+		<mod val="21" leadership="11" charms="3620" Illusive="11" dam_to_hit_rate="18"/>
+		<mod val="22" leadership="12" charms="3940" Illusive="12" dam_to_hit_rate="18"/>
+		<mod val="23" leadership="13" charms="4210" Illusive="13" dam_to_hit_rate="17"/>
+		<mod val="24" leadership="14" charms="4440" Illusive="14" dam_to_hit_rate="17"/>
+		<mod val="25" leadership="15" charms="4778" Illusive="15" dam_to_hit_rate="17"/>
+		<mod val="26" leadership="16" charms="5071" Illusive="16" dam_to_hit_rate="17"/>
+		<mod val="27" leadership="17" charms="5334" Illusive="17" dam_to_hit_rate="17"/>
+		<mod val="28" leadership="18" charms="5587" Illusive="18" dam_to_hit_rate="17"/>
+		<mod val="29" leadership="19" charms="5830" Illusive="19" dam_to_hit_rate="17"/>
+		<mod val="30" leadership="20" charms="6063" Illusive="20" dam_to_hit_rate="17"/>
+		<mod val="31" leadership="21" charms="6286" Illusive="21" dam_to_hit_rate="17"/>
+		<mod val="32" leadership="22" charms="6499" Illusive="22" dam_to_hit_rate="17"/>
+		<mod val="33" leadership="23" charms="6702" Illusive="23" dam_to_hit_rate="17"/>
+		<mod val="34" leadership="24" charms="6895" Illusive="24" dam_to_hit_rate="17"/>
+		<mod val="35" leadership="25" charms="7088" Illusive="25" dam_to_hit_rate="17"/>
+		<mod val="36" leadership="26" charms="7281" Illusive="26" dam_to_hit_rate="17"/>
+		<mod val="37" leadership="27" charms="7474" Illusive="27" dam_to_hit_rate="17"/>
+		<mod val="38" leadership="28" charms="7667" Illusive="28" dam_to_hit_rate="17"/>
+		<mod val="39" leadership="29" charms="7860" Illusive="29" dam_to_hit_rate="16"/>
+		<mod val="40" leadership="30" charms="8053" Illusive="30" dam_to_hit_rate="16"/>
+		<mod val="41" leadership="31" charms="8246" Illusive="31" dam_to_hit_rate="16"/>
+		<mod val="42" leadership="32" charms="8439" Illusive="32" dam_to_hit_rate="16"/>
+		<mod val="43" leadership="33" charms="8632" Illusive="33" dam_to_hit_rate="16"/>
+		<mod val="44" leadership="34" charms="8825" Illusive="34" dam_to_hit_rate="16"/>
+		<mod val="45" leadership="35" charms="9018" Illusive="35" dam_to_hit_rate="16"/>
+		<mod val="46" leadership="36" charms="9211" Illusive="36" dam_to_hit_rate="15"/>
+		<mod val="47" leadership="37" charms="9404" Illusive="37" dam_to_hit_rate="14"/>
+		<mod val="48" leadership="38" charms="9597" Illusive="38" dam_to_hit_rate="13"/>
+		<mod val="49" leadership="39" charms="9790" Illusive="39" dam_to_hit_rate="12"/>
+		<mod val="50" leadership="40" charms="9983" Illusive="40" dam_to_hit_rate="12"/>
+		<mod val="51" leadership="41" charms="10104" Illusive="41" dam_to_hit_rate="12"/>
+		<mod val="52" leadership="42" charms="10302" Illusive="42" dam_to_hit_rate="12"/>
+		<mod val="53" leadership="43" charms="10492" Illusive="43" dam_to_hit_rate="11"/>
+		<mod val="54" leadership="44" charms="10685" Illusive="44" dam_to_hit_rate="11"/>
+		<mod val="55" leadership="44" charms="10825" Illusive="45" dam_to_hit_rate="11"/>
+		<mod val="56" leadership="45" charms="10965" Illusive="46" dam_to_hit_rate="11"/>
+		<mod val="57" leadership="46" charms="11105" Illusive="47" dam_to_hit_rate="11"/>
+		<mod val="58" leadership="47" charms="11245" Illusive="48" dam_to_hit_rate="11"/>
+		<mod val="59" leadership="48" charms="11385" Illusive="49" dam_to_hit_rate="11"/>
+		<mod val="60" leadership="49" charms="11525" Illusive="50" dam_to_hit_rate="11"/>
+		<mod val="61" leadership="50" charms="11665" Illusive="51" dam_to_hit_rate="10"/>
+		<mod val="62" leadership="51" charms="11805" Illusive="52" dam_to_hit_rate="10"/>
+		<mod val="63" leadership="52" charms="11945" Illusive="53" dam_to_hit_rate="10"/>
+		<mod val="64" leadership="53" charms="12085" Illusive="54" dam_to_hit_rate="10"/>
+		<mod val="65" leadership="54" charms="12225" Illusive="55" dam_to_hit_rate="10"/>
+		<mod val="66" leadership="55" charms="12365" Illusive="56" dam_to_hit_rate="10"/>
+		<mod val="67" leadership="56" charms="12505" Illusive="57" dam_to_hit_rate="10"/>
+		<mod val="68" leadership="57" charms="12645" Illusive="58" dam_to_hit_rate="10"/>
+		<mod val="69" leadership="58" charms="12785" Illusive="59" dam_to_hit_rate="10"/>
+		<mod val="70" leadership="59" charms="12925" Illusive="60" dam_to_hit_rate="10"/>
+		<mod val="71" leadership="60" charms="13065" Illusive="61" dam_to_hit_rate="10"/>
+		<mod val="72" leadership="61" charms="13205" Illusive="62" dam_to_hit_rate="9"/>
+		<mod val="73" leadership="62" charms="13345" Illusive="62" dam_to_hit_rate="9"/>
+		<mod val="74" leadership="63" charms="13485" Illusive="63" dam_to_hit_rate="9"/>
+		<mod val="75" leadership="65" charms="13625" Illusive="64" dam_to_hit_rate="9"/>
+		<mod val="76" leadership="66" charms="13765" Illusive="65" dam_to_hit_rate="9"/>
+		<mod val="77" leadership="67" charms="13905" Illusive="66" dam_to_hit_rate="9"/>
+		<mod val="78" leadership="68" charms="14045" Illusive="67" dam_to_hit_rate="9"/>
+		<mod val="79" leadership="69" charms="14185" Illusive="68" dam_to_hit_rate="9"/>
+		<mod val="80" leadership="70" charms="14325" Illusive="69" dam_to_hit_rate="9"/>
+		<mod val="81" leadership="71" charms="14465" Illusive="70" dam_to_hit_rate="9"/>
+		<mod val="82" leadership="72" charms="14605" Illusive="71" dam_to_hit_rate="9"/>
+		<mod val="83" leadership="73" charms="14745" Illusive="71" dam_to_hit_rate="9"/>
+		<mod val="84" leadership="74" charms="14885" Illusive="72" dam_to_hit_rate="9"/>
+		<mod val="85" leadership="75" charms="15025" Illusive="73" dam_to_hit_rate="9"/>
+		<mod val="86" leadership="76" charms="15165" Illusive="74" dam_to_hit_rate="9"/>
+		<mod val="87" leadership="77" charms="15305" Illusive="75" dam_to_hit_rate="9"/>
+		<mod val="88" leadership="78" charms="15445" Illusive="76" dam_to_hit_rate="9"/>
+		<mod val="89" leadership="79" charms="15585" Illusive="77" dam_to_hit_rate="9"/>
+		<mod val="90" leadership="80" charms="15725" Illusive="78" dam_to_hit_rate="9"/>
+		<mod val="91" leadership="81" charms="15865" Illusive="81" dam_to_hit_rate="9"/>
+		<mod val="92" leadership="82" charms="16005" Illusive="82" dam_to_hit_rate="9"/>
+		<mod val="93" leadership="83" charms="16145" Illusive="83" dam_to_hit_rate="9"/>
+		<mod val="94" leadership="84" charms="16285" Illusive="84" dam_to_hit_rate="9"/>
+		<mod val="95" leadership="85" charms="16425" Illusive="85" dam_to_hit_rate="9"/>
+		<mod val="96" leadership="86" charms="16565" Illusive="86" dam_to_hit_rate="9"/>
+		<mod val="97" leadership="87" charms="16705" Illusive="87" dam_to_hit_rate="9"/>
+		<mod val="98" leadership="88" charms="16845" Illusive="88" dam_to_hit_rate="9"/>
+		<mod val="99" leadership="89" charms="16985" Illusive="89" dam_to_hit_rate="9"/>
+		<mod val="100" leadership="90" charms="17125" Illusive="90" dam_to_hit_rate="9"/>
 	</cha_mod>
 	<int_mod>
 		<mod val="0" apell_acknowledge="10" to_skill_use="-10" mana_per_tic="10" fails="34" improove_skill="0" observation="-5" mana_gain="2"/>

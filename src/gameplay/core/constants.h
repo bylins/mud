@@ -36,7 +36,6 @@ struct IntApplies {
 struct ChaApplies {
 	int leadership;
 	int charms;
-	int morale;
 	int illusive;
 	int dam_to_hit_rate;
 };

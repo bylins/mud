@@ -142,7 +142,7 @@ void AnimateDeadInfo::Load(DataNode data) {
 				ci.scaling.skills      = ParseStat(node, "skills");
 				ci.scaling.saving      = ParseStat(node, "saving");
 				ci.scaling.armor       = ParseStat(node, "armor");
-				ci.scaling.morale      = ParseStat(node, "morale");
+				ci.scaling.luck        = ParseStat(node, "luck");
 				ci.scaling.initiative  = ParseStat(node, "initiative");
 				node.GoToParent();
 			}
@@ -389,8 +389,8 @@ void ApplyVolatileUndeadStats(CharData *mob, double competence, int duration) {
 
 	const int armour_base = GET_ARMOUR(base);
 	grant(EApply::kArmour, up(s.armor, armour_base) - armour_base);
-	const int morale_base = GET_MORALE(base);
-	grant(EApply::kMorale, up(s.morale, morale_base) - morale_base);
+	const int luck_base = GET_LUCK(base);
+	grant(EApply::kLuck, up(s.luck, luck_base) - luck_base);
 	const int initiative_base = GET_INITIATIVE(base);
 	grant(EApply::kInitiative, up(s.initiative, initiative_base) - initiative_base);
 	if (s.saving.beta != 0.0) {

@@ -22,13 +22,13 @@
     <mobclass id="kUndefined" mode="kEnabled">
         <name rus="Запасной" eng="Undefined"/>
         <combat_stats>
-            <param id="kMorale" base="77"/>
+            <param id="kLuck" base="77"/>
         </combat_stats>
     </mobclass>
     <mobclass id="kBoss" mode="kEnabled">
         <name rus="Босс" eng="Boss"/>
         <combat_stats>
-            <param id="kMorale" base="50"/>
+            <param id="kLuck" base="50"/>
             <param id="kHitroll" base="20"/>
         </combat_stats>
     </mobclass>

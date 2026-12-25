@@ -372,7 +372,7 @@ inline T VPOSI(const T val, const T min, const T max) {
 #define GET_DR_ADD(ch)    ((ch)->add_abils.dr_add)
 #define GET_AC(ch)         ((ch)->real_abils.armor)
 #define GET_AC_ADD(ch)    ((ch)->add_abils.ac_add)
-#define GET_MORALE(ch)       ((ch)->add_abils.morale)
+#define GET_LUCK(ch)         ((ch)->add_abils.luck)
 #define GET_INITIATIVE(ch)   ((ch)->add_abils.initiative_add)
 #define GET_POISON(ch)      ((ch)->add_abils.poison_add)
 #define GET_BIND(ch)        ((ch)->add_abils.bind_add)

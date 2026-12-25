@@ -304,7 +304,7 @@ std::string SerializeMob(int vnum, const CharData &mob)
 	oss << mob.add_abils.armour << "|";
 	oss << mob.add_abils.manareg << "|";
 	oss << mob.add_abils.cast_success << "|";
-	oss << mob.add_abils.morale << "|";
+	oss << mob.add_abils.luck << "|";
 	oss << mob.add_abils.initiative_add << "|";
 	oss << mob.add_abils.absorb << "|";
 	oss << mob.add_abils.aresist << "|";

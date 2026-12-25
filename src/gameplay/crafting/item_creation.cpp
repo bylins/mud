@@ -1207,7 +1207,7 @@ float MakeRecept::count_affect_weight(int num, int mod) {
 			break;
 		case EApply::kManaRegen: weight = mod * 0.2;
 			break;
-		case EApply::kMorale: weight = mod * 1.0;
+		case EApply::kLuck: weight = mod * 1.0;
 			break;
 		case EApply::kInitiative: weight = mod * 2.0;
 			break;

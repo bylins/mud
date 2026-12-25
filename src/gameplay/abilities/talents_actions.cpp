@@ -1329,10 +1329,12 @@ void Actions::ParseAbsorption(Absorption &absorb, parser_wrapper::DataNode &node
 void Actions::ParseDamageChange(DamageChange &dc, parser_wrapper::DataNode &node) {
 	dc.present = true;
 	if (const char *p = node.GetValue("prob"); p && *p) { dc.prob = parse::ReadAsInt(p); }
+	if (const char *c = node.GetValue("chance"); c && *c) { dc.chance = parse::ReadAsConstant<EApply>(c); }
 	if (const char *s = node.GetValue("stage"); s && strcmp(s, "late") == 0) { dc.late = true; }
 	if (const char *m = node.GetValue("msg"); m && *m) {
 		if (strcmp(m, "crit") == 0) { dc.msg_variant = 1; }
 		else if (strcmp(m, "none") == 0) { dc.msg_variant = 2; }
+		else if (strcmp(m, "always") == 0) { dc.msg_variant = 3; }
 	}
 	for (auto &child : node.Children()) {
 		const auto cn = child.GetName();

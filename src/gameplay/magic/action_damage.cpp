@@ -12,7 +12,7 @@
 #include "gameplay/mechanics/resist.h"
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/abilities/abilities_rollsystem.h"
+#include "gameplay/mechanics/luck.h"
 #include "utils/accum_profiler.h"
 
 double CalcMagicElementCoeff(CharData *victim, ESpell spell_id) {
@@ -214,7 +214,7 @@ EStageResult CastDamage(ActionContext &ctx) {
 				&& !victim->get_role(RoleBit(EMobClass::kBoss))
 				&& !ctx.last_saving_result.value_or(false)   // target failed the (already-rolled) save
 				&& number(1, 100) <= id_act.GetInstantDeathProb()
-				&& abilities_roll::AgainstRivalRoll::OppositeLuckTest(ch, victim)) {
+				&& luck::Contest(ch, victim)) {
 			const int lethal = victim->IsNpc() ? victim->get_hit() + 11
 											   : std::max(0, victim->get_hit() - 1);
 			if (tc) {

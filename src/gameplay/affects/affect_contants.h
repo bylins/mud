@@ -350,7 +350,7 @@ enum EApply : int {
 	kPoison = 38,
 	kSavingReflex = 39,
 	kCastSuccess = 40,
-	kMorale = 41,
+	kLuck = 41,
 	kInitiative = 42,
 	kReligion = 43,
 	kAbsorbe = 44,

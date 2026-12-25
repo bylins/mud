@@ -107,7 +107,7 @@ TEST_F(MobClassesRecalc, SavesNotInClass_KeepMobValues) {
 }
 
 // test_over_limits.xml sets every value far outside the mob limits. The recalc must cut them to
-// mob_limits.h, the same ranges OLC and the loaders use. Before the fix morale, initiative, cast
+// mob_limits.h, the same ranges OLC and the loaders use. Before the fix luck, initiative, cast
 // success, hitroll and the damage percent were taken as is, the resists were cut to 95, and spell
 // charges wrapped around in the ubyte (1000 -> 232).
 TEST_F(MobClassesRecalc, ValuesOutOfLimits_Clamped) {
@@ -122,7 +122,7 @@ TEST_F(MobClassesRecalc, ValuesOutOfLimits_Clamped) {
 	EXPECT_EQ(mob_limits::kBaseStat.max, mob->GetInbornStr());
 	EXPECT_EQ(mob_limits::kResistance.max, GET_RESIST(mob, EResist::kFire));
 	EXPECT_EQ(mob_limits::kSpecialResist.max, GET_MR(mob));
-	EXPECT_EQ(mob_limits::kMorale.max, GET_MORALE(mob));
+	EXPECT_EQ(mob_limits::kLuck.max, GET_LUCK(mob));
 	EXPECT_EQ(mob_limits::kInitiative.min, GET_INITIATIVE(mob));
 	EXPECT_EQ(mob_limits::kCastSuccess.max, GET_CAST_SUCCESS(mob));
 	EXPECT_EQ(mob_limits::kHitroll.max, GET_HR(mob));
@@ -164,7 +164,7 @@ TEST_F(MobClassesRecalc, NotBreathingMob_DiceNotCut) {
 	EXPECT_EQ(1, GET_SDD(mob));
 }
 
-// kBoss comes first and does not set morale; kTrash sets 50. The mob's own morale of 150 must not
+// kBoss comes first and does not set luck; kTrash sets 50. The mob's own luck of 150 must not
 // take part: the class value replaces it. Before the fix kBoss used up the "first pass", and kTrash's
 // 50 then lost to the mob's own 150. Hitroll is set by both roles: the best one (20) wins. Damroll is
 // set by neither and stays the mob's own.
@@ -174,13 +174,13 @@ TEST_F(MobClassesRecalc, MobOwnValue_NotInCompetition) {
 	auto mob = MakeMob();
 	mob->set_role(RoleBit(EMobClass::kBoss), true);
 	mob->set_role(RoleBit(EMobClass::kTrash), true);
-	GET_MORALE(mob) = 150;
+	GET_LUCK(mob) = 150;
 	GET_HR(mob) = 100;
 	GET_DR(mob) = 7;
 
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
 
-	EXPECT_EQ(50, GET_MORALE(mob));
+	EXPECT_EQ(50, GET_LUCK(mob));
 	EXPECT_EQ(20, GET_HR(mob));
 	EXPECT_EQ(7, GET_DR(mob));
 }
@@ -234,25 +234,25 @@ TEST_F(MobClassesRecalc, Remorts_DifficultyAndExpOnlyInDungeon) {
 	EXPECT_EQ(330, dungeon->get_exp());
 }
 
-// The parameter formula (test_formula.xml): morale base 10, +1 per low level and +4 per high level (above
+// The parameter formula (test_formula.xml): luck base 10, +1 per low level and +4 per high level (above
 // 25); a remort adds 0.5, plus 0.1 per low level and 0.2 per high level.
 TEST_F(MobClassesRecalc, Formula_LowAndHighLevels_Remorts) {
 	LoadClasses("data/mob_classes/test_formula.xml");
 
-	const auto morale = [](int level, int remorts) {
+	const auto luck = [](int level, int remorts) {
 		auto mob = MakeMob();
 		mob->set_role(RoleBit(EMobClass::kTrash), true);
 		EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, level, remorts, 0));
-		return GET_MORALE(mob);
+		return GET_LUCK(mob);
 	};
-	EXPECT_EQ(10, morale(1, 0));
-	EXPECT_EQ(10 + 24, morale(25, 0));
-	EXPECT_EQ(10 + 24 + 4 * 5, morale(30, 0));
+	EXPECT_EQ(10, luck(1, 0));
+	EXPECT_EQ(10 + 24, luck(25, 0));
+	EXPECT_EQ(10 + 24 + 4 * 5, luck(30, 0));
 	// 54 + 10 * (0.5 + 0.1 * 24 + 0.2 * 5)
-	EXPECT_EQ(54 + 39, morale(30, 10));
+	EXPECT_EQ(54 + 39, luck(30, 10));
 	// 19 + 10 * (0.5 + 0.1 * 9)
-	EXPECT_EQ(19 + 14, morale(10, 10));
-	EXPECT_EQ(10 + 5, morale(1, 10));
+	EXPECT_EQ(19 + 14, luck(10, 10));
+	EXPECT_EQ(10 + 5, luck(1, 10));
 }
 
 // A half written in decimals rounds as written: 0.7 + 0.7 * 14 = 10.5 gives 11, although in binary the sum
@@ -315,7 +315,7 @@ TEST_F(MobClassesRecalc, Feat_ByEffectiveLevel) {
 }
 
 // kUndefined is the fallback class: a role without its own class is recalculated by it. A kTrash mob
-// (no kTrash class) gets the fallback morale 77 instead of being skipped.
+// (no kTrash class) gets the fallback luck 77 instead of being skipped.
 TEST_F(MobClassesRecalc, RoleWithoutClass_UsesFallbackClass) {
 	LoadClasses("data/mob_classes/test_fallback_class.xml");
 	ASSERT_FALSE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
@@ -323,11 +323,11 @@ TEST_F(MobClassesRecalc, RoleWithoutClass_UsesFallbackClass) {
 	auto mob = MakeMob();
 	mob->set_role(RoleBit(EMobClass::kTrash), true);
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 30, 0, 0));
-	EXPECT_EQ(77, GET_MORALE(mob));
+	EXPECT_EQ(77, GET_LUCK(mob));
 }
 
-// With several roles the fallback takes part like any class: kBoss gives morale 50 and hitroll 20,
-// kTank falls back to kUndefined with morale 77. The best of each wins.
+// With several roles the fallback takes part like any class: kBoss gives luck 50 and hitroll 20,
+// kTank falls back to kUndefined with luck 77. The best of each wins.
 TEST_F(MobClassesRecalc, FallbackClass_CompetesWithOwnClasses) {
 	LoadClasses("data/mob_classes/test_fallback_class.xml");
 
@@ -335,7 +335,7 @@ TEST_F(MobClassesRecalc, FallbackClass_CompetesWithOwnClasses) {
 	mob->set_role(RoleBit(EMobClass::kBoss), true);
 	mob->set_role(RoleBit(EMobClass::kTank), true);
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kDungeonZone, 30, 0, 0));
-	EXPECT_EQ(77, GET_MORALE(mob));
+	EXPECT_EQ(77, GET_LUCK(mob));
 	EXPECT_EQ(20, GET_HR(mob));
 }
 
@@ -520,7 +520,7 @@ class MobAutobalance : public MobClassesRecalc {
 		p.set_level(10);
 		p.set_remort(0);
 		p.set_role(RoleBit(EMobClass::kTrash), true);
-		GET_MORALE(&p) = 3;
+		GET_LUCK(&p) = 3;
 		mob_autobalance::RebuildAll();
 	}
 
@@ -544,16 +544,16 @@ class MobAutobalance : public MobClassesRecalc {
 	}
 };
 
-// Remorts 0 are pulled up to the zone minimum 5: morale 10 + 9 + 2 * 5 = 29. The prototype keeps
-// the author's morale 3 and level 10.
+// Remorts 0 are pulled up to the zone minimum 5: luck 10 + 9 + 2 * 5 = 29. The prototype keeps
+// the author's luck 3 and level 10.
 TEST_F(MobAutobalance, BalancedCopy_PrototypeUntouched) {
 	ASSERT_EQ(1u, mob_autobalance::Count());
 	const CharData *balanced = mob_autobalance::FindBalancedProto(0);
 	ASSERT_NE(nullptr, balanced);
-	EXPECT_EQ(29, GET_MORALE(balanced));
+	EXPECT_EQ(29, GET_LUCK(balanced));
 	EXPECT_EQ(10, GET_SPELL_MEM(balanced, ESpell::kCureLight));
 
-	EXPECT_EQ(3, GET_MORALE(&proto()));
+	EXPECT_EQ(3, GET_LUCK(&proto()));
 	EXPECT_EQ(0, GET_SPELL_MEM(&proto(), ESpell::kCureLight));
 	EXPECT_EQ(10, proto().GetLevel());
 }
@@ -561,7 +561,7 @@ TEST_F(MobAutobalance, BalancedCopy_PrototypeUntouched) {
 // A loaded mob copies the balanced values.
 TEST_F(MobAutobalance, LoadedMob_CopiesBalanced) {
 	const auto mob = Load();
-	EXPECT_EQ(29, GET_MORALE(mob));
+	EXPECT_EQ(29, GET_LUCK(mob));
 	EXPECT_EQ(10, GET_SPELL_MEM(mob.get(), ESpell::kCureLight));
 	EXPECT_EQ(5, mob->get_remort());
 }
@@ -570,7 +570,7 @@ TEST_F(MobAutobalance, LoadedMob_CopiesBalanced) {
 TEST_F(MobAutobalance, RemortsClampedToZoneRange) {
 	proto().set_remort(30);
 	mob_autobalance::RebuildMob(0);
-	EXPECT_EQ(39, GET_MORALE(Load()));
+	EXPECT_EQ(39, GET_LUCK(Load()));
 }
 
 // A zone without the flag has no balanced copies: its mobs load as they are.
@@ -579,7 +579,7 @@ TEST_F(MobAutobalance, ZoneWithoutFlag_MobAsIs) {
 	mob_autobalance::RebuildZone(zone_rnum());
 	EXPECT_EQ(nullptr, mob_autobalance::FindBalancedProto(0));
 	EXPECT_EQ(0u, mob_autobalance::Count());
-	EXPECT_EQ(3, GET_MORALE(Load()));
+	EXPECT_EQ(3, GET_LUCK(Load()));
 }
 
 // A regular zone keeps the author's level: the dungeon floor of 15 does not apply.
@@ -593,23 +593,23 @@ TEST_F(MobAutobalance, LowLevelMob_KeepsItsLevel) {
 // by RebuildMob, and a changed zone range by RebuildZone.
 TEST_F(MobAutobalance, Rebuild_PicksUpChanges) {
 	proto().set_level(30);
-	EXPECT_EQ(29, GET_MORALE(Load()));
+	EXPECT_EQ(29, GET_LUCK(Load()));
 	mob_autobalance::RebuildMob(0);
-	EXPECT_EQ(10 + 29 + 2 * 5, GET_MORALE(Load()));
+	EXPECT_EQ(10 + 29 + 2 * 5, GET_LUCK(Load()));
 
 	zone_->autobalance_remort_min = 10;
 	zone_->autobalance_remort_max = 10;
 	mob_autobalance::RebuildZone(zone_rnum());
-	EXPECT_EQ(10 + 29 + 2 * 10, GET_MORALE(Load()));
+	EXPECT_EQ(10 + 29 + 2 * 10, GET_LUCK(Load()));
 }
 
 // Recalculating the affects resets a mob's add_abils from its prototype. For an autobalanced mob that is
-// the balanced copy: the morale stays 29 instead of falling back to 3.
+// the balanced copy: the luck stays 29 instead of falling back to 3.
 TEST_F(MobAutobalance, AffectTotal_KeepsBalancedValues) {
 	const auto mob = Load();
 	mob->in_room = 1;
 	affect_total(mob.get());
-	EXPECT_EQ(29, GET_MORALE(mob));
+	EXPECT_EQ(29, GET_LUCK(mob));
 }
 
 // Spell charges refill up to the balanced charges, not to the prototype's.
@@ -619,28 +619,28 @@ TEST_F(MobAutobalance, SpellRefill_UsesBalancedCharges) {
 }
 
 // A boss always gets the top of the zone's range, whatever its own remorts, and boss_add_remorts 5 on top:
-// remorts 15 at its own level 10, morale 10 + 9 + 2 * 15 = 49.
+// remorts 15 at its own level 10, luck 10 + 9 + 2 * 15 = 49.
 TEST_F(MobAutobalance, Boss_GetsMaxRemortsAndBossRemorts) {
 	proto().set_role(RoleBit(EMobClass::kBoss), true);
 	mob_autobalance::RebuildMob(0);
 	auto mob = Load();
 	EXPECT_EQ(10, GetRealLevel(mob.get()));
 	EXPECT_EQ(15, mob->get_remort());
-	EXPECT_EQ(49, GET_MORALE(mob));
+	EXPECT_EQ(49, GET_LUCK(mob));
 
 	proto().set_remort(7);
 	mob_autobalance::RebuildMob(0);
-	EXPECT_EQ(49, GET_MORALE(Load()));
+	EXPECT_EQ(49, GET_LUCK(Load()));
 }
 
 // The balanced copy is capped at level 30, the last mortal level: a level-45 prototype gets a level-30 copy,
-// morale 10 + 29 + 2 * 5 = 49. The prototype keeps the author's level.
+// luck 10 + 29 + 2 * 5 = 49. The prototype keeps the author's level.
 TEST_F(MobAutobalance, Level_CappedAt30) {
 	proto().set_level(45);
 	mob_autobalance::RebuildMob(0);
 	const auto mob = Load();
 	EXPECT_EQ(30, GetRealLevel(mob.get()));
-	EXPECT_EQ(49, GET_MORALE(mob));
+	EXPECT_EQ(49, GET_LUCK(mob));
 	EXPECT_EQ(45, proto().GetLevel());
 }
 
@@ -662,7 +662,7 @@ TEST_F(MobAutobalance, ManualBalance_MobAsIs) {
 	mob_autobalance::RebuildMob(0);
 	EXPECT_EQ(nullptr, mob_autobalance::FindBalancedProto(0));
 	const auto mob = Load();
-	EXPECT_EQ(3, GET_MORALE(mob));
+	EXPECT_EQ(3, GET_LUCK(mob));
 	EXPECT_EQ(10, GetRealLevel(mob.get()));
 }
 
@@ -673,7 +673,7 @@ TEST_F(MobAutobalance, UncountedInstance_UsesPrototype) {
 	EXPECT_EQ(&proto(), &mob_autobalance::GetProtoFor(mob.get()));
 	mob->in_room = 1;
 	affect_total(mob.get());
-	EXPECT_EQ(3, GET_MORALE(mob));
+	EXPECT_EQ(3, GET_LUCK(mob));
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
@@ -839,17 +839,17 @@ class MobRegularZoneGroups : public MobClassesRecalc {
 // combat_stats and feats are not listed, base_stats has a broken mode: the mob keeps its own values.
 TEST_F(MobRegularZoneGroups, GroupsNotListed_Untouched) {
 	auto mob = MakeTrash();
-	GET_MORALE(mob) = 7;
+	GET_LUCK(mob) = 7;
 	mob->set_str(11);
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
-	EXPECT_EQ(7, GET_MORALE(mob));
+	EXPECT_EQ(7, GET_LUCK(mob));
 	EXPECT_EQ(11, mob->GetInbornStr());
 	EXPECT_FALSE(mob->HaveFeat(EFeat::kBerserker));
 
 	auto dungeon = MakeTrash();
-	GET_MORALE(dungeon) = 7;
+	GET_LUCK(dungeon) = 7;
 	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 0, 0));
-	EXPECT_EQ(40, GET_MORALE(dungeon));
+	EXPECT_EQ(40, GET_LUCK(dungeon));
 	EXPECT_EQ(50, dungeon->GetInbornStr());
 	EXPECT_TRUE(dungeon->HaveFeat(EFeat::kBerserker));
 }

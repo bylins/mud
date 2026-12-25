@@ -85,7 +85,7 @@ struct char_played_ability_data {
 	int hr_add;
 	int dr_add;
 	int absorb;
-	int morale;
+	int luck;
 	int cast_success;
 	int initiative_add;
 	int poison_add;
@@ -455,7 +455,6 @@ class CharData : public ProtectedCharData {
 	currencies::CurrencyStorage &currency_storage() { return currency_storage_; }
 	[[nodiscard]] const currencies::CurrencyStorage &currency_storage() const { return currency_storage_; }
 
-	int calc_morale() const;
 
 	int get_str() const;
 	int GetInbornStr() const;

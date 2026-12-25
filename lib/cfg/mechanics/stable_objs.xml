@@ -37,7 +37,7 @@
 			<apply id="kArmour" value="0"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.12"/>
-			<apply id="kMorale" value="0.16"/>
+			<apply id="kLuck" value="0.16"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.16"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -127,7 +127,7 @@
 			<apply id="kArmour" value="0.005"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.096"/>
-			<apply id="kMorale" value="0.16"/>
+			<apply id="kLuck" value="0.16"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.16"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -217,7 +217,7 @@
 			<apply id="kArmour" value="0.002"/>
 			<apply id="kSavingReflex" value="0.096"/>
 			<apply id="kCastSuccess" value="0.096"/>
-			<apply id="kMorale" value="0.12"/>
+			<apply id="kLuck" value="0.12"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.096"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -307,7 +307,7 @@
 			<apply id="kArmour" value="0.0025"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.12"/>
-			<apply id="kMorale" value="0.12"/>
+			<apply id="kLuck" value="0.12"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.12"/>
 			<apply id="kResistWater" value="0.96"/>
@@ -397,7 +397,7 @@
 			<apply id="kArmour" value="0.0025"/>
 			<apply id="kSavingReflex" value="0.12"/>
 			<apply id="kCastSuccess" value="0.12"/>
-			<apply id="kMorale" value="0.16"/>
+			<apply id="kLuck" value="0.16"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.12"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -487,7 +487,7 @@
 			<apply id="kArmour" value="0.0033"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.16"/>
-			<apply id="kMorale" value="0.16"/>
+			<apply id="kLuck" value="0.16"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.096"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -577,7 +577,7 @@
 			<apply id="kArmour" value="0.005"/>
 			<apply id="kSavingReflex" value="0.12"/>
 			<apply id="kCastSuccess" value="0.12"/>
-			<apply id="kMorale" value="0.16"/>
+			<apply id="kLuck" value="0.16"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.16"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -667,7 +667,7 @@
 			<apply id="kArmour" value="0.0025"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.12"/>
-			<apply id="kMorale" value="0.16"/>
+			<apply id="kLuck" value="0.16"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.096"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -757,7 +757,7 @@
 			<apply id="kArmour" value="0.002"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="2"/>
-			<apply id="kMorale" value="0.24"/>
+			<apply id="kLuck" value="0.24"/>
 			<apply id="kInitiative" value="0.24"/>
 			<apply id="kAbsorbe" value="0.096"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -847,7 +847,7 @@
 			<apply id="kArmour" value="0.0033"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.096"/>
-			<apply id="kMorale" value="0.16"/>
+			<apply id="kLuck" value="0.16"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.096"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -937,7 +937,7 @@
 			<apply id="kArmour" value="0.005"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.12"/>
-			<apply id="kMorale" value="0.16"/>
+			<apply id="kLuck" value="0.16"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.16"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -1027,7 +1027,7 @@
 			<apply id="kArmour" value="0.01"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.16"/>
-			<apply id="kMorale" value="0.12"/>
+			<apply id="kLuck" value="0.12"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.16"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -1117,7 +1117,7 @@
 			<apply id="kArmour" value="0"/>
 			<apply id="kSavingReflex" value="0.096"/>
 			<apply id="kCastSuccess" value="0.09"/>
-			<apply id="kMorale" value="0.08"/>
+			<apply id="kLuck" value="0.08"/>
 			<apply id="kInitiative" value="0.096"/>
 			<apply id="kAbsorbe" value="0.096"/>
 			<apply id="kResistWater" value="0.048"/>
@@ -1207,7 +1207,7 @@
 			<apply id="kArmour" value="0"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.126"/>
-			<apply id="kMorale" value="0.12"/>
+			<apply id="kLuck" value="0.12"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.16"/>
 			<apply id="kResistWater" value="0.096"/>
@@ -1297,7 +1297,7 @@
 			<apply id="kArmour" value="0"/>
 			<apply id="kSavingReflex" value="0.16"/>
 			<apply id="kCastSuccess" value="0.126"/>
-			<apply id="kMorale" value="0.12"/>
+			<apply id="kLuck" value="0.12"/>
 			<apply id="kInitiative" value="0.16"/>
 			<apply id="kAbsorbe" value="0.16"/>
 			<apply id="kResistWater" value="0.096"/>

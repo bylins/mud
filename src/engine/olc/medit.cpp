@@ -612,8 +612,8 @@ void medit_save_to_disk(ZoneRnum zone_num, const LegacyFiles &files) {
 			fprintf(mob_file, "PlusMem: %d\n", GET_MANAREG(mob));
 		if (GET_CAST_SUCCESS(mob) != 0)
 			fprintf(mob_file, "CastSuccess: %d\n", GET_CAST_SUCCESS(mob));
-		if (GET_MORALE(mob) != 0)
-			fprintf(mob_file, "Success: %d\n", GET_MORALE(mob));
+		if (GET_LUCK(mob) != 0)
+			fprintf(mob_file, "Success: %d\n", GET_LUCK(mob));
 		if (GET_INITIATIVE(mob) != 0)
 			fprintf(mob_file, "Initiative: %d\n", GET_INITIATIVE(mob));
 		if (GET_ABSORBE(mob) != 0)
@@ -727,7 +727,7 @@ void medit_disp_add_parameters(DescriptorData *d) {
 			"{}7{} ) Поглощение : {}{}{}\r\n"
 			"{}8{} ) Иммунитет к магическим аффектам : {}{}{}\r\n"
 			"{}9{} ) Иммунитет к магическим повреждениям : {}{}{}\r\n"
-			"{}10{}) Иммунитет к физическим повреждениям : {}{}{}\r\n", grn, nrm, cyn, (OLC_MOB(d)->get_hitreg()), nrm, grn, nrm, cyn, GET_ARMOUR((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_MANAREG((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_CAST_SUCCESS((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_MORALE((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_INITIATIVE((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_ABSORBE((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_AR((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_MR((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_PR((OLC_MOB(d))), nrm), d->character.get());
+			"{}10{}) Иммунитет к физическим повреждениям : {}{}{}\r\n", grn, nrm, cyn, (OLC_MOB(d)->get_hitreg()), nrm, grn, nrm, cyn, GET_ARMOUR((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_MANAREG((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_CAST_SUCCESS((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_LUCK((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_INITIATIVE((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_ABSORBE((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_AR((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_MR((OLC_MOB(d))), nrm, grn, nrm, cyn, GET_PR((OLC_MOB(d))), nrm), d->character.get());
 	SendMsgToChar("Введите номер и величину параметра (0 - конец) : ", d->character.get());
 }
 
@@ -1695,7 +1695,7 @@ void medit_parse(DescriptorData *d, char *arg) {
 					case MEDIT_CASTSUCCESS: GET_CAST_SUCCESS(OLC_MOB(d)) = mob_limits::kCastSuccess.Clamp(bit);
 						break;
 
-					case MEDIT_SUCCESS: GET_MORALE(OLC_MOB(d)) = mob_limits::kMorale.Clamp(bit);
+					case MEDIT_SUCCESS: GET_LUCK(OLC_MOB(d)) = mob_limits::kLuck.Clamp(bit);
 						break;
 
 					case MEDIT_INITIATIVE: GET_INITIATIVE(OLC_MOB(d)) = mob_limits::kInitiative.Clamp(bit);

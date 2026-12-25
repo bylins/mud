@@ -147,8 +147,9 @@
 	</tag>
 	<tag name="damage_change" desc="Passively scale incoming damage on the affect bearer (thorns/shield reduction)">
 		<attr name="stage" type="string" desc="When to apply: early | late"/>
-		<attr name="msg" type="string" desc="Message variant (none = silent)"/>
+		<attr name="msg" type="string" desc="Message variant: crit | none (silent) | always (also in brief-shields mode)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Percent chance to apply"/>
+		<attr name="chance" type="enum" enum="EApply" desc="Chance is the bearer's value of this apply (the effect's strength), instead of prob"/>
 		<child tag="conditions"/>
 		<child tag="variation"/>
 		<child tag="flags"/>

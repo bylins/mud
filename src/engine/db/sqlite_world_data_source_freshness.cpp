@@ -223,7 +223,7 @@ CREATE TABLE mobs (
     armour_bonus INTEGER DEFAULT 0,
     mana_regen INTEGER DEFAULT 0,
     cast_success INTEGER DEFAULT 0,
-    morale INTEGER DEFAULT 0,
+    luck INTEGER DEFAULT 0,
     initiative_add INTEGER DEFAULT 0,
     absorb INTEGER DEFAULT 0,
     aresist INTEGER DEFAULT 0,

@@ -41,7 +41,10 @@ and other_spells are rounded to --decimals places (3 by default). The first stag
 (0.0333333333 is 1/30); with 3 places a parameter changes by at most 2 points at 150 remorts, and a value
 that lands exactly on .5 may round the other way.
 
-The stages run as needed: a file in the oldest format goes through all five, a converted one only
+The sixth stage: the luck parameter is renamed from <param id="kMorale" .../> to <param id="kLuck" .../>
+(issue #4383: the parameter is called luck in the game and in the code now; kMorale is no longer read).
+
+The stages run as needed: a file in the oldest format goes through all six, a converted one only
 through those it still needs.
 
 The file is rewritten as text: comments and layout stay as they are.
@@ -57,6 +60,8 @@ PARAM_TAGS = ('stat', 'saving', 'resistance', 'param', 'skill', 'spell')
 PARAM_RE = re.compile(r'<(%s)\b([^>]*?)\s*/>' % '|'.join(PARAM_TAGS))
 FEAT_RE = re.compile(r'<feat\b([^>]*?)\s*/>')
 ATTR_RE = re.compile(r'(\w+)="([^"]*)"')
+LUCK_OLD_ID = 'id="kMorale"'
+LUCK_NEW_ID = 'id="kLuck"'
 GLOBAL_VARS_RE = re.compile(r'(?P<indent>[ \t]*)<global_vars>.*?</global_vars>', re.S)
 
 # Remorts an old mob could have; the low slope is checked against it.
@@ -119,6 +124,7 @@ class Converter:
         self.npc_resists = 0
         self.other_skills = 0
         self.other_spells = 0
+        self.luck_renamed = 0
         self.added_groups = False
         self.mob_class = '?'
 
@@ -278,8 +284,9 @@ class Converter:
         no_groups = '<regular_zone_groups>' not in text
         old_other = OTHER_SKILL_LINE_RE.search(text) is not None or OTHER_SPELL_RE.search(text) is not None
         long_values = self.long_values(text)
+        old_luck = LUCK_OLD_ID in text
         if not old_params and not old_skills and not old_resists and not no_groups and not old_other \
-                and not long_values:
+                and not long_values and not old_luck:
             sys.exit('the file is already in the new format')
         if old_params:
             text = self.convert_global_vars(text)
@@ -287,7 +294,11 @@ class Converter:
                                                                  PARAM_RE.sub(self.convert_param, block)))
         text = self.by_class(text, lambda block: self.move_other_spells(self.move_other_skills(
             self.move_npc_resists(SKILL_RE.sub(self.convert_skill, block)))))
-        return self.round_formula(self.add_regular_zone_groups(text))
+        return self.rename_luck(self.round_formula(self.add_regular_zone_groups(text)))
+
+    def rename_luck(self, text):
+        self.luck_renamed = text.count(LUCK_OLD_ID)
+        return text.replace(LUCK_OLD_ID, LUCK_NEW_ID)
 
 
 def main():
@@ -306,9 +317,9 @@ def main():
         f.write(result)
 
     print('%d parameters, %d feats, %d skills converted, %d npc resistances moved, %d other-skill shares and '
-          '%d other-spell charges moved, %d formula values rounded to %d decimals%s.'
+          '%d other-spell charges moved, %d formula values rounded to %d decimals, %d kMorale renamed to kLuck%s.'
           % (converter.params, converter.feats, converter.skills, converter.npc_resists, converter.other_skills,
-             converter.other_spells, converter.rounded, converter.decimals,
+             converter.other_spells, converter.rounded, converter.decimals, converter.luck_renamed,
              ', <regular_zone_groups> added' if converter.added_groups else ''), file=sys.stderr)
     if converter.approximated:
         print('%d parameters had two remort slopes; the low slope is kept, exact up to the threshold:'

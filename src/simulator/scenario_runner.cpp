@@ -445,11 +445,11 @@ void EmitCharState(const char* role,
 	// Прибавки (hitroll/damroll) от шмота, важно для штанов воина (+2/+2).
 	e.attrs["hitroll"] = static_cast<std::int64_t>(ch->add_abils.hr_add);
 	e.attrs["damroll"] = static_cast<std::int64_t>(ch->add_abils.dr_add);
-	// Доп. прибавки от шмота: HP, AC, мораль, регены.
+	// Доп. прибавки от шмота: HP, AC, удача, регены.
 	e.attrs["hit_add"]    = static_cast<std::int64_t>(ch->add_abils.hit_add);
 	e.attrs["ac_add"]     = static_cast<std::int64_t>(ch->add_abils.ac_add);
 	e.attrs["armour_add"] = static_cast<std::int64_t>(ch->add_abils.armour);
-	e.attrs["morale_add"] = static_cast<std::int64_t>(ch->add_abils.morale);
+	e.attrs["luck_add"] = static_cast<std::int64_t>(ch->add_abils.luck);
 	e.attrs["initiative_add"] = static_cast<std::int64_t>(ch->add_abils.initiative_add);
 	// Доп. поля для верификации применения feat-апплаев (kPowerMagic +50%
 	// percent_spellpower_add для колдуна и т.п.). Полезно когда сравниваешь
