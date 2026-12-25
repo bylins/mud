@@ -30,7 +30,11 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#ifdef _WIN32
+#include <direct.h>
+#else
 #include <unistd.h>
+#endif
 
 // Build identity, defined in the generated version.cpp (meson version_gen
 // custom_target подставляет git revision и фичи сборки). Объявляем здесь,
