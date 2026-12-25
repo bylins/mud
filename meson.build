@@ -77,6 +77,8 @@ endif
 
 if host_system == 'windows'
     project_args += '-D_SCL_SECURE_NO_WARNINGS'
+    add_global_arguments('-D_CRT_SECURE_NO_WARNINGS', language: ['c', 'cpp'])
+    add_global_arguments('-D_CRT_SECURE_NO_WARNINGS', language: ['c', 'cpp'], native: true)
     dependencies += cpp.find_library('dbghelp')
     if cpp.get_id() != 'msvc'
         dependencies += cpp.find_library('ws2_32')
