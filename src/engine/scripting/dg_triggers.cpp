@@ -25,6 +25,7 @@
 #include "utils/backtrace.h"
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/sight.h"
+#include "utils/accum_profiler.h"
 
 // issue.chardata-cleaning: was an inline in char_data.h, used only here.
 static bool CAN_START_MTRIG(const CharData *ch) {
@@ -794,6 +795,7 @@ void round_num_mtrigger(CharData *ch, CharData *actor) {
 * \param spell_id - номер закла, идет в скрипт как %cast_num% и %castname%
 */
 int cast_mtrigger(CharData *ch, CharData *actor, ESpell spell_id) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.mtrigger");
 	if (!ch || ch->purged() || !actor || actor->purged()) {
 //		log("SYSERROR: ch_purged: ch = %s, actor = %s (%s:%d)", ch ? (ch->purged() ? "purged" : "true") : "false",
 //			actor ? (actor->purged() ? "purged" : "true") : "false",

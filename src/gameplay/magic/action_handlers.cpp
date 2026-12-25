@@ -11,6 +11,7 @@
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/inventory.h"
+#include "utils/accum_profiler.h"
 
 // Alter-obj handlers. Each runs on ctx.ovict (resolved + kNoalter-guarded by CastToAlterObjs), does
 // its OWN messaging, and returns kSuccess when it acted (or chose to stay silent) / kFail to ask
@@ -45,6 +46,7 @@ static const std::map<std::string, std::function<EStageResult(ActionContext &)>>
 // item of the victim), guard kNoalter, then dispatch the per-spell handler (kAlterObjHandlers);
 // kFail from the handler => the generic "no effect" line.
 EStageResult CastToAlterObjs(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.alter");
 	CharData *const ch = ctx.caster();
 	CharData *const victim = ctx.cvict;
 	ObjData *obj = ctx.ovict;
@@ -203,6 +205,7 @@ std::vector<std::string> ManualHandlerNames() {
 }
 
 EStageResult CastManual(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.manual");
 	const std::string &name = ctx.action_or_default().GetManualHandler();
 	if (name.empty()) {
 		return EStageResult::kSuccess;

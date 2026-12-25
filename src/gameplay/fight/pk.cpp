@@ -375,7 +375,6 @@ bool pk_agro_action(CharData *agressor, CharData *victim) {
 	}
 
 	const int pkType = pk_action_type(agressor, victim);
-	log("pk_agro_action: %s vs %s, pkType = %d", GET_NAME(agressor), GET_NAME(victim), pkType);
 
 	// issue.spell-ally-aggression: police only a genuinely hostile PK classification here.
 	// PK_ACTION_NO (self, an NPC on either side, arena / no-battle rooms, ...) is not an
