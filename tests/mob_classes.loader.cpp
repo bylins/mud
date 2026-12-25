@@ -297,6 +297,28 @@ TEST_F(MobClassesLoaderTest, Vedun_Validate_RefusesDuplicateClass) {
 	EXPECT_NE(std::string::npos, result.error.find("kTrash")) << result.error;
 }
 
+// A child added in the editor starts empty. Saving it unfilled is refused with the missing attribute named,
+// not with an empty message.
+TEST_F(MobClassesLoaderTest, Vedun_Validate_NamesMissingAttribute) {
+	mob_classes::MobClassesLoader loader;
+	parser_wrapper::DataNode doc("data/mob_classes/test_updated.xml");
+	auto skills = loader.FindElementNode(doc, "kTrash");
+	ASSERT_TRUE(skills.GoToChild("skills"));
+	auto skill = skills.AddChild("skill");
+	auto result = loader.Validate(doc);
+	EXPECT_FALSE(result.ok);
+	EXPECT_NE(std::string::npos, result.error.find("<skill> without id")) << result.error;
+
+	skill.SetValue("id", "kKick");
+	result = loader.Validate(doc);
+	EXPECT_FALSE(result.ok);
+	EXPECT_NE(std::string::npos, result.error.find("<skill> without cap_percent")) << result.error;
+
+	skill.SetValue("cap_percent", "50");
+	result = loader.Validate(doc);
+	EXPECT_TRUE(result.ok) << result.error;
+}
+
 // Root sections are found by tag name, classes by id; ids resolve case-insensitively.
 TEST_F(MobClassesLoaderTest, Vedun_FindAndCanonicalId) {
 	mob_classes::MobClassesLoader loader;

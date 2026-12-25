@@ -867,10 +867,14 @@ void ParseAddChild(DescriptorData *d, char *arg) {
 		RenderAddChild(d);
 		return;
 	}
-	s.path.back().AddChild(picked->tag);
+	// Входим в новый элемент сразу: он пуст, и пока его поля (id и прочие) не заданы, сохранение откажет.
+	// Оставшись на родителе, его легко не заметить в конце длинного списка.
+	auto added = s.path.back().AddChild(picked->tag);
+	s.path.push_back(added);
 	s.dirty = true;
 	s.mode = Mode::kBrowse;
-	SendMsgToChar(fmt::format("&GAdded&n <{}> (not saved yet).\r\n", picked->tag), ch);
+	SendMsgToChar(fmt::format("&GAdded&n <{}> (not saved yet) -- fill in its fields; u) goes back.\r\n",
+		picked->tag), ch);
 	Render(d);
 }
 

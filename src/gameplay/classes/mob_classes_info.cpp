@@ -236,6 +236,16 @@ namespace {
         "low_level_remort_increment", "high_level_remort_increment",
     };
 
+    // Обязательный атрибут. Нет его или он пуст -- ошибка с именем тега и атрибута: так новый элемент, который
+    // добавили в редакторе и не заполнили, называется в отказе, а не даёт пустое сообщение.
+    const char *RequiredAttr(const DataNode &node, const char *key) {
+        const char *value = node.GetValue(key);
+        if (!*value) {
+            throw std::runtime_error(fmt::format("<{}> without {}", node.GetName(), key));
+        }
+        return value;
+    }
+
     double ReadOptionalDouble(const DataNode &node, const char *key) {
         const char *text = node.GetValue(key);
         return *text ? parse::ReadAsDouble(text) : 0.0;
@@ -253,7 +263,7 @@ namespace {
             throw std::runtime_error("unknown attribute " + key);
         }
         MobClassInfo::ParametersData data;
-        data.base = parse::ReadAsDouble(node.GetValue("base"));
+        data.base = parse::ReadAsDouble(RequiredAttr(node, "base"));
         data.low_level_increment = ReadOptionalDouble(node, "low_level_increment");
         data.high_level_increment = ReadOptionalDouble(node, "high_level_increment");
         data.remort_increment = ReadOptionalDouble(node, "remort_increment");
@@ -274,7 +284,7 @@ namespace {
             }
         }
         MobClassInfo::SkillData data;
-        data.cap_percent = parse::ReadAsDouble(node.GetValue("cap_percent"));
+        data.cap_percent = parse::ReadAsDouble(RequiredAttr(node, "cap_percent"));
         if (data.cap_percent < 0) {
             throw std::runtime_error("cap_percent must not be negative");
         }
@@ -555,7 +565,7 @@ void MobClassInfoBuilder::ParseBaseStats(ItemPtr &info, DataNode &node) {
     for (const auto &stat_node : node.Children("stat")) {
         EBaseStat id;
         try {
-            id = parse::ReadAsConstant<EBaseStat>(stat_node.GetValue("id"));
+            id = parse::ReadAsConstant<EBaseStat>(RequiredAttr(stat_node, "id"));
             stat_data = ReadParametersData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
@@ -582,7 +592,7 @@ void MobClassInfoBuilder::ParseSavingsData(ItemPtr &info, DataNode &node) {
     for (const auto &stat_node : node.Children("saving")) {
         ESaving id;
         try {
-            id = parse::ReadAsConstant<ESaving>(stat_node.GetValue("id"));
+            id = parse::ReadAsConstant<ESaving>(RequiredAttr(stat_node, "id"));
             saving_data = ReadParametersData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
@@ -608,7 +618,7 @@ void MobClassInfoBuilder::ParseResistanceData(ItemPtr &info, DataNode &node) {
     auto resistance_data = MobClassInfo::ParametersData();
 
     for (const auto &stat_node : node.Children("resistance")) {
-        const char *id_cstr = stat_node.GetValue("id");
+        const char *id_cstr = RequiredAttr(stat_node, "id");
         const std::string id_str{id_cstr};
 
         try {
@@ -647,7 +657,7 @@ void MobClassInfoBuilder::ParseNpcResistances(ItemPtr &info, DataNode &node) {
         return;
     }
     for (const auto &stat_node : node.Children("resistance")) {
-        const std::string id = stat_node.GetValue("id");
+        const std::string id = RequiredAttr(stat_node, "id");
         MobClassInfo::ParametersData data;
         try {
             data = ReadParametersData(stat_node);
@@ -685,7 +695,7 @@ void MobClassInfoBuilder::ParseCombatStatsData(ItemPtr &info, DataNode &node) {
     MobClassInfo::ParametersData data;
 
     for (const auto &stat_node : node.Children("param")) {
-        const char *id_cstr = stat_node.GetValue("id");
+        const char *id_cstr = RequiredAttr(stat_node, "id");
         const std::string id_str{id_cstr};
 
         try {
@@ -728,7 +738,7 @@ void MobClassInfoBuilder::ParseMobSkillsData(ItemPtr &info, DataNode &node) {
     for (const auto &stat_node : node.Children("skill")) {
         ESkill id;
         try {
-            id = parse::ReadAsConstant<ESkill>(stat_node.GetValue("id"));
+            id = parse::ReadAsConstant<ESkill>(RequiredAttr(stat_node, "id"));
             // Прежде доля для прочих умений писалась строкой kUndefined -- её легко принять за "нет умения".
             // Молча не читаем: иначе прочие умения моба тихо перестали бы пересчитываться.
             if (id == ESkill::kUndefined) {
@@ -771,7 +781,7 @@ void MobClassInfoBuilder::ParseMobSpells(ItemPtr &info, DataNode &node) {
         ESpell id{};
 
         try {
-            id = parse::ReadAsConstant<ESpell>(spell_node.GetValue("id"));
+            id = parse::ReadAsConstant<ESpell>(RequiredAttr(spell_node, "id"));
             // Прежде заряды для прочих заклинаний писались строкой kUndefined. Молча не читаем: иначе прочие
             // заклинания моба тихо перестали бы пересчитываться.
             if (id == ESpell::kUndefined) {
@@ -809,8 +819,8 @@ void MobClassInfoBuilder::ParseMobFeats(ItemPtr &info, DataNode &node) {
             if (*feat_node.GetValue("threshold_mort")) {
                 throw std::runtime_error("threshold_mort is replaced by min_level (effective level)");
             }
-            feat_id = parse::ReadAsConstant<EFeat>(feat_node.GetValue("id"));
-            min_level = parse::ReadAsInt(feat_node.GetValue("min_level"));
+            feat_id = parse::ReadAsConstant<EFeat>(RequiredAttr(feat_node, "id"));
+            min_level = parse::ReadAsInt(RequiredAttr(feat_node, "min_level"));
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect feat format (wrong value: " << e.what() << ").";
