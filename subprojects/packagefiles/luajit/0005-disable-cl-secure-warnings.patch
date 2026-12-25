@@ -1,5 +1,5 @@
 diff --git a/meson.build b/meson.build
-index 6bbc30f..939df4d 100644
+index 6bbc30f..89b468a 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -16,6 +16,10 @@ if not cc.compiles('#include "lj_arch.h"', include_directories: include_director
@@ -7,9 +7,17 @@ index 6bbc30f..939df4d 100644
  endif
  
 +if host_machine.system() == 'windows'
-+    add_project_arguments('-D_CRT_SECURE_NO_WARNINGS', language: 'c')
++  add_project_arguments('-D_CRT_SECURE_NO_WARNINGS', language: 'c')
 +endif
 +
  foreach _define : [
    'LJ_ABI_SOFTFP',
    'LJ_ARCH_BITS',
+@@ -151,6 +155,7 @@ elif host_machine.system() == 'darwin'
+ elif host_machine.system() == 'windows'
+   LJVM_MODE = 'peobj'
+   DASM_FLAGS += ['-D', 'WIN']
++  HOST_XCFLAGS += '-D_CRT_SECURE_NO_WARNINGS'
+   if meson.is_cross_build() and host_machine.cpu_family() == 'x86'
+     HOST_XCFLAGS += '-malign-double'
+   endif
