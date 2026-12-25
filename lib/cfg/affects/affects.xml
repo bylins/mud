@@ -405,8 +405,11 @@
 	</affect>
 	<affect id="kDeafness">
 		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
+		<!-- Глухота сбивает удачу (kMorale), и тем сильнее, чем сильнее наложивший: от -5 у самого слабого,
+		     -20 у типового кастера R12 с максимальным навыком (C около 8.53), дальше растет вместе с
+		     компетентностью. -->
 		<apply location="kMorale">
-			<modifier min="20" beta="0" factor="-1" />
+			<modifier min="5" beta="1.7576" factor="-1" />
 		</apply>
 	</affect>
 	<affect id="kCrying">
