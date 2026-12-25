@@ -1,0 +1,11 @@
+[wrap-git]
+directory = libfort
+url = https://github.com/seleznevae/libfort
+revision = 41237162a9bd34a30a88069ee4e230584ae8d674
+depth = 1
+patch_directory = libfort
+diff_files = libfort/0001-bylins-fixes.patch
+wrapdb_version = 0.5.0
+
+[provide]
+dependency_names = libfort

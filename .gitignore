@@ -68,4 +68,5 @@ subprojects/yaml-cpp
 subprojects/zlib
 subprojects/crypt
 subprojects/pugixml
+subprojects/libfort
 /1/

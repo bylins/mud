@@ -216,6 +216,11 @@ if iconv_opt != 'disabled'
     dependencies += iconv_dep
 endif
 
+fort_opts = ['default_library=static', 'optimization=2']
+fort_sub = subproject('libfort', default_options: fort_opts)
+fort_dep = fort_sub.get_variable('fort_dep')
+dependencies += fort_dep
+
 fmt_opt = get_option('fmt')
 fmt_opts = ['default_library=static', 'warning_level=0', 'optimization=2']
 if fmt_opt == 'builtin'
@@ -239,9 +244,6 @@ else
     pugixml_dep = dependency('pugixml', required: true, fallback: ['pugixml', 'pugixml_dep'], default_options: pugixml_opts)
 endif
 dependencies += pugixml_dep
-
-subdir('src/third_party_libs/libfort')
-dependencies += fort_dep
 
 boost_opt = get_option('boost')
 if boost_opt != 'disabled'
