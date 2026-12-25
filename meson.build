@@ -245,6 +245,18 @@ else
 endif
 dependencies += pugixml_dep
 
+nlohmann_json_opt = get_option('nlohmann_json')
+nlohmann_json_opts = ['MultipleHeaders=false']
+if nlohmann_json_opt == 'builtin'
+    nlohmann_json_sub = subproject('nlohmann_json', default_options: nlohmann_json_opts)
+    nlohmann_json_dep = nlohmann_json_sub.get_variable('nlohmann_json_dep')
+elif nlohmann_json_opt == 'system'
+    nlohmann_json_dep = dependency('nlohmann_json', required: true, allow_fallback: false)
+else
+    nlohmann_json_dep = dependency('nlohmann_json', required: true, fallback: ['nlohmann_json', 'nlohmann_json_dep'], default_options: nlohmann_json_opts)
+endif
+dependencies += nlohmann_json_dep
+
 boost_opt = get_option('boost')
 if boost_opt != 'disabled'
     boost_modules = ['system', 'filesystem']
@@ -1180,6 +1192,7 @@ summary({
     'Boost':           boost_opt,
     'fmt':             fmt_opt,
     'pugixml': pugixml_opt,
+    'nlohmann_json': nlohmann_json_opt,
     'gtest':             gtest_status,
     'LuaJIT':          luajit_opt,
     'Lua formatter':   lua_formatter_enabled,

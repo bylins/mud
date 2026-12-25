@@ -12,9 +12,9 @@
 #ifndef BYLINS_SRC_ENGINE_NETWORK_ADMIN_API_JSON_HELPERS_H_
 #define BYLINS_SRC_ENGINE_NETWORK_ADMIN_API_JSON_HELPERS_H_
 
-#include "../../../third_party_libs/nlohmann/json.hpp"
-#include "../../../engine/structs/flag_data.h"
-#include "../../../engine/structs/structs.h"
+#include <nlohmann/json.hpp>
+#include "engine/structs/flag_data.h"
+#include "engine/structs/structs.h"
 
 #include <optional>
 #include <string>

@@ -1,6 +1,6 @@
 #include "event_sink.h"
 
-#include "../../third_party_libs/nlohmann/json.hpp"
+#include <nlohmann/json.hpp>
 
 #include <fmt/format.h>
 

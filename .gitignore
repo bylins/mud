@@ -69,4 +69,5 @@ subprojects/zlib
 subprojects/crypt
 subprojects/pugixml
 subprojects/libfort
+subprojects/nlohmann_json
 /1/

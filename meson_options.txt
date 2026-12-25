@@ -18,6 +18,7 @@ option('full_world_path', type: 'string', value: '', description: 'Absolute path
 
 option('fmt', type: 'combo', choices: ['auto', 'system', 'builtin'], value: 'builtin', description: 'fmt library source (mandatory)')
 option('pugixml', type: 'combo', choices: ['auto', 'system', 'builtin'], value: 'builtin', description: 'pugixml library source (mandatory)')
+option('nlohmann_json', type: 'combo', choices: ['auto', 'system', 'builtin'], value: 'builtin', description: 'nlohmann_json library source (mandatory)')
 option('gtest', type: 'combo', choices: ['auto', 'system', 'builtin'], value: 'builtin', description: 'GTest library source (used when build_tests is enabled)')
 option('zlib', type: 'combo', choices: ['auto', 'system', 'builtin', 'disabled'], value: 'auto', description: 'Enable MCCP support via ZLib')
 option('iconv', type: 'combo', choices: ['auto', 'system', 'builtin', 'disabled'], value: 'disabled', description: 'Detect and use iconv')
