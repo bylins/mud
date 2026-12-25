@@ -152,6 +152,10 @@ bool AbilityRoll::IsActorMoraleFailure() {
 // Каждая сторона выигрывает и проигрывает не меньше чем в kLuckContestForcedPercent процентов бросков, какой бы
 // ни была мораль: иначе превосходство в морали решало бы исход всегда.
 bool AgainstRivalRoll::OppositeLuckTest(CharData *actor, CharData *vict) {
+	return OppositeLuckTest(actor->calc_morale(), vict->calc_morale());
+}
+
+bool AgainstRivalRoll::OppositeLuckTest(const int actor_morale, const int rival_morale) {
 	const int forced = number(1, 100);
 	if (forced <= abilities::kLuckContestForcedPercent) {
 		return true;
@@ -159,8 +163,6 @@ bool AgainstRivalRoll::OppositeLuckTest(CharData *actor, CharData *vict) {
 	if (forced > 100 - abilities::kLuckContestForcedPercent) {
 		return false;
 	}
-	const int actor_morale = actor->calc_morale();
-	const int rival_morale = vict->calc_morale();
 	if (actor_morale > 0 && rival_morale > 0) {
 		return ((number(0, actor_morale) - number(0, rival_morale)) >= 0);
 	}

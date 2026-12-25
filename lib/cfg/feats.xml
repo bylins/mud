@@ -393,6 +393,11 @@ base минус реморты / remort_divisor, но не меньше min. min
                 <feat id="kGreatFortitude"/>
             </prerequisite>
         </prerequisites>
+        <talent_effects>
+            <applies>
+                <apply location="kMorale" val="10" affect="kUndefinded" lvl_bonus="0.0" remort_bonus="0.0" cap="0"/>
+            </applies>
+        </talent_effects>
     </feat>
     <feat id="kReliableHealth" mode="kEnabled">
         <talent_effects>

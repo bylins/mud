@@ -405,6 +405,9 @@
 	</affect>
 	<affect id="kDeafness">
 		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
+		<apply location="kMorale">
+			<modifier min="20" beta="0" factor="-1" />
+		</apply>
 	</affect>
 	<affect id="kCrying">
 		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />

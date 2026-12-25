@@ -30,6 +30,7 @@
 #include "gameplay/core/remort.h"
 #include "gameplay/skills/skill_cap.h"
 #include "gameplay/abilities/abilities_constants.h"   // abilities::kNoviceSkillThreshold
+#include "gameplay/abilities/abilities_rollsystem.h"
 
 #include <cmath>
 #include <algorithm>
@@ -60,13 +61,6 @@ const short kDummyWeapon = 392;
 const int kMinTalentLevelDecrement = -1;
 const long kMinImprove = 0L;
 
-enum class ELuckTestResult {
-	kLuckTestFail = 0,
-	kLuckTestSuccess,
-	kLuckTestCriticalSuccess,
-};
-
-ELuckTestResult MakeLuckTest(CharData *ch, CharData *vict);
 void SendSkillRollMsg(CharData *ch, CharData *victim, ESkill skill_id,
 					  int actor_rate, int victim_rate, int threshold, int roll, SkillRollResult &result);
 
@@ -1245,29 +1239,24 @@ int CalculateSkillRate(CharData *ch, const ESkill skill_id, CharData *vict) {
 	return static_cast<int>(rate);
 }
 
+// Проверка удачи при умении. Как у броска способности: d100 от 1 до kLuckTestCriticalPercent -- крит удачи, если
+// действующий выиграл состязание удачи у жертвы; от 101 - kLuckTestCriticalPercent -- провал, если проиграл. Без жертвы
+// соперник -- удача 0. Ослабляют удачу аффекты и способности через мораль (kMorale), а не проверки здесь.
 ELuckTestResult MakeLuckTest(CharData *ch, CharData *vict) {
-	int luck = ch->calc_morale();
-
-	if (AFF_FLAGGED(ch, EAffect::kDeafness)) {
-		luck -= 20;
+	constexpr int kLuckTestCriticalPercent = 5;
+	const int roll = number(1, 100);
+	const bool critical_success = roll <= kLuckTestCriticalPercent;
+	const bool critical_fail = roll > 100 - kLuckTestCriticalPercent;
+	if (!critical_success && !critical_fail) {
+		return ELuckTestResult::kLuckTestSuccess;
 	}
-	if (vict && CanUseFeat(vict, EFeat::kWarriorSpirit)) {
-		luck -= 10;
-	}
-
-	const int prob = number(0, 999);
-	if (luck < 0) {
-		luck = luck * 10;
-	}
-	const int bonus_limit = std::min(150, std::max(1, luck - 50));
-	int fail_limit = std::min(990, 950 + luck * 10 / 6);
-	if (luck >= 50) {
-		fail_limit = 999;
-	}
-	if (prob >= fail_limit) {   // Абсолютный фейл 4.9 процента
-		return ELuckTestResult::kLuckTestFail;
-	} else if (prob < bonus_limit) {
+	const bool actor_wins = abilities_roll::AgainstRivalRoll::OppositeLuckTest(ch->calc_morale(),
+		vict ? vict->calc_morale() : 0);
+	if (critical_success && actor_wins) {
 		return ELuckTestResult::kLuckTestCriticalSuccess;
+	}
+	if (critical_fail && !actor_wins) {
+		return ELuckTestResult::kLuckTestFail;
 	}
 	return ELuckTestResult::kLuckTestSuccess;
 }

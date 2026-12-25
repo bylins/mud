@@ -167,6 +167,15 @@ const std::string &NAME_BY_ITEM<ESkill>(ESkill item);
 template<>
 const std::map<ESkill, std::string> &NAMES_OF<ESkill>();  // issue.vedun-editor: editor pick-list
 
+enum class ELuckTestResult {
+	kLuckTestFail = 0,
+	kLuckTestSuccess,
+	kLuckTestCriticalSuccess,
+};
+
+// Проверка удачи при умении: провал, обычный исход или крит удачи. vict может быть nullptr.
+ELuckTestResult MakeLuckTest(CharData *ch, CharData *vict);
+
 struct SkillRollResult {
 	bool success{true};
 	bool critical{false};
