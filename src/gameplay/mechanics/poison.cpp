@@ -3,6 +3,7 @@
 // Part of Bylins http://www.mud.ru
 
 #include <fmt/format.h>
+#include "gameplay/classes/mob_classes_info.h"
 
 #include "poison.h"
 #include "gameplay/affects/obj_affects.h"
@@ -294,7 +295,7 @@ namespace {
 					if (!vict->IsNpc()) {
 						af.duration *= 30;
 					}
-					af.modifier = -GetRealLevel(ch) / 6 * 2;
+					af.modifier = -GetEffectiveLevel(ch) / 6 * 2;
 					af.affect_type = EAffect::kPoisoned;
 					af.battleflag = {kAfSameTime, kAfCurable};
 
@@ -316,7 +317,7 @@ namespace {
 						af.duration *= 30;
 					}
 					af.location = EApply::kInitiative;
-					af.modifier = -GetRealLevel(ch) / 6;
+					af.modifier = -GetEffectiveLevel(ch) / 6;
 					af.affect_type = EAffect::kPoisoned;
 					af.battleflag = {kAfSameTime, kAfCurable};
 					ImposeAffect(vict, af, false, false, false, false);
@@ -341,9 +342,9 @@ void ProcessToxicMob(CharData *ch, CharData *victim, HitData &hit_data) {
 		&& !AFF_FLAGGED(ch, EAffect::kCharmed)
 		&& ch->get_wait() <= 0
 		&& !AFF_FLAGGED(victim, EAffect::kPoisoned)
-		&& number(0, 100) < GET_LIKES(ch) + GetRealLevel(ch) - GetRealLevel(victim)
+		&& number(0, 100) < GET_LIKES(ch) + GetEffectiveLevel(ch) - GetRealLevel(victim)
 		&& !CalcGeneralSaving(ch, victim, ESaving::kCritical, -GetRealCon(victim))) {
-		PerformToxicate(ch, victim, std::max(1, GetRealLevel(ch) - GetRealLevel(victim)) * 10);
+		PerformToxicate(ch, victim, std::max(1, GetEffectiveLevel(ch) - GetRealLevel(victim)) * 10);
 	}
 }
 
@@ -371,7 +372,7 @@ void PerformToxicate(CharData *ch, CharData *vict, int modifier) {
 	// change poison level
 	af[3].location = EApply::kPoison;
 	af[3].duration = af[0].duration;
-	af[3].modifier = GetRealLevel(ch);
+	af[3].modifier = GetEffectiveLevel(ch);
 	af[3].affect_type = EAffect::kPoisoned;
 	af[3].battleflag = {kAfSameTime, kAfCurable};
 

@@ -158,7 +158,6 @@ void ArrangeObjs(ObjData *obj, ObjData **list_start) {
 }
 
 void PlaceObjToInventory(ObjData *object, CharData *ch) {
-	unsigned int tuid;
 	int inworld;
 
 	if (!world_objects.get_by_raw_ptr(object)) {
@@ -186,13 +185,13 @@ void PlaceObjToInventory(ObjData *object, CharData *ch) {
 			|| (ch->has_master()
 				&& !ch->get_master()->IsNpc())) {
 			if (object && object->get_unique_id() != 0 && object->get_timer() > 0) {
-				tuid = object->get_unique_id();
 				inworld = 1;
 				// Объект готов для проверки. Ищем в мире такой же.
-				world_objects.foreach_with_vnum(GET_OBJ_VNUM(object), [&inworld, tuid, object](const ObjData::shared_ptr &i) {
-					if (static_cast<unsigned int>(i->get_unique_id()) == tuid // UID совпадает
-						&& i->get_timer() > 0  // Целенький
-						&& object != i.get()) // Не оно же
+				// По индексу UID, а не обходом внума: у трав и снежинок их в мире десятки тысяч.
+				world_objects.foreach_with_unique_id(object->get_unique_id(), [&inworld, object](ObjData *i) {
+					if (i != object // Не оно же
+						&& GET_OBJ_VNUM(i) == GET_OBJ_VNUM(object)
+						&& i->get_timer() > 0) // Целенький
 					{
 						inworld++;
 					}

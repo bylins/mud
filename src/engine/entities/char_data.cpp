@@ -3,6 +3,7 @@
 // Part of Bylins http://www.mud.ru
 
 #include "gameplay/mechanics/condition.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include "utils/grammar/gender.h"
 #include "gameplay/mechanics/minions.h"
 #include "administration/privilege.h"
@@ -16,6 +17,7 @@
 #include "engine/network/msdp/msdp_constants.h"
 #include "utils/backtrace.h"
 #include "engine/db/global_objects.h"
+#include "engine/entities/mob_limits.h"
 #include "char_data.h"
 #include "gameplay/statistics/money_drop.h"
 #include "gameplay/economics/currencies.h"
@@ -83,7 +85,6 @@ ProtectedCharData &ProtectedCharData::operator=(const ProtectedCharData &rhv) {
 
 CharData::CharData() :
 	chclass_(ECharClass::kUndefined),
-	role_(MOB_ROLE_COUNT),
 	in_room(Rooms::UNDEFINED_ROOM_VNUM),
 	m_wait(~0u),
 	m_master(nullptr),
@@ -617,7 +618,7 @@ int CharData::get_level_add() const {
 
 void CharData::set_level(int level) {
 	if (this->IsNpc()) {
-		level_ = std::clamp(level, kMinCharLevel, kMaxMobLevel);
+		level_ = mob_limits::kLevel.Clamp(level);
 	} else {
 		level_ = std::clamp(level, kMinCharLevel, kLvlImplementator);
 	}
@@ -1117,6 +1118,13 @@ void CharData::cleanup_script() {
 	script->cleanup();
 }
 
+std::string CharData::RoleToString(const role_t &role) {
+	const std::string full = role.to_string();
+	const auto first_one = full.find('1');
+	const std::size_t keep = first_one == std::string::npos ? 0 : full.size() - first_one;
+	return full.substr(full.size() - std::max(keep, kSavedRoleWidth));
+}
+
 const CharData::role_t &CharData::get_role_bits() const {
 	return role_;
 }
@@ -1140,17 +1148,20 @@ void CharData::restore_mob() {
 	this->set_move(this->get_real_max_move());
 	update_pos(this);
 
+	// Прототип -- сбалансированный, если зона моба с автобалансом.
+	const CharData &proto = mob_autobalance::GetProtoFor(this);
 	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
-		GET_SPELL_MEM(this, spell_id) = GET_SPELL_MEM(&mob_proto[this->get_rnum()], spell_id);
+		GET_SPELL_MEM(this, spell_id) = GET_SPELL_MEM(&proto, spell_id);
 	}
-	this->caster_level = (&mob_proto[this->get_rnum()])->caster_level;
+	this->caster_level = proto.caster_level;
 }
 //
 void CharData::restore_npc() {
 	if(!this->IsNpc()) return;
 	
 	was_attacked_ = false;
-	auto proto = (&mob_proto[this->get_rnum()]);
+	// Прототип -- сбалансированный, если зона моба с автобалансом.
+	const CharData *proto = &mob_autobalance::GetProtoFor(this);
 	// ресторим хпшки / мувы
 		
 	this->set_hit(1 + proto->get_hit());
@@ -1301,7 +1312,7 @@ player_special_data::shared_ptr player_special_data::s_for_mobiles = std::make_s
 
 int ClampBaseStat(const CharData *ch, const EBaseStat stat_id, const int stat_value) {
 	if (ch->IsNpc() || privilege::IsGod(ch))
-		return std::clamp(stat_value, kLeastBaseStat, kMobBaseStatCap);
+		return mob_limits::kBaseStat.Clamp(stat_value);
 	else
 		return std::clamp(stat_value, kLeastBaseStat, std::max(kLeastBaseStat, MUD::Class(ch->GetClass()).GetBaseStatCap(stat_id)));
 }
@@ -1342,7 +1353,7 @@ ullong CharData::GetStatistic(CharStat::ECategory category) const {
 int GetRealLevel(const CharData *ch) {
 
 	if (ch->IsNpc()) {
-		return std::clamp(ch->GetLevel() + ch->get_level_add(), 0, kMaxMobLevel);
+		return mob_limits::kLevel.Clamp(ch->GetLevel() + ch->get_level_add());
 	}
 
 	// GetRealLevel is a LEVEL accessor: characters whose stored level is in the immortal

@@ -11,6 +11,7 @@
 #include "utils/grammar/declensions.h"
 #include "gameplay/affects/affect_handler.h"
 #include "engine/db/global_objects.h"
+#include "utils/accum_profiler.h"
 
 namespace {
 // The <unaffect affect_flags=> set lists the EAffFlag bits (kAfCurable / kAfDispellable) an affect
@@ -717,6 +718,7 @@ bool DispelContest(float &target_potency, double competence, int dispel_bonus, i
 // Data-driven dispel stage: a CharData target strips the victim's affects, a RoomData target the
 // room's. If both are set, the char path wins.
 EStageResult CastUnaffects(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.unaffects");
 	CharData *const ch = ctx.caster();
 	CharData *const victim = ctx.cvict;
 	RoomData *const room = ctx.rvict;

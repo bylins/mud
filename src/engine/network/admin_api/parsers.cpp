@@ -8,6 +8,7 @@
 #include "parsers.h"
 #include "json_helpers.h"
 #include "../../../engine/structs/structs.h"
+#include "../../../engine/entities/mob_limits.h"
 #include "../../../gameplay/mechanics/dead_load.h"
 #include "../../../gameplay/core/constants.h"
 
@@ -96,11 +97,11 @@ void ParseMobUpdate(CharData* mob, const nlohmann::json& data)
 		}
 		if (HasNumber(stats, "armor"))
 		{
-			mob->real_abils.armor = stats["armor"].get<int>();
+			mob->real_abils.armor = mob_limits::kArmorClass.Clamp(stats["armor"].get<int>());
 		}
 		if (HasNumber(stats, "hitroll_penalty"))
 		{
-			mob->real_abils.hitroll = stats["hitroll_penalty"].get<int>();
+			mob->real_abils.hitroll = mob_limits::kHitroll.Clamp(stats["hitroll_penalty"].get<int>());
 		}
 		if (HasNumber(stats, "sex"))
 		{
@@ -121,15 +122,15 @@ void ParseMobUpdate(CharData* mob, const nlohmann::json& data)
 			const auto& hp = stats["hp"];
 			if (HasNumber(hp, "dice_count"))
 			{
-				mob->mem_queue.total = hp["dice_count"].get<int>();
+				mob->mem_queue.total = mob_limits::kHpDiceCount.Clamp(hp["dice_count"].get<int>());
 			}
 			if (HasNumber(hp, "dice_size"))
 			{
-				mob->mem_queue.stored = hp["dice_size"].get<int>();
+				mob->mem_queue.stored = mob_limits::kHpDiceSize.Clamp(hp["dice_size"].get<int>());
 			}
 			if (HasNumber(hp, "bonus"))
 			{
-				mob->set_hit(hp["bonus"].get<int>());
+				mob->set_hit(mob_limits::kHpBonus.Clamp(hp["bonus"].get<int>()));
 			}
 		}
 
@@ -139,15 +140,15 @@ void ParseMobUpdate(CharData* mob, const nlohmann::json& data)
 			const auto& dmg = stats["damage"];
 			if (HasNumber(dmg, "dice_count"))
 			{
-				mob->mob_specials.damnodice = dmg["dice_count"].get<int>();
+				mob->mob_specials.damnodice = mob_limits::kDamDiceCount.Clamp(dmg["dice_count"].get<int>());
 			}
 			if (HasNumber(dmg, "dice_size"))
 			{
-				mob->mob_specials.damsizedice = dmg["dice_size"].get<int>();
+				mob->mob_specials.damsizedice = mob_limits::kDamDiceSize.Clamp(dmg["dice_size"].get<int>());
 			}
 			if (HasNumber(dmg, "bonus"))
 			{
-				mob->real_abils.damroll = dmg["bonus"].get<int>();
+				mob->real_abils.damroll = mob_limits::kDamroll.Clamp(dmg["bonus"].get<int>());
 			}
 		}
 	}
@@ -158,27 +159,27 @@ void ParseMobUpdate(CharData* mob, const nlohmann::json& data)
 		const auto& abilities = data["abilities"];
 		if (HasNumber(abilities, "strength"))
 		{
-			mob->set_str(abilities["strength"].get<int>());
+			mob->set_str(mob_limits::kBaseStat.Clamp(abilities["strength"].get<int>()));
 		}
 		if (HasNumber(abilities, "dexterity"))
 		{
-			mob->set_dex(abilities["dexterity"].get<int>());
+			mob->set_dex(mob_limits::kBaseStat.Clamp(abilities["dexterity"].get<int>()));
 		}
 		if (HasNumber(abilities, "constitution"))
 		{
-			mob->set_con(abilities["constitution"].get<int>());
+			mob->set_con(mob_limits::kBaseStat.Clamp(abilities["constitution"].get<int>()));
 		}
 		if (HasNumber(abilities, "intelligence"))
 		{
-			mob->set_int(abilities["intelligence"].get<int>());
+			mob->set_int(mob_limits::kBaseStat.Clamp(abilities["intelligence"].get<int>()));
 		}
 		if (HasNumber(abilities, "wisdom"))
 		{
-			mob->set_wis(abilities["wisdom"].get<int>());
+			mob->set_wis(mob_limits::kBaseStat.Clamp(abilities["wisdom"].get<int>()));
 		}
 		if (HasNumber(abilities, "charisma"))
 		{
-			mob->set_cha(abilities["charisma"].get<int>());
+			mob->set_cha(mob_limits::kBaseStat.Clamp(abilities["charisma"].get<int>()));
 		}
 	}
 
@@ -188,31 +189,31 @@ void ParseMobUpdate(CharData* mob, const nlohmann::json& data)
 		const auto& physical = data["physical"];
 		if (HasNumber(physical, "height"))
 		{
-			GET_HEIGHT(mob) = static_cast<ubyte>(physical["height"].get<int>());
+			GET_HEIGHT(mob) = static_cast<ubyte>(mob_limits::kHeight.Clamp(physical["height"].get<int>()));
 		}
 		if (HasNumber(physical, "weight"))
 		{
-			GET_WEIGHT(mob) = static_cast<ubyte>(physical["weight"].get<int>());
+			GET_WEIGHT(mob) = static_cast<ubyte>(mob_limits::kWeight.Clamp(physical["weight"].get<int>()));
 		}
 		if (HasNumber(physical, "size"))
 		{
-			GET_SIZE(mob) = static_cast<sbyte>(physical["size"].get<int>());
+			GET_SIZE(mob) = static_cast<sbyte>(mob_limits::kSize.Clamp(physical["size"].get<int>()));
 		}
 		if (HasNumber(physical, "extra_attack"))
 		{
-			mob->mob_specials.extra_attack = physical["extra_attack"].get<int>();
+			mob->mob_specials.extra_attack = mob_limits::kExtraAttack.Clamp(physical["extra_attack"].get<int>());
 		}
 		if (HasNumber(physical, "like_work"))
 		{
-			mob->mob_specials.like_work = physical["like_work"].get<int>();
+			mob->mob_specials.like_work = mob_limits::kLikeWork.Clamp(physical["like_work"].get<int>());
 		}
 		if (HasNumber(physical, "maxfactor"))
 		{
-			mob->mob_specials.MaxFactor = physical["maxfactor"].get<int>();
+			mob->mob_specials.MaxFactor = mob_limits::kMaxFactor.Clamp(physical["maxfactor"].get<int>());
 		}
 		if (HasNumber(physical, "remort"))
 		{
-			mob->set_remort(physical["remort"].get<int>());
+			mob->set_remort(mob_limits::kRemort.Clamp(physical["remort"].get<int>()));
 		}
 	}
 
@@ -258,31 +259,31 @@ void ParseMobUpdate(CharData* mob, const nlohmann::json& data)
 		const auto& resistances = data["resistances"];
 		if (HasNumber(resistances, "fire"))
 		{
-			mob->add_abils.apply_resistance[to_underlying(EResist::kFire)] = resistances["fire"].get<int>();
+			mob->add_abils.apply_resistance[to_underlying(EResist::kFire)] = mob_limits::kResistance.Clamp(resistances["fire"].get<int>());
 		}
 		if (HasNumber(resistances, "air"))
 		{
-			mob->add_abils.apply_resistance[to_underlying(EResist::kAir)] = resistances["air"].get<int>();
+			mob->add_abils.apply_resistance[to_underlying(EResist::kAir)] = mob_limits::kResistance.Clamp(resistances["air"].get<int>());
 		}
 		if (HasNumber(resistances, "water"))
 		{
-			mob->add_abils.apply_resistance[to_underlying(EResist::kWater)] = resistances["water"].get<int>();
+			mob->add_abils.apply_resistance[to_underlying(EResist::kWater)] = mob_limits::kResistance.Clamp(resistances["water"].get<int>());
 		}
 		if (HasNumber(resistances, "earth"))
 		{
-			mob->add_abils.apply_resistance[to_underlying(EResist::kEarth)] = resistances["earth"].get<int>();
+			mob->add_abils.apply_resistance[to_underlying(EResist::kEarth)] = mob_limits::kResistance.Clamp(resistances["earth"].get<int>());
 		}
 		if (HasNumber(resistances, "vitality"))
 		{
-			mob->add_abils.apply_resistance[to_underlying(EResist::kVitality)] = resistances["vitality"].get<int>();
+			mob->add_abils.apply_resistance[to_underlying(EResist::kVitality)] = mob_limits::kResistance.Clamp(resistances["vitality"].get<int>());
 		}
 		if (HasNumber(resistances, "mind"))
 		{
-			mob->add_abils.apply_resistance[to_underlying(EResist::kMind)] = resistances["mind"].get<int>();
+			mob->add_abils.apply_resistance[to_underlying(EResist::kMind)] = mob_limits::kResistance.Clamp(resistances["mind"].get<int>());
 		}
 		if (HasNumber(resistances, "immunity"))
 		{
-			mob->add_abils.apply_resistance[to_underlying(EResist::kImmunity)] = resistances["immunity"].get<int>();
+			mob->add_abils.apply_resistance[to_underlying(EResist::kImmunity)] = mob_limits::kResistance.Clamp(resistances["immunity"].get<int>());
 		}
 	}
 
@@ -292,15 +293,15 @@ void ParseMobUpdate(CharData* mob, const nlohmann::json& data)
 		const auto& savings = data["savings"];
 		if (HasNumber(savings, "will"))
 		{
-			mob->add_abils.apply_saving_throw[to_underlying(ESaving::kWill)] = savings["will"].get<int>();
+			mob->add_abils.apply_saving_throw[to_underlying(ESaving::kWill)] = mob_limits::kSaving.Clamp(savings["will"].get<int>());
 		}
 		if (HasNumber(savings, "stability"))
 		{
-			mob->add_abils.apply_saving_throw[to_underlying(ESaving::kStability)] = savings["stability"].get<int>();
+			mob->add_abils.apply_saving_throw[to_underlying(ESaving::kStability)] = mob_limits::kSaving.Clamp(savings["stability"].get<int>());
 		}
 		if (HasNumber(savings, "reflex"))
 		{
-			mob->add_abils.apply_saving_throw[to_underlying(ESaving::kReflex)] = savings["reflex"].get<int>();
+			mob->add_abils.apply_saving_throw[to_underlying(ESaving::kReflex)] = mob_limits::kSaving.Clamp(savings["reflex"].get<int>());
 		}
 	}
 
@@ -328,7 +329,7 @@ void ParseMobUpdate(CharData* mob, const nlohmann::json& data)
 		}
 		if (HasNumber(behavior, "attack_type"))
 		{
-			mob->mob_specials.attack_type = behavior["attack_type"].get<int>();
+			mob->mob_specials.attack_type = mob_limits::kBareHandAttack.Clamp(behavior["attack_type"].get<int>());
 		}
 
 		// Gold (dice format)
@@ -831,6 +832,22 @@ void ParseZoneUpdate(ZoneData* zone, const nlohmann::json& data)
 	if (data.contains("reset_idle"))
 	{
 		zone->reset_idle = data["reset_idle"].get<bool>();
+	}
+	if (data.contains("autobalance"))
+	{
+		zone->autobalance = data["autobalance"].get<bool>();
+	}
+	if (data.contains("autobalance_remort_min"))
+	{
+		zone->autobalance_remort_min = data["autobalance_remort_min"].get<int>();
+	}
+	if (data.contains("autobalance_remort_max"))
+	{
+		zone->autobalance_remort_max = data["autobalance_remort_max"].get<int>();
+	}
+	if (data.contains("autobalance_remort_min") || data.contains("autobalance_remort_max"))
+	{
+		NormalizeAutobalanceRemorts(*zone);
 	}
 	if (data.contains("top"))
 	{

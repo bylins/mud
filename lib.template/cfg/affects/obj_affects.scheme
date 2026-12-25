@@ -1,5 +1,5 @@
 <!--
-  issue.obj-affects: editor scheme for cfg/obj_affects.xml (`vedun obj_affects`). OPTIONAL sidecar
+  issue.obj-affects: editor scheme for cfg/obj_affects.xml (`vedun objaffects`). OPTIONAL sidecar
   describing field types so the Vedun editor offers enum pick-lists instead of bare strings;
   ObjAffectsLoader::Validate rejects a bad id/flag on save. Any attribute not declared here degrades to
   a plain string field and is still validated by the obj-affect / action parser on reload. The <actions>

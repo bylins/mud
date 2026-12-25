@@ -382,17 +382,65 @@ end
 mud.world.delete(CTX, "maze_ready")
 ```
 
+DG-переменные Lua читает отдельной функцией:
+
+| Функция | Возвращает | Описание |
+|---|---|---|
+| `mud.dg.get(context, name [, owner])` | string или nil | Без `owner` -- мировая DG-переменная (`worlds`). С `owner` (Char, Obj или Room) -- его DG-переменная (`global`, `remote`). Поиск строгий по паре имя:контекст, как в DG: к контексту `0` при промахе не откатывается. Имя без учета регистра. |
+
+```lua
+local CTX = 2005
+
+-- мировая: в DG "context 2005", "worlds имя"
+local value = mud.dg.get(CTX, "имя")
+
+-- переменная комнаты триггера: в DG "context 2005", "global имя"
+local owned = mud.dg.get(CTX, "имя", ctx.room)
+```
+
 ### Комнаты, зоны, время и погода
 
 | Вызов | Возврат | Описание |
 | --- | --- | --- |
 | `mud.room(vnum)` | Room или nil | Комната по VNUM. |
 | `mud.zone(vnum)` | table или nil | Зона по VNUM. |
+| `mud.createDungeon(vnum)` | number или nil | Создаёт копию зоны-подземелья, как DG `%world.createdungeon(vnum)%`. Возвращает VNUM копии; `nil`, если копию создать не удалось. |
+| `mud.createDungeon({vnum1, vnum2, ...})` | table или nil | Комплекс из нескольких подземелий, как DG `%world.createdungeon(z1 z2 ...)%`: таблица VNUM копий в том же порядке или `nil`. |
+| `mud.canLoadObj(vnum)` | bool | Можно ли загрузить предмет с учётом лимита в мире (MIW), как DG `%world.CanBeLoaded(vnum)%`. Предмет без лимита — `true`. Служебный прототип и несуществующий VNUM — `false` и строка в лог скрипта. |
 | `mud.time()` | table | `{ hour, day, month, year }` (игровое время). |
 | `mud.date(fmt [, ts])` | string или table | Реальное календарное время (безопасный аналог os.date). `mud.date("%j")` — день года строкой, `mud.date("*t")` — таблица {year,month,day,...,yday}, `mud.date("exact")` — DG-аналог `%date.exact%`, миллисекунды Unix epoch строкой. |
 | `mud.weather()` | table | Данные погоды. |
 
-Поля `mud.zone(vnum)`: `vnum`, `name`, `top`, `age`, `lifespan`, `resetMode`, `used`, `locked`, `underConstruction`.
+Поля `mud.zone(vnum)`: `vnum`, `name`, `top`, `age`, `lifespan`, `resetMode`, `used`, `locked`, `underConstruction`,
+`copyFrom`, `entrance`.
+
+Подземелья и персонажи зоны:
+
+| Поле или метод | Возврат | Описание |
+| --- | --- | --- |
+| `zone.copyFrom` | number | VNUM зоны-оригинала, если зона — копия-подземелье; `0` — обычная зона. DG `%world.isdungeon(z)%`. |
+| `zone.entrance` | number | VNUM комнаты-входа в зону. DG `%world.zoneentrance(z)%`. |
+| `zone:chars()` | table | Массив Char: игроки и чармисы в комнатах зоны. Мобы и бессмертные в инвизе не попадают. DG `%world.zonechar(z)%`. |
+| `zone:recalc(remort, level, difficulty)` | bool | Пересчитывает мобов подземелья под группу, очищает комнаты зоны (игроки уходят в свою комнату постоя) и делает репоп. DG `%world.recalczone(z, remort, level, difficulty)%`. Только для созданного подземелья: у зоны с VNUM от 30000 без копии (`copyFrom == 0`) — `false`. |
+| `zone:deleteDungeon()` | bool | Удаляет подземелье: зона снова свободна для новой копии. DG `%world.deletedungeon(z)%`. `false` для обычной зоны. |
+
+`zone.copyFrom` и `zone.entrance` читаются при каждом обращении: после `zone:deleteDungeon()` то же
+представление зоны покажет `copyFrom == 0`.
+
+`zone:recalc` и `zone:deleteDungeon` отказывают (`false` и строка в лог скрипта), если владелец
+триггера относится к этой зоне: стоит в ней (предмет — лежит в ней, у персонажа в ней или в
+контейнере там) или носит номер этой зоны, где бы ни находился. Удаление подземелья забирает и
+таких мобов и предметы, а вместе с ними исчез бы и выполняющийся триггер. Вызывайте эти методы из
+триггера вне подземелья — например, из комнаты-распорядителя, как в зоне 2.
+
+```lua
+local copy = mud.createDungeon(207)
+if copy then
+  local zone = mud.zone(copy)
+  zone:recalc(ctx.actor.remort, ctx.actor:level(), 1)
+  ctx.room:wteleport(ctx.actor, zone.entrance)
+end
+```
 
 Метод `zone:echo(message)` — сообщение всем бодрствующим игрокам в комнатах зоны, аналог DG `zoneecho`/`wzoneecho`/`mzoneecho`/`ozoneecho`. Возвращает `false` для пустого сообщения:
 
@@ -546,8 +594,9 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | `ch.names` | table | Read-only таблица имен, местоимений и окончаний для текстов. |
 | `ch.isNpc` | bool | `true` для NPC. Это поле, не функция. |
 | `ch.class` | number | Числовой ID класса, как DG `%actor.class%`. |
+| `ch.roles` | table | Массив ролей моба (`{"kBoss", "kHealer"}`); у игрока и моба без ролей пустой. DG `%mob.role%`. |
 | `ch.sex` | number | Пол персонажа как в DG `%actor.sex%`: `0` - нейтральный, `1` - мужской, `2` - женский. |
-| `ch.context` | Context или nil | Переменные DG-контекста владельца. |
+| `ch.context` | Context или nil | Переменные скрипта этого персонажа (любого, не только владельца триггера) в контексте текущего триггера. Аналог DG `remote <var> <uid>` и `%uid.var%`. `nil`, если у персонажа нет скрипта. |
 | `ch.str`, `ch.dex`, `ch.int`, `ch.wis`, `ch.con`, `ch.cha` | number | Базовые характеристики, DG `%actor.str%` и т. д. |
 | `ch.strAdd` … `ch.chaAdd` | number | Прибавки к характеристикам, DG `%actor.stradd%` и т. д. |
 | `ch.realStr` … `ch.realCha` | number | Итоговые характеристики с прибавками, DG `%actor.realstr%` и т. д. |
@@ -594,6 +643,7 @@ DG `%actor.fighting%` в Lua — `actor:enemy()`, `%actor.uniq%` — `actor.uid`
 | `ch:applyValue(apply)` | number или nil | Сумма прибавок к апплаю `apply` (например, `kStr` или `сила`) по всем аффектам. DG `%actor.applyvalue(...)%`. |
 | `ch:statistic(n)` | number или nil | Счётчик статистики номер `n` (смерти, победы на арене и т. п.), DG `%actor.getstat(n)%`. |
 | `ch:hasMobFlag(name)` | bool или nil | Есть ли у моба флаг `name` (например, `kAgressive`); у игрока `false`. DG `%actor.mobflag(...)%`. |
+| `ch:hasRole(name)` | bool или nil | Есть ли у моба роль `name` (`kBoss`, `kTrash`, `kTank`, `kMeleeDmg`, `kArcher`, `kRogue`, `kMageDmg`, `kMageBuff`, `kHealer`, `kFighterMage`, `kMageFighter`); у игрока `false`. Неизвестное имя — `nil` и строка в лог скрипта. DG `%mob.role%`. |
 | `ch:group()` | table | Список Char группы: лидер первым, затем члены группы. Не в группе — пустой список. DG `%actor.group%`. |
 | `ch:inventory()` | table | Список Obj в инвентаре, DG `%actor.objs%`. Это снимок: предметы можно отдавать и удалять прямо в цикле обхода. |
 | `ch:dispel()` | bool | Снимает всё, что снимает магия; аффекты от надетых вещей и привязка призванного остаются. `true`, если что-то снялось. DG `%actor.dispel%`, но без сообщения «Вы словно заново родились!» — текст выводите сами. |
@@ -744,6 +794,7 @@ Room - Lua-view комнаты. Все поля read-only.
 | Метод | Возврат | Описание |
 | --- | --- | --- |
 | `room:echo(message)` | bool | Сообщение в комнату. Работает для любой комнаты, в том числе `mud.room(vnum)`. |
+| `room:hasFlag(name)` | bool или nil | Есть ли у комнаты флаг `name`. Имена те же, что в OLC и DG `%room.flag(...)%`: `"мирная"`, `"нет магии"`, `"нельзя атаковать"`, `"темная"`. Имя пишется целиком, сокращения не принимаются. Неизвестное имя — `nil` и строка в лог скрипта. |
 | `room:people()` | live-view | Текущий список Char в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:objects()` | live-view | Текущий список Obj в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:wteleport(target, room)` | bool | Lua-аналог DG `wteleport`: переносит `target` из этой комнаты в указанную комнату с DG-обвязкой для charmice/лошадей, look и greet-триггеров. `target`: Char, `"all"` или `"allchar"`. |
@@ -757,7 +808,14 @@ Room - Lua-view комнаты. Все поля read-only.
 
 ## Context
 
-`context` доступен через `ctx.owner.context` для Char-owner. Это обертка над DG-переменными скрипта владельца.
+`context` есть у любого Char: `ctx.owner.context`, `ctx.actor.context`, `mud.charByUid(uid).context`.
+Это переменные скрипта этого персонажа в контексте текущего триггера, поэтому через него
+переносится и DG `remote <var> <uid>` — запись переменной другому персонажу.
+
+```lua
+-- DG: remote quest_step %actor%
+ctx.actor.context.quest_step = 2
+```
 
 ```lua
 ctx.owner.context.foo = "bar"

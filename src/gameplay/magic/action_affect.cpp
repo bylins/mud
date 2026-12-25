@@ -17,6 +17,7 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/skills/skill_cap.h"
+#include "utils/accum_profiler.h"
 
 void ShowAffExpiredMsg(EAffect affect_type, CharData *ch) {
 	if (!ch->IsNpc() && ch->IsFlagged(EPlrFlag::kWriting)) {
@@ -466,6 +467,7 @@ static void EmitImpositionEffects(CharData *ch, CharData *victim, ESpell spell_i
 }
 
 EStageResult CastAffect(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.affect");
 	CharData *const ch = ctx.caster();
 	CharData *const victim = ctx.cvict;
 	const ESpell spell_id = ctx.spell_id();

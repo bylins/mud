@@ -13,6 +13,7 @@
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/abilities/abilities_rollsystem.h"
+#include "utils/accum_profiler.h"
 
 double CalcMagicElementCoeff(CharData *victim, ESpell spell_id) {
 	double element_coeff = 1.0;
@@ -154,6 +155,7 @@ int LandOneDamageHit(CharData *ch, CharData *victim, ESpell spell_id, int total_
 }  // namespace
 
 EStageResult CastDamage(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.damage");
 	CharData *const ch = ctx.caster();
 	CharData *const victim = ctx.cvict;
 	const ESpell spell_id = ctx.spell_id();

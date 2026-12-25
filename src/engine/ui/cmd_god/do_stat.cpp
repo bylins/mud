@@ -203,11 +203,13 @@ void do_stat_character(CharData *ch, CharData *k, const int virt) {
 	} else {
 		std::string str;
 		if (k->get_role_bits().any()) {
-			print_bitset(k->get_role_bits(), npc_role_types, ",", str);
+			print_bitset(k->get_role_bits(), npc_role_types, ", ", str);
 		} else {
 			str += "нет";
 		}
-		SendMsgToChar(ch, "Роли NPC: %s%s%s", kColorCyn, str.c_str(), kColorNrm);
+		// Роли -- отдельной строкой: в общей строке с уровнем их не видно.
+		SendMsgToChar(ch, "Роли: %s%s%s\r\n", kColorCyn, str.c_str(), kColorNrm);
+		SendMsgToChar("NPC", ch);
 	}
 
 	std::string group_exp;
@@ -1342,7 +1344,7 @@ void do_stat(CharData *ch, char *argument, int cmd, int/* subcmd*/) {
 			if (target.empty()) {
 				SendMsgToChar("Карму какого игрока?\r\n", ch);
 			} else {
-				if ((victim = target_resolver::FindPlayerVis(ch, target)) != nullptr) {
+				if ((victim = target_resolver::FindPlayer(ch, target)) != nullptr) {
 					DoStatKarma(ch, victim);
 					return;
 				} else {

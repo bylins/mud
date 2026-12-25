@@ -25,7 +25,9 @@ namespace spell_trace {
 // Format one diagnostic line and send it to the caster and to the victim, unless the victim's
 // recipient is the same as the caster's (e.g. the caster's own charmice). Self-gating
 // (no-op for non-testers, so a bare call is cheap); pass victim == nullptr for a caster-only line.
+
 void Line(CharData *caster, CharData *victim, const char *fmt, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 3, 4)));
+
 
 } // namespace spell_trace
 

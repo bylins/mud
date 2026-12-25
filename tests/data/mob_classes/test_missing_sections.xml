@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: each class lacks one optional section, the sections after it are present -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="10"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
+    <!-- no <savings> -->
+    <mobclass id="kTrash" mode="kEnabled">
+        <base_stats>
+            <stat id="kStr" base="11"/>
+        </base_stats>
+        <resistances>
+            <resistance id="kFire" base="12"/>
+        </resistances>
+        <combat_stats>
+            <param id="kHitPoints" base="13"/>
+        </combat_stats>
+        <name rus="Trash" eng="TrashEng"/>
+        <skills>
+            <skill id="kPunch" cap_percent="17.5"/>
+        </skills>
+        <spells>
+            <spell id="kCureLight" base="15"/>
+        </spells>
+        <feats>
+            <feat id="kBerserker" min_level="46"/>
+        </feats>
+    </mobclass>
+    <!-- no <skills> -->
+    <mobclass id="kBoss" mode="kEnabled">
+        <savings>
+            <saving id="kWill" base="21"/>
+        </savings>
+        <spells>
+            <spell id="kCureLight" base="25"/>
+        </spells>
+        <feats>
+            <feat id="kBerserker" min_level="56"/>
+        </feats>
+    </mobclass>
+</mob_classes>

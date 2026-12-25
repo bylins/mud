@@ -15,7 +15,14 @@
 
 extern bool IsWearingLight(CharData *ch);
 
-bool is_dark(RoomRnum room) {
+namespace {
+
+int darkness_scope_depth{0};
+bool darkness_known{false};
+RoomRnum darkness_room{kNowhere};
+bool darkness_value{false};
+
+bool CalcIsDark(RoomRnum room) {
 	double coef = 0.0;
 
 	// если на комнате висит флаг всегда светло, то добавляем
@@ -72,6 +79,34 @@ bool is_dark(RoomRnum room) {
 	}
 	return false;
 
+}
+
+}  // namespace
+
+RoomDarknessScope::RoomDarknessScope() {
+	++darkness_scope_depth;
+}
+
+RoomDarknessScope::~RoomDarknessScope() {
+	if (--darkness_scope_depth == 0) {
+		darkness_known = false;
+	}
+}
+
+void ForgetRoomDarkness() {
+	darkness_known = false;
+}
+
+bool is_dark(RoomRnum room) {
+	if (darkness_scope_depth == 0) {
+		return CalcIsDark(room);
+	}
+	if (!darkness_known || darkness_room != room) {
+		darkness_value = CalcIsDark(room);
+		darkness_room = room;
+		darkness_known = true;
+	}
+	return darkness_value;
 }
 
 bool IsDefaultDark(RoomRnum room_rnum) {

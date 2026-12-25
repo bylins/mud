@@ -867,10 +867,14 @@ void ParseAddChild(DescriptorData *d, char *arg) {
 		RenderAddChild(d);
 		return;
 	}
-	s.path.back().AddChild(picked->tag);
+	// Входим в новый элемент сразу: он пуст, и пока его поля (id и прочие) не заданы, сохранение откажет.
+	// Оставшись на родителе, его легко не заметить в конце длинного списка.
+	auto added = s.path.back().AddChild(picked->tag);
+	s.path.push_back(added);
 	s.dirty = true;
 	s.mode = Mode::kBrowse;
-	SendMsgToChar(fmt::format("&GAdded&n <{}> (not saved yet).\r\n", picked->tag), ch);
+	SendMsgToChar(fmt::format("&GAdded&n <{}> (not saved yet) -- fill in its fields; u) goes back.\r\n",
+		picked->tag), ch);
 	Render(d);
 }
 
@@ -967,9 +971,19 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 		}
 		return;
 	}
+	// The menu offers a) only when the scheme allows a child here, and d) / m) only when there are
+	// children: a hidden item must not open its menu either (it would be a dead end).
 	if (*arg == 'a' || *arg == 'A') {
+		if (AddableChildren(s).empty()) {
+			SendMsgToChar(fmt::format("Nothing can be added to <{}> here.\r\n", s.path.back().GetName()), ch);
+			return;
+		}
 		s.mode = Mode::kAddChild;
 		RenderAddChild(d);
+		return;
+	}
+	if ((*arg == 'd' || *arg == 'D' || *arg == 'm' || *arg == 'M') && ChildrenOf(s.path.back()).empty()) {
+		SendMsgToChar(fmt::format("<{}> has no children.\r\n", s.path.back().GetName()), ch);
 		return;
 	}
 	if (*arg == 'd' || *arg == 'D') {

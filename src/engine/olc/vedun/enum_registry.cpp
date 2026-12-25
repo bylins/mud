@@ -15,6 +15,7 @@
 #include "gameplay/communication/social.h"        // ESocialMsg + NAMES_OF
 #include "gameplay/fight/fight_messages.h"     // EFightMsg/EDamageSource + NAMES_OF
 #include "gameplay/classes/classes_constants.h"   // ECharClass + NAME_BY_ITEM
+#include "gameplay/classes/mob_classes_info.h"    // mob_classes scheme: group / combat stat names
 #include "gameplay/economics/currencies.h"         // currency text_ids -> ECurrencyId
 #include "gameplay/economics/shop_ext.h"            // shop item-set ids -> ShopItemSetId
 #include "engine/db/global_objects.h"              // MUD::Currencies()
@@ -117,6 +118,18 @@ void RegisterEditorEnums() {
 	registry.RegisterNames("EAlign", {"kGood", "kEvil", "kNeutral"});
 	// <misc violent> is stored as the literal Y/N/A the spell loader parses into EViolent.
 	registry.RegisterNames("EViolent", {"Y", "N", "A"});
+	// mob_classes scheme. EMobClass has no NAMES_OF map; kTotal is the end sentinel.
+	{
+		std::vector<std::string> mob_classes;
+		for (auto mob_class = EMobClass::kUndefined; mob_class < EMobClass::kTotal; ++mob_class) {
+			mob_classes.push_back(NAME_BY_ITEM<EMobClass>(mob_class));
+		}
+		registry.RegisterNames("EMobClass", mob_classes);
+	}
+	registry.RegisterNames("EMobParamGroup", mob_classes::ParamGroupNames());
+	registry.RegisterNames("EMobGroupMode", {"floor", "exact"});
+	registry.RegisterNames("EMobCombatStat", mob_classes::CombatStatNames());
+	registry.RegisterNames("ENpcResist", {"kMagicResist", "kPhysicResist", "kAffectResist"});
 	// issue.vedun-hotfix #4: ERoomFlag has no NAMES_OF map (multi-int Bitvector with bit-group markers
 	// + exit/sector tokens mixed in), so register the room-flag subset by name for the <room_flags>
 	// flagset menu/validation (flagsets key on member names, not values).

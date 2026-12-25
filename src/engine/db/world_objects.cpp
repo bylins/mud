@@ -93,10 +93,16 @@ void WorldObjects::WO_UIDChangeObserver::notify(ObjData &object, const object_id
 	}
 }
 
+void WorldObjects::WO_UniqueIdChangeObserver::notify(ObjData &object, const int old_unique_id) {
+	m_parent.remove_from_unique_id_index(&object, old_unique_id);
+	m_parent.add_to_unique_id_index(&object, object.get_unique_id());
+}
+
 WorldObjects::WorldObjects() :
 	m_uid_change_observer(new WO_UIDChangeObserver(*this)),
 	m_rnum_change_observer(new WO_RNumChangeObserver(*this)),
-	m_vnum_change_observer(new WO_VNumChangeObserver(*this)) {
+	m_vnum_change_observer(new WO_VNumChangeObserver(*this)),
+	m_unique_id_change_observer(new WO_UniqueIdChangeObserver(*this)) {
 }
 
 ObjData::shared_ptr WorldObjects::create_blank() {
@@ -183,6 +189,7 @@ void WorldObjects::add(const ObjData::shared_ptr &object) {
 	object->subscribe_for_uid_change(m_uid_change_observer);
 	object->subscribe_for_rnum_changes(m_rnum_change_observer);
 	object->subscribe_for_vnum_changes(m_vnum_change_observer);
+	object->subscribe_for_unique_id_change(m_unique_id_change_observer);
 }
 
 void WorldObjects::remove(ObjData *object) {
@@ -197,7 +204,9 @@ void WorldObjects::remove(ObjData *object) {
 	object_ptr->unsubscribe_from_uid_change(m_uid_change_observer);
 	object_ptr->unsubscribe_from_rnum_changes(m_rnum_change_observer);
 	object_ptr->unsubscribe_from_vnum_changes(m_vnum_change_observer);
+	object_ptr->unsubscribe_from_unique_id_change(m_unique_id_change_observer);
 
+	remove_from_unique_id_index(object, object->get_unique_id());
 	m_uid_to_object_ptr.erase(object_ptr->get_uid());
 	m_vnum_to_object_ptr[object_ptr->get_vnum()].erase(object_ptr);
 	m_rnum_to_object_ptr[object_ptr->get_rnum()].erase(object_ptr);
@@ -240,6 +249,13 @@ void WorldObjects::foreach_with_vnum(const ObjVnum vnum, const foreach_f &functi
 void WorldObjects::foreach_with_rnum(const ObjRnum rnum, const foreach_f &function) const {
 	const auto set_i = m_rnum_to_object_ptr.find(rnum);
 	if (set_i != m_rnum_to_object_ptr.end()) {
+		std::for_each(set_i->second.begin(), set_i->second.end(), function);
+	}
+}
+
+void WorldObjects::foreach_with_unique_id(const long unique_id, const std::function<void(ObjData *)> &function) const {
+	const auto set_i = m_unique_id_to_objects.find(unique_id);
+	if (set_i != m_unique_id_to_objects.end()) {
 		std::for_each(set_i->second.begin(), set_i->second.end(), function);
 	}
 }
@@ -436,6 +452,24 @@ void WorldObjects::add_to_index(const list_t::iterator &object_i) {
 	m_rnum_to_object_ptr[object->get_rnum()].insert(object);
 	m_zone_to_object_ptr[vnum / 100].insert(object);
 	m_object_raw_ptr_to_object_ptr.emplace(object.get(), object_i);
+	add_to_unique_id_index(object.get(), object->get_unique_id());
+}
+
+void WorldObjects::add_to_unique_id_index(ObjData *object, const long unique_id) {
+	if (unique_id != 0) {
+		m_unique_id_to_objects[unique_id].insert(object);
+	}
+}
+
+void WorldObjects::remove_from_unique_id_index(ObjData *object, const long unique_id) {
+	const auto set_i = m_unique_id_to_objects.find(unique_id);
+	if (set_i == m_unique_id_to_objects.end()) {
+		return;
+	}
+	set_i->second.erase(object);
+	if (set_i->second.empty()) {
+		m_unique_id_to_objects.erase(set_i);
+	}
 }
 
 WorldObjects &world_objects = GlobalObjects::world_objects();    // contains all objects in the world

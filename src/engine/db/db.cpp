@@ -6,6 +6,7 @@
 #endif
 #include <filesystem>
 #include "utils/native_text.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/affects/affect_messages.h"
 #include "gameplay/abilities/feats.h"   // issue.perk-action-patching: BuildTalentPatchIndex
 #include "utils/utils_encoding.h"
@@ -98,6 +99,7 @@
 #include "world_data_source_manager.h"
 #include "composite_world_data_source.h"
 #include "engine/core/config.h"
+#include "engine/entities/mob_limits.h"
 
 
 #include <fmt/format.h>
@@ -1543,6 +1545,10 @@ void BootMudDataBase() {
 	boot_profiler.next_step("Assigning triggers to rooms");
 	world_loader::WorldDataSourceBase::AssignTriggersToLoadedRooms();
 
+	// Сбалансированные прототипы зон с автобалансом: мир и таблица классов уже загружены, а мобы ещё нет.
+	boot_profiler.next_step("Building balanced mob prototypes");
+	mob_autobalance::RebuildAll();
+
 	// резет должен идти после лоада всех шмоток вне зон (хранилища и т.п.)
 	boot_profiler.next_step("Resetting zones");
 	for (ZoneRnum i = 0; i < static_cast<ZoneRnum>(zone_table.size()); i++) {
@@ -2525,7 +2531,13 @@ CharData *ReadMobile(MobVnum nr, int type) {                // and MobRnum
 		log("WARNING: Mobile rnum %d is above the list 'top of mobt' (%s %s %d)", i, __FILE__, __func__, __LINE__);
 		return (nullptr);
 	}
-	CharData *mob = new CharData(mob_proto[i]); //чет мне кажется что конструкции типа этой не принесут нам щастья...
+	// Моб зоны с автобалансом копируется со сбалансированного прототипа. Поднятая нежить и прочие союзники
+	// (отрицательный внум) -- не мобы зоны, они всегда с обычного.
+	const CharData *balanced = is_corpse ? nullptr : mob_autobalance::FindBalancedProto(i);
+	CharData *mob = new CharData(balanced ? *balanced : mob_proto[i]); //чет мне кажется что конструкции типа этой не принесут нам щастья...
+	// Рнум копии мог устареть: массивы прототипов перестраиваются (новый моб в OLC, данжи), а копия
+	// хранится по внуму.
+	mob->set_rnum(i);
 	mob->proto_script = std::make_shared<ObjData::triggers_list_t>();
 	mob->script = std::make_shared<Script>();    //fill it in assign_triggers from proto_script
 	character_list.push_front(mob);
@@ -3156,10 +3168,12 @@ void ZoneReset::ResetZoneEssential() {
 								   BRF, kLvlBuilder, SYSLOG, true);
 							return;
 						}
-						if (!(mob_proto[mob->get_rnum()].get_role_bits().any() || ROOM_FLAGGED(reset_cmd.arg3, ERoomFlag::kArena))) {
+						// Роли смотрим у самого моба, а не у прототипа: сбалансированная копия (автобаланс зоны)
+						// получает роль при пересчёте, даже если у прототипа ролей нет, и её уровень дрожать не должен.
+						if (!(mob->get_role_bits().any() || ROOM_FLAGGED(reset_cmd.arg3, ERoomFlag::kArena))) {
 							int rndlev = mob->GetLevel();
 							rndlev += number(-2, +2);
-							mob->set_level(std::clamp(rndlev, 1, kMaxMobLevel));
+							mob->set_level(std::clamp(rndlev, 1, mob_limits::kLevel.max));
 						}
 						PlaceCharToRoom(mob, reset_cmd.arg3);
 						load_mtrigger(mob);

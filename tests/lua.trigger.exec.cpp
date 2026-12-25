@@ -49,6 +49,7 @@ class LuaTriggerExecTest : public ::testing::Test {
 		owner_->SetFlag(EMobFlag::kNpc);
 		owner_->set_uid(910001);
 		character_list.push_front(owner_);
+		chardata_by_uid[owner_->get_uid()] = owner_.get();
 		ClearWorldVars();
 	}
 
@@ -75,6 +76,7 @@ class LuaTriggerExecTest : public ::testing::Test {
 			}
 			top_of_world = world.empty() ? kNowhere : static_cast<RoomRnum>(world.size() - 1);
 		}
+		chardata_by_uid.clear();
 		character_list.remove(owner_);
 		owner_.reset();
 		character_list.purge();
@@ -201,9 +203,11 @@ TEST_F(LuaTriggerExecTest, MobExecInheritsContextAndChildFalseDoesNotStopParent)
 	auto actor = std::make_shared<CharData>();
 	actor->set_uid(910002);
 	character_list.push_front(actor);
+	chardata_by_uid[actor->get_uid()] = actor.get();
 	auto victim = std::make_shared<CharData>();
 	victim->set_uid(910003);
 	character_list.push_front(victim);
+	chardata_by_uid[victim->get_uid()] = victim.get();
 	const int parent = AddPrototype(7000, R"(
 		if not mud.exec(7001, ctx.owner) then return 9 end
 		return 42
@@ -249,6 +253,26 @@ TEST_F(LuaTriggerExecTest, ObjectAndRoomTargetsBecomeChildOwner) {
 	EXPECT_EQ(Eval("mud.world.get(78, 'room_owner', 0)"), 930001);
 	EXPECT_EQ(trigger_list.get_triggers_with_rnum(object_child).size(), 1u);
 	EXPECT_EQ(trigger_list.get_triggers_with_rnum(room_child).size(), 1u);
+}
+
+TEST_F(LuaTriggerExecTest, DgGetReadsDgVariablesInGivenContext) {
+	auto *room = MakeRoom();
+	add_var_cntx(worlds_vars, "dgtest", "11", 77);
+	add_var_cntx(worlds_vars, "dgtest", "22", 0);
+	add_var_cntx(owner_->script->global_vars, "dgtest", "33", 5);
+	add_var_cntx(room->script->global_vars, "dgtest", "44", 77);
+
+	EXPECT_EQ(Eval("mud.dg.get(77, 'dgtest')"), 11);
+	EXPECT_EQ(Eval("mud.dg.get(0, 'DgTest')"), 22);
+	// Поиск строгий: в контексте 78 переменной нет, к нулевому не откатывается.
+	EXPECT_EQ(Eval("mud.dg.get(78, 'dgtest') == nil and 1 or 0"), 1);
+	EXPECT_EQ(Eval("mud.dg.get(5, 'dgtest', ctx.owner)"), 33);
+	EXPECT_EQ(Eval("mud.dg.get(77, 'dgtest', ctx.owner) == nil and 1 or 0"), 1);
+	EXPECT_EQ(Eval("mud.dg.get(77, 'dgtest', mud.room(930001))"), 44);
+	EXPECT_EQ(Eval("mud.dg.get('x', 'dgtest') == nil and 1 or 0"), 1);
+
+	remove_var_cntx(worlds_vars, "dgtest", 77);
+	remove_var_cntx(worlds_vars, "dgtest", 0);
 }
 
 TEST_F(LuaTriggerExecTest, RejectsMissingDetachedDgAndInvalidTargetsWithoutClones) {
@@ -304,6 +328,29 @@ TEST_F(LuaTriggerExecTest, ActorTargetRequiresRegisteredViewAndOriginalRoom) {
 	EXPECT_EQ(Run(parent, context), 42);
 	owner_->in_room = kNowhere;
 	EXPECT_EQ(Run(parent, context), 13);
+}
+
+TEST_F(LuaTriggerExecTest, RoomEnterActorFromNeighbourRoomIsVisible) {
+	auto *room = MakeRoom();
+	auto *from = new RoomData();
+	from->vnum = 930000;
+	world.insert(world.end() - 1, from);
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+	const int trigger = AddPrototype(7212, R"(
+		return ctx.actor.uid == 910001 and ctx.actor.roomVnum == 930000 and 42 or 13
+	)", WLD_TRIGGER);
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[trigger]->proto;
+	context.trigger_type = WLD_TRIGGER;
+	context.owner_room = room;
+	context.actor = owner_.get();
+
+	owner_->in_room = GetRoomRnum(from->vnum);
+	EXPECT_EQ(Run(trigger, context), 42);
+	owner_->in_room = kNowhere;
+	world.erase(world.end() - 2);
+	delete from;
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
 }
 
 TEST_F(LuaTriggerExecTest, WaitingCloneLivesUntilResumeThenIsRemoved) {
@@ -368,6 +415,25 @@ TEST_F(LuaTriggerExecTest, ObjectExtractionCancelsWaitingCloneSafely) {
 	lua_scripting::LuaScriptEngine::HeartbeatCleanup();
 	EXPECT_FALSE(trigger_list.has_triggers_with_rnum(child));
 	EXPECT_EQ(trig_index[child]->total_online, 0);
+}
+
+// Триггер снимает свой предмет и работает дальше: поток корутины нельзя освобождать до выхода из нее.
+TEST_F(LuaTriggerExecTest, TriggerPurgingItsOwnObjectFinishesSafely) {
+	auto *object = MakeObject();
+	const int rnum = AddPrototype(7461, R"(
+		ctx.owner:purge()
+		local sum = 0
+		for i = 1, 100 do
+			sum = sum + #tostring(i)
+		end
+		return sum - 185
+	)", OBJ_TRIGGER);
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[rnum]->proto;
+	context.owner_obj = object;
+	context.trigger_type = OBJ_TRIGGER;
+	EXPECT_EQ(Run(rnum, context), 7);
+	EXPECT_TRUE(object->get_extracted_list());
 }
 
 TEST_F(LuaTriggerExecTest, RepeatedLaunchesUseIndependentClones) {

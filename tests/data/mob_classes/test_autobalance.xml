@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: zone autobalancing. Morale is 10 at level 1, +1 per level and +2 per
+     remort; spell charges are flat. A boss gets 5 more remorts. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="5"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
+    <mobclass id="kTrash" mode="kEnabled">
+        <combat_stats>
+            <param id="kMorale" base="10" low_level_increment="1" high_level_increment="1" remort_increment="2"/>
+        </combat_stats>
+        <spells>
+            <spell id="kCureLight" base="10"/>
+        </spells>
+    </mobclass>
+</mob_classes>

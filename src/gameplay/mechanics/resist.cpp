@@ -8,6 +8,7 @@
 
 #include "engine/entities/char_data.h"
 #include "engine/db/global_objects.h"
+#include "engine/entities/mob_limits.h"
 #include "utils/utils.h"          // GET_RESIST
 #include "utils/random.h"         // number
 #include "gameplay/mechanics/minions.h"  // IsCharmice
@@ -83,7 +84,7 @@ EResist GetResistType(ESpell spell_id) {
 }
 
 int CapResist(const CharData *resister, int value) {
-	return std::min(resister->IsNpc() ? kMaxNpcResist : kMaxPcResist, value);
+	return std::min(resister->IsNpc() ? mob_limits::kResistance.max : kMaxPcResist, value);
 }
 
 int ApplyResist(CharData *ch, EResist resist_type, int value) {

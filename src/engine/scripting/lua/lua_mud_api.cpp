@@ -1,3 +1,4 @@
+#include "engine/scripting/lua/lua_zones.h"
 #include "engine/scripting/lua/lua_internal.h"
 #include "engine/core/comm.h"
 #include "engine/core/iosystem.h"
@@ -178,6 +179,39 @@ sol::object GetLuaWorldVar(
 	}
 
 	return sol::make_object(lua, it->second);
+}
+
+// Чтение DG-переменной: без владельца -- мировой (worlds), с владельцем -- его global.
+// Поиск строгий по паре имя:контекст, как у самого DG.
+sol::object GetDgVar(
+	sol::state &lua,
+	const sol::object &context,
+	const sol::object &name,
+	const sol::object &owner)
+{
+	long context_id = 0;
+	if (!GetLuaLong(context, context_id) || !name.is<std::string>())
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+
+	const std::list<TriggerVar> *vars = &worlds_vars;
+	if (owner.valid() && owner.get_type() != sol::type::lua_nil)
+	{
+		const auto target = ResolveLuaTriggerTarget(owner);
+		if (!target)
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		vars = &target->script->global_vars;
+	}
+
+	const auto vd = find_var_cntx(*vars, name.as<std::string>(), context_id);
+	if (vd.name.empty())
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	return sol::make_object(lua, vd.value);
 }
 
 bool DeleteLuaWorldVar(const sol::object &context, const sol::object &name)
@@ -754,7 +788,7 @@ bool EchoToZone(ZoneVnum zone_vnum, const sol::object &message)
 	return true;
 }
 
-sol::object BuildZoneView(sol::state &lua, const sol::object &vnum)
+sol::object BuildZoneView(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime)
 {
 	if (!vnum.is<int>())
 	{
@@ -781,6 +815,7 @@ sol::object BuildZoneView(sol::state &lua, const sol::object &vnum)
 	zone["echo"] = [zone_vnum](sol::object, const sol::object &message) {
 		return EchoToZone(zone_vnum, message);
 	};
+	AddZoneDungeonMembers(lua, runtime, zone, zone_vnum);
 	return sol::make_object(lua, zone);
 }
 
@@ -1252,8 +1287,14 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	mud["room"] = [&lua, runtime](const sol::object &vnum) {
 		return BuildRoomViewByVnum(lua, vnum, CurrentRuntime(runtime));
 	};
-	mud["zone"] = [&lua](const sol::object &vnum) {
-		return BuildZoneView(lua, vnum);
+	mud["zone"] = [&lua, runtime](const sol::object &vnum) {
+		return BuildZoneView(lua, vnum, CurrentRuntime(runtime));
+	};
+	mud["createDungeon"] = [&lua, runtime](const sol::object &zones) {
+		return LuaCreateDungeon(lua, CurrentRuntime(runtime), zones);
+	};
+	mud["canLoadObj"] = [runtime](const sol::object &vnum) {
+		return LuaCanLoadObj(CurrentRuntime(runtime), vnum);
 	};
 	mud["time"] = [&lua]() {
 		return BuildTimeInfo(lua);
@@ -1327,6 +1368,15 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 		return ClearLuaWorldContext(context);
 	};
 	mud["world"] = world_table;
+
+	sol::table dg_table = lua.create_table();
+	dg_table["get"] = [&lua](const sol::object &context, const sol::object &name, sol::variadic_args args) {
+		const sol::object owner = args.size() > 0
+			? static_cast<sol::object>(args[0])
+			: sol::make_object(lua, sol::lua_nil);
+		return GetDgVar(lua, context, name, owner);
+	};
+	mud["dg"] = dg_table;
 
 	return mud;
 }

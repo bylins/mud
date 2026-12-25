@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include "magic_utils.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "utils/random.h"
 
 #include <algorithm>
@@ -465,6 +466,7 @@ public:
 	}
 
 	void send() {
+		utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.otel");
 		observability::OtelMetrics::RecordCounter("spell.cast.total", 1, {
 			{"spell_name",   m_spell_name},
 			{"caster_class", m_caster_class}
@@ -482,6 +484,7 @@ private:
 // The roll does not depend on level; level is only stored in the context.
 ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, float fixed_potency,
 								 float fixed_competence, double fixed_noise_z, int fixed_skill) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.context");
 	const auto &spell = MUD::Spell(spell_id);
 	auto eval = [caster](const talents_actions::Roll &roll) {
 		RollResult rr{roll.CalcSkillCoeff(caster),
@@ -1015,8 +1018,8 @@ int CalcCastSuccess(CharData *ch, CharData *victim, ESaving saving, ESpell spell
 		prob += 50;
 	}
 
-	if (ch->IsNpc() && (GetRealLevel(ch) >= kStrongMobLevel)) {
-		prob += GetRealLevel(ch) - 20;
+	if (ch->IsNpc() && (GetEffectiveLevel(ch) >= kStrongMobLevel)) {
+		prob += GetEffectiveLevel(ch) - 20;
 	}
 
 	const ESkill skill_number = MUD::Spell(spell_id).GetSuccessRoll().GetBaseSkill();

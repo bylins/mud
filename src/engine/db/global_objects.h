@@ -126,6 +126,7 @@ class GlobalObjects {
 	static Heartbeat &heartbeat();
 	static observability::OtelProvider &otel_provider();
 	static OutputThread &output_thread();
+	static void stop_output_thread();
 	static logging::LogManager &log_manager();
 	static ZoneTable &zone_table();
   	static RunestoneRoster &Runestones();

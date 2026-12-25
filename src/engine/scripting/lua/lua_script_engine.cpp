@@ -41,6 +41,8 @@ struct LuaWaitState {
 	bool waiting = false;
 	bool finished = false;
 	bool cancelled = false;
+	// Корутина сейчас внутри lua_resume: ее поток освобождает тот, кто ее запустил.
+	bool running = false;
 };
 
 struct LuaWaitEventData {
@@ -256,7 +258,6 @@ class LuaWaitRegistry {
 			trigger_list.unregister_remove_observer(state->runtime.trigger, state->trigger_observer);
 		}
 		state->trigger_observer.reset();
-		ReleaseLuaReferences(state);
 		state->finished = true;
 		m_state_ids.erase(state.get());
 		m_waits.erase(it);
@@ -264,7 +265,13 @@ class LuaWaitRegistry {
 		{
 			RemoveExecClone(state);
 		}
-		RetireLuaState(state);
+		// Триггер может снять сам себя, например purge своего предмета: тогда поток еще
+		// выполняется, и освободить его можно только после выхода из lua_resume.
+		if (!state->running)
+		{
+			ReleaseLuaReferences(state);
+			RetireLuaState(state);
+		}
 	}
 
 	void Cancel(unsigned long long id,
@@ -408,9 +415,16 @@ class LuaWaitRegistry {
 		{
 			LuaRuntimeLimitsScope limits(state->thread, budget);
 			state->waiting = false;
+			state->running = true;
 			status = (lua_resume)(state->thread, 0);
+			state->running = false;
 		}
 		HandleResumeResult(id, *state, status);
+		if (state->finished)
+		{
+			ReleaseLuaReferences(state);
+			RetireLuaState(state);
+		}
 	}
 
 	bool Schedule(LuaRuntimeContext runtime, int pulses)
@@ -609,7 +623,9 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 
 	LuaExecutionBudget budget;
 	LuaRuntimeLimitsScope limits(state->thread, budget);
+	state->running = true;
 	const auto status = (lua_resume)(state->thread, 1);
+	state->running = false;
 	if (status == LUA_YIELD)
 	{
 		return state->runtime.default_result;
@@ -647,14 +663,14 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 
 CharData *ResolveCharacterByUid(long uid)
 {
-	CharData *result = nullptr;
-	character_list.foreach([uid, &result](const CharData::shared_ptr &ch) {
-		if (!result && ch && ch->get_uid() == uid && !ch->purged())
-		{
-			result = ch.get();
-		}
-	});
-	return result;
+	// Поиск по индексу, а не обходом character_list: обход стоил миллисекунды на каждое
+	// обращение Lua к персонажу, и удаление сотен мобов растягивало пульс на сотни мс.
+	const auto it = chardata_by_uid.find(uid);
+	if (it == chardata_by_uid.end() || !it->second || it->second->purged())
+	{
+		return nullptr;
+	}
+	return it->second;
 }
 
 bool CanLuaTriggerWait(Trigger *trigger)
@@ -765,7 +781,12 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 
 	LuaWaitRegistry::Instance().Add(state);
 	const auto result = StartCoroutine(state);
-	if (!state->waiting)
+	if (state->finished)
+	{
+		ReleaseLuaReferences(state);
+		RetireLuaState(state);
+	}
+	else if (!state->waiting)
 	{
 		const auto wait_id = LuaWaitRegistry::Instance().FindId(state.get());
 		LuaWaitRegistry::Instance().Remove(wait_id);

@@ -33,6 +33,9 @@ ObjData *SwapOriginalObject(ObjData *obj);
 void DungeonReset(int zrn);
 
 std::string CreateComplexDungeon(Trigger *trig, const std::vector<std::string>& tokens);
+// То же без триггера: причину отказа (несуществующая зона в списке) кладёт в error.
+// Возвращает vnum копий через пробел или "0".
+std::string CreateComplexDungeon(const std::vector<std::string> &tokens, std::string &error);
 
 } // namespace dungeons
 

@@ -9,6 +9,7 @@
 #include "engine/db/global_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/entities_constants.h"
+#include "engine/entities/mob_limits.h"
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/skills/skills.h"
 #include "utils/utils.h"
@@ -20,8 +21,9 @@ namespace antisaving {
 
 namespace {
 
-// Anti-saving bonus by real wisdom 1..kMobBaseStatCap (index = wisdom - 1).
-constexpr std::array<int, kMobBaseStatCap> kWisdomBonus{
+// Anti-saving bonus by real wisdom over the whole base stat range (index = wisdom - 1). Nobody's stat goes
+// above the mob limit: a player's class cap is at most that.
+constexpr std::array<int, mob_limits::kBaseStat.max> kWisdomBonus{
 	-9, -8, -7, -6, -5, -4, -3, -2, -1, 0,
 	1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
 	11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
@@ -35,7 +37,7 @@ constexpr std::array<int, kMobBaseStatCap> kWisdomBonus{
 };
 
 int WisdomBonus(int wisdom) {
-	const int idx = std::clamp(wisdom, kLeastBaseStat, kMobBaseStatCap) - 1;
+	const int idx = mob_limits::kBaseStat.Clamp(wisdom) - 1;
 	return kWisdomBonus[idx];
 }
 

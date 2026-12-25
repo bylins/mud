@@ -53,6 +53,43 @@ void SqliteWorldDataSource::EnsureSyncTables()
 		log("SYSERR: SQLite EnsureSyncTables failed: %s", err ? err : "?");
 		sqlite3_free(err);
 	}
+
+	// Автобаланс зоны появился позже схемы: старой world.db добавляем его столбцы (по умолчанию выключен).
+	// Таблицы зон ещё нет -- нечего и дополнять: схема, которую создаст EnsureCoreSchema, их уже содержит.
+	if (!HasColumn("zones", "vnum"))
+	{
+		return;
+	}
+	static const char *const kZoneAutobalanceColumns[] = {
+		"autobalance", "autobalance_remort_min", "autobalance_remort_max"};
+	for (const char *column : kZoneAutobalanceColumns)
+	{
+		if (HasColumn("zones", column))
+		{
+			continue;
+		}
+		const std::string alter = std::string("ALTER TABLE zones ADD COLUMN ") + column + " INTEGER DEFAULT 0;";
+		if (sqlite3_exec(m_db, alter.c_str(), nullptr, nullptr, &err) != SQLITE_OK)
+		{
+			log("SYSERR: SQLite: cannot add column zones.%s: %s", column, err ? err : "?");
+			sqlite3_free(err);
+			err = nullptr;
+		}
+	}
+}
+
+bool SqliteWorldDataSource::HasColumn(const char *table, const char *column) const
+{
+	const std::string sql = std::string("SELECT 1 FROM pragma_table_info('") + table + "') WHERE name = ?;";
+	sqlite3_stmt *stmt = nullptr;
+	if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK)
+	{
+		return false;
+	}
+	sqlite3_bind_text(stmt, 1, column, -1, SQLITE_STATIC);
+	const bool found = (sqlite3_step(stmt) == SQLITE_ROW);
+	sqlite3_finalize(stmt);
+	return found;
 }
 
 namespace
@@ -128,6 +165,9 @@ CREATE TABLE zones (
     reset_mode INTEGER DEFAULT 2,
     reset_idle INTEGER DEFAULT 0,
     under_construction INTEGER DEFAULT 0,
+    autobalance INTEGER DEFAULT 0,
+    autobalance_remort_min INTEGER DEFAULT 0,
+    autobalance_remort_max INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1
 );
 CREATE TABLE zone_groups (
