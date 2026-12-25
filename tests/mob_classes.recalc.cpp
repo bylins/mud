@@ -15,6 +15,7 @@
 #include "engine/entities/mob_limits.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/core/constants.h"
+#include "gameplay/mechanics/dungeons.h"
 
 #include <gtest/gtest.h>
 
@@ -977,4 +978,11 @@ TEST(MobRoles, EveryRoleHasDisplayName) {
 	EXPECT_EQ(static_cast<std::size_t>(MOB_ROLE_COUNT), npc_role_types.size());
 	EXPECT_STREQ("боец-маг", npc_role_types.at(RoleBit(EMobClass::kFighterMage)));
 	EXPECT_STREQ("маг-боец", npc_role_types.at(RoleBit(EMobClass::kMageFighter)));
+}
+
+// перебалансировать -- только для обычной зоны: данж отказывается до поиска зоны, и ничего не трогается.
+TEST(RebalanceZone, RefusesDungeon) {
+	std::string error;
+	EXPECT_FALSE(RebalanceZone(dungeons::kZoneStartDungeons, error));
+	EXPECT_NE(std::string::npos, error.find("данж"));
 }

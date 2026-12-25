@@ -18,6 +18,9 @@
 #include "engine/db/db.h"
 #include "utils/utils_string.h"
 #include "gameplay/skills/skill_cap.h"
+#include "gameplay/classes/mob_autobalance.h"
+#include "gameplay/mechanics/follow.h"
+#include "engine/core/char_handler.h"
 
 #include <algorithm>
 #include <charconv>
@@ -869,6 +872,82 @@ bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error) {
 	DecayObjectsOnRepop(zone_repop_list);
 	ResetZone(zrn);
 	return true;
+}
+
+// --------------------- Перебалансировка обычной зоны -------------------------------
+
+namespace {
+
+// Моб зоны, которого можно убрать: прототип из этой зоны, и он не служит игроку (чармис, последователь).
+bool IsRemovableZoneMob(const CharData *ch, ZoneRnum zrn) {
+	if (!ch->IsNpc() || ch->purged() || ch->get_rnum() < 0 || mob_index[ch->get_rnum()].zone != zrn) {
+		return false;
+	}
+	const CharData *master = ch->get_master();
+	return master == nullptr || master->IsNpc();
+}
+
+} // namespace
+
+std::optional<int> RebalanceZone(ZoneVnum zone_vnum, std::string &error) {
+	if (zone_vnum >= dungeons::kZoneStartDungeons) {
+		error = fmt::format("зона {} -- данж, для данжа есть пересчитатьзону", zone_vnum);
+		return std::nullopt;
+	}
+	const ZoneRnum zrn = GetZoneRnum(zone_vnum);
+	if (zrn < 0) {
+		error = fmt::format("нет зоны {}", zone_vnum);
+		return std::nullopt;
+	}
+
+	// Мобы зоны, где бы они ни были: ушедший из зоны остался бы со старыми параметрами и занял бы место
+	// в лимите загрузки. Игроки и их чармисы остаются на месте.
+	int removed = 0;
+	character_list.foreach_on_copy([zrn, &removed](const CharData::shared_ptr &ch) {
+		if (!IsRemovableZoneMob(ch.get(), zrn)) {
+			return;
+		}
+		if (!ch->followers.empty() || ch->has_master()) {
+			follow::DieFollower(ch.get());
+		}
+		if (!ch->purged()) {
+			ExtractCharFromWorld(ch.get(), false);
+			++removed;
+		}
+	});
+
+	// Сбалансированные копии -- по нынешней таблице классов (и с новым броском отклонения).
+	mob_autobalance::RebuildZone(zrn);
+
+	UniqueList<ZoneRnum> zone_repop_list;
+	zone_repop_list.push_back(zrn);
+	DecayObjectsOnRepop(zone_repop_list);
+	ResetZone(zrn);
+	return removed;
+}
+
+void do_rebalance_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
+	std::istringstream in(argument ? argument : "");
+	std::string word;
+	in >> word;
+	std::string extra;
+	const auto zone_vnum = word.empty() ? std::nullopt : ParseWholeInt(word);
+	if (!zone_vnum || (in >> extra)) {
+		SendMsgToChar("Формат: перебалансировать <зона>\r\n", ch);
+		return;
+	}
+	std::string error;
+	const auto removed = RebalanceZone(*zone_vnum, error);
+	if (!removed) {
+		SendMsgToChar(ch, "Зона не перебалансирована: %s.\r\n", error.c_str());
+		return;
+	}
+	const auto &zone = zone_table[GetZoneRnum(*zone_vnum)];
+	log("%s перебалансировал зону %d: убрано мобов %d.", GET_NAME(ch), *zone_vnum, *removed);
+	SendMsgToChar(ch, "Зона %d перебалансирована: убрано мобов %d. %s\r\n", *zone_vnum, *removed,
+		zone.autobalance
+			? fmt::format("Автобаланс: перевоплощения {}..{}.", zone.autobalance_remort_min, zone.autobalance_remort_max).c_str()
+			: "Автобаланс выключен: мобы загружены как в прототипах.");
 }
 
 // --------------------- Команда пересчитатьзону -------------------------------

@@ -37,6 +37,13 @@ bool CheckRecalcZoneArgs(const RecalcZoneArgs &args, std::string &error);
 // параметры вне пределов (CheckRecalcZoneArgs) -- false и текст в error, зона не трогается.
 bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error);
 void do_recalc_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/);
+
+// Убирает мобов обычной зоны (где бы они ни были, кроме служащих игрокам), пересчитывает её сбалансированные
+// прототипы по нынешней таблице классов и сбрасывает зону. Игроки остаются на месте. Возвращает число
+// убранных мобов; данж или нет зоны -- nullopt и текст в error.
+std::optional<int> RebalanceZone(ZoneVnum zone_vnum, std::string &error);
+// Команда rebalance / перебалансировать <зона>.
+void do_rebalance_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/);
 #endif // recalc_mob_HPP__
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
