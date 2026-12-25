@@ -612,6 +612,9 @@ std::vector<EAffect> g_materializable_affects{};
 // issue.damage-change: affect types flagged kAfFullAbsorb, collected once at load so the total-immunity
 // block can scan a short list of AFF flags instead of hard-coding the kGodsShield affect id.
 std::vector<EAffect> g_full_absorb_affects{};
+// Affect types with a kWardDamage <damage_change chance=>: their strength is the bearer's apply, so they
+// act for a flag-only carrier too (a feat), not just for a real affect node.
+std::vector<EAffect> g_ward_damage_chance_affects{};
 bool g_affect_flags_loaded = false;
 
 void BuildAffectFlagTable(parser_wrapper::DataNode data) {
@@ -701,7 +704,15 @@ void BuildAffectFlagTable(parser_wrapper::DataNode data) {
 	g_materializable_affects.clear();
 	// issue.damage-change: cache the kAfFullAbsorb affect types (total-immunity flag scan).
 	g_full_absorb_affects.clear();
+	g_ward_damage_chance_affects.clear();
 	for (std::size_t i = 0; i < kAffectFlagTableSize; ++i) {
+		for (const auto &action : g_affect_actions[i].list()) {
+			if (action.GetTrigger().test(talents_actions::EActionTrigger::kWardDamage)
+				&& action.GetDamageChange().present && action.GetDamageChange().chance != EApply::kNone) {
+				g_ward_damage_chance_affects.push_back(static_cast<EAffect>(i));
+				break;
+			}
+		}
 		if (g_affect_flags[i].get(EAffFlag::kAfMaterialize)) {
 			g_materializable_affects.push_back(static_cast<EAffect>(i));
 		}
@@ -863,6 +874,10 @@ int AffectDispelMod(EAffect affect_type) {
 // affects on flag-only NPCs when their zone wakes).
 const std::vector<EAffect> &MaterializableAffects() {
 	return g_materializable_affects;
+}
+
+const std::vector<EAffect> &AffectsWithWardDamageChance() {
+	return g_ward_damage_chance_affects;
 }
 
 // issue.damage-change: affect types flagged kAfFullAbsorb (grant total damage immunity).

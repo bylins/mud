@@ -139,8 +139,23 @@
 	<affect id="kBlink">
 		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kSpelledBlinkPhys">
-			<modifier min="0" beta="3.2222" factor="1" />
+			<modifier min="0" beta="1.6111" factor="1" />
 		</apply>
+		<!-- Мигание -- защитный эффект: при ударе шанс исчезнуть равен силе эффекта (значению kSpelledBlinkPhys носителя,
+		     от потенции наложившего). У удара своей потенции пока нет -- с ней сравним, когда удары пойдут
+		     через конвейер способностей. Удар, не замечающий мигания, и крит удачи не уходят. -->
+		<actions>
+			<action>
+				<trigger val="kWardDamage" />
+				<damage_change stage="late" chance="kSpelledBlinkPhys" msg="always">
+					<conditions>
+						<type val="kPhysDmg" />
+						<flags missing="kIgnoreBlink|kCritLuck" />
+					</conditions>
+					<variation min="100" max="100" factor="-1" />
+				</damage_change>
+			</action>
+		</actions>
 	</affect>
 	<affect id="kHorse" />
 	<affect id="kNoFlee">
@@ -583,11 +598,26 @@
 	<affect id="kCloudly">
 		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kSpelledBlinkMag">
-			<modifier min="10" beta="0" factor="1" />
+			<modifier min="5" beta="0" factor="1" />
 		</apply>
 		<apply location="kAc">
 			<modifier min="20" beta="0" factor="-1" />
 		</apply>
+		<!-- Мигание -- защитный эффект: при ударе шанс исчезнуть равен силе эффекта (значению kSpelledBlinkMag носителя,
+		     от потенции наложившего). У удара своей потенции пока нет -- с ней сравним, когда удары пойдут
+		     через конвейер способностей. Удар, не замечающий мигания, и крит удачи не уходят. -->
+		<actions>
+			<action>
+				<trigger val="kWardDamage" />
+				<damage_change stage="late" chance="kSpelledBlinkMag" msg="always">
+					<conditions>
+						<type val="kMagicDmg" />
+						<flags missing="kIgnoreBlink|kCritLuck" />
+					</conditions>
+					<variation min="100" max="100" factor="-1" />
+				</damage_change>
+			</action>
+		</actions>
 	</affect>
 	<affect id="kConfused">
 		<flags val="kAfSameTime" />

@@ -34,7 +34,6 @@
 #include "gameplay/magic/magic.h"   // issue.character-affect-triggers: RunCharEventTriggers / EventContext (kKill)
 #include "gameplay/affects/affect_messages.h"   // issue.damage-change: affects::AffectActions
 #include "gameplay/abilities/talents_actions.h"  // issue.damage-change: DamageChange / kWardDamage
-#include "gameplay/abilities/abilities_rollsystem.h"
 #include "gameplay/ai/spec_procs.h"
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/tutelar.h"
@@ -177,53 +176,6 @@ void Damage::SendCritHitMsg(CharData *ch, CharData *victim) {
 	//act("Меткое попадание $N1 заставило $n3 пошатнуться.", true, victim, nullptr, ch, TO_NOTVICT);
 }
 
-void Damage::ProcessBlink(CharData *ch, CharData *victim) {
-	if (flags[fight::kIgnoreBlink] || flags[fight::kCritLuck])
-		return;
-	ubyte blink = 0;
-	// даже в случае попадания можно уклониться мигалкой
-	// issue.mob-flag-affect-materialization: gate on the miss-chance APPLY, not the AFF flag. kCloudly/
-	// kBlink now grant kSpelledBlinkMag/Phys from every source -- cast (affects.xml <apply>), worn item
-	// (GetApplyByEquipmentAffect) and materialized flag-only mob (BuildMaterializedAffect) -- so the flag
-	// check is redundant. NPC bearers take their effective level (level + remorts); PCs take the apply value.
-	if (dmg_type == fight::kMagicDmg) {
-		if (victim->add_abils.percent_spell_blink_mag > 0) {
-			if (victim->IsNpc()) {
-				blink = GetEffectiveLevel(victim);
-			} else {
-				blink = victim->add_abils.percent_spell_blink_mag;
-			}
-		}
-	} else if(dmg_type == fight::kPhysDmg) {
-		if (victim->add_abils.percent_spell_blink_phys > 0) {
-			if (victim->IsNpc()) {
-				blink = GetEffectiveLevel(victim);
-			} else {
-				blink = victim->add_abils.percent_spell_blink_phys;
-			}
-		}
-	}
-	if(blink < 1)
-		return;
-//	SendToTC(ch, false, true, false, "Шанс мигалки равен == %d процентов.\r\n", blink);
-//	SendToTC(victim, false, true, false, "Шанс мигалки равен == %d процентов.\r\n", blink);
-	int bottom = 1;
-	// Удача жертвы помогает ей мигнуть: она должна выиграть состязание удачи у атакующего (#4383: прежде
-	// проверялась удача самого атакующего, и мораль выше 100 срабатывала всегда).
-	// Не выше самой мигалки: иначе number(10, blink) при мигалке меньше 10 переставит границы, и шанс
-	// превысит её значение.
-	if (abilities_roll::AgainstRivalRoll::OppositeLuckTest(victim, ch))
-		bottom = std::min(10, static_cast<int>(blink));
-	if (number(bottom, blink) >= number(1, 100)) {
-		SendMsgToChar(fmt::format("{}На мгновение вы исчезли из поля зрения противника.{}\r\n",
-								  kColorBoldBlk, kColorNrm), victim);
-		act("$n исчез$q из вашего поля зрения.", true, victim, nullptr, ch, kToVict);
-		act("$n исчез$q из поля зрения $N1.", true, victim, nullptr, ch, kToNotVict);
-		dam = 0;
-		return;
-	}
-}
-
 // issue.damage-change: apply the victim's data-driven incoming-damage modifiers. Each kWardDamage
 // <damage_change> whose <conditions> match this Damage (type/element/flags) rolls its prob, then scales
 // `dam` by the variation and edits `flags`. Replaces the hardcoded per-affect blocks (kSanctuary,
@@ -253,63 +205,100 @@ void Damage::ApplyAffectDamageChanges(CharData *ch, CharData *victim, bool late_
 			continue;
 		}
 		warded.set(aff->affect_type);
-		for (const auto &action : affects::AffectActions(aff->affect_type).list()) {
-			if (!action.GetTrigger().test(talents_actions::EActionTrigger::kWardDamage)) {
+		ApplyAffectDamageChangesOf(ch, victim, aff->affect_type, late_stage, kAllDamageChanges);
+	}
+	// Флаг без узла аффекта -- например, мигание от способности "Увертливость" (feats.xml, affect="kBlink"):
+	// узла в victim->affected у него нет, но сила эффекта лежит в apply носителя. Такой флаг дает только
+	// изменения с chance= (сила -- значение apply), а не с фиксированным prob: у тех сила -- сам узел.
+	for (const EAffect at : affects::AffectsWithWardDamageChance()) {
+		if (!warded.get(at) && AFF_FLAGGED(victim, at)) {
+			warded.set(at);
+			ApplyAffectDamageChangesOf(ch, victim, at, late_stage, kChanceDamageChangesOnly);
+		}
+	}
+}
+
+namespace {
+
+// Значение apply носителя, которое задает шанс <damage_change chance=>: сила эффекта.
+int DamageChangeChanceStat(const CharData *victim, EApply ap) {
+	switch (ap) {
+		case EApply::kSpelledBlinkPhys: return victim->add_abils.percent_spell_blink_phys;
+		case EApply::kSpelledBlinkMag:  return victim->add_abils.percent_spell_blink_mag;
+		default:                        return 0;
+	}
+}
+
+} // namespace
+
+void Damage::ApplyAffectDamageChangesOf(CharData *ch, CharData *victim, EAffect at, bool late_stage,
+										EDamageChangeSet which) {
+	for (const auto &action : affects::AffectActions(at).list()) {
+		if (!action.GetTrigger().test(talents_actions::EActionTrigger::kWardDamage)) {
+			continue;
+		}
+		const auto &dc = action.GetDamageChange();
+		if (!dc.present) {
+			continue;
+		}
+		if (which == kChanceDamageChangesOnly && dc.chance == EApply::kNone) {
+			continue;
+		}
+		// stage="late" modifiers (shield reductions) run at a separate, later hook so a hardcoded
+		// reflect still reads the pre-reduction damage; the default (early) hook handles the rest.
+		if (dc.late != late_stage) {
+			continue;
+		}
+		if (dam <= 0) {
+			return;
+		}
+		if (dc.type_mask && !(dc.type_mask & (1u << static_cast<unsigned>(dmg_type)))) {
+			continue;
+		}
+		if (dc.element_mask && !(dc.element_mask & (1u << static_cast<unsigned>(element)))) {
+			continue;
+		}
+		const unsigned long long f = flags.to_ullong();   // re-read: a prior change may have edited flags
+		if ((f & dc.flags_present) != dc.flags_present || (f & dc.flags_missing) != 0) {
+			continue;
+		}
+		if (dc.chance != EApply::kNone) {
+			if (number(1, 100) > DamageChangeChanceStat(victim, dc.chance)) {
 				continue;
 			}
-			const auto &dc = action.GetDamageChange();
-			if (!dc.present) {
-				continue;
+		} else if (dc.prob < 100 && number(1, 100) > dc.prob) {
+			continue;
+		}
+		if (dc.var_factor != 0) {
+			const int pct = (dc.var_min == dc.var_max) ? dc.var_min : number(dc.var_min, dc.var_max);
+			dam = dam * (100 + dc.var_factor * pct) / 100;
+			if (dam < 0) {
+				dam = 0;
 			}
-			// stage="late" modifiers (shield reductions) run at a separate, later hook so a hardcoded
-			// reflect still reads the pre-reduction damage; the default (early) hook handles the rest.
-			if (dc.late != late_stage) {
-				continue;
+		}
+		for (int i = 0; i < fight::kHitFlagsNum; ++i) {
+			if (dc.flags_add & (1ULL << i)) {
+				flags.set(i);
 			}
-			if (dc.type_mask && !(dc.type_mask & (1u << static_cast<unsigned>(dmg_type)))) {
-				continue;
+			if (dc.flags_remove & (1ULL << i)) {
+				flags.reset(i);
 			}
-			if (dc.element_mask && !(dc.element_mask & (1u << static_cast<unsigned>(element)))) {
-				continue;
-			}
-			const unsigned long long f = flags.to_ullong();   // re-read: a prior change may have edited flags
-			if ((f & dc.flags_present) != dc.flags_present || (f & dc.flags_missing) != 0) {
-				continue;
-			}
-			if (dc.prob < 100 && number(1, 100) > dc.prob) {
-				continue;
-			}
-			if (dc.var_factor != 0) {
-				const int pct = (dc.var_min == dc.var_max) ? dc.var_min : number(dc.var_min, dc.var_max);
-				dam = dam * (100 + dc.var_factor * pct) / 100;
-				if (dam < 0) {
-					dam = 0;
-				}
-			}
-			for (int i = 0; i < fight::kHitFlagsNum; ++i) {
-				if (dc.flags_add & (1ULL << i)) {
-					flags.set(i);
-				}
-				if (dc.flags_remove & (1ULL << i)) {
-					flags.reset(i);
-				}
-			}
-			// The modification applied: show the affect's own transform flavor (e.g. "the shield softened
-			// the blow"). The bearer is `victim` ($N); the attacker is `ch` ($n). Optional -- empty = silent.
-			if (ch && dc.msg_variant != 2) {
-				using EAMT = affects::EAffectMsgType;
-				const EAffect at = aff->affect_type;
-				const EAMT sc = (dc.msg_variant == 1) ? EAMT::kTransformCritToChar : EAMT::kTransformToChar;
-				const EAMT sv = (dc.msg_variant == 1) ? EAMT::kTransformCritToVict : EAMT::kTransformToVict;
-				const EAMT sr = (dc.msg_variant == 1) ? EAMT::kTransformCritToRoom : EAMT::kTransformToRoom;
-				const std::string &mc = affects::AffectMsgRaw(at, sc);
-				const std::string &mv = affects::AffectMsgRaw(at, sv);
-				const std::string &mr = affects::AffectMsgRaw(at, sr);
-				if (!mc.empty()) { act(mc.c_str(), false, ch, nullptr, victim, kToChar | kToNoBriefShields); }
-				if (!mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | kToNoBriefShields); }
-				if (!mr.empty()) {
-					act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | kToNoBriefShields);
-				}
+		}
+		// The modification applied: show the affect's own transform flavor (e.g. "the shield softened
+		// the blow"). The bearer is `victim` ($N); the attacker is `ch` ($n). Optional -- empty = silent.
+		if (ch && dc.msg_variant != 2) {
+			using EAMT = affects::EAffectMsgType;
+			const EAMT sc = (dc.msg_variant == 1) ? EAMT::kTransformCritToChar : EAMT::kTransformToChar;
+			const EAMT sv = (dc.msg_variant == 1) ? EAMT::kTransformCritToVict : EAMT::kTransformToVict;
+			const EAMT sr = (dc.msg_variant == 1) ? EAMT::kTransformCritToRoom : EAMT::kTransformToRoom;
+			const int brief = (dc.msg_variant == 3) ? 0 : kToNoBriefShields;
+			const std::string &mc = affects::AffectMsgRaw(at, sc);
+			const std::string &mv = affects::AffectMsgRaw(at, sv);
+			const std::string &mr = affects::AffectMsgRaw(at, sr);
+			if (!mc.empty()) { act(mc.c_str(), false, ch, nullptr, victim, kToChar | brief); }
+			if (!mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | brief); }
+			if (!mr.empty()) {
+				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | brief);
 			}
 		}
 	}
@@ -825,8 +814,6 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		if (armor_full_absorb) {
 			return 0;
 		}
-		if (dam > 0)
-			ProcessBlink(ch, victim);
 	}
 
 	// Защитная проверка: участники боя могли быть удалены в ходе обработки щитов/поглощения.
