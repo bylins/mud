@@ -9,6 +9,8 @@
 
 #include <gtest/gtest.h>
 
+#include <set>
+
 // Tests that MobClassesLoader::Load and Reload correctly filter out the
 // <global_vars> XML node and only process <mobclass> elements.
 //
@@ -403,6 +405,19 @@ TEST(MobClassesScheme, CoversShippedConfig) {
 	CheckSchemeCoverage(scheme, doc, "", problems);
 	for (const auto &problem : problems) {
 		ADD_FAILURE() << problem;
+	}
+}
+
+// The shipped file configures every role: a role without its <mobclass> silently falls back to kUndefined.
+TEST(MobClassesShipped, EveryRoleHasClass) {
+	const std::string root = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/";
+	parser_wrapper::DataNode doc(root + "mob_classes.xml");
+	std::set<std::string> ids;
+	for (const auto &node : doc.Children("mobclass")) {
+		ids.insert(node.GetValue("id"));
+	}
+	for (auto role = EMobClass::kUndefined; role < EMobClass::kTotal; ++role) {
+		EXPECT_TRUE(ids.contains(NAME_BY_ITEM(role))) << NAME_BY_ITEM(role);
 	}
 }
 

@@ -50,6 +50,8 @@ enum class EMobClass {
 	kMageDmg,
 	kMageBuff,
 	kHealer,
+	kFighterMage,
+	kMageFighter,
 	kTotal
 };
 

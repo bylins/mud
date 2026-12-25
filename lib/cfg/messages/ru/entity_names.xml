@@ -18,6 +18,8 @@
 		<name id="kMageDmg" val="маг.дамаг"/>
 		<name id="kMageBuff" val="маг.ассист"/>
 		<name id="kHealer" val="хилер"/>
+		<name id="kFighterMage" val="боец-маг"/>
+		<name id="kMageFighter" val="маг-боец"/>
 	</mob_classes>
 	<mob_races>
 		<name id="kBasic" val="Обычный"/>

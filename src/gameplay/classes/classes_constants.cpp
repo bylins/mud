@@ -80,6 +80,8 @@ void init_EMobClass_ITEM_NAMES() {
 	EMobClass_name_by_value[EMobClass::kMageDmg] = "kMageDmg";
 	EMobClass_name_by_value[EMobClass::kMageBuff] = "kMageBuff";
 	EMobClass_name_by_value[EMobClass::kHealer] = "kHealer";
+	EMobClass_name_by_value[EMobClass::kFighterMage] = "kFighterMage";
+	EMobClass_name_by_value[EMobClass::kMageFighter] = "kMageFighter";
 	EMobClass_name_by_value[EMobClass::kTotal] = "kTotal";
 
 	for (const auto &i : EMobClass_name_by_value) {

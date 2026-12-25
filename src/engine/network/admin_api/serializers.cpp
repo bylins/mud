@@ -95,7 +95,7 @@ json SerializeMob(const CharData& mob, int vnum)
 	}
 	mob_obj["death_load"] = death_load_arr;
 
-	// NPC Roles (bitset<9>)
+	// NPC Roles (номера битов)
 	json roles = json::array();
 	for (unsigned i = 0; i < mob.get_role_bits().size(); ++i)
 	{

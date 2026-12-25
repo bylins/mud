@@ -13,6 +13,7 @@
 #include "gameplay/mechanics/dead_load.h"
 #include "engine/db/db.h"
 #include "entities_constants.h"
+#include "gameplay/classes/classes_constants.h"
 #include "engine/structs/bitset_flags.h"
 #include "gameplay/magic/spells_constants.h"  // issue.flags-migration: EExtraAttackFlag for battle_affects
 #include "gameplay/magic/cast_args.h"
@@ -318,7 +319,11 @@ class CharData : public ProtectedCharData {
 	using ptr_t = CharData *;
 	using shared_ptr = std::shared_ptr<CharData>;
 	using char_affects_list_t = std::list<Affect<EApply>::shared_ptr>;
-	using role_t = std::bitset<9>;
+	using role_t = std::bitset<MOB_ROLE_COUNT>;
+	// Роли в данных мира: строка битов, старший слева. Пишется не короче kSavedRoleWidth знаков -- столько
+	// ролей было, пока их не стало больше, -- так что мобы без новых ролей сохраняются как раньше.
+	static constexpr std::size_t kSavedRoleWidth = 9;
+	static std::string RoleToString(const role_t &role);
 	using followers_list_t = std::list<CharData *>;
 
 	CharData();

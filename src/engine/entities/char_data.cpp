@@ -85,7 +85,6 @@ ProtectedCharData &ProtectedCharData::operator=(const ProtectedCharData &rhv) {
 
 CharData::CharData() :
 	chclass_(ECharClass::kUndefined),
-	role_(MOB_ROLE_COUNT),
 	in_room(Rooms::UNDEFINED_ROOM_VNUM),
 	m_wait(~0u),
 	m_master(nullptr),
@@ -1117,6 +1116,13 @@ void CharData::msdp_report(const std::string &name) {
 
 void CharData::cleanup_script() {
 	script->cleanup();
+}
+
+std::string CharData::RoleToString(const role_t &role) {
+	const std::string full = role.to_string();
+	const auto first_one = full.find('1');
+	const std::size_t keep = first_one == std::string::npos ? 0 : full.size() - first_one;
+	return full.substr(full.size() - std::max(keep, kSavedRoleWidth));
 }
 
 const CharData::role_t &CharData::get_role_bits() const {

@@ -4077,7 +4077,7 @@ void YamlWorldDataSource::EmitMobBody(YamlScalarSafeEmitter &yaml, std::ostream 
 	char special_buf[kMaxStringLength];
 	special_buf[0] = '\0';
 	mob.mob_specials.npc_flags.tascii(kFlagPlanes, special_buf, sizeof(special_buf));
-	std::string role_str = mob.get_role().to_string();
+	const std::string role_str = CharData::RoleToString(mob.get_role());
 	{
 		{
 			yaml.Key("enhanced");
@@ -4180,7 +4180,7 @@ void YamlWorldDataSource::EmitMobBody(YamlScalarSafeEmitter &yaml, std::ostream 
 				yaml.Value(std::string(special_buf));
 			}
 
-			if (!role_str.empty() && role_str != "000000000")
+			if (mob.get_role().any())
 			{
 				yaml.Key("role");
 				yaml.Value(role_str);

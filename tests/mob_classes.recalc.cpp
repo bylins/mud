@@ -14,6 +14,7 @@
 #include "engine/entities/room_data.h"
 #include "engine/entities/mob_limits.h"
 #include "engine/db/global_objects.h"
+#include "gameplay/core/constants.h"
 
 #include <gtest/gtest.h>
 
@@ -910,4 +911,27 @@ TEST_F(MobRegularZoneGroups, NoRoles_TrashRoleWrittenOnlyInDungeon) {
 	auto dungeon = MakeMob();
 	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 30, 0, 0));
 	EXPECT_TRUE(dungeon->get_role(RoleBit(EMobClass::kTrash)));
+}
+
+// Roles are written to the world as a bit string at least kSavedRoleWidth (9) long: a mob without the
+// newer roles is saved exactly as before, one with them gets the longer string. Both read back the same.
+TEST(MobRoles, SavedStringKeepsOldWidth) {
+	CharData::role_t boss;
+	boss.set(RoleBit(EMobClass::kBoss));
+	EXPECT_EQ("000000001", CharData::RoleToString(boss));
+	EXPECT_EQ("000000000", CharData::RoleToString(CharData::role_t()));
+
+	CharData::role_t hybrid = boss;
+	hybrid.set(RoleBit(EMobClass::kMageFighter));
+	EXPECT_EQ("10000000001", CharData::RoleToString(hybrid));
+
+	EXPECT_EQ(boss, CharData::role_t(CharData::RoleToString(boss)));
+	EXPECT_EQ(hybrid, CharData::role_t(CharData::RoleToString(hybrid)));
+}
+
+// Every role has a display name (stat, medit, liblist print by bit number).
+TEST(MobRoles, EveryRoleHasDisplayName) {
+	EXPECT_EQ(static_cast<std::size_t>(MOB_ROLE_COUNT), npc_role_types.size());
+	EXPECT_STREQ("боец-маг", npc_role_types.at(RoleBit(EMobClass::kFighterMage)));
+	EXPECT_STREQ("маг-боец", npc_role_types.at(RoleBit(EMobClass::kMageFighter)));
 }

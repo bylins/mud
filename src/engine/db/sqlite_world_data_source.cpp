@@ -1584,7 +1584,7 @@ LoadedMob SqliteWorldDataSource::LoadMobRow(sqlite3_stmt *stmt)
 		mob.mob_specials.npc_flags.from_string((char *)special_bv.c_str());
 	}
 
-	// role (TEXT - bitset<9>)
+	// role (TEXT, строка битов ролей)
 	std::string role_str = GetText(stmt, 56);
 	if (!role_str.empty())
 	{
@@ -3452,9 +3452,9 @@ void SqliteWorldDataSource::SaveMobRecord(int mob_vnum, CharData &mob)
 	}
 	
 	
-	// Role (bitset<9> as TEXT)
-	std::string role_str = mob.get_role().to_string();
-	if (!role_str.empty() && role_str != "000000000")
+	// Role (строка битов ролей)
+	const std::string role_str = CharData::RoleToString(mob.get_role());
+	if (mob.get_role().any())
 	{
 		BindTextKoi(stmt, col++, role_str.c_str());
 	}
