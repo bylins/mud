@@ -29,13 +29,13 @@ struct RecalcZoneArgs {
 // целым числом, перевоплощения и уровень -- в пределах моба. При ошибке -- nullopt и текст в error.
 std::optional<RecalcZoneArgs> ParseRecalcZoneArgs(const std::vector<std::string> &args, std::string &error);
 
-// Пересчитывает мобов зоны данжа и перезагружает её, чтобы уже стоящие мобы получили новые параметры.
-// Общая для поля триггера recalczone и команды пересчитатьзону. Зона не данж или её нет -- false и
-// текст в error, зона не трогается.
-bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error);
+// Перевоплощения и уровень в пределах моба. Нет -- false и текст в error.
+bool CheckRecalcZoneArgs(const RecalcZoneArgs &args, std::string &error);
 
-// Пересчитывает прототипы мобов зоны (без перезагрузки зоны). Нужна dungeons::RecalcDungeonZone (Lua zone:recalc).
-bool RecalcMobParamsInZoneWithLevel(int zone_vnum, int remorts, int set_level, int difficulty);
+// Пересчитывает мобов зоны данжа и перезагружает её, чтобы уже стоящие мобы получили новые параметры.
+// Общая для поля триггера recalczone, команды пересчитатьзону и Lua zone:recalc. Зона не данж, её нет или
+// параметры вне пределов (CheckRecalcZoneArgs) -- false и текст в error, зона не трогается.
+bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error);
 void do_recalc_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/);
 #endif // recalc_mob_HPP__
 

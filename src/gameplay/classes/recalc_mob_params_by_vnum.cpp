@@ -824,18 +824,28 @@ std::optional<RecalcZoneArgs> ParseRecalcZoneArgs(const std::vector<std::string>
 		values[i] = *value;
 	}
 	RecalcZoneArgs result{values[0], values[1], values[2], values[3]};
-	if (!mob_limits::kRemort.Contains(result.remorts)) {
-		error = fmt::format("перевоплощений должно быть от {} до {}", mob_limits::kRemort.min, mob_limits::kRemort.max);
-		return std::nullopt;
-	}
-	if (result.player_level < 1 || result.player_level > mob_limits::kLevel.max) {
-		error = fmt::format("уровень должен быть от 1 до {}", mob_limits::kLevel.max);
+	if (!CheckRecalcZoneArgs(result, error)) {
 		return std::nullopt;
 	}
 	return result;
 }
 
+bool CheckRecalcZoneArgs(const RecalcZoneArgs &args, std::string &error) {
+	if (!mob_limits::kRemort.Contains(args.remorts)) {
+		error = fmt::format("перевоплощений должно быть от {} до {}", mob_limits::kRemort.min, mob_limits::kRemort.max);
+		return false;
+	}
+	if (args.player_level < 1 || args.player_level > mob_limits::kLevel.max) {
+		error = fmt::format("уровень должен быть от 1 до {}", mob_limits::kLevel.max);
+		return false;
+	}
+	return true;
+}
+
 bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error) {
+	if (!CheckRecalcZoneArgs(args, error)) {
+		return false;
+	}
 	if (args.zone_vnum < dungeons::kZoneStartDungeons) {
 		error = fmt::format("пересчёт разрешён только для зон данжей, с номера {}", dungeons::kZoneStartDungeons);
 		return false;
