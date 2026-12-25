@@ -19,6 +19,7 @@
 #include "gameplay/fight/fight_stuff.h"
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/sight.h"
+#include "utils/accum_profiler.h"
 
 bool IsRoomForbidden(RoomData *room) {
 	for (const auto &af: room->affected) {
@@ -69,6 +70,7 @@ void MaybeAutoCastDetection(CharData *victim, CharData *caster) {
 }
 
 void ReactToCast(CharData *victim, CharData *caster, ESpell spell_id) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.react");
 	if (caster == victim)
 		return;
 
@@ -215,6 +217,7 @@ static CharData *MaybeReflectToCaster(CharData *caster, CharData *cvict, ESpell 
 // Each side cast gets its OWN rolls and a fresh context, so its accumulators and reactions are
 // isolated. Loop guard: a spell already in ctx.casting (this chain) is refused.
 EStageResult CastSideSpell(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.side");
 	const auto &sides = ctx.action_or_default().GetSideSpells();
 	if (sides.empty()) {
 		return EStageResult::kSuccess;
@@ -249,6 +252,7 @@ EStageResult CastSideSpell(ActionContext &ctx) {
 // stages (alter-objs / summon / creation / manual) and ReactToCast -- which belong to the
 // cast as a whole, not to a per-action target list.
 ECastResult CastOnTarget(ActionContext &ctx, bool is_entry) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.target");
 	CharData *caster = ctx.caster();
 	CharData *cvict = ctx.cvict;
 	const ESpell spell_id = ctx.spell_id();
@@ -369,6 +373,7 @@ ECastResult CastOnTarget(ActionContext &ctx, bool is_entry) {
 }
 
 void TrySendCastMessages(CharData *ch, CharData *victim, RoomData *room, ESpell spell_id) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.messages");
 	if (room && world[ch->in_room] == room && IsAbleToSay(ch)) {
 		const auto &sheaf = MUD::SpellMessages()[spell_id];
 		if (sheaf.HasMessage(ESpellMsg::kAreaToChar)) {
@@ -385,6 +390,7 @@ void TrySendCastMessages(CharData *ch, CharData *victim, RoomData *room, ESpell 
 // caster moved LAST (so a group recall does not whisk the caster off before the others).
 static std::vector<CharData *> BuildCastRoster(CharData *caster, CharData *victim,
 											   ECastTargets scope) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.roster");
 	std::vector<CharData *> out;
 	if (scope == ECastTargets::kFoes) {
 		target_resolver::FoesRosterType roster{caster, victim,

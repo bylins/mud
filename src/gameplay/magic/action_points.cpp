@@ -11,6 +11,7 @@
 #include "gameplay/fight/pk.h"
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
+#include "utils/accum_profiler.h"
 
 namespace {
 // One row of the category dispatch table; a category whose Amount is not present is skipped.
@@ -127,6 +128,7 @@ void ApplyHeal(CharData *victim, int hit, int extra_percent) {
 }  // namespace
 
 EStageResult CastToPoints(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.points");
 	CharData *const ch = ctx.caster();
 	CharData *const victim = ctx.cvict;
 	const ESpell spell_id = ctx.spell_id();
@@ -233,6 +235,7 @@ EStageResult CastToPoints(ActionContext &ctx) {
 	// whoever heals the bearer with no PvP against the bearer. Fired once per applied category
 	// (a <trigger category=> reacts only to its own) and deduped by affect type.
 	if (ch != victim && !ch->purged() && !victim->purged()) {
+		utils::CAccumScope react_scope(utils::ViolenceProfiler(), "cast.points.react");
 		// Snapshot first: spending a charge may remove an affect and invalidate the iteration.
 		std::vector<EAffect> vtypes;
 		for (const auto &aff : victim->affected) {

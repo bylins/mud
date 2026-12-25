@@ -8,6 +8,7 @@
 #include "engine/db/global_objects.h"
 
 #include <algorithm>
+#include "utils/accum_profiler.h"
 
 double ActionContext::CompetenceBase() const {
 	const double real = potency_.skill_coeff + potency_.stat_coeff;
@@ -82,6 +83,7 @@ bool ActionContext::HasPendingActions() const {
 // patches (nearly all) returns at once and the cast walks the spell's own action list; a per-cast
 // view is built only when the spell has patches AND the caster can use the matching perk.
 void ActionContext::ApplyTalentPatches() {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.patches");
 	if (!caster_) {
 		return;
 	}
