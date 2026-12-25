@@ -1,0 +1,15 @@
+diff --git a/meson.build b/meson.build
+index 48227b0..6bbc30f 100644
+--- a/meson.build
++++ b/meson.build
+@@ -151,7 +151,9 @@ elif host_machine.system() == 'darwin'
+ elif host_machine.system() == 'windows'
+   LJVM_MODE = 'peobj'
+   DASM_FLAGS += ['-D', 'WIN']
+-  HOST_XCFLAGS += '-malign-double'
++  if meson.is_cross_build() and host_machine.cpu_family() == 'x86'
++    HOST_XCFLAGS += '-malign-double'
++  endif
+ else
+   error('unsupported host system: ' + host_machine.system())
+ endif
