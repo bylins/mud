@@ -13,7 +13,7 @@ namespace lua_scripting {
 
 namespace {
 
-constexpr int kMaxLuaProcedureDepth = 512;
+constexpr int kMaxLuaProcedureDepth = 128;
 bool g_fail_next_global_registration_for_testing = false;
 
 bool IsValidTriggerRnum(int rnum)
