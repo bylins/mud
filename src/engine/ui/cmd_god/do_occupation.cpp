@@ -43,7 +43,6 @@ void CheckCharactersInZone(ZoneRnum zone_nr, CharData *ch) {
 	}
 
 	for (; rnum_start <= rnum_stop; rnum_start++) {
-		// num_pc_in_room() использовать нельзя, т.к. считает вместе с иммами.
 		{
 			for (const auto c : world[rnum_start]->people) {
 				if (!c->IsNpc() && (GetRealLevel(c) < kLvlImmortal)) {

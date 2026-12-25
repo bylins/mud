@@ -29,8 +29,6 @@ void activity();
 int check_death_trap(CharData *ch);
 // Проверка комнаты на принадлежность к медленным дт
 bool IsSlowDeathtrap(int rnum);
-// \return true - чара может сразу убить при входе в ванрум
-bool check_tunnel_death(CharData *ch, int room_rnum);
 // Дамаг чаров с бд в ван-румах, \return true - чара убили
 bool tunnel_damage(CharData *ch);
 // Проверка на ледяное слоу-ДТ

@@ -507,6 +507,7 @@ void redit_disp_menu(DescriptorData *d) {
 			 "{}9{}) Вверху      : {}{}\r\n"
 			 "{}A{}) Внизу       : {}{}\r\n"
 			 "{}B{}) Меню экстраописаний\r\n"
+			 "{}C{}) Вместимость : {}{}{}\r\n"
 			 //		"{}Н{}) Ингредиенты : {}{}\r\n"
 			 "{}S{}) Скрипты     : {}{}\r\n"
 			 "{}Q{}) Quit\r\n"
@@ -533,7 +534,11 @@ void redit_disp_menu(DescriptorData *d) {
 			 grn, nrm, cyn,
 			 room->dir_option_proto[EDirection::kDown] && room->dir_option_proto[EDirection::kDown]->to_room() != kNowhere
 			 ? world[room->dir_option_proto[EDirection::kDown]->to_room()]->vnum : kNowhere,
-			 grn, nrm, grn, nrm, cyn,
+			 grn, nrm,
+			 grn, nrm, cyn,
+			 room->capacity > RoomData::kRoomCapacityUnlimited
+			 ? std::to_string(room->capacity) : std::string("без ограничения"), nrm,
+			 grn, nrm, cyn,
 			 !room->proto_script->empty() ? "Set." : "Not Set.",
 			 grn, nrm),
 				  d->character.get());
@@ -650,6 +655,13 @@ void redit_parse(DescriptorData *d, char *arg) {
 					redit_disp_extradesc_menu(d);
 					break;
 
+				case 'c':
+				case 'C':
+					SendMsgToChar("Сколько игроков может быть в комнате одновременно (0 - без ограничения) : ",
+								  d->character.get());
+					OLC_MODE(d) = REDIT_CAPACITY;
+					return;
+
 				case 's':
 				case 'S': dg_olc_script_copy(d);
 					OLC_SCRIPT_EDIT_MODE(d) = SCRIPT_MAIN_MENU;
@@ -702,6 +714,14 @@ void redit_parse(DescriptorData *d, char *arg) {
 				return;
 			} else
 				OLC_ROOM(d)->sector_type = number;
+			break;
+
+		case REDIT_CAPACITY: number = atoi(arg);
+			if (number < 0) {
+				SendMsgToChar("Неверный выбор! Вместимость не может быть отрицательной : ", d->character.get());
+				return;
+			}
+			OLC_ROOM(d)->capacity = number;
 			break;
 
 		case REDIT_EXIT_MENU:

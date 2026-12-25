@@ -394,6 +394,7 @@ Room definitions with descriptions and sector type.
 | name | TEXT | | Room name |
 | description | TEXT | | Room description |
 | sector_id | INTEGER FK | | Sector type → sectors.id |
+| capacity | INTEGER | 0 | Max players in the room at once (0 = unlimited) |
 | enabled | INTEGER | 1 | 0 = skipped by the loader |
 
 ### triggers

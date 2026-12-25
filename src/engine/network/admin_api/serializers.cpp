@@ -324,6 +324,7 @@ json SerializeRoom(RoomData& room, int vnum)
 		room_data["description"] = GlobalObjects::descriptions().get(room.description_num).c_str();
 	}
 	room_data["sector_type"] = static_cast<int>(room.sector_type);
+	room_data["capacity"] = room.capacity;
 
 	// Room flags (4 planes)
 	{

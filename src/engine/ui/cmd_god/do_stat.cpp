@@ -50,6 +50,7 @@
 #include <fmt/format.h>
 #include <fmt/printf.h>
 #include "gameplay/mechanics/sight.h"
+#include "gameplay/mechanics/room_capacity.h"
 
 
 std::string print_special(CharData *mob) {
@@ -1175,6 +1176,11 @@ void do_stat_room(CharData *ch, const int rnum = 0) {
 	rm->flags_sprint(room_flags, sizeof(room_flags), ",");
 	SendMsgToChar(fmt::format("СпецПроцедура: {}, Флаги: {}\r\n",
 							  (rm->func == nullptr) ? "None" : "Exists", room_flags), ch);
+	const int capacity_limit = room_capacity::Limit(rm);
+	if (capacity_limit != RoomData::kRoomCapacityUnlimited) {
+		SendMsgToChar(fmt::format("Вместимость: {} (занято {})\r\n",
+								  capacity_limit, room_capacity::CountOccupants(rm)), ch);
+	}
 
 	SendMsgToChar("Описание:\r\n", ch);
 	SendMsgToChar(GlobalObjects::descriptions().get(rm->description_num), ch);

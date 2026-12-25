@@ -168,16 +168,6 @@ int calc_tunnel_dmg(CharData *ch, int room_rnum) {
 	return 0;
 }
 
-/// \return true - чара может убить сразу при входе в ванрум
-/// предполагается не пускать чара на верную смерть
-bool deathtrap::check_tunnel_death(CharData *ch, int room_rnum) {
-	const int dam = calc_tunnel_dmg(ch, room_rnum);
-	if (dam > 0 && ch->get_hit() <= dam * 2) {
-		return true;
-	}
-	return false;
-}
-
 /// дамаг чаров с бд в ван-румах раз в 2 секунды (SECS_PER_PLAYER_AFFECT)
 /// и просто по факту входа (char_to_room), чтобы не так резво скакали
 bool deathtrap::tunnel_damage(CharData *ch) {

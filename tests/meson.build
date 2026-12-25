@@ -50,6 +50,7 @@ test_sources = files(
     'affect.duration.cpp',
     'appear.equipment.stealth.cpp',
     'fight.switch_on_leave.cpp',
+    'room_capacity.cpp',
     'register.by_email.cpp',
     'charm.bond.extend.cpp',
     'char.offline_timer.cpp',

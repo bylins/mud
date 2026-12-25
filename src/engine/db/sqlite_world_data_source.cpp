@@ -1226,7 +1226,14 @@ std::vector<LoadedRoom> SqliteWorldDataSource::LoadRooms(const std::vector<int> 
 		return {};
 	}
 
-	const char *sql = "SELECT vnum, zone_vnum, name, description, sector_id FROM rooms WHERE enabled = 1 ORDER BY vnum";
+	// Старая world.db может не знать столбца вместимости, если её не удалось дополнить (EnsureSyncTables):
+	// тогда комнаты грузятся без ограничения.
+	EnsureSyncTables();
+	const bool has_capacity = HasColumn("rooms", "capacity");
+	const std::string sql_text = std::string("SELECT vnum, zone_vnum, name, description, sector_id")
+		+ (has_capacity ? ", capacity" : "")
+		+ " FROM rooms WHERE enabled = 1 ORDER BY vnum";
+	const char *sql = sql_text.c_str();
 
 	sqlite3_stmt *stmt;
 	if (sqlite3_prepare_v2(m_db, sql, -1, &stmt, nullptr) != SQLITE_OK)
@@ -1286,6 +1293,10 @@ std::vector<LoadedRoom> SqliteWorldDataSource::LoadRooms(const std::vector<int> 
 		}
 
 		room->sector_type = static_cast<ESector>(sector_id);
+		if (has_capacity)
+		{
+			room->capacity = std::max(RoomData::kRoomCapacityUnlimited, sqlite3_column_int(stmt, 5));
+		}
 
 		result.push_back(LoadedRoom{vnum, room, {}});
 		m_processed_zone_vnums.insert(vnum / 100);
@@ -3096,8 +3107,8 @@ void SqliteWorldDataSource::SaveRoomRecord(RoomData *room)
 	// primary key, so this atomically overwrites any existing row.
 	sqlite3_stmt *stmt = nullptr;
 	const char *insert_sql =
-		"INSERT OR REPLACE INTO rooms (vnum, zone_vnum, name, description, sector_id, enabled) "
-		"VALUES (?, ?, ?, ?, ?, 1)";
+		"INSERT OR REPLACE INTO rooms (vnum, zone_vnum, name, description, sector_id, capacity, enabled) "
+		"VALUES (?, ?, ?, ?, ?, ?, 1)";
 
 	if (sqlite3_prepare_v2(m_db, insert_sql, -1, &stmt, nullptr) != SQLITE_OK)
 	{
@@ -3112,6 +3123,7 @@ void SqliteWorldDataSource::SaveRoomRecord(RoomData *room)
 	std::string description = GlobalObjects::descriptions().get(room->description_num);
 	BindTextKoi(stmt, 4, description.c_str());
 	sqlite3_bind_int(stmt, 5, static_cast<int>(room->sector_type));
+	sqlite3_bind_int(stmt, 6, room->capacity);
 
 	int rc = sqlite3_step(stmt);
 	if (rc != SQLITE_DONE)

@@ -136,6 +136,11 @@ std::string SerializeRoom(const RoomData *room)
 	oss << room->vnum << "|";
 	// zone_rn excluded - runtime index
 	oss << room->sector_type << "|";
+	// Вместимость -- только ограниченная, чтобы суммы комнат без нее не изменились.
+	if (room->capacity > RoomData::kRoomCapacityUnlimited)
+	{
+		oss << "capacity:" << room->capacity << "|";
+	}
 	if (room->name)
 	{
 		oss << room->name;
