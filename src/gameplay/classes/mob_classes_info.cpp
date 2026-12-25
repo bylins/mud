@@ -255,7 +255,7 @@ namespace {
     // так старый формат (low_increment, threshold_mort, increment) не прочитается молча как нули.
     MobClassInfo::ParametersData ReadParametersData(const DataNode &node) {
         for (const auto &[key, value] : node.Attributes()) {
-            if (key == "id" || key == "base" || key == "deviation_type" || key == "deviation"
+            if (key == "id" || key == "base" || key == "deviation_type" || key == "deviation" || key == "max"
                 || std::find_if(std::begin(kParamIncrements), std::end(kParamIncrements),
                                 [&key](const char *name) { return key == name; }) != std::end(kParamIncrements)) {
                 continue;
@@ -272,6 +272,9 @@ namespace {
         const char *deviation_type = node.GetValue("deviation_type");
         data.deviation_type = *deviation_type ? parse::ReadAsInt(deviation_type) : 0;
         data.deviation = static_cast<float>(ReadOptionalDouble(node, "deviation"));
+        if (const char *max = node.GetValue("max"); *max) {
+            data.max = parse::ReadAsInt(max);
+        }
         return data;
     }
 
@@ -385,8 +388,13 @@ int MobClassInfo::ParametersData::Calc(int level, int remorts) const {
         + high_level_increment * high
         + remorts * (remort_increment + low_level_remort_increment * low + high_level_remort_increment * high);
     // Прибавки пишутся десятичными дробями, а 0.7 в двоичном виде -- 0.6999...: ровная половина вроде 3.5
-    // иначе округлилась бы вниз. Сдвигаем на крошку от нуля, чтобы половина округлялась как записана.
-    return static_cast<int>(std::lround(value + std::copysign(kRoundingNudge, value)));
+    // иначе округлилась бы вниз, а 7 при округлении вниз стала бы 6. Сдвигаем на крошку от нуля, чтобы
+    // значение округлялось как записано.
+    const double nudged = value + std::copysign(kRoundingNudge, value);
+    if (rounding == ERounding::kFloor) {
+        return static_cast<int>(std::floor(nudged));
+    }
+    return static_cast<int>(std::lround(nudged));
 }
 
 // ------- Loader -------
@@ -567,6 +575,8 @@ void MobClassInfoBuilder::ParseBaseStats(ItemPtr &info, DataNode &node) {
         try {
             id = parse::ReadAsConstant<EBaseStat>(RequiredAttr(stat_node, "id"));
             stat_data = ReadParametersData(stat_node);
+            // Характеристики игрока считаются с округлением вниз, и класс моба повторяет их.
+            stat_data.rounding = MobClassInfo::ParametersData::ERounding::kFloor;
         } catch (const std::exception &e) {
             std::ostringstream out;
             out << "Incorrect base stat format (wrong value: " << e.what() << ").";
@@ -844,7 +854,7 @@ namespace {
 void AddParamHeader(table_wrapper::Table &table, const char *first_column) {
     table << table_wrapper::kHeader
           << first_column << "Base" << "LowLvl" << "HighLvl" << "Rem" << "LowLvlRem" << "HighLvlRem"
-          << "Grad" << "Deviation"
+          << "Grad" << "Deviation" << "Max"
           << table_wrapper::kEndRow;
 }
 
@@ -858,6 +868,7 @@ void AddParamRow(table_wrapper::Table &table, const std::string &name, const Mob
           << data.high_level_remort_increment
           << DeviationTypeToString(data.deviation_type)
           << data.deviation
+          << (data.max ? std::to_string(*data.max) : std::string("-"))
           << table_wrapper::kEndRow;
 }
 

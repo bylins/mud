@@ -13,6 +13,7 @@
          способности автора остаются. Группы, которой здесь нет, пересчёт в обычной зоне не трогает. В данже
          пересчитываются все группы, ровно по таблице. -->
     <regular_zone_groups>
+        <group id="base_stats"/>
         <group id="resistances"/>
         <group id="skills" mode="exact"/>
         <group id="spells" mode="exact"/>
@@ -39,12 +40,12 @@
     <mobclass id="kUndefined" mode="kEnabled">
         <name eng="Undefined"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="15" remort_increment="1"/>
+            <stat id="kDex" base="15" remort_increment="1"/>
+            <stat id="kCon" base="15" remort_increment="1"/>
+            <stat id="kWis" base="15" remort_increment="1"/>
+            <stat id="kInt" base="15" remort_increment="1"/>
+            <stat id="kCha" base="15" remort_increment="1"/>
         </base_stats>
 
         <savings>
@@ -135,12 +136,12 @@
     <mobclass id="kBoss" mode="kEnabled">
         <name eng="Boss"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="25" remort_increment="2"/>
+            <stat id="kDex" base="25" remort_increment="2"/>
+            <stat id="kCon" base="25" remort_increment="2"/>
+            <stat id="kWis" base="25" remort_increment="2"/>
+            <stat id="kInt" base="25" remort_increment="2"/>
+            <stat id="kCha" base="25" remort_increment="2"/>
         </base_stats>
 
         <savings>
@@ -231,12 +232,12 @@
     <mobclass id="kTrash" mode="kEnabled">
         <name eng="Trash"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="20" remort_increment="2"/>
+            <stat id="kDex" base="20" remort_increment="2"/>
+            <stat id="kCon" base="15" remort_increment="1.4"/>
+            <stat id="kWis" base="20" remort_increment="2"/>
+            <stat id="kInt" base="15" remort_increment="1.4"/>
+            <stat id="kCha" base="15" remort_increment="1.4"/>
         </base_stats>
 
         <savings>
@@ -327,12 +328,12 @@
     <mobclass id="kTank" mode="kEnabled">
         <name eng="Tank"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="23" remort_increment="1.4" max="75"/>
+            <stat id="kDex" base="17" remort_increment="2" max="90"/>
+            <stat id="kCon" base="23" remort_increment="2" max="90"/>
+            <stat id="kWis" base="10" remort_increment="1" max="100"/>
+            <stat id="kInt" base="14" remort_increment="1" max="50"/>
+            <stat id="kCha" base="8" remort_increment="1" max="50"/>
         </base_stats>
 
         <savings>
@@ -423,12 +424,12 @@
     <mobclass id="kMelleeDmg" mode="kEnabled">
         <name eng="MelleeDmg"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="25" remort_increment="2" max="90"/>
+            <stat id="kDex" base="17" remort_increment="2" max="50"/>
+            <stat id="kCon" base="20" remort_increment="1.7" max="90"/>
+            <stat id="kWis" base="9" remort_increment="1" max="100"/>
+            <stat id="kInt" base="12" remort_increment="1" max="50"/>
+            <stat id="kCha" base="12" remort_increment="1" max="50"/>
         </base_stats>
 
         <savings>
@@ -519,12 +520,12 @@
     <mobclass id="kArcher" mode="kEnabled">
         <name eng="Archer"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="25" remort_increment="2" max="50"/>
+            <stat id="kDex" base="21" remort_increment="2" max="90"/>
+            <stat id="kCon" base="16" remort_increment="1.7" max="75"/>
+            <stat id="kWis" base="12" remort_increment="1" max="100"/>
+            <stat id="kInt" base="11" remort_increment="1" max="50"/>
+            <stat id="kCha" base="10" remort_increment="1" max="50"/>
         </base_stats>
 
         <savings>
@@ -615,12 +616,12 @@
     <mobclass id="kRogue" mode="kEnabled">
         <name eng="Rogue"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="22" remort_increment="2" max="75"/>
+            <stat id="kDex" base="24" remort_increment="2" max="90"/>
+            <stat id="kCon" base="17" remort_increment="1.7" max="75"/>
+            <stat id="kWis" base="12" remort_increment="1" max="100"/>
+            <stat id="kInt" base="11" remort_increment="1" max="50"/>
+            <stat id="kCha" base="9" remort_increment="1" max="90"/>
         </base_stats>
 
         <savings>
@@ -711,12 +712,12 @@
     <mobclass id="kMageDmg" mode="kEnabled">
         <name eng="MageDmg"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="11" remort_increment="1" max="50"/>
+            <stat id="kDex" base="10" remort_increment="1" max="50"/>
+            <stat id="kCon" base="13" remort_increment="1.4" max="50"/>
+            <stat id="kWis" base="23" remort_increment="2" max="100"/>
+            <stat id="kInt" base="25" remort_increment="1.7" max="100"/>
+            <stat id="kCha" base="13" remort_increment="1" max="50"/>
         </base_stats>
 
         <savings>
@@ -807,12 +808,12 @@
     <mobclass id="kMageBuff" mode="kEnabled">
         <name eng="MageBuff"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="11" remort_increment="1" max="50"/>
+            <stat id="kDex" base="10" remort_increment="1" max="50"/>
+            <stat id="kCon" base="13" remort_increment="1.4" max="50"/>
+            <stat id="kWis" base="23" remort_increment="1.7" max="100"/>
+            <stat id="kInt" base="25" remort_increment="2" max="100"/>
+            <stat id="kCha" base="13" remort_increment="1" max="99"/>
         </base_stats>
 
         <savings>
@@ -903,12 +904,12 @@
     <mobclass id="kHealer" mode="kEnabled">
         <name eng="Healer"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kStr" base="14" remort_increment="1.4" max="50"/>
+            <stat id="kDex" base="10" remort_increment="1" max="50"/>
+            <stat id="kCon" base="12" remort_increment="1" max="75"/>
+            <stat id="kWis" base="25" remort_increment="2" max="100"/>
+            <stat id="kInt" base="24" remort_increment="1.7" max="100"/>
+            <stat id="kCha" base="10" remort_increment="1" max="50"/>
         </base_stats>
 
         <savings>

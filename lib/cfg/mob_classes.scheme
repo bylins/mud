@@ -92,7 +92,7 @@
 		<attr name="eng" type="string" desc="Английское имя"/>
 	</tag>
 
-	<tag name="base_stats" desc="Основные характеристики">
+	<tag name="base_stats" desc="Основные характеристики (формула округляется вниз)">
 		<child tag="stat" multiple="Y"/>
 	</tag>
 
@@ -106,6 +106,7 @@
 		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
 		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
 		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
 	</tag>
 
 	<tag name="savings" desc="Спасброски (меньше — лучше)">
@@ -122,6 +123,7 @@
 		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
 		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
 		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
 	</tag>
 
 	<tag name="resistances" desc="Сопротивления (MR, PR, AR — в npc_resistances)">
@@ -138,6 +140,7 @@
 		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
 		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
 		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
 	</tag>
 
 	<tag name="npc_resistances" desc="Сопротивления мобов: MR, PR, AR">
@@ -154,6 +157,7 @@
 		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
 		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
 		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
 	</tag>
 
 	<tag name="combat_stats" desc="Боевые параметры">
@@ -170,6 +174,7 @@
 		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
 		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
 		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
 	</tag>
 
 	<tag name="skills" desc="Умения: доля предела умения на уровне и перевоплощениях моба">
@@ -199,6 +204,7 @@
 		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
 		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
 		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
 	</tag>
 
 	<tag name="other_spells" desc="Заряды для заклинаний моба, которых класс не перечисляет (нет — такие заклинания не меняются)">
@@ -210,6 +216,7 @@
 		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
 		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
 		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
 	</tag>
 
 	<tag name="feats" desc="Способности">

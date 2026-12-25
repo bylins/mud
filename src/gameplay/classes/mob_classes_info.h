@@ -122,8 +122,15 @@ public:
         int deviation_type{0};
         // на сколько отклоняемся
         float deviation{0.f};
+        // Предел значения (атрибут max): с отклонением параметр не выше него. Нет -- не ограничен.
+        std::optional<int> max;
 
-        // Значение на уровне level с remorts перевоплощениями, без отклонения.
+        // Как формула округляется до целого. Основные характеристики округляются вниз, остальное -- до
+        // ближайшего.
+        enum class ERounding { kNearest, kFloor };
+        ERounding rounding{ERounding::kNearest};
+
+        // Значение на уровне level с remorts перевоплощениями, без отклонения и предела.
         [[nodiscard]] int Calc(int level, int remorts) const;
     };
 

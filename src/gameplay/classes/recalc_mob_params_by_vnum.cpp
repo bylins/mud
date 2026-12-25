@@ -115,6 +115,12 @@ static int ApplyDeviation(const mob_classes::MobClassInfo::ParametersData *param
 	return value;
 }
 
+// Значение параметра класса: формула, отклонение и предел max класса (если задан).
+static int RollParam(const mob_classes::MobClassInfo::ParametersData &data, int level, int remorts) {
+	const int value = ApplyDeviation(&data, data.Calc(level, remorts));
+	return data.max ? std::min(value, *data.max) : value;
+}
+
 // Доля предела умения по классу с отклонением, в процентах.
 static double RollSkillPercent(const mob_classes::MobClassInfo::SkillData &data) {
 	const int deviation = data.deviation == 0 ? 0 : number(-data.deviation, data.deviation);
@@ -501,7 +507,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 	// Значение параметра по классу роли, обрезанное пределами моба.
 	auto calc_param = [level, mob_remorts](const mob_classes::MobClassInfo::ParametersData &data,
 											 const mob_limits::Range &range) {
-		return range.Clamp(ApplyDeviation(&data, data.Calc(level, mob_remorts)));
+		return range.Clamp(RollParam(data, level, mob_remorts));
 	};
 	// Предлагает значение роли, если её класс параметр задаёт.
 	auto offer = [&calc_param](bool configured,
@@ -522,7 +528,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 
 		// -------- Базовые статы --------
 		for (const auto &[id, data] : info->base_stats_map) {
-			const int value = std::max(0, ApplyDeviation(&data, data.Calc(level, mob_remorts)));
+			const int value = std::max(0, RollParam(data, level, mob_remorts));
 			const auto it = best_base.find(id);
 			if (it == best_base.end() || value > it->second) {
 				best_base[id] = value;
@@ -531,7 +537,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 
 		// -------- Сависы: лучший -- меньший --------
 		for (const auto &[id, data] : info->savings_map) {
-			const int value = ApplyDeviation(&data, data.Calc(level, mob_remorts));
+			const int value = RollParam(data, level, mob_remorts);
 			const auto it = desired_savings.find(id);
 			if (it == desired_savings.end() || value < it->second) {
 				desired_savings[id] = value;
@@ -562,8 +568,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		offer(info->has_size, info->size, mob_limits::kSize, best.size);
 		if (info->has_exp) {
 			// Опыт считается по уровню игрока, а не моба.
-			const int exp_value = info->exp.Calc(player_level_for_exp, exp_remorts);
-			best.exp.Offer(std::max(0, ApplyDeviation(&info->exp, exp_value)));
+			best.exp.Offer(std::max(0, RollParam(info->exp, player_level_for_exp, exp_remorts)));
 		}
 		offer(info->has_likes_work, info->likes_work, mob_limits::kLikeWork, best.likes_work);
 		offer(info->has_phys_damage, info->phys_damage, mob_limits::kDamagePercent, best.phys_damage);
@@ -587,10 +592,10 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		if (info->other_spells) {
 			const auto &data = *info->other_spells;
 			best_default_spell = std::max(best_default_spell,
-				mob_limits::kSpellCharges.Clamp(ApplyDeviation(&data, data.Calc(level, mob_remorts))));
+				mob_limits::kSpellCharges.Clamp(RollParam(data, level, mob_remorts)));
 		}
 		for (const auto &[spell_id, data] : info->mob_spells_map) {
-			const int charges = mob_limits::kSpellCharges.Clamp(ApplyDeviation(&data, data.Calc(level, mob_remorts)));
+			const int charges = mob_limits::kSpellCharges.Clamp(RollParam(data, level, mob_remorts));
 			if (charges > 0) {
 				auto pit = planned_spells.find(spell_id);
 				if (pit == planned_spells.end() || charges > pit->second) {

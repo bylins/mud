@@ -678,6 +678,41 @@ TEST_F(MobAutobalance, UncountedInstance_UsesPrototype) {
 
 // Skills from <skills> are a share of the skill cap without wisdom: skill_cap::LevelCap, that is
 // (80 + 5 * remorts) * level / 30 with the level no higher than 30, then the cap of the skill itself.
+// Base stats repeat a player's: the formula is rounded down, and a class cap (max) stops it.
+class MobClassBaseStats : public MobClassesRecalc {
+ protected:
+	void SetUp() override {
+		MobClassesRecalc::SetUp();
+		LoadClasses("data/mob_classes/test_base_stats.xml");
+	}
+
+	static CharData::shared_ptr Recalc(int remorts) {
+		auto mob = MakeMob();
+		mob->set_role(RoleBit(EMobClass::kTrash), true);
+		EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 20, remorts, 0));
+		return mob;
+	}
+};
+
+// 10 + 0.7 * 3 = 12.1 and 10 + 0.7 * 5 = 13.5: down, to 12 and 13 (to the nearest, 13.5 would be 14).
+// A whole value stays whole: 10 + 0.7 * 10 = 17, not 16 from a binary 16.999...
+TEST_F(MobClassBaseStats, RoundedDown) {
+	EXPECT_EQ(12, Recalc(3)->GetInbornDex());
+	EXPECT_EQ(13, Recalc(5)->GetInbornDex());
+	EXPECT_EQ(17, Recalc(10)->GetInbornDex());
+}
+
+// 20 + 1.7 * 5 = 28.5 -> 28; 20 + 1.7 * 10 = 37, but max is 30.
+TEST_F(MobClassBaseStats, StopsAtMax) {
+	EXPECT_EQ(28, Recalc(5)->GetInbornStr());
+	EXPECT_EQ(30, Recalc(10)->GetInbornStr());
+}
+
+// Other parameters still round to the nearest: 10 + 0.5 * 5 = 12.5 -> 13.
+TEST_F(MobClassBaseStats, OtherParamsRoundToNearest) {
+	EXPECT_EQ(13, GET_RESIST(Recalc(5).get(), EResist::kFire));
+}
+
 class MobClassSkills : public MobClassesRecalc {
  protected:
 	void SetUp() override {

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: base stats are rounded down and stop at max. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+    </regular_zone_groups>
+    <mobclass id="kTrash" mode="kEnabled">
+        <base_stats>
+            <stat id="kStr" base="20" remort_increment="1.7" max="30"/>
+            <stat id="kDex" base="10" remort_increment="0.7"/>
+        </base_stats>
+        <resistances>
+            <resistance id="kFire" base="10" remort_increment="0.5"/>
+        </resistances>
+    </mobclass>
+</mob_classes>
