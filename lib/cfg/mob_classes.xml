@@ -39,12 +39,12 @@
     <mobclass id="kUndefined" mode="kEnabled">
         <name eng="Undefined"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -67,7 +67,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -89,16 +89,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -135,12 +135,12 @@
     <mobclass id="kBoss" mode="kEnabled">
         <name eng="Boss"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -163,7 +163,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -185,16 +185,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -231,12 +231,12 @@
     <mobclass id="kTrash" mode="kEnabled">
         <name eng="Trash"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -259,7 +259,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -281,16 +281,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -327,12 +327,12 @@
     <mobclass id="kTank" mode="kEnabled">
         <name eng="Tank"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -355,7 +355,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -377,16 +377,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -423,12 +423,12 @@
     <mobclass id="kMelleeDmg" mode="kEnabled">
         <name eng="MelleeDmg"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -451,7 +451,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -473,16 +473,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -519,12 +519,12 @@
     <mobclass id="kArcher" mode="kEnabled">
         <name eng="Archer"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -547,7 +547,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -569,16 +569,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -615,12 +615,12 @@
     <mobclass id="kRogue" mode="kEnabled">
         <name eng="Rogue"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -644,7 +644,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -666,16 +666,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -711,12 +711,12 @@
     <mobclass id="kMageDmg" mode="kEnabled">
         <name eng="MageDmg"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -739,7 +739,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -761,16 +761,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -807,12 +807,12 @@
     <mobclass id="kMageBuff" mode="kEnabled">
         <name eng="MageBuff"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -835,7 +835,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -857,16 +857,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
@@ -903,12 +903,12 @@
     <mobclass id="kHealer" mode="kEnabled">
         <name eng="Healer"/>
         <base_stats>
-            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <stat id="kStr" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kDex" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCon" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kWis" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kInt" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <stat id="kCha" base="0.5" low_level_increment="0.5" high_level_increment="0.5" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
         </base_stats>
 
         <savings>
@@ -931,7 +931,7 @@
         </skills>
 
         <spells>
-            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.013" low_level_remort_increment="0.013" high_level_remort_increment="0.013"/>
         </spells>
 
         <resistances>
@@ -953,16 +953,16 @@
         <combat_stats>
             <param id="kArmour" base="0"/>
             <param id="kAbsorb" base="0"/>
-            <param id="kDamNoDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kDamSizeDice" base="0.1333333333" low_level_increment="0.1333333333" high_level_increment="0.1333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kHitroll" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
-            <param id="kDamroll" base="0.0333333333" low_level_increment="0.0333333333" high_level_increment="0.0333333333" remort_increment="0.0166666667" low_level_remort_increment="0.0166666667" high_level_remort_increment="0.0166666667"/>
-            <param id="kMorale" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kInitiative" base="-0.2333333333" low_level_increment="-0.2333333333" high_level_increment="-0.2333333333"/>
-            <param id="kCastSuccess" base="0" remort_increment="0.0333333333" low_level_remort_increment="0.0333333333" high_level_remort_increment="0.0333333333"/>
+            <param id="kDamNoDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kDamSizeDice" base="0.133" low_level_increment="0.133" high_level_increment="0.133" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kHitroll" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
+            <param id="kDamroll" base="0.033" low_level_increment="0.033" high_level_increment="0.033" remort_increment="0.017" low_level_remort_increment="0.017" high_level_remort_increment="0.017"/>
+            <param id="kMorale" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kInitiative" base="-0.233" low_level_increment="-0.233" high_level_increment="-0.233"/>
+            <param id="kCastSuccess" base="0" remort_increment="0.033" low_level_remort_increment="0.033" high_level_remort_increment="0.033"/>
             <param id="kHitPoints" base="60" low_level_increment="60" high_level_increment="60" remort_increment="2" low_level_remort_increment="2" high_level_remort_increment="2"/>
-            <param id="kSize" base="0.3333333333" low_level_increment="0.3333333333" high_level_increment="0.3333333333"/>
-            <param id="kExp" base="3333.3333333333" low_level_increment="3333.3333333333" high_level_increment="3333.3333333333"/>
+            <param id="kSize" base="0.333" low_level_increment="0.333" high_level_increment="0.333"/>
+            <param id="kExp" base="3333.333" low_level_increment="3333.333" high_level_increment="3333.333"/>
             <param id="kLikesWork" base="0.5" low_level_increment="0.5" high_level_increment="0.5"/>
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>

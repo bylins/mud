@@ -36,12 +36,17 @@ The fourth stage: the share for the mob's skills its class does not list moves f
 not list move from <spell id="kUndefined" .../> to <other_spells .../> in the same place, the formula
 attributes kept.
 
-The stages run as needed: a file in the oldest format goes through all four, a converted one only
+The fifth stage: the formula values (base and the increments) of stat, saving, resistance, param, spell
+and other_spells are rounded to --decimals places (3 by default). The first stage writes thirtieths
+(0.0333333333 is 1/30); with 3 places a parameter changes by at most 2 points at 150 remorts, and a value
+that lands exactly on .5 may round the other way.
+
+The stages run as needed: a file in the oldest format goes through all five, a converted one only
 through those it still needs.
 
 The file is rewritten as text: comments and layout stay as they are.
 
-Usage: convert_mob_classes.py <input> [-o <output>]   (without -o the input is rewritten in place)
+Usage: convert_mob_classes.py <input> [-o <output>] [--decimals N]   (without -o the input is rewritten in place)
 """
 
 import argparse
@@ -67,6 +72,11 @@ NPC_RESISTS = ('kMagicResist', 'kPhysicResist', 'kAffectResist')
 NPC_RESIST_LINE_RE = re.compile(r'[ \t]*<resistance\b[^>]*\bid="(%s)"[^>]*/>[ \t]*\n' % '|'.join(NPC_RESISTS))
 OTHER_SKILL_LINE_RE = re.compile(r'[ \t]*<skill\b([^>]*\bid="kUndefined"[^>]*?)\s*/>[ \t]*\n')
 SKILLS_OPEN_RE = re.compile(r'<skills>')
+FORMULA_KEYS = ('base', 'low_level_increment', 'high_level_increment', 'remort_increment',
+                'low_level_remort_increment', 'high_level_remort_increment')
+FORMULA_TAG_RE = re.compile(r'<(?:stat|saving|resistance|param|spell|other_spells)\b[^>]*?/>')
+FORMULA_ATTR_RE = re.compile(r'\b(%s)="(-?\d+\.\d+)"' % '|'.join(FORMULA_KEYS))
+DEFAULT_DECIMALS = 3
 OTHER_SPELL_RE = re.compile(r'<spell\b(?P<before>[^>]*?)\s+id="kUndefined"(?P<after>[^>]*?)\s*/>')
 RESISTANCES_RE = re.compile(r'(?P<indent>[ \t]*)<resistances>.*?</resistances>[ \t]*\n', re.S)
 REGULAR_ZONE_GROUPS = '''<!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа —
@@ -92,8 +102,15 @@ def attrs_of(text):
     return dict(ATTR_RE.findall(text))
 
 
+def short(value, decimals):
+    text = ('%.*f' % (decimals, value)).rstrip('0').rstrip('.')
+    return '0' if text in ('', '-0') else text
+
+
 class Converter:
-    def __init__(self):
+    def __init__(self, decimals=DEFAULT_DECIMALS):
+        self.decimals = decimals
+        self.rounded = 0
         self.params = 0
         self.feats = 0
         self.approximated = []
@@ -220,6 +237,19 @@ class Converter:
             return '<other_spells%s%s/>' % (match.group('before'), match.group('after'))
         return OTHER_SPELL_RE.sub(replace, block)
 
+    def long_values(self, text):
+        return any(len(value.split('.')[1]) > self.decimals
+                   for tag in FORMULA_TAG_RE.finditer(text) for _, value in FORMULA_ATTR_RE.findall(tag.group(0)))
+
+    def round_formula(self, text):
+        def attr(match):
+            value = match.group(2)
+            if len(value.split('.')[1]) <= self.decimals:
+                return match.group(0)
+            self.rounded += 1
+            return '%s="%s"' % (match.group(1), short(float(value), self.decimals))
+        return FORMULA_TAG_RE.sub(lambda tag: FORMULA_ATTR_RE.sub(attr, tag.group(0)), text)
+
     def add_regular_zone_groups(self, text):
         if '<regular_zone_groups>' in text:
             return text
@@ -247,7 +277,9 @@ class Converter:
         old_resists = any(NPC_RESIST_LINE_RE.search(m.group(0)) for m in RESISTANCES_RE.finditer(text))
         no_groups = '<regular_zone_groups>' not in text
         old_other = OTHER_SKILL_LINE_RE.search(text) is not None or OTHER_SPELL_RE.search(text) is not None
-        if not old_params and not old_skills and not old_resists and not no_groups and not old_other:
+        long_values = self.long_values(text)
+        if not old_params and not old_skills and not old_resists and not no_groups and not old_other \
+                and not long_values:
             sys.exit('the file is already in the new format')
         if old_params:
             text = self.convert_global_vars(text)
@@ -255,26 +287,28 @@ class Converter:
                                                                  PARAM_RE.sub(self.convert_param, block)))
         text = self.by_class(text, lambda block: self.move_other_spells(self.move_other_skills(
             self.move_npc_resists(SKILL_RE.sub(self.convert_skill, block)))))
-        return self.add_regular_zone_groups(text)
+        return self.round_formula(self.add_regular_zone_groups(text))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('input')
     parser.add_argument('-o', '--output')
+    parser.add_argument('--decimals', type=int, default=DEFAULT_DECIMALS,
+                        help='decimal places of the formula values (default %(default)s)')
     args = parser.parse_args()
 
     with open(args.input, encoding='utf-8') as f:
         text = f.read()
-    converter = Converter()
+    converter = Converter(args.decimals)
     result = converter.convert(text)
     with open(args.output or args.input, 'w', encoding='utf-8') as f:
         f.write(result)
 
     print('%d parameters, %d feats, %d skills converted, %d npc resistances moved, %d other-skill shares and '
-          '%d other-spell charges moved%s.'
+          '%d other-spell charges moved, %d formula values rounded to %d decimals%s.'
           % (converter.params, converter.feats, converter.skills, converter.npc_resists, converter.other_skills,
-             converter.other_spells,
+             converter.other_spells, converter.rounded, converter.decimals,
              ', <regular_zone_groups> added' if converter.added_groups else ''), file=sys.stderr)
     if converter.approximated:
         print('%d parameters had two remort slopes; the low slope is kept, exact up to the threshold:'
