@@ -132,6 +132,7 @@ test_sources = files(
     'world_checksum_serialization.cpp',
     'world_revision.cpp',
     'world_objects.unique_id_index.cpp',
+    'illumination.darkness_scope.cpp',
     'dg_string_matching.cpp',
     'dg_apply_names.cpp',
     'affect_short_desc_lookup.cpp',
