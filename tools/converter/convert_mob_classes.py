@@ -30,7 +30,13 @@ The third stage: MR, PR and AR (kMagicResist, kPhysicResist, kAffectResist) move
 their own <npc_resistances> section, right after it, and a file without <regular_zone_groups> gets the
 shipped list after <global_vars>: resistances (floor), skills and spells (exact).
 
-The stages run as needed: a file in the oldest format goes through all three, a converted one only
+The fourth stage: the share for the mob's skills its class does not list moves from the
+<skill id="kUndefined" cap_percent="..." deviation="..."/> line to attributes of <skills>:
+<skills other_cap_percent="..." other_deviation="...">. The charges for the mob's spells its class does
+not list move from <spell id="kUndefined" .../> to <other_spells .../> in the same place, the formula
+attributes kept.
+
+The stages run as needed: a file in the oldest format goes through all four, a converted one only
 through those it still needs.
 
 The file is rewritten as text: comments and layout stay as they are.
@@ -59,11 +65,14 @@ LOW_LEVEL_THRESHOLD = 25
 SKILL_RE = re.compile(r'<skill\b([^>]*?)\s*/>')
 NPC_RESISTS = ('kMagicResist', 'kPhysicResist', 'kAffectResist')
 NPC_RESIST_LINE_RE = re.compile(r'[ \t]*<resistance\b[^>]*\bid="(%s)"[^>]*/>[ \t]*\n' % '|'.join(NPC_RESISTS))
+OTHER_SKILL_LINE_RE = re.compile(r'[ \t]*<skill\b([^>]*\bid="kUndefined"[^>]*?)\s*/>[ \t]*\n')
+SKILLS_OPEN_RE = re.compile(r'<skills>')
+OTHER_SPELL_RE = re.compile(r'<spell\b(?P<before>[^>]*?)\s+id="kUndefined"(?P<after>[^>]*?)\s*/>')
 RESISTANCES_RE = re.compile(r'(?P<indent>[ \t]*)<resistances>.*?</resistances>[ \t]*\n', re.S)
-REGULAR_ZONE_GROUPS = '''<!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа --
+REGULAR_ZONE_GROUPS = '''<!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа —
      раздел <mobclass> с тем же именем: base_stats, savings, resistances, npc_resistances, combat_stats,
-     skills, spells, feats. mode="floor" (по умолчанию) -- не хуже таблицы: своё значение моба остаётся,
-     если оно лучше; mode="exact" -- ровно по таблице. Ничего не убирается: умения, заклинания и
+     skills, spells, feats. mode="floor" (по умолчанию) — не хуже таблицы: своё значение моба остаётся,
+     если оно лучше; mode="exact" — ровно по таблице. Ничего не убирается: умения, заклинания и
      способности автора остаются. Группы, которой здесь нет, пересчёт в обычной зоне не трогает. В данже
      пересчитываются все группы, ровно по таблице. -->
 <regular_zone_groups>
@@ -91,6 +100,8 @@ class Converter:
         self.skills = 0
         self.skill_growth = []
         self.npc_resists = 0
+        self.other_skills = 0
+        self.other_spells = 0
         self.added_groups = False
         self.mob_class = '?'
 
@@ -188,6 +199,27 @@ class Converter:
         section = '%s<npc_resistances>\n%s%s</npc_resistances>\n' % (indent, ''.join(moved), indent)
         return block[:match.start()] + rest + section + block[match.end():]
 
+    def move_other_skills(self, block):
+        line = OTHER_SKILL_LINE_RE.search(block)
+        if not line:
+            return block
+        opening = SKILLS_OPEN_RE.search(block)
+        if not opening or opening.start() > line.start():
+            sys.exit('%s: <skill id="kUndefined"> outside a plain <skills> tag' % self.mob_class)
+        attrs = attrs_of(line.group(1))
+        text = 'other_cap_percent="%s"' % attrs['cap_percent']
+        if attrs.get('deviation', '0') not in ('', '0'):
+            text += ' other_deviation="%s"' % attrs['deviation']
+        self.other_skills += 1
+        block = block[:line.start()] + block[line.end():]
+        return block[:opening.start()] + '<skills %s>' % text + block[opening.end():]
+
+    def move_other_spells(self, block):
+        def replace(match):
+            self.other_spells += 1
+            return '<other_spells%s%s/>' % (match.group('before'), match.group('after'))
+        return OTHER_SPELL_RE.sub(replace, block)
+
     def add_regular_zone_groups(self, text):
         if '<regular_zone_groups>' in text:
             return text
@@ -214,13 +246,15 @@ class Converter:
         old_skills = any('base' in attrs_of(m.group(1)) for m in SKILL_RE.finditer(text))
         old_resists = any(NPC_RESIST_LINE_RE.search(m.group(0)) for m in RESISTANCES_RE.finditer(text))
         no_groups = '<regular_zone_groups>' not in text
-        if not old_params and not old_skills and not old_resists and not no_groups:
+        old_other = OTHER_SKILL_LINE_RE.search(text) is not None or OTHER_SPELL_RE.search(text) is not None
+        if not old_params and not old_skills and not old_resists and not no_groups and not old_other:
             sys.exit('the file is already in the new format')
         if old_params:
             text = self.convert_global_vars(text)
             text = self.by_class(text, lambda block: FEAT_RE.sub(self.convert_feat,
                                                                  PARAM_RE.sub(self.convert_param, block)))
-        text = self.by_class(text, lambda block: self.move_npc_resists(SKILL_RE.sub(self.convert_skill, block)))
+        text = self.by_class(text, lambda block: self.move_other_spells(self.move_other_skills(
+            self.move_npc_resists(SKILL_RE.sub(self.convert_skill, block)))))
         return self.add_regular_zone_groups(text)
 
 
@@ -237,8 +271,10 @@ def main():
     with open(args.output or args.input, 'w', encoding='utf-8') as f:
         f.write(result)
 
-    print('%d parameters, %d feats, %d skills converted, %d npc resistances moved%s.'
-          % (converter.params, converter.feats, converter.skills, converter.npc_resists,
+    print('%d parameters, %d feats, %d skills converted, %d npc resistances moved, %d other-skill shares and '
+          '%d other-spell charges moved%s.'
+          % (converter.params, converter.feats, converter.skills, converter.npc_resists, converter.other_skills,
+             converter.other_spells,
              ', <regular_zone_groups> added' if converter.added_groups else ''), file=sys.stderr)
     if converter.approximated:
         print('%d parameters had two remort slopes; the low slope is kept, exact up to the threshold:'

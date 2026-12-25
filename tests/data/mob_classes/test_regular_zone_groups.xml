@@ -34,12 +34,11 @@
         <combat_stats>
             <param id="kMorale" base="40"/>
         </combat_stats>
-        <skills>
-            <skill id="kUndefined" cap_percent="25"/>
+        <skills other_cap_percent="25">
             <skill id="kPunch" cap_percent="50"/>
         </skills>
         <spells>
-            <spell id="kUndefined" base="2"/>
+            <other_spells base="2"/>
             <spell id="kCureLight" base="3"/>
         </spells>
         <feats>

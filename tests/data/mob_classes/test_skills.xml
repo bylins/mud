@@ -20,9 +20,8 @@
         <group id="feats" mode="exact"/>
     </regular_zone_groups>
     <mobclass id="kTrash" mode="kEnabled">
-        <skills>
+        <skills other_cap_percent="50">
             <!-- the mob's own skills the class does not list -->
-            <skill id="kUndefined" cap_percent="50"/>
             <skill id="kPunch" cap_percent="70"/>
             <skill id="kBash" cap_percent="100"/>
             <!-- kSteal has cap 200 in cfg/skills.xml -->

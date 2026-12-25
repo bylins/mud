@@ -967,9 +967,19 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 		}
 		return;
 	}
+	// The menu offers a) only when the scheme allows a child here, and d) / m) only when there are
+	// children: a hidden item must not open its menu either (it would be a dead end).
 	if (*arg == 'a' || *arg == 'A') {
+		if (AddableChildren(s).empty()) {
+			SendMsgToChar(fmt::format("Nothing can be added to <{}> here.\r\n", s.path.back().GetName()), ch);
+			return;
+		}
 		s.mode = Mode::kAddChild;
 		RenderAddChild(d);
+		return;
+	}
+	if ((*arg == 'd' || *arg == 'D' || *arg == 'm' || *arg == 'M') && ChildrenOf(s.path.back()).empty()) {
+		SendMsgToChar(fmt::format("<{}> has no children.\r\n", s.path.back().GetName()), ch);
 		return;
 	}
 	if (*arg == 'd' || *arg == 'D') {

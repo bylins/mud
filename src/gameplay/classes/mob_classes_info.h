@@ -18,6 +18,8 @@
 #include "utils/grammar/cases.h"
 
 #include <optional>
+#include <string>
+#include <vector>
 
 enum class EBaseStat;
 
@@ -72,6 +74,10 @@ std::optional<EGroupMode> GetRegularZoneGroupMode(EParamGroup group);
 
 // Загрузчик mob_classes.xml. В редакторе Ведун -- набор "mobclass": разделы корня (global_vars,
 // regular_zone_groups, cleaning_rules) и классы <mobclass>.
+// Имена групп (<regular_zone_groups>) и боевых параметров (<combat_stats>) -- для списков редактора Ведун.
+std::vector<std::string> ParamGroupNames();
+std::vector<std::string> CombatStatNames();
+
 class MobClassesLoader : virtual public cfg_manager::IEditableCfgLoader {
 public:
     void Load(parser_wrapper::DataNode data) final;
@@ -191,9 +197,15 @@ public:
     };
 
     std::unordered_map<ESkill, SkillData>   mob_skills_map;
+    // Доля для умений моба, которых класс не перечисляет (<skills other_cap_percent="...">). Нет её --
+    // такие умения остаются, какими их дал автор (в данже они стираются).
+    std::optional<SkillData> other_skills;
     void PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer) const;
 
     std::unordered_map<ESpell, ParametersData> mob_spells_map;
+    // Заряды для заклинаний моба, которых класс не перечисляет (<spells><other_spells .../>). Нет их --
+    // такие заклинания остаются, какими их дал автор (в данже они стираются).
+    std::optional<ParametersData> other_spells;
     void PrintMobSpellsTable(CharData *ch, std::ostringstream &buffer) const;
     inline bool HasMobSpell(ESpell id) const {
         return mob_spells_map.find(id) != mob_spells_map.end();

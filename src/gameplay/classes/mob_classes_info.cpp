@@ -84,6 +84,30 @@ namespace {
         {"feats", EParamGroup::kFeats},
     };
 
+    // Боевые параметры, раздел <combat_stats>: id и поле класса.
+    struct CombatStat {
+        const char *name;
+        MobClassInfo::ParametersData MobClassInfo::*data;
+        bool MobClassInfo::*has;
+    };
+    constexpr CombatStat kCombatStats[] = {
+        {"kArmour", &MobClassInfo::armour, &MobClassInfo::has_armour},
+        {"kAbsorb", &MobClassInfo::absorb, &MobClassInfo::has_absorb},
+        {"kDamNoDice", &MobClassInfo::dam_n_dice, &MobClassInfo::has_dam_n_dice},
+        {"kDamSizeDice", &MobClassInfo::dam_s_dice, &MobClassInfo::has_dam_s_dice},
+        {"kHitroll", &MobClassInfo::hitroll, &MobClassInfo::has_hitroll},
+        {"kDamroll", &MobClassInfo::damroll, &MobClassInfo::has_damroll},
+        {"kMorale", &MobClassInfo::morale, &MobClassInfo::has_morale},
+        {"kInitiative", &MobClassInfo::initiative, &MobClassInfo::has_initiative},
+        {"kCastSuccess", &MobClassInfo::cast_success, &MobClassInfo::has_cast_success},
+        {"kHitPoints", &MobClassInfo::hit_points, &MobClassInfo::has_hit_points},
+        {"kSize", &MobClassInfo::size, &MobClassInfo::has_size},
+        {"kExp", &MobClassInfo::exp, &MobClassInfo::has_exp},
+        {"kLikesWork", &MobClassInfo::likes_work, &MobClassInfo::has_likes_work},
+        {"kPhysDamage", &MobClassInfo::phys_damage, &MobClassInfo::has_phys_damage},
+        {"kSpellPower", &MobClassInfo::spell_power, &MobClassInfo::has_spell_power},
+    };
+
     // Читает <name val="..."/> из <global_vars>. Нет элемента или число битое -- запись в problems, значение
     // остаётся прежним. Значение ниже min считается равным min.
     template<typename T>
@@ -262,6 +286,35 @@ namespace {
         return data;
     }
 
+    // Доля для умений моба, которых класс не перечисляет: атрибуты other_cap_percent и other_deviation
+    // самого <skills>. Нет other_cap_percent -- nullopt: такие умения остаются, какими их дал автор.
+    std::optional<MobClassInfo::SkillData> ReadOtherSkills(const DataNode &skills) {
+        for (const auto &[key, value] : skills.Attributes()) {
+            if (key != "other_cap_percent" && key != "other_deviation") {
+                throw std::runtime_error("unknown <skills> attribute " + key
+                                         + " (<skills> takes other_cap_percent and other_deviation)");
+            }
+        }
+        const char *cap_percent = skills.GetValue("other_cap_percent");
+        if (!*cap_percent) {
+            if (*skills.GetValue("other_deviation")) {
+                throw std::runtime_error("other_deviation without other_cap_percent");
+            }
+            return std::nullopt;
+        }
+        MobClassInfo::SkillData data;
+        data.cap_percent = parse::ReadAsDouble(cap_percent);
+        if (data.cap_percent < 0) {
+            throw std::runtime_error("other_cap_percent must not be negative");
+        }
+        const char *deviation = skills.GetValue("other_deviation");
+        data.deviation = *deviation ? parse::ReadAsInt(deviation) : 0;
+        if (data.deviation < 0) {
+            throw std::runtime_error("other_deviation must not be negative");
+        }
+        return data;
+    }
+
 } // namespace
 
 int GetLowLevelThreshold() {
@@ -286,6 +339,22 @@ std::optional<EGroupMode> GetRegularZoneGroupMode(EParamGroup group) {
         return std::nullopt;
     }
     return it->second;
+}
+
+std::vector<std::string> ParamGroupNames() {
+    std::vector<std::string> names;
+    for (const auto &[name, group] : kParamGroupNames) {
+        names.emplace_back(name);
+    }
+    return names;
+}
+
+std::vector<std::string> CombatStatNames() {
+    std::vector<std::string> names;
+    for (const auto &stat : kCombatStats) {
+        names.emplace_back(stat.name);
+    }
+    return names;
 }
 
 int CalcEffectiveLevel(int level, int remorts) {
@@ -627,56 +696,15 @@ void MobClassInfoBuilder::ParseCombatStatsData(ItemPtr &info, DataNode &node) {
             throw std::runtime_error(out.str());
         }
 
-        if (id_str == "kArmour") {
-            info->armour = data;
-            info->has_armour = true;
-        } else if (id_str == "kAbsorb") {
-            info->absorb = data;
-            info->has_absorb = true;
-        } else if (id_str == "kDamNoDice") {
-            info->dam_n_dice = data;
-            info->has_dam_n_dice = true;
-        } else if (id_str == "kDamSizeDice") {
-            info->dam_s_dice = data;
-            info->has_dam_s_dice = true;
-        } else if (id_str == "kHitroll") {
-            info->hitroll = data;
-            info->has_hitroll = true;
-        } else if (id_str == "kDamroll") {
-            info->damroll = data;
-            info->has_damroll = true;
-        } else if (id_str == "kMorale") {
-            info->morale = data;
-            info->has_morale = true;
-        } else if (id_str == "kCastSuccess") {
-            info->cast_success = data;
-            info->has_cast_success = true;
-        } else if (id_str == "kHitPoints") {
-            info->hit_points = data;
-            info->has_hit_points = true;
-        } else if (id_str == "kSize") {
-            info->size = data;
-            info->has_size = true;
-        } else if (id_str == "kExp") {
-            info->exp = data;
-            info->has_exp = true;
-        } else if (id_str == "kLikesWork") {
-            info->likes_work = data;
-            info->has_likes_work = true;
-        } else if (id_str == "kPhysDamage") {
-            info->phys_damage = data;
-            info->has_phys_damage = true;
-        } else if (id_str == "kSpellPower") {
-            info->spell_power = data;
-            info->has_spell_power = true;
-        } else if (id_str == "kInitiative") {
-            info->initiative = data;
-            info->has_initiative = true;
-        } else {
+        const auto stat = std::find_if(std::begin(kCombatStats), std::end(kCombatStats),
+                                       [&id_str](const auto &entry) { return id_str == entry.name; });
+        if (stat == std::end(kCombatStats)) {
             std::ostringstream out;
             out << "Incorrect combat stat id (wrong value: " << id_str << ").";
             throw std::runtime_error(out.str());
         }
+        info.get()->*(stat->data) = data;
+        info.get()->*(stat->has) = true;
     }
 }
 
@@ -691,11 +719,21 @@ void MobClassInfoBuilder::ParseMobSkills(ItemPtr &info, DataNode &node) {
 }
 
 void MobClassInfoBuilder::ParseMobSkillsData(ItemPtr &info, DataNode &node) {
+    try {
+        info->other_skills = ReadOtherSkills(node);
+    } catch (const std::exception &e) {
+        throw std::runtime_error(std::string("Incorrect <skills> format (") + e.what() + ").");
+    }
     MobClassInfo::SkillData mob_skills_data;
     for (const auto &stat_node : node.Children("skill")) {
         ESkill id;
         try {
             id = parse::ReadAsConstant<ESkill>(stat_node.GetValue("id"));
+            // Прежде доля для прочих умений писалась строкой kUndefined -- её легко принять за "нет умения".
+            // Молча не читаем: иначе прочие умения моба тихо перестали бы пересчитываться.
+            if (id == ESkill::kUndefined) {
+                throw std::runtime_error("kUndefined is replaced by <skills other_cap_percent=\"...\">");
+            }
             mob_skills_data = ReadSkillData(stat_node);
         } catch (const std::exception &e) {
             std::ostringstream out;
@@ -711,6 +749,22 @@ void MobClassInfoBuilder::ParseMobSpells(ItemPtr &info, DataNode &node) {
         return;
     }
 
+    // Заряды для заклинаний моба, которых класс не перечисляет: <other_spells base="..."/>, формула как у
+    // <spell>, без id.
+    for (const auto &other_node : node.Children("other_spells")) {
+        if (info->other_spells) {
+            throw std::runtime_error("Incorrect spell format (more than one <other_spells>).");
+        }
+        try {
+            if (*other_node.GetValue("id")) {
+                throw std::runtime_error("<other_spells> takes no id");
+            }
+            info->other_spells = ReadParametersData(other_node);
+        } catch (const std::exception &e) {
+            throw std::runtime_error(std::string("Incorrect <other_spells> format (") + e.what() + ").");
+        }
+    }
+
     MobClassInfo::ParametersData spell_data;
 
     for (const auto &spell_node : node.Children("spell")) {
@@ -718,6 +772,11 @@ void MobClassInfoBuilder::ParseMobSpells(ItemPtr &info, DataNode &node) {
 
         try {
             id = parse::ReadAsConstant<ESpell>(spell_node.GetValue("id"));
+            // Прежде заряды для прочих заклинаний писались строкой kUndefined. Молча не читаем: иначе прочие
+            // заклинания моба тихо перестали бы пересчитываться.
+            if (id == ESpell::kUndefined) {
+                throw std::runtime_error("kUndefined is replaced by <other_spells base=\"...\"/>");
+            }
 
             spell_data = ReadParametersData(spell_node);
         } catch (const std::exception &e) {
@@ -883,6 +942,9 @@ void MobClassInfo::PrintCombatStatsTable(CharData *ch, std::ostringstream &buffe
 void MobClassInfo::PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer) const {
     table_wrapper::Table table;
     table << table_wrapper::kHeader << "Skill" << "CapPercent" << "Deviation" << table_wrapper::kEndRow;
+    if (other_skills) {
+        table << "(other skills)" << other_skills->cap_percent << other_skills->deviation << table_wrapper::kEndRow;
+    }
     for (const auto &[id, data] : mob_skills_map) {
         table << NAME_BY_ITEM<ESkill>(id) << data.cap_percent << data.deviation << table_wrapper::kEndRow;
     }
@@ -890,11 +952,14 @@ void MobClassInfo::PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer)
 }
 
 void MobClassInfo::PrintMobSpellsTable(CharData *ch, std::ostringstream &buffer) const {
-    if (mob_spells_map.empty()) {
+    if (mob_spells_map.empty() && !other_spells) {
         return;
     }
     table_wrapper::Table table;
     AddParamHeader(table, "Spell");
+    if (other_spells) {
+        AddParamRow(table, "(other spells)", *other_spells);
+    }
     for (const auto &[id, data] : mob_spells_map) {
         AddParamRow(table, NAME_BY_ITEM<ESpell>(id), data);
     }

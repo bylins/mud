@@ -457,7 +457,8 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		|| ch->IsFlagged(EMobFlag::kAcidBreath)
 		|| ch->IsFlagged(EMobFlag::kLightingBreath);
 
-	// Умения и заклинания моба до пересчёта: те, которых класс не задаёт, получают значения kUndefined.
+	// Умения и заклинания моба до пересчёта: те, которых класс не задаёт, получают долю other_cap_percent
+	// (умения) и заряды other_spells (заклинания).
 	std::vector<ESkill> old_skills;
 	old_skills.reserve(ch->get_skills_count());
 	for (auto id = ESkill::kFirst; id <= ESkill::kLast; ++id) {
@@ -569,13 +570,12 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		offer(info->has_spell_power, info->spell_power, mob_limits::kDamagePercent, best.spell_power);
 
 		// -------- Умения (планируемые) --------
+		// Доля для умений моба, которых класс не задаёт
+		if (info->other_skills) {
+			best_default_skill = std::max(best_default_skill.value_or(0.0), RollSkillPercent(*info->other_skills));
+		}
 		for (const auto &[id, skill_data] : info->mob_skills_map) {
 			const double percent = RollSkillPercent(skill_data);
-			if (id == ESkill::kUndefined) {
-				// служебное: доля для умений моба, которых класс не задаёт
-				best_default_skill = std::max(best_default_skill.value_or(0.0), percent);
-				continue;
-			}
 			auto pit = planned_skills.find(id);
 			if (pit == planned_skills.end() || percent > pit->second) {
 				planned_skills[id] = percent; // берём лучший по ролям
@@ -583,13 +583,14 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		}
 
 		// ------- Заклинания (планируемые) --------
+		// Заряды для заклинаний моба, которых класс не задаёт
+		if (info->other_spells) {
+			const auto &data = *info->other_spells;
+			best_default_spell = std::max(best_default_spell,
+				mob_limits::kSpellCharges.Clamp(ApplyDeviation(&data, data.Calc(level, mob_remorts))));
+		}
 		for (const auto &[spell_id, data] : info->mob_spells_map) {
 			const int charges = mob_limits::kSpellCharges.Clamp(ApplyDeviation(&data, data.Calc(level, mob_remorts)));
-			if (spell_id == ESpell::kUndefined) {
-				// служебное: заряды для заклинаний моба, которых класс не задаёт
-				best_default_spell = std::max(best_default_spell, charges);
-				continue;
-			}
 			if (charges > 0) {
 				auto pit = planned_spells.find(spell_id);
 				if (pit == planned_spells.end() || charges > pit->second) {
@@ -658,7 +659,8 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 
 	// --- Проставляем умения и заклинания ---
 	// В данже сначала затираем: моб получает ровно то, что даёт класс, и то, что было у него и получило
-	// значение kUndefined. В обычной зоне ничего не убирается -- убирают только правила чистки.
+	// долю для прочих умений или заряды other_spells. В обычной зоне ничего не убирается -- убирают только правила
+	// чистки.
 	if (place == ERecalcPlace::kDungeon) {
 		ch->clear_skills();
 		RemoveAllMobSpells(ch);
@@ -675,7 +677,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		for (const auto &[id, percent] : planned_skills) {
 			set_skill(id, percent);
 		}
-		// Умения, которые есть у моба, но не прописаны в классе, получают долю kUndefined
+		// Умения, которые есть у моба, но не прописаны в классе, получают долю other_cap_percent
 		if (best_default_skill) {
 			for (ESkill id : old_skills) {
 				if (planned_skills.find(id) == planned_skills.end()) {
@@ -695,7 +697,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		for (const auto &[id, charges] : planned_spells) {
 			set_spell(id, charges);
 		}
-		// Заклинания, которые есть у моба, но не прописаны в классе, получают заряды kUndefined
+		// Заклинания, которые есть у моба, но не прописаны в классе, получают заряды other_spells
 		for (ESpell id : old_spells) {
 			if (planned_spells.find(id) == planned_spells.end()) {
 				set_spell(id, best_default_spell);

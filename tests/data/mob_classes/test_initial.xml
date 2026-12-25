@@ -23,8 +23,7 @@
         <savings>
             <saving id="kWill" base="0" remort_increment="-1"/>
         </savings>
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
         </skills>
     </mobclass>
 </mob_classes>

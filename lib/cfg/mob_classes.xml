@@ -6,10 +6,10 @@
         <boss_add_remorts val="5"/>
         <remort_weight_in_levels val="1"/>
     </global_vars>
-    <!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа --
+    <!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа —
          раздел <mobclass> с тем же именем: base_stats, savings, resistances, npc_resistances, combat_stats,
-         skills, spells, feats. mode="floor" (по умолчанию) -- не хуже таблицы: своё значение моба остаётся,
-         если оно лучше; mode="exact" -- ровно по таблице. Ничего не убирается: умения, заклинания и
+         skills, spells, feats. mode="floor" (по умолчанию) — не хуже таблицы: своё значение моба остаётся,
+         если оно лучше; mode="exact" — ровно по таблице. Ничего не убирается: умения, заклинания и
          способности автора остаются. Группы, которой здесь нет, пересчёт в обычной зоне не трогает. В данже
          пересчитываются все группы, ровно по таблице. -->
     <regular_zone_groups>
@@ -54,8 +54,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -68,7 +67,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -151,8 +150,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -165,7 +163,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -248,8 +246,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -262,7 +259,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -345,8 +342,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -359,7 +355,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -442,8 +438,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -456,7 +451,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -539,8 +534,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -553,7 +547,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -636,8 +630,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kBackstab" cap_percent="25"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
@@ -651,7 +644,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -733,8 +726,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -747,7 +739,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -830,8 +822,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -844,7 +835,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>
@@ -927,8 +918,7 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills>
-            <skill id="kUndefined" cap_percent="87.5"/>
+        <skills other_cap_percent="87.5">
             <skill id="kPunch" cap_percent="100"/>
             <skill id="kAirMagic" cap_percent="1.25"/>
             <skill id="kFireMagic" cap_percent="1.25"/>
@@ -941,7 +931,7 @@
         </skills>
 
         <spells>
-            <spell id="kUndefined" base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
+            <other_spells base="0.1" low_level_increment="0.1" high_level_increment="0.1" remort_increment="0.0133333333" low_level_remort_increment="0.0133333333" high_level_remort_increment="0.0133333333"/>
         </spells>
 
         <resistances>

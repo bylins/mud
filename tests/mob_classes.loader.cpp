@@ -3,6 +3,9 @@
 
 #include "gameplay/classes/mob_classes_info.h"
 #include "engine/db/global_objects.h"
+#include "engine/olc/vedun/enum_registry.h"
+#include "engine/olc/vedun/scheme.h"
+#include "utils/utils_string.h"
 
 #include <gtest/gtest.h>
 
@@ -96,6 +99,50 @@ TEST_F(MobClassesLoaderTest, Reload_OldSkillFormat_Refused) {
 
 	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
 	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kTank));
+}
+
+// The share for unlisted skills is <skills other_cap_percent="...">. The old kUndefined skill line must not
+// be dropped silently (the mob's other skills would stop being recalculated): the class is a parse error.
+TEST_F(MobClassesLoaderTest, Reload_OtherSkillsAsUndefinedSkill_Refused) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_other_skill.xml"));
+
+	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
+	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kTank));
+}
+
+// The charges for unlisted spells are <other_spells .../>. The old kUndefined spell line must not be dropped
+// silently: the class is a parse error.
+TEST_F(MobClassesLoaderTest, Reload_OtherSpellsAsUndefinedSpell_Refused) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_old_other_spell.xml"));
+
+	EXPECT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
+	EXPECT_FALSE(MUD::MobClasses().IsKnown(EMobClass::kTank));
+}
+
+// The charges for unlisted spells are read from <other_spells> and are not a listed spell.
+TEST_F(MobClassesLoaderTest, OtherSpells_Parsed) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_regular_zone_groups.xml"));
+	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kTrash));
+	const auto &trash = MUD::MobClasses()[EMobClass::kTrash];
+	ASSERT_TRUE(trash.other_spells);
+	EXPECT_DOUBLE_EQ(2, trash.other_spells->base);
+	EXPECT_FALSE(trash.mob_spells_map.contains(ESpell::kUndefined));
+}
+
+// The share for unlisted skills is read from <skills other_cap_percent="..."> and is not a listed skill.
+TEST_F(MobClassesLoaderTest, OtherSkills_Parsed) {
+	mob_classes::MobClassesLoader loader;
+	loader.Reload(parser_wrapper::DataNode("data/mob_classes/test_initial.xml"));
+	ASSERT_TRUE(MUD::MobClasses().IsAvailable(EMobClass::kBoss));
+	const auto &boss = MUD::MobClasses()[EMobClass::kBoss];
+	ASSERT_TRUE(boss.other_skills);
+	EXPECT_DOUBLE_EQ(87.5, boss.other_skills->cap_percent);
+	EXPECT_FALSE(boss.mob_skills_map.contains(ESkill::kUndefined));
 }
 
 // MR / PR / AR live in <npc_resistances>. In <resistances> they must not be dropped silently: the class
@@ -275,6 +322,84 @@ TEST_F(MobClassesLoaderTest, Vedun_CreateElement) {
 	EXPECT_STREQ("cleaning_rules", loader.FindElementNode(doc, "cleaning_rules").GetName());
 	const auto result = loader.Validate(doc);
 	EXPECT_TRUE(result.ok) << result.error;
+}
+
+namespace {
+
+// Every tag of the shipped file below `node` has a scheme definition, every attribute on it is declared,
+// and every enum / flag-set value is a member of its registered list. Problems go to `problems`.
+void CheckSchemeCoverage(const vedun::Scheme &scheme, parser_wrapper::DataNode node,
+						 const std::string &parent, std::vector<std::string> &problems) {
+	const auto &registry = vedun::EnumRegistry::Instance();
+	const std::string name = node.GetName();
+	const auto *tag = scheme.FindTag(name, parent);
+	if (tag == nullptr) {
+		problems.push_back("no <tag> for <" + parent + "> <" + name + ">");
+		return;
+	}
+	if (!parent.empty()) {
+		const auto *parent_tag = scheme.FindTag(parent);
+		if (parent_tag != nullptr && parent_tag->FindChild(name) == nullptr) {
+			problems.push_back("<" + parent + "> does not list child <" + name + ">");
+		}
+	}
+	for (const auto &[key, value] : node.Attributes()) {
+		const auto *attr = tag->FindAttr(key);
+		if (attr == nullptr) {
+			problems.push_back("<" + name + "> attribute " + key + " is not declared");
+			continue;
+		}
+		if (attr->type == vedun::FieldType::kEnum && !registry.ValueOf(attr->enum_type, value)) {
+			problems.push_back("<" + name + " " + key + "=\"" + value + "\"> is not in " + attr->enum_type);
+		}
+		if (attr->type == vedun::FieldType::kFlagset) {
+			for (const auto &token : utils::Split(value, '|')) {
+				if (!registry.ValueOf(attr->enum_type, token)) {
+					problems.push_back("<" + name + " " + key + "> token " + token + " is not in " + attr->enum_type);
+				}
+			}
+		}
+	}
+	for (const auto &child : node.Children()) {
+		CheckSchemeCoverage(scheme, child, name, problems);
+	}
+}
+
+} // namespace
+
+// The Vedun scheme of mob_classes.xml covers the shipped file: every tag, attribute and value. A tag the
+// scheme does not know can't be added in the editor, and an attribute it does not declare edits as plain
+// text; a value outside its list means the list (or the file) is wrong.
+TEST(MobClassesScheme, CoversShippedConfig) {
+	vedun::RegisterEditorEnums();
+	const std::string root = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/";
+	const auto scheme = vedun::LoadScheme(root + "mob_classes.scheme");
+	ASSERT_FALSE(scheme.Empty());
+
+	std::vector<std::string> problems;
+	parser_wrapper::DataNode doc(root + "mob_classes.xml");
+	CheckSchemeCoverage(scheme, doc, "", problems);
+	for (const auto &problem : problems) {
+		ADD_FAILURE() << problem;
+	}
+}
+
+// Every list the scheme names is registered, and every child it offers has its own <tag>: otherwise the
+// editor would add a child it then can't edit.
+TEST(MobClassesScheme, EnumsRegisteredAndChildrenDefined) {
+	vedun::RegisterEditorEnums();
+	const auto &registry = vedun::EnumRegistry::Instance();
+	const auto scheme = vedun::LoadScheme(std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.scheme");
+	for (const auto &[key, tag] : scheme.Tags()) {
+		for (const auto &attr : tag.attrs) {
+			if (!attr.enum_type.empty()) {
+				EXPECT_TRUE(registry.Known(attr.enum_type)) << key << " " << attr.name << ": " << attr.enum_type;
+			}
+		}
+		for (const auto &child : tag.children) {
+			EXPECT_NE(nullptr, scheme.FindTag(child.tag, tag.name)) << key << " child " << child.tag;
+		}
+	}
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
