@@ -1,4 +1,5 @@
 #include "backstab.h"
+#include "gameplay/abilities/abilities_rollsystem.h"
 #include "utils/logger.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/condition.h"
@@ -19,7 +20,7 @@
 #include "utils/utils_string.h"
 
 int GetBackstabMultiplier(int level);
-int CalcCritBackstabPercent(CharData *ch);
+int CalcCritBackstabPercent(CharData *ch, CharData *victim);
 double CalcCritBackstabMultiplier(CharData *ch, CharData *victim);
 
 // делегат обработки команды заколоть
@@ -207,7 +208,7 @@ bool ProcessBackstab(CharData *ch, CharData *victim, HitData &hit_data) {
 	}
 
 	if (!ch->IsNpc()
-		&& (number(1, 100) < CalcCritBackstabPercent(ch) * condition::GetCondPenalty(ch, condition::kHitroll))
+		&& (number(1, 100) < CalcCritBackstabPercent(ch, victim) * condition::GetCondPenalty(ch, condition::kHitroll))
 		&& (!CalcGeneralSaving(ch, victim, ESaving::kCritical, CalculateSkillRate(ch, ESkill::kBackstab, victim)))) {
 		hit_data.dam = static_cast<int>(hit_data.dam * CalcCritBackstabMultiplier(ch, victim));
 		if ((hit_data.dam > 0)
@@ -254,12 +255,18 @@ int GetBackstabMultiplier(int level) {
 * для остального в учет только ловку
 * при 74х мортах максимальный скилл заколоть будет около 500. декса 90 ессно - получается 75% критстабов.
 * попробуем скилл/15 + (декса - 20) / (декса/20) - получается около 50% критстабов.
-* маленькие проценты от удачи, максимум 5% если сильно повезёт при 500 удачи.
+* Удача -- состязание удачи с жертвой: выиграл -- ещё 5%. Проиграл -- надбавки нет, а при критическом провале
+* (бросок d100 от 96, как в MakeLuckTest) крита нет вовсе.
 */
-int CalcCritBackstabPercent(CharData *ch) {
-	int luck = std::max(ch->calc_morale(), 0);
-
-	double percent = std::min(number(0, luck), 500) * 0.01;
+int CalcCritBackstabPercent(CharData *ch, CharData *victim) {
+	constexpr double kLuckBonusPercent = 5.0;
+	constexpr int kCriticalFailPercent = 5;
+	const bool critical_roll = number(1, 100) > 100 - kCriticalFailPercent;
+	const bool lucky = abilities_roll::AgainstRivalRoll::OppositeLuckTest(ch, victim);
+	if (!lucky && critical_roll) {
+		return 0;
+	}
+	double percent = lucky ? kLuckBonusPercent : 0.0;
 
 	if (CanUseFeat(ch, EFeat::kThieveStrike)) {
 		percent += ((GetRealDex(ch) - 20) / (GetRealDex(ch) * 0.05)) + (GetSkill(ch, ESkill::kBackstab) * 0.066);
