@@ -63,7 +63,7 @@ subprojects/gtest
 subprojects/sol2
 subprojects/luajit
 subprojects/emmyluacodestyle
-subprojects/sqlite3
+subprojects/sqlite-amalgamation*
 subprojects/yaml-cpp
 subprojects/zlib
 subprojects/crypt
