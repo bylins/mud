@@ -11,9 +11,17 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <random>
 #include <string>
 
-#include <unistd.h>
+namespace {
+
+// Уникальная часть имени временного файла: getpid() из <unistd.h> на Windows нет.
+std::string UniqueSuffix() {
+	return std::to_string(std::random_device{}());
+}
+
+} // namespace
 
 TEST(ZoneAutobalance, NormalizeKeepsValidRange) {
 	ZoneData zone;
@@ -53,7 +61,7 @@ class ZoneAutobalanceYaml : public ::testing::Test {
  protected:
 	void SetUp() override {
 		saved_zones_.swap(zone_table);
-		dir_ = fs::temp_directory_path() / ("zone_autobalance_" + std::to_string(::getpid()));
+		dir_ = fs::temp_directory_path() / ("zone_autobalance_" + UniqueSuffix());
 		fs::remove_all(dir_);
 		fs::create_directories(dir_ / "zones" / "100");
 		const fs::path world = fs::path(BYLINS_SOURCE_ROOT) / "lib.template" / "worlddata" / "world";
@@ -148,7 +156,7 @@ class ZoneAutobalanceSqlite : public ::testing::Test {
  protected:
 	void SetUp() override {
 		saved_zones_.swap(zone_table);
-		db_ = fs::temp_directory_path() / ("zone_autobalance_" + std::to_string(::getpid()) + ".db");
+		db_ = fs::temp_directory_path() / ("zone_autobalance_" + UniqueSuffix() + ".db");
 		fs::remove(db_);
 		{
 			// Пустая база: источник сам заводит схему (EnsureCoreSchema через IsWritable).
