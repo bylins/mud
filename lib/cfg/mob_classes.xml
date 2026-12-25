@@ -55,16 +55,25 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
-            <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+        <skills>
+            <skill id="kClubs" cap_percent="65"/>
+            <skill id="kAxes" cap_percent="65"/>
+            <skill id="kLongBlades" cap_percent="65"/>
+            <skill id="kShortBlades" cap_percent="65"/>
+            <skill id="kNonstandart" cap_percent="65"/>
+            <skill id="kTwohands" cap_percent="65"/>
+            <skill id="kPicks" cap_percent="65"/>
+            <skill id="kSpades" cap_percent="65"/>
+            <skill id="kPunch" cap_percent="65"/>
+            <skill id="kSideAttack" cap_percent="65"/>
+            <skill id="kAirMagic" cap_percent="65"/>
+            <skill id="kFireMagic" cap_percent="65"/>
+            <skill id="kWaterMagic" cap_percent="65"/>
+            <skill id="kEarthMagic" cap_percent="65"/>
+            <skill id="kLightMagic" cap_percent="65"/>
+            <skill id="kDarkMagic" cap_percent="65"/>
+            <skill id="kMindMagic" cap_percent="65"/>
+            <skill id="kLifeMagic" cap_percent="65"/>
         </skills>
 
         <spells>
@@ -151,16 +160,26 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
+        <skills>
+            <skill id="kClubs" cap_percent="100"/>
+            <skill id="kAxes" cap_percent="100"/>
+            <skill id="kLongBlades" cap_percent="100"/>
+            <skill id="kShortBlades" cap_percent="100"/>
+            <skill id="kNonstandart" cap_percent="100"/>
+            <skill id="kTwohands" cap_percent="100"/>
+            <skill id="kPicks" cap_percent="100"/>
+            <skill id="kSpades" cap_percent="100"/>
             <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+            <skill id="kSideAttack" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="100"/>
+            <skill id="kFireMagic" cap_percent="100"/>
+            <skill id="kWaterMagic" cap_percent="100"/>
+            <skill id="kEarthMagic" cap_percent="100"/>
+            <skill id="kLightMagic" cap_percent="100"/>
+            <skill id="kDarkMagic" cap_percent="100"/>
+            <skill id="kMindMagic" cap_percent="100"/>
+            <skill id="kLifeMagic" cap_percent="100"/>
+            <skill id="kLeadership" cap_percent="100"/>
         </skills>
 
         <spells>
@@ -247,16 +266,25 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
-            <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+        <skills>
+            <skill id="kClubs" cap_percent="50"/>
+            <skill id="kAxes" cap_percent="50"/>
+            <skill id="kLongBlades" cap_percent="50"/>
+            <skill id="kShortBlades" cap_percent="50"/>
+            <skill id="kNonstandart" cap_percent="50"/>
+            <skill id="kTwohands" cap_percent="50"/>
+            <skill id="kPicks" cap_percent="50"/>
+            <skill id="kSpades" cap_percent="50"/>
+            <skill id="kPunch" cap_percent="50"/>
+            <skill id="kSideAttack" cap_percent="50"/>
+            <skill id="kAirMagic" cap_percent="50"/>
+            <skill id="kFireMagic" cap_percent="50"/>
+            <skill id="kWaterMagic" cap_percent="50"/>
+            <skill id="kEarthMagic" cap_percent="50"/>
+            <skill id="kLightMagic" cap_percent="50"/>
+            <skill id="kDarkMagic" cap_percent="50"/>
+            <skill id="kMindMagic" cap_percent="50"/>
+            <skill id="kLifeMagic" cap_percent="50"/>
         </skills>
 
         <spells>
@@ -343,16 +371,29 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
+        <skills>
+            <skill id="kClubs" cap_percent="100"/>
+            <skill id="kAxes" cap_percent="100"/>
+            <skill id="kLongBlades" cap_percent="100"/>
+            <skill id="kShortBlades" cap_percent="100"/>
+            <skill id="kNonstandart" cap_percent="100"/>
+            <skill id="kTwohands" cap_percent="100"/>
+            <skill id="kPicks" cap_percent="100"/>
+            <skill id="kSpades" cap_percent="100"/>
             <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+            <skill id="kSideAttack" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="50"/>
+            <skill id="kFireMagic" cap_percent="50"/>
+            <skill id="kWaterMagic" cap_percent="50"/>
+            <skill id="kEarthMagic" cap_percent="50"/>
+            <skill id="kLightMagic" cap_percent="50"/>
+            <skill id="kDarkMagic" cap_percent="50"/>
+            <skill id="kMindMagic" cap_percent="50"/>
+            <skill id="kLifeMagic" cap_percent="50"/>
+            <skill id="kRescue" cap_percent="100"/>
+            <skill id="kShieldBlock" cap_percent="100"/>
+            <skill id="kAwake" cap_percent="100"/>
+            <skill id="kParry" cap_percent="100"/>
         </skills>
 
         <spells>
@@ -439,16 +480,25 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
+        <skills>
+            <skill id="kClubs" cap_percent="100"/>
+            <skill id="kAxes" cap_percent="100"/>
+            <skill id="kLongBlades" cap_percent="100"/>
+            <skill id="kShortBlades" cap_percent="100"/>
+            <skill id="kNonstandart" cap_percent="100"/>
+            <skill id="kTwohands" cap_percent="100"/>
+            <skill id="kPicks" cap_percent="100"/>
+            <skill id="kSpades" cap_percent="100"/>
             <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+            <skill id="kSideAttack" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="50"/>
+            <skill id="kFireMagic" cap_percent="50"/>
+            <skill id="kWaterMagic" cap_percent="50"/>
+            <skill id="kEarthMagic" cap_percent="50"/>
+            <skill id="kLightMagic" cap_percent="50"/>
+            <skill id="kDarkMagic" cap_percent="50"/>
+            <skill id="kMindMagic" cap_percent="50"/>
+            <skill id="kLifeMagic" cap_percent="50"/>
         </skills>
 
         <spells>
@@ -535,16 +585,27 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
+        <skills>
+            <skill id="kClubs" cap_percent="100"/>
+            <skill id="kAxes" cap_percent="100"/>
+            <skill id="kLongBlades" cap_percent="100"/>
+            <skill id="kShortBlades" cap_percent="100"/>
+            <skill id="kNonstandart" cap_percent="100"/>
+            <skill id="kTwohands" cap_percent="100"/>
+            <skill id="kPicks" cap_percent="100"/>
+            <skill id="kSpades" cap_percent="100"/>
             <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+            <skill id="kSideAttack" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="50"/>
+            <skill id="kFireMagic" cap_percent="50"/>
+            <skill id="kWaterMagic" cap_percent="50"/>
+            <skill id="kEarthMagic" cap_percent="50"/>
+            <skill id="kLightMagic" cap_percent="50"/>
+            <skill id="kDarkMagic" cap_percent="50"/>
+            <skill id="kMindMagic" cap_percent="50"/>
+            <skill id="kLifeMagic" cap_percent="50"/>
+            <skill id="kAddshot" cap_percent="100"/>
+            <skill id="kDodge" cap_percent="100"/>
         </skills>
 
         <spells>
@@ -631,17 +692,27 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
+        <skills>
+            <skill id="kClubs" cap_percent="100"/>
+            <skill id="kAxes" cap_percent="100"/>
+            <skill id="kLongBlades" cap_percent="100"/>
+            <skill id="kShortBlades" cap_percent="100"/>
+            <skill id="kNonstandart" cap_percent="100"/>
+            <skill id="kTwohands" cap_percent="100"/>
+            <skill id="kPicks" cap_percent="100"/>
+            <skill id="kSpades" cap_percent="100"/>
             <skill id="kPunch" cap_percent="100"/>
-            <skill id="kBackstab" cap_percent="25"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+            <skill id="kSideAttack" cap_percent="100"/>
+            <skill id="kAirMagic" cap_percent="50"/>
+            <skill id="kFireMagic" cap_percent="50"/>
+            <skill id="kWaterMagic" cap_percent="50"/>
+            <skill id="kEarthMagic" cap_percent="50"/>
+            <skill id="kLightMagic" cap_percent="50"/>
+            <skill id="kDarkMagic" cap_percent="50"/>
+            <skill id="kMindMagic" cap_percent="50"/>
+            <skill id="kLifeMagic" cap_percent="50"/>
+            <skill id="kBackstab" cap_percent="100"/>
+            <skill id="kSneak" cap_percent="100"/>
         </skills>
 
         <spells>
@@ -727,16 +798,25 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
-            <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+        <skills>
+            <skill id="kClubs" cap_percent="50"/>
+            <skill id="kAxes" cap_percent="50"/>
+            <skill id="kLongBlades" cap_percent="50"/>
+            <skill id="kShortBlades" cap_percent="50"/>
+            <skill id="kNonstandart" cap_percent="50"/>
+            <skill id="kTwohands" cap_percent="50"/>
+            <skill id="kPicks" cap_percent="50"/>
+            <skill id="kSpades" cap_percent="50"/>
+            <skill id="kPunch" cap_percent="50"/>
+            <skill id="kSideAttack" cap_percent="50"/>
+            <skill id="kAirMagic" cap_percent="100"/>
+            <skill id="kFireMagic" cap_percent="100"/>
+            <skill id="kWaterMagic" cap_percent="100"/>
+            <skill id="kEarthMagic" cap_percent="100"/>
+            <skill id="kLightMagic" cap_percent="100"/>
+            <skill id="kDarkMagic" cap_percent="100"/>
+            <skill id="kMindMagic" cap_percent="100"/>
+            <skill id="kLifeMagic" cap_percent="100"/>
         </skills>
 
         <spells>
@@ -823,16 +903,25 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
-            <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+        <skills>
+            <skill id="kClubs" cap_percent="50"/>
+            <skill id="kAxes" cap_percent="50"/>
+            <skill id="kLongBlades" cap_percent="50"/>
+            <skill id="kShortBlades" cap_percent="50"/>
+            <skill id="kNonstandart" cap_percent="50"/>
+            <skill id="kTwohands" cap_percent="50"/>
+            <skill id="kPicks" cap_percent="50"/>
+            <skill id="kSpades" cap_percent="50"/>
+            <skill id="kPunch" cap_percent="50"/>
+            <skill id="kSideAttack" cap_percent="50"/>
+            <skill id="kAirMagic" cap_percent="100"/>
+            <skill id="kFireMagic" cap_percent="100"/>
+            <skill id="kWaterMagic" cap_percent="100"/>
+            <skill id="kEarthMagic" cap_percent="100"/>
+            <skill id="kLightMagic" cap_percent="100"/>
+            <skill id="kDarkMagic" cap_percent="100"/>
+            <skill id="kMindMagic" cap_percent="100"/>
+            <skill id="kLifeMagic" cap_percent="100"/>
         </skills>
 
         <spells>
@@ -919,16 +1008,25 @@
             <saving id="kCritical" base="0"/>
         </savings>
 
-        <skills other_cap_percent="87.5">
-            <skill id="kPunch" cap_percent="100"/>
-            <skill id="kAirMagic" cap_percent="1.25"/>
-            <skill id="kFireMagic" cap_percent="1.25"/>
-            <skill id="kWaterMagic" cap_percent="1.25"/>
-            <skill id="kEarthMagic" cap_percent="1.25"/>
-            <skill id="kLightMagic" cap_percent="1.25"/>
-            <skill id="kDarkMagic" cap_percent="1.25"/>
-            <skill id="kMindMagic" cap_percent="1.25"/>
-            <skill id="kLifeMagic" cap_percent="12.5"/>
+        <skills>
+            <skill id="kClubs" cap_percent="60"/>
+            <skill id="kAxes" cap_percent="60"/>
+            <skill id="kLongBlades" cap_percent="60"/>
+            <skill id="kShortBlades" cap_percent="60"/>
+            <skill id="kNonstandart" cap_percent="60"/>
+            <skill id="kTwohands" cap_percent="60"/>
+            <skill id="kPicks" cap_percent="60"/>
+            <skill id="kSpades" cap_percent="60"/>
+            <skill id="kPunch" cap_percent="60"/>
+            <skill id="kSideAttack" cap_percent="60"/>
+            <skill id="kAirMagic" cap_percent="75"/>
+            <skill id="kFireMagic" cap_percent="75"/>
+            <skill id="kWaterMagic" cap_percent="75"/>
+            <skill id="kEarthMagic" cap_percent="75"/>
+            <skill id="kLightMagic" cap_percent="75"/>
+            <skill id="kDarkMagic" cap_percent="75"/>
+            <skill id="kMindMagic" cap_percent="75"/>
+            <skill id="kLifeMagic" cap_percent="100"/>
         </skills>
 
         <spells>
