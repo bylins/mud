@@ -217,7 +217,7 @@ if iconv_opt != 'disabled'
 endif
 
 fmt_opt = get_option('fmt')
-fmt_opts = ['default_library=static', 'optimization=2']
+fmt_opts = ['default_library=static', 'warning_level=0', 'optimization=2']
 if fmt_opt == 'builtin'
     fmt_sub = subproject('fmt', default_options: fmt_opts)
     fmt_dep = fmt_sub.get_variable('fmt_dep')
