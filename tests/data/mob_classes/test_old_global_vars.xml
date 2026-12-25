@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: <global_vars> in the old attribute format, no longer read -->
+<mob_classes>
+    <global_vars lvl_per_difficulty="99" boss_add_lvl="99"/>
+    <mobclass id="kTrash" mode="kEnabled">
+        <name rus="Trash" eng="Trash"/>
+    </mobclass>
+</mob_classes>

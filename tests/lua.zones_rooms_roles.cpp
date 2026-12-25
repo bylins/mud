@@ -135,6 +135,13 @@ TEST_F(LuaZonesRoomsRolesTest, RecalcRefusesEmptyDungeonSlot) {
 	EXPECT_EQ(RunScript("return mud.zone(" + vnum + "):recalc(10, 30, 1) and 1 or 0"), 0);
 }
 
+// Перевоплощения и уровень проверяются так же, как у команды пересчитатьзону и DG recalczone.
+TEST_F(LuaZonesRoomsRolesTest, RecalcRefusesArgsOutOfMobLimits) {
+	const auto vnum = std::to_string(MakeZone(NextZoneVnum(39004), 207, false));
+	EXPECT_EQ(RunScript("return mud.zone(" + vnum + "):recalc(1000, 30, 1) and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return mud.zone(" + vnum + "):recalc(10, 0, 1) and 1 or 0"), 0);
+}
+
 // Удаление подземелья забирает мобов с номерами его зоны в любом месте мира, не только в комнатах.
 TEST_F(LuaZonesRoomsRolesTest, RecalcAndDeleteRefuseOwnerMobOfZoneOutsideIt) {
 	if (!MakeZoneOwning(911001, 207)) {

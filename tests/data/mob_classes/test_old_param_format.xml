@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: a parameter in the old format (low_increment, threshold_mort,
+     increment). It must not be read as zeros: the class is a parse error. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <mobclass id="kTank" mode="kEnabled">
+        <combat_stats>
+            <param id="kMorale" base="10" low_increment="1" threshold_mort="100" increment="0" deviation_type="0" deviation="0"/>
+        </combat_stats>
+    </mobclass>
+</mob_classes>

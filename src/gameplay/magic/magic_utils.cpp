@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include "magic_utils.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "utils/random.h"
 
 #include <algorithm>
@@ -1017,8 +1018,8 @@ int CalcCastSuccess(CharData *ch, CharData *victim, ESaving saving, ESpell spell
 		prob += 50;
 	}
 
-	if (ch->IsNpc() && (GetRealLevel(ch) >= kStrongMobLevel)) {
-		prob += GetRealLevel(ch) - 20;
+	if (ch->IsNpc() && (GetEffectiveLevel(ch) >= kStrongMobLevel)) {
+		prob += GetEffectiveLevel(ch) - 20;
 	}
 
 	const ESkill skill_number = MUD::Spell(spell_id).GetSuccessRoll().GetBaseSkill();

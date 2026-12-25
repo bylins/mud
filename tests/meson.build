@@ -132,6 +132,7 @@ test_sources = files(
     'yaml_mob_saves_resistances.cpp',
     'world_checksum_serialization.cpp',
     'world_revision.cpp',
+    'zone_autobalance.cpp',
     'world_objects.unique_id_index.cpp',
     'illumination.darkness_scope.cpp',
     'dg_string_matching.cpp',
@@ -151,6 +152,8 @@ test_sources = files(
     'yaml_error_context.cpp',
     'map.sign.cpp',
     'mob_classes.loader.cpp',
+    'mob_classes.recalc.cpp',
+    'mob_limits.cpp',
     'world_load_order.cpp',
     'obj_decay_manager.cpp',
     # char.utilities.cpp removed: test_utils::CharacterBuilder is now an
@@ -229,6 +232,25 @@ files_to_copy = [
     ['data/boards/news.sample',       'data/boards/news.sample'],
     ['data/mob_classes/test_initial.xml', 'data/mob_classes/test_initial.xml'],
     ['data/mob_classes/test_updated.xml', 'data/mob_classes/test_updated.xml'],
+    ['data/mob_classes/test_missing_sections.xml', 'data/mob_classes/test_missing_sections.xml'],
+    ['data/mob_classes/test_over_limits.xml', 'data/mob_classes/test_over_limits.xml'],
+    ['data/mob_classes/test_breath_dice.xml', 'data/mob_classes/test_breath_dice.xml'],
+    ['data/mob_classes/test_role_order.xml', 'data/mob_classes/test_role_order.xml'],
+    ['data/mob_classes/test_cleaning_rules.xml', 'data/mob_classes/test_cleaning_rules.xml'],
+    ['data/mob_classes/test_exp_difficulty.xml', 'data/mob_classes/test_exp_difficulty.xml'],
+    ['data/mob_classes/test_old_global_vars.xml', 'data/mob_classes/test_old_global_vars.xml'],
+    ['data/mob_classes/test_fallback_class.xml', 'data/mob_classes/test_fallback_class.xml'],
+    ['data/mob_classes/test_autobalance.xml', 'data/mob_classes/test_autobalance.xml'],
+    ['data/mob_classes/test_formula.xml', 'data/mob_classes/test_formula.xml'],
+    ['data/mob_classes/test_old_param_format.xml', 'data/mob_classes/test_old_param_format.xml'],
+    ['data/mob_classes/test_old_skill_format.xml', 'data/mob_classes/test_old_skill_format.xml'],
+    ['data/mob_classes/test_old_other_skill.xml', 'data/mob_classes/test_old_other_skill.xml'],
+    ['data/mob_classes/test_old_other_spell.xml', 'data/mob_classes/test_old_other_spell.xml'],
+    ['data/mob_classes/test_base_stats.xml', 'data/mob_classes/test_base_stats.xml'],
+    ['data/mob_classes/test_skills.xml', 'data/mob_classes/test_skills.xml'],
+    ['data/mob_classes/test_regular_zone_groups.xml', 'data/mob_classes/test_regular_zone_groups.xml'],
+    ['data/mob_classes/test_old_npc_resist.xml', 'data/mob_classes/test_old_npc_resist.xml'],
+    ['data/mob_classes/test_old_global_names.xml', 'data/mob_classes/test_old_global_names.xml'],
     ['data/msg_container/test_messages.xml', 'data/msg_container/test_messages.xml'],
 ]
 
@@ -251,6 +273,8 @@ foreach pair : files_to_copy
 endforeach
 
 test_compile_args = []
+# Корень исходников: тесты берут из него словари мира (lib.template), не копируя их в каталог сборки.
+test_compile_args += '-DBYLINS_SOURCE_ROOT="' + meson.project_source_root() + '"'
 if host_machine.system() == 'windows'
     test_compile_args += '-DFMT_UNICODE=0'
 endif

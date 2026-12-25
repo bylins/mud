@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: every value is far outside the mob limits (mob_limits.h) -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="10"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
+    <mobclass id="kTrash" mode="kEnabled">
+        <base_stats>
+            <stat id="kStr" base="1000"/>
+        </base_stats>
+        <resistances>
+            <resistance id="kFire" base="1000"/>
+        </resistances>
+        <npc_resistances>
+            <resistance id="kMagicResist" base="1000"/>
+        </npc_resistances>
+        <combat_stats>
+            <param id="kMorale" base="1000"/>
+            <param id="kInitiative" base="-1000"/>
+            <param id="kCastSuccess" base="1000"/>
+            <param id="kHitroll" base="1000"/>
+            <param id="kPhysDamage" base="5000"/>
+            <param id="kSize" base="1000"/>
+        </combat_stats>
+        <spells>
+            <spell id="kCureLight" base="1000"/>
+        </spells>
+    </mobclass>
+</mob_classes>

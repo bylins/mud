@@ -5,17 +5,56 @@
  * \brief Пересчёт параметров мобов по зонам/ролям.
  **/
 
+#include "gameplay/classes/recalc_mob_params_by_vnum.h"
 #include "gameplay/classes/mob_classes_info.h"
+#include "gameplay/classes/mob_cleaning_rules.h"
 #include "gameplay/mechanics/minions.h"
 #include "engine/entities/char_data.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/magic/magic.h"
 #include "utils/utils.h"
 #include "gameplay/mechanics/dungeons.h"
+#include "engine/entities/mob_limits.h"
+#include "engine/db/db.h"
+#include "utils/utils_string.h"
+#include "gameplay/skills/skill_cap.h"
+#include "gameplay/classes/mob_autobalance.h"
+#include "gameplay/mechanics/follow.h"
+#include "engine/core/char_handler.h"
 
-static constexpr int kWorstPossibleSaving = 300;
-static constexpr int kMaxMobResist = 95;
-static constexpr int kMaxMobMorale = 200;
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <map>
+#include <sstream>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+static constexpr double kBreathDiceFactor = 0.8;
+
+using mob_classes::EGroupMode;
+using mob_classes::EParamGroup;
+
+// Где пересчитывается моб. В данже -- всё и ровно по таблице, с жёстко зашитыми правками; в обычной
+// зоне (автобаланс) -- только группы из <regular_zone_groups>, в их режиме, и ничего сверх файла.
+enum class ERecalcPlace {
+	kDungeon,
+	kRegularZone,
+};
+
+static ERecalcPlace PlaceOf(ZoneVnum zone_vnum) {
+	return zone_vnum >= dungeons::kZoneStartDungeons ? ERecalcPlace::kDungeon : ERecalcPlace::kRegularZone;
+}
+
+// Режим группы: в данже -- всегда по таблице, в обычной зоне -- из файла; nullopt -- группу не трогаем.
+static std::optional<EGroupMode> GroupMode(EParamGroup group, ERecalcPlace place) {
+	if (place == ERecalcPlace::kDungeon) {
+		return EGroupMode::kExact;
+	}
+	return mob_classes::GetRegularZoneGroupMode(group);
+}
 
 // ------------------------ Роли и уровень -------------------------------------
 
@@ -28,22 +67,6 @@ inline bool HasRole(const CharData* ch, EMobClass role) {
 		return false;
 	}
 	return ch->get_role(RoleBit(role));
-}
-
-// Заполняет массив ролей, возвращает количество в *count
-static void EnumRoles(const CharData* ch, EMobClass* roles, int* count) {
-	*count = 0;
-
-	for (int role_index = (int)EMobClass::kBoss; role_index < (int)EMobClass::kTotal; ++role_index) {
-		auto role = (EMobClass)role_index;
-		if (HasRole(ch, role)) {
-			roles[*count] = role;
-			(*count)++;
-			if (*count >= MOB_ROLE_COUNT) {
-				break;
-			}
-		}
-	}
 }
 
 // Проверяет есть ли моба вообще какая-либо роль
@@ -68,70 +91,6 @@ static void EnsureTrashRole(CharData *ch) {
 // =====================================
 //      ПРИМЕНЕНИЕ ПАРАМЕТРОВ
 // =====================================
-
-// Расчёт базового значения проставляемого параметра
-static int CalcBaseValue(const mob_classes::MobClassInfo::ParametersData *param_data, int level, int remorts) {
-	if (level < 1) level = 1;
-
-	int threshold = param_data->threshold_mort;
-	if (threshold < 0) threshold = 0;
-
-	const int low_morts  = std::min(remorts, threshold);
-	const int high_morts = std::max(0, remorts - threshold);
-
-	const double inc_sum =
-		(double)param_data->low_increment * (double)low_morts +
-		(double)param_data->increment      * (double)high_morts;
-
-	const double scale = (double)level / 30.0;
-
-	const double raw =
-		((double)param_data->base + inc_sum) * scale;
-
-	return (int)std::lround(raw);
-}
-
-// Опыт считается как обычный параметр (как CalcBaseValue),
-// но по уровню игрока, а не по уровню моба.
-// difficulty двигает "уровень опыта" на 5 уровней за шаг.
-// Если "уровень опыта" уехал ниже 1 ? делим итоговый опыт на (1 + underflow_steps).
-//
-static int CalcExpValue(const mob_classes::MobClassInfo::ParametersData *param_data,
-						int player_level,
-						int difficulty,
-						int remorts) {
-	if (!param_data) {
-		return 0;
-	}
-
-	if (player_level < 1) player_level = 1;
-	if (remorts < 0) remorts = 0;
-
-	static constexpr int kExpLevelPerDifficulty = 5;
-
-	const int raw_exp_level = player_level + difficulty * kExpLevelPerDifficulty;
-
-	int underflow_levels = 0;
-	int exp_level = raw_exp_level;
-
-	if (exp_level < 1) {
-		underflow_levels = 1 - exp_level;
-		exp_level = 1;
-	}
-
-	// ВАЖНО: опыт считаем ровно как CalcBaseValue, но по exp_level
-	int exp_value = CalcBaseValue(param_data, exp_level, remorts);
-
-	// Если "уровень опыта" ушёл ниже 1 ? штраф делением
-	if (underflow_levels > 0) {
-		const int underflow_steps = (underflow_levels + (kExpLevelPerDifficulty - 1)) / kExpLevelPerDifficulty;
-		const int divisor = 1 + underflow_steps;
-
-		exp_value = exp_value / divisor;
-	}
-
-	return exp_value;
-}
 
 // --- Отклонение ---
 static int ApplyDeviation(const mob_classes::MobClassInfo::ParametersData *param, int base_value) {
@@ -159,6 +118,25 @@ static int ApplyDeviation(const mob_classes::MobClassInfo::ParametersData *param
 	return value;
 }
 
+// Значение параметра класса: формула, отклонение и предел max класса (если задан).
+static int RollParam(const mob_classes::MobClassInfo::ParametersData &data, int level, int remorts) {
+	const int value = ApplyDeviation(&data, data.Calc(level, remorts));
+	return data.max ? std::min(value, *data.max) : value;
+}
+
+// Доля предела умения по классу с отклонением, в процентах.
+static double RollSkillPercent(const mob_classes::MobClassInfo::SkillData &data) {
+	const int deviation = data.deviation == 0 ? 0 : number(-data.deviation, data.deviation);
+	return std::max(0.0, data.cap_percent + deviation);
+}
+
+// Умение моба: доля предела на его уровне и перевоплощениях (без мудрости), не выше предела умения.
+// Половина округляется вверх, как написана (70% от 75 -- 53).
+static int CalcMobSkill(ESkill id, int level, int remorts, double cap_percent) {
+	const double value = skill_cap::LevelCap(remorts, level) * cap_percent / 100.0;
+	return std::min(MUD::Skill(id).cap, static_cast<int>(std::lround(value + 1e-6)));
+}
+
 // Находит описание класса моба
 static const mob_classes::MobClassInfo *FindMobClassInfoPlain(EMobClass id) {
 	for (const auto & info : MUD::MobClasses()) {
@@ -167,6 +145,176 @@ static const mob_classes::MobClassInfo *FindMobClassInfoPlain(EMobClass id) {
 		}
 	}
 	return nullptr;
+}
+
+// Класс, по которому считается роль: её собственный, а если его нет или он выключен -- запасной
+// класс kUndefined. Нет и запасного -- nullptr, роль не считается.
+static const mob_classes::MobClassInfo *FindMobClassForRole(EMobClass role) {
+	if (const auto *info = FindMobClassInfoPlain(role)) {
+		return info;
+	}
+	return FindMobClassInfoPlain(EMobClass::kUndefined);
+}
+
+// Роли, с которыми моб будет пересчитан: его собственные, в данже ещё разбойник при стабе, треш при
+// пустом списке. Ничего не меняет -- в данже ApplyMobParams проставляет эти роли сам, уже после проверки,
+// что есть по чему считать; в обычной зоне роли моба не трогаются.
+static std::vector<EMobClass> RolesToApply(const CharData *ch, ERecalcPlace place) {
+	std::vector<EMobClass> roles;
+	const bool backstab_rogue = place == ERecalcPlace::kDungeon && GetSkill(ch, ESkill::kBackstab) > 0;
+	for (int role_index = (int)EMobClass::kBoss; role_index < (int)EMobClass::kTotal; ++role_index) {
+		const auto role = (EMobClass)role_index;
+		if (HasRole(ch, role) || (role == EMobClass::kRogue && backstab_rogue)) {
+			roles.push_back(role);
+		}
+	}
+	if (roles.empty()) {
+		roles.push_back(EMobClass::kTrash);
+	}
+	return roles;
+}
+
+// Есть ли хоть у одной роли моба доступный класс. Без него пересчитывать моба не по чему.
+static bool HasClassToApply(const CharData *ch, ERecalcPlace place) {
+	for (const auto role : RolesToApply(ch, place)) {
+		if (FindMobClassForRole(role)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Мобы зоны, которых пересчёт пропустил: ни у одной их роли нет доступного класса, и запасного
+// класса kUndefined тоже нет. Копит их по зоне,
+// чтобы написать в лог одну строку на зону, а не по строке на моба.
+class SkippedMobsLog {
+ public:
+	void Add(const CharData *ch, ERecalcPlace place) {
+		++count_;
+		if (vnums_.size() < kMaxVnums) {
+			vnums_.push_back(ch->get_rnum() >= 0 ? GET_MOB_VNUM(ch) : -1);
+		}
+		for (const auto role : RolesToApply(ch, place)) {
+			roles_.insert(role);
+		}
+	}
+
+	void Write(int zone_vnum) const {
+		if (count_ == 0) {
+			return;
+		}
+		std::string roles;
+		for (const auto role : roles_) {
+			if (!roles.empty()) {
+				roles += ", ";
+			}
+			roles += NAME_BY_ITEM(role);
+		}
+		std::string vnums;
+		for (const auto vnum : vnums_) {
+			if (!vnums.empty()) {
+				vnums += ", ";
+			}
+			vnums += std::to_string(vnum);
+		}
+		if (count_ > vnums_.size()) {
+			vnums += ", ...";
+		}
+		err_log("Mob class recalc: zone %d, %zu mob(s) left unchanged, no available mob class for roles %s (mobs %s).",
+				zone_vnum, count_, roles.c_str(), vnums.c_str());
+	}
+
+ private:
+	static constexpr std::size_t kMaxVnums = 10;
+	std::size_t count_{0};
+	std::vector<int> vnums_;
+	std::set<EMobClass> roles_;
+};
+
+// Ставит модификатор так, чтобы полный спасбросок моба стал равен desired. Сначала обнуляем
+// модификатор: CalcSaving учитывает его, а нам нужна база без него.
+static void ApplyDesiredSaving(CharData *ch, ESaving saving, int desired) {
+	SetSave(ch, saving, 0);
+	const int basic_saving = CalcSaving(ch, ch, saving, false);
+	SetSave(ch, saving, mob_limits::kSaving.Clamp(desired - basic_saving));
+}
+
+// Лучшее значение параметра по всем ролям моба. Пока ни одна роль параметр не задала, значения нет.
+class BestValue {
+ public:
+	void Offer(int value) {
+		if (!value_ || value > *value_) {
+			value_ = value;
+		}
+	}
+	[[nodiscard]] bool IsSet() const { return value_.has_value(); }
+	[[nodiscard]] int Get() const { return *value_; }
+
+ private:
+	std::optional<int> value_;
+};
+
+// Ставит мобу лучшее значение, если его задала хоть одна роль. Иначе у моба остаётся своё. Все такие
+// параметры лучше, когда больше. kExact -- ровно таблица, kFloor -- таблица, если своё значение моба хуже.
+template<typename T>
+static void ApplyBest(const BestValue &best, T &field, EGroupMode mode) {
+	if (best.IsSet() && (mode == EGroupMode::kExact || best.Get() > static_cast<int>(field))) {
+		field = static_cast<T>(best.Get());
+	}
+}
+
+// Лучшие по всем ролям значения параметров. Сначала обходим все роли и выбираем, потом ставим
+// мобу. Старое значение моба в выборе по ролям не участвует: в режиме kExact автор зоны иначе мог бы
+// незаметно поднять параметр выше того, что класс даёт на этом уровне. С ним сравнивает только kFloor.
+struct BestParams {
+	std::map<EResist, BestValue> resists;
+	BestValue magic_resist;
+	BestValue physical_resist;
+	BestValue affect_resist;
+	BestValue armour;
+	BestValue absorb;
+	BestValue dam_n_dice;
+	BestValue dam_s_dice;
+	BestValue hitroll;
+	BestValue damroll;
+	BestValue morale;
+	BestValue initiative;
+	BestValue cast_success;
+	BestValue hit_points;
+	BestValue size;
+	BestValue exp;
+	BestValue likes_work;
+	BestValue phys_damage;
+	BestValue spell_power;
+};
+
+// Предел, у которого нижняя граница не меньше единицы: кубиков и жизни у моба меньше одной не бывает.
+static constexpr mob_limits::Range AtLeastOne(const mob_limits::Range &range) {
+	return {std::max(1, range.min), range.max};
+}
+
+// Дышащий моб бьёт ещё и дыханием, поэтому кубики его удара в руку урезаются. Меньше одного кубика
+// и одной грани не бывает: 1 * 0.8 давало 0, то есть моб совсем без урона в руку.
+static int CutBreathDice(int dice) {
+	return std::max(1, static_cast<int>(dice * kBreathDiceFactor));
+}
+
+// Кубики дышащего моба, урезанные один раз, когда лучшие по всем ролям уже выбраны.
+static BestValue CutDiceIf(const BestValue &dice, bool is_breathing) {
+	BestValue result;
+	if (dice.IsSet()) {
+		result.Offer(is_breathing ? CutBreathDice(dice.Get()) : dice.Get());
+	}
+	return result;
+}
+
+static bool HasAnySpellCharges(CharData *ch) {
+	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
+		if (GET_SPELL_MEM(ch, spell_id) > 0) {
+			return true;
+		}
+	}
+	return false;
 }
 
 static void RemoveAllMobSpells(CharData *ch) {
@@ -183,12 +331,7 @@ static void RemoveAllMobSpells(CharData *ch) {
 // ------------------------ Хелперы для базовых статов ------------------------
 static void ApplyBaseStatToChar(CharData *ch, EBaseStat stat, int value) {
 
-	// Ограничения: минимум 1, максимум 100
-	if (value < 1) {
-		value = 1;
-	} else if (value > 100) {
-		value = 100;
-	}
+	value = mob_limits::kBaseStat.Clamp(value);
 
 	switch (stat) {
 	case EBaseStat::kStr:
@@ -214,90 +357,117 @@ static void ApplyBaseStatToChar(CharData *ch, EBaseStat stat, int value) {
 	}
 }
 
-static int BaseStatIndex(EBaseStat stat) {
+static int GetInbornStat(const CharData *ch, EBaseStat stat) {
 	switch (stat) {
-	case EBaseStat::kStr: return 0;
-	case EBaseStat::kDex: return 1;
-	case EBaseStat::kCon: return 2;
-	case EBaseStat::kWis: return 3;
-	case EBaseStat::kInt: return 4;
-	case EBaseStat::kCha: return 5;
-	default: return -1;
+	case EBaseStat::kStr: return ch->GetInbornStr();
+	case EBaseStat::kDex: return ch->GetInbornDex();
+	case EBaseStat::kCon: return ch->GetInbornCon();
+	case EBaseStat::kWis: return ch->GetInbornWis();
+	case EBaseStat::kInt: return ch->GetInbornInt();
+	case EBaseStat::kCha: return ch->GetInbornCha();
+	default: return 0;
 	}
 }
 
-static EBaseStat BaseStatByIndex(int idx) {
-	static constexpr EBaseStat kOrder[6] = {
-		EBaseStat::kStr, EBaseStat::kDex, EBaseStat::kCon,
-		EBaseStat::kWis, EBaseStat::kInt, EBaseStat::kCha
-	};
-	if (idx < 0 || idx >= 6) {
-		return EBaseStat::kStr; // не должно случаться
-	}
-	return kOrder[idx];
-}
+// Правки, которые пересчёт делает только в данже: одна атака, большой замакс, без щитов и защитных
+// флагов, броня, поглощение и инициатива с нуля (их даст класс), разбойник при стабе, треш без ролей.
+static void ApplyDungeonOnlyChanges(CharData *ch) {
+	ch->mob_specials.extra_attack = 1;
+	ch->mob_specials.MaxFactor = 100;
 
+	AFF_FLAGS(ch).unset(EAffect::kFireShield);
+	AFF_FLAGS(ch).unset(EAffect::kIceShield);
+	AFF_FLAGS(ch).unset(EAffect::kAirShield);
+	AFF_FLAGS(ch).unset(EAffect::kMagicGlass);
+	AFF_FLAGS(ch).unset(EAffect::kGodsShield);
+	ch->UnsetFlag(EMobFlag::kNotKillPunctual);
+	ch->UnsetFlag(EMobFlag::kNoBash);
+	ch->UnsetFlag(EMobFlag::kNoBattleExp);
+	ch->UnsetFlag(EMobFlag::kNoBlind);
+	ch->UnsetFlag(EMobFlag::kNoFight);
+	ch->UnsetFlag(EMobFlag::kNoHammer);
+	ch->UnsetFlag(EMobFlag::kNoHold);
+	ch->UnsetFlag(EMobFlag::kNoOverwhelm);
+	ch->UnsetFlag(EMobFlag::kNoSilence);
+	ch->UnsetFlag(EMobFlag::kNoUndercut);
+	ch->UnsetFlag(EMobFlag::kAware);
+	ch->UnsetFlag(EMobFlag::kProtect);
+
+	GET_ABSORBE(ch) = 0;
+	GET_ARMOUR(ch) = 0;
+	GET_INITIATIVE(ch) = 0;
+
+	// Если есть стаб - проставляем роль разбойника
+	if (GetSkill(ch, ESkill::kBackstab) > 0) {
+		ch->set_role(RoleBit(EMobClass::kRogue), true);
+	}
+
+	// Если ролей нет - реально проставляем kTrash
+	EnsureTrashRole(ch);
+}
 
 // ------------------------ Основное применение к одному мобу ------------------
 //
-// Возвращает true, если хоть что-то было применено.
+// Возвращает true, если моб пересчитан (есть класс хоть для одной его роли).
 //
-static bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty) {
+bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, int difficulty) {
 	if (!ch || !ch->IsNpc() || IsCharmice(ch)) {
 		return false;
 	}
 
+	// Ни одного класса для ролей моба (файла нет, класс выключен): пересчёт снял бы флаги, стёр
+	// умения и заклинания и выставил худшие спасброски, ничего не дав взамен. Моба не трогаем.
+	// В лог пишет RecalcMobParamsInZone, одной строкой на зону.
+	const ERecalcPlace place = PlaceOf(zone_vnum);
+	if (!HasClassToApply(ch, place)) {
+		return false;
+	}
+
+	const bool in_dungeon = place == ERecalcPlace::kDungeon;
+
 	// Уровень игрока для расчёта опыта (НЕ зависит от минимального уровня моба)
-	int player_level_for_exp = level;
-	if (player_level_for_exp < 1) {
-		player_level_for_exp = 1;
-	}
+	const int player_level_for_exp = std::max(1, level);
 
-	// Минимальный уровень моба: ниже 15 быть не может
-	if (level < 15) {
-		level = 15;
-	}
+	// Минимальный уровень моба в данже: ниже 15 быть не может. В обычной зоне моб с автобалансом
+	// остаётся на уровне, который дал ему автор.
+	level = std::max(level, in_dungeon ? 15 : 1);
 
-	int effective_remorts = remorts;
-	if (effective_remorts < 0) {
-		effective_remorts = 0;
-	}
+	// Сложность есть только у данжа: в обычной зоне её нет, даже если её передали. Каждая ступень
+	// сложности -- перевоплощения, а не уровни; отрицательная сложность их убавляет, но не ниже нуля.
+	const int dungeon_difficulty = in_dungeon ? difficulty : 0;
+	const int difficulty_remorts = remorts + dungeon_difficulty * mob_classes::GetRemortsPerDungeonDifficulty();
 
-	// Сложность теперь повышает УРОВЕНЬ, а не морты
-	const int lvl_per_difficulty = mob_classes::GetLvlPerDifficulty();
-	const int boss_add_lvl = mob_classes::GetBossAddLvl();
+	// Опыт считается по уровню и перевоплощениям игрока со сложностью, без добавки босса.
+	const int exp_remorts = mob_limits::kRemort.Clamp(difficulty_remorts);
 
-	int effective_level = level + difficulty * lvl_per_difficulty;
-
-	// Если моб - босс, добавляем бонусные уровни
+	// Босс получает ещё перевоплощений.
+	int mob_remorts = difficulty_remorts;
 	if (HasRole(ch, EMobClass::kBoss)) {
-		effective_level += boss_add_lvl;
+		mob_remorts += mob_classes::GetBossAddRemorts();
 	}
+	mob_remorts = mob_limits::kRemort.Clamp(mob_remorts);
 
-	// Минимальный реальный/расчётный уровень: 15
-	if (effective_level < 15) {
-		effective_level = 15;
+	ch->set_level(level);
+	ch->set_remort(mob_remorts);
+
+	// По эффективному уровню моб получает способности.
+	const int effective_level = mob_classes::CalcEffectiveLevel(level, mob_remorts);
+
+	// Жёстко зашитые правки -- только в данже. В обычной зоне моб остаётся таким, каким его написал
+	// автор, и меняется только тем, что задаёт mob_classes.xml.
+	if (place == ERecalcPlace::kDungeon) {
+		ApplyDungeonOnlyChanges(ch);
 	}
-
-	ch->set_level(effective_level);
-
-	// Количество дополнительных атак
-	ch->mob_specials.extra_attack = 1;
-
-	// Замакс делаем большой
-	ch->mob_specials.MaxFactor = 100;
 
 	// Проверяем бризит ли моб
-	bool is_breathing = false;
-	if (ch->IsFlagged(EMobFlag::kFireBreath) ||
-		ch->IsFlagged(EMobFlag::kGasBreath) ||
-		ch->IsFlagged(EMobFlag::kFrostBreath) ||
-		ch->IsFlagged(EMobFlag::kAcidBreath) ||
-		ch->IsFlagged(EMobFlag::kLightingBreath)) {
-		is_breathing = true;
-	}
+	const bool is_breathing = ch->IsFlagged(EMobFlag::kFireBreath)
+		|| ch->IsFlagged(EMobFlag::kGasBreath)
+		|| ch->IsFlagged(EMobFlag::kFrostBreath)
+		|| ch->IsFlagged(EMobFlag::kAcidBreath)
+		|| ch->IsFlagged(EMobFlag::kLightingBreath);
 
-	// --- Сохранить текущие идентификаторы навыков/заклинаний (чтобы мы могли их сохранить и применить значения по умолчанию, если они не указаны в конфиге). ---
+	// Умения и заклинания моба до пересчёта: те, которых класс не задаёт, получают долю other_cap_percent
+	// (умения) и заряды other_spells (заклинания).
 	std::vector<ESkill> old_skills;
 	old_skills.reserve(ch->get_skills_count());
 	for (auto id = ESkill::kFirst; id <= ESkill::kLast; ++id) {
@@ -319,668 +489,271 @@ static bool ApplyMobParams(CharData* ch, int level, int remorts, int difficulty)
 		}
 	}
 
-	// Очищаем ненужные флаги и аффекты
-	AFF_FLAGS(ch).unset(EAffect::kFireShield);
-	AFF_FLAGS(ch).unset(EAffect::kIceShield);
-	AFF_FLAGS(ch).unset(EAffect::kAirShield);
-	AFF_FLAGS(ch).unset(EAffect::kMagicGlass);
-	AFF_FLAGS(ch).unset(EAffect::kGodsShield);
-	ch->UnsetFlag(EMobFlag::kNotKillPunctual);
-	ch->UnsetFlag(EMobFlag::kNoBash);
-	ch->UnsetFlag(EMobFlag::kNoBattleExp);
-	ch->UnsetFlag(EMobFlag::kNoBlind);
-	ch->UnsetFlag(EMobFlag::kNoFight);
-	ch->UnsetFlag(EMobFlag::kNoHammer);
-	ch->UnsetFlag(EMobFlag::kNoHold);
-	ch->UnsetFlag(EMobFlag::kNoOverwhelm);
-	ch->UnsetFlag(EMobFlag::kNoSilence);
-	ch->UnsetFlag(EMobFlag::kNoUndercut);
-	ch->UnsetFlag(EMobFlag::kAware);
-	ch->UnsetFlag(EMobFlag::kProtect);
+	// desired = ИТОГОВЫЕ ("полные") сейвы из конфига. Спасбросок, который не задал ни один класс,
+	// остаётся мобу как есть.
+	std::map<ESaving, int> desired_savings;
 
-	const int calc = effective_level;      // расчётный уровень с учётом difficulty и boss_add_lvl
-
-	GET_ABSORBE(ch) = 0;
-	GET_ARMOUR(ch) = 0;
-	GET_INITIATIVE(ch) = 0;
-
-	// Если есть стаб - проставляем роль разбойника
-	if (GetSkill(ch, ESkill::kBackstab) > 0) {
-		ch->set_role(RoleBit(EMobClass::kRogue), true);
-	}
-
-	// Если ролей нет - реально проставляем kTrash
-	EnsureTrashRole(ch);
-
-	// Собираем роли в статический массив
-	EMobClass roles[MOB_ROLE_COUNT];
-	int role_count = 0;
-	EnumRoles(ch, roles, &role_count);
-
-	if (role_count == 0) {
-		return false;
-	}
-
-	int applied_any = 0;
-
-	// сбрасываем модификаторы сейвов (чтобы потом в итоге получить ровно то, что в конфиге)
-	SetSave(ch, ESaving::kWill, 0);
-	SetSave(ch, ESaving::kCritical, 0);
-	SetSave(ch, ESaving::kStability, 0);
-	SetSave(ch, ESaving::kReflex, 0);
-
-	// desired = ИТОГОВЫЕ ("полные") сейвы из конфига
-	int desired_will = kWorstPossibleSaving;
-	int desired_crit = kWorstPossibleSaving;
-	int desired_stab = kWorstPossibleSaving;
-	int desired_refl = kWorstPossibleSaving;
-
-	int best_base[6];
-	int has_base[6];
-	for (int i = 0; i < 6; ++i) {
-		best_base[i] = 0;
-		has_base[i] = 0;
-	}
+	std::map<EBaseStat, int> best_base;
 
 	// --- План финальных навыков/заклинаний: выбираем лучшие (максимальные) из всех ролей ---
-	std::map<ESkill, int> planned_skills;
+	// Умения -- доля предела в процентах, заклинания -- заряды.
+	std::map<ESkill, double> planned_skills;
 	std::map<ESpell, int> planned_spells;
-	std::unordered_map<EFeat, bool> planned_feats;
-	std::unordered_map<EFeat, bool> configured_feats;
+	std::set<EFeat> planned_feats;
+	std::set<EFeat> configured_feats;
 
-	int best_default_skill = 0;
+	std::optional<double> best_default_skill;
+	std::optional<double> best_own_min_skill;
 	int best_default_spell = 0;
 
-	bool is_first_role_pass = true;
+	BestParams best;
+
+	// Значение параметра по классу роли, обрезанное пределами моба.
+	auto calc_param = [level, mob_remorts](const mob_classes::MobClassInfo::ParametersData &data,
+											 const mob_limits::Range &range) {
+		return range.Clamp(RollParam(data, level, mob_remorts));
+	};
+	// Предлагает значение роли, если её класс параметр задаёт.
+	auto offer = [&calc_param](bool configured,
+								const mob_classes::MobClassInfo::ParametersData &data,
+								const mob_limits::Range &range,
+								BestValue &best_value) {
+		if (configured) {
+			best_value.Offer(calc_param(data, range));
+		}
+	};
 
 	// Обходим роли
-	for (int r = 0; r < role_count; ++r) {
-		EMobClass role = roles[r];
-		const mob_classes::MobClassInfo *info = FindMobClassInfoPlain(role);
+	for (const EMobClass role : RolesToApply(ch, place)) {
+		const mob_classes::MobClassInfo *info = FindMobClassForRole(role);
 		if (!info) {
 			continue;
 		}
 
-		const mob_classes::MobClassInfo::ParametersData *p_data;
-
 		// -------- Базовые статы --------
-		for (const auto & it : info->base_stats_map) {
-			EBaseStat id = it.first;
-			p_data = &it.second;
-
-			int v = CalcBaseValue(p_data, calc, effective_remorts);
-			v = ApplyDeviation(p_data, v);
-			v = std::max(0, v);
-
-			int idx = BaseStatIndex(id);
-			if (idx >= 0) {
-				if (!has_base[idx] || v > best_base[idx]) {
-					best_base[idx] = v;
-					has_base[idx] = 1;
-				}
-				applied_any = 1;
+		for (const auto &[id, data] : info->base_stats_map) {
+			const int value = std::max(0, RollParam(data, level, mob_remorts));
+			const auto it = best_base.find(id);
+			if (it == best_base.end() || value > it->second) {
+				best_base[id] = value;
 			}
 		}
 
-
-		// -------- Сависы --------
-		for (const auto & it : info->savings_map) {
-			ESaving id = it.first;
-			p_data = &it.second;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-
-			// берём лучший, то есть минимальный
-			switch (id) {
-			case ESaving::kWill:
-				if (base_value < desired_will) { desired_will = base_value; }
-				applied_any = 1;
-				break;
-			case ESaving::kCritical:
-				if (base_value < desired_crit) { desired_crit = base_value; }
-				applied_any = 1;
-				break;
-			case ESaving::kStability:
-				if (base_value < desired_stab) { desired_stab = base_value; }
-				applied_any = 1;
-				break;
-			case ESaving::kReflex:
-				if (base_value < desired_refl) { desired_refl = base_value; }
-				applied_any = 1;
-				break;
-			default:
-				break;
+		// -------- Сависы: лучший -- меньший --------
+		for (const auto &[id, data] : info->savings_map) {
+			const int value = RollParam(data, level, mob_remorts);
+			const auto it = desired_savings.find(id);
+			if (it == desired_savings.end() || value < it->second) {
+				desired_savings[id] = value;
 			}
 		}
 
 		// -------- Резисты --------
-		for (const auto & it : info->resists_map) {
-			EResist id = it.first;
-			p_data = &it.second;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, kMaxMobResist));
-
-			if (is_first_role_pass) {
-				GET_RESIST(ch, id) = base_value;
-			} else {
-				if (base_value > GET_RESIST(ch, id)) {
-					GET_RESIST(ch, id) = base_value;
-				}
-			}
-			applied_any = 1;
+		for (const auto &it : info->resists_map) {
+			best.resists[it.first].Offer(calc_param(it.second, mob_limits::kResistance));
 		}
 
-		// -------- Иные резисты (MR / PR / AR) --------
-		if (info->has_magic_resist) {
-			p_data = &info->magic_resist;
+		// -------- Резисты мобов (MR / PR / AR) --------
+		offer(info->has_magic_resist, info->magic_resist, mob_limits::kSpecialResist, best.magic_resist);
+		offer(info->has_physical_resist, info->physical_resist, mob_limits::kSpecialResist, best.physical_resist);
+		offer(info->has_affect_resist, info->affect_resist, mob_limits::kSpecialResist, best.affect_resist);
 
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, kMaxMobResist));
-
-			if (is_first_role_pass) {
-				GET_MR(ch) = base_value;
-			} else {
-				if (base_value > GET_MR(ch)) {
-					GET_MR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_physical_resist) {
-			p_data = &info->physical_resist;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, kMaxMobResist));
-
-			if (is_first_role_pass) {
-				GET_PR(ch) = base_value;
-			} else {
-				if (base_value > GET_PR(ch)) {
-					GET_PR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_affect_resist) {
-			p_data = &info->affect_resist;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, kMaxMobResist));
-
-			if (is_first_role_pass) {
-				GET_AR(ch) = base_value;
-			} else {
-				if (base_value > GET_AR(ch)) {
-					GET_AR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		// -------- Прочие статы (броня / поглощение) --------
-		if (info->has_armour) {
-			p_data = &info->armour;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, base_value);
-
-			if (is_first_role_pass) {
-				GET_ARMOUR(ch) = base_value;
-			} else {
-				if (base_value > GET_ARMOUR(ch)) {
-					GET_ARMOUR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-
-		}
-
-		if (info->has_absorb) {
-			p_data = &info->absorb;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, base_value);
-
-			if (is_first_role_pass) {
-				GET_ABSORBE(ch) = base_value;
-			} else {
-				if (base_value > GET_ABSORBE(ch)) {
-					GET_ABSORBE(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		// -------- Кубики дамага --------
-		if (info->has_dam_n_dice) {
-			p_data = &info->dam_n_dice;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			if (base_value < 1) {
-				base_value = 1;
-			}
-
-			if (is_first_role_pass) {
-				GET_NDD(ch) = base_value;
-			} else {
-				if (base_value > GET_NDD(ch)) {
-					GET_NDD(ch) = base_value;
-				}
-			}
-
-			if (is_breathing) {
-				GET_NDD(ch) *= 0.8;
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_dam_s_dice) {
-			p_data = &info->dam_s_dice;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			if (base_value < 1) {
-				base_value = 1;
-			}
-
-			if (is_first_role_pass) {
-				GET_SDD(ch) = base_value;
-			} else {
-				if (base_value > GET_SDD(ch)) {
-					GET_SDD(ch) = base_value;
-				}
-			}
-
-			if (is_breathing) {
-				GET_SDD(ch) *= 0.8;
-			}
-			applied_any = 1;
-		}
-
-		// -------- Хитролы/удача/каст --------
-		if (info->has_hitroll) {
-			p_data = &info->hitroll;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-
-			if (is_first_role_pass) {
-				GET_HR(ch) = base_value;
-			} else {
-				if (base_value > GET_HR(ch)) {
-					GET_HR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_damroll) {
-			p_data = &info->damroll;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-
-			if (is_first_role_pass) {
-				GET_DR(ch) = base_value;
-			} else {
-				if (base_value > GET_DR(ch)) {
-					GET_DR(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_morale) {
-			p_data = &info->morale;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-
-			if (is_first_role_pass) {
-				GET_MORALE(ch) = base_value;
-			} else {
-				if (base_value > GET_MORALE(ch)) {
-					GET_MORALE(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_initiative) {
-			p_data = &info->initiative;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-
-			if (is_first_role_pass) {
-				GET_INITIATIVE(ch) = base_value;
-			} else {
-				if (base_value > GET_INITIATIVE(ch)) {
-					GET_INITIATIVE(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_cast_success) {
-			p_data = &info->cast_success;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-
-			if (is_first_role_pass) {
-				GET_CAST_SUCCESS(ch) = base_value;
-			} else {
-				if (base_value > GET_CAST_SUCCESS(ch)) {
-					GET_CAST_SUCCESS(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		// -------- HP / размер / exp / шанс применения умений --------
-
-		if (info->has_hit_points) {
-			p_data = &info->hit_points;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, base_value);
-			if (base_value < 1) {
-				base_value = 1;
-			}
-
-			if (is_first_role_pass) {
-				ch->set_hit(base_value);
-			} else {
-				if (base_value > ch->get_hit()) {
-					ch->set_hit(base_value);
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_size) {
-			p_data = &info->size;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, 100));
-
-			if (is_first_role_pass) {
-				GET_SIZE(ch) = static_cast<sbyte>(base_value);
-			} else {
-				if (base_value > GET_SIZE(ch)) {
-					GET_SIZE(ch) = static_cast<sbyte>(base_value);
-				}
-			}
-			applied_any = 1;
-		}
-
-
+		// -------- Боевые параметры --------
+		offer(info->has_armour, info->armour, mob_limits::kArmour, best.armour);
+		offer(info->has_absorb, info->absorb, mob_limits::kAbsorb, best.absorb);
+		offer(info->has_dam_n_dice, info->dam_n_dice, AtLeastOne(mob_limits::kDamDiceCount), best.dam_n_dice);
+		offer(info->has_dam_s_dice, info->dam_s_dice, AtLeastOne(mob_limits::kDamDiceSize), best.dam_s_dice);
+		offer(info->has_hitroll, info->hitroll, mob_limits::kHitroll, best.hitroll);
+		offer(info->has_damroll, info->damroll, mob_limits::kDamroll, best.damroll);
+		offer(info->has_morale, info->morale, mob_limits::kMorale, best.morale);
+		offer(info->has_initiative, info->initiative, mob_limits::kInitiative, best.initiative);
+		offer(info->has_cast_success, info->cast_success, mob_limits::kCastSuccess, best.cast_success);
+		offer(info->has_hit_points, info->hit_points, AtLeastOne(mob_limits::kHpBonus), best.hit_points);
+		offer(info->has_size, info->size, mob_limits::kSize, best.size);
 		if (info->has_exp) {
-			p_data = &info->exp;
-
-			int exp_value = CalcExpValue(p_data, player_level_for_exp, difficulty, effective_remorts);
-			exp_value = ApplyDeviation(p_data, exp_value);
-			exp_value = std::max(0, exp_value);
-
-			if (is_first_role_pass) {
-				ch->set_exp(exp_value);
-			} else {
-				if ((long)exp_value > ch->get_exp()) {
-					ch->set_exp(exp_value);
-				}
-			}
-			applied_any = 1;
+			// Опыт считается по уровню игрока, а не моба.
+			best.exp.Offer(std::max(0, RollParam(info->exp, player_level_for_exp, exp_remorts)));
 		}
-
-
-		if (info->has_likes_work) {
-			p_data = &info->likes_work;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, std::min(base_value, 100));
-
-			if (is_first_role_pass) {
-				GET_LIKES(ch) = base_value;
-			} else {
-				if (base_value > GET_LIKES(ch)) {
-					GET_LIKES(ch) = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		// -------- Добавочные phys / spell дамаг --------
-
-		if (info->has_phys_damage) {
-			p_data = &info->phys_damage;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-
-			if (is_first_role_pass) {
-				ch->add_abils.percent_physdam_add = base_value;
-			} else {
-				if (base_value > ch->add_abils.percent_physdam_add) {
-					ch->add_abils.percent_physdam_add = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
-		if (info->has_spell_power) {
-			p_data = &info->spell_power;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-
-			if (is_first_role_pass) {
-				ch->add_abils.percent_spellpower_add = base_value;
-			} else {
-				if (base_value > ch->add_abils.percent_spellpower_add) {
-					ch->add_abils.percent_spellpower_add = base_value;
-				}
-			}
-			applied_any = 1;
-		}
-
+		offer(info->has_likes_work, info->likes_work, mob_limits::kLikeWork, best.likes_work);
+		offer(info->has_phys_damage, info->phys_damage, mob_limits::kDamagePercent, best.phys_damage);
+		offer(info->has_spell_power, info->spell_power, mob_limits::kDamagePercent, best.spell_power);
 
 		// -------- Умения (планируемые) --------
-
-		// Значения умения по умолчанию (kUndefined) для данной роли
-		auto def_skill_it = info->mob_skills_map.find(ESkill::kUndefined);
-		if (def_skill_it != info->mob_skills_map.end()) {
-			const auto *p = &def_skill_it->second;
-			int dv = CalcBaseValue(p, calc, effective_remorts);
-			dv = ApplyDeviation(p, dv);
-			dv = std::max(0, dv);
-
-			if (dv > best_default_skill) {
-				best_default_skill = dv;
-			}
+		// Доля для умений моба, которых класс не задаёт
+		if (info->other_skills) {
+			best_default_skill = std::max(best_default_skill.value_or(0.0), RollSkillPercent(*info->other_skills));
 		}
-
-		for (const auto & it : info->mob_skills_map) {
-			ESkill id = it.first;
-
-			if (id == ESkill::kUndefined) {
-				continue; // служебное: дефолт
-			}
-
-			p_data = &it.second;
-
-			int base_value = CalcBaseValue(p_data, calc, effective_remorts);
-			base_value = ApplyDeviation(p_data, base_value);
-			base_value = std::max(0, base_value);
-
-			if (base_value > 0) {
-				auto pit = planned_skills.find(id);
-				if (pit == planned_skills.end() || base_value > pit->second) {
-					planned_skills[id] = base_value; // берём лучший по ролям
-				}
-				applied_any = 1;
+		if (info->own_min_percent) {
+			best_own_min_skill = std::max(best_own_min_skill.value_or(0.0), *info->own_min_percent);
+		}
+		for (const auto &[id, skill_data] : info->mob_skills_map) {
+			const double percent = RollSkillPercent(skill_data);
+			auto pit = planned_skills.find(id);
+			if (pit == planned_skills.end() || percent > pit->second) {
+				planned_skills[id] = percent; // берём лучший по ролям
 			}
 		}
 
 		// ------- Заклинания (планируемые) --------
-
-		// Значения заклинания по умолчанию (kUndefined) для данной роли
-		auto def_spell_it = info->mob_spells_map.find(ESpell::kUndefined);
-		if (def_spell_it != info->mob_spells_map.end()) {
-			const auto *p = &def_spell_it->second;
-			int dv = CalcBaseValue(p, calc, effective_remorts);
-			dv = ApplyDeviation(p, dv);
-			dv = std::max(0, dv);
-
-			if (dv > best_default_spell) {
-				best_default_spell = dv;
-			}
+		// Заряды для заклинаний моба, которых класс не задаёт
+		if (info->other_spells) {
+			const auto &data = *info->other_spells;
+			best_default_spell = std::max(best_default_spell,
+				mob_limits::kSpellCharges.Clamp(RollParam(data, level, mob_remorts)));
 		}
-
-		for (const auto & it : info->mob_spells_map) {
-			ESpell spell_id = it.first;
-
-			if (spell_id == ESpell::kUndefined) {
-				continue; // служебное: дефолт
-			}
-
-			p_data = &it.second;
-
-			int charges = CalcBaseValue(p_data, calc, effective_remorts);
-			charges = ApplyDeviation(p_data, charges);
-			charges = std::max(0, charges);
-
+		for (const auto &[spell_id, data] : info->mob_spells_map) {
+			const int charges = mob_limits::kSpellCharges.Clamp(RollParam(data, level, mob_remorts));
 			if (charges > 0) {
 				auto pit = planned_spells.find(spell_id);
 				if (pit == planned_spells.end() || charges > pit->second) {
 					planned_spells[spell_id] = charges; // берём лучший по ролям
 				}
-				applied_any = 1;
 			}
 		}
 
-		for (const auto &feat_pair : info->mob_feats_map) {
-			const EFeat feat_id = feat_pair.first;
-			const int threshold_mort = feat_pair.second;
-
-			configured_feats[feat_id] = true;
-
-			if (effective_remorts >= threshold_mort) {
-				planned_feats[feat_id] = true;
+		for (const auto &[feat_id, min_level] : info->mob_feats_map) {
+			configured_feats.insert(feat_id);
+			if (effective_level >= min_level) {
+				planned_feats.insert(feat_id);
 			}
 		}
-		is_first_role_pass = false;
+	}
+
+	// --- Проставляем по группам ---
+	// Базовые статы
+	if (const auto mode = GroupMode(EParamGroup::kBaseStats, place)) {
+		for (const auto &[id, value] : best_base) {
+			if (*mode == EGroupMode::kExact || value > GetInbornStat(ch, id)) {
+				ApplyBaseStatToChar(ch, id, value);
+			}
+		}
+	}
+
+	// Резисты
+	if (const auto mode = GroupMode(EParamGroup::kResistances, place)) {
+		for (const auto &[id, value] : best.resists) {
+			ApplyBest(value, GET_RESIST(ch, id), *mode);
+		}
+	}
+
+	// Резисты мобов
+	if (const auto mode = GroupMode(EParamGroup::kNpcResistances, place)) {
+		ApplyBest(best.magic_resist, GET_MR(ch), *mode);
+		ApplyBest(best.physical_resist, GET_PR(ch), *mode);
+		ApplyBest(best.affect_resist, GET_AR(ch), *mode);
+	}
+
+	// Боевые параметры
+	if (const auto mode = GroupMode(EParamGroup::kCombatStats, place)) {
+		ApplyBest(best.armour, GET_ARMOUR(ch), *mode);
+		ApplyBest(best.absorb, GET_ABSORBE(ch), *mode);
+		// Дышащему мобу кубики урезаем один раз, когда лучшие по всем ролям уже выбраны.
+		ApplyBest(CutDiceIf(best.dam_n_dice, is_breathing), GET_NDD(ch), *mode);
+		ApplyBest(CutDiceIf(best.dam_s_dice, is_breathing), GET_SDD(ch), *mode);
+		ApplyBest(best.hitroll, GET_HR(ch), *mode);
+		ApplyBest(best.damroll, GET_DR(ch), *mode);
+		ApplyBest(best.morale, GET_MORALE(ch), *mode);
+		ApplyBest(best.initiative, GET_INITIATIVE(ch), *mode);
+		ApplyBest(best.cast_success, GET_CAST_SUCCESS(ch), *mode);
+		if (best.hit_points.IsSet() && (*mode == EGroupMode::kExact || best.hit_points.Get() > ch->get_hit())) {
+			ch->set_hit(best.hit_points.Get());
+		}
+		ApplyBest(best.size, GET_SIZE(ch), *mode);
+		// Опыт за моба по классу (kExp) -- только в данже. Опыт -- отдельная величина, не боевой параметр:
+		// в обычной зоне его задаёт автор зоны, и пересчёт по классам его не трогает.
+		if (best.exp.IsSet() && place == ERecalcPlace::kDungeon) {
+			ch->set_exp(best.exp.Get());
+		}
+		ApplyBest(best.likes_work, GET_LIKES(ch), *mode);
+		ApplyBest(best.phys_damage, ch->add_abils.percent_physdam_add, *mode);
+		ApplyBest(best.spell_power, ch->add_abils.percent_spellpower_add, *mode);
 	}
 
 	// --- Проставляем умения и заклинания ---
-	// Сначала затираем, чтобы была возможность проставить нужные значения тем умениям/заклинаниям, которые прописаны мобу, но не прописаны классу
-	ch->clear_skills();
-	RemoveAllMobSpells(ch);
-
-	// Проставляем умения из конфига класса
-	for (const auto &key_value : planned_skills) {
-		SetSkill(ch, key_value.first, key_value.second);
+	// В данже сначала затираем: моб получает ровно то, что даёт класс, и то, что было у него и получило
+	// долю для прочих умений или заряды other_spells. В обычной зоне ничего не убирается -- убирают только правила
+	// чистки.
+	if (place == ERecalcPlace::kDungeon) {
+		ch->clear_skills();
+		RemoveAllMobSpells(ch);
 	}
 
-	// Применяем значения по умолчанию для умений, которые есть у моба, но не прописаны в классе
-	if (best_default_skill > 0) {
-		for (ESkill id : old_skills) {
-			if (planned_skills.find(id) != planned_skills.end()) {
-				continue;
+	if (const auto mode = GroupMode(EParamGroup::kSkills, place)) {
+		auto set_skill = [ch, level, mob_remorts, mode](ESkill id, double percent) {
+			const int value = CalcMobSkill(id, level, mob_remorts, percent);
+			if (value > 0 && (*mode == EGroupMode::kExact || value > GetTrainedSkill(ch, id))) {
+				SetSkill(ch, id, value);
 			}
-			SetSkill(ch, id, best_default_skill);
-	//Лимитируем точку, ибо овер
-			if (id == ESkill::kPunctual) {
-				SetSkill(ch, ESkill::kPunctual, 10);
-			}
+		};
+		// Умения из конфига класса
+		for (const auto &[id, percent] : planned_skills) {
+			set_skill(id, percent);
 		}
-	}
-
-	// Проставляем заклинания из конфига класса
-	if (!planned_spells.empty()) {
-		ch->mob_specials.have_spell = true;
-		for (const auto &kv : planned_spells) {
-			SET_SPELL_MEM(ch, kv.first, kv.second);
-		}
-	}
-
-	// Применяем значения по умолчанию для заклинаний, которые есть у моба, но не прописаны в классе
-	if (best_default_spell > 0) {
-		for (ESpell id : old_spells) {
-			if (planned_spells.find(id) != planned_spells.end()) {
-				continue;
-			}
-			ch->mob_specials.have_spell = true;
-			SET_SPELL_MEM(ch, id, best_default_spell);
-	//Нахрен убираем длитхолд, потому что это хуйня - 7 раундов в холде = 100% смерть
-			SET_SPELL_MEM(ch, ESpell::kPowerHold, 0);
-	//Если есть у моба холд - отключаем остальные стан-умения, ибо слишком жирно
-			if (GET_SPELL_MEM(ch, ESpell::kHold) ||
-				GET_SPELL_MEM(ch, ESpell::kMassHold) >= 1) {
-				SetSkill(ch, ESkill::kHammer, 0);
-				SetSkill(ch, ESkill::kOverwhelm, 0);
-				SetSkill(ch, ESkill::kChopoff, 0);
-				SetSkill(ch, ESkill::kBash, 0);
+		// Умения, которые есть у моба, но не прописаны в классе, получают долю other_cap_percent
+		if (best_default_skill) {
+			for (ESkill id : old_skills) {
+				if (planned_skills.find(id) == planned_skills.end()) {
+					set_skill(id, *best_default_skill);
 				}
-	//Если есть у моба группхил - убираем остальные хилы, ибо слишком жирно
-			if (GET_SPELL_MEM(ch, ESpell::kGroupHeal)) {
-				SET_SPELL_MEM(ch, ESpell::kGreatHeal, 0);
-				SET_SPELL_MEM(ch, ESpell::kHeal, 0);
-				SET_SPELL_MEM(ch, ESpell::kCureCritic, 0);
-				SET_SPELL_MEM(ch, ESpell::kCureLight, 0);
+			}
+		}
+		// Умения, что были у моба до пересчёта, поднимаются до own_min_percent, если ниже. Только вверх -- и
+		// в режиме exact: это нижняя граница, а не значение.
+		if (best_own_min_skill) {
+			for (ESkill id : old_skills) {
+				const int value = CalcMobSkill(id, level, mob_remorts, *best_own_min_skill);
+				if (value > GetTrainedSkill(ch, id)) {
+					SetSkill(ch, id, value);
+				}
 			}
 		}
 	}
 
-	for (int i = 0; i < 6; ++i) {
-		if (has_base[i]) {
-			ApplyBaseStatToChar(ch, BaseStatByIndex(i), best_base[i]);
+	if (const auto mode = GroupMode(EParamGroup::kSpells, place)) {
+		auto set_spell = [ch, mode](ESpell id, int charges) {
+			if (charges > 0 && (*mode == EGroupMode::kExact || charges > GET_SPELL_MEM(ch, id))) {
+				SET_SPELL_MEM(ch, id, charges);
+			}
+		};
+		// Заклинания из конфига класса
+		for (const auto &[id, charges] : planned_spells) {
+			set_spell(id, charges);
+		}
+		// Заклинания, которые есть у моба, но не прописаны в классе, получают заряды other_spells
+		for (ESpell id : old_spells) {
+			if (planned_spells.find(id) == planned_spells.end()) {
+				set_spell(id, best_default_spell);
+			}
 		}
 	}
 
-	// --- Применяем окончательные сависы ---
-	int basic_saving = CalcSaving(ch, ch, ESaving::kWill, false);
-	SetSave(ch, ESaving::kWill, desired_will - basic_saving);
+	// Правила чистки из <cleaning_rules>: когда все умения и заклинания уже проставлены, чтобы они
+	// действовали на всех пересчитанных мобов, а не только на тех, у кого были заклинания вне класса.
+	mob_classes::ApplyCleaningRules(ch, zone_vnum);
+	// Флаг "есть заклинания" считаем по зарядам, когда чистка уже прошла: она может убрать все.
+	ch->mob_specials.have_spell = HasAnySpellCharges(ch);
 
-	basic_saving = CalcSaving(ch, ch, ESaving::kCritical, false);
-	SetSave(ch, ESaving::kCritical, desired_crit - basic_saving);
-
-	basic_saving = CalcSaving(ch, ch, ESaving::kStability, false);
-	SetSave(ch, ESaving::kStability, desired_stab - basic_saving);
-
-	basic_saving = CalcSaving(ch, ch, ESaving::kReflex, false);
-	SetSave(ch, ESaving::kReflex, desired_refl - basic_saving);
-
-	// --- Проставляем окончательные способности ---
-	for (const auto &feat_pair : configured_feats) {
-		const EFeat feat_id = feat_pair.first;
-
-		const bool should_have_feat =
-			(planned_feats.find(feat_id) != planned_feats.end() && planned_feats[feat_id]);
-
-		if (should_have_feat) {
-			ch->SetFeat(feat_id);
-		} else {
-			ch->UnsetFeat(feat_id);
+	// --- Сависы (только заданные классами) ---
+	if (const auto mode = GroupMode(EParamGroup::kSavings, place)) {
+		for (const auto &[id, desired] : desired_savings) {
+			if (*mode == EGroupMode::kExact || desired < CalcSaving(ch, ch, id, false)) {
+				ApplyDesiredSaving(ch, id, desired);
+			}
 		}
 	}
 
+	// --- Способности. Убирает их только данж: в обычной зоне моб не теряет того, что дал ему автор. ---
+	if (GroupMode(EParamGroup::kFeats, place)) {
+		for (const EFeat feat_id : configured_feats) {
+			if (planned_feats.count(feat_id)) {
+				ch->SetFeat(feat_id);
+			} else if (place == ERecalcPlace::kDungeon) {
+				ch->UnsetFeat(feat_id);
+			}
+		}
+	}
 
-	return applied_any != 0;
+	return true;
 }
 
 // --------------------- Пересчёт в зоне ---------------------------------------
@@ -990,9 +763,16 @@ void RecalcMobParamsInZone(int zone_vnum, int remorts, int level, int difficulty
 	MobRnum mrn_first = zone_table[zrn].RnumMobsLocation.first;
 	MobRnum mrn_last = zone_table[zrn].RnumMobsLocation.second;
 
+	SkippedMobsLog skipped;
 	for (MobRnum mrn = mrn_first; mrn <= mrn_last; ++mrn) {
-		ApplyMobParams(&mob_proto[mrn], level, remorts, difficulty);
+		CharData *mob = &mob_proto[mrn];
+		if (!HasClassToApply(mob, PlaceOf(zone_vnum))) {
+			skipped.Add(mob, PlaceOf(zone_vnum));
+			continue;
+		}
+		ApplyMobParams(mob, zone_vnum, level, remorts, difficulty);
 	}
+	skipped.Write(zone_vnum);
 }
 
 // --------------------- Проставить уровни мобам ---------------------------
@@ -1012,54 +792,187 @@ bool RecalcMobParamsInZoneWithLevel(int zone_vnum, int remorts, int set_level, i
 	RecalcMobParamsInZone(zone_vnum, remorts, set_level, difficulty);
 	return true;
 }
-// --------------------- Команда recalc_zone -----------------------------------
+// --------------------- Пересчёт с перезагрузкой зоны -------------------------
 
-void DGRecalcZone(const char *argument) {
-	constexpr size_t kBuf = 256;
+namespace {
 
-	char arg1[kBuf]{}; // zone_vnum
-	char arg2[kBuf]{}; // remorts
-	char arg3[kBuf]{}; // player_level
-	char arg4[kBuf]{}; // difficulty
-
-	// <zone_vnum> <remorts> <player_level> <difficulty>
-	argument = three_arguments(argument, arg1, arg2, arg3);
-	one_argument(argument, arg4);
-
-
-	const int zone_vnum		= atoi(arg1);
-	const int remorts		= atoi(arg2);
-	const int player_level  = atoi(arg3);
-	const int difficulty    = atoi(arg4);
-
-	if (zone_vnum < dungeons::kZoneStartDungeons) {
-		mudlog("Ошибка: перерасчёт разрешён только для зон с vnum >= 30000.\r\n");
-		return;
+// Целое число без мусора: "abc", "5x" и пустая строка -- не числа (atoi давал бы 0 или 5).
+std::optional<int> ParseWholeInt(std::string text) {
+	utils::Trim(text);
+	int value = 0;
+	const auto *first = text.data();
+	const auto *last = text.data() + text.size();
+	const auto [ptr, ec] = std::from_chars(first, last, value);
+	if (text.empty() || ec != std::errc() || ptr != last) {
+		return std::nullopt;
 	}
-
-	RecalcMobParamsInZoneWithLevel(zone_vnum, remorts, player_level, difficulty);
-//		zone_vnum, remorts, player_level, difficulty, added_level_by_difficulty);
-
+	return value;
 }
 
-void do_recalc_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
-	constexpr size_t kBuf = 256;
-	char arg1[kBuf]{}; // zone_vnum
-	char arg2[kBuf]{}; // remorts
-	char arg3[kBuf]{}; // player_level
-	char arg4[kBuf]{}; // difficulty
-	std::string full_arg{argument};
-	// <zone_vnum> <remorts> <player_level> <difficulty>
-	argument = three_arguments(argument, arg1, arg2, arg3);
-	one_argument(argument, arg4);
-	
-	if (!*arg1 || !*arg2 || !*arg3 || !*arg4) {
-		SendMsgToChar(ch,
-			"Usage: recalc_zone <zone_vnum> <remorts> <player_level> <difficulty>\r\n");
+} // namespace
+
+std::optional<RecalcZoneArgs> ParseRecalcZoneArgs(const std::vector<std::string> &args, std::string &error) {
+	if (args.size() != 4) {
+		error = "нужно 4 параметра: <зона> <перевоплощения> <уровень> <сложность>";
+		return std::nullopt;
+	}
+	static const char *const kNames[] = {"зона", "перевоплощения", "уровень", "сложность"};
+	int values[4];
+	for (std::size_t i = 0; i < 4; ++i) {
+		const auto value = ParseWholeInt(args[i]);
+		if (!value) {
+			error = fmt::format("параметр \"{}\" -- не число: \"{}\"", kNames[i], args[i]);
+			return std::nullopt;
+		}
+		values[i] = *value;
+	}
+	RecalcZoneArgs result{values[0], values[1], values[2], values[3]};
+	if (!CheckRecalcZoneArgs(result, error)) {
+		return std::nullopt;
+	}
+	return result;
+}
+
+bool CheckRecalcZoneArgs(const RecalcZoneArgs &args, std::string &error) {
+	if (!mob_limits::kRemort.Contains(args.remorts)) {
+		error = fmt::format("перевоплощений должно быть от {} до {}", mob_limits::kRemort.min, mob_limits::kRemort.max);
+		return false;
+	}
+	if (args.player_level < 1 || args.player_level > mob_limits::kLevel.max) {
+		error = fmt::format("уровень должен быть от 1 до {}", mob_limits::kLevel.max);
+		return false;
+	}
+	return true;
+}
+
+bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error) {
+	if (!CheckRecalcZoneArgs(args, error)) {
+		return false;
+	}
+	if (args.zone_vnum < dungeons::kZoneStartDungeons) {
+		error = fmt::format("пересчёт разрешён только для зон данжей, с номера {}", dungeons::kZoneStartDungeons);
+		return false;
+	}
+	const ZoneRnum zrn = GetZoneRnum(args.zone_vnum);
+	if (zrn <= 0) {
+		error = fmt::format("нет зоны {}", args.zone_vnum);
+		return false;
+	}
+
+	RecalcMobParamsInZoneWithLevel(args.zone_vnum, args.remorts, args.player_level, args.difficulty);
+
+	// Мобы, которые уже стоят в зоне, остались бы со старыми параметрами до следующего сброса:
+	// чистим комнаты зоны (и её виртуальную комнату) и сбрасываем зону.
+	UniqueList<ZoneRnum> zone_repop_list;
+	for (auto rrn = zone_table[zrn].RnumRoomsLocation.first; rrn <= zone_table[zrn].RnumRoomsLocation.second; rrn++) {
+		dungeons::ClearRoom(world[rrn]);
+	}
+	dungeons::ClearRoom(world[zone_table[zrn].RnumRoomsLocation.second + 1]);
+	zone_repop_list.push_back(zrn);
+	DecayObjectsOnRepop(zone_repop_list);
+	ResetZone(zrn);
+	return true;
+}
+
+// --------------------- Перебалансировка обычной зоны -------------------------------
+
+namespace {
+
+// Моб зоны, которого можно убрать: прототип из этой зоны, и он не служит игроку (чармис, последователь).
+bool IsRemovableZoneMob(const CharData *ch, ZoneRnum zrn) {
+	if (!ch->IsNpc() || ch->purged() || ch->get_rnum() < 0 || mob_index[ch->get_rnum()].zone != zrn) {
+		return false;
+	}
+	const CharData *master = ch->get_master();
+	return master == nullptr || master->IsNpc();
+}
+
+} // namespace
+
+std::optional<int> RebalanceZone(ZoneVnum zone_vnum, std::string &error) {
+	if (zone_vnum >= dungeons::kZoneStartDungeons) {
+		error = fmt::format("зона {} -- данж, для данжа есть пересчитатьзону", zone_vnum);
+		return std::nullopt;
+	}
+	const ZoneRnum zrn = GetZoneRnum(zone_vnum);
+	if (zrn < 0) {
+		error = fmt::format("нет зоны {}", zone_vnum);
+		return std::nullopt;
+	}
+
+	// Мобы зоны, где бы они ни были: ушедший из зоны остался бы со старыми параметрами и занял бы место
+	// в лимите загрузки. Игроки и их чармисы остаются на месте.
+	int removed = 0;
+	character_list.foreach_on_copy([zrn, &removed](const CharData::shared_ptr &ch) {
+		if (!IsRemovableZoneMob(ch.get(), zrn)) {
+			return;
+		}
+		if (!ch->followers.empty() || ch->has_master()) {
+			follow::DieFollower(ch.get());
+		}
+		if (!ch->purged()) {
+			ExtractCharFromWorld(ch.get(), false);
+			++removed;
+		}
+	});
+
+	// Сбалансированные копии -- по нынешней таблице классов (и с новым броском отклонения).
+	mob_autobalance::RebuildZone(zrn);
+
+	UniqueList<ZoneRnum> zone_repop_list;
+	zone_repop_list.push_back(zrn);
+	DecayObjectsOnRepop(zone_repop_list);
+	ResetZone(zrn);
+	return removed;
+}
+
+void do_rebalance_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
+	std::istringstream in(argument ? argument : "");
+	std::string word;
+	in >> word;
+	std::string extra;
+	const auto zone_vnum = word.empty() ? std::nullopt : ParseWholeInt(word);
+	if (!zone_vnum || (in >> extra)) {
+		SendMsgToChar("Формат: перебалансировать <зона>\r\n", ch);
 		return;
 	}
-	DGRecalcZone(full_arg.c_str());
-	SendMsgToChar(ch, "Zone recalc done. %s", full_arg.c_str());
+	std::string error;
+	const auto removed = RebalanceZone(*zone_vnum, error);
+	if (!removed) {
+		SendMsgToChar(ch, "Зона не перебалансирована: %s.\r\n", error.c_str());
+		return;
+	}
+	const auto &zone = zone_table[GetZoneRnum(*zone_vnum)];
+	log("%s перебалансировал зону %d: убрано мобов %d.", GET_NAME(ch), *zone_vnum, *removed);
+	SendMsgToChar(ch, "Зона %d перебалансирована: убрано мобов %d. %s\r\n", *zone_vnum, *removed,
+		zone.autobalance
+			? fmt::format("Автобаланс: перевоплощения {}..{}.", zone.autobalance_remort_min, zone.autobalance_remort_max).c_str()
+			: "Автобаланс выключен: мобы загружены как в прототипах.");
+}
+
+// --------------------- Команда пересчитатьзону -------------------------------
+
+void do_recalc_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
+	std::vector<std::string> args;
+	std::istringstream in(argument ? argument : "");
+	for (std::string word; in >> word;) {
+		args.push_back(word);
+	}
+
+	std::string error;
+	const auto parsed = ParseRecalcZoneArgs(args, error);
+	if (!parsed) {
+		SendMsgToChar(ch, "Ошибка: %s.\r\nФормат: пересчитатьзону <зона> <перевоплощения> <уровень> <сложность>\r\n",
+					  error.c_str());
+		return;
+	}
+	if (!RecalcAndResetZone(*parsed, error)) {
+		SendMsgToChar(ch, "Зона не пересчитана: %s.\r\n", error.c_str());
+		return;
+	}
+	log("%s пересчитал зону %d: перевоплощения %d, уровень %d, сложность %d.", GET_NAME(ch),
+		parsed->zone_vnum, parsed->remorts, parsed->player_level, parsed->difficulty);
+	SendMsgToChar(ch, "Зона %d пересчитана и перезагружена.\r\n", parsed->zone_vnum);
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

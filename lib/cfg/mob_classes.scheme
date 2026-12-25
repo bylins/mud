@@ -1,0 +1,231 @@
+<!--
+  Схема редактора Ведун для cfg/mob_classes.xml ("vedun mobclass"): типы полей, списки значений и что
+  во что можно добавить. Раздел корня (global_vars, regular_zone_groups, cleaning_rules) и каждый
+  <mobclass> — отдельный элемент. При сохранении файл целиком проверяет загрузчик классов.
+  Формула параметра (stat, saving, resistance, param, spell), T = low_level_threshold:
+    low = min(L, T) - 1, high = max(0, L - T)
+    base + low_level_increment * low + high_level_increment * high
+    + R * (remort_increment + low_level_remort_increment * low + high_level_remort_increment * high)
+-->
+<scheme>
+	<tag name="mob_classes" desc="Классы мобов">
+		<child tag="global_vars"/>
+		<child tag="regular_zone_groups"/>
+		<child tag="cleaning_rules"/>
+		<child tag="mobclass" multiple="Y"/>
+	</tag>
+
+	<tag name="global_vars" desc="Глобальные параметры пересчёта">
+		<child tag="low_level_threshold"/>
+		<child tag="remorts_per_dungeon_difficulty"/>
+		<child tag="boss_add_remorts"/>
+		<child tag="remort_weight_in_levels"/>
+	</tag>
+
+	<tag name="low_level_threshold" desc="Последний низкий уровень: до него параметры растут по низким прибавкам">
+		<attr name="val" type="int" min="1" desc="Уровень"/>
+	</tag>
+
+	<tag name="remorts_per_dungeon_difficulty" desc="Перевоплощений за ступень сложности данжа">
+		<attr name="val" type="int" min="0" desc="Перевоплощений"/>
+	</tag>
+
+	<tag name="boss_add_remorts" desc="Добавка перевоплощений мобу с ролью kBoss">
+		<attr name="val" type="int" min="0" desc="Перевоплощений"/>
+	</tag>
+
+	<tag name="remort_weight_in_levels" desc="Сколько уровней стоит перевоплощение в эффективном уровне">
+		<attr name="val" type="double" min="0" desc="Уровней"/>
+	</tag>
+
+	<tag name="regular_zone_groups" desc="Группы, которые пересчёт трогает в обычной зоне (автобаланс)">
+		<child tag="group" multiple="Y"/>
+	</tag>
+
+	<tag name="group" desc="Группа параметров класса">
+		<attr name="id" type="enum" enum="EMobParamGroup" desc="Группа (раздел mobclass с тем же именем)"/>
+		<attr name="mode" type="enum" enum="EMobGroupMode" desc="floor — не хуже таблицы (по умолчанию), exact — ровно по таблице"/>
+	</tag>
+
+	<tag name="cleaning_rules" desc="Правила чистки умений и заклинаний пересчитанных мобов">
+		<child tag="everywhere"/>
+		<child tag="dungeon"/>
+		<child tag="regular_zone"/>
+	</tag>
+
+	<tag name="everywhere" desc="Правила, которые применяются везде">
+		<child tag="rule" multiple="Y"/>
+	</tag>
+
+	<tag name="dungeon" desc="Правила, которые применяются в данже">
+		<child tag="rule" multiple="Y"/>
+	</tag>
+
+	<tag name="regular_zone" desc="Правила, которые применяются в обычной зоне">
+		<child tag="rule" multiple="Y"/>
+	</tag>
+
+	<tag name="rule" desc="Правило чистки: если есть условие — убрать или урезать">
+		<attr name="if_skill" type="flagset" enum="ESkill" desc="Условие: есть хоть одно из умений"/>
+		<attr name="if_spell" type="flagset" enum="ESpell" desc="Условие: есть хоть одно из заклинаний"/>
+		<attr name="remove_skills" type="flagset" enum="ESkill" desc="Убрать умения"/>
+		<attr name="remove_spells" type="flagset" enum="ESpell" desc="Убрать заклинания"/>
+		<attr name="cap_skills" type="flagset" enum="ESkill" desc="Урезать умения до val"/>
+		<attr name="val" type="int" min="0" desc="Предел для cap_skills"/>
+	</tag>
+
+	<tag name="mobclass" desc="Класс моба (роль)">
+		<attr name="id" type="enum" enum="EMobClass" readonly="Y" desc="Класс (неизменяем)"/>
+		<attr name="mode" type="enum" enum="EItemMode" desc="kEnabled / kDisabled / kTesting"/>
+		<child tag="name"/>
+		<child tag="base_stats"/>
+		<child tag="savings"/>
+		<child tag="resistances"/>
+		<child tag="npc_resistances"/>
+		<child tag="combat_stats"/>
+		<child tag="skills"/>
+		<child tag="spells"/>
+		<child tag="feats"/>
+	</tag>
+
+	<tag name="name" desc="Английское имя класса (русское — в entity_names.xml)">
+		<attr name="eng" type="string" desc="Английское имя"/>
+	</tag>
+
+	<tag name="base_stats" desc="Основные характеристики (формула округляется вниз)">
+		<child tag="stat" multiple="Y"/>
+	</tag>
+
+	<tag name="stat" desc="Характеристика">
+		<attr name="id" type="enum" enum="EBaseStat" desc="Характеристика"/>
+		<attr name="base" type="double" desc="Значение на 1-м уровне без перевоплощений"/>
+		<attr name="low_level_increment" type="double" desc="Прибавка за уровень до low_level_threshold включительно"/>
+		<attr name="high_level_increment" type="double" desc="Прибавка за уровень выше low_level_threshold"/>
+		<attr name="remort_increment" type="double" desc="Прибавка за перевоплощение"/>
+		<attr name="low_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый низкий уровень"/>
+		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
+		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
+		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
+	</tag>
+
+	<tag name="savings" desc="Спасброски (меньше — лучше)">
+		<child tag="saving" multiple="Y"/>
+	</tag>
+
+	<tag name="saving" desc="Спасбросок">
+		<attr name="id" type="enum" enum="ESaving" desc="Спасбросок"/>
+		<attr name="base" type="double" desc="Значение на 1-м уровне без перевоплощений"/>
+		<attr name="low_level_increment" type="double" desc="Прибавка за уровень до low_level_threshold включительно"/>
+		<attr name="high_level_increment" type="double" desc="Прибавка за уровень выше low_level_threshold"/>
+		<attr name="remort_increment" type="double" desc="Прибавка за перевоплощение"/>
+		<attr name="low_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый низкий уровень"/>
+		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
+		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
+		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
+	</tag>
+
+	<tag name="resistances" desc="Сопротивления (MR, PR, AR — в npc_resistances)">
+		<child tag="resistance" multiple="Y"/>
+	</tag>
+
+	<tag name="resistance" parent="resistances" desc="Сопротивление">
+		<attr name="id" type="enum" enum="EResist" desc="Сопротивление (кроме MR, PR, AR)"/>
+		<attr name="base" type="double" desc="Значение на 1-м уровне без перевоплощений"/>
+		<attr name="low_level_increment" type="double" desc="Прибавка за уровень до low_level_threshold включительно"/>
+		<attr name="high_level_increment" type="double" desc="Прибавка за уровень выше low_level_threshold"/>
+		<attr name="remort_increment" type="double" desc="Прибавка за перевоплощение"/>
+		<attr name="low_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый низкий уровень"/>
+		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
+		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
+		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
+	</tag>
+
+	<tag name="npc_resistances" desc="Сопротивления мобов: MR, PR, AR">
+		<child tag="resistance" multiple="Y"/>
+	</tag>
+
+	<tag name="resistance" parent="npc_resistances" desc="Сопротивление моба">
+		<attr name="id" type="enum" enum="ENpcResist" desc="kMagicResist, kPhysicResist или kAffectResist"/>
+		<attr name="base" type="double" desc="Значение на 1-м уровне без перевоплощений"/>
+		<attr name="low_level_increment" type="double" desc="Прибавка за уровень до low_level_threshold включительно"/>
+		<attr name="high_level_increment" type="double" desc="Прибавка за уровень выше low_level_threshold"/>
+		<attr name="remort_increment" type="double" desc="Прибавка за перевоплощение"/>
+		<attr name="low_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый низкий уровень"/>
+		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
+		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
+		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
+	</tag>
+
+	<tag name="combat_stats" desc="Боевые параметры">
+		<child tag="param" multiple="Y"/>
+	</tag>
+
+	<tag name="param" desc="Боевой параметр (kExp — только в данже)">
+		<attr name="id" type="enum" enum="EMobCombatStat" desc="Параметр"/>
+		<attr name="base" type="double" desc="Значение на 1-м уровне без перевоплощений"/>
+		<attr name="low_level_increment" type="double" desc="Прибавка за уровень до low_level_threshold включительно"/>
+		<attr name="high_level_increment" type="double" desc="Прибавка за уровень выше low_level_threshold"/>
+		<attr name="remort_increment" type="double" desc="Прибавка за перевоплощение"/>
+		<attr name="low_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый низкий уровень"/>
+		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
+		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
+		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
+	</tag>
+
+	<tag name="skills" desc="Умения: доля предела умения на уровне и перевоплощениях моба">
+		<attr name="other_cap_percent" type="double" min="0" desc="Доля предела для умений моба, которых класс не перечисляет (нет — такие умения не меняются)"/>
+		<attr name="other_deviation" type="int" min="0" desc="Отклонение other_cap_percent в процентных пунктах"/>
+		<attr name="own_min_percent" type="double" min="0" desc="Не меньше какой доли предела делать любое умение, что было у моба (выше — не трогается)"/>
+		<child tag="skill" multiple="Y"/>
+	</tag>
+
+	<tag name="skill" desc="Умение класса">
+		<attr name="id" type="enum" enum="ESkill" desc="Умение"/>
+		<attr name="cap_percent" type="double" min="0" desc="Доля предела умения, в процентах"/>
+		<attr name="deviation" type="int" min="0" desc="Отклонение в процентных пунктах"/>
+	</tag>
+
+	<tag name="spells" desc="Заклинания: заряды">
+		<child tag="other_spells"/>
+		<child tag="spell" multiple="Y"/>
+	</tag>
+
+	<tag name="spell" desc="Заклинание класса">
+		<attr name="id" type="enum" enum="ESpell" desc="Заклинание"/>
+		<attr name="base" type="double" desc="Значение на 1-м уровне без перевоплощений"/>
+		<attr name="low_level_increment" type="double" desc="Прибавка за уровень до low_level_threshold включительно"/>
+		<attr name="high_level_increment" type="double" desc="Прибавка за уровень выше low_level_threshold"/>
+		<attr name="remort_increment" type="double" desc="Прибавка за перевоплощение"/>
+		<attr name="low_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый низкий уровень"/>
+		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
+		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
+		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
+	</tag>
+
+	<tag name="other_spells" desc="Заряды для заклинаний моба, которых класс не перечисляет (нет — такие заклинания не меняются)">
+		<attr name="base" type="double" desc="Значение на 1-м уровне без перевоплощений"/>
+		<attr name="low_level_increment" type="double" desc="Прибавка за уровень до low_level_threshold включительно"/>
+		<attr name="high_level_increment" type="double" desc="Прибавка за уровень выше low_level_threshold"/>
+		<attr name="remort_increment" type="double" desc="Прибавка за перевоплощение"/>
+		<attr name="low_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый низкий уровень"/>
+		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
+		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
+		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
+	</tag>
+
+	<tag name="feats" desc="Способности">
+		<child tag="feat" multiple="Y"/>
+	</tag>
+
+	<tag name="feat" desc="Способность класса">
+		<attr name="id" type="enum" enum="EFeat" desc="Способность"/>
+		<attr name="min_level" type="int" min="0" desc="Эффективный уровень, с которого моб её получает"/>
+	</tag>
+</scheme>

@@ -14,6 +14,7 @@
 
 #include "gameplay/classes/classes_constants.h"
 #include "engine/entities/entities_constants.h"
+#include "engine/entities/mob_limits.h"
 #include "engine/structs/structs.h"
 #include "engine/core/sysdep.h"
 #include "engine/core/conf.h"
@@ -88,8 +89,10 @@ extern const char *function_bits[];
 // live in lib/cfg/spell_msg.xml under the kRoomAffect{Visible,Invisible,
 // SelfInvisible} keys per spell. See show_room_affects in sight.cpp.
 extern const char *equipment_types[];
-// Размер таблиц базовых модификаторов: индексы 0..kBaseStatTableSize-1.
-constexpr int kBaseStatTableSize = 101;
+// Размер таблиц базовых модификаторов: индексы 0..kBaseStatTableSize-1, то есть весь диапазон
+// характеристик (mob_limits::kBaseStat) и размера (mob_limits::kSize).
+constexpr int kBaseStatTableSize = mob_limits::kBaseStat.max + 1;
+static_assert(mob_limits::kSize.max < kBaseStatTableSize, "size_app must cover every mob size");
 extern struct IntApplies int_app[];
 extern const size_t INT_APP_SIZE;
 extern struct ChaApplies cha_app[];

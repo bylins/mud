@@ -23,6 +23,7 @@
 #include "gameplay/affects/room_affects.h"
 
 #include "utils/utils_time.h"
+#include "gameplay/classes/mob_autobalance.h"
 
 #include <fmt/format.h>
 
@@ -1014,6 +1015,9 @@ Report Apply(ZoneVnum zone_vnum) {
 		ApplyObjects(disk, report);
 	}
 	FreeUnused(disk, true, true, true);
+	// Прототипы мобов перечитаны -- пересчитываем их сбалансированные копии до того, как зона
+	// загрузит мобов заново.
+	mob_autobalance::RebuildZone(zrn);
 	timings += fmt::format("заливка {:.0f}мс, ", stage.delta().count() * 1000.0);
 	stage.restart();
 

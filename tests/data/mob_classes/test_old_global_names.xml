@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: the old level-based names in <global_vars>, no longer read -->
+<mob_classes>
+    <global_vars>
+        <lvl_per_dungeon_difficulty val="99"/>
+        <boss_add_lvl val="99"/>
+    </global_vars>
+    <mobclass id="kTrash" mode="kEnabled">
+        <name rus="Trash" eng="Trash"/>
+    </mobclass>
+</mob_classes>

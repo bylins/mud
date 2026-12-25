@@ -17,22 +17,80 @@
 #include "engine/structs/info_container.h"
 #include "utils/grammar/cases.h"
 
+#include <optional>
+#include <string>
+#include <vector>
+
 enum class EBaseStat;
 
-EMobClass FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name);
+// Уровень, по которому считаются умения и защиты персонажа (стаб, пинок, сбивание, яд, крит, попадание,
+// блинк, уклонение и т.п.). Игроку -- его настоящий уровень. Мобу -- эффективный: уровень + перевоплощения
+// * remort_weight_in_levels из mob_classes.xml. Сбалансированный моб стоит на уровне не выше 30, и сильнее
+// его делают перевоплощения зоны -- без них его умения ослабли бы вместе с уровнем.
+int GetEffectiveLevel(const CharData *ch);
+
+// Доступный класс моба по русскому или английскому названию; нет такого -- nullopt. kUndefined -- настоящий
+// класс (запасной для ролей без своего класса), поэтому "не найдено" им не обозначается.
+std::optional<EMobClass> FindAvailableMobClassId(const CharData *ch, const std::string &mob_class_name);
 
 namespace mob_classes {
 
-// Глобальные параметры перерасчёта сложности/уровня мобов, читаются из mob_classes.xml
-int GetLvlPerDifficulty();
-int GetBossAddLvl();
+// Глобальные параметры пересчёта мобов, раздел <global_vars> в mob_classes.xml.
 
-class MobClassesLoader : virtual public cfg_manager::ICfgLoader {
+// Последний "низкий" уровень: до него включительно параметры растут по низким прибавкам, выше -- по высоким.
+int GetLowLevelThreshold();
+// Сколько перевоплощений добавляет одна ступень сложности данжа.
+int GetRemortsPerDungeonDifficulty();
+// Сколько перевоплощений дополнительно получает моб с ролью kBoss.
+int GetBossAddRemorts();
+// Сколько уровней стоит одно перевоплощение в эффективном уровне моба.
+double GetRemortWeightInLevels();
+
+// Эффективный уровень моба: уровень + перевоплощения * GetRemortWeightInLevels(). По нему моб получает
+// способности (<feats>), а не по одному уровню или одним перевоплощениям.
+int CalcEffectiveLevel(int level, int remorts);
+
+// Группы параметров класса -- разделы <mobclass> с тем же именем.
+enum class EParamGroup {
+    kBaseStats,         // <base_stats>
+    kSavings,           // <savings>
+    kResistances,       // <resistances>
+    kNpcResistances,    // <npc_resistances>: MR, PR, AR
+    kCombatStats,       // <combat_stats>
+    kSkills,            // <skills>
+    kSpells,            // <spells>
+    kFeats,             // <feats>
+};
+
+// Как пересчёт ставит значение группы.
+enum class EGroupMode {
+    kFloor,     // не хуже таблицы: своё значение моба остаётся, если оно лучше
+    kExact,     // ровно по таблице (с отклонением)
+};
+
+// Режим группы в обычной зоне (автобаланс), раздел <regular_zone_groups>. Группы, которой там нет, пересчёт
+// в обычной зоне не трогает: nullopt. В данже пересчитываются все группы, ровно по таблице.
+std::optional<EGroupMode> GetRegularZoneGroupMode(EParamGroup group);
+
+// Загрузчик mob_classes.xml. В редакторе Ведун -- набор "mobclass": разделы корня (global_vars,
+// regular_zone_groups, cleaning_rules) и классы <mobclass>.
+// Имена групп (<regular_zone_groups>) и боевых параметров (<combat_stats>) -- для списков редактора Ведун.
+std::vector<std::string> ParamGroupNames();
+std::vector<std::string> CombatStatNames();
+
+class MobClassesLoader : virtual public cfg_manager::IEditableCfgLoader {
 public:
     void Load(parser_wrapper::DataNode data) final;
     void Reload(parser_wrapper::DataNode data) final;
-private:
-    void ParseGlobalVarsFromRoot(parser_wrapper::DataNode &data);
+
+    [[nodiscard]] std::string EditableWhat() const final { return "mobclass"; }
+    [[nodiscard]] std::vector<cfg_manager::EditableElement> ListElements() const final;
+    [[nodiscard]] cfg_manager::ValidationResult Validate(parser_wrapper::DataNode &doc) const final;
+    [[nodiscard]] parser_wrapper::DataNode FindElementNode(
+        parser_wrapper::DataNode root, const std::string &id) const final;
+    [[nodiscard]] std::string CanonicalElementId(const std::string &id) const final;
+    [[nodiscard]] parser_wrapper::DataNode CreateElementNode(
+        parser_wrapper::DataNode root, const std::string &id) const final;
 };
 
 class MobClassInfo : public info_container::BaseItem<EMobClass> {
@@ -47,16 +105,33 @@ public:
     [[nodiscard]] const char *GetAbbr() const { return eng_name.c_str(); }
     void Print(CharData *ch, std::ostringstream &buffer) const;
 
+    // Параметр класса. Значение на уровне L с R перевоплощениями (без отклонения):
+    //   low  = min(L, T) - 1, high = max(0, L - T), T -- GetLowLevelThreshold();
+    //   base + low_level_increment * low + high_level_increment * high
+    //   + R * (remort_increment + low_level_remort_increment * low + high_level_remort_increment * high).
+    // На первом уровне без перевоплощений это ровно base.
     struct ParametersData {
-        int   base{0};
-        float low_increment{0.f};
-        int   threshold_mort{1};
-        float increment{0.f};
+        double base{0.0};
+        double low_level_increment{0.0};
+        double high_level_increment{0.0};
+        double remort_increment{0.0};
+        double low_level_remort_increment{0.0};
+        double high_level_remort_increment{0.0};
         // это показывает какой тип отклонения использовать
         // 0 - прибавление/вычитание, 1 - умножение
         int deviation_type{0};
         // на сколько отклоняемся
         float deviation{0.f};
+        // Предел значения (атрибут max): с отклонением параметр не выше него. Нет -- не ограничен.
+        std::optional<int> max;
+
+        // Как формула округляется до целого. Основные характеристики округляются вниз, остальное -- до
+        // ближайшего.
+        enum class ERounding { kNearest, kFloor };
+        ERounding rounding{ERounding::kNearest};
+
+        // Значение на уровне level с remorts перевоплощениями, без отклонения и предела.
+        [[nodiscard]] int Calc(int level, int remorts) const;
     };
 
     // Base stats (Str/Dex/Con/Wis/Int/Cha)
@@ -111,47 +186,44 @@ public:
 
     void PrintCombatStatsTable(CharData *ch, std::ostringstream &buffer) const;
 
-    // Extra resists: MR / PR / AR
+    // NPC resists: MR / PR / AR, раздел <npc_resistances>
     ParametersData magic_resist;
     ParametersData physical_resist;
     ParametersData affect_resist;
     bool has_magic_resist{false};
     bool has_physical_resist{false};
     bool has_affect_resist{false};
+    void PrintNpcResistancesTable(CharData *ch, std::ostringstream &buffer) const;
 
-    std::unordered_map<ESkill, ParametersData>   mob_skills_map;
+    // Умение класса -- доля предела умения на уровне и перевоплощениях моба (skill_cap::LevelCap, без
+    // мудрости), не выше предела самого умения.
+    struct SkillData {
+        double cap_percent{0.0};
+        // Отклонение в процентных пунктах: 70 +- 5 -- от 65 до 75 процентов.
+        int deviation{0};
+    };
+
+    std::unordered_map<ESkill, SkillData>   mob_skills_map;
+    // Доля для умений моба, которых класс не перечисляет (<skills other_cap_percent="...">). Нет её --
+    // такие умения остаются, какими их дал автор (в данже они стираются).
+    std::optional<SkillData> other_skills;
+    // Не меньше какой доли предела должно быть каждое умение, что есть у моба до пересчёта
+    // (<skills own_min_percent="...">): слабое умение прототипа поднимается до неё, сильное не трогается.
+    std::optional<double> own_min_percent;
     void PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer) const;
 
     std::unordered_map<ESpell, ParametersData> mob_spells_map;
+    // Заряды для заклинаний моба, которых класс не перечисляет (<spells><other_spells .../>). Нет их --
+    // такие заклинания остаются, какими их дал автор (в данже они стираются).
+    std::optional<ParametersData> other_spells;
     void PrintMobSpellsTable(CharData *ch, std::ostringstream &buffer) const;
     inline bool HasMobSpell(ESpell id) const {
         return mob_spells_map.find(id) != mob_spells_map.end();
     }
 
-    // Feats (binary: has / not has)
+    // Feats (binary: has / not has): способность -> эффективный уровень, с которого моб её получает.
     std::unordered_map<EFeat, int> mob_feats_map;
     void PrintMobFeatsTable(CharData *ch, std::ostringstream &buffer) const;
-
-    auto GetBaseStatBase(EBaseStat id) const { return base_stats_map.at(id).base; }
-    auto GetBaseStatIncrement(EBaseStat id) const { return base_stats_map.at(id).increment; }
-    auto GetBaseStatDeviation(EBaseStat id) const { return base_stats_map.at(id).deviation; }
-
-    auto GetSavingBase(ESaving id) const { return savings_map.at(id).base; }
-    auto GetSavingIncrement(ESaving id) const { return savings_map.at(id).increment; }
-    auto GetSavingDeviation(ESaving id) const { return savings_map.at(id).deviation; }
-
-    auto GetResistBase(EResist id) const { return resists_map.at(id).base; }
-    auto GetResistIncrement(EResist id) const { return resists_map.at(id).increment; }
-    auto GetResistDeviation(EResist id) const { return resists_map.at(id).deviation; }
-
-    auto GetMobSkillBase(ESkill id) const { return mob_skills_map.at(id).base; }
-    auto GetMobSkillIncrement(ESkill id) const { return mob_skills_map.at(id).increment; }
-    auto GetMobSkillDeviation(ESkill id) const { return mob_skills_map.at(id).deviation; }
-    auto GetMobLowSkillIncrement(ESkill id) const { return mob_skills_map.at(id).low_increment; }
-
-    auto GetMobSpellBase(ESpell id) const { return mob_spells_map.at(id).base; }
-    auto GetMobSpellIncrement(ESpell id) const { return mob_spells_map.at(id).increment; }
-    auto GetMobSpellDeviation(ESpell id) const { return mob_spells_map.at(id).deviation; }
 
     inline bool IsFeatConfigured(EFeat feat_id) const {
         return mob_feats_map.find(feat_id) != mob_feats_map.end();
@@ -163,6 +235,8 @@ public:
 class MobClassInfoBuilder : public info_container::IItemBuilder<MobClassInfo> {
 public:
     ItemPtr Build(parser_wrapper::DataNode &node) final;
+    // Ошибка разбора класса из node (то, из-за чего Build его выбросил бы), или nullopt.
+    static std::optional<std::string> FindError(parser_wrapper::DataNode node);
 
 private:
     static ItemPtr ParseMobClass(parser_wrapper::DataNode node);
@@ -174,6 +248,7 @@ private:
     static void ParseSavings(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseResistanceData(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseResistances(ItemPtr &info, parser_wrapper::DataNode &node);
+    static void ParseNpcResistances(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseCombatStatsData(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseCombatStats(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseMobSkillsData(ItemPtr &info, parser_wrapper::DataNode &node);

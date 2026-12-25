@@ -5,6 +5,7 @@
  ************************************************************************/
 
 #include "engine/db/obj_prototypes.h"
+#include "engine/entities/mob_limits.h"
 #include "utils/russian_keys.h"
 #include "utils/native_text.h"
 #include "engine/entities/obj_data.h"
@@ -25,6 +26,7 @@
 #include "engine/structs/structs.h"
 #include "engine/core/sysdep.h"
 #include "engine/core/conf.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include <sys/stat.h>
 #include <fmt/format.h>
 
@@ -318,6 +320,9 @@ void zedit_setup(DescriptorData *d, int/* room_num*/) {
 	zone->top = zone_table[OLC_ZNUM(d)].top;
 	zone->reset_mode = zone_table[OLC_ZNUM(d)].reset_mode;
 	zone->reset_idle = zone_table[OLC_ZNUM(d)].reset_idle;
+	zone->autobalance = zone_table[OLC_ZNUM(d)].autobalance;
+	zone->autobalance_remort_min = zone_table[OLC_ZNUM(d)].autobalance_remort_min;
+	zone->autobalance_remort_max = zone_table[OLC_ZNUM(d)].autobalance_remort_max;
 	zone->typeA_count = zone_table[OLC_ZNUM(d)].typeA_count;
 	for (i = 0; i < zone->typeA_count; i++)
 		zone->typeA_list[i] = zone_table[OLC_ZNUM(d)].typeA_list[i];
@@ -393,6 +398,17 @@ void zedit_save_internally(DescriptorData *d) {
 		zone_table[OLC_ZNUM(d)].reset_mode = OLC_ZONE(d)->reset_mode;
 		zone_table[OLC_ZNUM(d)].lifespan = OLC_ZONE(d)->lifespan;
 		zone_table[OLC_ZNUM(d)].reset_idle = OLC_ZONE(d)->reset_idle;
+		// Сбалансированные прототипы пересчитываем, только если автобаланс зоны правда поменялся:
+		// каждый пересчёт заново бросает случайное отклонение параметров.
+		const bool autobalance_changed = zone_table[OLC_ZNUM(d)].autobalance != OLC_ZONE(d)->autobalance
+			|| zone_table[OLC_ZNUM(d)].autobalance_remort_min != OLC_ZONE(d)->autobalance_remort_min
+			|| zone_table[OLC_ZNUM(d)].autobalance_remort_max != OLC_ZONE(d)->autobalance_remort_max;
+		zone_table[OLC_ZNUM(d)].autobalance = OLC_ZONE(d)->autobalance;
+		zone_table[OLC_ZNUM(d)].autobalance_remort_min = OLC_ZONE(d)->autobalance_remort_min;
+		zone_table[OLC_ZNUM(d)].autobalance_remort_max = OLC_ZONE(d)->autobalance_remort_max;
+		if (autobalance_changed) {
+			mob_autobalance::RebuildZone(OLC_ZNUM(d));
+		}
 		zone_table[OLC_ZNUM(d)].typeA_count = OLC_ZONE(d)->typeA_count;
 		zone_table[OLC_ZNUM(d)].typeB_count = OLC_ZONE(d)->typeB_count;
 		free(zone_table[OLC_ZNUM(d)].typeA_list);
@@ -949,6 +965,12 @@ void zedit_disp_menu(DescriptorData *d) {
 				  d->character.get());
 	SendMsgToChar(fmt::format("{}V{}) Стартовая комната зоны     : {}{}{}\r\n",
 								  grn, nrm, yel, OLC_ZONE(d)->entrance, nrm),
+				  d->character.get());
+	SendMsgToChar(fmt::format("{}J{}) Автобаланс мобов           : {}{}{}\r\n"
+							  "{}K{}) Перевоплощения автобаланса : {}{}..{}{}\r\n",
+							  grn, nrm, yel, OLC_ZONE(d)->autobalance ? "Да" : "Нет", nrm,
+							  grn, nrm, yel, OLC_ZONE(d)->autobalance_remort_min,
+							  OLC_ZONE(d)->autobalance_remort_max, nrm),
 				  d->character.get());
 	
 	// Print the commands into display buffer.
@@ -1511,6 +1533,17 @@ void zedit_parse(DescriptorData *d, char *arg) {
 					// * Edit zone lifespan.
 					SendMsgToChar("Введите новое время жизни зоны : ", d->character.get());
 					OLC_MODE(d) = ZEDIT_ZONE_LIFE;
+					break;
+				case 'j':
+				case 'J':
+					SendMsgToChar("Пересчитывать мобов зоны по классам при загрузке (y/n) : ", d->character.get());
+					OLC_MODE(d) = ZEDIT_AUTOBALANCE;
+					break;
+				case 'k':
+				case 'K':
+					SendMsgToChar(d->character.get(), "Укажите перевоплощения автобаланса, от и до (%d-%d) : ",
+								  mob_limits::kRemort.min, mob_limits::kRemort.max);
+					OLC_MODE(d) = ZEDIT_AUTOBALANCE_REMORTS;
 					break;
 				case 'i':
 				case 'I':
@@ -2081,6 +2114,37 @@ void zedit_parse(DescriptorData *d, char *arg) {
 				SendMsgToChar("Повторите ввод (от 1 до 20) :", d->character.get());
 			} else {
 				OLC_ZONE(d)->group = num;
+				OLC_ZONE(d)->vnum = 1;
+				zedit_disp_menu(d);
+			}
+			break;
+		}
+
+		case ZEDIT_AUTOBALANCE: {
+			const char32_t answer = native_text::first_char_code_lower(arg);
+			const bool yes = (answer == 'y' || answer == rus::kDe);
+			const bool no = (answer == 'n' || answer == rus::kEn);
+			if (!yes && !no) {
+				SendMsgToChar("Повторите ввод (y или n) : ", d->character.get());
+			} else {
+				OLC_ZONE(d)->autobalance = yes;
+				OLC_ZONE(d)->vnum = 1;
+				zedit_disp_menu(d);
+			}
+			break;
+		}
+
+		case ZEDIT_AUTOBALANCE_REMORTS: {
+			int min = 0;
+			int max = 0;
+			char tail = 0;
+			if (sscanf(arg, "%d %d %c", &min, &max, &tail) != 2
+				|| !mob_limits::kRemort.Contains(min) || !mob_limits::kRemort.Contains(max) || max < min) {
+				SendMsgToChar(d->character.get(), "Повторите ввод: два числа от %d до %d, второе не меньше первого : ",
+							  mob_limits::kRemort.min, mob_limits::kRemort.max);
+			} else {
+				OLC_ZONE(d)->autobalance_remort_min = min;
+				OLC_ZONE(d)->autobalance_remort_max = max;
 				OLC_ZONE(d)->vnum = 1;
 				zedit_disp_menu(d);
 			}

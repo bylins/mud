@@ -86,6 +86,12 @@ std::string SerializeZone(const ZoneData &zone)
 	oss << zone.group << "|";
 	oss << zone.mob_level << "|";
 	oss << zone.is_town << "|";
+	// Автобаланс -- только у зон, где он задан: у остальных контрольная сумма не меняется.
+	if (zone.autobalance || zone.autobalance_remort_min != 0 || zone.autobalance_remort_max != 0)
+	{
+		oss << "autobalance:" << zone.autobalance << ":" << zone.autobalance_remort_min << ":"
+			<< zone.autobalance_remort_max << "|";
+	}
 
 	// Serialize zone commands
 	if (zone.cmd)

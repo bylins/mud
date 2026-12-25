@@ -325,6 +325,9 @@ void ZoneDataCopy(ZoneRnum zrn_from, ZoneRnum zrn_to, std::vector<ZrnComplexList
 	zone_to.reset_mode = 1; 
 	zone_to.lifespan = 480;
 	zone_to.reset_idle = true;
+	// Мобов данжа пересчитывает триггер (recalczone) по прототипам. Автобаланс при загрузке посчитал бы
+	// их второй раз, поэтому у копии он выключен, даже если включён у зоны-оригинала.
+	zone_to.autobalance = false;
 	zone_to.typeA_count = 0;
 	zone_to.typeB_count = 0;
 	zone_to.under_construction = zone_from.under_construction;
@@ -820,23 +823,6 @@ void DungeonReset(int zrn) {
 		mudlog(fmt::format("Попытка сбросить обычныю зону: {}", zone_table[zrn].vnum), LGH, kLvlGreatGod, SYSLOG, true);
 	}
 }
-bool RecalcDungeonZone(ZoneRnum zrn, int remorts, int level, int difficulty) {
-	if (zrn < 0 || zrn >= static_cast<ZoneRnum>(zone_table.size())
-		|| zone_table[zrn].vnum < kZoneStartDungeons) {
-		return false;
-	}
-	RecalcMobParamsInZoneWithLevel(zone_table[zrn].vnum, remorts, level, difficulty);
-	for (auto rrn = zone_table[zrn].RnumRoomsLocation.first; rrn <= zone_table[zrn].RnumRoomsLocation.second; rrn++) {
-		ClearRoom(world[rrn]);
-	}
-	ClearRoom(world[zone_table[zrn].RnumRoomsLocation.second + 1]); // виртуальная комната зоны
-	UniqueList<ZoneRnum> zone_repop_list;
-	zone_repop_list.push_back(zrn);
-	DecayObjectsOnRepop(zone_repop_list);
-	ResetZone(zrn);
-	return true;
-}
-
 void ClearRoom(RoomData *room) {
 		auto people_copy = room->people;
 		RoomRnum to_room;

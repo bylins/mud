@@ -104,8 +104,9 @@ public:
 	// Stateless aside from reading the global DictionaryManager singleton --
 	// callers are responsible for loading dictionaries beforehand.
 	CharData ParseMobFile(const std::string &file_path);
-	// Parses a mob from an already-loaded node (per-file and flat layouts).
-	CharData ParseMobNode(const YAML::Node &root);
+	// Parses a mob from an already-loaded node (per-file and flat layouts). The vnum only names the mob
+	// in the log when a value is out of range; the caller assigns it to the mob.
+	CharData ParseMobNode(const YAML::Node &root, int vnum);
 
 private:
 	// Initialize dictionaries
