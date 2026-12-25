@@ -70,7 +70,8 @@ T ReadAsConstant(const char *value) {
 	try {
 		return ITEM_BY_NAME<T>(value);
 	} catch (const std::out_of_range &) {
-		throw std::runtime_error(value);
+		// Пустое значение иначе дало бы пустое сообщение об ошибке.
+		throw std::runtime_error(*value ? value : "empty value");
 	}
 }
 

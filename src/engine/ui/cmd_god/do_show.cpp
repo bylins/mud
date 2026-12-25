@@ -147,14 +147,14 @@ void ShowMobClassInfo(CharData *ch, const std::string &mob_class_name) {
 		return;
 	}
 
-	auto mob_class_id = FindAvailableMobClassId(ch, mob_class_name);
-	if (mob_class_id == EMobClass::kUndefined) {
+	const auto mob_class_id = FindAvailableMobClassId(ch, mob_class_name);
+	if (!mob_class_id) {
 		SendMsgToChar("Неизвестное название класса моба.", ch);
 		return;
 	}
 
 	std::ostringstream out;
-	MUD::MobClass(mob_class_id).Print(ch, out);
+	MUD::MobClass(*mob_class_id).Print(ch, out);
 	page_string(ch->desc, out.str());
 }
 
@@ -368,6 +368,12 @@ void print_zone_to_buf(char **bufptr, ZoneRnum zone) {
 			 zone_table[zone].traffic,
 			 zone_table[zone].entrance);
 	*bufptr = str_add(*bufptr, tmpstr);
+	if (zone_table[zone].autobalance) {
+		const auto autobalance = fmt::format("Автобаланс мобов: перевоплощения {}..{}\r\n",
+											 zone_table[zone].autobalance_remort_min,
+											 zone_table[zone].autobalance_remort_max);
+		*bufptr = str_add(*bufptr, autobalance.c_str());
+	}
 /*
 	if (!zone_table[zone].first_enter.empty()) {
 		snprintf(tmpstr, BUFFER_SIZE, "Первый вошедший после ресета: %s\r\n", zone_table[zone].first_enter.c_str());

@@ -1,5 +1,5 @@
 <!--
-  issue.room-affect-trigger-improve: editor scheme for cfg/room_affects.xml (`vedun room_affects`).
+  issue.room-affect-trigger-improve: editor scheme for cfg/room_affects.xml (`vedun roomaffects`).
   OPTIONAL sidecar describing field types/bounds/help so the Vedun editor offers enum pick-lists and
   numeric ranges instead of bare strings; RoomAffectsLoader::Validate rejects bad ids/flags on save.
   Intentionally incomplete - any tag/attribute not declared here degrades to a plain string field and

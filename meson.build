@@ -531,6 +531,7 @@ main_sources = files(
   'src/utils/diskio.cpp',
   'src/gameplay/statistics/dps.cpp',
   'src/engine/entities/entities_constants.cpp',
+  'src/engine/entities/mob_limits.cpp',
   'src/gameplay/economics/exchange.cpp',
   'src/gameplay/economics/trade_log.cpp',
   'src/engine/core/external_trigger.cpp',
@@ -1011,6 +1012,8 @@ main_sources = files(
   'src/gameplay/skills/addshot.cpp',
   'src/engine/db/player_index.cpp',
   'src/gameplay/classes/mob_classes_info.cpp',
+  'src/gameplay/classes/mob_autobalance.cpp',
+  'src/gameplay/classes/mob_cleaning_rules.cpp',
   'src/gameplay/classes/recalc_mob_params_by_vnum.cpp',
   'src/engine/scripting/trigger_indenter.cpp',
   # Logging

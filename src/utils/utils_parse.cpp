@@ -277,7 +277,8 @@ int ReadAsInt(const char *value) {
 	try {
 		return std::stoi(value, nullptr);
 	} catch (std::exception &) {
-		throw std::runtime_error(value);
+		// Пустое значение иначе дало бы пустое сообщение об ошибке.
+		throw std::runtime_error(*value ? value : "empty value");
 	}
 }
 
@@ -306,7 +307,8 @@ float ReadAsFloat(const char *value) {
 	try {
 		return std::stof(value, nullptr);
 	} catch (std::exception &) {
-		throw std::runtime_error(value);
+		// Пустое значение иначе дало бы пустое сообщение об ошибке.
+		throw std::runtime_error(*value ? value : "empty value");
 	}
 }
 
@@ -318,7 +320,8 @@ double ReadAsDouble(const char *value) {
 	try {
 		return std::stod(value, nullptr);
 	} catch (std::exception &) {
-		throw std::runtime_error(value);
+		// Пустое значение иначе дало бы пустое сообщение об ошибке.
+		throw std::runtime_error(*value ? value : "empty value");
 	}
 }
 

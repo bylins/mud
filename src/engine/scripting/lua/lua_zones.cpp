@@ -9,6 +9,7 @@
 #include "engine/entities/room_data.h"
 #include "engine/entities/zone.h"
 #include "gameplay/mechanics/dungeons.h"
+#include "gameplay/classes/recalc_mob_params_by_vnum.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/stable_objs.h"
 #include "utils/utils.h"
@@ -133,7 +134,12 @@ bool ZoneRecalc(LuaRuntimeContext runtime, ZoneVnum zone_vnum, const sol::object
 	log("Lua trigger #%d (%s): пересчитываю зону %d (оригинал %d) %d %d %d",
 		GetTriggerVnum(runtime.trigger), GetTriggerName(runtime.trigger), zone_vnum,
 		zone_table[rnum].copy_from_zone, remort.as<int>(), level.as<int>(), difficulty.as<int>());
-	return dungeons::RecalcDungeonZone(rnum, remort.as<int>(), level.as<int>(), difficulty.as<int>());
+	std::string error;
+	if (!RecalcAndResetZone({zone_vnum, remort.as<int>(), level.as<int>(), difficulty.as<int>()}, error))
+	{
+		return ZonesApiError(runtime, "zone:recalc: " + error);
+	}
+	return true;
 }
 
 bool ZoneDeleteDungeon(LuaRuntimeContext runtime, ZoneVnum zone_vnum)

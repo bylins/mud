@@ -10,6 +10,7 @@
 #include "engine/db/help.h"
 #include "engine/scripting/dg_db_scripts.h"
 #include "engine/db/global_objects.h"
+#include "engine/entities/mob_limits.h"
 
 #include <fmt/format.h>
 
@@ -1115,21 +1116,21 @@ void MobileFile::parse_simple_mob(int i, int nr) {
 	}
 
 	mob_proto[i].set_level(t[0]);
-	mob_proto[i].real_abils.hitroll = 20 - t[1];
-	mob_proto[i].real_abils.armor = 10 * t[2];
+	mob_proto[i].real_abils.hitroll = mob_limits::ClampOnLoad(mob_limits::kHitroll, 20 - t[1], nr, "hitroll");
+	mob_proto[i].real_abils.armor = mob_limits::ClampOnLoad(mob_limits::kArmorClass, 10 * t[2], nr, "armor class");
 
 	// max hit = 0 is a flag that H, M, V is xdy+z
 	(mob_proto + i)->set_max_hit(0);
-	(mob_proto + i)->mem_queue.total = t[3];
-	(mob_proto + i)->mem_queue.stored = t[4];
-	(mob_proto + i)->set_hit(t[5]);
+	(mob_proto + i)->mem_queue.total = mob_limits::ClampOnLoad(mob_limits::kHpDiceCount, t[3], nr, "hp dice count");
+	(mob_proto + i)->mem_queue.stored = mob_limits::ClampOnLoad(mob_limits::kHpDiceSize, t[4], nr, "hp dice size");
+	(mob_proto + i)->set_hit(mob_limits::ClampOnLoad(mob_limits::kHpBonus, t[5], nr, "hp bonus"));
 
 	(mob_proto + i)->set_move(100);
 	(mob_proto + i)->set_max_move(100);
 
-	mob_proto[i].mob_specials.damnodice = t[6];
-	mob_proto[i].mob_specials.damsizedice = t[7];
-	mob_proto[i].real_abils.damroll = t[8];
+	mob_proto[i].mob_specials.damnodice = mob_limits::ClampOnLoad(mob_limits::kDamDiceCount, t[6], nr, "damage dice count");
+	mob_proto[i].mob_specials.damsizedice = mob_limits::ClampOnLoad(mob_limits::kDamDiceSize, t[7], nr, "damage dice size");
+	mob_proto[i].real_abils.damroll = mob_limits::ClampOnLoad(mob_limits::kDamroll, t[8], nr, "damroll");
 
 	if (!get_line(file(), line)) {
 		fatal_log("SYSERR: Format error in mob #%d, 2th line\n"
@@ -1238,7 +1239,8 @@ void MobileFile::interpret_espec(const char *keyword, const char *value, int i, 
 			return;
 		}
 		for (unsigned kk = 0; kk < array_string.size(); ++kk) {
-			GET_RESIST(mob_proto + i, kk) = std::clamp(atoi(array_string[kk].c_str()), kMinResistance, kMaxNpcResist);
+			GET_RESIST(mob_proto + i, kk) =
+				mob_limits::ClampOnLoad(mob_limits::kResistance, atoi(array_string[kk].c_str()), nr, "resistance");
 		}
 
 
@@ -1257,50 +1259,51 @@ void MobileFile::interpret_espec(const char *keyword, const char *value, int i, 
 			return;
 		}
 		for (auto save = ESaving::kFirst; save <= ESaving::kLast; ++save) {
-			SetSave(mob_proto + i, save, std::clamp(t[to_underlying(save)], kMinSaving, kMaxSaving));
+			SetSave(mob_proto + i, save,
+					mob_limits::ClampOnLoad(mob_limits::kSaving, t[to_underlying(save)], nr, "saving"));
 		}
 	}
-// Svent: и что тут за коллекция магик намберов бесконечная? Вынести в настройки.
 	CASE("HPReg") {
-		mob_proto[i].add_abils.hitreg = std::clamp(num_arg, -200, 200);
+		mob_proto[i].add_abils.hitreg = mob_limits::ClampOnLoad(mob_limits::kHitReg, num_arg, nr, "hp_regen");
 	}
 
 	CASE("Armour") {
-		mob_proto[i].add_abils.armour = std::clamp(num_arg, 0, 100);
+		mob_proto[i].add_abils.armour = mob_limits::ClampOnLoad(mob_limits::kArmour, num_arg, nr, "armour_bonus");
 	}
 
 	CASE("PlusMem") {
-		mob_proto[i].add_abils.manareg = std::clamp(num_arg, -200, 200);
+		mob_proto[i].add_abils.manareg = mob_limits::ClampOnLoad(mob_limits::kManaReg, num_arg, nr, "mana_regen");
 	}
 
 	CASE("CastSuccess") {
-		mob_proto[i].add_abils.cast_success = std::clamp(num_arg, -200, 300);
+		mob_proto[i].add_abils.cast_success = mob_limits::ClampOnLoad(mob_limits::kCastSuccess, num_arg, nr, "cast_success");
 	}
 
 	CASE("Success") {
-		mob_proto[i].add_abils.morale = std::clamp(num_arg, 0, 100);
+		mob_proto[i].add_abils.morale = mob_limits::ClampOnLoad(mob_limits::kMorale, num_arg, nr, "morale");
 	}
 
 	CASE("Initiative") {
-		mob_proto[i].add_abils.initiative_add = std::clamp(num_arg, -200, 200);
+		mob_proto[i].add_abils.initiative_add = mob_limits::ClampOnLoad(mob_limits::kInitiative, num_arg, nr, "initiative_add");
 	}
 
 	CASE("Absorbe") {
-		mob_proto[i].add_abils.absorb = std::clamp(num_arg, -200, 200);
+		mob_proto[i].add_abils.absorb = mob_limits::ClampOnLoad(mob_limits::kAbsorb, num_arg, nr, "absorb");
 	}
 	CASE("AResist") {
-		mob_proto[i].add_abils.aresist = std::clamp(num_arg, 0, 100);
+		mob_proto[i].add_abils.aresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, num_arg, nr, "aresist");
 	}
 	CASE("MResist") {
-		mob_proto[i].add_abils.mresist = std::clamp(num_arg, 0, 100);
+		mob_proto[i].add_abils.mresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, num_arg, nr, "mresist");
 	}
 
 	CASE("PResist") {
-		mob_proto[i].add_abils.presist = std::clamp(num_arg, 0, 100);
+		mob_proto[i].add_abils.presist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, num_arg, nr, "presist");
 	}
 
 	CASE("BareHandAttack") {
-		mob_proto[i].mob_specials.attack_type = std::clamp(num_arg, 0, 99);
+		mob_proto[i].mob_specials.attack_type =
+			mob_limits::ClampOnLoad(mob_limits::kBareHandAttack, num_arg, nr, "bare_hand_attack");
 	}
 
 	CASE("Destination") {
@@ -1311,7 +1314,7 @@ void MobileFile::interpret_espec(const char *keyword, const char *value, int i, 
 	}
 
 	CASE("Str") {
-		mob_proto[i].set_str(num_arg);
+		mob_proto[i].set_str(mob_limits::ClampOnLoad(mob_limits::kBaseStat, num_arg, nr, "strength"));
 	}
 
 	CASE("StrAdd") {
@@ -1319,51 +1322,52 @@ void MobileFile::interpret_espec(const char *keyword, const char *value, int i, 
 	}
 
 	CASE("Int") {
-		mob_proto[i].set_int(num_arg);
+		mob_proto[i].set_int(mob_limits::ClampOnLoad(mob_limits::kBaseStat, num_arg, nr, "intelligence"));
 	}
 
 	CASE("Wis") {
-		mob_proto[i].set_wis(num_arg);
+		mob_proto[i].set_wis(mob_limits::ClampOnLoad(mob_limits::kBaseStat, num_arg, nr, "wisdom"));
 	}
 
 	CASE("Dex") {
-		mob_proto[i].set_dex(num_arg);
+		mob_proto[i].set_dex(mob_limits::ClampOnLoad(mob_limits::kBaseStat, num_arg, nr, "dexterity"));
 	}
 
 	CASE("Con") {
-		mob_proto[i].set_con(num_arg);
+		mob_proto[i].set_con(mob_limits::ClampOnLoad(mob_limits::kBaseStat, num_arg, nr, "constitution"));
 	}
 
 	CASE("Cha") {
-		mob_proto[i].set_cha(num_arg);
+		mob_proto[i].set_cha(mob_limits::ClampOnLoad(mob_limits::kBaseStat, num_arg, nr, "charisma"));
 	}
 
 	CASE("Size") {
-		mob_proto[i].real_abils.size = std::clamp<int>(num_arg, 0, 100);
+		mob_proto[i].real_abils.size = mob_limits::ClampOnLoad(mob_limits::kSize, num_arg, nr, "size");
 	}
 
 	CASE("LikeWork") {
-		mob_proto[i].mob_specials.like_work = std::clamp<int>(num_arg, 0, 100);
+		mob_proto[i].mob_specials.like_work = mob_limits::ClampOnLoad(mob_limits::kLikeWork, num_arg, nr, "like_work");
 	}
 
 	CASE("MaxFactor") {
-		mob_proto[i].mob_specials.MaxFactor = std::clamp<int>(num_arg, 0, 127);
+		mob_proto[i].mob_specials.MaxFactor = mob_limits::ClampOnLoad(mob_limits::kMaxFactor, num_arg, nr, "max_factor");
 	}
 
 	CASE("ExtraAttack") {
-		mob_proto[i].mob_specials.extra_attack = std::clamp<int>(num_arg, 0, 127);
+		mob_proto[i].mob_specials.extra_attack =
+			mob_limits::ClampOnLoad(mob_limits::kExtraAttack, num_arg, nr, "extra_attack");
 	}
 
 	CASE("MobRemort") {
-		mob_proto[i].set_remort(std::clamp<int>(num_arg, 0, 100));
+		mob_proto[i].set_remort(mob_limits::ClampOnLoad(mob_limits::kRemort, num_arg, nr, "mob_remort"));
 	}
 
 	CASE("Height") {
-		mob_proto[i].player_data.height = std::clamp(num_arg, 0, 200);
+		mob_proto[i].player_data.height = mob_limits::ClampOnLoad(mob_limits::kHeight, num_arg, nr, "height");
 	}
 
 	CASE("Weight") {
-		mob_proto[i].player_data.weight = std::clamp(num_arg, 0, 200);
+		mob_proto[i].player_data.weight = mob_limits::ClampOnLoad(mob_limits::kWeight, num_arg, nr, "weight");
 	}
 
 	CASE("Race") {
@@ -1411,7 +1415,8 @@ void MobileFile::interpret_espec(const char *keyword, const char *value, int i, 
 			log("SYSERROR : Unknown spell No %d for MOB #%d", t[0], nr);
 			return;
 		}
-		GET_SPELL_MEM(mob_proto + i, spell_id) += 1;
+		GET_SPELL_MEM(mob_proto + i, spell_id) = mob_limits::ClampOnLoad(mob_limits::kSpellCharges,
+			GET_SPELL_MEM(mob_proto + i, spell_id) + 1, nr, "spell charges");
 		(mob_proto + i)->caster_level += (MUD::Spell(spell_id).IsFlagged(NPC_CALCULATE) ? 1 : 0);
 		mob_proto[i].mob_specials.have_spell = true;
 	}

@@ -24,6 +24,7 @@
 #include "engine/entities/room_data.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/entities_constants.h"
+#include "engine/entities/mob_limits.h"
 #include "engine/scripting/dg_scripts.h"
 #include "engine/db/description.h"
 #include "engine/structs/extra_description.h"
@@ -869,6 +870,10 @@ ZoneData YamlWorldDataSource::ParseZoneFile(const std::string &file_path)
 	zone.lifespan = GetInt(root, "lifespan", 30);
 	zone.reset_mode = GetInt(root, "reset_mode", 2);
 	zone.reset_idle = GetInt(root, "reset_idle", 0) != 0;
+	zone.autobalance = GetInt(root, "autobalance", 0) != 0;
+	zone.autobalance_remort_min = GetInt(root, "autobalance_remort_min", 0);
+	zone.autobalance_remort_max = GetInt(root, "autobalance_remort_max", 0);
+	NormalizeAutobalanceRemorts(zone);
 	zone.type = GetInt(root, "zone_type", 0);
 	zone.level = GetInt(root, "mode", 0);
 	zone.entrance = GetInt(root, "entrance", 0);
@@ -1753,12 +1758,12 @@ void YamlWorldDataSource::LoadRoomExtraDescriptions(RoomData *room, const YAML::
 CharData YamlWorldDataSource::ParseMobFile(const std::string &file_path)
 {
 	YAML::Node root = YAML::LoadFile(file_path);
-	return ParseMobNode(root);
+	return ParseMobNode(root, GetInt(root, "vnum", -1));
 }
 
 // Parse a single mob from an already-loaded YAML node. Shared by the per-file
 // and flat layouts; vnum is assigned by the caller during the merge phase.
-CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
+CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root, int vnum)
 {
 	CharData mob;
 	mob.player_specials = player_special_data::s_for_mobiles;
@@ -1805,15 +1810,19 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 		// the same conversions here is required for round-trip: otherwise
 		// legacy -> yaml -> legacy oscillates the on-disk hitroll value
 		// (e.g. 5 -> 15 -> 5 -> 15) every pass.
-		GET_HR(&mob) = 20 - GetInt(stats, "hitroll_penalty", 20);
-		GET_AC(&mob) = 10 * GetInt(stats, "armor", 10);
+		GET_HR(&mob) = mob_limits::ClampOnLoad(mob_limits::kHitroll,
+			20 - GetInt(stats, "hitroll_penalty", 20), vnum, "hitroll");
+		GET_AC(&mob) = mob_limits::ClampOnLoad(mob_limits::kArmorClass,
+			10 * GetInt(stats, "armor", 10), vnum, "armor class");
 
 		YAML::Node hp = stats["hp"];
 		if (hp)
 		{
-			mob.mem_queue.total = GetInt(hp, "dice_count", 1);
-			mob.mem_queue.stored = GetInt(hp, "dice_size", 1);
-			int hp_bonus = GetInt(hp, "bonus", 0);
+			mob.mem_queue.total = mob_limits::ClampOnLoad(mob_limits::kHpDiceCount,
+				GetInt(hp, "dice_count", 1), vnum, "hp dice count");
+			mob.mem_queue.stored = mob_limits::ClampOnLoad(mob_limits::kHpDiceSize,
+				GetInt(hp, "dice_size", 1), vnum, "hp dice size");
+			int hp_bonus = mob_limits::ClampOnLoad(mob_limits::kHpBonus, GetInt(hp, "bonus", 0), vnum, "hp bonus");
 			mob.set_hit(hp_bonus);
 			mob.set_max_hit(0);
 		}
@@ -1821,9 +1830,12 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 		YAML::Node dmg = stats["damage"];
 		if (dmg)
 		{
-			mob.mob_specials.damnodice = GetInt(dmg, "dice_count", 1);
-			mob.mob_specials.damsizedice = GetInt(dmg, "dice_size", 1);
-			mob.real_abils.damroll = GetInt(dmg, "bonus", 0);
+			mob.mob_specials.damnodice = mob_limits::ClampOnLoad(mob_limits::kDamDiceCount,
+				GetInt(dmg, "dice_count", 1), vnum, "damage dice count");
+			mob.mob_specials.damsizedice = mob_limits::ClampOnLoad(mob_limits::kDamDiceSize,
+				GetInt(dmg, "dice_size", 1), vnum, "damage dice size");
+			mob.real_abils.damroll = mob_limits::ClampOnLoad(mob_limits::kDamroll,
+				GetInt(dmg, "bonus", 0), vnum, "damroll");
 		}
 	}
 
@@ -1875,10 +1887,10 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 	// когда NPC_CLASS_LAST был 107.
 	mob.set_class(ECharClass::kNpcBase);
 
-	// Physical attributes -- bounds mirror legacy interpret_espec.
-	GET_SIZE(&mob) = std::clamp<int>(GetInt(root, "size", 0), 0, 100);
-	GET_HEIGHT(&mob) = std::clamp(GetInt(root, "height", 0), 0, 200);
-	GET_WEIGHT(&mob) = std::clamp(GetInt(root, "weight", 0), 0, 200);
+	// Physical attributes
+	GET_SIZE(&mob) = mob_limits::ClampOnLoad(mob_limits::kSize, GetInt(root, "size", 0), vnum, "size");
+	GET_HEIGHT(&mob) = mob_limits::ClampOnLoad(mob_limits::kHeight, GetInt(root, "height", 0), vnum, "height");
+	GET_WEIGHT(&mob) = mob_limits::ClampOnLoad(mob_limits::kWeight, GetInt(root, "weight", 0), vnum, "weight");
 
 	// E-spec attributes - set defaults, then override
 	mob.set_str(11);
@@ -1890,12 +1902,12 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 	if (root["attributes"])
 	{
 		YAML::Node attrs = root["attributes"];
-		mob.set_str(GetInt(attrs, "strength", 11));
-		mob.set_dex(GetInt(attrs, "dexterity", 11));
-		mob.set_int(GetInt(attrs, "intelligence", 11));
-		mob.set_wis(GetInt(attrs, "wisdom", 11));
-		mob.set_con(GetInt(attrs, "constitution", 11));
-		mob.set_cha(GetInt(attrs, "charisma", 11));
+		mob.set_str(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "strength", 11), vnum, "strength"));
+		mob.set_dex(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "dexterity", 11), vnum, "dexterity"));
+		mob.set_int(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "intelligence", 11), vnum, "intelligence"));
+		mob.set_wis(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "wisdom", 11), vnum, "wisdom"));
+		mob.set_con(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "constitution", 11), vnum, "constitution"));
+		mob.set_cha(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "charisma", 11), vnum, "charisma"));
 	}
 
 	// Flags
@@ -1955,25 +1967,25 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 	{
 		YAML::Node enhanced = root["enhanced"];
 
-		// Clamps mirror MobileFile::interpret_espec in boot_data_files.cpp.
+		// Пределы -- mob_limits.h, общие для всех загрузчиков и OLC.
 		// Без них старые данные (например, MaxFactor: 1000 у моба 200300)
 		// попадали в YAML/SQLite как сырые значения и расходились с легаси.
 		mob.set_str_add(GetInt(enhanced, "str_add", 0));
-		mob.add_abils.hitreg = std::clamp(GetInt(enhanced, "hp_regen", 0), -200, 200);
-		mob.add_abils.armour = std::clamp(GetInt(enhanced, "armour_bonus", 0), 0, 100);
-		mob.add_abils.manareg = std::clamp(GetInt(enhanced, "mana_regen", 0), -200, 200);
-		mob.add_abils.cast_success = std::clamp(GetInt(enhanced, "cast_success", 0), -200, 300);
-		mob.add_abils.morale = std::clamp(GetInt(enhanced, "morale", 0), 0, 100);
-		mob.add_abils.initiative_add = std::clamp(GetInt(enhanced, "initiative_add", 0), -200, 200);
-		mob.add_abils.absorb = std::clamp(GetInt(enhanced, "absorb", 0), -200, 200);
-		mob.add_abils.aresist = std::clamp(GetInt(enhanced, "aresist", 0), 0, 100);
-		mob.add_abils.mresist = std::clamp(GetInt(enhanced, "mresist", 0), 0, 100);
-		mob.add_abils.presist = std::clamp(GetInt(enhanced, "presist", 0), 0, 100);
-		mob.mob_specials.attack_type = std::clamp(GetInt(enhanced, "bare_hand_attack", 0), 0, 99);
-		mob.mob_specials.like_work = std::clamp<int>(GetInt(enhanced, "like_work", 0), 0, 100);
-		mob.mob_specials.MaxFactor = std::clamp<int>(GetInt(enhanced, "max_factor", 0), 0, 127);
-		mob.mob_specials.extra_attack = std::clamp<int>(GetInt(enhanced, "extra_attack", 0), 0, 127);
-		mob.set_remort(std::clamp<int>(GetInt(enhanced, "mob_remort", 0), 0, 100));
+		mob.add_abils.hitreg = mob_limits::ClampOnLoad(mob_limits::kHitReg, GetInt(enhanced, "hp_regen", 0), vnum, "hp_regen");
+		mob.add_abils.armour = mob_limits::ClampOnLoad(mob_limits::kArmour, GetInt(enhanced, "armour_bonus", 0), vnum, "armour_bonus");
+		mob.add_abils.manareg = mob_limits::ClampOnLoad(mob_limits::kManaReg, GetInt(enhanced, "mana_regen", 0), vnum, "mana_regen");
+		mob.add_abils.cast_success = mob_limits::ClampOnLoad(mob_limits::kCastSuccess, GetInt(enhanced, "cast_success", 0), vnum, "cast_success");
+		mob.add_abils.morale = mob_limits::ClampOnLoad(mob_limits::kMorale, GetInt(enhanced, "morale", 0), vnum, "morale");
+		mob.add_abils.initiative_add = mob_limits::ClampOnLoad(mob_limits::kInitiative, GetInt(enhanced, "initiative_add", 0), vnum, "initiative_add");
+		mob.add_abils.absorb = mob_limits::ClampOnLoad(mob_limits::kAbsorb, GetInt(enhanced, "absorb", 0), vnum, "absorb");
+		mob.add_abils.aresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, GetInt(enhanced, "aresist", 0), vnum, "aresist");
+		mob.add_abils.mresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, GetInt(enhanced, "mresist", 0), vnum, "mresist");
+		mob.add_abils.presist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, GetInt(enhanced, "presist", 0), vnum, "presist");
+		mob.mob_specials.attack_type = mob_limits::ClampOnLoad(mob_limits::kBareHandAttack, GetInt(enhanced, "bare_hand_attack", 0), vnum, "bare_hand_attack");
+		mob.mob_specials.like_work = mob_limits::ClampOnLoad(mob_limits::kLikeWork, GetInt(enhanced, "like_work", 0), vnum, "like_work");
+		mob.mob_specials.MaxFactor = mob_limits::ClampOnLoad(mob_limits::kMaxFactor, GetInt(enhanced, "max_factor", 0), vnum, "max_factor");
+		mob.mob_specials.extra_attack = mob_limits::ClampOnLoad(mob_limits::kExtraAttack, GetInt(enhanced, "extra_attack", 0), vnum, "extra_attack");
+		mob.set_remort(mob_limits::ClampOnLoad(mob_limits::kRemort, GetInt(enhanced, "mob_remort", 0), vnum, "mob_remort"));
 
 		if (enhanced["special_bitvector"])
 		{
@@ -2004,7 +2016,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 					{
 						const auto r = ITEM_BY_NAME<EResist>(key);
 						mob.add_abils.apply_resistance[r] =
-							std::clamp(kv.second.as<int>(), kMinResistance, kMaxNpcResist);
+							mob_limits::ClampOnLoad(mob_limits::kResistance, kv.second.as<int>(), vnum, "resistance");
 					}
 					catch (const std::out_of_range &)
 					{
@@ -2022,7 +2034,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 				int idx = 0;
 				for (const auto &val_node : node)
 				{
-					int value = std::clamp(val_node.as<int>(), kMinResistance, kMaxNpcResist);
+					int value = mob_limits::ClampOnLoad(mob_limits::kResistance, val_node.as<int>(), vnum, "resistance");
 					if (idx < static_cast<int>(mob.add_abils.apply_resistance.size()))
 					{
 						mob.add_abils.apply_resistance[idx] = value;
@@ -2047,7 +2059,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 						if (s >= 0 && s < static_cast<int>(mob.add_abils.apply_saving_throw.size()))
 						{
 							mob.add_abils.apply_saving_throw[s] =
-								std::clamp(kv.second.as<int>(), kMinSaving, kMaxSaving);
+								mob_limits::ClampOnLoad(mob_limits::kSaving, kv.second.as<int>(), vnum, "saving");
 						}
 					}
 					catch (const std::out_of_range &)
@@ -2065,7 +2077,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 				int idx = 0;
 				for (const auto &val_node : node)
 				{
-					int value = std::clamp(val_node.as<int>(), kMinSaving, kMaxSaving);
+					int value = mob_limits::ClampOnLoad(mob_limits::kSaving, val_node.as<int>(), vnum, "saving");
 					if (idx < static_cast<int>(mob.add_abils.apply_saving_throw.size()))
 					{
 						mob.add_abils.apply_saving_throw[idx] = value;
@@ -2094,7 +2106,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 			// (boot_data_files.cpp). SplKnw был yaml/sqlite-only сокращением,
 			// терявшим кратность, из-за чего кастер после загрузки оставался
 			// фактически без спеллов.
-			const auto add_spell_mem = [&mob](int spell_id_int, int count) {
+			const auto add_spell_mem = [&mob, vnum](int spell_id_int, int count) {
 				if (count <= 0) { return; }
 				if (spell_id_int < to_underlying(ESpell::kFirst)
 					|| spell_id_int > to_underlying(ESpell::kLast))
@@ -2103,7 +2115,8 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 					return;
 				}
 				const auto spell_id = static_cast<ESpell>(spell_id_int);
-				GET_SPELL_MEM(&mob, spell_id) += count;
+				GET_SPELL_MEM(&mob, spell_id) = mob_limits::ClampOnLoad(mob_limits::kSpellCharges,
+					GET_SPELL_MEM(&mob, spell_id) + count, vnum, "spell charges");
 				mob.caster_level += (MUD::Spell(spell_id).IsFlagged(NPC_CALCULATE) ? count : 0);
 				mob.mob_specials.have_spell = true;
 			};
@@ -2255,7 +2268,7 @@ std::vector<LoadedMob> YamlWorldDataSource::LoadMobs(const std::vector<int> *zon
 					{
 						LoadedMob lm;
 						lm.vnum = vnum;
-						lm.mob = new CharData(ParseMobNode(node));
+						lm.mob = new CharData(ParseMobNode(node, vnum));
 
 						if (node["triggers"] && node["triggers"].IsSequence())
 						{
@@ -2982,6 +2995,17 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 
 	yaml.Key("reset_idle");
 	yaml.Value(zone.reset_idle ? 1 : 0);
+
+	// Автобаланс пишем только у зон, где он задан: файлы остальных зон не меняются.
+	if (zone.autobalance || zone.autobalance_remort_min != 0 || zone.autobalance_remort_max != 0)
+	{
+		yaml.Key("autobalance");
+		yaml.Value(zone.autobalance ? 1 : 0);
+		yaml.Key("autobalance_remort_min");
+		yaml.Value(zone.autobalance_remort_min);
+		yaml.Key("autobalance_remort_max");
+		yaml.Value(zone.autobalance_remort_max);
+	}
 
 	{
 		std::string zone_type_name = GetZoneTypeName(zone.type);
@@ -4053,7 +4077,7 @@ void YamlWorldDataSource::EmitMobBody(YamlScalarSafeEmitter &yaml, std::ostream 
 	char special_buf[kMaxStringLength];
 	special_buf[0] = '\0';
 	mob.mob_specials.npc_flags.tascii(kFlagPlanes, special_buf, sizeof(special_buf));
-	std::string role_str = mob.get_role().to_string();
+	const std::string role_str = CharData::RoleToString(mob.get_role());
 	{
 		{
 			yaml.Key("enhanced");
@@ -4156,7 +4180,7 @@ void YamlWorldDataSource::EmitMobBody(YamlScalarSafeEmitter &yaml, std::ostream 
 				yaml.Value(std::string(special_buf));
 			}
 
-			if (!role_str.empty() && role_str != "000000000")
+			if (mob.get_role().any())
 			{
 				yaml.Key("role");
 				yaml.Value(role_str);

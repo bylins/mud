@@ -18,7 +18,7 @@ class ObjAffectsLoader : public cfg_manager::IEditableCfgLoader {  // cfg "obj_a
  public:
 	void Load(parser_wrapper::DataNode data) final;
 	void Reload(parser_wrapper::DataNode data) final;
-	// issue.obj-affects: in-game editing (`vedun obj_affects`). Keyed by the <obj_affect id=>
+	// issue.obj-affects: in-game editing (`vedun objaffects`). Keyed by the <obj_affect id=>
 	// (EObjAffect token); the default FindElementNode (child-by-id) is reused.
 	[[nodiscard]] std::string EditableWhat() const final;
 	[[nodiscard]] std::vector<cfg_manager::EditableElement> ListElements() const final;

@@ -15,11 +15,10 @@ vedun <набор>               список элементов набора
 vedun <набор> <элемент>     правка элемента
 ```
 
-Имя набора пишется **одним словом**. Подчёркивание есть ровно у трёх наборов — `obj_affects`,
-`equipment_affects`, `room_affects`, — остальные слитно: `affects`, `spell`, `skillmsg`, `shopmsg`,
-`pcrace`, `currencyname`. Отсюда частая ошибка: `vedun obj affects` даёт
-`Vedun: unknown data set 'obj'`, потому что вторым словом редактор ждёт уже имя элемента. Правильно
-`vedun obj_affects`.
+Имя набора пишется **одним словом**, слитно и без подчёркиваний: `affects`, `objaffects`,
+`equipmentaffects`, `roomaffects`, `spell`, `skillmsg`, `shopmsg`, `pcrace`, `currencyname`. Частая ошибка --
+`vedun obj affects`: она даёт `Vedun: unknown data set 'obj'`, потому что вторым словом редактор ждёт уже
+имя элемента. Правильно `vedun objaffects`.
 
 Имя элемента можно писать в несколько слов: `vedun spell ледяной ветер` разрешится по полному
 названию (а не по первому слову).
@@ -177,7 +176,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `creature` | `cfg/mechanics/animate_dead.xml` |
 | `currency` | `cfg/economics/currencies.xml` |
 | `currencyname` | `cfg/messages/ru/currency_msg.xml` |
-| `equipment_affects` | `cfg/affects/equipment_affects.xml` |
+| `equipmentaffects` | `cfg/affects/equipment_affects.xml` |
 | `exchmsg` | `cfg/messages/ru/exchange_msg.xml` |
 | `featmsg` | `cfg/messages/ru/feat_msg.xml` |
 | `guild` | `cfg/mechanics/guilds.xml` |
@@ -187,7 +186,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `mailmsg` | `cfg/messages/ru/mail_msg.xml` |
 | `makeitems` | `cfg/craft/item_creation.xml` |
 | `mercmsg` | `cfg/messages/ru/mercenary_msg.xml` |
-| `obj_affects` | `cfg/affects/obj_affects.xml` |
+| `objaffects` | `cfg/affects/obj_affects.xml` |
 | `pcrace` | `cfg/mechanics/pc_races.xml` |
 | `pcracemsg` | `cfg/messages/ru/pc_race_msg.xml` |
 | `piety` | `cfg/mechanics/piety.xml` (элементы `sacrifice`, `prayer`, `growth`) |
@@ -195,7 +194,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `remort` | `cfg/remort.xml` (элементы `system`, `abilities_reset`, `hp`, `moves`, `prices`) |
 | `regionmsg` | `cfg/messages/ru/region_msg.xml` |
 | `rentmsg` | `cfg/messages/ru/rent_msg.xml` |
-| `room_affects` | `cfg/affects/room_affects.xml` |
+| `roomaffects` | `cfg/affects/room_affects.xml` |
 | `roomaffectmsg` | `cfg/messages/ru/room_affect_msg.xml` |
 | `runestone` | `cfg/mechanics/rune_stones.xml` |
 | `runestonemsg` | `cfg/messages/ru/rune_stone_msg.xml` |
@@ -217,7 +216,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 
 | Сообщение | Отчего |
 |---|---|
-| `unknown data set 'obj'` | забыто подчёркивание: нужно `obj_affects` |
+| `unknown data set 'obj'` | имя набора разбито на слова: нужно `objaffects` |
 | `you have no permission to edit '<набор>'` | набор не перечислен в `<vedun list=...>` ваших прав |
 | `'...' is not a valid <набор> identifier` | опечатка в идентификаторе, либо такой ключ набору не годится |
 | `'...' is not editable (prohibited by its scheme)` | элемент закрыт от правки схемой |

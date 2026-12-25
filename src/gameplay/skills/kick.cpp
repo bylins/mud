@@ -1,4 +1,5 @@
 #include "kick.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/mount.h"
 
@@ -60,7 +61,7 @@ void go_kick(CharData *ch, CharData *vict) {
 		dmg.Process(ch, vict);
 		cooldown = 2;
 	} else {
-	int dam =str_bonus(GetRealStr(ch), STR_TO_DAM) + GetRealDamroll(ch) + GetRealLevel(ch);
+	int dam =str_bonus(GetRealStr(ch), STR_TO_DAM) + GetRealDamroll(ch) + GetEffectiveLevel(ch);
 	int skill_modi =std::max(0, GetSkill(ch, ESkill::kKick) * 2 / 5);
 	int nice = number(1, 200) <= number(0, number(0, ch->calc_morale()));
 	int bottom = (nice? skill_modi / 4 : 0);

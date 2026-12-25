@@ -61,6 +61,12 @@ class ZoneData {
 	int under_construction;    // зона в процессе тестирования
 	bool locked;
 	bool reset_idle;    // очищать ли зону, в которой никто не бывал
+	// Автобаланс: каждый моб зоны при загрузке пересчитывается по классам мобов (mob_classes.xml) с
+	// перевоплощениями из диапазона ниже: берутся перевоплощения моба, сдвинутые в диапазон. Прототипы
+	// не меняются -- зона остаётся такой, какой её написал автор.
+	bool autobalance;
+	int autobalance_remort_min;
+	int autobalance_remort_max;
 	bool used;        // был ли кто-то в зоне после очистки
 	unsigned long long activity;    // параметр активности игроков в зоне
 	// <= 1 - обычная зона (соло), >= 2 - зона для группы из указанного кол-ва человек
@@ -76,6 +82,10 @@ class ZoneData {
 	std::pair<RoomRnum, RoomRnum> RnumRoomsLocation;
 	std::pair<MobRnum, MobRnum> RnumMobsLocation;
 };
+
+// Приводит диапазон перевоплощений автобаланса к пределам моба (mob_limits::kRemort) и следит, чтобы
+// максимум был не меньше минимума. Если что-то пришлось поправить, пишет в лог.
+void NormalizeAutobalanceRemorts(ZoneData &zone);
 
 using ZoneTable = std::vector<ZoneData>;
 extern ZoneTable &zone_table;

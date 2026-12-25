@@ -44,12 +44,14 @@ enum class EMobClass {
 	kBoss,
 	kTrash,
 	kTank,
-	kMelleeDmg,
+	kMeleeDmg,
 	kArcher,
 	kRogue,
 	kMageDmg,
 	kMageBuff,
 	kHealer,
+	kFighterMage,
+	kMageFighter,
 	kTotal
 };
 

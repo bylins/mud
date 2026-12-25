@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: the parameter formula. Levels up to 25 are low, above 25 high.
+     Hitroll checks that a decimal half rounds up as written.
+     A feat comes at effective level 40 (level + remorts, a remort is worth one level). -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
+    <mobclass id="kTrash" mode="kEnabled">
+        <combat_stats>
+            <param id="kMorale" base="10" low_level_increment="1" high_level_increment="4" remort_increment="0.5"
+                   low_level_remort_increment="0.1" high_level_remort_increment="0.2"/>
+            <!-- 0.7 + 0.7 * 14 is exactly 10.5 as written, 10.4999... in binary -->
+            <param id="kHitroll" base="0.7" low_level_increment="0.7"/>
+        </combat_stats>
+        <feats>
+            <feat id="kBerserker" min_level="40"/>
+        </feats>
+    </mobclass>
+</mob_classes>

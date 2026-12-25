@@ -100,6 +100,9 @@ CREATE TABLE zones (
     reset_mode INTEGER DEFAULT 2,
     reset_idle INTEGER DEFAULT 0,
     under_construction INTEGER DEFAULT 0,
+    autobalance INTEGER DEFAULT 0,
+    autobalance_remort_min INTEGER DEFAULT 0,
+    autobalance_remort_max INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1
 );
 
