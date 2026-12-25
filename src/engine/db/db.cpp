@@ -3768,7 +3768,7 @@ int ReadFileToBuffer(const char *name, char *destination_buf, size_t buf_size) {
 
 	if (!(fl = fopen(name, "r"))) {
 		log("SYSERR: reading %s: %s", name, strerror(errno));
-		int buf_len = strlen(destination_buf);
+		size_t buf_len = strlen(destination_buf);
 		snprintf(destination_buf + buf_len, buf_size - buf_len, "Error: file '%s' is empty.\r\n", name);
 		return (0);
 	}

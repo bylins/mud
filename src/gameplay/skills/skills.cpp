@@ -118,7 +118,7 @@ char *how_good(int skill_level, int skill_cap) {
 		snprintf(out_str, sizeof(out_str), " %s(божественно)", kColorWht);
 	else
 		snprintf(out_str, sizeof(out_str), " %s(недостижимо)", kColorWht);
-	int str_len = strlen(out_str);
+	size_t str_len = strlen(out_str);
 	snprintf(out_str + str_len, sizeof(out_str) - str_len, " %d", skill_level);
 	return out_str;
 }
@@ -1775,7 +1775,7 @@ int CalcCurrentSkill(CharData *ch, const ESkill skill_id, CharData *vict, bool /
 		case ESkill::kAwake: {
 			const size_t real_dex = static_cast<size_t>(GetRealDex(ch));
 			if (real_dex < INT_APP_SIZE) {
-				bonus = IntApp(real_dex).observation;
+				bonus = IntApp(static_cast<int>(real_dex)).observation;
 
 				if (vict) {
 					victim_modi -= IntApp(GetRealInt(vict)).observation;

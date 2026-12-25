@@ -5292,7 +5292,7 @@ int process_run(void * /*go*/, Script ** /*sc*/, Trigger **trig, int /*type*/, c
 			trgtype = MOB_TRIGGER;
 			trggo = (void *) c;
 			runtrig->is_runned = true;
-			SCRIPT(c)->script_trig_list.add(runtrig, -1);
+			SCRIPT(c)->script_trig_list.add(runtrig, true);
 		}
 	} else if (o && o->get_script()->has_triggers()) {
 		auto tmp = o->get_script()->script_trig_list.find_by_vnum(num);
@@ -5301,7 +5301,7 @@ int process_run(void * /*go*/, Script ** /*sc*/, Trigger **trig, int /*type*/, c
 		trgtype = OBJ_TRIGGER;
 		trggo = (void *) o;
 		runtrig->is_runned = true;
-		o->get_script()->script_trig_list.add(runtrig, -1);
+		o->get_script()->script_trig_list.add(runtrig, true);
 		}
 	} else if (r && SCRIPT(r)->has_triggers()) {
 		auto tmp = SCRIPT(r)->script_trig_list.find_by_vnum(num);
@@ -5310,7 +5310,7 @@ int process_run(void * /*go*/, Script ** /*sc*/, Trigger **trig, int /*type*/, c
 			trgtype = WLD_TRIGGER;
 			trggo = (void *) r;
 			runtrig->is_runned = true;
-			SCRIPT(r)->script_trig_list.add(runtrig, -1);
+			SCRIPT(r)->script_trig_list.add(runtrig, true);
 		}
 	}
 	if (!runtrig) {

@@ -258,7 +258,7 @@ std::vector<std::string> Split(const std::string s, char delimiter) {
 
 // первое слово разделенное маской
 std::string FirstWordOnString(std::string s, std::string mask) {
-	int pos = s.find_first_of(mask);
+	size_t pos = s.find_first_of(mask);
 	if (pos > 0)
 		s.erase(pos);
 	return s;
@@ -716,7 +716,7 @@ std::string PrintNumberByDigits(long long num, const char separator) {
 		if (modulo != 0) {
 			fmt::format_to(std::back_inserter(out), "{}{}", buffer.substr(0, modulo), separator);
 		}
-		unsigned pos = modulo;
+		auto pos = modulo;
 		while (pos < buffer.size() - digits_num) {
 			fmt::format_to(std::back_inserter(out), "{}{}", buffer.substr(pos, digits_num), separator);
 			pos += digits_num;
@@ -806,10 +806,10 @@ void cut_one_word(std::string &str, std::string &word) {
 		return;
 	}
 	bool process = false;
-	unsigned begin = 0, end = 0;
+	size_t begin = 0, end = 0;
 	// Word boundaries are looked for one whole character at a time (issue #3681); a byte-wise
 	// scan finds a "boundary" inside a multibyte letter and cuts the word in half.
-	for (unsigned i = 0; i < str.size(); i += native_text::char_bytes(str.c_str() + i)) {
+	for (size_t i = 0; i < str.size(); i += native_text::char_bytes(str.c_str() + i)) {
 		if (!process && native_text::is_alnum_char(str.c_str() + i)) {
 			process = true;
 			begin = i;

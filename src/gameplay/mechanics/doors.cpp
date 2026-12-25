@@ -397,7 +397,7 @@ void do_doorcmd(CharData *ch, ObjData *obj, int door, EDoorScmd scmd) {
 	}
 
 	// Notify the room
-  int buf_len = strlen(local_buf);
+  size_t buf_len = strlen(local_buf);
 	snprintf(local_buf + buf_len, sizeof(local_buf) - buf_len, "%s.", (obj) ? "$o3" : (EXIT(ch, door)->vkeyword ? "$F" : "дверь"));
 	if (!obj || (obj->get_in_room() != kNowhere)) {
 		act(local_buf, false, ch, obj, obj ? nullptr : EXIT(ch, door)->vkeyword, kToRoom);
@@ -407,7 +407,7 @@ void do_doorcmd(CharData *ch, ObjData *obj, int door, EDoorScmd scmd) {
 	if ((scmd == kScmdOpen || scmd == kScmdClose) && back) {
 		const auto &people = world[EXIT(ch, door)->to_room()]->people;
 		if (!people.empty()) {
-        int buf_len = strlen(local_buf);
+        size_t buf_len = strlen(local_buf);
 			snprintf(local_buf + buf_len - 1, sizeof(local_buf) - buf_len + 1, " с той стороны.");
 			int allowed_items_remained = 1000;
 			for (const auto to : people) {

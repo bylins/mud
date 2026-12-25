@@ -36,7 +36,7 @@ void ApplyAnimalMaster(CharData *ch, CharData *victim, Affect<EApply> &af,
 			}
 		}
 	}
-	int rnd = number(0, rndcharmice.size() - 1);
+	int rnd = number(0, static_cast<int>(rndcharmice.size()) - 1);
 	if (std::find(rndcharmice.begin(), rndcharmice.end(), victim->get_type_charmice()) !=  rndcharmice.end()) {
 		type_mob = victim->get_type_charmice();
 	}

@@ -69,7 +69,7 @@ void gods_day_now(CharData *ch) {
 					poly_name.c_str(), kColorNrm);
 		}
 
-		int mono_len = strlen(mono);
+		size_t mono_len = strlen(mono);
 		snprintf(mono + mono_len, sizeof(mono) - mono_len, "Пасха    : %d.%02d\r\n", EasterDay + 1, EasterMonth + 1);
 		SendMsgToChar(poly, ch);
 		SendMsgToChar(mono, ch);

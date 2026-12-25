@@ -894,10 +894,10 @@ std::string print_activ_properties(const ActivNode &activ) {
 std::string print_activ_help(const SetNode &set) {
 	std::string out, prof_list;
 	char buf_[2048];
-	const int num = setidx_by_uid(set.uid) + 1;
+	const size_t num = setidx_by_uid(static_cast<int>(set.uid)) + 1;
 	snprintf(buf_, sizeof(buf_),
 			 "--------------------------------------------------------------------------------\r\n"
-			 "%s%d) Набор предметов: %s%s%s%s\r\n",
+			 "%s%zu) Набор предметов: %s%s%s%s\r\n",
 			 kColorNrm, num, kColorWht, set.name.c_str(), kColorNrm,
 			 set.enabled ? "" : " (в данный момент отключен)");
 	out += buf_ + print_obj_list(set) +

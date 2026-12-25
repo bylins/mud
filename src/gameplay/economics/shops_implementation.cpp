@@ -117,7 +117,7 @@ void GoodsStorage::ObjectUniqueIdChangeObserver::notify(ObjData &object, const i
 	if (i->second != &object) {
 		log("LOGIC ERROR: Got notification about changing UID %d of the object at address %p. But object with such "
 			"UID is registered at address %p. Won't do anything.",
-			old_uid, &object, i->second);
+			old_uid, static_cast<void *>(&object), static_cast<void *>(i->second));
 		return;
 	}
 
@@ -129,7 +129,7 @@ void GoodsStorage::add(ObjData *object) {
 	const auto activity_i = m_activities.find(object);
 	if (activity_i != m_activities.end()) {
 		log("LOGIC ERROR: Try to add object at ptr %p twice. Won't do anything. Object VNUM: %d",
-			object, object->get_vnum());
+			static_cast<void *>(object), object->get_vnum());
 		return;
 	}
 
@@ -137,7 +137,7 @@ void GoodsStorage::add(ObjData *object) {
 	if (uid_i != m_objects_by_uid.end()) {
 		log("LOGIC ERROR: Try to add object at ptr %p with UID %ld but such UID already presented for the object at address %p. "
 			"Won't do anything. VNUM of the addee object: %d; VNUM of the presented object: %d.",
-			object, object->get_unique_id(), uid_i->second, object->get_vnum(), uid_i->second->get_vnum());
+			static_cast<void *>(object), object->get_unique_id(), static_cast<void *>(uid_i->second), object->get_vnum(), uid_i->second->get_vnum());
 		return;
 	}
 

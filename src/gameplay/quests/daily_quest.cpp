@@ -58,12 +58,12 @@ void DailyQuestLoader::Load(parser_wrapper::DataNode data) {
 		try {
 			id = std::stoi(attr_id);
 			reward = std::stoi(attr_reward);
-		} catch (const std::invalid_argument &ia) {
+		} catch (const std::invalid_argument& /*ia*/) {
 			log_msg << "Чтений файла дейликов прервано: найдено некорректное число";
 			g_last_load_message = log_msg.str();
 			mudlog(g_last_load_message.c_str(), CMP, kLvlImmortal, SYSLOG, true);
 			return;
-		} catch (const std::out_of_range &oor) {
+		} catch (const std::out_of_range& /*oor*/) {
 			log_msg << "Чтений файла дейликов прервано: слишком большое число";
 			g_last_load_message = log_msg.str();
 			mudlog(g_last_load_message.c_str(), CMP, kLvlImmortal, SYSLOG, true);

@@ -114,7 +114,7 @@ static bool RunAdditiveAffectPatches(ActionContext &ctx, CharData *ch, RoomData 
 	}
 	ctx.UseExternalActions(&extra);
 	for (size_t i = 0; i < extra.size(); ++i) {
-		RunRoomCycledAction(ctx, room, extra, i);
+		RunRoomCycledAction(ctx, room, extra, static_cast<int>(i));
 		if (ch->purged()) {
 			return true;
 		}

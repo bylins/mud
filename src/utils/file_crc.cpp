@@ -50,10 +50,10 @@ void add_message(const char *text, ...) {
 	message += out + std::string("\r\n");
 }
 
-unsigned int CRC32_function(const char *buf, unsigned long len) {
-	unsigned long crc_table[256];
-	unsigned long crc;
-	for (int i = 0; i < 256; i++)
+uint32_t CRC32_function(const char *buf, std::size_t len) {
+	uint32_t crc_table[256];
+	uint32_t crc;
+	for (uint32_t i = 0; i < 256; i++)
 	{
 		crc = i;
 		for (int j = 0; j < 8; j++)
@@ -219,7 +219,7 @@ static uint32_t get_crc_field(const PlayerCRC &p, EType file) {
 // Записывает CRC из готового буфера в памяти, без перечитывания файла.
 // Вызывается при сохранении: CRC считается из того же буфера, что и на диск.
 void update_from_content(long uid, EType file, const char *data, std::size_t len) {
-	set_crc_field(uid, file, CRC32_function(data, static_cast<unsigned long>(len)));
+	set_crc_field(uid, file, CRC32_function(data, len));
 	need_save = true;
 }
 
@@ -243,7 +243,7 @@ void reset(long uid, EType file) {
 // -- сообщение имму в лог и false. Если снимка ещё нет -- заводит базовый
 // (как делал check_crc для режимов сверки) и возвращает true.
 bool verify_from_content(long uid, EType file, const char *data, std::size_t len) {
-	const uint32_t crc = CRC32_function(data, static_cast<unsigned long>(len));
+	const uint32_t crc = CRC32_function(data, len);
 	auto it = crc_list.find(uid);
 	if (it == crc_list.end()) {
 		set_crc_field(uid, file, crc);

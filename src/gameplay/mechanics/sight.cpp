@@ -1618,7 +1618,7 @@ void diag_char_to_char(CharData *i, CharData *ch) {
 void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 	int j;
 	int buf_size = kMaxStringLength;
-	int buf_len = strlen(buf);
+	size_t buf_len = strlen(buf);
 	if (CanUseFeat(ch, EFeat::kSkilledTrader) || ch->IsFlagged(EPrf::kHolylight) || GetSkill(ch, ESkill::kJewelry)) {
 		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Материал : %s", kColorCyn);
 		sprinttype(obj->get_material(), material_name, buf + buf_len);
@@ -2055,7 +2055,7 @@ char *diag_weapon_to_char(const CObjectPrototype *obj, int show_wear) {
 			snprintf(out_str, sizeof(out_str), "!! Не принадлежит к известным типам оружия - сообщите Богам (skill=%d) !!\r\n", obj->get_spec_param());
 		}
 	}
-	int str_len = strlen(out_str);
+	size_t str_len = strlen(out_str);
 	if (show_wear) {
 		if (CAN_WEAR(obj, EWearFlag::kFinger)) {
 			str_len += snprintf(out_str + str_len, sizeof(out_str) - str_len, "Можно надеть на палец.\r\n");
@@ -2172,7 +2172,7 @@ char *diag_uses_to_char(ObjData *obj, CharData *ch) {
 			snprintf(out_str, sizeof(out_str), "Прототип: %s%s%s.\r\n",
 					kColorBoldCyn, obj_proto[i]->get_PName(grammar::ECase::kNom).c_str(), kColorNrm);
 		}
-		int str_len = strlen(out_str);
+		size_t str_len = strlen(out_str);
 		snprintf(out_str + str_len, sizeof(out_str) - str_len, "Осталось применений: %s%d&n.\r\n",
 				GET_OBJ_VAL(obj, 2) > 100 ? "&G" : "&R", GET_OBJ_VAL(obj, 2));
 	}

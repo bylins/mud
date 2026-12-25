@@ -207,7 +207,7 @@ void CharClassInfoBuilder::ParseName(ItemPtr &info) {
 int ParseLevelDecrement(DataNode &node) {
 	try {
 		return std::max(kMinTalentLevelDecrement, parse::ReadAsInt(node.GetValue("level_decrement")));
-	} catch (std::exception &e) {
+	} catch (std::exception& /*e*/) {
 		return kMinTalentLevelDecrement;
 	}
 }
@@ -229,7 +229,7 @@ void CharClassInfoBuilder::ParseFeats(ItemPtr &info, DataNode &node) {
 	try {
 		info->remorts_for_feat_slot_ =
 			std::clamp(parse::ReadAsInt(node.GetValue("remorts_for_slot")), 1, kMaxRemort) ;
-	} catch (std::exception &e) {
+	} catch (std::exception& /*e*/) {
 		info->remorts_for_feat_slot_ = kMaxRemort;
 	}
 	info->feats.Reload(node.Children());
@@ -252,12 +252,12 @@ void CharClassInfoBuilder::ParseIngredientMagic(ItemPtr &info, DataNode &node) {
 		req.str_id = id;
 		try {
 			req.level = std::clamp(parse::ReadAsInt(recipe_node.GetValue("level")), kMinCharLevel, kMaxPlayerLevel);
-		} catch (std::exception &e) {
+		} catch (std::exception& /*e*/) {
 			req.level = kMinCharLevel;
 		}
 		try {
 			req.remort = std::clamp(parse::ReadAsInt(recipe_node.GetValue("remort")), kMinRemort, kMaxRemort);
-		} catch (std::exception &e) {
+		} catch (std::exception& /*e*/) {
 			req.remort = kMinRemort;
 		}
 		info->ingredient_recipes.push_back(std::move(req));

@@ -141,7 +141,7 @@ void Characters::remove(CharData *character) {
 	if (index_i == m_character_raw_ptr_to_character_ptr.end()) {
 		const size_t BUFFER_SIZE = 1024;
 		char buffer[BUFFER_SIZE];
-		snprintf(buffer, BUFFER_SIZE, "Character at address %p requested to remove not found in the world.", character);
+		snprintf(buffer, BUFFER_SIZE, "Character at address %p requested to remove not found in the world.", static_cast<void *>(character));
 		mudlog(buffer, LGH, kLvlImplementator, SYSLOG, true);
 
 		return;

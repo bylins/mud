@@ -686,14 +686,14 @@ void print_map(CharData *ch, CharData *imm) {
 	}
 
 	// для режима богов прижимаем карту влево
-	unsigned left_margin = 0;
-	unsigned right_margin = MAX_LENGTH - 1;
+	size_t left_margin = 0;
+	size_t right_margin = MAX_LENGTH - 1;
 
 	if (ch->map_check_option(MAP_MODE_GOD_BIG) && privilege::IsImmortal(ch)) {
 		left_margin =  MAX_LENGTH;
 		right_margin = 0;
 		for (int i = start_line; i < end_line; ++i) {
-			for (unsigned k = 0; k < MAX_LENGTH; ++k) {
+			for (size_t k = 0; k < MAX_LENGTH; ++k) {
 				if (screen[i][k] != -1 && k < left_margin) {
 					left_margin = k;
 					break;
@@ -702,7 +702,7 @@ void print_map(CharData *ch, CharData *imm) {
 			// Сканируем справа -- ищем именно самую правую непустую клетку
 			// строки, а не первую после текущего right_margin (иначе клетки
 			// дальше теряются).
-			for (unsigned k = MAX_LENGTH; k-- > 0; ) {
+			for (size_t k = MAX_LENGTH; k-- > 0; ) {
 				if (screen[i][k] != -1) {
 					if (k > right_margin) {
 						right_margin = k;
@@ -718,7 +718,7 @@ void print_map(CharData *ch, CharData *imm) {
 		// Цвет ставим только при смене, сбрасываем раз в конце строки: сброс после каждой
 		// клетки разворачивался в семь байт на проводе, а клеток в карте сотни
 		std::string_view line_color;
-		for (unsigned k = left_margin; k <= right_margin; ++k) {
+		for (size_t k = left_margin; k <= right_margin; ++k) {
 			if (screen[i][k] <= -1) {
 				out += " ";
 			} else if (screen[i][k] < SCREEN_TOTAL && screen[i][k] != SCREEN_EMPTY) {

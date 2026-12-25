@@ -246,7 +246,7 @@ void PlaceObjToInventory(ObjData *object, CharData *ch) {
 			ch->SetFlag(EPlrFlag::kCrashSave);
 		}
 	} else
-		log("SYSERR: NULL obj (%p) or char (%p) passed to obj_to_char.", object, ch);
+		log("SYSERR: NULL obj (%p) or char (%p) passed to obj_to_char.", static_cast<void *>(object), static_cast<void *>(ch));
 }
 
 void RemoveObjFromChar(ObjData *object, bool need_log) {

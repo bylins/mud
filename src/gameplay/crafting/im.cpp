@@ -1248,7 +1248,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 	imlog(NRM, "Используемые ингредиенты:");
 	name[0] = 0;
-	int name_len = strlen(name);
+	size_t name_len = strlen(name);
 	for (i = 0; i < num; ++i) {
 		name_len += snprintf(name + name_len, sizeof(name) - name_len, "%s:%d ",
 				imtypes[im_type_rnum(GET_OBJ_VAL(objs[i], IM_TYPE_SLOT))].
