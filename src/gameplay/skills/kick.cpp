@@ -62,9 +62,9 @@ void go_kick(CharData *ch, CharData *vict) {
 	} else {
 	int dam =str_bonus(GetRealStr(ch), STR_TO_DAM) + GetRealDamroll(ch) + GetRealLevel(ch);
 	int skill_modi =std::max(0, GetSkill(ch, ESkill::kKick) * 2 / 5);
-	int nice = number(1, 200) <= number(0, number(0, ch->calc_morale()));
-	int bottom = (nice? skill_modi / 4 : 0);
-	skill_modi = number(bottom, skill_modi);
+	// Удача на урон пинка действует через общий крит удачи MakeSkillTest (урон вдвое, сбивание с ног), отдельной
+	// надбавки от морали нет.
+	skill_modi = number(0, skill_modi);
 	dam += dam * skill_modi / 100;
 	int weight_modi = 5 * (20 + (GET_EQ(ch, EEquipPos::kFeet) ? GET_EQ(ch, EEquipPos::kFeet)->get_weight() : 0));
 	dam = dam * weight_modi / 100;
