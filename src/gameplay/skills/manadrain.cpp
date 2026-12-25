@@ -10,7 +10,7 @@
 #include "gameplay/fight/fight_hit.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/damage.h"
-#include "gameplay/abilities/abilities_rollsystem.h"
+#include "gameplay/mechanics/luck.h"
 
 namespace {
 
@@ -91,7 +91,7 @@ void do_manadrain(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	if (!privilege::IsImmortal(ch)) {
 		timed.skill = ESkill::kJinx;
 		const bool lucky = number(1, 100) <= kShortCooldownChance
-			&& abilities_roll::AgainstRivalRoll::OppositeLuckTest(ch, vict);
+			&& luck::Contest(ch, vict);
 		if (lucky || !success)
 			timed.time = 1;
 		else

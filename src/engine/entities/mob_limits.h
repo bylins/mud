@@ -50,7 +50,7 @@ inline constexpr Range kDamDiceSize{0, 127};
 inline constexpr Range kArmour{0, 100};
 inline constexpr Range kAbsorb{-200, 200};
 inline constexpr Range kCastSuccess{-200, 300};
-// Удача решается только состязанием удачи (AgainstRivalRoll::OppositeLuckTest), а не сравнением с броском
+// Удача решается только состязанием удачи (luck::Contest, gameplay/mechanics/luck.h), а не сравнением с броском
 // фиксированной величины, поэтому предела вроде 100 или 200 у неё нет. Отрицательная удача -- невезение.
 inline constexpr Range kMorale{-999, 999};
 inline constexpr Range kInitiative{-200, 200};

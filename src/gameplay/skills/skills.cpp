@@ -30,7 +30,7 @@
 #include "gameplay/core/remort.h"
 #include "gameplay/skills/skill_cap.h"
 #include "gameplay/abilities/abilities_constants.h"   // abilities::kNoviceSkillThreshold
-#include "gameplay/abilities/abilities_rollsystem.h"
+#include "gameplay/mechanics/luck.h"
 
 #include <cmath>
 #include <algorithm>
@@ -1229,7 +1229,7 @@ int CalculateSkillRate(CharData *ch, const ESkill skill_id, CharData *vict) {
 	}
 
 	double rate = 0;
-//	if (MakeLuckTest(ch, vict) != ELuckTestResult::kLuckTestFail) {
+//	if (luck::SkillTest(ch, vict) != luck::ESkillTestResult::kFail) {
 		rate = round(std::max(0, base_percent - kNoviceSkillThreshold) * kSkillWeight
 						 + std::min(kNoviceSkillThreshold, base_percent) * kNoviceSkillWeight
 						 + bonus * kBonusWeight
@@ -1239,28 +1239,6 @@ int CalculateSkillRate(CharData *ch, const ESkill skill_id, CharData *vict) {
 	return static_cast<int>(rate);
 }
 
-// Проверка удачи при умении. Как у броска способности: d100 от 1 до kLuckTestCriticalPercent -- крит удачи, если
-// действующий выиграл состязание удачи у жертвы; от 101 - kLuckTestCriticalPercent -- провал, если проиграл. Без жертвы
-// соперник -- удача 0. Ослабляют удачу аффекты и способности через мораль (kMorale), а не проверки здесь.
-ELuckTestResult MakeLuckTest(CharData *ch, CharData *vict) {
-	constexpr int kLuckTestCriticalPercent = 5;
-	const int roll = number(1, 100);
-	const bool critical_success = roll <= kLuckTestCriticalPercent;
-	const bool critical_fail = roll > 100 - kLuckTestCriticalPercent;
-	if (!critical_success && !critical_fail) {
-		return ELuckTestResult::kLuckTestSuccess;
-	}
-	const bool actor_wins = abilities_roll::AgainstRivalRoll::OppositeLuckTest(ch->calc_morale(),
-		vict ? vict->calc_morale() : 0);
-	if (critical_success && actor_wins) {
-		return ELuckTestResult::kLuckTestCriticalSuccess;
-	}
-	if (critical_fail && !actor_wins) {
-		return ELuckTestResult::kLuckTestFail;
-	}
-	return ELuckTestResult::kLuckTestSuccess;
-}
-
 SkillRollResult MakeSkillTest(CharData *ch, ESkill skill_id, CharData *vict, bool need_log) {
 	int actor_rate = CalculateSkillRate(ch, skill_id, vict);
 	int victim_rate = CalculateVictimRate(ch, skill_id, vict);
@@ -1268,13 +1246,13 @@ SkillRollResult MakeSkillTest(CharData *ch, ESkill skill_id, CharData *vict, boo
 	int success_threshold = std::max(0, actor_rate - victim_rate);// - MUD::Skill(skill_id).difficulty);
 	int dice_roll = number(1, MUD::Skill(skill_id).difficulty); //number(1, kSkillDiceSize);
 	SkillRollResult result;
-	switch (MakeLuckTest(ch, vict)) {
-		case ELuckTestResult::kLuckTestSuccess: 
+	switch (luck::SkillTest(ch, vict)) {
+		case luck::ESkillTestResult::kSuccess: 
 			break;
-		case ELuckTestResult::kLuckTestFail: 
+		case luck::ESkillTestResult::kFail: 
 			actor_rate = 0;
 			break;
-		case ELuckTestResult::kLuckTestCriticalSuccess: 
+		case luck::ESkillTestResult::kCriticalSuccess: 
 			actor_rate = MUD::Skill(skill_id).cap;
 			result.CritLuck = true;
 			break;
@@ -1848,16 +1826,16 @@ int CalcCurrentSkill(CharData *ch, const ESkill skill_id, CharData *vict, bool /
 
 	std::string LuckTempStr = "Удача игнор";
 	if (!ignore_luck) {
-		switch (MakeLuckTest(ch, vict)) {
-			case ELuckTestResult::kLuckTestSuccess: 
+		switch (luck::SkillTest(ch, vict)) {
+			case luck::ESkillTestResult::kSuccess: 
 				LuckTempStr = "Удача прошла";
 				break;
-			case ELuckTestResult::kLuckTestFail: 
+			case luck::ESkillTestResult::kFail: 
 				LuckTempStr = "Удача фэйл";
 				total_percent = 0;
 				bonus = 0;
 				break;
-			case ELuckTestResult::kLuckTestCriticalSuccess: 
+			case luck::ESkillTestResult::kCriticalSuccess: 
 				total_percent = MUD::Skill(skill_id).cap;
 				LuckTempStr = "Удача крит";
 				break;

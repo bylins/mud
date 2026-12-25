@@ -6,6 +6,7 @@
 #include "ability_chance.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/magic/magic.h"
+#include "gameplay/mechanics/luck.h"
 
 namespace abilities_roll {
 
@@ -145,38 +146,9 @@ bool AbilityRoll::IsActorMoraleFailure() {
 	return true;
 };
 
-// Костыльно-черновой учет морали.
-// issue.instant-death: the contest math is extracted into OppositeLuckTest (true = `actor` wins) so
-// the instant-death path can roll it directly. IsActorMoraleFailure is its exact inverse -- true when
-// the actor's side failed, the meaning every existing caller relies on.
-// Каждая сторона выигрывает и проигрывает не меньше чем в kLuckContestForcedPercent процентов бросков, какой бы
-// ни была мораль: иначе превосходство в морали решало бы исход всегда.
-bool AgainstRivalRoll::OppositeLuckTest(CharData *actor, CharData *vict) {
-	return OppositeLuckTest(actor->calc_morale(), vict->calc_morale());
-}
-
-bool AgainstRivalRoll::OppositeLuckTest(const int actor_morale, const int rival_morale) {
-	const int forced = number(1, 100);
-	if (forced <= abilities::kLuckContestForcedPercent) {
-		return true;
-	}
-	if (forced > 100 - abilities::kLuckContestForcedPercent) {
-		return false;
-	}
-	if (actor_morale > 0 && rival_morale > 0) {
-		return ((number(0, actor_morale) - number(0, rival_morale)) >= 0);
-	}
-	if (actor_morale <= 0 && rival_morale <= 0) {
-		return (actor_morale >= rival_morale);
-	}
-	if (actor_morale <= 0) {
-		return false;
-	}
-	return true;
-};
-
+// Провал способности по удаче: действующий проиграл состязание удачи сопернику (mechanics/luck.h).
 bool AgainstRivalRoll::IsActorMoraleFailure() {
-	return !OppositeLuckTest(actor_, rival_);
+	return !luck::Contest(actor_, rival_);
 };
 
 // TODO: переделать на static, чтобы иметь возможность считать рейтинги, к примеру, при наложении аффектов

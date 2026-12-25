@@ -455,7 +455,6 @@ class CharData : public ProtectedCharData {
 	currencies::CurrencyStorage &currency_storage() { return currency_storage_; }
 	[[nodiscard]] const currencies::CurrencyStorage &currency_storage() const { return currency_storage_; }
 
-	int calc_morale() const;
 
 	int get_str() const;
 	int GetInbornStr() const;

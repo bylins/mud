@@ -815,10 +815,6 @@ void CharData::set_movereg(const int v) {
 	add_abils.movereg = v;
 }
 
-// * Удача (мораль) для расчетов в скилах и вывода чару по счет все.
-int CharData::calc_morale() const {
-	return GetRealCha(this) / 2 + GET_MORALE(this);
-}
 int CharData::get_str() const {
 	check_purged(this, "get_str");
 	return GetInbornStr();

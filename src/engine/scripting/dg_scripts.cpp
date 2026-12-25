@@ -68,6 +68,7 @@
 #include "utils/tracing/trace_manager.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/mechanics/luck.h"
 
 extern int CalcSaving(CharData *killer, CharData *victim, ESaving saving, bool need_log);
 extern std::list<combat_list_element> combat_list;
@@ -2625,7 +2626,7 @@ void find_replacement(void *go,
 		} else if (!str_cmp(field, "ac")) {
 			snprintf(str, str_size, "%d", GetRealAc(mob));
 		} else if (!str_cmp(field, "morale")) { // общая сумма морали
-			snprintf(str, str_size, "%d", mob->calc_morale());
+			snprintf(str, str_size, "%d", luck::Value(mob));
 		} else if (!str_cmp(field, "moraleadd")) {// добавочная мораль
 			if (*subfield)
 				GET_MORALE(mob) = (int) gm_char_field(mob, field, subfield, (long) GET_MORALE(mob));

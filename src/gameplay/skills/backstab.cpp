@@ -1,5 +1,5 @@
 #include "backstab.h"
-#include "gameplay/abilities/abilities_rollsystem.h"
+#include "gameplay/mechanics/luck.h"
 #include "gameplay/classes/mob_classes_info.h"
 #include "utils/logger.h"
 #include "administration/privilege.h"
@@ -257,13 +257,12 @@ int GetBackstabMultiplier(int level) {
 * при 74х мортах максимальный скилл заколоть будет около 500. декса 90 ессно - получается 75% критстабов.
 * попробуем скилл/15 + (декса - 20) / (декса/20) - получается около 50% критстабов.
 * Удача -- состязание удачи с жертвой: выиграл -- ещё 5%. Проиграл -- надбавки нет, а при критическом провале
-* (бросок d100 от 96, как в MakeLuckTest) крита нет вовсе.
+* (бросок d100 от 96, как в проверке удачи при умении) крита нет вовсе.
 */
 int CalcCritBackstabPercent(CharData *ch, CharData *victim) {
 	constexpr double kLuckBonusPercent = 5.0;
-	constexpr int kCriticalFailPercent = 5;
-	const bool critical_roll = number(1, 100) > 100 - kCriticalFailPercent;
-	const bool lucky = abilities_roll::AgainstRivalRoll::OppositeLuckTest(ch, victim);
+	const bool critical_roll = number(1, 100) > 100 - luck::kSkillTestCriticalPercent;
+	const bool lucky = luck::Contest(ch, victim);
 	if (!lucky && critical_roll) {
 		return 0;
 	}

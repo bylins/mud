@@ -86,11 +86,6 @@ class AgainstRivalRoll : public AbilityRoll {
  public:
 	void Init(CharData *actor, abilities::EAbility ability_id, CharData *victim);
 	CharData *GetRival() { return rival_; };
-	// issue.instant-death: the raw opposed morale/luck contest, callable without an instance.
-	// Returns true if `actor` WINS against `vict`; IsActorMoraleFailure() is its inverse.
-	static bool OppositeLuckTest(CharData *actor, CharData *vict);
-	// То же по готовым значениям удачи (calc_morale) -- например, против соперника без удачи, когда его нет.
-	static bool OppositeLuckTest(int actor_morale, int rival_morale);
 
 	AgainstRivalRoll() = default;
 };
