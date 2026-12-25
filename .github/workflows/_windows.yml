@@ -124,6 +124,9 @@ jobs:
   cygwin:
     name: Cygwin / GCC / ${{ matrix.config.name }}
     runs-on: windows-latest
+    env:
+      CC: /usr/bin/gcc
+      CXX: /usr/bin/g++
 
     strategy:
       fail-fast: false
