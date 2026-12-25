@@ -60,9 +60,9 @@ namespace
 // Verbatim copy of tools/converter/world_schema.sql (minus the introductory
 // comments) -- the same schema the Python converter builds, so an
 // engine-bootstrapped world.db is identical in shape to a converter-built
-// one. Kept as a single literal (rather than reading the .sql file at
-// runtime) so a production binary can create its own SQLite cache with no
-// external file and no converter step.
+// one. Kept at compile time (rather than reading the .sql file at runtime)
+// so a production binary can create its own SQLite cache with no external
+// file and no converter step.
 const char *kCoreSchemaDdl = R"SQL(
 CREATE TABLE obj_types (
     id INTEGER PRIMARY KEY,
@@ -307,7 +307,7 @@ CREATE TABLE obj_skills (
     PRIMARY KEY (obj_vnum, skill_id),
     FOREIGN KEY (obj_vnum) REFERENCES objects(vnum) ON DELETE CASCADE,
     FOREIGN KEY (skill_id) REFERENCES skills(id)
-);
+);)SQL" R"SQL(
 CREATE TABLE rooms (
     vnum INTEGER PRIMARY KEY,
     zone_vnum INTEGER REFERENCES zones(vnum),
