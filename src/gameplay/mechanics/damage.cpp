@@ -33,6 +33,7 @@
 #include "gameplay/magic/magic.h"   // issue.character-affect-triggers: RunCharEventTriggers / EventContext (kKill)
 #include "gameplay/affects/affect_messages.h"   // issue.damage-change: affects::AffectActions
 #include "gameplay/abilities/talents_actions.h"  // issue.damage-change: DamageChange / kWardDamage
+#include "gameplay/abilities/abilities_rollsystem.h"
 #include "gameplay/ai/spec_procs.h"
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/tutelar.h"
@@ -206,8 +207,12 @@ void Damage::ProcessBlink(CharData *ch, CharData *victim) {
 //	SendToTC(ch, false, true, false, "Шанс мигалки равен == %d процентов.\r\n", blink);
 //	SendToTC(victim, false, true, false, "Шанс мигалки равен == %d процентов.\r\n", blink);
 	int bottom = 1;
-	if (ch->calc_morale() > number(1, 100)) // удача
-		bottom = 10;
+	// Удача жертвы помогает ей мигнуть: она должна выиграть состязание удачи у атакующего (#4383: прежде
+	// проверялась удача самого атакующего, и мораль выше 100 срабатывала всегда).
+	// Не выше самой мигалки: иначе number(10, blink) при мигалке меньше 10 переставит границы, и шанс
+	// превысит её значение.
+	if (abilities_roll::AgainstRivalRoll::OppositeLuckTest(victim, ch))
+		bottom = std::min(10, static_cast<int>(blink));
 	if (number(bottom, blink) >= number(1, 100)) {
 		SendMsgToChar(fmt::format("{}На мгновение вы исчезли из поля зрения противника.{}\r\n",
 								  kColorBoldBlk, kColorNrm), victim);

@@ -93,6 +93,9 @@ const int kMaxAbilityDifficulty = 150;
 const int kSuccessThreshold = 0;
 const int kDefaultCritfailThreshold = 95;
 const int kDefaultCritsuccessThreshold = 6;
+// Состязание удачи (OppositeLuckTest): столько процентов бросков выигрывается и столько же проигрывается
+// при любой морали сторон.
+const int kLuckContestForcedPercent = 5;
 const int kDefaultMvPPenalty = 30;
 const int kDefaultPvPPenalty = 12;
 const int kMaxFailDegree = -10;

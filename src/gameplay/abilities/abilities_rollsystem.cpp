@@ -149,7 +149,16 @@ bool AbilityRoll::IsActorMoraleFailure() {
 // issue.instant-death: the contest math is extracted into OppositeLuckTest (true = `actor` wins) so
 // the instant-death path can roll it directly. IsActorMoraleFailure is its exact inverse -- true when
 // the actor's side failed, the meaning every existing caller relies on.
+// Каждая сторона выигрывает и проигрывает не меньше чем в kLuckContestForcedPercent процентов бросков, какой бы
+// ни была мораль: иначе превосходство в морали решало бы исход всегда.
 bool AgainstRivalRoll::OppositeLuckTest(CharData *actor, CharData *vict) {
+	const int forced = number(1, 100);
+	if (forced <= abilities::kLuckContestForcedPercent) {
+		return true;
+	}
+	if (forced > 100 - abilities::kLuckContestForcedPercent) {
+		return false;
+	}
 	const int actor_morale = actor->calc_morale();
 	const int rival_morale = vict->calc_morale();
 	if (actor_morale > 0 && rival_morale > 0) {
