@@ -33,6 +33,9 @@ std::optional<RecalcZoneArgs> ParseRecalcZoneArgs(const std::vector<std::string>
 // Общая для поля триггера recalczone и команды пересчитатьзону. Зона не данж или её нет -- false и
 // текст в error, зона не трогается.
 bool RecalcAndResetZone(const RecalcZoneArgs &args, std::string &error);
+
+// Пересчитывает прототипы мобов зоны (без перезагрузки зоны). Нужна dungeons::RecalcDungeonZone (Lua zone:recalc).
+bool RecalcMobParamsInZoneWithLevel(int zone_vnum, int remorts, int set_level, int difficulty);
 void do_recalc_zone(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/);
 #endif // recalc_mob_HPP__
 

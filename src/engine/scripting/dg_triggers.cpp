@@ -23,6 +23,7 @@
 #include "engine/db/global_objects.h"
 #include "engine/scripting/lua/lua_script_engine.h"
 #include "utils/backtrace.h"
+#include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/sight.h"
 
 // issue.chardata-cleaning: was an inline in char_data.h, used only here.
@@ -556,8 +557,11 @@ void act_mtrigger(CharData *ch, char *str, CharData *actor, CharData *victim,
 					add_var_cntx(t->var_list, "arg", arg, 0);
 				}
 
+				// Триггер идет изнутри act() и может поменять свет в комнате.
+				ForgetRoomDarkness();
 				DispatchTrigger(ch, t, {.actor = actor, .victim = victim, .object = object, .target = target,
 					.argument = arg ? arg : ""});
+				ForgetRoomDarkness();
 
 				break;
 			}

@@ -1,3 +1,4 @@
+#include "engine/scripting/lua/lua_zones.h"
 #include "engine/scripting/lua/lua_internal.h"
 #include "engine/core/comm.h"
 #include "engine/core/iosystem.h"
@@ -787,7 +788,7 @@ bool EchoToZone(ZoneVnum zone_vnum, const sol::object &message)
 	return true;
 }
 
-sol::object BuildZoneView(sol::state &lua, const sol::object &vnum)
+sol::object BuildZoneView(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime)
 {
 	if (!vnum.is<int>())
 	{
@@ -814,6 +815,7 @@ sol::object BuildZoneView(sol::state &lua, const sol::object &vnum)
 	zone["echo"] = [zone_vnum](sol::object, const sol::object &message) {
 		return EchoToZone(zone_vnum, message);
 	};
+	AddZoneDungeonMembers(lua, runtime, zone, zone_vnum);
 	return sol::make_object(lua, zone);
 }
 
@@ -1285,8 +1287,14 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	mud["room"] = [&lua, runtime](const sol::object &vnum) {
 		return BuildRoomViewByVnum(lua, vnum, CurrentRuntime(runtime));
 	};
-	mud["zone"] = [&lua](const sol::object &vnum) {
-		return BuildZoneView(lua, vnum);
+	mud["zone"] = [&lua, runtime](const sol::object &vnum) {
+		return BuildZoneView(lua, vnum, CurrentRuntime(runtime));
+	};
+	mud["createDungeon"] = [&lua, runtime](const sol::object &zones) {
+		return LuaCreateDungeon(lua, CurrentRuntime(runtime), zones);
+	};
+	mud["canLoadObj"] = [runtime](const sol::object &vnum) {
+		return LuaCanLoadObj(CurrentRuntime(runtime), vnum);
 	};
 	mud["time"] = [&lua]() {
 		return BuildTimeInfo(lua);
