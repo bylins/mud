@@ -203,11 +203,13 @@ void do_stat_character(CharData *ch, CharData *k, const int virt) {
 	} else {
 		std::string str;
 		if (k->get_role_bits().any()) {
-			print_bitset(k->get_role_bits(), npc_role_types, ",", str);
+			print_bitset(k->get_role_bits(), npc_role_types, ", ", str);
 		} else {
 			str += "нет";
 		}
-		SendMsgToChar(ch, "Роли NPC: %s%s%s", kColorCyn, str.c_str(), kColorNrm);
+		// Роли -- отдельной строкой: в общей строке с уровнем их не видно.
+		SendMsgToChar(ch, "Роли: %s%s%s\r\n", kColorCyn, str.c_str(), kColorNrm);
+		SendMsgToChar("NPC", ch);
 	}
 
 	std::string group_exp;
