@@ -96,19 +96,31 @@ scheme)`.
 
 ### Журнал
 
-Правки Ведуна пишутся в syslog (канал CMP, видят и боги от `kLvlImplementator`). В журнал попадает:
+Правки Ведуна пишутся в два места.
 
+**`log/vedun.log`** — отдельный журнал редактора, как `log/olc.log` у OLC:
+
+* открытие элемента — кто, набор, элемент, файл, и пометка, если элемент новый;
 * каждое **успешное** сохранение — строкой «кто сохранил что и сколько правок», а под ней по строке на
   правку: путь до узла, атрибут и значение «было → стало», добавленные, удалённые и переставленные
   узлы, создание нового элемента;
+* выход — с числом брошенных несохранённых правок, если их не сохранили;
 * `vedun normalize` — каждый переписанный файл.
 
-Несохранённые правки (выход с «abandon») в журнал не попадают.
+```
+… Тестобог opened mobclass kUndefined (cfg/mob_classes.xml)
+… Тестобог saved mobclass kUndefined (cfg/mob_classes.xml): 2 change(s)
+…   kUndefined / <base_stats> / <stat kStr>: base: "15" -> "17"
+…   kUndefined / <skills>: добавлен <skill>
+… Тестобог closed mobclass kUndefined
+```
+
+**syslog** (канал CMP, видят боги от `kLvlImplementator`) — сохранения с теми же строками правок и
+`vedun normalize`; открытие и выход сюда не пишутся.
 
 ```
 … Ведун: Тестобог сохранил mobclass kUndefined (cfg/mob_classes.xml), правок: 2.
 … Ведун: Тестобог: mobclass kUndefined / <base_stats> / <stat kStr>: base: "15" -> "17"
-… Ведун: Тестобог: mobclass kUndefined / <skills>: добавлен <skill>
 ```
 
 ## 5a. `vedun normalize` — привести файлы к формату редактора

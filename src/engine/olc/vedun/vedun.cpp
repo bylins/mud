@@ -18,7 +18,7 @@
 #include "engine/olc/vedun/enum_registry.h"   // EnumRegistry / RegisterEditorEnums
 #include "utils/mud_string.h"                 // two_arguments
 #include "utils/utils_string.h"               // str_cmp (case-insensitive)
-#include "utils/logger.h"                      // log (boot-time scheme lint)
+#include "utils/logger.h"                      // log (boot-time scheme lint), vedun_log
 #include "gameplay/magic/spells_info.h"        // SpellInfo::Print -- the `l` spellinfo view
 #include "utils/utils_parse.h"                        // parse::ReadAsConstant<ESpell>
 
@@ -704,6 +704,12 @@ void SaveSession(DescriptorData *d) {
 	for (const auto &change : s.changes) {
 		mudlog(fmt::format("Ведун: {}: {} {}", GET_NAME(ch), s.what, change), CMP, log_level, SYSLOG, true);
 	}
+	// То же -- в отдельный журнал редактора, рядом с log/olc.log (#4428).
+	vedun_log("%s saved %s %s (%s): %zu change(s)", GET_NAME(ch), s.what.c_str(), s.element_id.c_str(),
+		s.file.string().c_str(), s.changes.size());
+	for (const auto &change : s.changes) {
+		vedun_log("  %s", change.c_str());
+	}
 	s.changes.clear();
 	SendMsgToChar("&GVedun: saved and reloaded.&n\r\n", ch);
 }
@@ -1209,6 +1215,7 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 			if (before != after) {
 				mudlog(fmt::format("Ведун: {} привел к формату редактора {} ({}).", GET_NAME(ch), e.what,
 					e.file.string()), CMP, std::max(kLvlImplementator, GET_INVIS_LEV(ch)), SYSLOG, true);
+				vedun_log("%s normalized %s (%s)", GET_NAME(ch), e.what.c_str(), e.file.string().c_str());
 			}
 		}
 		table_wrapper::DecorateNoBorderTable(ch, table);
@@ -1337,6 +1344,9 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		}
 	}
 	session->scheme = std::move(scheme);
+	session->editor = GET_NAME(ch);
+	vedun_log("%s opened %s %s (%s)%s", session->editor.c_str(), session->what.c_str(),
+		session->element_id.c_str(), session->file.string().c_str(), creating ? " -- new element" : "");
 	d->vedun_session = std::move(session);
 	EditLocks()[lock_key] = GET_NAME(ch);
 	d->state = EConState::kVedun;
@@ -1486,6 +1496,14 @@ void LintSchemes() {
 }
 
 void vedun_cleanup(DescriptorData *d) {
+	if (const auto &s = d->vedun_session) {
+		if (s->changes.empty()) {
+			vedun_log("%s closed %s %s", s->editor.c_str(), s->what.c_str(), s->element_id.c_str());
+		} else {
+			vedun_log("%s closed %s %s, abandoning %zu unsaved change(s)", s->editor.c_str(), s->what.c_str(),
+				s->element_id.c_str(), s->changes.size());
+		}
+	}
 	d->vedun_session.reset();
 	d->state = EConState::kPlaying;
 	if (d->character) {

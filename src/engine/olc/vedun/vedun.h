@@ -44,6 +44,7 @@ struct Session {
 	bool dirty{false};                             // unsaved edits in the DOM
 	std::string lock_key;                          // the held per-file edit lock (empty = none)
 	std::string element_id;                        // открытый элемент -- для журнала правок
+	std::string editor;                            // кто открыл -- для log/vedun.log (выход без персонажа)
 	std::vector<std::string> changes;              // несохраненные правки: в syslog при сохранении
 
 	Session() = default;
