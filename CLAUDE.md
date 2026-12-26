@@ -277,6 +277,11 @@ lib/
 
 Copy template data: `cp -n -r lib.template/* lib`
 
+**Конфиги (`lib/cfg`) в этом репозитории не хранятся** — они в закрытом репозитории мира, каталог
+`cfg/`. У себя `lib/cfg` делают симлинком на него: `ln -s worlddata/world/cfg lib/cfg`; так же на
+сервере. Тесты читают конфиги из `lib/cfg`, CI выкачивает их из мира
+(`.github/actions/fetch-world-cfg`, секрет `WORLD_READ_TOKEN`).
+
 ## Testing Strategy
 
 **Unit Tests** - GoogleTest framework in `tests/`

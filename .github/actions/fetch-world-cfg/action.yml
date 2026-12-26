@@ -1,0 +1,28 @@
+name: Fetch configs from the world repository
+description: >-
+  Конфиги движка живут в закрытом репозитории мира (bylins/world, каталог cfg/), а тесты читают их из
+  lib/cfg. Выкачиваем из мира только cfg/ и кладём его в lib/cfg. Нужен токен с правом чтения мира
+  (секрет WORLD_READ_TOKEN); PR из форков секретов не получают -- форки мы не принимаем.
+inputs:
+  token:
+    description: Токен с доступом на чтение к bylins/world
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: bylins/world
+        token: ${{ inputs.token }}
+        path: .world-cfg
+        sparse-checkout: cfg
+        sparse-checkout-cone-mode: true
+        fetch-depth: 1
+    - name: Place configs into lib/cfg
+      shell: bash
+      run: |
+        rm -rf lib/cfg
+        mkdir -p lib
+        cp -r .world-cfg/cfg lib/cfg
+        rm -rf .world-cfg
+        echo "lib/cfg: $(find lib/cfg -type f | wc -l) files from bylins/world"

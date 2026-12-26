@@ -11,6 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
+
       - uses: ilammy/msvc-dev-cmd@v1
 
       - name: Cache vcpkg packages
@@ -46,6 +51,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
 
       - uses: ilammy/msvc-dev-cmd@v1
 
@@ -91,6 +101,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
 
       - uses: msys2/setup-msys2@v2
         with:
@@ -138,6 +153,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
 
       - uses: cygwin/cygwin-install-action@v6
         with:
@@ -198,6 +218,11 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
 
       - uses: Vampire/setup-wsl@v3
         with:

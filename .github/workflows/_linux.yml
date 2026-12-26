@@ -30,6 +30,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
+
       - name: Install base dependencies
         uses: ./.github/actions/install-linux-deps
         with:
@@ -94,6 +99,11 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
+
       - name: Install GCC 15 and build dependencies
         uses: ./.github/actions/install-linux-deps
         with:
@@ -121,6 +131,11 @@ jobs:
     if: github.ref == 'refs/heads/world-load-refactoring' || github.ref == 'refs/heads/master' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
+
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
 
       - name: Install dependencies
         run: |

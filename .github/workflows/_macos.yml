@@ -11,6 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Configs from the world repository
+        uses: ./.github/actions/fetch-world-cfg
+        with:
+          token: ${{ secrets.WORLD_READ_TOKEN }}
+
       - name: Install dependencies
         run: brew install openssl curl expat googletest meson ninja pkgconf
 
