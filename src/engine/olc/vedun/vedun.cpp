@@ -13,6 +13,7 @@
 
 #include "engine/core/comm.h"                 // SendMsgToChar
 #include "engine/ui/table_wrapper.h"          // table_wrapper::Table
+#include "engine/ui/color.h"                  // RawText
 #include "engine/ui/modify.h"                 // page_string (pager)
 #include "engine/olc/vedun/enum_registry.h"   // EnumRegistry / RegisterEditorEnums
 #include "utils/mud_string.h"                 // two_arguments
@@ -34,6 +35,22 @@ namespace vedun {
 
 namespace {
 
+// Имена тегов, атрибутов, элементов и значения редактор показывает как есть (#4428): вывод игроку
+// заменяет '_' на пробел и разбирает цветовые ключи, и global_vars выглядело как два слова "global
+// vars", которое нельзя ни узнать в файле, ни набрать. RawText отключает обе замены; цвета колонок
+// таблиц ставит libfort, на них это не влияет.
+std::string RawTableText(table_wrapper::Table &table) {
+	try {
+		return RawText(table.to_string());
+	} catch (std::runtime_error &e) {
+		return e.what();
+	}
+}
+
+void PrintRawTable(CharData *ch, table_wrapper::Table &table) {
+	SendMsgToChar(RawTableText(table), ch);
+}
+
 // issue: prevent two implementors from clobbering the same data file. A Vedun session loads and
 // rewrites the WHOLE file (any element's edit re-saves the entire file), so concurrent editing of
 // any element of the same file races -- last save wins. We therefore lock at file granularity:
@@ -45,6 +62,43 @@ std::map<std::string, std::string> &EditLocks() {
 }
 
 std::vector<parser_wrapper::DataNode> ChildrenOf(parser_wrapper::DataNode node);   // defined below
+
+// Узел для журнала: имя тега и, если есть, его ключ (id или type) -- одноименных соседей так и различают.
+std::string NodeLabel(const parser_wrapper::DataNode &node) {
+	std::string label = node.GetName();
+	for (const char *key : {"id", "type"}) {
+		const std::string value = node.GetValue(key);
+		if (!value.empty()) {
+			label += fmt::format("[{}={}]", key, value);
+			break;
+		}
+	}
+	return label;
+}
+
+// Где стоит курсор, для журнала: путь от корня элемента.
+std::string PathLabel(const Session &s) {
+	std::string label;
+	for (const auto &node : s.path) {
+		label += (label.empty() ? "" : "/") + NodeLabel(node);
+	}
+	return label;
+}
+
+// Запомнить правку для журнала; в log/vedun.log она попадет, когда файл сохранят.
+void RecordChange(Session &s, const std::string &change) {
+	s.changes.push_back(fmt::format("{}: {}", PathLabel(s), change));
+}
+
+// Значение атрибута для журнала: в кавычках, отсутствующее -- (unset).
+std::string LoggedValue(const parser_wrapper::DataNode &node, const std::string &attr) {
+	for (const auto &[name, value] : node.Attributes()) {
+		if (name == attr) {
+			return fmt::format("'{}'", value);
+		}
+	}
+	return "(unset)";
+}
 
 // The parent tag name of the deepest path node (empty at the element root). Used so the scheme
 // can disambiguate repeated tag names (e.g. <flags> = EMagic at spell level, EAffFlag in <affects>).
@@ -230,13 +284,13 @@ void ShowEnumChoices(CharData *ch, const std::string &enum_type, bool numbered) 
 	}
 	if (members->size() > kInlineEnumLimit) {
 		SendMsgToChar(fmt::format("(&c{}&n has {} values -- type &W?&n for the full list, or type the token name)\r\n",
-			enum_type, members->size()), ch);
+			RawText(enum_type), members->size()), ch);
 		return;
 	}
-	SendMsgToChar(fmt::format("&cValid {} values{}:&n\r\n", enum_type, numbered ? " (pick by number)" : ""), ch);
+	SendMsgToChar(fmt::format("&cValid {} values{}:&n\r\n", RawText(enum_type), numbered ? " (pick by number)" : ""), ch);
 	table_wrapper::Table table;
 	FillEnumGrid(ch, *members, numbered, table);
-	table_wrapper::PrintTableToChar(ch, table);
+	PrintRawTable(ch, table);
 }
 
 // Page the full member list of an enum (the "?" help at an edit prompt), regardless of size. Uses
@@ -245,13 +299,13 @@ void PageEnumList(DescriptorData *d, const std::string &enum_type, bool numbered
 	auto *ch = d->character.get();
 	const auto *members = EnumRegistry::Instance().Members(enum_type);
 	if (members == nullptr || members->empty()) {
-		SendMsgToChar(fmt::format("(&c{}&n has no listable values)\r\n", enum_type), ch);
+		SendMsgToChar(fmt::format("(&c{}&n has no listable values)\r\n", RawText(enum_type)), ch);
 		return;
 	}
 	table_wrapper::Table table;
 	FillEnumGrid(ch, *members, numbered, table);
 	page_string(d, fmt::format("&cValid {} values{}:&n\r\n{}",
-		enum_type, numbered ? " (pick by number)" : " ('|'-separated; '*' = any)", table.to_string()));
+		RawText(enum_type), numbered ? " (pick by number)" : " ('|'-separated; '*' = any)", RawTableText(table)));
 }
 
 // Split a pipe-separated flag value ("a|b|c") into a set of (trimmed) tokens.
@@ -285,7 +339,7 @@ void RenderFlagEditor(DescriptorData *d) {
 	const auto &s = *d->vedun_session;
 	const auto *members = EnumRegistry::Instance().Members(s.edit_enum);
 	SendMsgToChar(fmt::format("&WFlag-set&n &g{}&n &c<{}>&n -- toggle members by number:\r\n",
-		s.edit_attr, s.edit_enum), ch);
+		RawText(s.edit_attr), RawText(s.edit_enum)), ch);
 	std::string current;
 	if (members) {
 		// issue.vedun-hotfix #2 follow-up: lay long flag lists out in a grid (kCols flags per row,
@@ -316,9 +370,9 @@ void RenderFlagEditor(DescriptorData *d) {
 			table.column(g * 3 + 2).set_cell_content_fg_color(table_wrapper::color::kLightWhite);
 		}
 		table_wrapper::DecorateNoBorderTable(ch, table);
-		table_wrapper::PrintTableToChar(ch, table);
+		PrintRawTable(ch, table);
 	}
-	SendMsgToChar(fmt::format("Current: &g{}&n\r\n", current.empty() ? "(none)" : current), ch);
+	SendMsgToChar(fmt::format("Current: &g{}&n\r\n", current.empty() ? "(none)" : RawText(current)), ch);
 	SendMsgToChar("&Wd&n) done (apply)   &Wc&n) cancel\r\n", ch);
 }
 
@@ -329,7 +383,7 @@ void RenderAddChild(DescriptorData *d) {
 	const auto &s = *d->vedun_session;
 	const std::string parent = s.path.back().GetName();
 	const auto addable = AddableChildren(s);
-	SendMsgToChar(fmt::format("&WAdd child to&n &c<{}>&n:\r\n", parent), ch);
+	SendMsgToChar(fmt::format("&WAdd child to&n &c<{}>&n:\r\n", RawText(parent)), ch);
 	if (addable.empty()) {
 		SendMsgToChar("(nothing can be added here)  &Wc&n) cancel\r\n", ch);
 		return;
@@ -346,7 +400,7 @@ void RenderAddChild(DescriptorData *d) {
 	}
 	table_wrapper::DecorateNoBorderTable(ch, table);
 	StyleColumns(table);
-	table_wrapper::PrintTableToChar(ch, table);
+	PrintRawTable(ch, table);
 	SendMsgToChar("\r\nType a number (or the tag name) to add it.  &Wc&n) cancel\r\n", ch);
 }
 
@@ -366,7 +420,7 @@ void RenderDeleteChild(DescriptorData *d) {
 	}
 	table_wrapper::DecorateNoBorderTable(ch, table);
 	StyleColumns(table);
-	table_wrapper::PrintTableToChar(ch, table);
+	PrintRawTable(ch, table);
 	SendMsgToChar("\r\nType a number to remove it.  &Wc&n) cancel\r\n", ch);
 }
 
@@ -390,7 +444,7 @@ void RenderMoveChild(DescriptorData *d) {
 	}
 	table_wrapper::DecorateNoBorderTable(ch, table);
 	StyleColumns(table);
-	table_wrapper::PrintTableToChar(ch, table);
+	PrintRawTable(ch, table);
 	if (picked) {
 		SendMsgToChar("\r\n&Wu&n) up   &Wd&n) down   &W<enter>&n) finish   &Wc&n) cancel\r\n", ch);
 	} else {
@@ -430,7 +484,7 @@ void ListChildrenFull(DescriptorData *d) {
 	}
 	const int base = static_cast<int>(AttrRows(s).size());   // children are numbered after the attrs
 	std::string out = fmt::format("&WVedun&n [{}] &c<{}>&n -- {} entries:\r\n",
-		s.what, s.path.back().GetName(), kids.size());
+		RawText(s.what), RawText(s.path.back().GetName()), kids.size());
 	for (std::size_t i = 0; i < kids.size(); ++i) {
 		std::string key = kids[i].GetValue("type");
 		if (key.empty()) {
@@ -439,26 +493,21 @@ void ListChildrenFull(DescriptorData *d) {
 		if (key.empty()) {
 			key = kids[i].GetName();
 		}
-		out += fmt::format("&g{}&n) &c{}&n: {}\r\n", base + static_cast<int>(i) + 1, key, kids[i].GetValue("val"));
+		out += fmt::format("&g{}&n) &c{}&n: {}\r\n", base + static_cast<int>(i) + 1, RawText(key),
+			RawText(kids[i].GetValue("val")));
 	}
 	page_string(d, out);
 }
 
 // Page the whole element being edited (e.g. the entire spell) as XML, regardless of how deep the
-// cursor sits in its tree -- it always serialises path.front() (the element root). Read-only. '&' is
-// doubled so the pager's colour processor renders colour / act codes literally instead of eating them.
+// cursor sits in its tree -- it always serialises path.front() (the element root). Read-only. The XML
+// goes out through RawText, so colour / act codes and '_' in tag names show literally (#4428).
 void ShowElement(DescriptorData *d) {
 	const auto &s = *d->vedun_session;
 	const std::string xml = s.path.front().ToXmlString();
 	std::string out = fmt::format("&WVedun&n [{}] id=&c{}&n -- full element:\r\n",
-		s.what, s.path.front().GetValue("id"));
-	out.reserve(out.size() + xml.size() + 32);
-	for (const char c : xml) {
-		out += c;
-		if (c == '&') {
-			out += '&';   // pager: && renders one literal '&' (see color.cpp)
-		}
-	}
+		RawText(s.what), RawText(s.path.front().GetValue("id")));
+	out += RawText(xml);   // теги, '_' и цветовые ключи -- как в файле
 	page_string(d, out);
 }
 
@@ -583,7 +632,7 @@ void Render(DescriptorData *d) {
 	}
 	const std::string tag_desc = tagdef ? tagdef->desc : "";
 	SendMsgToChar(fmt::format("&WVedun&n [{}]  &c{}&n{}{}\r\n",
-		s.what, crumb, s.dirty ? "  &Y*modified*&n" : "",
+		RawText(s.what), RawText(crumb), s.dirty ? "  &Y*modified*&n" : "",
 		tag_desc.empty() ? std::string{} : "  -- " + tag_desc), ch);
 
 	std::size_t index = 0;
@@ -599,12 +648,12 @@ void Render(DescriptorData *d) {
 		}
 		table_wrapper::DecorateNoBorderTable(ch, table);
 		StyleColumns(table);
-		table_wrapper::PrintTableToChar(ch, table);
+		PrintRawTable(ch, table);
 	}
 
 	const std::string text = cur.GetValue("");
 	if (text.find_first_not_of(" \t\r\n") != std::string::npos) {
-		SendMsgToChar(fmt::format("&g(text)&n {}\r\n", text), ch);
+		SendMsgToChar(fmt::format("&g(text)&n {}\r\n", RawText(text)), ch);
 	}
 
 	const auto kids = ChildrenOf(cur);
@@ -620,7 +669,7 @@ void Render(DescriptorData *d) {
 		}
 		table_wrapper::DecorateNoBorderTable(ch, table);
 		StyleColumns(table);
-		table_wrapper::PrintTableToChar(ch, table);
+		PrintRawTable(ch, table);
 	}
 	SendMsgToChar("\r\n&WSelect&n a number -- attribute = edit, <tag> = enter.\r\n", ch);
 	// issue.vedun-hotfixes: only offer "add child" when the scheme actually allows a child here
@@ -651,7 +700,7 @@ void SaveSession(DescriptorData *d) {
 	const auto result = s.loader->Validate(s.doc);
 	if (!result.ok) {
 		SendMsgToChar(fmt::format("&RVedun: save refused -- {}&n\r\nThe file was not changed.\r\n",
-			result.error), ch);
+			RawText(result.error)), ch);
 		return;
 	}
 	// issue.cfg-manager: атомарную запись в нужный файл делает CfgManager (по id).
@@ -661,6 +710,12 @@ void SaveSession(DescriptorData *d) {
 	}
 	s.loader->Reload(parser_wrapper::DataNode(s.file));
 	s.dirty = false;
+	vedun_log("%s saved %s '%s' (%s): %zu change(s)", s.editor.c_str(), s.what.c_str(), s.element.c_str(),
+		s.file.string().c_str(), s.changes.size());
+	for (const auto &change : s.changes) {
+		vedun_log("  %s", change.c_str());
+	}
+	s.changes.clear();
 	SendMsgToChar("&GVedun: saved and reloaded.&n\r\n", ch);
 }
 
@@ -741,8 +796,10 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
 		if (ad && ad->readonly) {
 			SendMsgToChar("&RThat attribute is read-only.&n\r\n", ch);
-		} else if (s.path.back().RemoveValue(s.edit_attr)) {
-			SendMsgToChar(fmt::format("Removed attribute &g{}&n.\r\n", s.edit_attr), ch);
+		} else if (const std::string old_value = LoggedValue(s.path.back(), s.edit_attr);
+				s.path.back().RemoveValue(s.edit_attr)) {
+			RecordChange(s, fmt::format("{} {} -> (unset)", s.edit_attr, old_value));
+			SendMsgToChar(fmt::format("Removed attribute &g{}&n.\r\n", RawText(s.edit_attr)), ch);
 			s.dirty = true;
 		} else {
 			SendMsgToChar("(attribute was not present)\r\n", ch);
@@ -763,10 +820,12 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
 		const std::string err = ValidateValue(ad, value);
 		if (!err.empty()) {
-			SendMsgToChar(fmt::format("&RRejected:&n {}. Try again ('.' or blank cancels):\r\n", err), ch);
+			SendMsgToChar(fmt::format("&RRejected:&n {}. Try again ('.' or blank cancels):\r\n", RawText(err)), ch);
 			return;
 		}
+		const std::string old_value = LoggedValue(s.path.back(), s.edit_attr);
 		s.path.back().SetValue(s.edit_attr, value);
+		RecordChange(s, fmt::format("{} {} -> '{}'", s.edit_attr, old_value, value));
 		s.dirty = true;
 	}
 	s.mode = Mode::kBrowse;
@@ -801,7 +860,9 @@ void ParseEditFlagset(DescriptorData *d, char *arg) {
 				}
 			}
 		}
+		const std::string old_value = LoggedValue(s.path.back(), s.edit_attr);
 		s.path.back().SetValue(s.edit_attr, joined);
+		RecordChange(s, fmt::format("{} {} -> '{}'", s.edit_attr, old_value, joined));
 		s.dirty = true;
 		s.mode = Mode::kBrowse;
 		s.flag_set.clear();
@@ -860,9 +921,9 @@ void ParseAddChild(DescriptorData *d, char *arg) {
 	if (picked == nullptr) {
 		const TagDef *td = CurrentTagDef(s);
 		if (td && td->FindChild(token)) {
-			SendMsgToChar(fmt::format("&R<{}> is already present (only one allowed here).&n\r\n", token), ch);
+			SendMsgToChar(fmt::format("&R<{}> is already present (only one allowed here).&n\r\n", RawText(token)), ch);
 		} else {
-			SendMsgToChar(fmt::format("&R'{}' is not an allowed child here.&n Pick from the list.\r\n", token), ch);
+			SendMsgToChar(fmt::format("&R'{}' is not an allowed child here.&n Pick from the list.\r\n", RawText(token)), ch);
 		}
 		RenderAddChild(d);
 		return;
@@ -870,11 +931,12 @@ void ParseAddChild(DescriptorData *d, char *arg) {
 	// Входим в новый элемент сразу: он пуст, и пока его поля (id и прочие) не заданы, сохранение откажет.
 	// Оставшись на родителе, его легко не заметить в конце длинного списка.
 	auto added = s.path.back().AddChild(picked->tag);
+	RecordChange(s, fmt::format("added <{}>", picked->tag));
 	s.path.push_back(added);
 	s.dirty = true;
 	s.mode = Mode::kBrowse;
 	SendMsgToChar(fmt::format("&GAdded&n <{}> (not saved yet) -- fill in its fields; u) goes back.\r\n",
-		picked->tag), ch);
+		RawText(picked->tag)), ch);
 	Render(d);
 }
 
@@ -895,10 +957,11 @@ void ParseDeleteChild(DescriptorData *d, char *arg) {
 	const int n = atoi(arg);
 	if (n >= 1 && n <= static_cast<int>(kids.size())) {
 		const std::string name = kids[n - 1].GetName();
+		RecordChange(s, fmt::format("deleted <{}>", NodeLabel(kids[n - 1])));
 		s.path.back().RemoveChild(kids[n - 1]);
 		s.dirty = true;
 		s.mode = Mode::kBrowse;
-		SendMsgToChar(fmt::format("&GDeleted&n <{}> (not saved yet).\r\n", name), ch);
+		SendMsgToChar(fmt::format("&GDeleted&n <{}> (not saved yet).\r\n", RawText(name)), ch);
 		Render(d);
 	} else {
 		SendMsgToChar("No such child number.\r\n", ch);
@@ -936,10 +999,12 @@ void ParseMoveChild(DescriptorData *d, char *arg) {
 	}
 	if (tok == "u" || tok == "U") {
 		if (s.path.back().MoveChildUp(s.move_node)) {
+			RecordChange(s, fmt::format("moved <{}> up", NodeLabel(s.move_node)));
 			s.dirty = true;
 		}
 	} else if (tok == "d" || tok == "D") {
 		if (s.path.back().MoveChildDown(s.move_node)) {
+			RecordChange(s, fmt::format("moved <{}> down", NodeLabel(s.move_node)));
 			s.dirty = true;
 		}
 	}
@@ -975,7 +1040,7 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 	// children: a hidden item must not open its menu either (it would be a dead end).
 	if (*arg == 'a' || *arg == 'A') {
 		if (AddableChildren(s).empty()) {
-			SendMsgToChar(fmt::format("Nothing can be added to <{}> here.\r\n", s.path.back().GetName()), ch);
+			SendMsgToChar(fmt::format("Nothing can be added to <{}> here.\r\n", RawText(s.path.back().GetName())), ch);
 			return;
 		}
 		s.mode = Mode::kAddChild;
@@ -983,7 +1048,7 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 		return;
 	}
 	if ((*arg == 'd' || *arg == 'D' || *arg == 'm' || *arg == 'M') && ChildrenOf(s.path.back()).empty()) {
-		SendMsgToChar(fmt::format("<{}> has no children.\r\n", s.path.back().GetName()), ch);
+		SendMsgToChar(fmt::format("<{}> has no children.\r\n", RawText(s.path.back().GetName())), ch);
 		return;
 	}
 	if (*arg == 'd' || *arg == 'D') {
@@ -1018,7 +1083,7 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 			const std::string &name = row.name;
 			const AttrDef *ad = row.def;
 			if (ad && ad->readonly) {
-				SendMsgToChar(fmt::format("Vedun: '{}' is read-only.\r\n", name), ch);
+				SendMsgToChar(fmt::format("Vedun: '{}' is read-only.\r\n", RawText(name)), ch);
 				Render(d);
 				return;
 			}
@@ -1044,7 +1109,7 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 				SendMsgToChar("&c(boolean: true / false)&n\r\n", ch);
 			}
 			SendMsgToChar(fmt::format("New value for &g{}&n [{}] ('.' or blank cancels; '~' removes):\r\n",
-				name, row.present ? row.value : "unset"), ch);
+				RawText(name), row.present ? RawText(row.value) : "unset"), ch);
 			return;
 		}
 		const auto kids = ChildrenOf(s.path.back());
@@ -1103,7 +1168,7 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		}
 		table_wrapper::DecorateNoBorderTable(ch, table);
 		page_string(d, fmt::format("&WVedun&n -- editable data sets:\r\n{}Usage: vedun <what> [element]\r\n",
-			table.to_string()));
+			RawTableText(table)));
 		return;
 	}
 
@@ -1146,22 +1211,25 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 				std::ifstream in(e.file, std::ios::binary);
 				after.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 			}
+			if (before != after) {
+				vedun_log("%s normalized %s (%s)", GET_NAME(ch), e.what.c_str(), e.file.string().c_str());
+			}
 			table << e.what << e.file.filename().string()
 				  << (before == after ? "уже в формате" : "переписан") << table_wrapper::kEndRow;
 		}
 		table_wrapper::DecorateNoBorderTable(ch, table);
 		page_string(d, fmt::format("&WVedun normalize&n -- приведение файлов к формату редактора:\r\n{}",
-			table.to_string()));
+			RawTableText(table)));
 		return;
 	}
 
 	const auto entry = MUD::CfgManager().FindEditable(what);
 	if (!entry) {
-		SendMsgToChar(fmt::format("Vedun: unknown data set '{}'.\r\n", what), ch);
+		SendMsgToChar(fmt::format("Vedun: unknown data set '{}'.\r\n", RawText(what)), ch);
 		return;
 	}
 	if (!privilege::CanEditVedun(ch, what)) {  // issue.privilege-rework: per-file Vedun permission
-		SendMsgToChar(fmt::format("Vedun: you have no permission to edit '{}'.\r\n", what), ch);
+		SendMsgToChar(fmt::format("Vedun: you have no permission to edit '{}'.\r\n", RawText(what)), ch);
 		return;
 	}
 
@@ -1173,7 +1241,7 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		}
 		table_wrapper::DecorateNoBorderTable(ch, table);
 		page_string(d, fmt::format("&WVedun&n [{}] -- elements:\r\n{}Usage: vedun {} <element>\r\n",
-			entry->what, table.to_string(), entry->what));
+			RawText(entry->what), RawTableText(table), RawText(entry->what)));
 		return;
 	}
 
@@ -1205,7 +1273,7 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 			}
 			table_wrapper::DecorateNoBorderTable(ch, table);
 			page_string(d, fmt::format("&WVedun&n: '{}' matches {} elements in '{}' -- be more specific:\r\n{}",
-				element, matches.size(), entry->what, table.to_string()));
+				RawText(element), matches.size(), RawText(entry->what), RawTableText(table)));
 			return;
 		}
 	}
@@ -1218,13 +1286,13 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 			resolved_id = canon;
 		} else {
 			SendMsgToChar(fmt::format("Vedun: '{}' is not a valid {} identifier (and matches no existing element).\r\n",
-				element, entry->what), ch);
+				RawText(element), RawText(entry->what)), ch);
 			return;
 		}
 	}
 	Scheme scheme = LoadScheme(SchemePathFor(entry->file));
 	if (scheme.IsProhibited(resolved_id)) {
-		SendMsgToChar(fmt::format("Vedun: '{}' is not editable (prohibited by its scheme).\r\n", resolved_id), ch);
+		SendMsgToChar(fmt::format("Vedun: '{}' is not editable (prohibited by its scheme).\r\n", RawText(resolved_id)), ch);
 		return;
 	}
 	// Locate the element's DOM node via the loader (it owns its file layout / id-attribute). The
@@ -1238,7 +1306,7 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		SendMsgToChar(fmt::format("Vedun: '{}' is stored in a file marked vedun=\"false\" because it "
 			"holds multi-line preformatted text (CDATA). The editor saves whole files and would "
 			"flatten that formatting, so it cannot be edited here -- edit the file directly on the "
-			"server.\r\n", entry->what), ch);
+			"server.\r\n", RawText(entry->what)), ch);
 		return;
 	}
 	parser_wrapper::DataNode found = entry->loader->FindElementNode(doc, resolved_id);
@@ -1247,7 +1315,7 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 		found = entry->loader->CreateElementNode(doc, resolved_id);
 		if (found.IsEmpty()) {
 			SendMsgToChar(fmt::format("Vedun: '{}' has no node in {} and new elements can't be created here.\r\n",
-				resolved_id, entry->what), ch);
+				RawText(resolved_id), RawText(entry->what)), ch);
 			return;
 		}
 		creating = true;
@@ -1256,7 +1324,7 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	const std::string lock_key = entry->file.string();
 	if (const auto it = EditLocks().find(lock_key); it != EditLocks().end()) {
 		SendMsgToChar(fmt::format("Vedun: '{}' is being edited by {} right now -- try again later.\r\n",
-			entry->what, it->second), ch);
+			RawText(entry->what), it->second), ch);
 		return;
 	}
 	auto session = std::make_shared<Session>();
@@ -1268,13 +1336,20 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	session->doc = std::move(doc);
 	session->path.push_back(found);
 	session->scheme = std::move(scheme);
+	session->editor = GET_NAME(ch);
+	session->element = resolved_id;
+	if (creating) {
+		RecordChange(*session, "created");
+	}
+	vedun_log("%s opened %s '%s' (%s)%s", session->editor.c_str(), session->what.c_str(),
+		session->element.c_str(), session->file.string().c_str(), creating ? " -- new element" : "");
 	d->vedun_session = std::move(session);
 	EditLocks()[lock_key] = GET_NAME(ch);
 	d->state = EConState::kVedun;
 	if (creating) {
 		d->vedun_session->dirty = true;   // brand-new element -- save to write it to disk
 		SendMsgToChar(fmt::format("&GVedun: created new {} '{}' -- fill it in and save (not on disk yet).&n\r\n",
-			entry->what, resolved_id), ch);
+			RawText(entry->what), RawText(resolved_id)), ch);
 	}
 	Render(d);
 }
@@ -1299,7 +1374,7 @@ void vedun_reprompt(DescriptorData *d) {
 			return;
 		case Mode::kEditAttr:
 			SendMsgToChar(fmt::format("New value for &g{}&n ('&W?&n' lists values; '.' or blank cancels; '~' removes):\r\n",
-				s.edit_attr), d->character.get());
+				RawText(s.edit_attr)), d->character.get());
 			return;
 		case Mode::kBrowse:
 		default:
@@ -1416,6 +1491,14 @@ void LintSchemes() {
 }
 
 void vedun_cleanup(DescriptorData *d) {
+	if (const auto &s = d->vedun_session) {
+		if (s->changes.empty()) {
+			vedun_log("%s closed %s '%s'", s->editor.c_str(), s->what.c_str(), s->element.c_str());
+		} else {
+			vedun_log("%s closed %s '%s', abandoning %zu unsaved change(s)", s->editor.c_str(), s->what.c_str(),
+				s->element.c_str(), s->changes.size());
+		}
+	}
 	d->vedun_session.reset();
 	d->state = EConState::kPlaying;
 	if (d->character) {

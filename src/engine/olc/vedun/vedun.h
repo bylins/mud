@@ -43,6 +43,11 @@ struct Session {
 	parser_wrapper::DataNode move_node;            // the child being repositioned (kMoveChild)
 	bool dirty{false};                             // unsaved edits in the DOM
 	std::string lock_key;                          // the held per-file edit lock (empty = none)
+	// Журнал (#4428): кто открыл, какой элемент, и несохраненные правки -- по строке на правку. На
+	// сохранении правки уходят в log/vedun.log и список чистится; брошенные при выходе только считаются.
+	std::string editor;
+	std::string element;
+	std::vector<std::string> changes;
 
 	Session() = default;
 	// Releases the per-file edit lock (RAII): fires on quit, disconnect, or session replacement.
