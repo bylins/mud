@@ -3,7 +3,7 @@
 
 #include "engine/scripting/lua/lua_script_engine.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/db/db.h"
 #include "engine/entities/obj_data.h"
@@ -161,7 +161,7 @@ void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 #endif // BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_INTERNAL_H_
 

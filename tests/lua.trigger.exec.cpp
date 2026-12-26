@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/db/db.h"
 #include "engine/db/world_characters.h"
@@ -744,6 +744,6 @@ TEST_F(LuaTriggerExecTest, MutualRecursionStopsAtDepthLimitAndCleansEveryClone) 
 
 } // namespace
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

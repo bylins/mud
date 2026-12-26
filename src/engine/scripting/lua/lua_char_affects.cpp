@@ -1,6 +1,6 @@
 #include "engine/scripting/lua/lua_char_affects.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/entities/char_data.h"
 #include "gameplay/affects/affect_data.h"
@@ -362,6 +362,6 @@ bool CharDispel(const LuaEntityHandle &handle)
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

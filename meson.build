@@ -290,7 +290,7 @@ if luajit_opt != 'disabled'
     sol2_dep = declare_dependency(
         dependencies: [sol2_base_dep, luajit_dep]
     )
-    project_args += '-DWITH_LUAJIT_PROTOTYPE'
+    project_args += '-DWITH_LUA_SCRIPTING'
     dependencies += [luajit_dep, sol2_dep]
     if get_option('lua_formatter')
         emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']

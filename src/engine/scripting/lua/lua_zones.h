@@ -7,7 +7,7 @@
 
 #include "engine/scripting/lua/lua_internal.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 namespace lua_scripting {
 
@@ -17,7 +17,7 @@ bool LuaCanLoadObj(LuaRuntimeContext runtime, const sol::object &vnum);
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 #endif // BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_ZONES_H_
 

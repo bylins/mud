@@ -36,7 +36,7 @@
 #include "engine/db/world_data_source_manager.h"
 #include "dg_db_scripts.h"
 #include "gameplay/mechanics/dungeons.h"
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 #include "engine/scripting/lua/lua_script_engine.h"   // CancelWaitsForTrigger (issue #3568)
 #endif
 
@@ -64,7 +64,7 @@ const char kDefaultDgTriggerTemplate[] =
 
 bool TrigeditLuaEditingEnabled()
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	return true;
 #else
 	return false;
@@ -374,7 +374,7 @@ void trigedit_disp_menu(DescriptorData *d) {
 	if (trig->get_attach_type() == MOB_TRIGGER) {
 		out << "&g7)&n Обрабатывать команды моба в стане? : &y" << (trig->add_flag ? "ДА" : "НЕТ") << "&n\r\n";
 	}
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	out << "&g8)&n Язык скрипта       : &y" << (TrigeditIsLuaTrigger(trig) ? "Lua" : "DG") << "&n\r\n";
 #endif
 	if (TrigeditIsLuaTrigger(trig) && lua_scripting::LuaFormatterAvailable()) {
@@ -509,7 +509,7 @@ void trigedit_parse(DescriptorData *d, char *arg) {
 					}
 					break;
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 				case '8':
 					OLC_MODE(d) = TRIGEDIT_LANGUAGE;
 					SendMsgToChar("0: DG, 1: Lua: ", d->character.get());
@@ -580,7 +580,7 @@ void trigedit_parse(DescriptorData *d, char *arg) {
 			break;
 
 		case TRIGEDIT_LANGUAGE:
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 			if (atoi(arg) == 1) {
 				if (!TrigeditIsLuaTrigger(OLC_TRIG(d))) {
 					OLC_TRIG(d)->set_script_language(TriggerScriptLanguage::Lua);
@@ -733,7 +733,7 @@ void trigedit_save(DescriptorData *d) {
 					free(GET_TRIG_WAIT(trigger).info);    // Причина уже обсуждалась
 					remove_event(GET_TRIG_WAIT(trigger));
 				}
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 				// issue #3568: у живого инстанса может висеть приостановленная Lua-корутина
 				// (LuaWaitState хранит Trigger*). Перезапись тела ниже (*trigger = *proto),
 				// особенно при смене Lua->DG, оставила бы вейт-реестр ссылаться на изменённый

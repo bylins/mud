@@ -17,7 +17,7 @@
 
 namespace lua_scripting {
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 namespace {
 
@@ -685,7 +685,7 @@ bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses)
 	return LuaWaitRegistry::Instance().Schedule(runtime, pulses);
 }
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, int exec_depth, LuaProcedureFrame *procedure)
 {
@@ -694,7 +694,7 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 		return 1;
 	}
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	if (GET_TRIG_DEPTH(trigger))
 	{
 		return 1;
@@ -813,7 +813,7 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 
 void LuaScriptEngine::CancelWaitsForOwner(CharData *owner)
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	LuaWaitRegistry::Instance().CancelForOwner(owner);
 #else
 	(void) owner;
@@ -822,7 +822,7 @@ void LuaScriptEngine::CancelWaitsForOwner(CharData *owner)
 
 void LuaScriptEngine::CancelWaitsForObject(ObjData *obj)
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	LuaWaitRegistry::Instance().CancelForObject(obj);
 #else
 	(void) obj;
@@ -831,7 +831,7 @@ void LuaScriptEngine::CancelWaitsForObject(ObjData *obj)
 
 void LuaScriptEngine::CancelWaitsForTrigger(Trigger *trigger)
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	LuaWaitRegistry::Instance().CancelForTrigger(trigger);
 #else
 	(void) trigger;
@@ -840,7 +840,7 @@ void LuaScriptEngine::CancelWaitsForTrigger(Trigger *trigger)
 
 void LuaScriptEngine::HeartbeatCleanup()
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	LuaWaitRegistry::Instance().CleanupDeferredExecClones();
 #endif
 }

@@ -1,6 +1,6 @@
 #include "engine/scripting/lua/lua_trigger_exec.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/entities/room_data.h"
 #include "engine/scripting/dg_scripts.h"
@@ -240,6 +240,6 @@ void BindLuaProcedures(sol::state &lua, sol::table mud, LuaRuntimeContext *runti
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

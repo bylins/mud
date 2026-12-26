@@ -3,7 +3,7 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 namespace lua_scripting {
 namespace {
@@ -241,6 +241,6 @@ void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

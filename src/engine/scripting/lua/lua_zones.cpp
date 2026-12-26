@@ -1,6 +1,6 @@
 #include "engine/scripting/lua/lua_zones.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/db/db.h"
 #include "engine/db/obj_prototypes.h"
@@ -278,6 +278,6 @@ bool LuaCanLoadObj(LuaRuntimeContext runtime, const sol::object &vnum)
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

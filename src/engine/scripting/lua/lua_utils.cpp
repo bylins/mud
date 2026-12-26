@@ -1,7 +1,7 @@
 #include "engine/scripting/lua/lua_internal.h"
 #include "engine/scripting/lua/lua_line_numbers.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
@@ -289,6 +289,6 @@ LuaRuntimeLimitsScope::~LuaRuntimeLimitsScope()
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
