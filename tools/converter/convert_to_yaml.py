@@ -861,7 +861,7 @@ APPLY_LOCATIONS = {
     29: 'kThirdCircle', 30: 'kFourthCircle', 31: 'kFifthCircle', 32: 'kSixthCircle',
     33: 'kSeventhCircle', 34: 'kEighthCircle', 35: 'kNinthCircle',
     36: 'kSize', 37: 'kArmour', 38: 'kPoison', 39: 'kSavingReflex',
-    40: 'kCastSuccess', 41: 'kMorale', 42: 'kInitiative', 43: 'kReligion',
+    40: 'kCastSuccess', 41: 'kLuck', 42: 'kInitiative', 43: 'kReligion',
     44: 'kAbsorbe', 45: 'kLikes', 46: 'kResistWater', 47: 'kResistEarth',
     48: 'kResistVitality', 49: 'kResistMind', 50: 'kResistImmunity', 51: 'kResistDark',
     52: 'kAffectResist', 53: 'kMagicResist', 54: 'kPhysicResist', 55: 'kPhysicDamage',
@@ -1383,7 +1383,7 @@ class SqliteSaver(BaseSaver):
                 gold_dice_count, gold_dice_size, gold_bonus, experience,
                 default_pos, start_pos, sex, speed, size, height, weight, mob_class, race,
                 attr_str, attr_dex, attr_int, attr_wis, attr_con, attr_cha,
-                attr_str_add, hp_regen, armour_bonus, mana_regen, cast_success, morale,
+                attr_str_add, hp_regen, armour_bonus, mana_regen, cast_success, luck,
                 initiative_add, absorb, aresist, mresist, presist, bare_hand_attack,
                 like_work, max_factor, extra_attack, mob_remort, special_bitvector, role,
                 enabled
@@ -1429,7 +1429,7 @@ class SqliteSaver(BaseSaver):
             enhanced.get('armour_bonus', 0),
             enhanced.get('mana_regen', 0),
             enhanced.get('cast_success', 0),
-            enhanced.get('morale', 0),
+            enhanced.get('luck', 0),
             enhanced.get('initiative_add', 0),
             enhanced.get('absorb', 0),
             enhanced.get('aresist', 0),
@@ -2335,7 +2335,8 @@ def parse_mob_file(filepath):
                 elif line.startswith('Success:'):
                     if 'enhanced' not in mob:
                         mob['enhanced'] = {}
-                    mob['enhanced']['morale'] = int(line[8:].strip())
+                    # Success: -- удача моба (в YAML и SQLite -- luck; прежде morale).
+                    mob['enhanced']['luck'] = int(line[8:].strip())
                 elif line.startswith('Initiative:'):
                     if 'enhanced' not in mob:
                         mob['enhanced'] = {}
@@ -2614,8 +2615,8 @@ def mob_to_yaml(mob):
             enhanced['mana_regen'] = enh['mana_regen']
         if 'cast_success' in enh:
             enhanced['cast_success'] = enh['cast_success']
-        if 'morale' in enh:
-            enhanced['morale'] = enh['morale']
+        if 'luck' in enh:
+            enhanced['luck'] = enh['luck']
         if 'initiative_add' in enh:
             enhanced['initiative_add'] = enh['initiative_add']
         if 'absorb' in enh:

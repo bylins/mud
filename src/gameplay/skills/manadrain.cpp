@@ -10,8 +10,15 @@
 #include "gameplay/fight/fight_hit.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/damage.h"
+#include "gameplay/mechanics/luck.h"
 
-extern bool CritLuckTest(CharData *ch, CharData *vict);
+namespace {
+
+// Шанс короткой (в 1 тик) задержки после удачного сглаза: столько процентов бросков, и ещё нужно выиграть
+// у жертвы состязание удачи.
+constexpr int kShortCooldownChance = 25;
+
+} // namespace
 
 void do_manadrain(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
@@ -83,7 +90,9 @@ void do_manadrain(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 	if (!privilege::IsImmortal(ch)) {
 		timed.skill = ESkill::kJinx;
-		if (CritLuckTest(ch, vict) || !success)
+		const bool lucky = number(1, 100) <= kShortCooldownChance
+			&& luck::Contest(ch, vict);
+		if (lucky || !success)
 			timed.time = 1;
 		else
 			timed.time = 6 - std::min(4, (GetSkill(ch, ESkill::kJinx) + 30) / 50);

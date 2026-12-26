@@ -277,7 +277,7 @@ struct BestParams {
 	BestValue dam_s_dice;
 	BestValue hitroll;
 	BestValue damroll;
-	BestValue morale;
+	BestValue luck;
 	BestValue initiative;
 	BestValue cast_success;
 	BestValue hit_points;
@@ -565,7 +565,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		offer(info->has_dam_s_dice, info->dam_s_dice, AtLeastOne(mob_limits::kDamDiceSize), best.dam_s_dice);
 		offer(info->has_hitroll, info->hitroll, mob_limits::kHitroll, best.hitroll);
 		offer(info->has_damroll, info->damroll, mob_limits::kDamroll, best.damroll);
-		offer(info->has_morale, info->morale, mob_limits::kMorale, best.morale);
+		offer(info->has_luck, info->luck, mob_limits::kLuck, best.luck);
 		offer(info->has_initiative, info->initiative, mob_limits::kInitiative, best.initiative);
 		offer(info->has_cast_success, info->cast_success, mob_limits::kCastSuccess, best.cast_success);
 		offer(info->has_hit_points, info->hit_points, AtLeastOne(mob_limits::kHpBonus), best.hit_points);
@@ -652,7 +652,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		ApplyBest(CutDiceIf(best.dam_s_dice, is_breathing), GET_SDD(ch), *mode);
 		ApplyBest(best.hitroll, GET_HR(ch), *mode);
 		ApplyBest(best.damroll, GET_DR(ch), *mode);
-		ApplyBest(best.morale, GET_MORALE(ch), *mode);
+		ApplyBest(best.luck, GET_LUCK(ch), *mode);
 		ApplyBest(best.initiative, GET_INITIATIVE(ch), *mode);
 		ApplyBest(best.cast_success, GET_CAST_SUCCESS(ch), *mode);
 		if (best.hit_points.IsSet() && (*mode == EGroupMode::kExact || best.hit_points.Get() > ch->get_hit())) {

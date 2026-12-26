@@ -29,7 +29,7 @@
             <resistance id="kMagicResist" base="1000"/>
         </npc_resistances>
         <combat_stats>
-            <param id="kMorale" base="1000"/>
+            <param id="kLuck" base="1000"/>
             <param id="kInitiative" base="-1000"/>
             <param id="kCastSuccess" base="1000"/>
             <param id="kHitroll" base="1000"/>

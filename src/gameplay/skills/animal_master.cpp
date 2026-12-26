@@ -165,7 +165,7 @@ void ApplyAnimalMaster(CharData *ch, CharData *victim, Affect<EApply> &af,
 	victim->set_cha(std::min(90, static_cast<int>(floorf(r_cha*0.2 + perc*0.15))));
 	// боевые показатели
 	GET_INITIATIVE(victim) = floorf(k_skills/4.0);	// инициатива
-	GET_MORALE(victim) = floorf(k_skills/5.0); 		// удача
+	GET_LUCK(victim) = floorf(k_skills/5.0); 		// удача
 	GET_HR(victim) = floorf(r_cha/3.5 + perc/10.0);  // попадание
 	GET_AC(victim) = -floorf(r_cha/5.0 + perc/15.0); // АС
 	GET_DR(victim) = floorf(r_cha/6.0 + perc/20.0);  // дамрол

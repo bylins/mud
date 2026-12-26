@@ -100,7 +100,6 @@ void BasicValuesLoader::Load(parser_wrapper::DataNode data) {
 	LoadSection(data, "cha_mod", kStatModSize, [](int i, parser_wrapper::DataNode &m) {
 		cha_app[i].leadership = Attr(m, "leadership");
 		cha_app[i].charms = Attr(m, "charms");
-		cha_app[i].morale = Attr(m, "luck");
 		cha_app[i].illusive = Attr(m, "Illusive");
 		cha_app[i].dam_to_hit_rate = Attr(m, "dam_to_hit_rate");
 	}, [](int d, int s) { cha_app[d] = cha_app[s]; });

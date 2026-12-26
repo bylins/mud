@@ -208,7 +208,7 @@ int get_stat_mod(int stat) {
 		case EApply::kHpRegen:
 		case EApply::kManaRegen: mod = 10;
 			break;
-		case EApply::kMorale:
+		case EApply::kLuck:
 		case EApply::kInitiative: mod = 3;
 			break;
 		case EApply::kAbsorbe:
@@ -251,7 +251,7 @@ void generate_warrior_enchant(ObjData *obj) {
 	const auto second_list = make_array<EApply>(
 		EApply::kHitroll, EApply::kSavingWill, EApply::kSavingCritical,
 		EApply::kSavingStability, EApply::kHpRegen, EApply::kSavingReflex,
-		EApply::kMorale, EApply::kInitiative, EApply::kAbsorbe, EApply::kAffectResist, EApply::kMagicResist);
+		EApply::kLuck, EApply::kInitiative, EApply::kAbsorbe, EApply::kAffectResist, EApply::kMagicResist);
 
 	switch (GET_OBJ_VNUM(obj)) {
 		case GlobalDrop::WARR1_ENCHANT_VNUM: {
@@ -289,7 +289,7 @@ void generate_magic_enchant(ObjData *obj) {
 	const auto second_list = make_array<EApply>(
 		EApply::kHitroll, EApply::kSavingWill, EApply::kSavingCritical,
 		EApply::kSavingStability, EApply::kHpRegen, EApply::kSavingReflex,
-		EApply::kMorale, EApply::kInitiative, EApply::kAbsorbe, EApply::kAffectResist, EApply::kMagicResist,
+		EApply::kLuck, EApply::kInitiative, EApply::kAbsorbe, EApply::kAffectResist, EApply::kMagicResist,
 		EApply::kManaRegen, EApply::kCastSuccess, EApply::kResistMind, EApply::kDamroll);
 
 	switch (GET_OBJ_VNUM(obj)) {

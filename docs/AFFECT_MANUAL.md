@@ -225,7 +225,7 @@ removed — the affect vanishes only when the last stack goes. This makes
 
 Among sibling applies flagged `<apply … random="Y">`, **exactly one** is chosen
 per imposition (uniform). Unconditional applies always fire; the random ones share
-one pool. E.g. `kFailure`: one guaranteed morale penalty + one random stat penalty
+one pool. E.g. `kFailure`: one guaranteed luck penalty + one random stat penalty
 of six.
 
 ### 4.3 `<shield weight="N"/>`
@@ -315,7 +315,7 @@ Inside an `<action>`, the same stages as a spell (Spell Manual §5–8), plus:
 * `<damage_change>` — **`kWardDamage`**: passively scale/edit an incoming damage
   instance. Structure:
   ```xml
-  <damage_change>                             <!-- optional: prob=, stage="late", msg="crit|none" -->
+  <damage_change>                             <!-- optional: prob= or chance=, stage="late", msg="crit|none|always" -->
       <conditions>
           <type val="kPhysDmg"/>              <!-- kPhysDmg / kMagicDmg / kPoisonDmg / kPureDmg / kUndefDmg -->
           <flags missing="kIgnoreSanct"/>     <!-- skip if the hit ignores this ward; also present= -->
@@ -324,6 +324,12 @@ Inside an `<action>`, the same stages as a spell (Spell Manual §5–8), plus:
       <flags add="kShieldApplied"/>                <!-- optional: edit the hit's flags (add= / remove=) -->
   </damage_change>
   ```
+  `chance="<apply>"` replaces the fixed `prob` with the bearer's value of that apply — the
+  effect's own strength, rolled from the caster's potency (this is how blink works:
+  `chance="kSpelledBlinkPhys"`, `<variation min="100" max="100" factor="-1"/>` — the whole hit
+  is gone). The bearer's apply value is a total, so such a change also fires for a bare AFF
+  flag with no affect node (blink from a feat). `msg="always"` shows the `kTransformTo*`
+  messages in brief-shields mode too.
 * `<retaliation>` — **`kWardDamage`**: reflect a percent of the hit back to the
   attacker (`<conditions>`, `<percent min= max= npc_bonus= boss_bonus=>`,
   `<element type=>`; optional `passive=`, `prob=`).

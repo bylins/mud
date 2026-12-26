@@ -156,15 +156,15 @@ public:
     bool has_dam_n_dice{false};
     bool has_dam_s_dice{false};
 
-    // Hitroll / damroll / luck(morale) / cast success
+    // Hitroll / damroll / luck / cast success
     ParametersData hitroll;
     ParametersData damroll;
-    ParametersData morale;
+    ParametersData luck;
     ParametersData initiative;
     ParametersData cast_success;
     bool has_hitroll{false};
     bool has_damroll{false};
-    bool has_morale{false};
+    bool has_luck{false};
     bool has_initiative{false};
     bool has_cast_success{false};
 

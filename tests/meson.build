@@ -72,6 +72,7 @@ test_sources = files(
     'currencies.transfer_tax.cpp',
     'spells.stage_flags_check.cpp',
     'crit_hit_damage.cpp',
+    'luck_contest.cpp',
     'dg_affect_flags.cpp',
     'shop.sale_price.cpp',
     'slight_defence.damage.cpp',

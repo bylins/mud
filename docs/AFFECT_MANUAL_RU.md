@@ -324,7 +324,7 @@ kSoulLink), `kTarRoomThis` (сама комната).
 * `<damage_change>` — **`kWardDamage`**: пассивно масштабировать/править входящий
   экземпляр урона. Структура:
   ```xml
-  <damage_change>                             <!-- опционально: prob=, stage="late", msg="crit|none" -->
+  <damage_change>                             <!-- опционально: prob= или chance=, stage="late", msg="crit|none|always" -->
       <conditions>
           <type val="kPhysDmg"/>              <!-- kPhysDmg / kMagicDmg / kPoisonDmg / kPureDmg / kUndefDmg -->
           <flags missing="kIgnoreSanct"/>     <!-- пропустить, если удар игнорирует щит; есть и present= -->
@@ -333,6 +333,12 @@ kSoulLink), `kTarRoomThis` (сама комната).
       <flags add="kShieldApplied"/>                <!-- опционально: правка флагов удара (add= / remove=) -->
   </damage_change>
   ```
+  `chance="<apply>"` вместо фиксированного `prob` берет шанс из значения этого apply у
+  носителя — то есть из силы самого эффекта, рассчитанной от потенции наложившего (так
+  устроено мигание: `chance="kSpelledBlinkPhys"`, `<variation min="100" max="100"
+  factor="-1"/>` — удар уходит целиком). Значение apply у носителя суммарное, поэтому такое
+  изменение срабатывает и у носителя голого флага без узла аффекта (мигание от способности).
+  `msg="always"` выводит сообщения `kTransformTo*` и в режиме кратких щитов.
 * `<retaliation>` — **`kWardDamage`**: отразить процент удара обратно атакующему
   (`<conditions>`, `<percent min= max= npc_bonus= boss_bonus=>`, `<element type=>`;
   опционально `passive=`, `prob=`).

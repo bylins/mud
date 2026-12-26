@@ -139,8 +139,23 @@
 	<affect id="kBlink">
 		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kSpelledBlinkPhys">
-			<modifier min="0" beta="3.2222" factor="1" />
+			<modifier min="0" beta="1.6111" factor="1" />
 		</apply>
+		<!-- Мигание -- защитный эффект: при ударе шанс исчезнуть равен силе эффекта (значению kSpelledBlinkPhys носителя,
+		     от потенции наложившего). У удара своей потенции пока нет -- с ней сравним, когда удары пойдут
+		     через конвейер способностей. Удар, не замечающий мигания, и крит удачи не уходят. -->
+		<actions>
+			<action>
+				<trigger val="kWardDamage" />
+				<damage_change stage="late" chance="kSpelledBlinkPhys" msg="always">
+					<conditions>
+						<type val="kPhysDmg" />
+						<flags missing="kIgnoreBlink|kCritLuck" />
+					</conditions>
+					<variation min="100" max="100" factor="-1" />
+				</damage_change>
+			</action>
+		</actions>
 	</affect>
 	<affect id="kHorse" />
 	<affect id="kNoFlee">
@@ -405,6 +420,12 @@
 	</affect>
 	<affect id="kDeafness">
 		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
+		<!-- Глухота сбивает удачу (kLuck), и тем сильнее, чем сильнее наложивший: от -5 у самого слабого,
+		     -20 у типового кастера R12 с максимальным навыком (C около 8.53), дальше растет вместе с
+		     компетентностью. -->
+		<apply location="kLuck">
+			<modifier min="5" beta="1.7576" factor="-1" />
+		</apply>
 	</affect>
 	<affect id="kCrying">
 		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
@@ -417,7 +438,7 @@
 		<apply location="kCastSuccess">
 			<modifier min="3" beta="0.0092" factor="-1" />
 		</apply>
-		<apply location="kMorale">
+		<apply location="kLuck">
 			<modifier min="2" beta="0.0046" factor="-1" />
 		</apply>
 	</affect>
@@ -470,7 +491,7 @@
 		<apply location="kSavingWill">
 			<modifier min="0" beta="3.3603" factor="1" />
 		</apply>
-		<apply location="kMorale">
+		<apply location="kLuck">
 			<modifier min="0" beta="1.2889" factor="-1" />
 		</apply>
 	</affect>
@@ -577,11 +598,26 @@
 	<affect id="kCloudly">
 		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfWarding|kAfBuff" />
 		<apply location="kSpelledBlinkMag">
-			<modifier min="10" beta="0" factor="1" />
+			<modifier min="5" beta="0" factor="1" />
 		</apply>
 		<apply location="kAc">
 			<modifier min="20" beta="0" factor="-1" />
 		</apply>
+		<!-- Мигание -- защитный эффект: при ударе шанс исчезнуть равен силе эффекта (значению kSpelledBlinkMag носителя,
+		     от потенции наложившего). У удара своей потенции пока нет -- с ней сравним, когда удары пойдут
+		     через конвейер способностей. Удар, не замечающий мигания, и крит удачи не уходят. -->
+		<actions>
+			<action>
+				<trigger val="kWardDamage" />
+				<damage_change stage="late" chance="kSpelledBlinkMag" msg="always">
+					<conditions>
+						<type val="kMagicDmg" />
+						<flags missing="kIgnoreBlink|kCritLuck" />
+					</conditions>
+					<variation min="100" max="100" factor="-1" />
+				</damage_change>
+			</action>
+		</actions>
 	</affect>
 	<affect id="kConfused">
 		<flags val="kAfSameTime" />
@@ -760,7 +796,7 @@
 	</affect>
 	<affect id="kFailure">
 		<flags val="kAfDispellable|kAfCurable|kAfDebuff" />
-		<apply location="kMorale">
+		<apply location="kLuck">
 			<modifier min="1" beta="0.7365" factor="-1" />
 		</apply>
 		<apply location="kStr" random="Y">
@@ -808,7 +844,7 @@
 	</affect>
 	<affect id="kIndecision">
 		<flags val="kAfBattledec|kAfDispellable|kAfCurable|kAfDebuff" />
-		<apply location="kMorale">
+		<apply location="kLuck">
 			<modifier min="8" beta="0" factor="-1" />
 		</apply>
 	</affect>
@@ -892,7 +928,7 @@
 	</affect>
 	<affect id="kBattleLuck">
 		<flags val="kAfUpdateDuration|kAfUpdateMod|kAfDispellable|kAfMaterialize|kAfBuff" />
-		<apply location="kMorale">
+		<apply location="kLuck">
 			<modifier min="0" beta="1.0127" factor="1" />
 		</apply>
 	</affect>
@@ -936,7 +972,7 @@
 	</affect>
 	<affect id="kTheotokosGrace">
 		<flags val="kAfBuff" />
-		<apply location="kMorale">
+		<apply location="kLuck">
 			<modifier min="0" beta="10" factor="1" />
 		</apply>
 	</affect>

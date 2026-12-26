@@ -705,7 +705,7 @@
     - kDetectInvisible
     - kInfravision
   enhanced:
-    morale: 7
+    luck: 7
     absorb: 14
     bare_hand_attack: 2
     max_factor: 2
@@ -776,7 +776,7 @@
     - kDetectInvisible
     - kInfravision
   enhanced:
-    morale: 7
+    luck: 7
     absorb: 14
     bare_hand_attack: 2
     max_factor: 2
