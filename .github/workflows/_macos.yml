@@ -14,7 +14,7 @@ jobs:
       - name: Configs from the world repository
         uses: ./.github/actions/fetch-world-cfg
         with:
-          token: ${{ secrets.WORLD_READ_TOKEN }}
+          ssh-key: ${{ secrets.WORLD_DEPLOY_KEY }}
 
       - name: Install dependencies
         run: brew install openssl curl expat googletest meson ninja pkgconf

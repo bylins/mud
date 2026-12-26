@@ -33,7 +33,7 @@ jobs:
       - name: Configs from the world repository
         uses: ./.github/actions/fetch-world-cfg
         with:
-          token: ${{ secrets.WORLD_READ_TOKEN }}
+          ssh-key: ${{ secrets.WORLD_DEPLOY_KEY }}
 
       - name: Install base dependencies
         uses: ./.github/actions/install-linux-deps
@@ -102,7 +102,7 @@ jobs:
       - name: Configs from the world repository
         uses: ./.github/actions/fetch-world-cfg
         with:
-          token: ${{ secrets.WORLD_READ_TOKEN }}
+          ssh-key: ${{ secrets.WORLD_DEPLOY_KEY }}
 
       - name: Install GCC 15 and build dependencies
         uses: ./.github/actions/install-linux-deps
@@ -135,7 +135,7 @@ jobs:
       - name: Configs from the world repository
         uses: ./.github/actions/fetch-world-cfg
         with:
-          token: ${{ secrets.WORLD_READ_TOKEN }}
+          ssh-key: ${{ secrets.WORLD_DEPLOY_KEY }}
 
       - name: Install dependencies
         run: |
