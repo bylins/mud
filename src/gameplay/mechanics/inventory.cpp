@@ -44,12 +44,14 @@ int CAN_CARRY_W(const CharData *ch) {
 	return (str_bonus(GetRealStr(ch), STR_CARRY_W) * (ch->HaveFeat(EFeat::kPorter) ? 110 : 100)) / 100;
 }
 
+bool IsInventoryFull(const CharData *ch) {
+	return ch->GetCarryingQuantity() >= CAN_CARRY_N(ch) && !privilege::IsImmortal(ch);
+}
 
 bool CanTakeObj(CharData *ch, ObjData *obj) {
-	if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch)
-		&& obj->get_type() != EObjType::kMoney
-		&& !privilege::IsImmortal(ch)) {
-		act("$p: Вы не могете нести столько вещей.", false, ch, obj, nullptr, kToChar);
+	if (IsInventoryFull(ch)
+		&& obj->get_type() != EObjType::kMoney) {
+		act("$p: Вы не можете нести столько вещей.", false, ch, obj, nullptr, kToChar);
 		return false;
 	} else if ((ch->GetCarryingWeight() + obj->get_weight()) > CAN_CARRY_W(ch)
 		&& obj->get_type() != EObjType::kMoney
