@@ -4,7 +4,7 @@ source_url = https://www.lua.org/ftp/lua-5.2.4.tar.gz
 source_filename = lua-5.2.4.tar.gz
 source_hash = b9e2e4aad6789b3b63a056d442f7b39f0ecfca3ae0f1fc0ae4e9614401b69f4b
 patch_directory = lua-5.2.4
-diff_files = lua-5.2.4/0001-fix-warnings.patch
+
 
 [provide]
 lua52 = lua_dep
