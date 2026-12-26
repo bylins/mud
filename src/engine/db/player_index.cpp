@@ -88,23 +88,26 @@ void PlayersIndex::AddNameToIndex(const std::string &name, const std::size_t ind
 }
 
 namespace {
+static_assert(sizeof(std::size_t) == 4 || sizeof(std::size_t) == 8,
+	"Only 32-bit and 64-bit size_t are supported.");
+
 template <std::size_t N>
 struct fnv_params;
 template <>
 struct fnv_params<8> {
-	static constexpr std::size_t offset_basis = 14695981039346656037ULL;
-	static constexpr std::size_t prime        = 1099511628211ULL;
+	static constexpr std::uint64_t offset_basis = 14695981039346656037ULL;
+	static constexpr std::uint64_t prime        = 1099511628211ULL;
 };
 template <>
 struct fnv_params<4> {
-	static constexpr std::size_t offset_basis = 2166136261U;
-	static constexpr std::size_t prime        = 16777619U;
+	static constexpr std::uint32_t offset_basis = 2166136261U;
+	static constexpr std::uint32_t prime        = 16777619U;
 };
 }  // namespace
 std::size_t PlayersIndex::hasher::operator()(const std::string &value) const {
 	// FNV-1a implementation
 	using p = fnv_params<sizeof(std::size_t)>;
-	std::size_t result = p::offset_basis;
+	std::size_t result = static_cast<std::size_t>(p::offset_basis);
 	// Регистр сворачивается ПО СИМВОЛУ, а не по байту (issue #3681): побайтная свёртка
 	// оставляет многобайтные буквы нетронутыми, из-за чего "Дрегвий" и "дрегвий" дают разные
 	// хэши и точный поиск персонажа промахивается. Компаратор ниже обязан согласоваться.
@@ -112,7 +115,7 @@ std::size_t PlayersIndex::hasher::operator()(const std::string &value) const {
 	native_text::to_lower(folded);
 	for (unsigned char c : folded) {
 		result ^= static_cast<std::size_t>(c);
-		result *= p::prime;
+		result *= static_cast<std::size_t>(p::prime);
 	}
 	return result;
 }
