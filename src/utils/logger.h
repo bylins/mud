@@ -28,8 +28,6 @@ void log_event(const char *log_type, const std::map<std::string, std::string> &a
 			   const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 3, 4)));
 void shop_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void olc_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
-// Журнал редактора Ведун (log/vedun.log): кто, когда и что правил в конфигах (#4428).
-void vedun_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void imm_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void err_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void admin_panel_access_log(const char *ip, const char *username);

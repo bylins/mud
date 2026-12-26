@@ -63,43 +63,6 @@ std::map<std::string, std::string> &EditLocks() {
 
 std::vector<parser_wrapper::DataNode> ChildrenOf(parser_wrapper::DataNode node);   // defined below
 
-// Узел для журнала: имя тега и, если есть, его ключ (id или type) -- одноименных соседей так и различают.
-std::string NodeLabel(const parser_wrapper::DataNode &node) {
-	std::string label = node.GetName();
-	for (const char *key : {"id", "type"}) {
-		const std::string value = node.GetValue(key);
-		if (!value.empty()) {
-			label += fmt::format("[{}={}]", key, value);
-			break;
-		}
-	}
-	return label;
-}
-
-// Где стоит курсор, для журнала: путь от корня элемента.
-std::string PathLabel(const Session &s) {
-	std::string label;
-	for (const auto &node : s.path) {
-		label += (label.empty() ? "" : "/") + NodeLabel(node);
-	}
-	return label;
-}
-
-// Запомнить правку для журнала; в log/vedun.log она попадет, когда файл сохранят.
-void RecordChange(Session &s, const std::string &change) {
-	s.changes.push_back(fmt::format("{}: {}", PathLabel(s), change));
-}
-
-// Значение атрибута для журнала: в кавычках, отсутствующее -- (unset).
-std::string LoggedValue(const parser_wrapper::DataNode &node, const std::string &attr) {
-	for (const auto &[name, value] : node.Attributes()) {
-		if (name == attr) {
-			return fmt::format("'{}'", value);
-		}
-	}
-	return "(unset)";
-}
-
 // The parent tag name of the deepest path node (empty at the element root). Used so the scheme
 // can disambiguate repeated tag names (e.g. <flags> = EMagic at spell level, EAffFlag in <affects>).
 std::string ParentTagName(const Session &s) {
@@ -687,6 +650,31 @@ void Render(DescriptorData *d) {
 	SendMsgToChar(menu, ch);
 }
 
+// Узел для журнала правок: тег и его id (или val), если есть.
+std::string NodeLabel(const parser_wrapper::DataNode &node) {
+	std::string key = node.GetValue("id");
+	if (key.empty()) {
+		key = node.GetValue("val");
+	}
+	return key.empty() ? fmt::format("<{}>", node.GetName()) : fmt::format("<{} {}>", node.GetName(), key);
+}
+
+// Где идет правка: элемент и путь до текущего узла.
+std::string CursorPath(const Session &s) {
+	std::string path = s.element_id;
+	for (std::size_t i = 1; i < s.path.size(); ++i) {
+		path += " / " + NodeLabel(s.path[i]);
+	}
+	return path;
+}
+
+void NoteChange(Session &s, const std::string &what) {
+	const std::string line = fmt::format("{}: {}", CursorPath(s), what);
+	if (s.changes.empty() || s.changes.back() != line) {   // шаги одного перемещения -- одной строкой
+		s.changes.push_back(line);
+	}
+}
+
 // The safe commit: validate the edited DOM (dry-parse, no swap), then atomically rewrite the file
 // (.new -> rename) and reload the container. The original file is never at risk.
 void SaveSession(DescriptorData *d) {
@@ -710,10 +698,11 @@ void SaveSession(DescriptorData *d) {
 	}
 	s.loader->Reload(parser_wrapper::DataNode(s.file));
 	s.dirty = false;
-	vedun_log("%s saved %s '%s' (%s): %zu change(s)", s.editor.c_str(), s.what.c_str(), s.element.c_str(),
-		s.file.string().c_str(), s.changes.size());
+	const int log_level = std::max(kLvlImplementator, GET_INVIS_LEV(ch));
+	mudlog(fmt::format("Ведун: {} сохранил {} {} ({}), правок: {}.", GET_NAME(ch), s.what, s.element_id,
+		s.file.string(), s.changes.size()), CMP, log_level, SYSLOG, true);
 	for (const auto &change : s.changes) {
-		vedun_log("  %s", change.c_str());
+		mudlog(fmt::format("Ведун: {}: {} {}", GET_NAME(ch), s.what, change), CMP, log_level, SYSLOG, true);
 	}
 	s.changes.clear();
 	SendMsgToChar("&GVedun: saved and reloaded.&n\r\n", ch);
@@ -796,10 +785,10 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
 		if (ad && ad->readonly) {
 			SendMsgToChar("&RThat attribute is read-only.&n\r\n", ch);
-		} else if (const std::string old_value = LoggedValue(s.path.back(), s.edit_attr);
+		} else if (const std::string old_value = s.path.back().GetValue(s.edit_attr);
 				s.path.back().RemoveValue(s.edit_attr)) {
-			RecordChange(s, fmt::format("{} {} -> (unset)", s.edit_attr, old_value));
-			SendMsgToChar(fmt::format("Removed attribute &g{}&n.\r\n", RawText(s.edit_attr)), ch);
+			NoteChange(s, fmt::format("{}: \"{}\" -> удален", s.edit_attr, old_value));
+			SendMsgToChar(fmt::format("Removed attribute &g{}&n.\r\n", s.edit_attr), ch);
 			s.dirty = true;
 		} else {
 			SendMsgToChar("(attribute was not present)\r\n", ch);
@@ -823,9 +812,11 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 			SendMsgToChar(fmt::format("&RRejected:&n {}. Try again ('.' or blank cancels):\r\n", RawText(err)), ch);
 			return;
 		}
-		const std::string old_value = LoggedValue(s.path.back(), s.edit_attr);
+		const std::string old_value = s.path.back().GetValue(s.edit_attr);
 		s.path.back().SetValue(s.edit_attr, value);
-		RecordChange(s, fmt::format("{} {} -> '{}'", s.edit_attr, old_value, value));
+		if (old_value != value) {
+			NoteChange(s, fmt::format("{}: \"{}\" -> \"{}\"", s.edit_attr, old_value, value));
+		}
 		s.dirty = true;
 	}
 	s.mode = Mode::kBrowse;
@@ -860,9 +851,11 @@ void ParseEditFlagset(DescriptorData *d, char *arg) {
 				}
 			}
 		}
-		const std::string old_value = LoggedValue(s.path.back(), s.edit_attr);
+		const std::string old_value = s.path.back().GetValue(s.edit_attr);
 		s.path.back().SetValue(s.edit_attr, joined);
-		RecordChange(s, fmt::format("{} {} -> '{}'", s.edit_attr, old_value, joined));
+		if (old_value != joined) {
+			NoteChange(s, fmt::format("{}: \"{}\" -> \"{}\"", s.edit_attr, old_value, joined));
+		}
 		s.dirty = true;
 		s.mode = Mode::kBrowse;
 		s.flag_set.clear();
@@ -931,7 +924,7 @@ void ParseAddChild(DescriptorData *d, char *arg) {
 	// Входим в новый элемент сразу: он пуст, и пока его поля (id и прочие) не заданы, сохранение откажет.
 	// Оставшись на родителе, его легко не заметить в конце длинного списка.
 	auto added = s.path.back().AddChild(picked->tag);
-	RecordChange(s, fmt::format("added <{}>", picked->tag));
+	NoteChange(s, fmt::format("добавлен <{}>", picked->tag));
 	s.path.push_back(added);
 	s.dirty = true;
 	s.mode = Mode::kBrowse;
@@ -957,7 +950,7 @@ void ParseDeleteChild(DescriptorData *d, char *arg) {
 	const int n = atoi(arg);
 	if (n >= 1 && n <= static_cast<int>(kids.size())) {
 		const std::string name = kids[n - 1].GetName();
-		RecordChange(s, fmt::format("deleted <{}>", NodeLabel(kids[n - 1])));
+		NoteChange(s, fmt::format("удален {}", NodeLabel(kids[n - 1])));
 		s.path.back().RemoveChild(kids[n - 1]);
 		s.dirty = true;
 		s.mode = Mode::kBrowse;
@@ -999,12 +992,12 @@ void ParseMoveChild(DescriptorData *d, char *arg) {
 	}
 	if (tok == "u" || tok == "U") {
 		if (s.path.back().MoveChildUp(s.move_node)) {
-			RecordChange(s, fmt::format("moved <{}> up", NodeLabel(s.move_node)));
+			NoteChange(s, fmt::format("перемещен {}", NodeLabel(s.move_node)));
 			s.dirty = true;
 		}
 	} else if (tok == "d" || tok == "D") {
 		if (s.path.back().MoveChildDown(s.move_node)) {
-			RecordChange(s, fmt::format("moved <{}> down", NodeLabel(s.move_node)));
+			NoteChange(s, fmt::format("перемещен {}", NodeLabel(s.move_node)));
 			s.dirty = true;
 		}
 	}
@@ -1211,11 +1204,12 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 				std::ifstream in(e.file, std::ios::binary);
 				after.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 			}
-			if (before != after) {
-				vedun_log("%s normalized %s (%s)", GET_NAME(ch), e.what.c_str(), e.file.string().c_str());
-			}
 			table << e.what << e.file.filename().string()
 				  << (before == after ? "уже в формате" : "переписан") << table_wrapper::kEndRow;
+			if (before != after) {
+				mudlog(fmt::format("Ведун: {} привел к формату редактора {} ({}).", GET_NAME(ch), e.what,
+					e.file.string()), CMP, std::max(kLvlImplementator, GET_INVIS_LEV(ch)), SYSLOG, true);
+			}
 		}
 		table_wrapper::DecorateNoBorderTable(ch, table);
 		page_string(d, fmt::format("&WVedun normalize&n -- приведение файлов к формату редактора:\r\n{}",
@@ -1335,19 +1329,20 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	session->loader = entry->loader;
 	session->doc = std::move(doc);
 	session->path.push_back(found);
-	session->scheme = std::move(scheme);
-	session->editor = GET_NAME(ch);
-	session->element = resolved_id;
-	if (creating) {
-		RecordChange(*session, "created");
+	session->element_id = resolved_id;
+	for (const auto &el : entry->loader->ListElements()) {
+		if (el.id == resolved_id && !el.label.empty() && el.label != el.id) {
+			session->element_id = fmt::format("{} ({})", el.id, el.label);
+			break;
+		}
 	}
-	vedun_log("%s opened %s '%s' (%s)%s", session->editor.c_str(), session->what.c_str(),
-		session->element.c_str(), session->file.string().c_str(), creating ? " -- new element" : "");
+	session->scheme = std::move(scheme);
 	d->vedun_session = std::move(session);
 	EditLocks()[lock_key] = GET_NAME(ch);
 	d->state = EConState::kVedun;
 	if (creating) {
 		d->vedun_session->dirty = true;   // brand-new element -- save to write it to disk
+		d->vedun_session->changes.push_back(fmt::format("{}: создан", resolved_id));
 		SendMsgToChar(fmt::format("&GVedun: created new {} '{}' -- fill it in and save (not on disk yet).&n\r\n",
 			RawText(entry->what), RawText(resolved_id)), ch);
 	}
@@ -1491,14 +1486,6 @@ void LintSchemes() {
 }
 
 void vedun_cleanup(DescriptorData *d) {
-	if (const auto &s = d->vedun_session) {
-		if (s->changes.empty()) {
-			vedun_log("%s closed %s '%s'", s->editor.c_str(), s->what.c_str(), s->element.c_str());
-		} else {
-			vedun_log("%s closed %s '%s', abandoning %zu unsaved change(s)", s->editor.c_str(), s->what.c_str(),
-				s->element.c_str(), s->changes.size());
-		}
-	}
 	d->vedun_session.reset();
 	d->state = EConState::kPlaying;
 	if (d->character) {
