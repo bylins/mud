@@ -3,7 +3,7 @@
     <global_vars>
         <low_level_threshold val="25"/>
         <remorts_per_dungeon_difficulty val="1"/>
-        <boss_add_remorts val="5"/>
+        <boss_add_remorts val="1"/>
         <remort_weight_in_levels val="1"/>
     </global_vars>
     <!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа —
@@ -14,9 +14,9 @@
          пересчитываются все группы, ровно по таблице. -->
     <regular_zone_groups>
         <group id="base_stats"/>
-        <group id="resistances"/>
+        <group id="resistances" mode="floor"/>
         <group id="skills" mode="exact"/>
-        <group id="spells" mode="exact"/>
+        <group id="spells" mode="floor"/>
     </regular_zone_groups>
     <!-- Правила чистки умений и заклинаний после пересчёта. Мобу данжа применяются <everywhere>, потом
          <dungeon>; мобу обычной зоны — <everywhere>, потом <regular_zone>. if_skill / if_spell: есть хоть

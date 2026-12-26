@@ -181,7 +181,7 @@ Each value is a separate tag with a `val` attribute:
 <global_vars>
     <low_level_threshold val="25"/>
     <remorts_per_dungeon_difficulty val="1"/>
-    <boss_add_remorts val="5"/>
+    <boss_add_remorts val="1"/>
     <remort_weight_in_levels val="1"/>
 </global_vars>
 ```
@@ -205,9 +205,9 @@ section with the same name.
 ```xml
 <regular_zone_groups>
     <group id="base_stats"/>
-    <group id="resistances"/>
+    <group id="resistances" mode="floor"/>
     <group id="skills" mode="exact"/>
-    <group id="spells" mode="exact"/>
+    <group id="spells" mode="floor"/>
 </regular_zone_groups>
 ```
 
@@ -459,8 +459,8 @@ dice, roles, experience for the mob, and anything the author gave the mob beyond
 spells and feats are not removed — except by the `<everywhere>`/`<regular_zone>` rules). Groups not
 in `<regular_zone_groups>` stay as in the prototype.
 
-With the shipped file, in a regular zone the following change: base stats and resistances (no worse
-than the table), skills and spell charges (exactly by the table).
+With the shipped file, in a regular zone the following change: base stats, resistances and spell
+charges (no worse than the table), skills (exactly by the table).
 
 ---
 

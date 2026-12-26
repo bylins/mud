@@ -179,7 +179,7 @@ high = max(0, L - T)
 <global_vars>
     <low_level_threshold val="25"/>
     <remorts_per_dungeon_difficulty val="1"/>
-    <boss_add_remorts val="5"/>
+    <boss_add_remorts val="1"/>
     <remort_weight_in_levels val="1"/>
 </global_vars>
 ```
@@ -203,9 +203,9 @@ high = max(0, L - T)
 ```xml
 <regular_zone_groups>
     <group id="base_stats"/>
-    <group id="resistances"/>
+    <group id="resistances" mode="floor"/>
     <group id="skills" mode="exact"/>
-    <group id="spells" mode="exact"/>
+    <group id="spells" mode="floor"/>
 </regular_zone_groups>
 ```
 
@@ -454,8 +454,8 @@ high = max(0, L - T)
 способности не убираются — кроме правил `<everywhere>`/`<regular_zone>`). Группы, которых нет в
 `<regular_zone_groups>`, остаются как у прототипа.
 
-С поставляемым файлом в обычной зоне меняются: основные характеристики и сопротивления (не хуже
-таблицы), умения и заряды заклинаний (ровно по таблице).
+С поставляемым файлом в обычной зоне меняются: основные характеристики, сопротивления и заряды
+заклинаний (не хуже таблицы), умения (ровно по таблице).
 
 ---
 
