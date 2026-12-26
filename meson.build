@@ -262,25 +262,51 @@ else
 endif
 dependencies += nlohmann_json_dep
 
-luajit_opt = get_option('luajit')
-luajit_opts = ['default_library=static', 'luajit=false', 'warning_level=0', 'optimization=2']
-lua_formatter_enabled = false
-emmylua_status = 'unused'
-if luajit_opt != 'disabled'
-    if luajit_opt == 'builtin'
-        luajit_sub = subproject('luajit', default_options: luajit_opts)
-        luajit_dep = dependency('luajit')
-    elif luajit_opt == 'system'
-        luajit_dep = dependency('luajit', required: true, allow_fallback: false)
+has_lua = false
+lua_opts = ['default_library=static', 'optimization=2']
+lua_sub_name = 'lua'
+lua_sub_var_name = 'lua_dep'
+lua_dep_name = 'lua'
+lua_dep_version = []
+
+lua_backend = get_option('lua_backend')
+
+if lua_backend == 'luajit'
+    lua_opts += ['luajit=false', 'warning_level=0']
+    lua_sub_name = 'luajit'
+    lua_sub_var_name = 'luajit_dep'
+    lua_dep_name = 'luajit'
+else
+    error('This Lua backend is not yet available. Please reconfigure with -Dlua_backend=luajit')
+endif
+
+lua_opt = get_option('lua')
+
+if lua_opt != 'disabled'
+    if lua_opt == 'builtin'
+        lua_sub = subproject(lua_sub_name, default_options: lua_opts)
+        lua_dep = lua_sub.get_variable(lua_sub_var_name)
+    elif lua_opt == 'system'
+        lua_dep = dependency(lua_dep_name, version: lua_dep_version, required: true, allow_fallback: false)
     else
-        luajit_dep = dependency('luajit', required: true, fallback: ['luajit'], default_options: luajit_opts)
+        lua_dep = dependency(lua_dep_name, version: lua_dep_version, required: true, fallback: [lua_sub_name, lua_sub_var_name], default_options: lua_opts)
     endif
-    meson.override_dependency('lua', luajit_dep)
+    meson.override_dependency('lua', lua_dep)
+    dependencies += lua_dep
+    has_lua = true
+endif
+
+if has_lua
+    project_args += '-DWITH_LUA_SCRIPTING'
+    project_args += '-DLUA_BACKEND_' + lua_backend.to_upper() + '=1'
+endif
+
+if has_lua
     sol2_root = get_option('sol2_root')
     if sol2_root != ''
         sol2_header = sol2_root / 'include' / 'sol' / 'sol.hpp'
         if not fs.exists(sol2_header)
-            error('sol2 headers not found at @0@. Set -Dsol2_root=/path/to/sol2 or disable -Dluajit_prototype.'.format(sol2_root))
+            error('sol2 headers not found at @0@. Set -Dsol2_root=/path/to/sol2 or disable lua with -Dlua=disable.'.format(sol2_root))
         endif
         sol2_base_dep = declare_dependency(include_directories: include_directories(sol2_root / 'include', is_system: true))
     else
@@ -288,26 +314,29 @@ if luajit_opt != 'disabled'
         sol2_base_dep = sol2_sub.get_variable('sol2_dep')
     endif
     sol2_dep = declare_dependency(
-        dependencies: [sol2_base_dep, luajit_dep]
+        dependencies: [sol2_base_dep, lua_dep]
     )
-    project_args += '-DWITH_LUA_SCRIPTING'
-    dependencies += [luajit_dep, sol2_dep]
-    if get_option('lua_formatter')
-        emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']
-        emmylua_opt = get_option('emmylua')
-        emmylua_status = emmylua_opt
-        if emmylua_opt == 'builtin'
-            emmylua_sub = subproject('emmyluacodestyle', default_options: emmylua_opts)
-            emmy_dep = emmylua_sub.get_variable('emmyluacodestyle_dep')
-        elif emmylua_opt == 'system'
-            emmy_dep = dependency('emmyluacodestyle', required: true, allow_fallback: false)
-        else
-            emmy_dep = dependency('emmyluacodestyle', required: true, fallback: ['emmyluacodestyle', 'emmyluacodestyle_dep'], default_options: emmylua_opts)
-        endif        
-        dependencies += emmy_dep
-        project_args += '-DWITH_LUA_FORMATTER'
-        lua_formatter_enabled = true
+    dependencies += sol2_dep
+endif
+
+has_lua_formatter = false
+emmylua_status = 'unused'
+
+if has_lua and get_option('lua_formatter')
+    emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']
+    emmylua_opt = get_option('emmylua')
+    emmylua_status = emmylua_opt
+    if emmylua_opt == 'builtin'
+        emmylua_sub = subproject('emmyluacodestyle', default_options: emmylua_opts)
+        emmy_dep = emmylua_sub.get_variable('emmyluacodestyle_dep')
+    elif emmylua_opt == 'system'
+        emmy_dep = dependency('emmyluacodestyle', required: true, allow_fallback: false)
+    else
+        emmy_dep = dependency('emmyluacodestyle', required: true, fallback: ['emmyluacodestyle', 'emmyluacodestyle_dep'], default_options: emmylua_opts)
     endif
+    dependencies += emmy_dep
+    project_args += '-DWITH_LUA_FORMATTER'
+    has_lua_formatter = true
 endif
 
 sqlite_opt = get_option('sqlite')
@@ -393,10 +422,10 @@ endif
 if sqlite_opt != 'disabled'
     feature_flags += 'sqlite'
 endif
-if luajit_opt != 'disabled'
-    feature_flags += 'luajit'
+if has_lua
+    feature_flags += 'lua'
 endif
-if lua_formatter_enabled
+if has_lua_formatter
     feature_flags += 'lua_formatter'
 endif
 if otel_opt != 'disabled'
@@ -1173,8 +1202,9 @@ summary({
     'pugixml': pugixml_opt,
     'nlohmann_json': nlohmann_json_opt,
     'gtest':             gtest_status,
-    'LuaJIT':          luajit_opt,
-    'Lua formatter':   lua_formatter_enabled,
+    'lua backend': lua_backend,
+    'lua':          lua_opt,
+    'Lua formatter':   has_lua_formatter,
     'emmyluacodestyle': emmylua_status,
     'SQLite':          sqlite_opt,
     'YAML':            yaml_opt,
