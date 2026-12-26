@@ -9,11 +9,12 @@
 #include "engine/db/global_objects.h"
 #include "logger.h"
 #include "utils/utils.h"
+#include "utils/printf_format.h"
 #include "engine/ui/interpreter.h"
 #include "engine/core/comm.h"
 
 namespace FileCRC {
-void add_message(const char *text, ...) __attribute__((format(printf, 1, 2)));
+void add_message(const char *text, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 
 class PlayerCRC {
  public:
@@ -42,17 +43,17 @@ void add_message(const char *text, ...) {
 	char out[kMaxStringLength];
 
 	va_start(args, text);
-	vsprintf(out, text, args);
+	vsnprintf(out, sizeof(out), text, args);
 	va_end(args);
 
 	mudlog(out, DEF, kLvlImmortal, SYSLOG, true);
 	message += out + std::string("\r\n");
 }
 
-unsigned int CRC32_function(const char *buf, unsigned long len) {
-	unsigned long crc_table[256];
-	unsigned long crc;
-	for (int i = 0; i < 256; i++)
+uint32_t CRC32_function(const char *buf, std::size_t len) {
+	uint32_t crc_table[256];
+	uint32_t crc;
+	for (uint32_t i = 0; i < 256; i++)
 	{
 		crc = i;
 		for (int j = 0; j < 8; j++)
@@ -218,7 +219,7 @@ static uint32_t get_crc_field(const PlayerCRC &p, EType file) {
 // Записывает CRC из готового буфера в памяти, без перечитывания файла.
 // Вызывается при сохранении: CRC считается из того же буфера, что и на диск.
 void update_from_content(long uid, EType file, const char *data, std::size_t len) {
-	set_crc_field(uid, file, CRC32_function(data, static_cast<unsigned long>(len)));
+	set_crc_field(uid, file, CRC32_function(data, len));
 	need_save = true;
 }
 
@@ -242,7 +243,7 @@ void reset(long uid, EType file) {
 // -- сообщение имму в лог и false. Если снимка ещё нет -- заводит базовый
 // (как делал check_crc для режимов сверки) и возвращает true.
 bool verify_from_content(long uid, EType file, const char *data, std::size_t len) {
-	const uint32_t crc = CRC32_function(data, static_cast<unsigned long>(len));
+	const uint32_t crc = CRC32_function(data, len);
 	auto it = crc_list.find(uid);
 	if (it == crc_list.end()) {
 		set_crc_field(uid, file, crc);

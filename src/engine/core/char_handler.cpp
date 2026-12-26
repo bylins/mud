@@ -90,7 +90,7 @@ void RemoveCharFromRoom(CharData *ch) {
 void PlaceCharToRoom(CharData *ch, RoomRnum room, bool process_entry_affects) {
 	if (ch == nullptr || room < kNowhere + 1 || room > top_of_world) {
 		debug::backtrace(runtime_config.logs(ERRLOG).handle());
-		log("SYSERR: Illegal value(s) passed to char_to_room. (Room: %d/%d Ch: %p", room, top_of_world, ch);
+		log("SYSERR: Illegal value(s) passed to char_to_room. (Room: %d/%d Ch: %p", room, top_of_world, static_cast<void *>(ch));
 		return;
 	}
 

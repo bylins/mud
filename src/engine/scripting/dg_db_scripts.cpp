@@ -256,7 +256,7 @@ void add_trig_to_owner(int vnum_owner, int vnum_trig, int vnum) {
 		}
 }
 
-void dg_obj_trigger(char *line, ObjData *obj) {
+void dg_obj_trigger(char *line, size_t line_size, ObjData *obj) {
 	char junk[8];
 	int vnum, rnum, count;
 
@@ -270,7 +270,7 @@ void dg_obj_trigger(char *line, ObjData *obj) {
 
 	rnum = GetTriggerRnum(vnum);
 	if (rnum < 0) {
-		sprintf(line, "SYSERR: Trigger vnum #%d asked for but non-existant for obj vnum %d!", vnum, GET_OBJ_VNUM(obj));
+		snprintf(line, line_size, "SYSERR: Trigger vnum #%d asked for but non-existant for obj vnum %d!", vnum, GET_OBJ_VNUM(obj));
 		log("%s", line);
 		return;
 	}
@@ -285,12 +285,12 @@ void AttachProtoTriggerToObj(ObjData *obj, int trigger_vnum) {
 	char buf[256];
 	const int rnum = GetTriggerRnum(trigger_vnum);
 	if (rnum == -1) {
-		sprintf(buf, "SYSERR: trigger #%d non-existent, for obj #%d", trigger_vnum, obj->get_vnum());
+		snprintf(buf, sizeof(buf), "SYSERR: trigger #%d non-existent, for obj #%d", trigger_vnum, obj->get_vnum());
 		log("%s", buf);
 		return;
 	}
 	if (trig_index[rnum]->proto->get_attach_type() != OBJ_TRIGGER) {
-		sprintf(buf, "SYSERR: trigger #%d has wrong attach_type: %d, for obj #%d",
+		snprintf(buf, sizeof(buf), "SYSERR: trigger #%d has wrong attach_type: %d, for obj #%d",
 				trigger_vnum,
 				static_cast<int>(trig_index[rnum]->proto->get_attach_type()),
 				obj->get_vnum());
@@ -325,11 +325,11 @@ void assign_triggers(void *i, int type) {
 				rnum = GetTriggerRnum(trigger_vnum);
 				if (rnum == -1) {
 					const auto rnum = mob->get_rnum();
-					sprintf(buf, "SYSERR: trigger #%d non-existent, for mob #%d", trigger_vnum, mob_index[rnum].vnum);
+					snprintf(buf, sizeof(buf), "SYSERR: trigger #%d non-existent, for mob #%d", trigger_vnum, mob_index[rnum].vnum);
 					log("%s", buf);
 				} else {
 					if (trig_index[rnum]->proto->get_attach_type() != MOB_TRIGGER) {
-						sprintf(buf, "SYSERR: trigger #%d has wrong attach_type: %d, for mob #%d",
+						snprintf(buf, sizeof(buf), "SYSERR: trigger #%d has wrong attach_type: %d, for mob #%d",
 								trigger_vnum,
 								trig_index[rnum]->proto->get_attach_type(),
 								mob_index[mob->get_rnum()].vnum);
@@ -364,12 +364,12 @@ void assign_triggers(void *i, int type) {
 			for (const auto trigger_vnum : *room->proto_script) {
 				rnum = GetTriggerRnum(trigger_vnum);
 				if (rnum == -1) {
-					sprintf(buf, "SYSERR: trigger #%d non-existant, for room #%d",
+					snprintf(buf, sizeof(buf), "SYSERR: trigger #%d non-existant, for room #%d",
 							trigger_vnum, room->vnum);
 					log("%s", buf);
 				} else {
 					if (trig_index[rnum]->proto->get_attach_type() != WLD_TRIGGER) {
-						sprintf(buf, "SYSERR: trigger #%d has wrong attach_type: %d, for room #%d",
+						snprintf(buf, sizeof(buf), "SYSERR: trigger #%d has wrong attach_type: %d, for room #%d",
 								trigger_vnum, static_cast<int>(trig_index[rnum]->proto->get_attach_type()),
 								room->vnum);
 						mudlog(buf, BRF, kLvlBuilder, ERRLOG, true);

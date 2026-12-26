@@ -94,7 +94,7 @@ int IsCorrectUnique(int unique);
 void RecreateSaveinfo(size_t number);
 void BuildPlayerIndexNew();
 
-class DescriptorData;
+struct DescriptorData;
 
 // Identity lookups (moved from interpreter.cpp, issue.interpreter-cleaning Bucket 3)
 DescriptorData *DescriptorByUid(long uid);

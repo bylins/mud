@@ -172,9 +172,6 @@ struct DescriptorData {
 	std::shared_ptr<class Glory::spend_glory> glory; // вливание славы
 	std::shared_ptr<GloryConst::glory_olc> glory_const; // вливание славы2
 	std::shared_ptr<NamedStuff::stuff_node> named_obj;    // редактируемая именная шмотка
-#if defined WITH_SCRIPTING
-	//std::shared_ptr<scripting::Console> console;	// Скриптовая консоль
-#endif
 	ObjVnum cur_vnum;                    // текущий внум именной шмотки (и что ЭТО тут делает?! убрать)
 	ObjVnum old_vnum;                    // старый внум именной шмотки
 	std::shared_ptr<MapSystem::Options> map_options; // редактирование опций режима карты

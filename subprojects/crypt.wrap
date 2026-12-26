@@ -1,0 +1,10 @@
+[wrap-git]
+directory = crypt
+url = https://github.com/michaeldipperstein/crypt
+revision = cef73ca8e1b069eea052cede3d059a8840e0f7ff
+depth = 1
+patch_directory = crypt
+wrapdb_version = 1502168189
+
+[provide]
+dependency_names = crypt

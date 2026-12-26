@@ -13,17 +13,20 @@
 #include "utils/accum_profiler.h"
 
 #include <iostream>
+#include <ctime>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <fmt/chrono.h>
 #include <fmt/format.h>
 
-#if defined(__clang__) || defined(__CYGWIN__)
+#include <ctime>
+
+#if defined(__clang__) || defined(__CYGWIN__) || \
+    (defined(__GNUC__) && !defined(__clang__) && __GNUC__ < 13)
 #define HAS_TIME_ZONE 0
 #else
 #define HAS_TIME_ZONE 1
-#include <ctime>
 #endif
 
 /**
@@ -62,12 +65,12 @@ void pers_log(CharData *ch, const char *format, ...) {
 	}
 
 	if (!ch->desc->pers_log) {
-		char filename[128];
+		char filename[256];
 		// Имя файла персонального лога строится из байтов KOI8-R, как и до миграции
 		// (issue #3681).
 		std::string name = GET_NAME(ch);
 		CreateFileName(name);
-		sprintf(filename, "%s/perslog/%s.log", runtime_config.log_dir().c_str(), name.c_str());
+		snprintf(filename, sizeof(filename), "%s/perslog/%s.log", runtime_config.log_dir().c_str(), name.c_str());
 		ch->desc->pers_log = fopen(filename, "a");
 		if (!ch->desc->pers_log) {
 			log("SYSERR: error open %s (%s %s %d)", filename, __FILE__, __func__, __LINE__);
@@ -127,7 +130,7 @@ static std::string make_timestamp() {
     const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
     char time_str[64];
     std::strftime(time_str, sizeof(time_str), "%Y-%m-%d %H:%M:%S", local_tm);
-    std::snprintf(time_str + std::strlen(time_str), sizeof(time_str) - std::strlen(time_str), ".%03ld", ms.count());
+    std::snprintf(time_str + std::strlen(time_str), sizeof(time_str) - std::strlen(time_str), ".%03lld", static_cast<long long>(ms.count()));
     return time_str;
 #endif
 }

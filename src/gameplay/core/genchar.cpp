@@ -65,7 +65,7 @@ void genchar_disp_menu(CharData *ch) {
 	char buf[kMaxStringLength];
 
 	const auto &ch_class = MUD::Class(ch->GetClass());
-	sprintf(buf,
+	snprintf(buf, sizeof(buf),
 			"\r\n              -      +\r\n"
 			"  Сила     : (А) %2d (З)        [%2d - %2d]\r\n"
 			"  Ловкость : (Б) %2d (И)        [%2d - %2d]\r\n"

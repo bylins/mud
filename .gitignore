@@ -57,11 +57,17 @@ archive/
 
 # downloadable dependencies
 subprojects/.wraplock
+subprojects/packagecache
 subprojects/fmt
 subprojects/gtest
 subprojects/sol2
 subprojects/luajit
 subprojects/emmyluacodestyle
+subprojects/sqlite-amalgamation*
 subprojects/yaml-cpp
 subprojects/zlib
+subprojects/crypt
+subprojects/pugixml
+subprojects/libfort
+subprojects/nlohmann_json
 /1/

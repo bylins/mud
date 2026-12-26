@@ -75,8 +75,8 @@ class WorldObjects {
 	ObjData::shared_ptr create_from_prototype_by_rnum(ObjRnum rnum);
 
 	ObjData::shared_ptr create_raw_from_prototype_by_rnum(ObjRnum rnum);
-	const auto begin() const { return  m_objects_list.begin(); }
-	const auto end() const { return  m_objects_list.end(); }
+	auto begin() const { return  m_objects_list.begin(); }
+	auto end() const { return  m_objects_list.end(); }
 
 	void add(const ObjData::shared_ptr &object);
 	void remove(ObjData *object);

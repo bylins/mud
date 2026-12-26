@@ -6,7 +6,7 @@
 #ifndef BYLINS_ENGINE_UI_LOGIN_H_
 #define BYLINS_ENGINE_UI_LOGIN_H_
 
-class DescriptorData;
+struct DescriptorData;
 
 // Drive one line of input for a connection that is NOT yet in the game (login / menus / char creation).
 void ProcessLoginInput(DescriptorData *d, char *argument);   // was nanny()

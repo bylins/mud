@@ -40,7 +40,7 @@ struct ParseFilter {
 	bool init_rent(const char *str);
 	bool init_remorts(const char *str);
 	bool init_weap_class(const char *str);
-	bool init_affect(char *str, size_t str_len);
+	bool init_affect(char *str, size_t str_len, size_t str_size);
 	bool init_realtime(const char *str);
 	bool init_profession(const char *str);
 	size_t affects_cnt() const;

@@ -84,9 +84,18 @@ TEST_F(LuaMobEventsTest, ActPassesParticipantsTargetAndArgument) {
 // Через настоящий разбор act(): $O и $P -- предмет, он должен попасть в ctx.target, а не в
 // ctx.victim. Раньше perform_act клал указатель на предмет в dg_victim как персонажа.
 TEST_F(LuaMobEventsTest, ActFromPerformActPutsObjectArgumentIntoTarget) {
+	// perform_act проверяет видимость участников и предметов, поэтому им нужна
+	// настоящая комната: у новых CharData in_room равен UNDEFINED_ROOM_VNUM (-1).
+	auto *room = MakeRoom();
+	const auto room_rnum = GetRoomRnum(room->vnum);
+	owner_->in_room = room_rnum;
+	actor_->in_room = room_rnum;
+
 	auto *knife = MakeObject();
 	auto bag = world_objects.create_raw_from_prototype_by_rnum(obj_proto.get_rnum(921001));
 	ASSERT_TRUE(bag);
+	knife->set_in_room(room_rnum);
+	bag->set_in_room(room_rnum);
 	auto *trigger = AttachToOwner(8023, MTRIG_ACT, 0,
 		SetResult("object", "ctx.object and ctx.object.id or 0")
 		+ SetResult("target", "ctx.target and ctx.target.id or 0")

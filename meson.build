@@ -1,8 +1,6 @@
 project('bylins', 'cpp',
-    # issue.versioning: major.minor.patch from the explicit repo-root VERSION file (single
-    # source of truth). The runtime string appends the commit count (see generate_version.py).
     version: run_command('cat', files('VERSION.txt'), check: false).stdout().strip(),
-    default_options: ['cpp_std=c++20', 'buildtype=plain', 'warning_level=2', 'unity=on']
+    default_options: ['cpp_std=c++20', 'buildtype=plain', 'warning_level=2', 'werror=true', 'unity=on']
 )
 
 cpp = meson.get_compiler('cpp')
@@ -14,15 +12,6 @@ dependencies = []
 
 build_profile = get_option('build_profile')
 
-# hunt: собираем ровно как release, но с -D_FORTIFY_SOURCE=3 -- ловец переполнений в
-# sprintf/strcpy/memcpy и т.п., падает в момент записи за границу с бэктрейсом. Дальше
-# ведём себя как release.
-#
-# Уровень 3 (нужен gcc 12+) отличается от 2 тем, что берёт размер цели не только когда он
-# известен на этапе компиляции, но и через __builtin_dynamic_object_size -- то есть видит
-# буферы, выделенные в рантайме, а не только char buf[N]. Замеры: на чистой строковой
-# молотилке 2 даёт +21%, 3 даёт +30% к времени; на загрузке мира разница между ними тонет
-# в шуме между прогонами.
 fortify_source = false
 if build_profile == 'hunt'
     build_profile = 'release'
@@ -31,8 +20,6 @@ endif
 
 buildtype = {'release': 'Release', 'debug': 'Debug', 'dev': 'Dev', 'fasttest': 'FastTest', 'custom': 'Custom'}[build_profile]
 if fortify_source
-    # hunt ведёт себя как release, но в версии/summary помечаем отдельно, чтобы было
-    # видно, что бинарь собран с _FORTIFY_SOURCE (иначе писал бы "Release").
     buildtype = 'Hunt'
 endif
 
@@ -52,26 +39,22 @@ profile_target_opts = {
 }[build_profile]
 
 if cpp.get_argument_syntax() == 'gcc'
+    debug_flags = []
+    if host_system == 'darwin' and cpp.get_id() == 'gcc'
+        debug_flags = ['-ggdb2']
+    else
+        debug_flags = ['-ggdb3']
+    endif
     if build_profile in ['release', 'debug']
-        project_args += ['-ggdb3']
+        project_args += debug_flags
     elif build_profile == 'fasttest'
         project_args += ['-Ofast']
     endif
     project_args += ['-Wno-format-truncation']
-
-    # Переполнение буфера строкой формата -- ошибка, а не предупреждение. Компилятор считает,
-    # сколько байт запишет sprintf, и сравнивает с размером буфера; предупреждение об этом
-    # входит в -Wall и лежало в логе сборки, пока по нему не начали падать боевые процессы
-    # (#3751, #3752): русский текст в UTF-8 занимает вдвое больше, чем занимал в KOI8-R,
-    # и фразы, укладывавшиеся впритык, перестали влезать. Числа в коде при этом нет -- растёт
-    # сам литерал, поэтому глазами и грепом такое не ищется, а компилятором ищется даром.
-    #
-    # Уровень по умолчанию, не =2: тот цепляется к теоретической оценке ширины %f.
     if cpp.has_argument('-Werror=format-overflow')
         project_args += ['-Werror=format-overflow']
     endif
     if fortify_source
-        # -U на случай, если тулчейн уже определил _FORTIFY_SOURCE (иначе redefine-варнинг)
         project_args += ['-U_FORTIFY_SOURCE', '-D_FORTIFY_SOURCE=3']
     endif
     if host_system != 'windows' and build_profile != 'fasttest'
@@ -85,7 +68,7 @@ if cpp.get_argument_syntax() == 'gcc'
 endif
 
 if get_option('with_asan')
-  profile_target_opts += ['b_sanitize=address']
+    profile_target_opts += ['b_sanitize=address']
 endif
 
 if cpp.get_argument_syntax() == 'msvc' and build_profile in ['debug', 'dev']
@@ -94,17 +77,15 @@ endif
 
 if host_system == 'windows'
     project_args += '-D_SCL_SECURE_NO_WARNINGS'
+    add_global_arguments('-D_CRT_SECURE_NO_WARNINGS=', language: ['c', 'cpp'])
+    add_global_arguments('-D_CRT_SECURE_NO_WARNINGS=', language: ['c', 'cpp'], native: true)
     dependencies += cpp.find_library('dbghelp')
     if cpp.get_id() != 'msvc'
         dependencies += cpp.find_library('ws2_32')
     endif
 endif
 
-
 cpu = host_machine.cpu_family()
-# GNU-driver compilers only. clang-cl (get_id()=='clang-cl') takes its arch from the MSVC
-# environment; handing it the GNU -m64 flag confused the target and stripped __vector_size__
-# from clang's own intrinsic types (mmintrin.h). MSVC/clang-cl use get_argument_syntax()=='msvc'.
 if cpp.get_argument_syntax() != 'msvc'
     if cpu == 'x86_64'
         project_args += '-m64'
@@ -115,9 +96,12 @@ endif
 
 if host_system == 'windows'
     if cpp.get_argument_syntax() == 'msvc'   # MSVC and clang-cl
-        project_args += ['/MP', '/bigobj', '-DFMT_UNICODE=0', '/external:anglebrackets', '/external:W0']
+        project_args += ['/bigobj', '-DFMT_UNICODE=0']
         if cpp.get_id() == 'msvc'
-            project_args += ['/source-charset:utf-8', '/execution-charset:utf-8']
+            project_args += [
+                '/MP', '/external:anglebrackets', '/external:W0',
+                '/source-charset:utf-8', '/execution-charset:utf-8',
+            ]
         endif
     elif cpp.get_id() == 'gcc' or cpp.get_id() == 'clang'
         project_args += ['-Wa,-mbig-obj', '-D__USE_MINGW_ANSI_STDIO=1']
@@ -126,18 +110,98 @@ endif
 
 linker_choice = get_option('linker')
 if linker_choice != ''
-    add_project_link_arguments('-fuse-ld=' + linker_choice, language: 'cpp')
+    add_project_link_arguments('-fuse-ld=' + linker_choice, language: ['c', 'cpp'])
+endif
+
+threads_dep = dependency('threads', required: true)
+dependencies += threads_dep
+
+has_epoll_opt = get_option('has_epoll')
+epoll_enabled = false
+
+if has_epoll_opt
+    if host_system == 'linux'
+        epoll_enabled = true
+    elif host_system != 'windows'
+        epoll_shim_dep = dependency('epoll-shim-interpose', required: false)
+        if not epoll_shim_dep.found()
+            epoll_shim_dep = dependency('epoll-shim', required: false)
+        endif
+        if epoll_shim_dep.found()
+            epoll_enabled = true
+            dependencies += epoll_shim_dep
+            message('Using epoll via epoll-shim on ' + host_system)
+        else
+            warning('has_epoll enabled but epoll-shim not found on ' + host_system + '. Install libepoll-shim / epoll-shim.')
+        endif
+    endif
+endif
+
+if epoll_enabled
+    project_args += '-DHAS_EPOLL'
+endif
+
+admin_api_opt = get_option('admin_api')
+if admin_api_opt and host_system == 'windows'
+    error('admin_api is not supported on Windows: it requires Unix domain sockets. Reconfigure with -Dadmin_api=false')
+endif
+if admin_api_opt and not epoll_enabled
+    error('admin_api requires epoll support')
+endif
+if admin_api_opt
+    project_args += '-DENABLE_ADMIN_API'
+endif
+
+crypt_opt = get_option('crypt')
+crypt_opts = ['default_library=static', 'optimization=2']
+if build_profile in ['dev', 'fasttest'] and crypt_opt == 'auto'
+    crypt_opt = 'disabled'
+endif
+
+has_crypt = false
+if crypt_opt == 'disabled'
+    project_args += '-DNOCRYPT'
+else
+    crypt_needed = true
+    if crypt_opt == 'builtin'
+        crypt_sub = subproject('crypt', default_options: crypt_opts)
+        crypt_dep = crypt_sub.get_variable('crypt_dep')
+    else
+        crypt_needed = not cpp.has_function('crypt', prefix: '#include <unistd.h>')
+        if not crypt_needed
+            message('crypt() found in system library, no libcrypt needed')
+        elif crypt_opt == 'system'
+            crypt_dep = dependency('libcrypt', 'libxcrypt', required: false, allow_fallback: false)
+            if not crypt_dep.found()
+                crypt_dep = cpp.find_library('crypt', required: true)
+            endif
+        else
+            crypt_dep = dependency('libcrypt', 'libxcrypt', required: false, allow_fallback: false)
+            if not crypt_dep.found()
+                crypt_dep = cpp.find_library('crypt', required: false)
+            endif
+            if not crypt_dep.found()
+                crypt_sub = subproject('crypt', default_options: crypt_opts)
+                crypt_dep = crypt_sub.get_variable('crypt_dep')
+            endif
+        endif
+    endif
+    if crypt_needed and crypt_dep.found()
+        dependencies += crypt_dep
+    endif
+    has_crypt = true
 endif
 
 zlib_opt = get_option('zlib')
+zlib_opts = ['default_library=static', 'tests=disabled', 'unity=off', 'optimization=2']
 if zlib_opt != 'disabled'
     if zlib_opt == 'builtin'
-        zlib_sub = subproject('zlib', default_options: ['default_library=static', 'tests=disabled', 'unity=off', 'optimization=2'])
+        zlib_sub = subproject('zlib', default_options: zlib_opts)
         zlib_dep = zlib_sub.get_variable('zlib_dep')
     elif zlib_opt == 'system'
         zlib_dep = dependency('zlib', required: true, allow_fallback: false)
     else
-        zlib_dep = dependency('zlib', required: true, fallback: ['zlib', 'zlib_dep'], default_options: ['default_library=static', 'tests=disabled', 'unity=off', 'optimization=2'])
+        zlib_dep = dependency('zlib', required: true, fallback: ['zlib', 'zlib_dep'], default_options: zlib_opts)
     endif
     project_args += '-DHAVE_ZLIB'
     dependencies += zlib_dep
@@ -157,80 +221,59 @@ if iconv_opt != 'disabled'
     dependencies += iconv_dep
 endif
 
-telegram_opt = get_option('telegram')
-if telegram_opt != 'disabled'
-    if telegram_opt == 'builtin'
-        curl_sub = subproject('curl', default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
-        curl_dep = curl_sub.get_variable('curl_dep')
-        ssl_sub = subproject('openssl', default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
-        ssl_dep = ssl_sub.get_variable('openssl_dep')
-    elif telegram_opt == 'system'
-        curl_dep = dependency('libcurl', required: true, allow_fallback: false)
-        ssl_dep = dependency('openssl', required: true, allow_fallback: false)
-    else
-        curl_dep = dependency('libcurl', required: true, fallback: ['curl', 'curl_dep'], default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
-        ssl_dep = dependency('openssl', required: true, fallback: ['openssl', 'openssl_dep'], default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
-    endif
-    project_args += '-DHAVE_TG'
-    dependencies += [curl_dep, ssl_dep]
-endif
+fort_opts = ['default_library=static', 'optimization=2']
+fort_sub = subproject('libfort', default_options: fort_opts)
+fort_dep = fort_sub.get_variable('fort_dep')
+dependencies += fort_dep
 
-boost_opt = get_option('boost')
-if boost_opt != 'disabled'
-    boost_modules = ['system', 'filesystem']
-    if host_system == 'windows'
-        boost_modules += 'locale'
-    endif
-    if get_option('scripting')
-        python_dep = dependency('python3', version: '>=3.4')
-        project_args += '-DWITH_SCRIPTING'
-        dependencies += python_dep
-        boost_modules += 'python3'
-    endif
-    if boost_opt == 'builtin'
-        boost_sub = subproject('boost')
-        boost_dep = boost_sub.get_variable('boost_dep')
-    elif boost_opt == 'system'
-        boost_dep = dependency('boost', modules: boost_modules, required: true, allow_fallback: false)
-    else
-        boost_dep = dependency('boost', modules: boost_modules, required: true, fallback: ['boost', 'boost_dep'])
-    endif
-    dependencies += boost_dep
-    if host_system != 'cygwin'
-        project_args += '-DBOOST_PYTHON_STATIC_LIB'
-    endif
-endif
-
-has_crypt = false
-if get_option('nocrypt') or build_profile in ['dev', 'fasttest']
-    project_args += '-DNOCRYPT'
+fmt_opt = get_option('fmt')
+fmt_opts = ['default_library=static', 'warning_level=0', 'optimization=2']
+if fmt_opt == 'builtin'
+    fmt_sub = subproject('fmt', default_options: fmt_opts)
+    fmt_dep = fmt_sub.get_variable('fmt_dep')
+elif fmt_opt == 'system'
+    fmt_dep = dependency('fmt', required: true, allow_fallback: false)
 else
-    libcrypt = cpp.find_library('crypt', required: false)
-    if libcrypt.found()
-        dependencies += libcrypt
-        has_crypt = true
-    elif cpp.has_function('crypt', prefix: '#include <unistd.h>')
-        message('crypt() found in system library, no libcrypt needed')
-        has_crypt = true
-    else
-        warning('crypt() not found, building without crypt support')
-        project_args += '-DNOCRYPT'
-    endif
+    fmt_dep = dependency('fmt', required: true, fallback: ['fmt', 'fmt_dep'], default_options: fmt_opts)
 endif
+dependencies += fmt_dep
 
-threads_dep = dependency('threads')
-dependencies += threads_dep
+pugixml_opt = get_option('pugixml')
+pugixml_opts = ['default_library=static', 'tests=false', 'optimization=2']
+if pugixml_opt == 'builtin'
+    pugixml_sub = subproject('pugixml', default_options: pugixml_opts)
+    pugixml_dep = pugixml_sub.get_variable('pugixml_dep')
+elif pugixml_opt == 'system'
+    pugixml_dep = dependency('pugixml', required: true, allow_fallback: false)
+else
+    pugixml_dep = dependency('pugixml', required: true, fallback: ['pugixml', 'pugixml_dep'], default_options: pugixml_opts)
+endif
+dependencies += pugixml_dep
+
+nlohmann_json_opt = get_option('nlohmann_json')
+nlohmann_json_opts = ['MultipleHeaders=false']
+if nlohmann_json_opt == 'builtin'
+    nlohmann_json_sub = subproject('nlohmann_json', default_options: nlohmann_json_opts)
+    nlohmann_json_dep = nlohmann_json_sub.get_variable('nlohmann_json_dep')
+elif nlohmann_json_opt == 'system'
+    nlohmann_json_dep = dependency('nlohmann_json', required: true, allow_fallback: false)
+else
+    nlohmann_json_dep = dependency('nlohmann_json', required: true, fallback: ['nlohmann_json', 'nlohmann_json_dep'], default_options: nlohmann_json_opts)
+endif
+dependencies += nlohmann_json_dep
 
 luajit_opt = get_option('luajit')
+luajit_opts = ['default_library=static', 'luajit=false', 'warning_level=0', 'optimization=2']
 lua_formatter_enabled = false
+emmylua_status = 'unused'
 if luajit_opt != 'disabled'
     if luajit_opt == 'builtin'
-        luajit_sub = subproject('luajit', default_options: ['default_library=static', 'luajit=false'])
+        luajit_sub = subproject('luajit', default_options: luajit_opts)
         luajit_dep = dependency('luajit')
     elif luajit_opt == 'system'
         luajit_dep = dependency('luajit', required: true, allow_fallback: false)
     else
-        luajit_dep = dependency('luajit', required: true, fallback: ['luajit'], default_options: ['default_library=static', 'luajit=false'])
+        luajit_dep = dependency('luajit', required: true, fallback: ['luajit'], default_options: luajit_opts)
     endif
     meson.override_dependency('lua', luajit_dep)
     sol2_root = get_option('sol2_root')
@@ -250,49 +293,48 @@ if luajit_opt != 'disabled'
     project_args += '-DWITH_LUAJIT_PROTOTYPE'
     dependencies += [luajit_dep, sol2_dep]
     if get_option('lua_formatter')
-        emmy_dep = dependency(
-            'emmyluacodestyle',
-            fallback: ['emmyluacodestyle', 'emmyluacodestyle_dep'],
-            # optimization выставляем явно: верхний уровень собирается с buildtype=plain,
-            # и без этого подпроект получает вообще никакого -O (issue: см. tools/check_build_optimization.py)
-            default_options: ['warning_level=0', 'optimization=2'],
-        )
+        emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']
+        emmylua_opt = get_option('emmylua')
+        emmylua_status = emmylua_opt
+        if emmylua_opt == 'builtin'
+            emmylua_sub = subproject('emmyluacodestyle', default_options: emmylua_opts)
+            emmy_dep = emmylua_sub.get_variable('emmyluacodestyle_dep')
+        elif emmylua_opt == 'system'
+            emmy_dep = dependency('emmyluacodestyle', required: true, allow_fallback: false)
+        else
+            emmy_dep = dependency('emmyluacodestyle', required: true, fallback: ['emmyluacodestyle', 'emmyluacodestyle_dep'], default_options: emmylua_opts)
+        endif        
         dependencies += emmy_dep
         project_args += '-DWITH_LUA_FORMATTER'
         lua_formatter_enabled = true
     endif
 endif
 
-# Admin API
-admin_api_opt = get_option('admin_api')
-if admin_api_opt
-    project_args += '-DENABLE_ADMIN_API'
-endif
-
 sqlite_opt = get_option('sqlite')
+sqlite_opts = ['default_library=static', 'optimization=2']
 if sqlite_opt != 'disabled'
     if sqlite_opt == 'builtin'
-        sqlite_sub = subproject('sqlite3', default_options: ['optimization=2'])
+        sqlite_sub = subproject('sqlite3', default_options: sqlite_opts)
         sqlite_dep = sqlite_sub.get_variable('sqlite3_dep')
     elif sqlite_opt == 'system'
         sqlite_dep = dependency('sqlite3', required: true, allow_fallback: false)
     else
-        sqlite_dep = dependency('sqlite3', required: true, fallback: ['sqlite3', 'sqlite3_dep'])
+        sqlite_dep = dependency('sqlite3', required: true, fallback: ['sqlite3', 'sqlite3_dep'], default_options: sqlite_opts)
     endif
     project_args += '-DHAVE_SQLITE'
     dependencies += sqlite_dep
 endif
 
-
 yaml_opt = get_option('yaml')
+yaml_opts = ['default_library=static', 'tests=disabled', 'optimization=2']
 if yaml_opt != 'disabled'
     if yaml_opt == 'builtin'
-        yaml_sub = subproject('yaml-cpp', default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
+        yaml_sub = subproject('yaml-cpp', default_options: yaml_opts)
         yaml_dep = yaml_sub.get_variable('yaml_cpp_dep')
     elif yaml_opt == 'system'
         yaml_dep = dependency('yaml-cpp', required: true, allow_fallback: false)
     else
-        yaml_dep = dependency('yaml-cpp', required: true, fallback: ['yaml-cpp', 'yaml_cpp_dep'], default_options: ['default_library=static', 'tests=disabled', 'optimization=2'])
+        yaml_dep = dependency('yaml-cpp', required: true, fallback: ['yaml-cpp', 'yaml_cpp_dep'], default_options: yaml_opts)
     endif
     project_args += '-DHAVE_YAML'
     dependencies += yaml_dep
@@ -301,15 +343,7 @@ endif
 otel_opt = get_option('otel')
 if otel_opt == 'builtin'
     error('-Dotel=builtin не поддерживается: subproject opentelemetry-cpp отсутствует, используйте -Dotel=system')
-endif
-if otel_opt != 'disabled'
-    # opentelemetry-cpp ищется через pkg-config, а не через cmake-конфиги:
-    # в них есть generator expressions ($<LINK_ONLY:...>, $<PLATFORM_ID:...>),
-    # которые meson не умеет раскрывать и на которые ругается при setup.
-    # У upstream .pc-файлов неполные Requires (нет protobuf и curl), а для
-    # opentelemetry_proto и opentelemetry_http_client_curl .pc не ставится
-    # вовсе -- эти зависимости добираем ниже вручную. Порядок важен для
-    # статической линковки: сначала экспортёры, потом то, от чего они зависят.
+elif otel_opt != 'disabled'
     otel_pc_modules = [
         'opentelemetry_exporter_otlp_http',
         'opentelemetry_exporter_otlp_http_metric',
@@ -327,54 +361,14 @@ if otel_opt != 'disabled'
         otel_deps += dependency(otel_module, method: 'pkg-config', required: true)
     endforeach
     otel_libdir = otel_deps[-1].get_variable(pkgconfig: 'libdir')
-    cxx = meson.get_compiler('cpp')
-    otel_proto_dep = cxx.find_library('opentelemetry_proto', dirs: [otel_libdir], required: true)
-    otel_curl_client_dep = cxx.find_library('opentelemetry_http_client_curl', dirs: [otel_libdir], required: true)
-    protobuf_dep = dependency('protobuf', method: 'pkg-config', required: true)
+    otel_proto_dep = cpp.find_library('opentelemetry_proto', dirs: [otel_libdir], required: true)
+    otel_curl_client_dep = cpp.find_library('opentelemetry_http_client_curl', dirs: [otel_libdir], required: true)
+    protobuf_dep = dependency('protobuf', required: true)
     curl_dep = dependency('libcurl', required: true, allow_fallback: false)
     project_args += '-DWITH_OTEL'
     dependencies += otel_deps + [otel_proto_dep, otel_curl_client_dep, protobuf_dep, curl_dep]
 endif
 
-has_epoll_opt = get_option('has_epoll')
-epoll_enabled = false
-if has_epoll_opt
-    if host_system == 'linux'
-        epoll_enabled = true
-    elif host_system == 'freebsd'
-        epoll_shim_dep = dependency('epoll-shim-interpose', required: false)
-        if epoll_shim_dep.found()
-            epoll_enabled = true
-            dependencies += epoll_shim_dep
-            message('Using epoll via libepoll-shim')
-        else
-            warning('has_epoll enabled but libepoll-shim not found. Install it with: pkg install libepoll-shim')
-        endif
-    else
-        epoll_enabled = false
-    endif
-endif
-if epoll_enabled
-    project_args += '-DHAS_EPOLL'
-endif
-
-fmt_opt = get_option('fmt')
-if fmt_opt == 'builtin'
-    fmt_sub = subproject('fmt', default_options: ['default_library=static', 'optimization=2'])
-    fmt_dep = fmt_sub.get_variable('fmt_dep')
-elif fmt_opt == 'system'
-    fmt_dep = dependency('fmt', required: true, allow_fallback: false)
-else
-    fmt_dep = dependency('fmt', required: true, fallback: ['fmt', 'fmt_dep'], default_options: ['default_library=static', 'optimization=2'])
-endif
-
-subdir('src/third_party_libs/libfort')
-dependencies += [fmt_dep, fort_dep]
-
-# Исходники обязаны быть в UTF-8 (issue #3681). Дерево, выкаченное до флипа, при
-# переключении ветки остаётся в KOI8-R -- git молчит, дерево числится чистым, а
-# собранный отсюда бинарь получает кои-восьмые строковые литералы, и движок расходится
-# сам с собой. Ловим это здесь, а не по кракозябрам в логе боевого сервера.
 encoding_check = run_command(py3, files('tools/meson/check_sources_utf8.py'), meson.project_source_root(), check: false)
 if encoding_check.returncode() != 0
     error(encoding_check.stdout().strip())
@@ -390,6 +384,9 @@ feature_flags = []
 if admin_api_opt
     feature_flags += 'admin_api'
 endif
+if has_crypt
+    feature_flags += 'crypt'
+endif
 if yaml_opt != 'disabled'
     feature_flags += 'yaml'
 endif
@@ -399,13 +396,8 @@ endif
 if luajit_opt != 'disabled'
     feature_flags += 'luajit'
 endif
-# issue: флаг показывался только в сводке meson setup, а в строку версии не попадал --
-# по выводу version нельзя было понять, собран ли форматтер.
 if lua_formatter_enabled
     feature_flags += 'lua_formatter'
-endif
-if telegram_opt != 'disabled'
-    feature_flags += 'telegram'
 endif
 if otel_opt != 'disabled'
     feature_flags += 'otel'
@@ -429,14 +421,6 @@ compiler_id = '@0@ @1@ (@2@-@3@)'.format(
     host_machine.system(),
 )
 
-# Ревизия попадала в бинарь на одну сборку позже. version.cpp -- сгенерированный
-# исходник, а meson включает такие в unity-блок и вешает их на объект ЗАВИСИМОСТЬЮ
-# ПОРЯДКА (`|| version.cpp`): «сначала сгенерируй», но не «пересоберись, если
-# изменилось». Дальше всё решал момент: ninja считает объект чистым на разборе
-# графа, когда version.cpp ещё со старой ревизией, и только потом запускает
-# генератор. Изменение уезжало в следующую сборку -- отсюда «ревизия старая, пока
-# не сотрёшь бинарь». Лечится ниже отдельной целью с выключенным unity: там
-# version.cpp -- настоящий вход компиляции, и порядок внутри одной сборки верный.
 version_cpp = custom_target('version_gen',
   input: 'src/version.cpp.in',
   output: 'version.cpp',
@@ -672,7 +656,6 @@ main_sources = files(
   'src/gameplay/mechanics/player_races.cpp',
   'src/gameplay/mechanics/pc_race_messages.cpp',
   'src/administration/privilege.cpp',
-  'src/third_party_libs/pugixml/pugixml.cpp',
   'src/gameplay/quests/quested.cpp',
   'src/utils/random.cpp',
   'src/engine/olc/redit.cpp',
@@ -770,7 +753,6 @@ main_sources = files(
   'src/gameplay/skills/track.cpp',
   'src/engine/ui/cmd/do_flee.cpp',
   'src/engine/ui/cmd/do_hire.cpp',
-  'src/engine/ui/cmd/do_telegram.cpp',
   'src/engine/ui/cmd_god/do_stat.cpp',
   'src/engine/ui/cmd_god/do_godtest.cpp',
   'src/engine/ui/cmd/do_learn.cpp',
@@ -1044,10 +1026,11 @@ main_sources = files(
   'src/engine/db/yaml_error_context.cpp',
   'src/engine/db/composite_world_data_source.cpp',
   # Crafting
-  'src/gameplay/crafting/craft_commands.cpp',
-  'src/gameplay/crafting/craft.cpp',
-  'src/gameplay/crafting/craft_logger.cpp',
-  'src/gameplay/crafting/craft_static.cpp'
+  # выключим до востребования
+  # 'src/gameplay/crafting/craft_commands.cpp',
+  # 'src/gameplay/crafting/craft.cpp',
+  # 'src/gameplay/crafting/craft_logger.cpp',
+  # 'src/gameplay/crafting/craft_static.cpp'
 )
 
 msdp_sources = files(
@@ -1057,10 +1040,6 @@ msdp_sources = files(
     'src/engine/network/msdp/msdp_reporters.cpp',
     'src/engine/network/msdp/msdp_senders.cpp'
 )
-
-if get_option('scripting')
-    main_sources += files('src/engine/scripting/scripting.cpp')
-endif
 
 if admin_api_opt
     main_sources += files(
@@ -1102,11 +1081,6 @@ if use_pch
     pch_headers = ['src/pch.h']
 endif
 
-# Отдельная цель ради unity=off: только так сгенерированный version.cpp становится
-# прямым входом компиляции, а не зависимостью порядка (см. version_gen выше).
-# link_whole вкладывает объект прямо в libcircle -- иначе две статические библиотеки
-# ссылались бы друг на друга (version.cpp зовёт SendMsgToChar, а ShowBuildInfo зовут
-# из команд), и порядок архивов при линковке стал бы важен.
 version_lib = static_library('circle_version',
     version_cpp,
     include_directories: include_directories('src'),
@@ -1133,7 +1107,18 @@ circle_dep = declare_dependency(
 )
 
 gtest_opt = get_option('gtest')
+gtest_opts = ['default_library=static', 'optimization=2']
+gtest_status = 'unused'
 if get_option('build_tests')
+    if gtest_opt == 'builtin'
+        gtest_sub = subproject('gtest', default_options: gtest_opts)
+        gtest_dep = gtest_sub.get_variable('gtest_dep')
+    elif gtest_opt == 'system'
+        gtest_dep = dependency('gtest', required: true, allow_fallback: false)
+    else
+        gtest_dep = dependency('gtest', required: true, fallback: ['gtest', 'gtest_dep'], default_options: gtest_opts)
+    endif
+    gtest_status = gtest_opt
     subdir('tests')
 endif
 
@@ -1174,7 +1159,6 @@ summary({
     'Unity build': get_option('unity'),
     'Coverage':        get_option('b_coverage'),
     'ASan':            get_option('with_asan'),
-    'Scripting':       get_option('scripting'),
     'Crypt': has_crypt,
     'Admin API':       get_option('admin_api'),
     'Epoll':           epoll_enabled,
@@ -1184,13 +1168,15 @@ summary({
 summary({
     'zlib':            zlib_opt,
     'iconv':           iconv_opt,
-    'Boost':           boost_opt,
+    'crypt': crypt_opt,
     'fmt':             fmt_opt,
-    'gtest':             gtest_opt,
+    'pugixml': pugixml_opt,
+    'nlohmann_json': nlohmann_json_opt,
+    'gtest':             gtest_status,
     'LuaJIT':          luajit_opt,
     'Lua formatter':   lua_formatter_enabled,
+    'emmyluacodestyle': emmylua_status,
     'SQLite':          sqlite_opt,
     'YAML':            yaml_opt,
-    'Telegram':        telegram_opt,
     'OpenTelemetry':   otel_opt,
 }, section: 'Dependencies')

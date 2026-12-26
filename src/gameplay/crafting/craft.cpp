@@ -15,7 +15,7 @@
 #include "utils/xml_loading_helper.h"
 #include "utils/utils_parse.h"
 #include "engine/db/db.h"
-#include "third_party_libs/pugixml/pugixml.h"
+#include <pugixml.hpp>
 #include "utils/utils_time.h"
 
 #include <filesystem>

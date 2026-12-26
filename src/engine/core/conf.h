@@ -141,8 +141,6 @@ void gettimeofday(struct timeval *t, void *dummy);
 // #undef size_t
 // Define to `int' if <sys/types.h> doesn't define.
 // #undef ssize_t
-#define BOOST_NO_MT
-#define BOOST_DISABLE_THREADS
 
 #ifndef HAVE_ZLIB
 struct z_stream;

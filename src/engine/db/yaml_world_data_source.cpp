@@ -896,7 +896,7 @@ ZoneData YamlWorldDataSource::ParseZoneFile(const std::string &file_path)
 	// Load zone groups (typeA and typeB)
 	if (root["typeA_zones"] && root["typeA_zones"].IsSequence())
 	{
-		zone.typeA_count = root["typeA_zones"].size();
+		zone.typeA_count = static_cast<int>(root["typeA_zones"].size());
 		CREATE(zone.typeA_list, zone.typeA_count);
 		int i = 0;
 		for (const auto &z : root["typeA_zones"])
@@ -907,7 +907,7 @@ ZoneData YamlWorldDataSource::ParseZoneFile(const std::string &file_path)
 
 	if (root["typeB_zones"] && root["typeB_zones"].IsSequence())
 	{
-		zone.typeB_count = root["typeB_zones"].size();
+		zone.typeB_count = static_cast<int>(root["typeB_zones"].size());
 		CREATE(zone.typeB_list, zone.typeB_count);
 		CREATE(zone.typeB_flag, zone.typeB_count);
 		int i = 0;
@@ -933,10 +933,10 @@ void YamlWorldDataSource::LoadZonesParallel()
 		return;
 	}
 
-	int zone_count = zone_vnums.size();
+	size_t zone_count = zone_vnums.size();
 	zone_table.reserve(zone_count + dungeons::kNumberOfZoneDungeons);
 	zone_table.resize(zone_count);
-	log("   %d zones, %zd bytes.", zone_count, sizeof(ZoneData) * zone_count);
+	log("   %zu zones, %zu bytes.", zone_count, sizeof(ZoneData) * zone_count);
 
 	// Sort zone vnums to match Legacy loader order (CRITICAL for checksums)
 	std::sort(zone_vnums.begin(), zone_vnums.end());
@@ -1001,7 +1001,7 @@ void YamlWorldDataSource::LoadZonesParallel()
 	log("   [yaml-timing] zones (threads=%zu): total=%.1f ms | discovery=%.1f | "
 		"parallel-parse=%.1f | merge/post=%.1f",
 		m_num_threads, total_ms, disc_ms, par_ms, total_ms - disc_ms - par_ms);
-	log("Loaded %d zones from YAML (parallel).", zone_count);
+	log("Loaded %zu zones from YAML (parallel).", zone_count);
 }
 
 void YamlWorldDataSource::EnsureThreadPool()
@@ -1207,7 +1207,7 @@ void YamlWorldDataSource::LoadZoneCommands(ZoneData &zone, const YAML::Node &com
 		return;
 	}
 
-	int cmd_count = commands_node.size();
+	size_t cmd_count = commands_node.size();
 	CREATE(zone.cmd, cmd_count + 1);
 
 	int idx = 0;
@@ -2764,7 +2764,7 @@ std::vector<std::string> YamlWorldDataSource::ConvertFlagsToNames(const FlagsT &
 		{
 			if (plane_bits & (1 << bit))
 			{
-				int bit_index = plane * 30 + bit;
+				int bit_index = static_cast<int>(plane) * 30 + bit;
 
 				std::string flag_name;
 				for (const auto &[name, value] : entries)

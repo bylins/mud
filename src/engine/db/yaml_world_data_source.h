@@ -22,7 +22,7 @@
 class ZoneData;
 struct RoomData;
 class CharData;
-struct Trigger;
+class Trigger;
 class CObjectPrototype;
 class YamlScalarSafeEmitter;
 

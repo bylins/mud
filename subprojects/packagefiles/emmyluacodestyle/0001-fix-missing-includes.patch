@@ -1,0 +1,12 @@
+diff --git a/CodeFormatCore/include/CodeFormatCore/Diagnostic/Spell/CodeSpellChecker.h b/CodeFormatCore/include/CodeFormatCore/Diagnostic/Spell/CodeSpellChecker.h
+index 3679837..58fd422 100644
+--- a/CodeFormatCore/include/CodeFormatCore/Diagnostic/Spell/CodeSpellChecker.h
++++ b/CodeFormatCore/include/CodeFormatCore/Diagnostic/Spell/CodeSpellChecker.h
+@@ -8,6 +8,7 @@
+ #include <set>
+ #include <unordered_map>
+ #include <vector>
++#include <algorithm>
+ 
+ class DiagnosticBuilder;
+ 

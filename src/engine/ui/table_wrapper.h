@@ -23,7 +23,7 @@
 #ifndef BYLINS_SRC_UTILS_TABLE_WRAPPER_H_
 #define BYLINS_SRC_UTILS_TABLE_WRAPPER_H_
 
-#include "third_party_libs/libfort/fort.hpp"
+#include <fort.hpp>
 
 class CharData;
 

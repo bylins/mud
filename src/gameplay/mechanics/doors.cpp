@@ -272,7 +272,7 @@ void do_doorcmd(CharData *ch, ObjData *obj, int door, EDoorScmd scmd) {
 					 EDirection::kUp};
 	char local_buf[kMaxStringLength]; // строка, в которую накапливается совершенное действо
 	// пишем начало строки - кто чё сделал
-	sprintf(local_buf, "$n %s ", cmd_door[scmd]);
+	snprintf(local_buf, sizeof(local_buf), "$n %s ", cmd_door[scmd]);
 
 	if (AFF_FLAGGED(ch, EAffect::kDeafness))
 		deaf = true;
@@ -391,12 +391,14 @@ void do_doorcmd(CharData *ch, ObjData *obj, int door, EDoorScmd scmd) {
 			if (back)
 				LOCK_DOOR(other_room, obj, rev_dir[door]);
 			SendMsgToChar("Замок очень скоро поддался под вашим натиском.\r\n", ch);
-			strcpy(local_buf, "$n умело взломал$g ");
+        const char* msg = "$n умело взломал$g ";
+			snprintf(local_buf, sizeof(local_buf), "%s", msg);
 			break;
 	}
 
 	// Notify the room
-	sprintf(local_buf + strlen(local_buf), "%s.", (obj) ? "$o3" : (EXIT(ch, door)->vkeyword ? "$F" : "дверь"));
+  size_t buf_len = strlen(local_buf);
+	snprintf(local_buf + buf_len, sizeof(local_buf) - buf_len, "%s.", (obj) ? "$o3" : (EXIT(ch, door)->vkeyword ? "$F" : "дверь"));
 	if (!obj || (obj->get_in_room() != kNowhere)) {
 		act(local_buf, false, ch, obj, obj ? nullptr : EXIT(ch, door)->vkeyword, kToRoom);
 	}
@@ -405,7 +407,8 @@ void do_doorcmd(CharData *ch, ObjData *obj, int door, EDoorScmd scmd) {
 	if ((scmd == kScmdOpen || scmd == kScmdClose) && back) {
 		const auto &people = world[EXIT(ch, door)->to_room()]->people;
 		if (!people.empty()) {
-			sprintf(local_buf + strlen(local_buf) - 1, " с той стороны.");
+        size_t buf_len = strlen(local_buf);
+			snprintf(local_buf + buf_len - 1, sizeof(local_buf) - buf_len + 1, " с той стороны.");
 			int allowed_items_remained = 1000;
 			for (const auto to : people) {
 				if (0 == allowed_items_remained) {

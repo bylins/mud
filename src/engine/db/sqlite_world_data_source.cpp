@@ -597,7 +597,7 @@ void SaveFlagsToTable(sqlite3 *db, const std::string &table_name, const std::str
 		{
 			if (plane_bits & (1 << bit))
 			{
-				Bitvector bit_value = (plane << 30) | (1 << bit);
+				Bitvector bit_value = (static_cast<Bitvector>(plane) << 30) | (1u << bit);
 				std::string flag_name = ReverseLookupFlag(flag_map, bit_value);
 
 				if (flag_name.empty())
@@ -1086,7 +1086,7 @@ void SqliteWorldDataSource::LoadZoneGroups(ZoneData &zone)
 
 		if (!typeA_zones.empty())
 		{
-			zone.typeA_count = typeA_zones.size();
+			zone.typeA_count = static_cast<int>(typeA_zones.size());
 			CREATE(zone.typeA_list, zone.typeA_count);
 			for (int i = 0; i < zone.typeA_count; i++)
 			{
@@ -1110,7 +1110,7 @@ void SqliteWorldDataSource::LoadZoneGroups(ZoneData &zone)
 
 		if (!typeB_zones.empty())
 		{
-			zone.typeB_count = typeB_zones.size();
+			zone.typeB_count = static_cast<int>(typeB_zones.size());
 			CREATE(zone.typeB_list, zone.typeB_count);
 			CREATE(zone.typeB_flag, zone.typeB_count);
 			for (int i = 0; i < zone.typeB_count; i++)
@@ -3503,7 +3503,7 @@ void SqliteWorldDataSource::SaveMobRecord(int mob_vnum, CharData &mob)
 			if (sqlite3_prepare_v2(m_db, resist_sql, -1, &stmt, nullptr) == SQLITE_OK)
 			{
 				sqlite3_bind_int(stmt, 1, mob_vnum);
-				sqlite3_bind_int(stmt, 2, i);
+				sqlite3_bind_int(stmt, 2, static_cast<int>(i));
 				sqlite3_bind_int(stmt, 3, GET_RESIST(&mob, i));
 				sqlite3_step(stmt);
 				sqlite3_finalize(stmt);
@@ -3520,7 +3520,7 @@ void SqliteWorldDataSource::SaveMobRecord(int mob_vnum, CharData &mob)
 			if (sqlite3_prepare_v2(m_db, save_sql, -1, &stmt, nullptr) == SQLITE_OK)
 			{
 				sqlite3_bind_int(stmt, 1, mob_vnum);
-				sqlite3_bind_int(stmt, 2, i);
+				sqlite3_bind_int(stmt, 2, static_cast<int>(i));
 				sqlite3_bind_int(stmt, 3, mob.add_abils.apply_saving_throw[i]);
 				sqlite3_step(stmt);
 				sqlite3_finalize(stmt);
@@ -3559,7 +3559,7 @@ void SqliteWorldDataSource::SaveMobRecord(int mob_vnum, CharData &mob)
 			if (sqlite3_prepare_v2(m_db, feat_sql, -1, &stmt, nullptr) == SQLITE_OK)
 			{
 				sqlite3_bind_int(stmt, 1, mob_vnum);
-				sqlite3_bind_int(stmt, 2, feat_id);
+				sqlite3_bind_int(stmt, 2, static_cast<int>(feat_id));
 				sqlite3_step(stmt);
 				sqlite3_finalize(stmt);
 			}
@@ -3578,7 +3578,7 @@ void SqliteWorldDataSource::SaveMobRecord(int mob_vnum, CharData &mob)
 			if (sqlite3_prepare_v2(m_db, spell_sql, -1, &stmt, nullptr) == SQLITE_OK)
 			{
 				sqlite3_bind_int(stmt, 1, mob_vnum);
-				sqlite3_bind_int(stmt, 2, spell_id);
+				sqlite3_bind_int(stmt, 2, static_cast<int>(spell_id));
 				sqlite3_bind_int(stmt, 3, mem);
 				sqlite3_step(stmt);
 				sqlite3_finalize(stmt);

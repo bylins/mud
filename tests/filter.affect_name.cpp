@@ -22,7 +22,7 @@ std::string ParseAffect(const char *query) {
 	char buffer[kMaxInputLength];
 	strncpy(buffer, query, sizeof(buffer) - 1);
 	buffer[sizeof(buffer) - 1] = '\0';
-	if (!filter.init_affect(buffer, strlen(buffer))) {
+	if (!filter.init_affect(buffer, strlen(buffer), sizeof(buffer))) {
 		return "";
 	}
 	return filter.print();

@@ -1106,7 +1106,7 @@ int auto_equip(CharData *ch, ObjData *obj, int location) {
 			} else    // Oops, saved a player with double equipment?
 			{
 				char aeq[128];
-				sprintf(aeq, "SYSERR: autoeq: '%s' already equipped in position %d.", GET_NAME(ch), location);
+				snprintf(aeq, sizeof(aeq), "SYSERR: autoeq: '%s' already equipped in position %d.", GET_NAME(ch), location);
 				mudlog(aeq, BRF, kLvlImmortal, SYSLOG, true);
 				location = LOC_INVENTORY;
 			}
@@ -1131,7 +1131,7 @@ int Crash_delete_files(const std::size_t index) {
 	auto name = player_table[index].name();
 
 	//удаляем файл описания объектов
-	if (!get_filename(name.c_str(), filename, kTextCrashFile)) {
+	if (!get_filename(name.c_str(), filename, sizeof(filename), kTextCrashFile)) {
 		log("SYSERR: Error deleting objects file for %s - unable to resolve file name.", name.c_str());
 		retcode = false;
 	} else {
@@ -1151,7 +1151,7 @@ int Crash_delete_files(const std::size_t index) {
 	}
 
 	//удаляем файл таймеров
-	if (!get_filename(name.c_str(), filename, kTimeCrashFile)) {
+	if (!get_filename(name.c_str(), filename, sizeof(filename), kTimeCrashFile)) {
 		log("SYSERR: Error deleting timer file for %s - unable to resolve file name.", name.c_str());
 		retcode = false;
 	} else {
@@ -1212,7 +1212,7 @@ int ReadCrashTimerFile(std::size_t index, int temp) {
 	struct SaveTimeInfo info;
 
 	auto name = player_table[index].name();
-	if (!get_filename(name.c_str(), fname, kTimeCrashFile)) {
+	if (!get_filename(name.c_str(), fname, sizeof(fname), kTimeCrashFile)) {
 		log("[ReadTimer] Error reading %s timer file - unable to resolve file name.", name.c_str());
 		return false;
 	}
@@ -1331,7 +1331,7 @@ int Crash_write_timer(const std::size_t index) {
 		log("SYSERR: Error writing %s timer file - no data.", name.c_str());
 		return false;
 	}
-	if (!get_filename(name.c_str(), fname, kTimeCrashFile)) {
+	if (!get_filename(name.c_str(), fname, sizeof(fname), kTimeCrashFile)) {
 		log("SYSERR: Error writing %s timer file - unable to resolve file name.", name.c_str());
 		return false;
 	}
@@ -1364,7 +1364,7 @@ int Crash_write_timer(const std::size_t index) {
 }
 
 void Crash_timer_obj(const std::size_t index, long time) {
-	int n_items = 0, idelete = 0, ideleted = 0, rnum, timer, i;
+	int n_items = 0, idelete = 0, rnum, timer, i;
 	int rentcode, timer_dec;
 
 	auto name = player_table[index].name();
@@ -1432,8 +1432,6 @@ void Crash_timer_obj(const std::size_t index, long time) {
 					}
 				}
 			}
-		} else {
-			ideleted++;
 		}
 	}
 
@@ -1642,7 +1640,7 @@ int Crash_load(CharData *ch) {
 	}
 
 	//Чтение описаний объектов в буфер
-	if (!get_filename(GET_NAME(ch), fname, kTextCrashFile) || !(fl = fopen(fname, "r+b"))) {
+	if (!get_filename(GET_NAME(ch), fname, sizeof(fname), kTextCrashFile) || !(fl = fopen(fname, "r+b"))) {
 		SendMsgToChar("\r\n** Нет файла описания вещей **\r\n"
 					  "Проблемы с восстановлением ваших вещей из файла.\r\n"
 					  "Обращайтесь за помощью к Богам.\r\n", ch);
@@ -2186,7 +2184,7 @@ int save_char_objects(CharData *ch, int savetype, int rentcost) {
 
 	double crc_sec = 0.0;
 	utils::CExecutionTimer obj_io_timer;
-	if (get_filename(GET_NAME(ch), fname, kTextCrashFile)) {
+	if (get_filename(GET_NAME(ch), fname, sizeof(fname), kTextCrashFile)) {
 		write_buffer << "\n$\n$\n";
 		// Пишем в бинарном режиме и из этого же буфера считаем CRC -- без
 		// перечитывания только что записанного файла. Бинарный режим
@@ -2679,8 +2677,6 @@ void Crash_frac_save_all(int frac_part) {
 	auto save_span = tracing::TraceManager::Instance().StartSpan("Player Save (Fractional)");
 	save_span->SetAttribute("save_type", "frac");
 	save_span->SetAttribute("frac_part", static_cast<int64_t>(frac_part));
-	
-	int saved_count = 0;
 
 	for (d = descriptor_list; d; d = d->next) {
 		if ((d->state == EConState::kPlaying) && !d->character->IsNpc() && GET_ACTIVITY(d->character) == frac_part) {
@@ -2695,7 +2691,6 @@ void Crash_frac_save_all(int frac_part) {
 			if (timer1.delta().count() > 0.002)
 				log("Crash_frac_save_all: save_char, timer %f, save player: %s", timer1.delta().count(), d->character->get_name().c_str());
 			d->character->UnsetFlag(EPlrFlag::kCrashSave);
-			saved_count++;
 			
 			// OpenTelemetry: Record save metrics
 			std::map<std::string, std::string> attrs;

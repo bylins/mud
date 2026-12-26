@@ -1245,15 +1245,15 @@ void charmee_obj_decay_tell(CharData *charmee, ObjData *obj, ECharmeeObjPos obj_
 	}
 
 	if (obj_pos == ECharmeeObjPos::kHandsOrEquip) {
-		sprintf(local_buf1, "в ваших руках");
+		snprintf(local_buf1, sizeof(local_buf1), "в ваших руках");
 	} else if (obj_pos == ECharmeeObjPos::kInventory) {
-		sprintf(local_buf1, "прямо на вас");
+		snprintf(local_buf1, sizeof(local_buf1), "прямо на вас");
 	} else if (obj_pos == ECharmeeObjPos::kContainer && obj->get_in_obj()) {
-		snprintf(local_buf1, 128, "в %s%s",
+		snprintf(local_buf1, sizeof(local_buf1), "в %s%s",
 				 obj->get_in_obj()->get_PName(grammar::ECase::kPre).c_str(),
 				 char_get_custom_label(obj->get_in_obj(), charmee->get_master()).c_str());
 	} else {
-		sprintf(local_buf1, "непонятно где"); // для дебага -- сюда выполнение доходить не должно
+		snprintf(local_buf1, sizeof(local_buf1), "непонятно где"); // для дебага -- сюда выполнение доходить не должно
 	}
 
 	/*
@@ -1441,7 +1441,7 @@ void obj_point_update() {
 			ExtractObjFromWorld(j);
 		}
 	}
-	log("obj_point_update stop, size %ld,  delta %f", world_objects.decay_manager().size(), timer.delta().count());
+	log("obj_point_update stop, size %zu,  delta %f", world_objects.decay_manager().size(), timer.delta().count());
 
 }
 

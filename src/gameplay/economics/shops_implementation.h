@@ -21,8 +21,8 @@ class GoodsStorage {
 	GoodsStorage() : m_object_unique_id_change_observer(new ObjectUniqueIdChangeObserver(*this)) {}
 	~GoodsStorage() { clear(); }
 
-	const auto begin() const { return m_activities.begin(); }
-	const auto end() const { return m_activities.end(); }
+	auto begin() const { return m_activities.begin(); }
+	auto end() const { return m_activities.end(); }
 
 	void add(ObjData *object);
 	void remove(ObjData *object);
@@ -79,15 +79,15 @@ class ItemNode {
 	bool has_desc(const ObjVnum vnum) const { return m_descs.find(vnum) != m_descs.end(); }
 
 	bool empty() const { return m_item_uids.empty(); }
-	const auto size() const { return m_item_uids.size(); }
+	auto size() const { return m_item_uids.size(); }
 
 	auto uid() const { return 0 < m_item_uids.size() ? *m_item_uids.begin() : NO_UID; }
 	void add_uid(const uid_t uid) { m_item_uids.emplace(uid); }
 	void remove_uid(const uid_t uid) { m_item_uids.erase(uid); }
 
-	const auto vnum() const { return m_vnum; }
+	auto vnum() const { return m_vnum; }
 
-	const auto get_price() const { return m_price; }
+	auto get_price() const { return m_price; }
 
  private:
 	int m_vnum;                        // VNUM of the item's prototype
@@ -117,7 +117,7 @@ class ItemsList {
 	void remove(const size_t index) { m_items_list.erase(m_items_list.begin() + index); }
 
 	const items_list_t::value_type &node(const size_t index) const;
-	const auto size() const { return m_items_list.size(); }
+	auto size() const { return m_items_list.size(); }
 	bool empty() const { return m_items_list.empty(); }
 
  private:
@@ -146,12 +146,12 @@ class shop_node : public DictionaryItem {
 	}
 	ObjData *GetObjFromShop(uid_t uid) const;
 
-	const auto &items_list() const { return m_items_list; }
+	auto &items_list() const { return m_items_list; }
 
 	void add_mob_vnum(const MobVnum vnum) { m_mob_vnums.push_back(vnum); }
 	void remove_mob_vnum(mob_vnums_t::const_iterator it) { m_mob_vnums.erase(it); }
 
-	const auto &mob_vnums() const { return m_mob_vnums; }
+	auto &mob_vnums() const { return m_mob_vnums; }
 
 	void process_buy(CharData *ch, CharData *keeper, char *argument);
 	void print_shop_list(CharData *ch, const std::string &arg, int keeper_vnum) const;

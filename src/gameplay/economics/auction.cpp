@@ -114,13 +114,13 @@ void showlots(CharData *ch) {
 			continue;
 		}
 		if (GET_LOT(i)->prefect && GET_LOT(i)->prefect != ch) {
-			sprintf(tmpbuf, "Аукцион : лот %2d - %s%s%s (частный заказ).\r\n",
+			snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %2d - %s%s%s (частный заказ).\r\n",
 					i, kColorBoldYel, obj->get_PName(grammar::ECase::kNom).c_str(), kColorNrm);
 			SendMsgToChar(tmpbuf, ch);
 			continue;
 		}
 
-		sprintf(tmpbuf, "Аукцион : лот %2d - %s%s%s - ставка %d %s, попытка %d, владелец %s.\r\n",
+		snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %2d - %s%s%s - ставка %d %s, попытка %d, владелец %s.\r\n",
 				i, kColorBoldYel, obj->get_PName(grammar::ECase::kNom).c_str(), kColorNrm,
 				GET_LOT(i)->cost, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(GET_LOT(i)->cost, grammar::ECase::kNom).c_str(),
 				GET_LOT(i)->tact < 0 ? 1 : GET_LOT(i)->tact + 1, GET_NAME(sch));
@@ -190,7 +190,7 @@ bool auction_drive(CharData *ch, char *argument) {
 				return false;
 			}
 			if (obj->get_contains()) {
-				sprintf(tmpbuf, "Опустошите %s перед продажей.\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
+				snprintf(tmpbuf, sizeof(tmpbuf), "Опустошите %s перед продажей.\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
 				SendMsgToChar(tmpbuf, ch);
 				return false;
 			}
@@ -232,14 +232,14 @@ bool auction_drive(CharData *ch, char *argument) {
 			}
 
 			if (tch) {
-				sprintf(tmpbuf, "Вы выставили на аукцион $O3 за %d %s (для %s)",
+				snprintf(tmpbuf, sizeof(tmpbuf), "Вы выставили на аукцион $O3 за %d %s (для %s)",
 						value, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(value, grammar::ECase::kNom).c_str(), GET_PAD(tch, 1));
 			} else {
-				sprintf(tmpbuf, "Вы выставили на аукцион $O3 за %d %s", value,
+				snprintf(tmpbuf, sizeof(tmpbuf), "Вы выставили на аукцион $O3 за %d %s", value,
 						MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(value, grammar::ECase::kNom).c_str());
 			}
 			act(tmpbuf, false, ch, 0, obj, kToChar);
-			sprintf(tmpbuf,
+			snprintf(tmpbuf, sizeof(tmpbuf),
 					"Аукцион : новый лот %d - %s - начальная ставка %d %s. \r\n",
 					lot, obj->get_PName(grammar::ECase::kNom).c_str(), value, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(value, grammar::ECase::kNom).c_str());
 			message_auction(tmpbuf, nullptr);
@@ -261,7 +261,7 @@ bool auction_drive(CharData *ch, char *argument) {
 				return false;
 			}
 			act("Вы сняли $O3 с аукциона.\r\n", false, ch, 0, GET_LOT(lot)->item, kToChar);
-			sprintf(tmpbuf, "Аукцион : лот %d(%s) снят%s с аукциона владельцем.\r\n", lot,
+			snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s) снят%s с аукциона владельцем.\r\n", lot,
 					GET_LOT(lot)->item->get_PName(grammar::ECase::kNom).c_str(), grammar::ObjSexEnding((GET_LOT(lot)->item)->get_sex(), 6));
 			auction_withdrawn(lot, "owner");
 			clear_auction(lot);
@@ -294,7 +294,7 @@ bool auction_drive(CharData *ch, char *argument) {
 			}
 			if (GET_LOT(lot)->item->get_carried_by() != GET_LOT(lot)->seller) {
 				SendMsgToChar("Вещь утеряна владельцем.\r\n", ch);
-				sprintf(tmpbuf, "Аукцион : лот %d (%s) снят, ввиду смены владельца.", lot,
+				snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d (%s) снят, ввиду смены владельца.", lot,
 						GET_LOT(lot)->item->get_PName(grammar::ECase::kNom).c_str());
 				auction_withdrawn(lot, "owner_changed");
 				clear_auction(lot);
@@ -317,10 +317,10 @@ bool auction_drive(CharData *ch, char *argument) {
 			GET_LOT(lot)->tact = -1;
 			GET_LOT(lot)->buyer = ch;
 			GET_LOT(lot)->buyer_unique = ch->get_uid();
-			sprintf(tmpbuf, "Хорошо, вы согласны заплатить %d %s за %s (лот %d).\r\n",
+			snprintf(tmpbuf, sizeof(tmpbuf), "Хорошо, вы согласны заплатить %d %s за %s (лот %d).\r\n",
 					value, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(value, grammar::ECase::kNom).c_str(), GET_LOT(lot)->item->get_PName(grammar::ECase::kAcc).c_str(), lot);
 			SendMsgToChar(tmpbuf, ch);
-			sprintf(tmpbuf,
+			snprintf(tmpbuf, sizeof(tmpbuf),
 					"Принята ставка %s на лот %d(%s) %d %s.\r\n",
 					GET_PAD(ch, 1),
 					lot,
@@ -330,7 +330,7 @@ bool auction_drive(CharData *ch, char *argument) {
 			SendMsgToChar(tmpbuf, GET_LOT(lot)->seller);
 			trade_log::Bid(trade_log::EMarket::kAuction, lot, GET_LOT(lot)->item, value,
 						   GET_LOT(lot)->seller_unique, ch->get_uid());
-			sprintf(tmpbuf, "Аукцион : лот %d(%s) - новая ставка %d %s.", lot,
+			snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s) - новая ставка %d %s.", lot,
 					GET_LOT(lot)->item->get_PName(grammar::ECase::kNom).c_str(), value, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(value, grammar::ECase::kNom).c_str());
 			message_auction(tmpbuf, nullptr);
 			SetWait(ch, 1, false);
@@ -358,7 +358,7 @@ bool auction_drive(CharData *ch, char *argument) {
 			GET_LOT(lot)->prefect = GET_LOT(lot)->buyer;
 			GET_LOT(lot)->prefect_unique = GET_LOT(lot)->buyer_unique;
 			if (GET_LOT(lot)->tact < kMaxAuctionTactBuy) {
-				sprintf(whom, "Аукцион : лот %d(%s) продан с аукциона за %d %s.",
+				snprintf(whom, sizeof(whom), "Аукцион : лот %d(%s) продан с аукциона за %d %s.",
 						lot, GET_LOT(lot)->item->get_PName(grammar::ECase::kNom).c_str(), GET_LOT(lot)->cost,
 						MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(GET_LOT(lot)->cost, grammar::ECase::kNom).c_str());
 				GET_LOT(lot)->tact = kMaxAuctionTactBuy;
@@ -553,7 +553,7 @@ int check_sell(int lot) {
 		return (false);
 
 	if (obj->get_carried_by() != ch) {
-		sprintf(tmpbuf, "Аукцион : лот %d(%s) снят, ввиду смены владельца", lot, obj->get_PName(grammar::ECase::kNom).c_str());
+		snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s) снят, ввиду смены владельца", lot, obj->get_PName(grammar::ECase::kNom).c_str());
 		message_auction(tmpbuf, nullptr);
 		auction_withdrawn(lot, "owner_changed");
 		clear_auction(lot);
@@ -561,10 +561,10 @@ int check_sell(int lot) {
 	}
 
 	if (obj->get_contains()) {
-		sprintf(tmpbuf, "Опустошите %s перед продажей.\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
+		snprintf(tmpbuf, sizeof(tmpbuf), "Опустошите %s перед продажей.\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
 		SendMsgToChar(tmpbuf, ch);
 		if (GET_LOT(lot)->tact >= kMaxAuctionTact) {
-			sprintf(tmpbuf,
+			snprintf(tmpbuf, sizeof(tmpbuf),
 					"Аукцион : лот %d(%s) снят с аукциона распорядителем торгов.",
 					lot,
 					obj->get_PName(grammar::ECase::kNom).c_str());
@@ -576,11 +576,11 @@ int check_sell(int lot) {
 	}
 
 	if (currencies::GetTotal(*tch, currencies::kGold) < GET_LOT(lot)->cost) {
-		sprintf(tmpbuf, "У вас не хватает денег на покупку %s.\r\n", obj->get_PName(grammar::ECase::kGen).c_str());
+		snprintf(tmpbuf, sizeof(tmpbuf), "У вас не хватает денег на покупку %s.\r\n", obj->get_PName(grammar::ECase::kGen).c_str());
 		SendMsgToChar(tmpbuf, tch);
-		sprintf(tmpbuf, "У покупателя %s не хватает денег.\r\n", obj->get_PName(grammar::ECase::kGen).c_str());
+		snprintf(tmpbuf, sizeof(tmpbuf), "У покупателя %s не хватает денег.\r\n", obj->get_PName(grammar::ECase::kGen).c_str());
 		SendMsgToChar(tmpbuf, ch);
-		sprintf(tmpbuf, "Аукцион : лот %d(%s) снят с аукциона распорядителем торгов.", lot, obj->get_PName(grammar::ECase::kNom).c_str());
+		snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s) снят с аукциона распорядителем торгов.", lot, obj->get_PName(grammar::ECase::kNom).c_str());
 		message_auction(tmpbuf, nullptr);
 		auction_withdrawn(lot, "no_money");
 		clear_auction(lot);
@@ -670,9 +670,9 @@ void trans_auction(int lot) {
 	}
 
 	if (obj->get_contains()) {
-		sprintf(tmpbuff, "Продажа %s не возможна.\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
+		snprintf(tmpbuff, sizeof(tmpbuff), "Продажа %s не возможна.\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
 		SendMsgToChar(tmpbuff, ch);
-		sprintf(tmpbuff, "Транспортировка %s в данный момент не возможна.\r\n", obj->get_PName(grammar::ECase::kGen).c_str());
+		snprintf(tmpbuff, sizeof(tmpbuff), "Транспортировка %s в данный момент не возможна.\r\n", obj->get_PName(grammar::ECase::kGen).c_str());
 		SendMsgToChar(tmpbuff, tch);
 		return;
 	}
@@ -749,7 +749,7 @@ void sell_auction(int lot) {
 	if (ch->in_room != tch->in_room
 		|| !ROOM_FLAGGED(ch->in_room, ERoomFlag::kPeaceful)) {
 		if (GET_LOT(lot)->tact >= kMaxAuctionTact) {
-			sprintf(tmpbuff,
+			snprintf(tmpbuff, sizeof(tmpbuff),
 					"Аукцион : лот %d(%s) снят с аукциона распорядителем торгов.",
 					lot,
 					obj->get_PName(grammar::ECase::kNom).c_str());
@@ -772,7 +772,7 @@ void sell_auction(int lot) {
 	}
 
 	if (obj->get_contains()) {
-		sprintf(tmpbuff, "Продажа %s не возможна.\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
+		snprintf(tmpbuff, sizeof(tmpbuff), "Продажа %s не возможна.\r\n", obj->get_PName(grammar::ECase::kAcc).c_str());
 		SendMsgToChar(tmpbuff, ch);
 		return;
 	}
@@ -805,7 +805,7 @@ void check_auction(CharData *ch, ObjData *obj) {
 			if (GET_LOT(i)->seller == ch || GET_LOT(i)->seller_unique == ch->get_uid()
 				|| GET_LOT(i)->buyer == ch || GET_LOT(i)->buyer_unique == ch->get_uid()
 				|| GET_LOT(i)->prefect == ch || GET_LOT(i)->prefect_unique == ch->get_uid()) {
-				sprintf(tmpbuf, "Аукцион : лот %d(%s) снят с аукциона распорядителем.",
+				snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s) снят с аукциона распорядителем.",
 						i, GET_LOT(i)->item->get_PName(grammar::ECase::kNom).c_str());
 				message_auction(tmpbuf, ch);
 				auction_withdrawn(i, "trader");
@@ -817,7 +817,7 @@ void check_auction(CharData *ch, ObjData *obj) {
 			if (!GET_LOT(i)->seller || !GET_LOT(i)->item)
 				continue;
 			if (GET_LOT(i)->item == obj || GET_LOT(i)->item_id == obj->get_uid()) {
-				sprintf(tmpbuf, "Аукцион : лот %d(%s) снят с аукциона распорядителем.",
+				snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s) снят с аукциона распорядителем.",
 						i, GET_LOT(i)->item->get_PName(grammar::ECase::kNom).c_str());
 				message_auction(tmpbuf, obj->get_carried_by());
 				auction_withdrawn(i, "trader");
@@ -833,7 +833,7 @@ void check_auction(CharData *ch, ObjData *obj) {
 			if (GET_LOT(i)->item->get_carried_by() != GET_LOT(i)->seller
 				|| (GET_LOT(i)->buyer
 					&& (currencies::GetTotal(*GET_LOT(i)->buyer, currencies::kGold) < GET_LOT(i)->cost))) {
-				sprintf(tmpbuf, "Аукцион : лот %d(%s) снят с аукциона распорядителем.",
+				snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s) снят с аукциона распорядителем.",
 						i, GET_LOT(i)->item->get_PName(grammar::ECase::kNom).c_str());
 				message_auction(tmpbuf, nullptr);
 				auction_withdrawn(i, "trader");
@@ -853,14 +853,14 @@ void tact_auction(void) {
 		if (!GET_LOT(i)->seller || !GET_LOT(i)->item)
 			continue;
 		if (++GET_LOT(i)->tact < kMaxAuctionTactBuy) {
-			sprintf(tmpbuf, "Аукцион : лот %d(%s), %d %s, %s", i,
+			snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s), %d %s, %s", i,
 					GET_LOT(i)->item->get_PName(grammar::ECase::kNom).c_str(), GET_LOT(i)->cost,
 					MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(GET_LOT(i)->cost, grammar::ECase::kNom).c_str(), tact_message[GET_LOT(i)->tact]);
 			message_auction(tmpbuf, nullptr);
 			continue;
 		} else if (GET_LOT(i)->tact < kMaxAuctionTact) {
 			if (!GET_LOT(i)->buyer) {
-				sprintf(tmpbuf, "Аукцион : лот %d(%s) снят распорядителем ввиду отсутствия спроса.",
+				snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s) снят распорядителем ввиду отсутствия спроса.",
 						i, GET_LOT(i)->item->get_PName(grammar::ECase::kNom).c_str());
 				message_auction(tmpbuf, nullptr);
 				auction_withdrawn(i, "no_demand");
@@ -868,7 +868,7 @@ void tact_auction(void) {
 				continue;
 			}
 			if (!GET_LOT(i)->prefect) {
-				sprintf(tmpbuf, "Аукцион : лот %d(%s), %d %s - ПРОДАНО.",
+				snprintf(tmpbuf, sizeof(tmpbuf), "Аукцион : лот %d(%s), %d %s - ПРОДАНО.",
 						i, GET_LOT(i)->item->get_PName(grammar::ECase::kNom).c_str(), GET_LOT(i)->cost,
 						MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(GET_LOT(i)->cost, grammar::ECase::kNom).c_str());
 				message_auction(tmpbuf, nullptr);

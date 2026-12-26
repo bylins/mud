@@ -9,7 +9,7 @@ class TriggerLookup {
 	using shared_ptr = std::shared_ptr<TriggerLookup>;
 
 	TriggerLookup(FindObjIDByVNUM &finder) : m_finder(finder) {}
-	~TriggerLookup() {}
+	virtual ~TriggerLookup() = default;
 
 	static TriggerLookup::shared_ptr create(FindObjIDByVNUM &finder, const int type, const void *go);
 

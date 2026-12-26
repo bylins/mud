@@ -20,7 +20,7 @@
 #include <vector>
 
 class CharData;
-class DescriptorData;
+struct DescriptorData;
 
 namespace vedun {
 

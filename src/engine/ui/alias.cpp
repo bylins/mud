@@ -27,7 +27,7 @@ void WriteAliases(CharData *ch) {
 	struct alias_data *temp;
 
 	log("Write alias %s", GET_NAME(ch));
-	get_filename(GET_NAME(ch), fn, kAliasFile);
+	get_filename(GET_NAME(ch), fn, sizeof(fn), kAliasFile);
 	remove(fn);
 
 	if (GET_ALIASES(ch) == nullptr)
@@ -67,7 +67,7 @@ void ReadAliases(CharData *ch) {
 	int length;
 
 	log("Read alias %s", GET_NAME(ch));
-	get_filename(GET_NAME(ch), xbuf, kAliasFile);
+	get_filename(GET_NAME(ch), xbuf, sizeof(xbuf), kAliasFile);
 
 	if ((file = fopen(xbuf, "r")) == nullptr) {
 		if (errno != ENOENT) {

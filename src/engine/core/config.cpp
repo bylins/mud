@@ -22,7 +22,7 @@
 #include "engine/structs/info_container.h"   // kUndefinedVnum
 #include "utils/timestamp.h"
 
-#include "third_party_libs/pugixml/pugixml.h"
+#include <pugixml.hpp>
 
 #include "gameplay/core/remort.h"
 #include "gameplay/communication/boards/boards_changelog_loaders.h"

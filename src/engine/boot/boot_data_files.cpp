@@ -787,7 +787,7 @@ void ObjectFile::parse_object(const int nr) {
 				break;
 
 			case 'T':    // DG triggers
-				dg_obj_trigger(m_line, tobj);
+				dg_obj_trigger(m_line, sizeof(m_line), tobj);
 				break;
 
 			case 'M': tobj->set_max_in_world(atoi(m_line + 1));

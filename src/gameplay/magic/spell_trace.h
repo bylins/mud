@@ -12,6 +12,8 @@
 #ifndef BYLINS_SRC_GAMEPLAY_MAGIC_SPELL_TRACE_H_
 #define BYLINS_SRC_GAMEPLAY_MAGIC_SPELL_TRACE_H_
 
+#include "utils/printf_format.h"
+
 class CharData;
 
 namespace spell_trace {
@@ -23,13 +25,9 @@ namespace spell_trace {
 // Format one diagnostic line and send it to the caster and to the victim, unless the victim's
 // recipient is the same as the caster's (e.g. the caster's own charmice). Self-gating
 // (no-op for non-testers, so a bare call is cheap); pass victim == nullptr for a caster-only line.
-// Атрибут -- только под GCC/clang: MSVC-заглушка `#define __attribute__(x)` живёт в
-// engine/core/sysdep.h, а этот заголовок может оказаться первым в unity-блоке, до неё.
-void Line(CharData *caster, CharData *victim, const char *fmt, ...)
-#if defined(__GNUC__) || defined(__clang__)
-	__attribute__((format(printf, 3, 4)))
-#endif
-	;
+
+void Line(CharData *caster, CharData *victim, const char *fmt, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 3, 4)));
+
 
 } // namespace spell_trace
 

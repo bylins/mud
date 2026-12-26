@@ -777,7 +777,7 @@ bool PerformMove(CharData *ch, int dir, int need_specials_check, int checkmob, C
 void FleeToRoom(CharData *ch, RoomRnum room) {
 	if (ch == nullptr || room < kNowhere + 1 || room > top_of_world) {
 		debug::backtrace(runtime_config.logs(ERRLOG).handle());
-		log("SYSERR: Illegal value(s) passed to char_to_room. (Room: %d/%d Ch: %p", room, top_of_world, ch);
+		log("SYSERR: Illegal value(s) passed to char_to_room. (Room: %d/%d Ch: %p", room, top_of_world, static_cast<void *>(ch));
 		return;
 	}
 

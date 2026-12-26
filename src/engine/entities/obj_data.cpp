@@ -1051,7 +1051,6 @@ int PURSE_RNUM = -1;
 /// персональное хранилище
 const int PERS_CHEST_VNUM = 331;
 int PERS_CHEST_RNUM = -1;
-TelegramBot *bot = new TelegramBot();
 
 /// при старте сразу после лоада зон
 void init() {

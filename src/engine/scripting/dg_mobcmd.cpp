@@ -409,7 +409,7 @@ void do_mload(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 		mob_log(ch, trig, "mload: bad type");
 		return;
 	}
-	sprintf(uid, "%c%ld", uid_type, loaded_uid);
+	snprintf(uid, sizeof(uid), "%c%ld", uid_type, loaded_uid);
 	add_var_cntx(trig->var_list, varname, uid, 0);
 }
 
@@ -1436,7 +1436,7 @@ void do_mzoneecho(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Tri
 		mob_log(ch, trig, str_log.str().c_str());
 	}
 	else {
-		sprintf(buf, "%s\r\n", msg);
+		snprintf(buf, sizeof(buf), "%s\r\n", msg);
 		send_to_zone(buf, zone);
 	}
 }

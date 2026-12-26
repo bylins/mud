@@ -22,7 +22,7 @@ class DataFileFactory {
  public:
 	using shared_ptr = std::shared_ptr<DataFileFactory>;
 
-	~DataFileFactory() {}
+	virtual ~DataFileFactory() = default;
 
 	static shared_ptr create();
 

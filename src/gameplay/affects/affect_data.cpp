@@ -556,7 +556,7 @@ void battle_affect_update(CharData *ch) {
 	std::set<EAffect> announced_types;
 	if (ch->purged()) {
 		char tmpbuf[256];
-		sprintf(tmpbuf,"WARNING: battle_affect_update ch purged. Name %s vnum %d", GET_NAME(ch), GET_MOB_VNUM(ch));
+		snprintf(tmpbuf, sizeof(tmpbuf), "WARNING: battle_affect_update ch purged. Name %s vnum %d", GET_NAME(ch), GET_MOB_VNUM(ch));
 		mudlog(tmpbuf, LGH, kLvlImmortal, SYSLOG, true);
 		return;
 	}

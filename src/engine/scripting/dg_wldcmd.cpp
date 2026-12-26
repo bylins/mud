@@ -136,7 +136,7 @@ void do_wsend(RoomData *room, char *argument, int/* cmd*/, int subcmd, Trigger *
 
 	if ((ch = get_char_by_room(room, buf))) {
 		if (reloc_target != -1 && reloc_target != ch->in_room) {
-			sprintf(buf, "&YВНИМАНИЕ&G Неверное использование команды wat, reloc_target %d vict room  %d", world[reloc_target]->vnum, world[ch->in_room]->vnum);
+			snprintf(buf, sizeof(buf), "&YВНИМАНИЕ&G Неверное использование команды wat, reloc_target %d vict room  %d", world[reloc_target]->vnum, world[ch->in_room]->vnum);
 			wld_log(room, trig, buf);
 		}
 		if (subcmd == SCMD_WSEND)
@@ -165,7 +165,7 @@ void do_wzoneecho(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, T
 		wld_log(room, trig, str_log.str().c_str());
 	}
 	else {
-		sprintf(buf, "%s\r\n", msg);
+		snprintf(buf, sizeof(buf), "%s\r\n", msg);
 		send_to_zone(buf, zone);
 	}
 }
@@ -525,7 +525,7 @@ void do_wload(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 		wld_log(room, trig, "wload: bad type");
 		return;
 	}
-	sprintf(uid, "%c%ld", uid_type, loaded_uid);
+	snprintf(uid, sizeof(uid), "%c%ld", uid_type, loaded_uid);
 	add_var_cntx(trig->var_list, varname, uid, 0);
 }
 

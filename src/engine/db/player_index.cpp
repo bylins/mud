@@ -265,7 +265,7 @@ void ActualizePlayersIndex(char *name) {
 	// буква превращалась в "У". Имя файла получалось неверным, персонаж не загружался и просто
 	// не попадал в индекс (в боевом мире так терялось 1278 из 9117 записей).
 	native_text::to_lower(name);
-	if (get_filename(name, filename, kPlayersFile)) {
+	if (get_filename(name, filename, sizeof(filename), kPlayersFile)) {
 		Player t_short_ch;
 		Player *short_ch = &t_short_ch;
 		deleted = 1;
@@ -319,19 +319,19 @@ void ActualizePlayersIndex(char *name) {
 			log("Player %s already deleted - kill player file", name);
 			remove(filename);
 			// 2) Remove all other files
-			get_filename(name, filename, kAliasFile);
+			get_filename(name, filename, sizeof(filename), kAliasFile);
 			remove(filename);
-			get_filename(name, filename, kScriptVarsFile);
+			get_filename(name, filename, sizeof(filename), kScriptVarsFile);
 			remove(filename);
-			get_filename(name, filename, kPersDepotFile);
+			get_filename(name, filename, sizeof(filename), kPersDepotFile);
 			remove(filename);
-			get_filename(name, filename, kShareDepotFile);
+			get_filename(name, filename, sizeof(filename), kShareDepotFile);
 			remove(filename);
-			get_filename(name, filename, kPurgeDepotFile);
+			get_filename(name, filename, sizeof(filename), kPurgeDepotFile);
 			remove(filename);
-			get_filename(name, filename, kTextCrashFile);
+			get_filename(name, filename, sizeof(filename), kTextCrashFile);
 			remove(filename);
-			get_filename(name, filename, kTimeCrashFile);
+			get_filename(name, filename, sizeof(filename), kTimeCrashFile);
 			remove(filename);
 		}
 	}
@@ -387,7 +387,7 @@ void FlushPlayerIndex() {
 		++saved;
 		// Граница записи: индекс лежит в нативной кодировке, имя уходит как есть. Чтение
 		// (from_disk_line) принимает и старый KOI8-R (issue #3787).
-		sprintf(name, "%s %ld %d %d\n",
+		snprintf(name, sizeof(name), "%s %ld %d %d\n",
 				i.name().c_str(),
 				i.uid(), i.level, i.last_logon);
 		fputs(name, players);

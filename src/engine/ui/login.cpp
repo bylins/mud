@@ -26,7 +26,6 @@
 #ifdef ENABLE_ADMIN_API
 #include "engine/network/admin_api.h"
 #endif
-#include "engine/ui/cmd/do_telegram.h"
 #include "engine/core/comm.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/crafting/craft_commands.h"
@@ -137,10 +136,6 @@
 #include "gameplay/core/remort.h"
 
 #include <ctime>
-
-#if defined WITH_SCRIPTING
-#include "scripting.hpp"
-#endif
 
 #include <fmt/format.h>
 #include "engine/ui/cmd/do_mode.h"
@@ -1120,7 +1115,7 @@ static void HandleGetName(DescriptorData *d, char *argument) {
 				|| !Password::compare_password(d->character.get(), pwd_pwd)) {
 				iosystem::write_to_output("Некорректное имя. Повторите, пожалуйста.\r\n" "Имя : ", d);
 				if (!d->character->IsFlagged(EPlrFlag::kDeleted)) {
-					sprintf(buffer, "Bad PW: %s [%s]", GET_NAME(d->character), d->host);
+					snprintf(buffer, sizeof(buffer), "Bad PW: %s [%s]", GET_NAME(d->character), d->host);
 					mudlog(buffer, BRF, kLvlImmortal, SYSLOG, true);
 				}
 
@@ -1178,7 +1173,7 @@ static void HandleGetName(DescriptorData *d, char *argument) {
 				d->character->SetCharAliases(utils::CAP(tmp_name));
 				d->character->player_data.PNames[grammar::ECase::kNom] = std::string(utils::CAP(tmp_name));
 				d->character->set_pfilepos(player_i);
-				sprintf(buffer, "Вы действительно выбрали имя %s [ Y(Д) / N(Н) ]? ", tmp_name);
+				snprintf(buffer, sizeof(buffer), "Вы действительно выбрали имя %s [ Y(Д) / N(Н) ]? ", tmp_name);
 				log("New player %s ip %s", d->character->player_data.PNames[grammar::ECase::kNom].c_str(), d->host);
 				iosystem::write_to_output(buffer, d);
 				d->state = EConState::kNameConfirm;
@@ -1224,7 +1219,7 @@ static void HandleGetName(DescriptorData *d, char *argument) {
 			d->character->SetCharAliases(utils::CAP(tmp_name));
 			d->character->player_data.PNames[grammar::ECase::kNom] = std::string(utils::CAP(tmp_name));
 			iosystem::write_to_output(system_messages::GetText(system_messages::ESystemMsg::kNameRules).c_str(), d);
-			sprintf(buffer, "Вы действительно выбрали имя  %s [ Y(Д) / N(Н) ]? ", tmp_name);
+			snprintf(buffer, sizeof(buffer), "Вы действительно выбрали имя  %s [ Y(Д) / N(Н) ]? ", tmp_name);
 			log("New player %s ip %s", d->character->player_data.PNames[grammar::ECase::kNom].c_str(), d->host);
 			iosystem::write_to_output(buffer, d);
 			d->state = EConState::kNameConfirm;
@@ -1289,7 +1284,7 @@ static void HandleNewChar(DescriptorData *d, char *argument) {
 		d->character->set_pfilepos(player_i);
 	}
 	if (ban->IsBanned(d->host) >= BanList::BAN_NEW) {
-		sprintf(buffer, "Попытка создания персонажа %s отклонена для [%s] (siteban)",
+		snprintf(buffer, sizeof(buffer), "Попытка создания персонажа %s отклонена для [%s] (siteban)",
 				GET_PC_NAME(d->character), d->host);
 		mudlog(buffer, NRM, kLvlGod, SYSLOG, true);
 		iosystem::write_to_output("Извините, создание нового персонажа для вашего IP !!!ЗАПРЕЩЕНО!!!\r\n", d);
@@ -1299,7 +1294,7 @@ static void HandleNewChar(DescriptorData *d, char *argument) {
 
 	if (circle_restrict) {
 		iosystem::write_to_output("Извините, вы не можете создать новый персонаж в настоящий момент.\r\n", d);
-		sprintf(buffer,
+		snprintf(buffer, sizeof(buffer),
 				"Попытка создания нового персонажа %s отклонена для [%s] (wizlock)",
 				GET_PC_NAME(d->character), d->host);
 		mudlog(buffer, NRM, kLvlGod, SYSLOG, true);
@@ -1309,7 +1304,7 @@ static void HandleNewChar(DescriptorData *d, char *argument) {
 
 	switch (NewNames::auto_authorize(d)) {
 		case NewNames::AUTO_ALLOW:
-			sprintf(buffer,
+			snprintf(buffer, sizeof(buffer),
 					"Введите пароль для %s (не вводите пароли типа '123' или 'qwe', иначе ваших персонажев могут украсть) : ",
 					GET_PAD(d->character, 1));
 			iosystem::write_to_output(buffer, d);
@@ -1346,7 +1341,7 @@ static void HandleMenuExit(DescriptorData *d) {
 		}
 		if (timeout > 0) {
 			time_t deltime = time(nullptr) + timeout * 60 * rent_file_timeout * 24;
-			sprintf(buffer,
+			snprintf(buffer, sizeof(buffer),
 					"В случае вашего отсутствия персонаж будет храниться до %s нашей эры :).\r\n",
 					rustime(localtime(&deltime)));
 			iosystem::write_to_output(buffer, d);
@@ -1510,11 +1505,11 @@ static void HandleNameCase(DescriptorData *d, char *argument, int step) {
 		if (step < kLast) {
 			const auto &next = kSteps[step + 1];
 			GetCase(GET_PC_NAME(d->character), d->character->get_sex(), next.idx, tmp_name);
-			sprintf(buffer, "Имя в %s [%s]: ", next.prompt, tmp_name);
+			snprintf(buffer, sizeof(buffer), "Имя в %s [%s]: ", next.prompt, tmp_name);
 			iosystem::write_to_output(buffer, d);
 			d->state = next.state;
 		} else {
-			sprintf(buffer,
+			snprintf(buffer, sizeof(buffer),
 					"Введите пароль для %s (не вводите пароли типа '123' или 'qwe', иначе ваших персонажев могут украсть) : ",
 					GET_PAD(d->character, 1));
 			iosystem::write_to_output(buffer, d);
@@ -1523,7 +1518,7 @@ static void HandleNameCase(DescriptorData *d, char *argument, int step) {
 	} else {
 		iosystem::write_to_output("Некорректно.\r\n", d);
 		GetCase(GET_PC_NAME(d->character), d->character->get_sex(), cur.idx, tmp_name);
-		sprintf(buffer, "Имя в %s [%s]: ", cur.prompt, tmp_name);
+		snprintf(buffer, sizeof(buffer), "Имя в %s [%s]: ", cur.prompt, tmp_name);
 		iosystem::write_to_output(buffer, d);
 	}
 }
@@ -1536,7 +1531,7 @@ static void HandleInit(DescriptorData *d, char * /*argument*/) {
 	for (auto i = descriptor_list; i; i = i->next) {
 		online_players++;
 	}
-	sprintf(buffer, "Online: %d\r\n", online_players);
+	snprintf(buffer, sizeof(buffer), "Online: %d\r\n", online_players);
 }
 
 	iosystem::write_to_output(buffer, d);
@@ -1568,7 +1563,7 @@ static void HandleNameConfirm(DescriptorData *d, char *argument) {
 	if (native_text::first_char_code_upper(argument) == 'Y'
 		|| native_text::first_char_code_upper(argument) == rus::kDeUpper) {
 		if (ban->IsBanned(d->host) >= BanList::BAN_NEW) {
-			sprintf(buffer, "Попытка создания персонажа %s отклонена для [%s] (siteban)",
+			snprintf(buffer, sizeof(buffer), "Попытка создания персонажа %s отклонена для [%s] (siteban)",
 					GET_PC_NAME(d->character), d->host);
 			mudlog(buffer, NRM, kLvlGod, SYSLOG, true);
 			iosystem::write_to_output("Извините, создание нового персонажа для вашего IP !!! ЗАПРЕЩЕНО !!!\r\n", d);
@@ -1578,7 +1573,7 @@ static void HandleNameConfirm(DescriptorData *d, char *argument) {
 
 		if (circle_restrict) {
 			iosystem::write_to_output("Извините, вы не можете создать новый персонаж в настоящий момент.\r\n", d);
-			sprintf(buffer, "Попытка создания нового персонажа %s отклонена для [%s] (wizlock)",
+			snprintf(buffer, sizeof(buffer), "Попытка создания нового персонажа %s отклонена для [%s] (wizlock)",
 					GET_PC_NAME(d->character), d->host);
 			mudlog(buffer, NRM, kLvlGod, SYSLOG, true);
 			d->state = EConState::kClose;
@@ -1587,7 +1582,7 @@ static void HandleNameConfirm(DescriptorData *d, char *argument) {
 
 		switch (NewNames::auto_authorize(d)) {
 			case NewNames::AUTO_ALLOW:
-				sprintf(buffer,
+				snprintf(buffer, sizeof(buffer),
 						"Введите пароль для %s (не вводите пароли типа '123' или 'qwe', иначе ваших персонажев могут украсть) : ",
 						GET_PAD(d->character, 1));
 				iosystem::write_to_output(buffer, d);
@@ -1633,7 +1628,7 @@ static void HandlePassword(DescriptorData *d, char *argument) {
 		d->state = EConState::kClose;
 	} else {
 		if (!Password::compare_password(d->character.get(), argument)) {
-			sprintf(buffer, "Bad PW: %s [%s]", GET_NAME(d->character), d->host);
+			snprintf(buffer, sizeof(buffer), "Bad PW: %s [%s]", GET_NAME(d->character), d->host);
 			mudlog(buffer, BRF, kLvlImmortal, SYSLOG, true);
 			GET_BAD_PWS(d->character)++;
 			d->character->save_char();
@@ -1654,7 +1649,7 @@ static void HandlePassword(DescriptorData *d, char *argument) {
 static void HandleGetNewPassword(DescriptorData *d, char *argument) {
 	char buffer[kMaxStringLength];
 	if (!Password::check_password(d->character.get(), argument)) {
-		sprintf(buffer, "\r\n%s\r\n", Password::BAD_PASSWORD);
+		snprintf(buffer, sizeof(buffer), "\r\n%s\r\n", Password::BAD_PASSWORD);
 		iosystem::write_to_output(buffer, d);
 		iosystem::write_to_output("Пароль : ", d);
 		return;
@@ -1719,7 +1714,7 @@ static void HandleConfirmNewPassword(DescriptorData *d, char *argument) {
 	if (d->state == EConState::kCnfpasswd) {
 		ShowAgreement(d);
 	} else {
-		sprintf(buffer, "%s заменил себе пароль.", GET_NAME(d->character));
+		snprintf(buffer, sizeof(buffer), "%s заменил себе пароль.", GET_NAME(d->character));
 		AddKarma(d->character.get(), buffer, "");
 		d->character->save_char();
 		iosystem::write_to_output("\r\nГотово.\r\n", d);
@@ -1753,7 +1748,7 @@ static void HandleQuerySex(DescriptorData *d, char *argument) {
 	}
 	iosystem::write_to_output("Проверьте правильность склонения имени. В случае ошибки введите свой вариант.\r\n", d);
 	GetCase(d->character->GetCharAliases(), d->character->get_sex(), 1, tmp_name);
-	sprintf(buffer, "Имя в родительном падеже (меч КОГО?) [%s]: ", tmp_name);
+	snprintf(buffer, sizeof(buffer), "Имя в родительном падеже (меч КОГО?) [%s]: ", tmp_name);
 	iosystem::write_to_output(buffer, d);
 	d->state = EConState::kName2;
 	return;
@@ -1796,7 +1791,7 @@ static void HandleQueryReligion(DescriptorData *d, char *argument) {
 
 	iosystem::write_to_output("\r\nКакой род вам ближе всего по духу:\r\n", d);
 	iosystem::write_to_output(string(player_races::FormatRacesMenu()).c_str(), d);
-	sprintf(buffer, "Для вашей профессией больше всего подходит %s",
+	snprintf(buffer, sizeof(buffer), "Для вашей профессией больше всего подходит %s",
 			default_race[to_underlying(d->character->GetClass())]);
 	iosystem::write_to_output(buffer, d);
 	iosystem::write_to_output("\r\nИз чьих вы будете : ", d);
@@ -2066,9 +2061,9 @@ static void HandleDeleteConfirm2(DescriptorData *d, char *argument) {
 			return;
 		}
 		DeletePcByHimself(GET_NAME(d->character));
-		sprintf(buffer, "Персонаж '%s' удален!\r\n" "До свидания.\r\n", GET_NAME(d->character));
+		snprintf(buffer, sizeof(buffer), "Персонаж '%s' удален!\r\n" "До свидания.\r\n", GET_NAME(d->character));
 		iosystem::write_to_output(buffer, d);
-		sprintf(buffer, "%s (lev %d) has self-deleted.", GET_NAME(d->character), GetRealLevel(d->character));
+		snprintf(buffer, sizeof(buffer), "%s (lev %d) has self-deleted.", GET_NAME(d->character), GetRealLevel(d->character));
 		mudlog(buffer, NRM, kLvlGod, SYSLOG, true);
 		d->character->get_account()->remove_player(d->character->get_uid());
 		d->state = EConState::kClose;
@@ -2095,7 +2090,7 @@ static void HandleResetStats(DescriptorData *d, char *argument) {
 			// после перераспределения и сейва в genchar_parse стартовых статов надо учесть морты и славу
 			GloryMisc::recalculate_stats(d->character.get());
 			// статы срезетили и новые выбрали
-			sprintf(buffer, "\r\n%sБлагодарим за сотрудничество. Ж)%s\r\n", kColorBoldGrn, kColorNrm);
+			snprintf(buffer, sizeof(buffer), "\r\n%sБлагодарим за сотрудничество. Ж)%s\r\n", kColorBoldGrn, kColorNrm);
 			iosystem::write_to_output(buffer, d);
 
 			// Проверяем корректность статов

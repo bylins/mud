@@ -1,0 +1,108 @@
+diff --git a/lib/fort.c b/lib/fort.c
+index 3e80136..532f8db 100644
+--- a/lib/fort.c
++++ b/lib/fort.c
+@@ -4087,7 +4087,7 @@ int print_n_strings(f_conv_context_t *cntx, size_t n, const char *str)
+ 
+             cntx->u.buf += raw_written;
+             cntx->raw_avail -= raw_written;
+-            return utf8len(str) * n;
++            return (int)(utf8len(str) * n);
+ #endif /* FT_HAVE_UTF8 */
+         default:
+             assert(0);
+@@ -4105,7 +4105,7 @@ int ft_nprint(f_conv_context_t *cntx, const char *str, size_t strlen)
+     cntx->u.buf += strlen;
+     cntx->raw_avail -= strlen;
+     *cntx->u.buf = '\0'; /* Do we need this ? */
+-    return strlen;
++    return (int)(strlen);
+ }
+ 
+ #ifdef FT_HAVE_WCHAR
+@@ -4141,7 +4141,7 @@ int ft_nu8print(f_conv_context_t *cntx, const void *beg, const void *end)
+     cntx->u.buf += raw_len;
+     cntx->raw_avail -= raw_len;
+     *(cntx->u.buf) = '\0'; /* Do we need this ? */
+-    return raw_len; /* what return here ? */
++    return (int)(raw_len); /* what return here ? */
+ }
+ #endif /* FT_HAVE_UTF8 */
+ 
+@@ -4259,7 +4259,8 @@ int u8nprint_n_strings(void *buf, size_t length, size_t n, const void *str)
+ 
+ #define FT_RESET_COLOR "\033[0m"
+ 
+-static const char *fg_colors[] = {
++// Add by Sventovit
++/*static const char *fg_colors[] = {
+     "",
+     "\033[30m",
+     "\033[31m",
+@@ -4297,7 +4298,48 @@ static const char *bg_colors[] = {
+     "\033[105m",
+     "\033[106m",
+     "\033[107m",
++};*/
++
++static const char *bg_colors[] = {
++	"",           // default
++	"\x1B[0;40m", // black
++	"\x1B[0;41m", // red
++	"\x1B[0;42m", // green
++	"\x1B[0;43m", // yellow
++	"\x1B[0;44m", // blue
++	"\x1B[0;45m", // magenta
++	"\x1B[0;46m", // cyan
++	"\x1B[0;47m", // light gray
++	"\x1B[1;40m", // dark grey
++	"\x1B[1;41m", // "light" red
++	"\x1B[1;42m", // "light" green
++	"\x1B[1;43m", // "light" yellow
++	"\x1B[0;44m", // "light" blue
++	"\x1B[0;45m", // "light" magenta
++	"\x1B[1;46m", // "light" cyan
++	"\x1B[1;40m", // "light white"
++};
++
++static const char *fg_colors[] = {
++	"",
++	"\x1B[1;30m",
++	"\x1B[0;31m",
++	"\x1B[0;32m",
++	"\x1B[0;33m",
++	"\x1B[0;34m",
++	"\x1B[0;35m",
++	"\x1B[0;36m",
++	"\x1B[1;37m",
++	"\x1B[0;37m",
++	"\x1B[1;31m",
++	"\x1B[1;32m",
++	"\x1B[1;33m",
++	"\x1B[1;34m",
++	"\x1B[1;35m",
++	"\x1B[1;36m",
++	"\x1B[1;37m",
+ };
++// Add by Sventovit - changes end
+ 
+ static const char *text_styles[] = {
+     "",
+@@ -4888,7 +4930,7 @@ f_status set_default_cell_property(uint32_t property, int value)
+     /* border_chars */            \
+     {                             \
+      " ", " ", " ", " ",          \
+-     " ", " ", " ",               \
++     " ", ":", " ",               \
+      "\0", "\0", "\0", "\0",      \
+      " ", " ", " ", " ",          \
+      " ", " ", " ", " ",          \
+@@ -4896,7 +4938,7 @@ f_status set_default_cell_property(uint32_t property, int value)
+     /* header_border_chars */     \
+     {                             \
+     " ", " ", " ", " ",           \
+-    " ", " ", " ",                \
++    " ", ":", " ",                \
+     "\0", "\0", "\0", "\0",       \
+     " ", " ", " ", " ",           \
+     " ", " ", " ", " ",           \

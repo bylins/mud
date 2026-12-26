@@ -180,7 +180,7 @@ std::string generate_purged_filename(long uid) {
 		return "";
 
 	char filename[kMaxStringLength];
-	if (!get_filename(name.c_str(), filename, kPurgeDepotFile))
+	if (!get_filename(name.c_str(), filename, sizeof(filename), kPurgeDepotFile))
 		return "";
 
 	return filename;
@@ -200,7 +200,7 @@ std::string generate_purged_text(long uid, int obj_vnum, unsigned int obj_uid) {
 		return out.str();
 
 	char filename[kMaxStringLength];
-	if (!get_filename(name.c_str(), filename, kPersDepotFile)) {
+	if (!get_filename(name.c_str(), filename, sizeof(filename), kPersDepotFile)) {
 		log("Хранилище: не удалось сгенерировать имя файла (name: %s, filename: %s) (%s %s %d).",
 			name.c_str(), filename, __FILE__, __func__, __LINE__);
 		return out.str();
@@ -350,7 +350,7 @@ void remove_pers_file(const std::string &name) {
 	if (name.empty()) return;
 
 	char filename[kMaxStringLength];
-	if (get_filename(name.c_str(), filename, kPersDepotFile))
+	if (get_filename(name.c_str(), filename, sizeof(filename), kPersDepotFile))
 		remove(filename);
 }
 
@@ -564,7 +564,7 @@ void write_obj_file(const std::string &name, int file_type, const ObjListType &c
 	// генерим имя файла
 	depot_log("write_obj_file: %s", name.c_str());
 	char filename[kMaxStringLength];
-	if (!get_filename(name.c_str(), filename, file_type)) {
+	if (!get_filename(name.c_str(), filename, sizeof(filename), file_type)) {
 		log("Хранилище: не удалось сгенерировать имя файла (name: %s, filename: %s) (%s %s %d).",
 			name.c_str(), filename, __FILE__, __func__, __LINE__);
 		return;
@@ -1236,7 +1236,7 @@ void CharNode::load_online_objs(int file_type, bool reload) {
 	}
 
 	char filename[kMaxStringLength];
-	if (!get_filename(name.c_str(), filename, file_type)) {
+	if (!get_filename(name.c_str(), filename, sizeof(filename), file_type)) {
 		log("Хранилище: не удалось сгенерировать имя файла (name: %s, filename: %s) (%s %s %d).",
 			name.c_str(), filename, __FILE__, __func__, __LINE__);
 		return;

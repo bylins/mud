@@ -95,10 +95,6 @@
 
 #include <fmt/format.h>
 
-#if defined WITH_SCRIPTING
-#include "scripting.hpp"
-#endif
-
 #ifdef HAS_EPOLL
 #include <sys/epoll.h>
 #endif
@@ -837,7 +833,7 @@ void stop_game(ush_int port) {
 
 	log("Opening mother connection.");
 	mother_desc = init_socket(port);
-	if (mother_desc < 0) {
+	if (mother_desc == static_cast<socket_t>(SOCKET_ERROR)) {
 		log("SYSERR: Failed to bind to port %d. Server cannot start.", port);
 		fatal_log("Please check if another instance is running or if you have permission to use this port.");
 	}
@@ -853,9 +849,6 @@ void stop_game(ush_int port) {
 	}
 #endif
 
-#if defined WITH_SCRIPTING
-	scripting::init();
-#endif
 	BootMudDataBase();
 #if defined(CIRCLE_UNIX) || defined(CIRCLE_MACINTOSH)
 	log("Signal trapping.");
@@ -956,9 +949,6 @@ void stop_game(ush_int port) {
 	ZoneExpStat::print_log();
 	print_rune_log();
 	ZoneTrafficSave();
-#if defined WITH_SCRIPTING
-	//scripting::terminate();
-#endif
 	mob_stat::Save();
 	SetsDrop::save_drop_table();
 	mail::save();
@@ -987,7 +977,7 @@ void stop_game(ush_int port) {
 
 		for (entry = olc_save_list; entry; entry = next_entry) {
 			next_entry = entry->next;
-			if (entry->type < 0 || entry->type > 4) {
+			if (static_cast<unsigned char>(entry->type) > 4) {
 				log("OLC: Illegal save type %d!", entry->type);
 			} else if ((rznum = GetZoneRnum(entry->zone)) == -1) {
 				log("OLC: Illegal save zone %d!", entry->zone);
@@ -1685,7 +1675,7 @@ void game_loop(socket_t mother_desc)
 			const auto missed_seconds = missed_pulses / kPassesPerSec;
 			const auto current_pulse = GlobalObjects::heartbeat().pulse_number();
 			char tmpbuf[256];
-			sprintf(tmpbuf,"WARNING: Missed %d seconds worth of pulses (%d) on the pulse %d.",
+			snprintf(tmpbuf, sizeof(tmpbuf), "WARNING: Missed %d seconds worth of pulses (%d) on the pulse %d.",
 				static_cast<int>(missed_seconds), missed_pulses, current_pulse);
 			mudlog(tmpbuf, LGH, kLvlImmortal, SYSLOG, true);
 			missed_pulses = 1 * kPassesPerSec;
@@ -2397,7 +2387,7 @@ void signal_setup(void) {
 **************************************************************** */
 void send_stat_char(const CharData *ch) {
 	char fline[256];
-	sprintf(fline, "%d[%d]HP %d[%d]Mv %ldG %dL ",
+	snprintf(fline, sizeof(fline), "%d[%d]HP %d[%d]Mv %ldG %dL ",
 			ch->get_hit(), ch->get_real_max_hit(), ch->get_move(), ch->get_real_max_move(), currencies::GetHand(*ch, currencies::kGold), GetRealLevel(ch));
 	iosystem::write_to_output(fline, ch->desc);
 }

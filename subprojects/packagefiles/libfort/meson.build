@@ -1,6 +1,12 @@
+project('libfort', 'c',
+    version: '0.5.2',
+    license: 'MIT'
+)
+
+cc = meson.get_compiler('c')
 fort_args = []
-cpp = meson.get_compiler('cpp')
-if cpp.has_argument('-Wno-missing-field-initializers')
+
+if cc.has_argument('-Wno-missing-field-initializers')
     fort_args += '-Wno-missing-field-initializers'
 endif
 
@@ -17,12 +23,12 @@ if get_option('fort_test')
 endif
 
 fort_lib = static_library('fort',
-    'fort.cpp',
-    cpp_args: fort_args,
-    include_directories: include_directories('.')
+    'lib/fort.c',
+    c_args: fort_args,
+    include_directories: include_directories('lib')
 )
 
 fort_dep = declare_dependency(
     link_with: fort_lib,
-    include_directories: include_directories('.')
+    include_directories: include_directories('lib')
 )

@@ -97,7 +97,7 @@ bool PlaceObjToRoom(ObjData *object, RoomRnum room) {
 	if (!object || room < kFirstRoom || room > top_of_world) {
 		debug::backtrace(runtime_config.logs(ERRLOG).handle());
 		log("SYSERR: Illegal value(s) passed to PlaceObjToRoom. (Room #%d/%d, obj %p)",
-			room, top_of_world, object);
+			room, top_of_world, static_cast<void *>(object));
 		return false;
 	}
 	ArrangeObjInList(object, world[room]->contents);
@@ -202,7 +202,7 @@ void RemoveObjFromRoom(ObjData *object, bool need_log) {
 	if (!object || object->get_in_room() == kNowhere) {
 		debug::backtrace(runtime_config.logs(ERRLOG).handle());
 		log("SYSERR: NULL object (%p) or obj not in a room (%d) passed to RemoveObjFromRoom",
-			object, object->get_in_room());
+			static_cast<void *>(object), object->get_in_room());
 		return;
 	}
 
@@ -225,7 +225,7 @@ void PlaceObjIntoObj(ObjData *obj, ObjData *obj_to) {
 	if (!obj || !obj_to || obj == obj_to) {
 		debug::backtrace(runtime_config.logs(ERRLOG).handle());
 		log("SYSERR: NULL object (%p) or same source (%p) and target (%p) obj passed to PlaceObjIntoObj.",
-			obj, obj, obj_to);
+			static_cast<void *>(obj), static_cast<void *>(obj), static_cast<void *>(obj_to));
 		return;
 	}
 

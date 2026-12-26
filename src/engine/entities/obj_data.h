@@ -5,7 +5,6 @@
 #ifndef OBJ_HPP_INCLUDED
 #define OBJ_HPP_INCLUDED
 
-#include "engine/ui/cmd/do_telegram.h"
 #include "engine/core/conf.h"
 #include "entities_constants.h"
 #include "engine/db/id.h"
@@ -935,8 +934,6 @@ void init();
 ObjData *create_purse(CharData *ch, int gold);
 bool is_purse(ObjData *obj);
 void process_open_purse(CharData *ch, ObjData *obj);
-// телеграм-бот
-extern TelegramBot *bot;
 } // namespace system_obj
 
 namespace SetSystem {

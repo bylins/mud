@@ -20,11 +20,11 @@ class ArgumentsParser {
 
 	const auto &error_message() const { return m_error_message; }
 	const auto &broadcast_message() const { return m_broadcast_message; }
-	const auto result() const { return m_result; }
+	auto result() const { return m_result; }
 
-	const auto time() const { return m_bonus_time; }
-	const auto multiplier() const { return m_bonus_multiplier; }
-	const auto type() const { return m_bonus_type; }
+	auto time() const { return m_bonus_time; }
+	auto multiplier() const { return m_bonus_multiplier; }
+	auto type() const { return m_bonus_type; }
 
  private:
 	void parse_arguments(const char *argument);

@@ -195,7 +195,7 @@ void WorldObjects::add(const ObjData::shared_ptr &object) {
 void WorldObjects::remove(ObjData *object) {
 	const auto object_i = m_object_raw_ptr_to_object_ptr.find(object);
 	if (object_i == m_object_raw_ptr_to_object_ptr.end()) {
-		log("LOGIC ERROR: Couldn't find object at address %p. It cannot be removed.", object);
+		log("LOGIC ERROR: Couldn't find object at address %p. It cannot be removed.", static_cast<void *>(object));
 		return;
 	}
 
