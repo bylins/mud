@@ -112,6 +112,10 @@ struct RoomData {
 	// (Affect::pk_unique). Read via room_affects::FindRoomPkPortalUid.
 	int holes;        // Дырки для камне - копателей //
 	int poison;        // Степень заражения территории в SPELL_DEADLY_FOG //
+	// Вместимость: сколько игроков (не мобов) может быть в комнате одновременно. kRoomCapacityUnlimited (и любое
+	// неположительное значение) -- без ограничения. Как правило проверяет room_capacity::CheckEntry.
+	static constexpr int kRoomCapacityUnlimited = 0;
+	int capacity{kRoomCapacityUnlimited};
 	bool get_flag(const Bitvector flag) const { return m_room_flags.get(static_cast<ERoomFlag>(flag)); }
 	void set_flag(const Bitvector flag) { m_room_flags.set(static_cast<ERoomFlag>(flag)); }
 	BitsetFlags<ERoomFlag> read_flags() const { return m_room_flags; }

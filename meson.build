@@ -754,6 +754,7 @@ main_sources = files(
   'src/gameplay/skills/relocate.cpp',
   'src/gameplay/mechanics/follow.cpp',
   'src/gameplay/mechanics/mount.cpp',
+  'src/gameplay/mechanics/room_capacity.cpp',
   'src/gameplay/fight/assist.cpp',
   'src/engine/ui/cmd/do_kill.cpp',
   'src/engine/ui/cmd/do_style.cpp',

@@ -17,6 +17,7 @@
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/mount.h"
+#include "gameplay/mechanics/room_capacity.h"
 
 #include "gameplay/mechanics/deathtrap.h"
 #include "gameplay/mechanics/hide.h"
@@ -116,9 +117,10 @@ bool IsCorrectDirection(CharData *ch, int dir, bool check_specials, bool show_ms
 		}
 	}
 
-	if (deathtrap::check_tunnel_death(ch, EXIT(ch, dir)->to_room())) {
+	const auto capacity_refusal = room_capacity::CheckEntry(ch, EXIT(ch, dir)->to_room());
+	if (capacity_refusal != room_capacity::EEntryRefusal::kNone) {
 		if (show_msg) {
-			SendMsgToChar("В связи с боевыми действиями эвакуация временно прекращена.\r\n", ch);
+			room_capacity::SendRefusal(ch, capacity_refusal);
 		}
 		return false;
 	}
@@ -234,14 +236,6 @@ bool IsCorrectDirection(CharData *ch, int dir, bool check_specials, bool show_ms
 				mount::Dismount(ch);
 			}
 		}
-		//проверка на ванрум: скидываем игрока с коня, если там незанято
-		if (ROOM_FLAGGED(EXIT(ch, dir)->to_room(), ERoomFlag::kTunnel) &&
-			(num_pc_in_room((world[EXIT(ch, dir)->to_room()])) > 0)) {
-			if (show_msg)
-				SendMsgToChar("Слишком мало места.\r\n", ch);
-			return (false);
-		}
-
 		if (mount::IsOnHorse(ch) && GET_HORSESTATE(mount::GetHorse(ch)) <= 0) {
 			if (show_msg)
 				act("$Z $N загнан$G настолько, что не может нести вас на себе.",
@@ -840,18 +834,7 @@ void FleeToRoom(CharData *ch, RoomRnum room) {
 }
 
 
-// issue.handler-cleaning: room occupancy / move energy / effective sector (moved from handler).
-int num_pc_in_room(RoomData *room) {
-	int i = 0;
-	for (const auto ch : room->people) {
-		if (!ch->IsNpc()) {
-			i++;
-		}
-	}
-
-	return i;
-}
-
+// issue.handler-cleaning: move energy / effective sector (moved from handler).
 int check_moves(CharData *ch, int how_moves) {
 	if (privilege::IsImmortal(ch) || ch->IsNpc())
 		return (true);

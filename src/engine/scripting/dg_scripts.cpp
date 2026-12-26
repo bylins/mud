@@ -67,6 +67,7 @@
 #include "engine/observability/metrics.h"
 #include "utils/tracing/trace_manager.h"
 #include "gameplay/mechanics/sight.h"
+#include "gameplay/mechanics/room_capacity.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/mechanics/luck.h"
 
@@ -3992,6 +3993,8 @@ void find_replacement(void *go,
 		} else if (!str_cmp(field, "sectortype"))
 		{
 			sprinttype(room->sector_type, sector_types, str);
+		} else if (!str_cmp(field, "capacity")) {
+			snprintf(str, str_size, "%d", room_capacity::Limit(room));
 		} else if (!str_cmp(field, "id")) {
 			snprintf(str, str_size, "%c%d", UID_ROOM, find_room_uid(room->vnum));
 		} else if (!str_cmp(field, "flag")) {

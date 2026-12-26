@@ -263,6 +263,7 @@ extern struct olc_save_info *olc_save_list;
 #define REDIT_EXTRADESC_DESCRIPTION    16
 // #define	REDIT_ING				17 UNUSED!
 #define REDIT_LOCK_COMPLEXITY    18
+#define REDIT_CAPACITY           19
 
 // * Submodes of ZEDIT connectedness.
 #define ZEDIT_MAIN_MENU          0

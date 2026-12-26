@@ -18,7 +18,7 @@
 #include "engine/core/char_handler.h"
 #include "utils/utils_parse.h"
 #include "gameplay/clans/house.h"
-#include "gameplay/mechanics/deathtrap.h"
+#include "gameplay/mechanics/room_capacity.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/affects/room_affects.h"   // FindRoomPkPortalUid (issue.affect-flags)
 #include "gameplay/ai/mobact.h"
@@ -56,9 +56,10 @@ void DoEnter(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 						false, ch, nullptr, mount::GetHorse(ch), kToChar);
 					return;
 				}
-				// не пускать в ванрумы после пк, если его там прибьет сразу
-				if (deathtrap::check_tunnel_death(ch, door)) {
-					SendMsgToChar("В связи с боевыми действиями эвакуация временно прекращена.\r\n", ch);
+				// вместимость: заполненная комната и ограниченная -- в состоянии боевых действий
+				const auto capacity_refusal = room_capacity::CheckEntry(ch, door);
+				if (capacity_refusal != room_capacity::EEntryRefusal::kNone) {
+					room_capacity::SendRefusal(ch, capacity_refusal);
 					return;
 				}
 				// Если чар под местью, и портал односторонний, то не пускать
@@ -72,17 +73,11 @@ void DoEnter(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 						false, ch, nullptr, mount::GetHorse(ch), kToChar);
 					mount::Dismount(ch);
 				}
-				//проверка на ванрум и лошадь
-				if (ROOM_FLAGGED(door, ERoomFlag::kTunnel) &&
-					(num_pc_in_room(world[door]) > 0 || mount::IsOnHorse(ch))) {
-					if (num_pc_in_room(world[door]) > 0) {
-						SendMsgToChar("Слишком мало места.\r\n", ch);
-						return;
-					} else {
-						act("$Z $N заупрямил$U, и вам пришлось соскочить.",
-							false, ch, nullptr, mount::GetHorse(ch), kToChar);
-						mount::Dismount(ch);
-					}
+				//проверка на ванрум и лошадь (занятость ванрума проверена выше, вместе с вместимостью)
+				if (ROOM_FLAGGED(door, ERoomFlag::kTunnel) && mount::IsOnHorse(ch)) {
+					act("$Z $N заупрямил$U, и вам пришлось соскочить.",
+						false, ch, nullptr, mount::GetHorse(ch), kToChar);
+					mount::Dismount(ch);
 				}
 				// Обработка флагов NOTELEPORTIN и NOTELEPORTOUT здесь же. PK-пента
 				// в комнате-приёмнике теперь хранится на самом аффекте (pk_unique),

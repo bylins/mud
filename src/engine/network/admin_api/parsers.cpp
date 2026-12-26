@@ -690,6 +690,10 @@ void ParseRoomUpdate(RoomData* room, const nlohmann::json& data)
 	{
 		room->sector_type = static_cast<ESector>(data["sector_type"].get<int>());
 	}
+	if (data.contains("capacity") && data["capacity"].is_number_integer())
+	{
+		room->capacity = std::max(RoomData::kRoomCapacityUnlimited, data["capacity"].get<int>());
+	}
 	if (data.contains("room_flags") && data["room_flags"].is_array())
 	{
 		BitsetFlags<ERoomFlag> flags;

@@ -3666,7 +3666,6 @@ bool IsZoneEmpty(ZoneRnum zone_nr, bool debug) {
 		return true;    // в зоне нет комнат :)
 	}
 	for (; rnum_start <= rnum_stop; rnum_start++) {
-// num_pc_in_room() использовать нельзя, т.к. считает вместе с иммами.
 		for (const auto c : world[rnum_start]->people) {
 			if (!c->IsNpc() && (GetRealLevel(c) < kLvlImmortal)) {
 				return false;

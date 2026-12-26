@@ -621,6 +621,7 @@ def test_comprehensive_room(sock, vnum):
         "name": "Comprehensive Test Room",
         "description": "This room is used for comprehensive field testing.",
         "sector_type": 0,  # INSIDE
+        "capacity": 2,  # up to two players at once
         "triggers": [100],  # Add trigger 100
         "room_flags": [6, 0, 0, 0],  # Plane 0: bits 1 and 2 (DARK + DEATH = 0x6)
         "exits": [
@@ -644,8 +645,9 @@ def test_comprehensive_room(sock, vnum):
             print(f"  ✓ Verified: sector={room.get('sector_type')}, triggers={triggers}")
             print(f"  ✓ Verified: exits={exit_dirs} (expected: [0, 4])")
             print(f"  ✓ Verified: room_flags[0]={room_flags[0]} (expected: 6 = DARK+DEATH)")
-            if sorted(exit_dirs) == [0, 4] and room_flags[0] == 6:
-                print(f"  ✅ ROOM UPDATE TEST PASSED (exits + flags verified)")
+            print(f"  ✓ Verified: capacity={room.get('capacity')} (expected: 2)")
+            if sorted(exit_dirs) == [0, 4] and room_flags[0] == 6 and room.get('capacity') == 2:
+                print(f"  ✅ ROOM UPDATE TEST PASSED (exits + flags + capacity verified)")
                 return True
             else:
                 print(f"  ❌ ROOM UPDATE TEST FAILED - exits or flags mismatch")

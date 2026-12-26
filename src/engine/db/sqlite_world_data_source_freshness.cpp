@@ -76,6 +76,17 @@ void SqliteWorldDataSource::EnsureSyncTables()
 			err = nullptr;
 		}
 	}
+
+	// Вместимость комнаты (#4406) тоже появилась позже схемы; 0 -- без ограничения.
+	if (HasColumn("rooms", "vnum") && !HasColumn("rooms", "capacity"))
+	{
+		if (sqlite3_exec(m_db, "ALTER TABLE rooms ADD COLUMN capacity INTEGER DEFAULT 0;",
+						 nullptr, nullptr, &err) != SQLITE_OK)
+		{
+			log("SYSERR: SQLite: cannot add column rooms.capacity: %s", err ? err : "?");
+			sqlite3_free(err);
+		}
+	}
 }
 
 bool SqliteWorldDataSource::HasColumn(const char *table, const char *column) const
@@ -354,6 +365,7 @@ CREATE TABLE rooms (
     name TEXT,
     description TEXT,
     sector_id INTEGER REFERENCES sectors(id),
+    capacity INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1
 );
 CREATE TABLE room_flags (

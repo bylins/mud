@@ -343,6 +343,7 @@ CREATE TABLE rooms (
     name TEXT,
     description TEXT,
     sector_id INTEGER REFERENCES sectors(id),
+    capacity INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1
 );
 

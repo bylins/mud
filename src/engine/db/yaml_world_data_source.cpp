@@ -1504,6 +1504,9 @@ RoomData* YamlWorldDataSource::ParseRoomNode(const YAML::Node &root, int vnum, i
 		}
 	}
 	room->sector_type = ParseEnum(root["sector"], "sectors", 0);
+	// Вместимость: ключа нет или значение неположительное -- без ограничения.
+	room->capacity = std::max(RoomData::kRoomCapacityUnlimited,
+							  GetInt(root, "capacity", RoomData::kRoomCapacityUnlimited));
 
 	// Load exits
 	if (root["exits"])
@@ -3529,6 +3532,13 @@ void YamlWorldDataSource::EmitRoomBody(YamlScalarSafeEmitter &yaml, std::ostream
 	// Sector
 	yaml.Key("sector");
 	yaml.Value(ReverseLookupEnum("sectors", static_cast<int>(room->sector_type)));
+
+	// Вместимость пишем, только если она ограничена: у большинства комнат ее нет.
+	if (room->capacity > RoomData::kRoomCapacityUnlimited)
+	{
+		yaml.Key("capacity");
+		yaml.Value(room->capacity);
+	}
 
 	// Flags
 	auto room_flags = room->read_flags();

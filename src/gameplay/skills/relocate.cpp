@@ -1,6 +1,7 @@
 #include "relocate.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/mount.h"
+#include "gameplay/mechanics/room_capacity.h"
 
 #include "engine/entities/char_data.h"
 #include "gameplay/clans/house.h"
@@ -97,6 +98,10 @@ void do_relocate(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			ROOM_FLAGGED(fnd_room, ERoomFlag::kTunnel) ||
 			ROOM_FLAGGED(fnd_room, ERoomFlag::kNoRelocateIn) ||
 			ROOM_FLAGGED(fnd_room, ERoomFlag::kIceTrap) || (ROOM_FLAGGED(fnd_room, ERoomFlag::kGodsRoom) && !privilege::IsImmortal(ch)))) {
+		SendMsgToChar("Попытка перемещения не удалась.\r\n", ch);
+		return;
+	}
+	if (room_capacity::CheckEntry(ch, fnd_room) != room_capacity::EEntryRefusal::kNone) {
 		SendMsgToChar("Попытка перемещения не удалась.\r\n", ch);
 		return;
 	}

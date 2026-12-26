@@ -20,6 +20,7 @@
 #include "engine/db/db.h"            // GetZoneRooms, world
 #include "gameplay/clans/house.h"    // Clan::MayEnter, kHousePortal
 #include "gameplay/mechanics/groups.h"
+#include "gameplay/mechanics/room_capacity.h"
 #include "utils/utils.h"
 
 #include <cctype>
@@ -680,6 +681,7 @@ RoomRnum GetRandomTeleportTargetInZone(CharData *ch, RoomRnum zone_room) {
 		if (SECT(fnd_room) != ESector::kSecret
 			&& !ROOM_FLAGGED(fnd_room, ERoomFlag::kDeathTrap)
 			&& !ROOM_FLAGGED(fnd_room, ERoomFlag::kTunnel)
+			&& room_capacity::CheckEntry(ch, fnd_room) == room_capacity::EEntryRefusal::kNone
 			&& !ROOM_FLAGGED(fnd_room, ERoomFlag::kNoTeleportIn)
 			&& !ROOM_FLAGGED(fnd_room, ERoomFlag::kSlowDeathTrap)
 			&& !ROOM_FLAGGED(fnd_room, ERoomFlag::kIceTrap)
