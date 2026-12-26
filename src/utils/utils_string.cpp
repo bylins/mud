@@ -259,7 +259,7 @@ std::vector<std::string> Split(const std::string s, char delimiter) {
 // первое слово разделенное маской
 std::string FirstWordOnString(std::string s, std::string mask) {
 	size_t pos = s.find_first_of(mask);
-	if (pos != std::string::npos)
+	if (pos != std::string::npos && pos > 0)
 		s.erase(pos);
 	return s;
 }
