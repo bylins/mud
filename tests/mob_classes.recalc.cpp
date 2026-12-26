@@ -783,14 +783,14 @@ TEST_F(MobClassSkills, OwnMinPercent_KeepsStrongOwnSkill) {
 	EXPECT_EQ(70, GetTrainedSkill(mob.get(), ESkill::kBash));
 }
 
-// A listed skill the prototype has is raised too: kPunch 20% would be 16, the bound makes it 60.
-// The bound adds nothing the prototype did not have.
-TEST_F(MobClassSkills, OwnMinPercent_ListedOwnSkillRaised_NoNewSkills) {
+// A listed skill the prototype has keeps its class share: kPunch 20% is 16, the bound (60) does not
+// touch it (#4428). The bound adds nothing the prototype did not have.
+TEST_F(MobClassSkills, OwnMinPercent_ListedOwnSkillKeepsClassShare_NoNewSkills) {
 	auto mob = MakeMob();
 	mob->set_role(RoleBit(EMobClass::kHealer), true);
 	SetSkill(mob.get(), ESkill::kPunch, 5);
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
-	EXPECT_EQ(60, GetTrainedSkill(mob.get(), ESkill::kPunch));
+	EXPECT_EQ(16, GetTrainedSkill(mob.get(), ESkill::kPunch));
 	EXPECT_EQ(0, GetTrainedSkill(mob.get(), ESkill::kBash));
 
 	auto other = MakeMob();

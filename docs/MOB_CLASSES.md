@@ -377,17 +377,18 @@ skill = cap * cap_percent / 100      (to nearest, no higher than the skill's own
 | `deviation` | `<skill>` | deviation in **percentage points**: `cap_percent="70" deviation="5"` means 65 to 75 % |
 | `other_cap_percent` | `<skills>` | the share for skills the mob has but the class does not list. Without it such skills stay as the author gave them in a regular zone, and are wiped in a dungeon |
 | `other_deviation` | `<skills>` | deviation of `other_cap_percent` in percentage points (an error without `other_cap_percent`) |
-| `own_min_percent` | `<skills>` | a floor for **every skill the mob had before the recalculation**: a weak one is raised to this share, a strong one is left alone |
+| `own_min_percent` | `<skills>` | a floor for skills the mob had before the recalculation **that the class does not list**: a weak one is raised to this share, a strong one is left alone |
 
 Worth knowing:
 
 * A skill listed in the class is given to **every mob with that role**, even one that did not have
   it (in dungeons, and in regular zones with the `skills` group).
 * `own_min_percent` works in any mode, `exact` and dungeons included, and is applied **after**
-  `cap_percent`. So a skill the mob already had gets no less than `own_min_percent`, even if the
-  class gives it less. In the shipped file `own_min_percent="100"` is set on every class except
-  `kUndefined` and `kTrash`: a tank that had air magic gets it at 100 % of the cap, not 50 %. It also
-  means that in a dungeon such a mob's own skills survive the wipe.
+  `other_cap_percent`. It leaves the class's listed skills alone: they follow `cap_percent` in the
+  group's mode (`exact` sets it, `floor` keeps the mob's own value if higher). With the shipped `exact`, a tank that had air magic gets it at 50 % of the
+  cap, as in the table. A skill of the mob's own that the table does not list is raised to the floor;
+  in a dungeon such skills survive the wipe. In the shipped file `own_min_percent="100"` is set on every
+  class except `kUndefined` and `kTrash`.
 * The old `<skill id="kUndefined" .../>` line for "other skills" is no longer read; `other_cap_percent`
   replaced it.
 
@@ -617,7 +618,7 @@ tools/converter/convert_mob_classes.py <file> [-o <output>] [--decimals N]
 | a mob never changes at all | it has the manual balance flag (`kManualBalance`), or its roles have no enabled class and there is no `kUndefined` (a line in the error log) |
 | a class seems to have no effect, the mob is calculated "by default" | the class has `mode="kTesting"` or `kDisabled`, or it failed to load — the role fell back to `kUndefined` |
 | all mobs of a role suddenly have new skills | the skill is listed in the class — every mob of the role gets it |
-| a class skill at 50 % is at 100 % on the mob | the mob already had that skill, and `own_min_percent` applied |
+| after the recalculation the mob kept a skill of its own that the class does not list, at the full cap | the class has `own_min_percent="100"`, and the floor raised that skill |
 | the experience for a mob in a regular zone does not change | `kExp` is recalculated only in dungeons |
 | combat stats do not change in a regular zone | the `combat_stats` group is not in `<regular_zone_groups>` (it is not in the shipped file) |
 | `deviation="0.5"` gives no spread | the deviation is read as a whole number, 0.5 becomes 0 |
