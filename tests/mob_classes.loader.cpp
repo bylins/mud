@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <set>
+#include "shipped_cfg.h"
 
 // Tests that MobClassesLoader::Load and Reload correctly filter out the
 // <global_vars> XML node and only process <mobclass> elements.
@@ -193,6 +194,7 @@ TEST_F(MobClassesLoaderTest, RegularZoneGroups_Parsed) {
 // fails to parse (an old attribute, a typo) is dropped from the table, and its mobs would silently fall
 // back to kUndefined or not be recalculated at all.
 TEST_F(MobClassesLoaderTest, ShippedConfig_AllClassesLoad) {
+	REQUIRE_SHIPPED_CFG();
 	const std::string path = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.xml";
 	parser_wrapper::DataNode data(path);
 	std::size_t classes = 0;
@@ -244,6 +246,7 @@ TEST_F(MobClassesLoaderTest, MissingSection_LaterSectionsStillParsed) {
 
 // The shipped file has no problem the editor would refuse: otherwise no edit of it could be saved.
 TEST_F(MobClassesLoaderTest, Vedun_ShippedConfig_Valid) {
+	REQUIRE_SHIPPED_CFG();
 	mob_classes::MobClassesLoader loader;
 	parser_wrapper::DataNode doc(std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.xml");
 	const auto result = loader.Validate(doc);
@@ -395,6 +398,7 @@ void CheckSchemeCoverage(const vedun::Scheme &scheme, parser_wrapper::DataNode n
 // scheme does not know can't be added in the editor, and an attribute it does not declare edits as plain
 // text; a value outside its list means the list (or the file) is wrong.
 TEST(MobClassesScheme, CoversShippedConfig) {
+	REQUIRE_SHIPPED_CFG();
 	vedun::RegisterEditorEnums();
 	const std::string root = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/";
 	const auto scheme = vedun::LoadScheme(root + "mob_classes.scheme");
@@ -410,6 +414,7 @@ TEST(MobClassesScheme, CoversShippedConfig) {
 
 // The shipped file configures every role: a role without its <mobclass> silently falls back to kUndefined.
 TEST(MobClassesShipped, EveryRoleHasClass) {
+	REQUIRE_SHIPPED_CFG();
 	const std::string root = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/";
 	parser_wrapper::DataNode doc(root + "mob_classes.xml");
 	std::set<std::string> ids;
@@ -424,6 +429,7 @@ TEST(MobClassesShipped, EveryRoleHasClass) {
 // Every list the scheme names is registered, and every child it offers has its own <tag>: otherwise the
 // editor would add a child it then can't edit.
 TEST(MobClassesScheme, EnumsRegisteredAndChildrenDefined) {
+	REQUIRE_SHIPPED_CFG();
 	vedun::RegisterEditorEnums();
 	const auto &registry = vedun::EnumRegistry::Instance();
 	const auto scheme = vedun::LoadScheme(std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.scheme");

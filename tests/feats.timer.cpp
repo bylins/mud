@@ -12,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -98,6 +99,7 @@ TEST(FeatTimer, RemortsShortenDownToMin) {
 
 // The shipped feats.xml marks exactly the feats that had a delay in code, with the same values.
 TEST(FeatTimer, ShippedFileMatchesLegacyDelays) {
+	REQUIRE_SHIPPED_CFG();
 	parser_wrapper::DataNode doc(std::filesystem::path("cfg/feats.xml"));
 	std::map<EFeat, FeatTimer> timers;
 	for (auto &feat : doc.Children("feat")) {

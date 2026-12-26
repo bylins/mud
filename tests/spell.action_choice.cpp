@@ -13,6 +13,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -138,6 +139,7 @@ TEST(CastArgs, SelectsChoiceAfterTarget) {
 // kPrayerful); then four selectable actions, one per god or saint, each with its own favour. Both
 // spells are service spells whose strength comes from piety.
 TEST(ActionChoice, ShippedOfferingAndPrayer) {
+	REQUIRE_SHIPPED_CFG();
 	struct Expected {
 		const char *spell;
 		const char *marker;
@@ -186,6 +188,7 @@ TEST(ActionChoice, ShippedOfferingAndPrayer) {
 // The favours and the markers cannot be dispelled, and the favours have no cap: they keep growing with
 // piety and charisma.
 TEST(ActionChoice, ShippedFavoursUndispellable) {
+	REQUIRE_SHIPPED_CFG();
 	const char *kFavours[] = {"kYariloFavor", "kMakoshFavor", "kPerunFavor", "kVelesFavor",
 							  "kTheotokosGrace", "kNicholasGrace", "kElijahGrace", "kGeorgeGrace",
 							  "kPrayerful", "kPietas"};

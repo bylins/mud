@@ -12,6 +12,7 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -33,6 +34,7 @@ ClanTaxCurrencies BuildClanTaxCurrencies(const std::string &path) {
 }
 
 TEST(CurrencyClanTax, RealConfigTaxesKunasOnly) {
+	REQUIRE_SHIPPED_CFG();
 	// Старое поведение: куны -- предел 50%, новая дружина с нулём; прочие валюты налогом не облагаются.
 	const auto all = BuildClanTaxCurrencies("cfg/economics/currencies.xml");
 	ASSERT_FALSE(all.empty());

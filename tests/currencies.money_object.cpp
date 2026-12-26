@@ -16,6 +16,7 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -34,6 +35,7 @@ std::map<std::string, bool> Verdicts(const std::string &path) {
 }
 
 TEST(CurrencyMoneyObject, RealConfigAllowsEverythingButGlory) {
+	REQUIRE_SHIPPED_CFG();
 	const auto verdicts = Verdicts("cfg/economics/currencies.xml");
 	ASSERT_FALSE(verdicts.empty());
 	for (const auto &[text_id, allowed] : verdicts) {

@@ -13,6 +13,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -131,6 +132,7 @@ TEST(FeatCategories, RebuildResets) {
 // The shipped feats.xml keeps the old hard-coded counters: 2 + remorts / 6 weapon focus feats and
 // 1 + remorts / 7 weapon master feats, and puts exactly those feats into the categories.
 TEST(FeatCategories, ShippedFileMatchesLegacyCounters) {
+	REQUIRE_SHIPPED_CFG();
 	parser_wrapper::DataNode doc(std::filesystem::path("cfg/feats.xml"));
 	FeatCategories categories;
 	categories.Build(doc);

@@ -13,6 +13,7 @@
 #include <fstream>
 #include <set>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -97,6 +98,7 @@ TEST(SpellStageFlags, ServiceAndDisabledSpellsAreSkipped) {
 }
 
 TEST(SpellStageFlags, RealConfigReportsOnlyKnownSpells) {
+	REQUIRE_SHIPPED_CFG();
 	// Боевой cfg/spells.xml после чистки #4220: расхождений нет. Появилось -- значит, заклинание
 	// творится и молча не делает части работы.
 	parser_wrapper::DataNode doc(std::string("cfg/spells.xml"));

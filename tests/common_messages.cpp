@@ -8,6 +8,7 @@
 
 #include <set>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -28,6 +29,7 @@ TEST(CommonMessages, NamesRoundTrip) {
 
 // Both countdown lines take the time left.
 TEST(CommonMessages, ShippedCountdown) {
+	REQUIRE_SHIPPED_CFG();
 	LoadShippedCommonMessages();
 	for (const auto msg : {ECommonMsg::kRebootCountdown, ECommonMsg::kShutdownCountdown}) {
 		EXPECT_NE(CommonMsg(msg).find("{left}"), std::string::npos) << NAME_BY_ITEM<ECommonMsg>(msg);
@@ -36,6 +38,7 @@ TEST(CommonMessages, ShippedCountdown) {
 
 // The flavor is a pool: every line of it comes up, one at a time.
 TEST(CommonMessages, ShippedRebootFlavorPool) {
+	REQUIRE_SHIPPED_CFG();
 	LoadShippedCommonMessages();
 	std::set<std::string> seen;
 	for (int i = 0; i < 1000; ++i) {

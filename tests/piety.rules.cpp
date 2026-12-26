@@ -11,6 +11,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -120,6 +121,7 @@ TEST(PietyRules, TimerFactor) {
 // The shipped rules: a heathen's food only lays the favour, a Christian's prayer without a gift costs a
 // 10-kuna candle, both accept equipment and kunas, and every tier asks more than the one before.
 TEST(PietyRules, Shipped) {
+	REQUIRE_SHIPPED_CFG();
 	parser_wrapper::DataNode doc(std::string("cfg/mechanics/piety.xml"));
 	piety::Rules rules;
 	rules.Load(doc);
@@ -169,6 +171,7 @@ TEST(PietyRules, CollectsErrors) {
 // The Vedun data set: three sections keyed by tag name; the editor's dry run accepts the shipped file
 // and refuses a broken tier.
 TEST(PietyRules, VedunDataSet) {
+	REQUIRE_SHIPPED_CFG();
 	piety::PietyLoader loader;
 	EXPECT_EQ(loader.EditableWhat(), "piety");
 	EXPECT_EQ(loader.ListElements().size(), 3u);

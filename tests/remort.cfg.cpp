@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -40,6 +41,7 @@ class RemortCfgTest : public ::testing::Test {
 };
 
 TEST_F(RemortCfgTest, ShippedConfigIsValid) {
+	REQUIRE_SHIPPED_CFG();
 	parser_wrapper::DataNode doc("cfg/remort.xml");
 	const auto result = remort::RemortLoader().Validate(doc);
 	EXPECT_TRUE(result.ok) << result.error;

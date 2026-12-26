@@ -17,6 +17,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -483,6 +484,7 @@ std::map<EFeat, FeatConditions> LoadShipped(EKind kind) {
 } // namespace
 
 TEST(FeatPrerequisites, ShippedFileMatchesLegacyRules) {
+	REQUIRE_SHIPPED_CFG();
 	const auto shipped = LoadShipped(EKind::kPrerequisites);
 	ASSERT_FALSE(shipped.empty()) << "cfg/feats.xml not found -- run the tests from the build directory";
 	const auto legacy = LegacyRules();
@@ -604,6 +606,7 @@ std::map<EFeat, LegacyUseCase> LegacyUseRules() {
 } // namespace
 
 TEST(FeatRequirements, ShippedFileMatchesLegacyRules) {
+	REQUIRE_SHIPPED_CFG();
 	const auto shipped = LoadShipped(EKind::kRequirements);
 	ASSERT_FALSE(shipped.empty()) << "cfg/feats.xml not found -- run the tests from the build directory";
 	const auto legacy = LegacyUseRules();

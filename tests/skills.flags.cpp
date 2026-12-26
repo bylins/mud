@@ -13,6 +13,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -148,6 +149,7 @@ TEST(SkillTrainableInRoom, PeacefulHouseNeedsBothFlags) {
 // every class must list it -- otherwise it is not saved for that class's characters) and survives the
 // remort skill reset.
 TEST(SkillFlags, ShippedReligionSkill) {
+	REQUIRE_SHIPPED_CFG();
 	parser_wrapper::DataNode doc(std::string("cfg/skills.xml"));
 	bool found = false;
 	for (auto node : doc.Children("skill")) {
@@ -170,6 +172,7 @@ TEST(SkillFlags, ShippedReligionSkill) {
 // The shipped config uses only the flag list: no skill keeps the deprecated self_train attribute, and
 // the eight magic skills train on self.
 TEST(SkillFlags, ShippedSelfTrain) {
+	REQUIRE_SHIPPED_CFG();
 	parser_wrapper::DataNode doc(std::string("cfg/skills.xml"));
 	int self_train = 0;
 	for (auto node : doc.Children("skill")) {
@@ -185,6 +188,7 @@ TEST(SkillFlags, ShippedSelfTrain) {
 }
 
 TEST(SkillFlags, EveryClassListsReligion) {
+	REQUIRE_SHIPPED_CFG();
 	const std::array<const char *, 14> kClassFiles{
 		"pc_assasine", "pc_charmer", "pc_conjurer", "pc_guard", "pc_magus", "pc_merchant", "pc_necromancer",
 		"pc_paladine", "pc_ranger", "pc_sorcerer", "pc_thief", "pc_vigilant", "pc_warrior", "pc_wizard"};

@@ -11,6 +11,7 @@
 #include "gameplay/affects/affects_loader.h"
 #include "gameplay/mechanics/sight.h"
 #include "utils/parser_wrapper.h"
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -32,6 +33,7 @@ class ShieldTags : public ::testing::Test {
 	}
 
 	void SetUp() override {
+		REQUIRE_SHIPPED_CFG();
 		viewer_ = MakeShieldTagsPlayer();
 		target_ = MakeShieldTagsPlayer();
 	}

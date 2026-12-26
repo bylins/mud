@@ -18,6 +18,7 @@
 #include "utils/parser_wrapper.h"
 
 #include <string>
+#include "shipped_cfg.h"
 
 namespace dg_affect_flags_test {
 
@@ -122,6 +123,7 @@ TEST(AffectBuffKind, BothOrNeitherIsAmbiguous) {
 // --- Боевой конфиг ---
 
 TEST(AffectsConfig, KindComesFromFlags) {
+	REQUIRE_SHIPPED_CFG();
 	// cfg/affects/affects.xml переведён на флаги (tools/migrate_cfg_3675_affect_buff.py): buff= в нём
 	// нет, редактор его принимает, а природа читается из флагов типа.
 	parser_wrapper::DataNode doc(std::string("cfg/affects/affects.xml"));

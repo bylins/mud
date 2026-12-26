@@ -195,32 +195,45 @@ endif
 
 fs = import('fs')
 
+# Боевые конфиги (lib/cfg) в дереве есть не всегда: публичный репозиторий их может не содержать.
+# Есть -- тесты берут их, и проверки самих боевых файлов (REQUIRE_SHIPPED_CFG) работают. Нет --
+# копируются маленькие тестовые конфиги из data/cfg, а проверки боевых файлов пропускаются.
+shipped_cfg = fs.exists('../lib/cfg/feats.xml')
+shipped_cfg_files = [
+    'mechanics/group_exp_handicap.xml',
+    'feats.xml',
+    'skills.xml',
+    'spells.xml',
+    'mechanics/piety.xml',
+    'economics/currencies.xml',
+    'remort.xml',
+    'affects/affects.xml',
+    'classes/pc_classes.xml',
+    'classes/pc_assasine.xml',
+    'classes/pc_charmer.xml',
+    'classes/pc_conjurer.xml',
+    'classes/pc_guard.xml',
+    'classes/pc_magus.xml',
+    'classes/pc_merchant.xml',
+    'classes/pc_necromancer.xml',
+    'classes/pc_paladine.xml',
+    'classes/pc_ranger.xml',
+    'classes/pc_sorcerer.xml',
+    'classes/pc_thief.xml',
+    'classes/pc_vigilant.xml',
+    'classes/pc_warrior.xml',
+    'classes/pc_wizard.xml',
+    'messages/ru/common_msg.xml',
+    'messages/ru/affect_msg.xml',
+]
+fixture_cfg_files = [
+    'mechanics/group_exp_handicap.xml',
+    'skills.xml',
+    'classes/pc_classes.xml',
+    'classes/pc_warrior.xml',
+]
+
 files_to_copy = [
-    ['../lib/cfg/mechanics/group_exp_handicap.xml', 'cfg/mechanics/group_exp_handicap.xml'],
-    ['../lib/cfg/feats.xml', 'cfg/feats.xml'],
-    ['../lib/cfg/skills.xml', 'cfg/skills.xml'],
-    ['../lib/cfg/spells.xml', 'cfg/spells.xml'],
-    ['../lib/cfg/mechanics/piety.xml', 'cfg/mechanics/piety.xml'],
-    ['../lib/cfg/economics/currencies.xml', 'cfg/economics/currencies.xml'],
-    ['../lib/cfg/remort.xml', 'cfg/remort.xml'],
-    ['../lib/cfg/affects/affects.xml', 'cfg/affects/affects.xml'],
-    ['../lib/cfg/classes/pc_classes.xml', 'cfg/classes/pc_classes.xml'],
-    ['../lib/cfg/classes/pc_assasine.xml', 'cfg/classes/pc_assasine.xml'],
-    ['../lib/cfg/classes/pc_charmer.xml', 'cfg/classes/pc_charmer.xml'],
-    ['../lib/cfg/classes/pc_conjurer.xml', 'cfg/classes/pc_conjurer.xml'],
-    ['../lib/cfg/classes/pc_guard.xml', 'cfg/classes/pc_guard.xml'],
-    ['../lib/cfg/classes/pc_magus.xml', 'cfg/classes/pc_magus.xml'],
-    ['../lib/cfg/classes/pc_merchant.xml', 'cfg/classes/pc_merchant.xml'],
-    ['../lib/cfg/classes/pc_necromancer.xml', 'cfg/classes/pc_necromancer.xml'],
-    ['../lib/cfg/classes/pc_paladine.xml', 'cfg/classes/pc_paladine.xml'],
-    ['../lib/cfg/classes/pc_ranger.xml', 'cfg/classes/pc_ranger.xml'],
-    ['../lib/cfg/classes/pc_sorcerer.xml', 'cfg/classes/pc_sorcerer.xml'],
-    ['../lib/cfg/classes/pc_thief.xml', 'cfg/classes/pc_thief.xml'],
-    ['../lib/cfg/classes/pc_vigilant.xml', 'cfg/classes/pc_vigilant.xml'],
-    ['../lib/cfg/classes/pc_warrior.xml', 'cfg/classes/pc_warrior.xml'],
-    ['../lib/cfg/classes/pc_wizard.xml', 'cfg/classes/pc_wizard.xml'],
-    ['../lib/cfg/messages/ru/common_msg.xml', 'cfg/messages/ru/common_msg.xml'],
-    ['../lib/cfg/messages/ru/affect_msg.xml', 'cfg/messages/ru/affect_msg.xml'],
     ['data/boards/changelog.sample',  'data/boards/changelog.sample'],
     ['data/boards/news.sample',       'data/boards/news.sample'],
     ['data/mob_classes/test_initial.xml', 'data/mob_classes/test_initial.xml'],
@@ -247,6 +260,16 @@ files_to_copy = [
     ['data/msg_container/test_messages.xml', 'data/msg_container/test_messages.xml'],
 ]
 
+if shipped_cfg
+    foreach f : shipped_cfg_files
+        files_to_copy += [['../lib/cfg/' + f, 'cfg/' + f]]
+    endforeach
+else
+    foreach f : fixture_cfg_files
+        files_to_copy += [['data/cfg/' + f, 'cfg/' + f]]
+    endforeach
+endif
+
 copied_targets = []
 foreach pair : files_to_copy
     src_rel = pair[0]
@@ -268,6 +291,7 @@ endforeach
 test_compile_args = []
 # Корень исходников: тесты берут из него словари мира (lib.template), не копируя их в каталог сборки.
 test_compile_args += '-DBYLINS_SOURCE_ROOT="' + meson.project_source_root() + '"'
+test_compile_args += '-DSHIPPED_CFG=' + (shipped_cfg ? '1' : '0')
 if host_machine.system() == 'windows'
     test_compile_args += '-DFMT_UNICODE=0'
 endif

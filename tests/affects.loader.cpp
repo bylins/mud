@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
+#include "shipped_cfg.h"
 
 namespace {
 const char *kAffectsSrc = "affects_applies_src.xml";
@@ -66,6 +67,7 @@ TEST(AffectsLoader_Applies, ParsesPerAffectApplyListAndFormula) {
 // значение apply носителя (сила эффекта), а не фиксированный prob. И оба в списке аффектов, которые
 // срабатывают и по голому флагу (мигание от способности "Увертливость").
 TEST(AffectsLoader_Blink, BlinkAndCloudlyAreApplyDrivenWards) {
+	REQUIRE_SHIPPED_CFG();
 	parser_wrapper::DataNode doc(std::string("cfg/affects/affects.xml"));
 	affects::AffectsLoader().Load(doc);
 

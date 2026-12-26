@@ -10,6 +10,7 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -42,6 +43,7 @@ Currencies BuildFrom(const std::string &xml) {
 }
 
 TEST(CurrencyTransferTax, RealConfigKeepsTheOldKunaTax) {
+	REQUIRE_SHIPPED_CFG();
 	// Конфиг даёт кунам те же 5% с минимумом 5, что были зашиты в коде.
 	const auto all = Build("cfg/economics/currencies.xml");
 	const auto &kuna = *all.at("kKuna");

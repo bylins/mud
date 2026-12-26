@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include "shipped_cfg.h"
 
 namespace {
 
@@ -52,6 +53,7 @@ TEST_F(SkillCapCfgTest, NoBlockKeepsTheDefaults) {
 }
 
 TEST_F(SkillCapCfgTest, ShippedBlockHasTheDefaults) {
+	REQUIRE_SHIPPED_CFG();
 	std::vector<std::string> errors;
 	const auto cfg = skill_cap::Parse(parser_wrapper::DataNode(std::string("cfg/skills.xml")), errors);
 	EXPECT_TRUE(errors.empty()) << errors.front();
