@@ -2537,6 +2537,50 @@ void perform_act(const char *orig,
 	ObjData *dg_target = nullptr;
 	char *dg_arg = nullptr;
 
+	// Видит ли получатель ch, жертву и предметы -- считаем один раз на получателя, при первой
+	// подстановке. Раньше CanSee звался на каждую $n, $a, $g... в строке (issue #4412).
+	int see_ch = -1;
+	int see_vict = -1;
+	int see_obj = -1;
+	int see_vict_obj = -1;
+	const auto sees_ch = [&]() {
+		if (see_ch < 0) {
+			see_ch = sight::CanSee(to, ch) ? 1 : 0;
+		}
+		return see_ch > 0;
+	};
+	const auto sees_vict = [&]() {
+		if (see_vict < 0) {
+			see_vict = sight::CanSee(to, (const CharData *) vict_obj) ? 1 : 0;
+		}
+		return see_vict > 0;
+	};
+	const auto sees_obj = [&]() {
+		if (see_obj < 0) {
+			see_obj = sight::CanSeeObj(to, obj) ? 1 : 0;
+		}
+		return see_obj > 0;
+	};
+	const auto sees_vict_obj = [&]() {
+		if (see_vict_obj < 0) {
+			see_vict_obj = sight::CanSeeObj(to, (const ObjData *) vict_obj) ? 1 : 0;
+		}
+		return see_vict_obj > 0;
+	};
+	const auto ch_name = [&](int pad) {
+		return (arena || sees_ch()) ? GET_PAD(ch, pad) : grammar::SomebodyInCase(pad);
+	};
+	const auto vict_name = [&](int pad) {
+		return (arena || sees_vict()) ? GET_PAD((const CharData *) vict_obj, pad) : grammar::SomebodyInCase(pad);
+	};
+	const auto obj_name = [&](grammar::ECase pad) {
+		return (arena || sees_obj()) ? arena::VisibleObjName(obj, to, pad, true) : grammar::SomethingInCase(pad);
+	};
+	const auto vict_obj_name = [&](grammar::ECase pad) {
+		return (arena || sees_vict_obj()) ? arena::VisibleObjName((const ObjData *) vict_obj, to, pad, true)
+										  : grammar::SomethingInCase(pad);
+	};
+
 	out = lbuf;
 
 	if (orig == nullptr)
@@ -2549,10 +2593,7 @@ void perform_act(const char *orig,
 						snprintf(nbuf,
 								 sizeof(nbuf),
 								 "&q%s&Q",
-								 (!ch->IsNpc() && (privilege::IsImmortal(ch) || GET_INVIS_LEV(ch))) ? GET_NAME(ch) : arena::VisibleName(ch,
-																												to,
-																												0,
-																												arena));
+								 (!ch->IsNpc() && (privilege::IsImmortal(ch) || GET_INVIS_LEV(ch))) ? GET_NAME(ch) : ch_name(0));
 						i = nbuf;
 					} else {
 						padis = *(++orig) - '0';
@@ -2560,7 +2601,7 @@ void perform_act(const char *orig,
 								 sizeof(nbuf),
 								 "&q%s&Q",
 								 (!ch->IsNpc() && (privilege::IsImmortal(ch) || GET_INVIS_LEV(ch))) ? GET_PAD(ch, padis)
-																						  : arena::VisibleName(ch, to, padis, arena));
+																						  : ch_name(padis));
 						i = nbuf;
 					}
 					break;
@@ -2569,14 +2610,14 @@ void perform_act(const char *orig,
 						snprintf(nbuf,
 								 sizeof(nbuf),
 								 "&q%s&Q",
-								 CHK_NULL(vict_obj, arena::VisibleName((const CharData *) vict_obj, to, 0, arena)));
+								 CHK_NULL(vict_obj, vict_name(0)));
 						i = nbuf;
 					} else {
 						padis = *(++orig) - '0';
 						snprintf(nbuf,
 								 sizeof(nbuf),
 								 "&q%s&Q",
-								 CHK_NULL(vict_obj, arena::VisibleName((const CharData *) vict_obj, to, padis, arena)));
+								 CHK_NULL(vict_obj, vict_name(padis)));
 						i = nbuf;
 					}
 					dg_victim = (CharData *) vict_obj;
@@ -2611,14 +2652,14 @@ void perform_act(const char *orig,
 
 				case 'o':
 					if (*(orig + 1) < '0' || *(orig + 1) > '5') {
-						snprintf(nbuf, sizeof(nbuf), "&q%s&Q", CHK_NULL(obj, arena::VisibleObjName(obj, to, grammar::ECase::kNom, arena)));
+						snprintf(nbuf, sizeof(nbuf), "&q%s&Q", CHK_NULL(obj, obj_name(grammar::ECase::kNom)));
 						i = nbuf;
 					} else {
 						padis = *(++orig) - '0';
 						snprintf(nbuf,
 								 sizeof(nbuf),
 								 "&q%s&Q",
-								 CHK_NULL(obj, arena::VisibleObjName(obj, to, padis > grammar::ECase::kLastCase ? grammar::ECase::kNom : static_cast<grammar::ECase>(padis), arena)));
+								 CHK_NULL(obj, obj_name(padis > grammar::ECase::kLastCase ? grammar::ECase::kNom : static_cast<grammar::ECase>(padis))));
 						i = nbuf;
 					}
 					break;
@@ -2627,15 +2668,12 @@ void perform_act(const char *orig,
 						snprintf(nbuf,
 								 sizeof(nbuf),
 								 "&q%s&Q",
-								 CHK_NULL(vict_obj, arena::VisibleObjName((const ObjData *) vict_obj, to, grammar::ECase::kNom, arena)));
+								 CHK_NULL(vict_obj, vict_obj_name(grammar::ECase::kNom)));
 						i = nbuf;
 					} else {
 						padis = *(++orig) - '0';
 						snprintf(nbuf, sizeof(nbuf), "&q%s&Q", CHK_NULL(vict_obj,
-																		arena::VisibleObjName((const ObjData *) vict_obj,
-																			  to,
-																			  padis > grammar::ECase::kLastCase ? grammar::ECase::kNom : static_cast<grammar::ECase>(padis),
-																			  arena)));
+																		vict_obj_name(padis > grammar::ECase::kLastCase ? grammar::ECase::kNom : static_cast<grammar::ECase>(padis))));
 						i = nbuf;
 					}
 					// $O и $P -- предмет: он уходит в %target%/ctx.target. Раньше указатель на предмет
@@ -2643,9 +2681,9 @@ void perform_act(const char *orig,
 					dg_target = (ObjData *) vict_obj;
 					break;
 
-				case 'p': CHECK_NULL(obj, arena::VisibleObjShort(obj, to, arena));
+				case 'p': CHECK_NULL(obj, arena::VisibleObjShort(obj, to, arena || sees_obj()));
 					break;
-				case 'P': CHECK_NULL(vict_obj, arena::VisibleObjShort((const ObjData *) vict_obj, to, arena));
+				case 'P': CHECK_NULL(vict_obj, arena::VisibleObjShort((const ObjData *) vict_obj, to, arena || sees_vict_obj()));
 					dg_target = (ObjData *) vict_obj;
 					break;
 
@@ -2661,94 +2699,94 @@ void perform_act(const char *orig,
 				case '$': i = "$";
 					break;
 
-				case 'a': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 6) : grammar::VisSexEnding(sight::CanSee((to), (ch)), (ch)->get_sex(), 6);
+				case 'a': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 6) : grammar::VisSexEnding(sees_ch(), (ch)->get_sex(), 6);
 					break;
 				case 'A':
 					if (vict_obj)
 						i = arena ? grammar::SexEnding(((const CharData *) vict_obj)->get_sex(), 6)
-								  : grammar::VisSexEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex(), 6);
-					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 6) : grammar::ObjVisSexEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex(), 6));
+								  : grammar::VisSexEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex(), 6);
+					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 6) : grammar::ObjVisSexEnding(sees_obj(), (obj)->get_sex(), 6));
 					dg_victim = (CharData *) vict_obj;
 					break;
 
-				case 'g': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 1) : grammar::VisSexEnding(sight::CanSee((to), (ch)), (ch)->get_sex(), 1);
+				case 'g': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 1) : grammar::VisSexEnding(sees_ch(), (ch)->get_sex(), 1);
 					break;
 				case 'G':
 					if (vict_obj)
 						i = arena ? grammar::SexEnding(((const CharData *) vict_obj)->get_sex(), 1)
-								  : grammar::VisSexEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex(), 1);
-					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 1) : grammar::ObjVisSexEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex(), 1));
+								  : grammar::VisSexEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex(), 1);
+					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 1) : grammar::ObjVisSexEnding(sees_obj(), (obj)->get_sex(), 1));
 					dg_victim = (CharData *) vict_obj;
 					break;
 
-				case 'y': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 5) : grammar::VisSexEnding(sight::CanSee((to), (ch)), (ch)->get_sex(), 5);
+				case 'y': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 5) : grammar::VisSexEnding(sees_ch(), (ch)->get_sex(), 5);
 					break;
 				case 'Y':
 					if (vict_obj)
 						i = arena ? grammar::SexEnding(((const CharData *) vict_obj)->get_sex(), 5)
-								  : grammar::VisSexEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex(), 5);
-					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 5) : grammar::ObjVisSexEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex(), 5));
+								  : grammar::VisSexEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex(), 5);
+					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 5) : grammar::ObjVisSexEnding(sees_obj(), (obj)->get_sex(), 5));
 					dg_victim = (CharData *) vict_obj;
 					break;
 
-				case 'u': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 2) : grammar::VisSexEnding(sight::CanSee((to), (ch)), (ch)->get_sex(), 2);
+				case 'u': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 2) : grammar::VisSexEnding(sees_ch(), (ch)->get_sex(), 2);
 					break;
 				case 'U':
 					if (vict_obj)
 						i = arena ? grammar::SexEnding(((const CharData *) vict_obj)->get_sex(), 2)
-								  : grammar::VisSexEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex(), 2);
-					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 2) : grammar::ObjVisSexEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex(), 2));
+								  : grammar::VisSexEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex(), 2);
+					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 2) : grammar::ObjVisSexEnding(sees_obj(), (obj)->get_sex(), 2));
 					dg_victim = (CharData *) vict_obj;
 					break;
 
-				case 'w': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 3) : grammar::VisSexEnding(sight::CanSee((to), (ch)), (ch)->get_sex(), 3);
+				case 'w': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 3) : grammar::VisSexEnding(sees_ch(), (ch)->get_sex(), 3);
 					break;
 				case 'W':
 					if (vict_obj)
 						i = arena ? grammar::SexEnding(((const CharData *) vict_obj)->get_sex(), 3)
-								  : grammar::VisSexEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex(), 3);
-					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 3) : grammar::ObjVisSexEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex(), 3));
+								  : grammar::VisSexEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex(), 3);
+					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 3) : grammar::ObjVisSexEnding(sees_obj(), (obj)->get_sex(), 3));
 					dg_victim = (CharData *) vict_obj;
 					break;
 
-				case 'q': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 4) : grammar::VisSexEnding(sight::CanSee((to), (ch)), (ch)->get_sex(), 4);
+				case 'q': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 4) : grammar::VisSexEnding(sees_ch(), (ch)->get_sex(), 4);
 					break;
 				case 'Q':
 					if (vict_obj)
 						i = arena ? grammar::SexEnding(((const CharData *) vict_obj)->get_sex(), 4)
-								  : grammar::VisSexEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex(), 4);
-					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 4) : grammar::ObjVisSexEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex(), 4));
+								  : grammar::VisSexEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex(), 4);
+					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 4) : grammar::ObjVisSexEnding(sees_obj(), (obj)->get_sex(), 4));
 					dg_victim = (CharData *) vict_obj;
 					break;
 //суффикс глуп(ым,ой,ыми)
-				case 'r': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 7) : grammar::VisSexEnding(sight::CanSee((to), (ch)), (ch)->get_sex(), 7);
+				case 'r': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 7) : grammar::VisSexEnding(sees_ch(), (ch)->get_sex(), 7);
 					break;
 				case 'R':
 					if (vict_obj)
 						i = arena ? grammar::SexEnding(((const CharData *) vict_obj)->get_sex(), 7)
-								  : grammar::VisSexEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex(), 7);
-					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 7) : grammar::ObjVisSexEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex(), 7));
+								  : grammar::VisSexEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex(), 7);
+					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 7) : grammar::ObjVisSexEnding(sees_obj(), (obj)->get_sex(), 7));
 					dg_victim = (CharData *) vict_obj;
 					break;
 //суффикс как(ое,ой,ая,ие)
-				case 'x': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 8) : grammar::VisSexEnding(sight::CanSee((to), (ch)), (ch)->get_sex(), 8);
+				case 'x': i = privilege::IsImmortal(ch) || (arena) ? grammar::SexEnding((ch)->get_sex(), 8) : grammar::VisSexEnding(sees_ch(), (ch)->get_sex(), 8);
 					break;
 				case 'X':
 					if (vict_obj)
 						i = arena ? grammar::SexEnding(((const CharData *) vict_obj)->get_sex(), 8)
-								  : grammar::VisSexEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex(), 8);
-					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 8) : grammar::ObjVisSexEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex(), 8));
+								  : grammar::VisSexEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex(), 8);
+					else CHECK_NULL(obj, arena ? grammar::ObjSexEnding((obj)->get_sex(), 8) : grammar::ObjVisSexEnding(sees_obj(), (obj)->get_sex(), 8));
 					dg_victim = (CharData *) vict_obj;
 					break;
 //суффикс посвежевш(им,ей,ими) -- мягкая основа, творительный падеж
 //(issue.mag-points; см. GET_CH_EXSUF_1 в utils.h).
-				case 'h': i = privilege::IsImmortal(ch) || (arena) ? grammar::InstrEnding((ch)->get_sex()) : grammar::VisInstrEnding(sight::CanSee((to), (ch)), (ch)->get_sex());
+				case 'h': i = privilege::IsImmortal(ch) || (arena) ? grammar::InstrEnding((ch)->get_sex()) : grammar::VisInstrEnding(sees_ch(), (ch)->get_sex());
 					break;
 				case 'H':
 					if (vict_obj)
 						i = arena ? grammar::InstrEnding(((const CharData *) vict_obj)->get_sex())
-								  : grammar::VisInstrEnding(sight::CanSee((to), ((const CharData *) vict_obj)), ((const CharData *) vict_obj)->get_sex());
-					else CHECK_NULL(obj, arena ? grammar::InstrEnding((obj)->get_sex()) : grammar::VisInstrEnding(sight::CanSeeObj((to), (obj)), (obj)->get_sex()));
+								  : grammar::VisInstrEnding(sees_vict(), ((const CharData *) vict_obj)->get_sex());
+					else CHECK_NULL(obj, arena ? grammar::InstrEnding((obj)->get_sex()) : grammar::VisInstrEnding(sees_obj(), (obj)->get_sex()));
 					dg_victim = (CharData *) vict_obj;
 					break;
 //склонение местоимения Ваш(е,а,и)
@@ -2826,7 +2864,11 @@ void perform_act(const char *orig,
 		// текст пишет игрок и длина ничем не ограничена. Флаг kNoLineWrap -- выключатель,
 		// поэтому режим работает у всех, кто его не снимал, включая старых персонажей.
 		char *text = utils::CAP(lbuf);
-		if (const auto width = LineWrapWidth(to); width > 0) {
+		// Строка без внутренних переводов и не шире экрана выходит из WrapText как есть -- такой
+		// (а это почти весь бой) поток и копии WrapText не нужны (issue #4412).
+		const std::string_view body(text, strlen(text) - 2);  // без хвостового \r\n
+		if (const auto width = LineWrapWidth(to);
+			width > 0 && (body.find('\n') != std::string_view::npos || utils::VisibleWidth(body) > width)) {
 			// WrapText съедает хвостовой \r\n -- возвращаем его обратно
 			const std::string wrapped = utils::WrapText(text, width) + "\r\n";
 			iosystem::write_to_output(wrapped.c_str(), to->desc);
