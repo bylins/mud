@@ -225,6 +225,19 @@ namespace {
         {"cleaning_rules", "Правила чистки умений и заклинаний"},
     };
 
+    // Классы, которые не разберутся (FindError), через запятую; пусто -- все целы. Сами ошибки пишет
+    // разбор, здесь только список -- для предупреждения о том, что из файла применилось (#4428).
+    std::string BrokenClassIds(DataNode data) {
+        std::string ids;
+        for (const auto &node : data.Children("mobclass")) {
+            if (MobClassInfoBuilder::FindError(node)) {
+                const std::string id = node.GetValue("id");
+                ids += (ids.empty() ? "" : ", ") + (id.empty() ? std::string("(без id)") : id);
+            }
+        }
+        return ids;
+    }
+
     bool IsRootSection(const std::string &id) {
         return std::any_of(kRootSectionElements.begin(), kRootSectionElements.end(),
                            [&id](const auto &element) { return element.id == id; });
@@ -415,11 +428,23 @@ int MobClassInfo::ParametersData::Calc(int level, int remorts) const {
 void MobClassesLoader::Load(DataNode data) {
     LoadRootSections(data);
     MUD::MobClasses().Init(data.Children("mobclass"));
+    // При загрузке сломанный класс просто выпадает, остальное применяется.
+    if (const auto broken = BrokenClassIds(data); !broken.empty()) {
+        err_log("mob_classes.xml применён не целиком: сломанные классы (%s) не загружены, их роли считаются "
+                "по kUndefined. Остальные классы и разделы global_vars, regular_zone_groups, cleaning_rules "
+                "загружены.", broken.c_str());
+    }
 }
 
 void MobClassesLoader::Reload(DataNode data) {
     LoadRootSections(data);
     MUD::MobClasses().Reload(data.Children("mobclass"));
+    // При перечитывании один сломанный класс отменяет замену всех классов, а разделы корня уже сменились.
+    if (const auto broken = BrokenClassIds(data); !broken.empty()) {
+        err_log("mob_classes.xml перечитан наполовину: из-за сломанных классов (%s) все классы остались прежними, "
+                "а разделы global_vars, regular_zone_groups, cleaning_rules взяты из нового файла.",
+                broken.c_str());
+    }
     // Таблица классов сменилась -- пересчитываем сбалансированные прототипы. Уже стоящие мобы остаются
     // какими были, новые грузятся по новой таблице. При загрузке мира это делается отдельно, после неё.
     mob_autobalance::RebuildAll();

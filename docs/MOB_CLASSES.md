@@ -582,7 +582,13 @@ file is not changed. A successful save reloads the table at once and rebuilds al
 Access to the set is `mobclass` in the god's `<vedun list=...>` privilege (see
 [VEDUN_RU.md](VEDUN_RU.md)).
 
-Without Vedun the file is reloaded by `reload mobclasses`.
+Without Vedun the file is reloaded by `reload mobclasses`. Unlike Vedun, it does not check the file
+first. If some class is broken, the file is applied **half-way**: the `global_vars`,
+`regular_zone_groups` and `cleaning_rules` sections come from the new file, while all classes stay as
+they were. The error log then has the line `mob_classes.xml перечитан наполовину: из-за сломанных
+классов (...)`. At server start a broken class is simply not loaded, its roles fall back to
+`kUndefined`, and the rest is applied; the log line is `mob_classes.xml применён не целиком: сломанные
+классы (...)`.
 
 ### 7.2. What to look at
 
