@@ -64,11 +64,11 @@ void perform_give(CharData *ch, CharData *vict, ObjData *obj) {
 		act("Вы не можете передать $o3!", false, ch, obj, nullptr, kToChar);
 		return;
 	}
-	if (vict->GetCarryingQuantity() >= CAN_CARRY_N(vict)) {
+	if (vict->GetCarryingQuantity() >= CAN_CARRY_N(vict) && !privilege::IsImmortal(vict)) {
 		act("У $N1 заняты руки.", false, ch, nullptr, vict, kToChar);
 		return;
 	}
-	if (obj->get_weight() + vict->GetCarryingWeight() > CAN_CARRY_W(vict)) {
+	if (obj->get_weight() + vict->GetCarryingWeight() > CAN_CARRY_W(vict) && !privilege::IsImmortal(vict)) {
 		act("$E не может нести такой вес.", false, ch, nullptr, vict, kToChar);
 		return;
 	}

@@ -47,11 +47,14 @@ int CAN_CARRY_W(const CharData *ch) {
 
 bool CanTakeObj(CharData *ch, ObjData *obj) {
 	if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch)
-		&& obj->get_type() != EObjType::kMoney) {
+		&& obj->get_type() != EObjType::kMoney
+		&& !privilege::IsImmortal(ch)) {
 		act("$p: Вы не могете нести столько вещей.", false, ch, obj, nullptr, kToChar);
 		return false;
 	} else if ((ch->GetCarryingWeight() + obj->get_weight()) > CAN_CARRY_W(ch)
-		&& obj->get_type() != EObjType::kMoney) {
+		&& obj->get_type() != EObjType::kMoney
+		// бессмертные вес не считают -- иначе тяжёлый труп с вещами не поднять
+		&& !privilege::IsImmortal(ch)) {
 		act("$p: Вы не в состоянии нести еще и $S.", false, ch, obj, nullptr, kToChar);
 		return false;
 	} else if (!(CAN_WEAR(obj, EWearFlag::kTake))) {
@@ -279,12 +282,12 @@ void RemoveObjFromChar(ObjData *object, bool need_log) {
 }
 
 void can_carry_obj(CharData *ch, ObjData *obj) {
-	if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch)) {
+	if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch) && !privilege::IsImmortal(ch)) {
 		SendMsgToChar("Вы не можете нести столько предметов.", ch);
 		PlaceObjToRoom(obj, ch->in_room);
 		CheckObjDecay(obj);
 	} else {
-		if (obj->get_weight() + ch->GetCarryingWeight() > CAN_CARRY_W(ch)) {
+		if (obj->get_weight() + ch->GetCarryingWeight() > CAN_CARRY_W(ch) && !privilege::IsImmortal(ch)) {
 			SendMsgToChar(fmt::format("Вам слишком тяжело нести еще и {}.", obj->get_PName(grammar::ECase::kAcc)), ch);
 			PlaceObjToRoom(obj, ch->in_room);
 			// obj_decay(obj);
