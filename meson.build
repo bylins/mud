@@ -280,8 +280,12 @@ elif lua_backend == 'lua51'
     lua_opts += ['warning_level=0', 'unity=off']
     lua_sub_name = 'lua51'
     lua_dep_name = 'lua5.1'
+elif lua_backend == 'lua52'
+    lua_opts += ['warning_level=0', 'unity=off']
+    lua_sub_name = 'lua52'
+    lua_dep_name = 'lua5.2'
 else
-    error('This Lua backend is not yet available. Please reconfigure with -Dlua_backend=luajit or -Dlua_backend=lua51')
+    error('This Lua backend is not yet available. Please reconfigure with -Dlua_backend=luajit or lua51, lua52')
 endif
 
 lua_opt = get_option('lua')
