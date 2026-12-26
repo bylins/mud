@@ -928,7 +928,7 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 	long int lnum = 0, lnum3 = 0;
 	unsigned long long llnum = 0;
 	FBFILE *fl = nullptr;
-	char filename[40];
+	char filename[kMaxStringLength];
 	char line[kMaxStringLength], tag[6];
 	// сюда разбираются текстовые хвосты строк пфайла (причины наказаний, квесты, логоны)
 	char text[kMaxStringLength];
