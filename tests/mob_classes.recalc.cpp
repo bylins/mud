@@ -783,14 +783,14 @@ TEST_F(MobClassSkills, OwnMinPercent_KeepsStrongOwnSkill) {
 	EXPECT_EQ(70, GetTrainedSkill(mob.get(), ESkill::kBash));
 }
 
-// A listed skill the prototype has is raised too: kPunch 20% would be 16, the bound makes it 60.
-// The bound adds nothing the prototype did not have.
-TEST_F(MobClassSkills, OwnMinPercent_ListedOwnSkillRaised_NoNewSkills) {
+// A listed skill the prototype has keeps its class share: kPunch 20% is 16, the bound (60) does not
+// touch it (#4428). The bound adds nothing the prototype did not have.
+TEST_F(MobClassSkills, OwnMinPercent_ListedOwnSkillKeepsClassShare_NoNewSkills) {
 	auto mob = MakeMob();
 	mob->set_role(RoleBit(EMobClass::kHealer), true);
 	SetSkill(mob.get(), ESkill::kPunch, 5);
 	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
-	EXPECT_EQ(60, GetTrainedSkill(mob.get(), ESkill::kPunch));
+	EXPECT_EQ(16, GetTrainedSkill(mob.get(), ESkill::kPunch));
 	EXPECT_EQ(0, GetTrainedSkill(mob.get(), ESkill::kBash));
 
 	auto other = MakeMob();
@@ -973,11 +973,13 @@ TEST(MobRoles, SavedStringKeepsOldWidth) {
 	EXPECT_EQ(hybrid, CharData::role_t(CharData::RoleToString(hybrid)));
 }
 
-// Every role has a display name (stat, medit, liblist print by bit number).
+// Every role has a display name (stat, medit, liblist, DG %mob.role% print by bit number), and that
+// name is the class token -- the same as in mob_classes.xml and Lua ch.roles (#4428).
 TEST(MobRoles, EveryRoleHasDisplayName) {
-	EXPECT_EQ(static_cast<std::size_t>(MOB_ROLE_COUNT), npc_role_types.size());
-	EXPECT_STREQ("боец-маг", npc_role_types.at(RoleBit(EMobClass::kFighterMage)));
-	EXPECT_STREQ("маг-боец", npc_role_types.at(RoleBit(EMobClass::kMageFighter)));
+	ASSERT_EQ(static_cast<std::size_t>(MOB_ROLE_COUNT), npc_role_types.size());
+	for (auto role = EMobClass::kBoss; role < EMobClass::kTotal; ++role) {
+		EXPECT_EQ(NAME_BY_ITEM<EMobClass>(role), npc_role_types.at(RoleBit(role)));
+	}
 }
 
 // перебалансировать -- только для обычной зоны: данж отказывается до поиска зоны, и ничего не трогается.

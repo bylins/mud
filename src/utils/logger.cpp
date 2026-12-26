@@ -320,6 +320,28 @@ void olc_log(const char *format, ...) {
 	fclose(file);
 }
 
+void vedun_log(const char *format, ...) {
+	const auto filename = runtime_config.log_dir() + "/vedun.log";
+
+	FILE *file = fopen(filename.c_str(), "a");
+	if (!file) {
+		log("SYSERR: can't open %s!", filename.c_str());
+		return;
+	}
+
+	if (!format)
+		format = "SYSERR: vedun_log received a NULL format.";
+
+	write_time(file);
+	va_list args;
+	va_start(args, format);
+	vfprintf_native(file, format, args);
+	va_end(args);
+	fprintf(file, "\n");
+
+	fclose(file);
+}
+
 void imm_log(const char *format, ...) {
 	const auto filename = runtime_config.log_dir() + "/imm.log";
 
