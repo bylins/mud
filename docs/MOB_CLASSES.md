@@ -34,33 +34,32 @@ to it, and loaded mobs are made from that copy (see §6).
 ### 2.1. Roles
 
 Roles are set in medit, item **"Р) Роли моба"** (mob roles): the menu lists the roles, and a number
-toggles a role. A mob can have several roles. Each role maps to the class with the same token:
+toggles a role. A mob can have several roles. A role is named by its class's token — the same in
+medit, `stat`, `liblist`, the DG field `%mob.role%` and Lua `ch.roles`:
 
-| Role in medit / stat | Class (`<mobclass id>`) | `<name eng>` | Russian class name (entity_names.xml) |
-|---|---|---|---|
-| босс | `kBoss` | Boss | босс |
-| треш | `kTrash` | Trash | треш |
-| танк | `kTank` | Tank | танк |
-| мели-дамагер | `kMeleeDmg` | MeleeDmg | физ.дамаг |
-| лучник | `kArcher` | Archer | лучник |
-| тать | `kRogue` | Rogue | разбойник |
-| маг-дамагер | `kMageDmg` | MageDmg | маг.дамаг |
-| маг-суппорт | `kMageBuff` | MageBuff | маг.ассист |
-| хилер | `kHealer` | Healer | хилер |
-| боец-маг | `kFighterMage` | FighterMage | боец-маг |
-| маг-боец | `kMageFighter` | MageFighter | маг-боец |
-| — (no role) | `kUndefined` | Undefined | не.определён |
+| Role = class (`<mobclass id>`) | `<name eng>` | Russian class name (entity_names.xml) |
+|---|---|---|
+| `kBoss` | Boss | босс |
+| `kTrash` | Trash | треш |
+| `kTank` | Tank | танк |
+| `kMeleeDmg` | MeleeDmg | физ.дамаг |
+| `kArcher` | Archer | лучник |
+| `kRogue` | Rogue | разбойник |
+| `kMageDmg` | MageDmg | маг.дамаг |
+| `kMageBuff` | MageBuff | маг.ассист |
+| `kHealer` | Healer | хилер |
+| `kFighterMage` | FighterMage | боец-маг |
+| `kMageFighter` | MageFighter | маг-боец |
+| — (no role): `kUndefined` | Undefined | не.определён |
 
-Note that the role names in medit and `stat` and the Russian class names are **two different
-lists**. `show mobclass` looks a class up by the second one ("физ.дамаг", "разбойник") or by the
-English name (`MeleeDmg`, `Rogue`).
+`show mobclass` looks a class up by its Russian name ("физ.дамаг", "разбойник") or by the English
+one (`MeleeDmg`, `Rogue`).
 
 Some roles are set automatically:
 
-* in medit, turning on the "игн.строй" flag (`kIgnoresFormation`) gives the mob the "тать" (rogue)
-  role;
-* in a dungeon, a mob with the backstab skill (`kBackstab`) gets the "тать" role;
-* a mob with no roles at all is calculated by the `kTrash` class. In a dungeon the "треш" role is
+* in medit, turning on the "игн.строй" flag (`kIgnoresFormation`) gives the mob the `kRogue` role;
+* in a dungeon, a mob with the backstab skill (`kBackstab`) gets the `kRogue` role;
+* a mob with no roles at all is calculated by the `kTrash` class. In a dungeon the `kTrash` role is
   actually set on it; in a regular zone the mob's roles are not touched, and `kTrash` is only used
   for the calculation.
 
@@ -440,7 +439,7 @@ least 100 remorts for them.
 | Skills and spells | all wiped first | nothing wiped |
 | Feats below `min_level` | removed | kept |
 | Experience `kExp` | set | not touched |
-| Roles | "тать" for backstab, "треш" for no roles — set on the mob | not touched |
+| Roles | `kRogue` for backstab, `kTrash` for no roles — set on the mob | not touched |
 | Cleaning rules | `<everywhere>` + `<dungeon>` | `<everywhere>` + `<regular_zone>` |
 | Hard-coded changes | yes (below) | none |
 
@@ -452,7 +451,7 @@ least 100 remorts for them.
 * the flags `kNotKillPunctual`, `kNoBash`, `kNoBattleExp`, `kNoBlind`, `kNoFight`, `kNoHammer`,
   `kNoHold`, `kNoOverwhelm`, `kNoSilence`, `kNoUndercut`, `kAware`, `kProtect` are removed;
 * armour, absorb and initiative are reset to zero (the class then sets them);
-* the "тать" role for a mob with backstab, "треш" for a mob with no roles.
+* the `kRogue` role for a mob with backstab, `kTrash` for a mob with no roles.
 
 **Never touched in a regular zone**, whatever the file says: flags, affects, number of attacks, HP
 dice, roles, experience for the mob, and anything the author gave the mob beyond the table (skills,

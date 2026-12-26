@@ -973,11 +973,13 @@ TEST(MobRoles, SavedStringKeepsOldWidth) {
 	EXPECT_EQ(hybrid, CharData::role_t(CharData::RoleToString(hybrid)));
 }
 
-// Every role has a display name (stat, medit, liblist print by bit number).
+// Every role has a display name (stat, medit, liblist, DG %mob.role% print by bit number), and that
+// name is the class token -- the same as in mob_classes.xml and Lua ch.roles (#4428).
 TEST(MobRoles, EveryRoleHasDisplayName) {
-	EXPECT_EQ(static_cast<std::size_t>(MOB_ROLE_COUNT), npc_role_types.size());
-	EXPECT_STREQ("боец-маг", npc_role_types.at(RoleBit(EMobClass::kFighterMage)));
-	EXPECT_STREQ("маг-боец", npc_role_types.at(RoleBit(EMobClass::kMageFighter)));
+	ASSERT_EQ(static_cast<std::size_t>(MOB_ROLE_COUNT), npc_role_types.size());
+	for (auto role = EMobClass::kBoss; role < EMobClass::kTotal; ++role) {
+		EXPECT_EQ(NAME_BY_ITEM<EMobClass>(role), npc_role_types.at(RoleBit(role)));
+	}
 }
 
 // перебалансировать -- только для обычной зоны: данж отказывается до поиска зоны, и ничего не трогается.
