@@ -15,6 +15,8 @@ class ObjData;
 // Carrying capacity (count and weight).
 int CAN_CARRY_N(const CharData *ch);
 int CAN_CARRY_W(const CharData *ch);
+// Инвентарь забит по числу вещей; бессмертных лимит не касается.
+bool IsInventoryFull(const CharData *ch);
 
 // Whether ch may pick up obj (capacity, wear flag, class/named restrictions) -- emits the reason.
 bool CanTakeObj(CharData *ch, ObjData *obj);
