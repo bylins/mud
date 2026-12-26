@@ -11,7 +11,9 @@
 #if defined(WITH_LUA_SCRIPTING)
 extern "C" {
 #include <lua.h>
+#if defined(LUA_BACKEND_LUAJIT)
 #include <luajit.h>
+#endif
 }
 #endif
 

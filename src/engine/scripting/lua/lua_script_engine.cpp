@@ -409,6 +409,7 @@ class LuaWaitRegistry {
 			RefreshLuaContext(lua, lua_ctx, state->ctx, state->runtime);
 			lua_pop(main_state, 1);
 		}
+		lua_settop(state->thread, 0);
 
 		LuaExecutionBudget budget;
 		int status = 0;
@@ -416,7 +417,7 @@ class LuaWaitRegistry {
 			LuaRuntimeLimitsScope limits(state->thread, budget);
 			state->waiting = false;
 			state->running = true;
-			status = (lua_resume)(state->thread, 0);
+			status = (LuaResume)(state->thread, 0);
 			state->running = false;
 		}
 		HandleResumeResult(id, *state, status);
@@ -624,7 +625,7 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 	LuaExecutionBudget budget;
 	LuaRuntimeLimitsScope limits(state->thread, budget);
 	state->running = true;
-	const auto status = (lua_resume)(state->thread, 1);
+	const auto status = (LuaResume)(state->thread, 1);
 	state->running = false;
 	if (status == LUA_YIELD)
 	{
@@ -803,7 +804,7 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 	char buf[kMaxStringLength];
 	snprintf(buf,
 		sizeof(buf),
-		"ERROR: Lua trigger skipped because binary was built without LuaJIT support: name='%s', vnum=%d",
+		"ERROR: Lua trigger skipped because binary was built without Lua support: name='%s', vnum=%d",
 		GET_TRIG_NAME(trigger),
 		trigger_vnum);
 	mudlog(buf, BRF, kLvlBuilder, ERRLOG, true);

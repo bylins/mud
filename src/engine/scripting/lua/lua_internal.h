@@ -5,6 +5,7 @@
 
 #if defined(WITH_LUA_SCRIPTING)
 
+#include "engine/scripting/lua/lua_compat.h"
 #include "engine/db/db.h"
 #include "engine/entities/obj_data.h"
 #include "engine/scripting/dg_scripts.h"

@@ -1408,7 +1408,7 @@ namespace lua_scripting {
 
 void PrintLuaWorldVars(CharData *ch, std::optional<long> /*context*/)
 {
-	SendMsgToChar("LuaJIT-прототип не собран.\r\n", ch);
+	SendMsgToChar("Lua-прототип не собран.\r\n", ch);
 }
 
 } // namespace lua_scripting

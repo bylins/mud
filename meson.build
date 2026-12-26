@@ -276,8 +276,12 @@ if lua_backend == 'luajit'
     lua_sub_name = 'luajit'
     lua_sub_var_name = 'luajit_dep'
     lua_dep_name = 'luajit'
+elif lua_backend == 'lua51'
+    lua_opts += ['warning_level=0', 'unity=off']
+    lua_sub_name = 'lua51'
+    lua_dep_name = 'lua5.1'
 else
-    error('This Lua backend is not yet available. Please reconfigure with -Dlua_backend=luajit')
+    error('This Lua backend is not yet available. Please reconfigure with -Dlua_backend=luajit or -Dlua_backend=lua51')
 endif
 
 lua_opt = get_option('lua')
@@ -423,7 +427,7 @@ if sqlite_opt != 'disabled'
     feature_flags += 'sqlite'
 endif
 if has_lua
-    feature_flags += 'lua'
+    feature_flags += lua_backend
 endif
 if has_lua_formatter
     feature_flags += 'lua_formatter'
