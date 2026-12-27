@@ -120,6 +120,8 @@ inline constexpr const char *kLuaDisabledGlobals[] = {
 	"setfenv",
 	"getfenv",
 	"newproxy",
+	"gcinfo",
+	"warn",
 };
 
 LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room = kNowhere);

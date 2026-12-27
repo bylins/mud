@@ -205,6 +205,12 @@ void HardenLuaState(sol::state &lua)
 	lua_pushcclosure(state, LuaIpairs, 1);
 	lua_setglobal(state, "ipairs");
 
+#if LUA_VERSION_NUM >= 502
+	lua["unpack"] = lua["table"]["unpack"];
+#else
+	lua["table"]["unpack"] = lua["unpack"];
+#endif
+
 	for (const auto *name : kLuaDisabledGlobals) {
 		lua[name] = sol::lua_nil;
 	}
