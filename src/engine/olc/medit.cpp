@@ -966,6 +966,54 @@ void medit_disp_helpers(DescriptorData *d) {
 	SendMsgToChar("\r\nУкажите vnum моба-помощника (0 - конец) : ", d->character.get());
 }
 
+std::string MeditAbilityPreview(const std::vector<std::string> &entries) {
+	if (entries.empty()) {
+		return "нет";
+	}
+	std::string preview;
+	const std::size_t shown = std::min(entries.size(), kMeditAbilityPreviewSize);
+	for (std::size_t i = 0; i < shown; ++i) {
+		if (i > 0) {
+			preview += ", ";
+		}
+		preview += entries[i];
+	}
+	preview += entries.size() > shown ? "..." : ".";
+	return preview;
+}
+
+namespace {
+
+// Умения моба для главного меню: "название (уровень)" в порядке номеров умений.
+std::string MobSkillsPreview(CharData *mob) {
+	std::vector<std::string> entries;
+	for (const auto &skill : MUD::Skills()) {
+		if (skill.IsInvalid()) {
+			continue;
+		}
+		if (const int value = GetSkill(mob, skill.GetId()); value > 0) {
+			entries.push_back(fmt::format("{} ({})", skill.GetName(), value));
+		}
+	}
+	return MeditAbilityPreview(entries);
+}
+
+// Заклинания моба для главного меню: "название (сколько)" в порядке номеров заклинаний.
+std::string MobSpellsPreview(CharData *mob) {
+	std::vector<std::string> entries;
+	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
+		if (MUD::Spell(spell_id).IsUnavailable()) {
+			continue;
+		}
+		if (const int count = GET_SPELL_MEM(mob, spell_id); count > 0) {
+			entries.push_back(fmt::format("{} ({})", MUD::Spell(spell_id).GetCName(), count));
+		}
+	}
+	return MeditAbilityPreview(entries);
+}
+
+} // namespace
+
 void medit_disp_skills(DescriptorData *d) {
 	std::string mark;
 	int columns = 0;
@@ -1130,8 +1178,8 @@ void medit_disp_menu(DescriptorData *d) {
 			"&gW&n) Флаги   (NPC) : &c{}\r\n"
 			"&gY&n) Маршрут движения: &c{}\r\n"
 			"&gZ&n) Помогают   : &c{}\r\n"
-			"&gА&n) Умения     : \r\n"
-			"&gБ&n) Заклинания : \r\n"
+			"&gА&n) Умения     : &c{}&n\r\n"
+			"&gБ&n) Заклинания : &c{}&n\r\n"
 			"&gВ&n) Сила : [&c{:4}&n],&gГ&n) Ловк : [&c{:4}&n],&gД&n) Тело : [&c{:4}&n]\r\n"
 			"&gЕ&n) Мудр : [&c{:4}&n],&gЖ&n) Ум   : [&c{:4}&n],&gЗ&n) Обая : [&c{:4}&n]\r\n"
 			"&gИ&n) Рост : [&c{:4}&n],&gК&n) Вес  : [&c{:4}&n],&gЛ&n) Разм : [&c{:4}&n]\r\n"
@@ -1152,6 +1200,7 @@ void medit_disp_menu(DescriptorData *d) {
 			"Ваш выбор: ",
 			npc_flags, route,
 			mob->summon_helpers.empty() ? "No" : "Yes",
+			MobSkillsPreview(mob), MobSpellsPreview(mob),
 			mob->get_str(), mob->get_dex(), mob->get_con(),
 			mob->get_wis(), mob->get_int(), mob->get_cha(),
 			static_cast<int>(GET_HEIGHT(mob)), static_cast<int>(GET_WEIGHT(mob)), static_cast<int>(GET_SIZE(mob)),
