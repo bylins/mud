@@ -33,7 +33,7 @@
 		<child tag="case" multiple="Y"/>
 	</tag>
 	<tag name="case" desc="One declension form">
-		<attr name="id" type="string" desc="Grammatical case: kNom kGen kDat kAcc kIns kPre"/>
+		<attr name="id" type="enum" enum="ECase" desc="Grammatical case"/>
 		<attr name="val" type="string" desc="The declined form"/>
 	</tag>
 </scheme>

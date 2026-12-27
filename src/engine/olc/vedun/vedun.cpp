@@ -16,6 +16,8 @@
 #include "engine/ui/color.h"                  // RawText
 #include "engine/ui/modify.h"                 // page_string (pager)
 #include "engine/olc/vedun/enum_registry.h"   // EnumRegistry / RegisterEditorEnums
+#include "engine/olc/vedun/value_check.h"     // CheckValue
+#include "utils/utf8.h"                        // utf8::remove_unsafe
 #include "utils/mud_string.h"                 // two_arguments
 #include "utils/utils_string.h"               // str_cmp (case-insensitive)
 #include "utils/logger.h"                      // log (boot-time scheme lint), vedun_log
@@ -474,114 +476,6 @@ void ShowElement(DescriptorData *d) {
 	page_string(d, out);
 }
 
-// Validate a typed value against its scheme def before it is written. Returns an error message (shown
-// to the user) when the value violates the field's type / numeric range / enum membership, or empty
-// when acceptable. Untyped fields (no scheme def) accept anything -- the loader still checks structure
-// on save. This is the editor's first line of defence: bad values never reach the DOM.
-std::string ValidateValue(const AttrDef *ad, const std::string &value) {
-	if (ad == nullptr) {
-		return "";
-	}
-	const auto &reg = EnumRegistry::Instance();
-	switch (ad->type) {
-		case FieldType::kInt: {
-			long n = 0;
-			try {
-				std::size_t used = 0;
-				n = std::stol(value, &used);
-				if (used != value.size()) {
-					return "expected a whole number";
-				}
-			} catch (...) {
-				return "expected a whole number";
-			}
-			if (ad->min && n < *ad->min) {
-				return fmt::format("must be at least {}", *ad->min);
-			}
-			if (ad->max && n > *ad->max) {
-				return fmt::format("must be at most {}", *ad->max);
-			}
-			break;
-		}
-		case FieldType::kDouble: {
-			double v = 0.0;
-			try {
-				std::size_t used = 0;
-				v = std::stod(value, &used);
-				if (used != value.size()) {
-					return "expected a number";
-				}
-			} catch (...) {
-				return "expected a number";
-			}
-			if (ad->min && v < static_cast<double>(*ad->min)) {
-				return fmt::format("must be at least {}", *ad->min);
-			}
-			if (ad->max && v > static_cast<double>(*ad->max)) {
-				return fmt::format("must be at most {}", *ad->max);
-			}
-			break;
-		}
-		case FieldType::kEnum: {
-			if (reg.Known(ad->enum_type) && !reg.ValueOf(ad->enum_type, value).has_value()) {
-				return fmt::format("'{}' is not a valid {} value", value, ad->enum_type);
-			}
-			break;
-		}
-		case FieldType::kIntList: {
-			for (const auto &token : utils::Split(value, '|')) {
-				if (token.empty()) {
-					continue;
-				}
-				long n = 0;
-				try {
-					std::size_t used = 0;
-					n = std::stol(token, &used);
-					if (used != token.size()) {
-						return fmt::format("'{}' is not a whole number", token);
-					}
-				} catch (...) {
-					return fmt::format("'{}' is not a whole number", token);
-				}
-				if (ad->min && n < *ad->min) {
-					return fmt::format("each value must be at least {}", *ad->min);
-				}
-				if (ad->max && n > *ad->max) {
-					return fmt::format("each value must be at most {}", *ad->max);
-				}
-			}
-			break;
-		}
-		case FieldType::kFlagset:
-		case FieldType::kList: {
-			if (reg.Known(ad->enum_type)) {
-				for (const auto &token : utils::Split(value, '|')) {
-					if (token.empty()) {
-						continue;
-					}
-					if (ad->type == FieldType::kList && token == "*") {
-						continue;   // the "any eligible" wildcard
-					}
-					if (!reg.ValueOf(ad->enum_type, token).has_value()) {
-						return fmt::format("'{}' is not a valid {} member", token, ad->enum_type);
-					}
-				}
-			}
-			break;
-		}
-		case FieldType::kBool: {
-			static const std::set<std::string> ok = {"true", "false", "Y", "N", "y", "n", "1", "0"};
-			if (ok.find(value) == ok.end()) {
-				return "expected true/false (or Y/N)";
-			}
-			break;
-		}
-		default:
-			break;
-	}
-	return "";
-}
-
 void Render(DescriptorData *d) {
 	auto *ch = d->character.get();
 	const auto &s = *d->vedun_session;
@@ -788,6 +682,13 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 	auto &s = *d->vedun_session;
 	auto *ch = d->character.get();
 	std::string value = TrimmedToken(arg);
+	// Control and invisible characters (direction marks, zero-width spaces...) are dropped before
+	// anything else, and the person is told: a value that looks right but is stored with hidden
+	// characters is worse than a refused one.
+	if (const std::string cleaned = utf8::remove_unsafe(value); cleaned != value) {
+		SendMsgToChar("&YRemoved control or invisible characters from the value.&n\r\n", ch);
+		value = TrimmedToken(cleaned.c_str());
+	}
 	if (value == "?") {
 		const TagDef *td = CurrentTagDef(s);
 		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
@@ -813,15 +714,17 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 				}
 			}
 		}
-		// Enforce the scheme: reject out-of-range numbers / unknown enum tokens and re-prompt, keeping
-		// the edit open (mode/edit_attr/edit_enum preserved) so the user can retry.
+		// Enforce the scheme: refuse a value of the wrong type, out of range or not in the field's list,
+		// and re-prompt, keeping the edit open (mode/edit_attr/edit_enum preserved) so the user can retry.
 		const TagDef *td = CurrentTagDef(s);
 		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
-		const std::string err = ValidateValue(ad, value);
-		if (!err.empty()) {
-			SendMsgToChar(fmt::format("&RRejected:&n {}. Try again ('.' or blank cancels):\r\n", RawText(err)), ch);
+		const CheckedValue checked = CheckValue(ad, value);
+		if (!checked.Ok()) {
+			SendMsgToChar(fmt::format("&RRejected:&n {}. Try again ('.' or blank cancels; '~' removes):\r\n",
+				RawText(checked.error)), ch);
 			return;
 		}
+		value = checked.value;
 		const std::string old_value = s.path.back().GetValue(s.edit_attr);
 		s.path.back().SetValue(s.edit_attr, value);
 		if (old_value != value) {

@@ -12,7 +12,7 @@
 	</tag>
 	<tag name="race" desc="One PC race, keyed by integer vnum (== old racenum)">
 		<attr name="vnum" type="int" readonly="Y" desc="Unique race vnum (identity; must match old racenum)"/>
-		<attr name="id" type="string" desc="CamelCase text id (cross-file key)"/>
+		<attr name="id" type="id" desc="CamelCase text id (cross-file key)"/>
 		<attr name="mode" type="enum" enum="EItemMode" desc="kEnabled / kDisabled / ..."/>
 		<child tag="place_of_birth"/>
 		<child tag="race_features"/>
@@ -21,7 +21,7 @@
 		<child tag="city" multiple="Y"/>
 	</tag>
 	<tag name="city" desc="A birth city (cities.xml text id)">
-		<attr name="id" type="string" desc="City text id from cities.xml"/>
+		<attr name="id" type="enum" enum="ECityId" desc="A city from cities.xml"/>
 	</tag>
 	<tag name="race_features" desc="The race's inborn feats">
 		<child tag="feature" multiple="Y"/>

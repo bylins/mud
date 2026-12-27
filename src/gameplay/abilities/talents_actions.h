@@ -1088,6 +1088,16 @@ class Actions {
 	[[nodiscard]] const Reflection &GetReflection() const;
 };
 
+// The tokens the action parser accepts in fields that have no enum of their own, for the Vedun
+// editor's pick-lists and checks: the hit flags of <flags present/missing/add/remove>, the damage
+// types of <type val> / <element type>, the categories of <trigger category>, and the mob and
+// extra flags a <blocking>/<required> gate may name.
+[[nodiscard]] std::vector<std::string> HitFlagNames();
+[[nodiscard]] std::vector<std::string> DmgTypeNames();
+[[nodiscard]] std::vector<std::string> PointsCategoryNames();
+[[nodiscard]] std::vector<std::string> BlockingMobFlagNames();
+[[nodiscard]] std::vector<std::string> BlockingExtraFlagNames();
+
 }
 
 #endif //BYLINS_SRC_STRUCTS_TALENTS_ACTIONS_H_

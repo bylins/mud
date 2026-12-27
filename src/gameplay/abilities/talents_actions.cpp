@@ -270,7 +270,23 @@ void ParseRemovalAttr(const char *value, TalentUnaffect::AffectRefs &out_refs, b
 	}
 	ParseAffectRefs(value, out_refs);
 }
+
+template<typename Map>
+std::vector<std::string> KeysOf(const Map &map) {
+	std::vector<std::string> names;
+	names.reserve(map.size());
+	for (const auto &entry : map) {
+		names.push_back(entry.first);
+	}
+	return names;
+}
 }  // namespace
+
+std::vector<std::string> HitFlagNames() { return KeysOf(kHitFlagByName); }
+std::vector<std::string> DmgTypeNames() { return KeysOf(kDmgTypeByName); }
+std::vector<std::string> PointsCategoryNames() { return KeysOf(kPointsCategoryByName); }
+std::vector<std::string> BlockingMobFlagNames() { return KeysOf(kBlockingFlagByName); }
+std::vector<std::string> BlockingExtraFlagNames() { return KeysOf(kBlockingExtraFlagByName); }
 
 void Roll::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 	buffer << " Potency roll: " << "\r\n"

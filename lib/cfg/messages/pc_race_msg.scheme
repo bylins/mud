@@ -1,0 +1,22 @@
+<!--
+  Editor scheme for pc_race_msg.xml (player race names). Structure: <pc_race_msg> -> <msg_sheaf id=
+  "<race vnum>|kDefault"> -> <name val="menu label"/> and <message type="<EGender>" val="text"/>,
+  the race name for a character of that sex.
+-->
+<scheme>
+	<tag name="pc_race_msg" desc="Player race names">
+		<child tag="msg_sheaf" multiple="Y"/>
+	</tag>
+	<tag name="msg_sheaf" desc="Names for one race (kDefault = shared fallback)">
+		<attr name="id" type="string" readonly="Y" desc="Race vnum from pc_races.xml, or kDefault; immutable"/>
+		<child tag="name"/>
+		<child tag="message" multiple="Y"/>
+	</tag>
+	<tag name="name" desc="Menu label">
+		<attr name="val" type="string" desc="Race name shown in the race menu"/>
+	</tag>
+	<tag name="message" desc="The race name for one sex">
+		<attr name="type" type="enum" enum="EGender" desc="Character sex this form is for"/>
+		<attr name="val" type="string" desc="Text in this file's language"/>
+	</tag>
+</scheme>

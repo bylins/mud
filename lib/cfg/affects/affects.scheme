@@ -27,10 +27,10 @@
 
 	<tag name="flags" desc="The affect's own behaviour flags, or (inside actions) a hit-flag gate/edit">
 		<attr name="val" type="flagset" enum="EAffFlag" desc="| -separated EAffFlag set"/>
-		<attr name="present" type="string" desc="Hit-flag(s) that must be present (conditions)"/>
-		<attr name="missing" type="string" desc="Hit-flag(s) that must be absent (conditions)"/>
-		<attr name="add" type="string" desc="Hit-flag(s) to set on the in-flight hit"/>
-		<attr name="remove" type="string" desc="Hit-flag(s) to clear on the in-flight hit"/>
+		<attr name="present" type="flagset" enum="EHitFlag" desc="Hit flags that must be present (conditions)"/>
+		<attr name="missing" type="flagset" enum="EHitFlag" desc="Hit flags that must be absent (conditions)"/>
+		<attr name="add" type="flagset" enum="EHitFlag" desc="Hit flags to set on the incoming hit"/>
+		<attr name="remove" type="flagset" enum="EHitFlag" desc="Hit flags to clear on the incoming hit"/>
 	</tag>
 
 	<tag name="apply" desc="One stat change the affect imposes (kNone = flag-only)">
@@ -57,7 +57,7 @@
 	<tag name="action" desc="One action: an effect gated by an optional trigger + conditions">
 		<attr name="target" type="enum" enum="EActionTarget" desc="Target selector"/>
 		<attr name="base" type="enum" enum="EActionBase" desc="Formula base (default kCompetence)"/>
-		<attr name="tag" type="string" desc="Named event tag whose numeric value feeds the formula"/>
+		<attr name="tag" type="enum" enum="EEventTag" desc="With base=tag: the event value the formula starts from"/>
 		<attr name="reset" type="bool" desc="Reset the roll for this action"/>
 		<child tag="trigger"/>
 		<child tag="target_conditions"/>
@@ -78,7 +78,7 @@
 		<attr name="val" type="flagset" enum="EActionTrigger" desc="| -separated EActionTrigger set"/>
 		<attr name="return" type="int" desc="Value yielded to the firing event (0 = block it)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Percent chance to fire (absent = always)"/>
-		<attr name="category" type="string" desc="kPoints only: react to one category (kHeal / kMoves / kThirst / kFull / kResource)"/>
+		<attr name="category" type="enum" enum="EPointsCategory" desc="kPoints only: react to one category of restored points"/>
 		<attr name="flags" type="flagset" enum="EBearerDeathFlag" desc="kBearerDeath only: where the caster is (kCasterIn*), who killed (kKilledBy*), who the bearer was (kBearer*); OR within an axis, AND across, empty axis = any"/>
 	</tag>
 	<tag name="target_conditions" desc="Gates on the target before this action fires">
@@ -96,7 +96,7 @@
 		<child tag="align"/>
 	</tag>
 	<tag name="mob_flags" desc="Mob-flag gate">
-		<attr name="val" type="flagset" enum="EMobFlag" desc="EMobFlag token(s), '|'-separated"/>
+		<attr name="val" type="flagset" enum="EBlockingMobFlag" desc="Mob flags, '|'-separated"/>
 	</tag>
 	<tag name="affect_flags" desc="AFF-bit gate">
 		<attr name="val" type="flagset" enum="EAffect" desc="EAffect token(s), '|'-separated"/>
@@ -124,11 +124,11 @@
 		<attr name="min" type="int" desc="Minimum duration"/>
 		<attr name="max" type="int" desc="Maximum duration"/>
 		<attr name="skill" type="enum" enum="ESkill" desc="Skill that scales the duration"/>
-		<attr name="skill_divisor" type="int" min="1" desc="Divisor applied to the skill contribution"/>
+		<attr name="skill_divisor" type="int" min="0" desc="Skill points per extra unit of duration (0 = flat)"/>
 	</tag>
 	<tag name="damage" desc="Deal damage as this action's effect">
 		<attr name="saving" type="enum" enum="ESaving" desc="Saving throw that halves the damage"/>
-		<attr name="source" type="string" desc="Damage source (e.g. poison)"/>
+		<attr name="source" type="enum" enum="EActionDamageSource" desc="Damage source (poison = deals damage as poison does)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Percent chance the damage fires (default 100)"/>
 		<child tag="amount"/>
 	</tag>
@@ -168,8 +168,8 @@
 		<attr name="npc_coeff" type="double" desc="Multiplier applied when the healer is an NPC"/>
 	</tag>
 	<tag name="damage_change" desc="Passively scale incoming damage on the affect bearer (thorns/shield reduction)">
-		<attr name="stage" type="string" desc="When to apply: early | late"/>
-		<attr name="msg" type="string" desc="Message variant: crit | none (silent) | always (also in brief-shields mode)"/>
+		<attr name="stage" type="enum" enum="EDamageChangeStage" desc="When to apply: early | late"/>
+		<attr name="msg" type="enum" enum="EDamageChangeMsg" desc="Message variant: crit | none (silent) | always (also in brief-shields mode)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Percent chance to apply"/>
 		<attr name="chance" type="enum" enum="EApply" desc="Chance is the bearer's value of this apply (the effect's strength), instead of prob"/>
 		<child tag="conditions"/>
@@ -177,7 +177,7 @@
 		<child tag="flags"/>
 	</tag>
 	<tag name="resource_absorb" desc="Pay part of every incoming hit from the bearer's resource, last of all (Veil of the Beyond)">
-		<attr name="id" type="string" desc="Optional patch handle (talent_patch action/effect addressing)"/>
+		<attr name="id" type="id" desc="Optional name a talent_patch uses to find this effect"/>
 		<attr name="resource" type="enum" enum="EResource" desc="The resource that pays (kMana = the magus mana pool)"/>
 		<attr name="share" type="double" min="0" max="100" desc="Percent of the hit taken from the resource"/>
 		<attr name="cost" type="double" min="0" desc="Resource points per point of damage absorbed"/>
@@ -207,7 +207,7 @@
 		<attr name="prob" type="int" min="0" max="100" desc="Fixed reflect chance (when not potency-contested)"/>
 	</tag>
 	<tag name="absorption" desc="Swallow an incoming attack (ward). scope = damage | affect | all">
-		<attr name="scope" type="string" desc="What the ward absorbs: damage | affect | all"/>
+		<attr name="scope" type="enum" enum="EWardScope" desc="What the ward absorbs: damage | affect | all"/>
 		<attr name="chance" type="enum" enum="EApply" desc="Stat that drives the absorb chance (e.g. kMagicResist)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Fixed absorb chance (when not stat-driven)"/>
 	</tag>
@@ -217,10 +217,13 @@
 		<child tag="flags"/>
 	</tag>
 	<tag name="type" desc="Damage-type gate">
-		<attr name="val" type="string" desc="Damage type token(s), '|'-separated (e.g. kPhysDmg|kMagicDmg)"/>
+		<attr name="val" type="flagset" enum="EDmgType" desc="Damage types (any of them matches)"/>
 	</tag>
-	<tag name="element" desc="Element gate / reflected-damage element">
-		<attr name="val" type="enum" enum="EElement" desc="Element token"/>
-		<attr name="type" type="string" desc="Damage-type override for the reflected damage"/>
+	<tag name="element" parent="conditions" desc="Element gate">
+		<attr name="val" type="flagset" enum="EElement" desc="Elements (any of them matches)"/>
+	</tag>
+	<tag name="element" parent="retaliation" desc="Element and damage type of the reflected damage (absent = as the incoming hit)">
+		<attr name="val" type="enum" enum="EElement" desc="Element of the reflected damage"/>
+		<attr name="type" type="enum" enum="EDmgType" desc="Damage type of the reflected damage"/>
 	</tag>
 </scheme>

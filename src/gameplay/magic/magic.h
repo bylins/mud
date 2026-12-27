@@ -100,6 +100,8 @@ struct EventContext {
 		if (name == "bearer_max_hit") { return bearer_max_hit; }
 		return 0;
 	}
+	// The tag names GetTag knows, for the Vedun editor's pick-list. Keep the two in step.
+	[[nodiscard]] static std::vector<std::string> TagNames() { return {"amount", "bearer_max_hit"}; }
 };
 
 // The single object threaded through the whole cast handler chain (CallMagic -> CastSpell ->
