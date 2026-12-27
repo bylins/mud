@@ -38,6 +38,7 @@ enum class ECategory {
 	kThirst = 2,
 	kFull   = 3,   // hunger axis (engine COND[FULL]; XML tag <full>).
 	kDamage = 4,   // weapon-hit narration; thresholds are absolute damage (HP), not percent.
+	kMana   = 5,   // issue.magus-veil: the kMagus mana pool (mem_queue.stored); XML tag <mana>.
 	kCount,
 };
 

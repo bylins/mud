@@ -265,6 +265,12 @@ void die(CharData *ch, CharData *killer) {
 	if (RunCharDeathTriggers(ch, killer)) {
 		return;
 	}
+	// issue.magus-veil: the death is final -- the casters of the bearer's affects collect their kBearerDeath
+	// payout while the body is still in the room.
+	RunBearerDeathTriggers(ch, killer);
+	if (ch->purged()) {
+		return;
+	}
 
 	if (ch->IsNpc()
 		|| !ROOM_FLAGGED(ch->in_room, ERoomFlag::kArena)

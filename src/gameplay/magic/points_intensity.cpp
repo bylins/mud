@@ -15,7 +15,7 @@ namespace {
 // XML category names lined up with the ECategory enum. Indexed by the
 // ECategory underlying value so the load loop stays trivial.
 constexpr std::array<const char *, static_cast<size_t>(ECategory::kCount)>
-		kCategoryNames{"heal", "moves", "thirst", "full", "damage"};
+		kCategoryNames{"heal", "moves", "thirst", "full", "damage", "mana"};
 
 // Parse a <grade percent= text=/> element into a Grade. Skips entries with
 // no percent.

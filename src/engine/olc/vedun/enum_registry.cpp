@@ -113,7 +113,10 @@ void RegisterEditorEnums() {
 	registry.RegisterNames("EActionTrigger",
 		{"kPulse", "kBattlePulse", "kEnter", "kEnterPC", "kEnterNPC", "kPick", "kUnlock", "kOpen",
 		 "kClose", "kLock", "kPreHit", "kPostHit", "kWardAttack", "kKill", "kExpired", "kDispell", "kPoints",
-		 "kWardDamage", "kDeath", "kWeaponHit", "kDecay", "kGet", "kDrop", "kEquip", "kUnequip"});
+		 "kWardDamage", "kDeath", "kWeaponHit", "kDecay", "kGet", "kDrop", "kEquip", "kUnequip", "kBearerDeath"});
+	// issue.magus-veil: <trigger flags=> of a kBearerDeath action (kBearerDeathFlagByName in talents_actions.cpp).
+	registry.RegisterNames("EBearerDeathFlag", {"kCasterInRoom", "kCasterInZone", "kCasterInWorld",
+		"kKilledByCaster", "kKilledByAlly", "kKilledByOther", "kBearerForeign", "kBearerAlly"});
 	registry.RegisterNames("EActionBase", {"kDamage", "kPoints", "kAffects", "kDispelled", "kCompetence"});
 	registry.RegisterNames("EAlign", {"kGood", "kEvil", "kNeutral"});
 	// <misc violent> is stored as the literal Y/N/A the spell loader parses into EViolent.

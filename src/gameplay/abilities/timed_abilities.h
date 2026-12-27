@@ -24,6 +24,17 @@ int IsTimedByFeat(CharData *ch, EFeat feat);
 void ImposeTimedSkill(CharData *ch, TimedSkill *timed);
 int IsTimedBySkill(CharData *ch, ESkill id);
 
+// issue.magus-veil: charge-based skills (Warcry, Turn Undead) share one daily timer: each use adds
+// SkillChargeHours to it and is refused once the timer would pass kHoursPerDay. Returns the hours one use
+// costs `ch`, or 0 if `skill` is not charge-based.
+[[nodiscard]] int SkillChargeHours(CharData *ch, ESkill skill);
+// Uses of a charge-based skill `ch` has left right now (0 for a skill that is not charge-based).
+[[nodiscard]] int SkillChargesLeft(CharData *ch, ESkill skill);
+// Gives back `count` uses of a charge-based skill: moves its timer back by count uses, clearing it when it
+// would end in the past. Returns how many charges became available (0 if the skill is not charge-based or
+// nothing was spent).
+int RestoreSkillCharges(CharData *ch, ESkill skill, int count);
+
 #endif // BYLINS_SRC_GAMEPLAY_ABILITIES_TIMED_ABILITIES_H_
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

@@ -11,6 +11,8 @@
 #include "gameplay/fight/pk.h"
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
+#include "gameplay/abilities/timed_abilities.h"
+#include "gameplay/core/constants.h"
 #include "utils/accum_profiler.h"
 
 namespace {
@@ -28,6 +30,7 @@ const char *PointsCatName(points_intensity::ECategory cat) {
 		case ECategory::kMoves: return "moves";
 		case ECategory::kThirst: return "thirst";
 		case ECategory::kFull: return "full";
+		case ECategory::kMana: return "mana";
 		default: return "?";
 	}
 }
@@ -60,6 +63,10 @@ int ComputePointsPercent(points_intensity::ECategory cat, int amount, CharData *
 		case ECategory::kMoves: {
 			const int max_mv = victim->get_real_max_move();
 			return (max_mv > 0) ? (amount * 100) / max_mv : 0;
+		}
+		case ECategory::kMana: {
+			const int max_mana = IS_MANA_CASTER(victim) ? Mana(GetRealWis(victim)) : 0;
+			return (max_mana > 0) ? (amount * 100) / max_mana : 0;
 		}
 		case ECategory::kThirst:
 		case ECategory::kFull: {
@@ -125,6 +132,14 @@ void ApplyHeal(CharData *victim, int hit, int extra_percent) {
 	victim->set_hit(std::clamp(victim->get_hit() + hit, victim->get_hit(), cap));
 }
 
+// issue.magus-veil: the kMagus mana pool. Positive restores up to Mana(wis), negative drains to 0; a pool
+// already above the cap is never cut. Any other class has no pool -- the caller zeroes the amount for it.
+void ApplyMana(CharData *victim, int amount) {
+	const int before = victim->mem_queue.stored;
+	const int cap = std::max(before, Mana(GetRealWis(victim)));
+	victim->mem_queue.stored = std::clamp(before + amount, 0, cap);
+}
+
 }  // namespace
 
 EStageResult CastToPoints(ActionContext &ctx) {
@@ -165,14 +180,19 @@ EStageResult CastToPoints(ActionContext &ctx) {
 		{points_intensity::ECategory::kMoves,  ESpellMsg::kMovesToVict,  points.GetMoves()},
 		{points_intensity::ECategory::kThirst, ESpellMsg::kThirstToVict, points.GetThirst()},
 		{points_intensity::ECategory::kFull,   ESpellMsg::kFullToVict,   points.GetFull()},
+		{points_intensity::ECategory::kMana,   ESpellMsg::kManaToVict,   points.GetMana()},
 	};
 
-	int amounts[std::size(categories)] = {0, 0, 0, 0};
+	int amounts[std::size(categories)] = {};
 	bool any_amount = false;
 	for (size_t i = 0; i < std::size(categories); ++i) {
 		const auto &c = categories[i];
 		if (!c.amount.present) continue;
 		int amt = static_cast<int>(calc_amount(c.amount) * ctx.area_coeff);
+		// Only a kMagus has a mana pool: for anyone else the amount does nothing (no message either).
+		if (c.cat == points_intensity::ECategory::kMana && !IS_MANA_CASTER(victim)) {
+			amt = 0;
+		}
 		// The spell-modifier hook applies to heal only, so gear effects don't scale moves.
 		if (c.cat == points_intensity::ECategory::kHeal) {
 			amt = CalcComplexSpellMod(ch, spell_id, GAPPLY_SPELL_EFFECT, amt);
@@ -219,6 +239,9 @@ EStageResult CastToPoints(ActionContext &ctx) {
 			case points_intensity::ECategory::kFull:
 				gain_condition(victim, condition::kFull, -amt);
 				break;
+			case points_intensity::ECategory::kMana:
+				ApplyMana(victim, amt);
+				break;
 			default:
 				break;
 		}
@@ -227,6 +250,19 @@ EStageResult CastToPoints(ActionContext &ctx) {
 
 	for (size_t i = 0; i < std::size(categories); ++i) {
 		ctx.points_count += amounts[i];
+	}
+	// issue.magus-veil: give back uses of charge-based skills (Turn Undead, Warcry).
+	for (const auto &sc : points.GetSkillCharges()) {
+		if (SkillChargeHours(victim, sc.skill) <= 0) {
+			log("SYSERR: <skill_charge skill=%s>: the skill has no charges, ignored.",
+				NAME_BY_ITEM<ESkill>(sc.skill).c_str());
+			continue;
+		}
+		const int restored = RestoreSkillCharges(victim, sc.skill, sc.count);
+		if (tc) {
+			spell_trace::Line(ch, victim, "&C  skill charge %s: +%d (asked %d).&n\r\n",
+				NAME_BY_ITEM<ESkill>(sc.skill).c_str(), restored, sc.count);
+		}
 	}
 	update_pos(victim);
 

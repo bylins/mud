@@ -77,6 +77,8 @@
 		<attr name="val" type="flagset" enum="EActionTrigger" desc="| -separated EActionTrigger set"/>
 		<attr name="return" type="int" desc="Value yielded to the firing event (0 = block it)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Percent chance to fire (absent = always)"/>
+		<attr name="category" type="string" desc="kPoints only: react to one category (kHeal / kMoves / kThirst / kFull / kMana)"/>
+		<attr name="flags" type="flagset" enum="EBearerDeathFlag" desc="kBearerDeath only: where the caster is (kCasterIn*), who killed (kKilledBy*), who the bearer was (kBearer*); OR within an axis, AND across, empty axis = any"/>
 	</tag>
 	<tag name="target_conditions" desc="Gates on the target before this action fires">
 		<child tag="blocking"/>
@@ -138,6 +140,17 @@
 	<tag name="points" desc="Restore points (e.g. heal) as this action's effect">
 		<attr name="extra" type="int" desc="Flat extra points added"/>
 		<child tag="heal"/>
+		<child tag="mana"/>
+		<child tag="skill_charge" multiple="Y"/>
+	</tag>
+	<tag name="mana" desc="kMagus mana-pool amount (other classes: no effect)">
+		<attr name="min" type="double" desc="Floor amount"/>
+		<attr name="beta" type="double" desc="Additive skill/stat coefficient"/>
+		<attr name="weight" type="double" desc="Weight on the spell's shared noise draw"/>
+	</tag>
+	<tag name="skill_charge" desc="Give back uses of a charge-based skill (kTurnUndead, kWarcry)">
+		<attr name="skill" type="enum" enum="ESkill" desc="The skill"/>
+		<attr name="val" type="int" min="1" desc="Uses to give back (default 1)"/>
 	</tag>
 	<tag name="heal" desc="Heal magnitude formula">
 		<attr name="min" type="double" desc="Floor heal"/>

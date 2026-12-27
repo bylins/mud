@@ -891,6 +891,15 @@ restores (or drains) one category from the same potency roll:
 * **`<full>`** — hunger (engine slot `FULL`). Renamed from `<cond>` in
   issue.point-bugs to free the word "cond" for the overall
   `{DRUNK, FULL, THIRST}` triplet rather than just hunger.
+* **`<mana>`** — the magus mana pool (`kMagus`, `mem_queue.stored`), capped at
+  `Mana(wisdom)`; a pool already above the cap is not cut. Other classes have no pool:
+  the amount does nothing and shows no message. Message key `kManaToVict`,
+  `points_intensity.xml` category `<mana>`.
+* **`<skill_charge skill="kTurnUndead" val="1"/>`** — give back `val` (default 1) uses
+  of a charge-based skill, one whose uses share a daily timer: Turn Undead
+  (`kTurnUndead`), Warcry (`kWarcry`). The timer moves back by exactly `val` uses
+  (`kExorcist` included) and is cleared if that puts it in the past. Several tags are
+  allowed. A skill without charges is logged and skipped.
 
 | Outer `<points>` attr | Default | Description |
 |---|---|---|

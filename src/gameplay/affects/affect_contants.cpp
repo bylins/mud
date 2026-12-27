@@ -572,6 +572,8 @@ const std::map<affects::EAffectMsgType, std::string> kAffectMsgTypeNames{
 		{affects::EAffectMsgType::kDamageToRoom, "kDamageToRoom"},
 		{affects::EAffectMsgType::kDeathToChar, "kDeathToChar"},
 		{affects::EAffectMsgType::kDeathToRoom, "kDeathToRoom"},
+		{affects::EAffectMsgType::kBearerDeathToChar, "kBearerDeathToChar"},
+		{affects::EAffectMsgType::kBearerDeathToRoom, "kBearerDeathToRoom"},
 		{affects::EAffectMsgType::kTransformToChar, "kTransformToChar"},
 		{affects::EAffectMsgType::kTransformToVict, "kTransformToVict"},
 		{affects::EAffectMsgType::kTransformToRoom, "kTransformToRoom"},

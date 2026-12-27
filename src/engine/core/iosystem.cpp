@@ -1345,16 +1345,12 @@ std::string MakePrompt(DescriptorData *d) {
 				}
 			}
 			if (GetSkill(ch.get(), ESkill::kWarcry)) {
-				int wc_count = (kHoursPerDay - IsTimedBySkill(ch.get(), ESkill::kWarcry)) / kHoursPerWarcry;
 				fmt::format_to(std::back_inserter(out), "{}:{} ",
-						  MUD::Skill(ESkill::kWarcry).GetAbbr(), wc_count);
+						  MUD::Skill(ESkill::kWarcry).GetAbbr(), SkillChargesLeft(ch.get(), ESkill::kWarcry));
 			}
 			if (GetSkill(ch.get(), ESkill::kTurnUndead)) {
-				auto bonus =
-					std::max(1, kHoursPerTurnUndead + (CanUseFeat(ch.get(), EFeat::kExorcist) ? -2 : 0));
 				fmt::format_to(std::back_inserter(out), "{}:{} ",
-						  MUD::Skill(ESkill::kTurnUndead).GetAbbr(),
-						  (kHoursPerDay - IsTimedBySkill(ch.get(), ESkill::kTurnUndead)) / bonus);
+						  MUD::Skill(ESkill::kTurnUndead).GetAbbr(), SkillChargesLeft(ch.get(), ESkill::kTurnUndead));
 			}
 		}
 

@@ -237,13 +237,24 @@
 		<attr name="prob" type="int" min="0" max="100" desc="Chance of each extra hit"/>
 	</tag>
 
-	<tag name="points" desc="Restore/drain points (hp / moves / thirst / fullness)">
+	<tag name="points" desc="Restore/drain points (hp / moves / thirst / fullness / kMagus mana / skill charges)">
 		<attr name="extra" type="int" min="0" desc="Extra applications"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Chance to apply (percent)"/>
 		<child tag="heal"/>
 		<child tag="moves"/>
 		<child tag="thirst"/>
 		<child tag="full"/>
+		<child tag="mana"/>
+		<child tag="skill_charge" multiple="Y"/>
+	</tag>
+	<tag name="mana" desc="kMagus mana-pool amount (other classes: no effect)" parent="points">
+		<attr name="min" type="double" desc="Floor amount"/>
+		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
+	</tag>
+	<tag name="skill_charge" desc="Give back uses of a charge-based skill (kTurnUndead, kWarcry)" parent="points">
+		<attr name="skill" type="enum" enum="ESkill" desc="The skill"/>
+		<attr name="val" type="int" min="1" desc="Uses to give back (default 1)"/>
 	</tag>
 	<tag name="heal" desc="Hit-point restore amount" parent="points">
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>

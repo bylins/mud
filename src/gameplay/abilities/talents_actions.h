@@ -115,6 +115,29 @@ enum class EActionTrigger {
 	kDrop,         // dropped from inventory to the ground
 	kEquip,        // worn / wielded
 	kUnequip,      // removed from an equipment slot
+	// issue.magus-veil: the bearer of THIS affect died for good (fired from die() after kDeath had its chance
+	// to prevent it, before raw_kill). The actions run on behalf of the affect's CASTER (the char found by
+	// Affect::caster_id), not the dead bearer: kTarFightSelf = the caster, amounts scale off the affect's
+	// stored potency. kTarActor resolves to nothing -- the bearer is dead. Who/where the caster must be is
+	// set by <trigger flags=...> (EBearerDeathFlag).
+	kBearerDeath,
+	kCount
+};
+
+// issue.magus-veil: conditions of a kBearerDeath action, <trigger val="kBearerDeath" flags="a|b"/>. Three
+// independent axes; flags of one axis are OR'ed, and an axis with no flags set does not restrict.
+enum class EBearerDeathFlag {
+	// Where the caster must be at the moment of the death (the widest set flag wins).
+	kCasterInRoom = 0,   // in the bearer's room
+	kCasterInZone,       // in the bearer's zone
+	kCasterInWorld,      // anywhere in the world (the same as setting no axis flag)
+	// Who dealt the death.
+	kKilledByCaster,     // the caster
+	kKilledByAlly,       // a groupmate or a minion of the caster
+	kKilledByOther,      // anyone else, or nobody (a fall, a trap, an unowned DoT)
+	// Who the bearer was to the caster.
+	kBearerForeign,      // NOT the caster's groupmate or minion, and worth experience (anti-farming)
+	kBearerAlly,         // the caster's groupmate or minion
 	kCount
 };
 
@@ -495,6 +518,11 @@ class Damage : public IAction {
 //           the opposite (0 = sated, higher = thirstier), so CastToPoints
 //           negates the value before calling gain_condition().
 //   cond:   same inversion as thirst, FULL slot.
+//   mana:   issue.magus-veil -- the kMagus mana pool (mem_queue.stored), capped at Mana(wis); positive =
+//           restore, negative = drain. Any other class has no pool, and the amount does nothing.
+//
+// issue.magus-veil: <skill_charge skill="kTurnUndead" val="N"/> (several allowed) gives back N uses of a
+// charge-based skill (one whose uses share a daily timer -- Turn Undead, Warcry); see RestoreSkillCharges.
 //
 // Heal class retired; the old <heal><amount/></heal> nesting collapsed into
 // <points><heal/></points> and the inner Amount struct below is shared by
@@ -524,6 +552,14 @@ class Points : public IAction {
 	// is the hunger counter; the parent overall-state name "cond" is reserved for the
 	// whole condition triplet, not just hunger (issue.point-bugs #3).
 	Amount full_;
+	Amount mana_;
+ public:
+	struct SkillCharge {
+		ESkill skill{ESkill::kUndefined};
+		int count{0};
+	};
+ private:
+	std::vector<SkillCharge> skill_charges_;
  public:
 	explicit Points(parser_wrapper::DataNode &node);
 	[[nodiscard]] int GetExtraPercent() const { return extra_; }
@@ -532,6 +568,8 @@ class Points : public IAction {
 	[[nodiscard]] const Amount &GetMoves()  const { return moves_; }
 	[[nodiscard]] const Amount &GetThirst() const { return thirst_; }
 	[[nodiscard]] const Amount &GetFull()   const { return full_; }
+	[[nodiscard]] const Amount &GetMana()   const { return mana_; }
+	[[nodiscard]] const std::vector<SkillCharge> &GetSkillCharges() const { return skill_charges_; }
 
 	void Print(CharData *ch, std::ostringstream &buffer) const override;
 };
@@ -855,6 +893,8 @@ class Action {
 	// fires. For a room affect that carries a <seal_strength> formula the per-cast strength
 	// (Affect::modifier) is used as the chance instead, so the seal's strength IS its block chance.
 	std::optional<int> trigger_prob_;
+	// issue.magus-veil: <trigger flags="..."/> -- the conditions of a kBearerDeath action. Empty = always.
+	BitsetFlags<EBearerDeathFlag> bearer_death_flags_;
 
 	friend class Actions;   // Actions builds these via the Parse* helpers.
 
@@ -906,6 +946,7 @@ class Action {
 	[[nodiscard]] int GetTriggerPointsCategory() const { return trigger_points_category_; }
 	[[nodiscard]] std::optional<int> GetTriggerReturn() const { return trigger_return_; }
 	[[nodiscard]] std::optional<int> GetTriggerProb() const { return trigger_prob_; }
+	[[nodiscard]] const BitsetFlags<EBearerDeathFlag> &GetBearerDeathFlags() const { return bearer_death_flags_; }
 	// Есть ли у действия хоть одно следствие: проявление (урон, аффект, вызов, ...), рукописный
 	// обработчик или вложенный каст. Действие без следствий живёт ради одного вердикта
 	// <trigger return=> -- такова печать, которая просто не пускает. Там, где вердикт не смотрят,

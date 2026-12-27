@@ -116,6 +116,19 @@ const std::map<std::string, EActionTrigger> kActionTriggerByName{
 	{"kEquip", EActionTrigger::kEquip},
 	{"kUnequip", EActionTrigger::kUnequip},
 	{"kWardDamage", EActionTrigger::kWardDamage},
+	{"kBearerDeath", EActionTrigger::kBearerDeath},
+};
+
+// issue.magus-veil: <trigger flags=...> token -> kBearerDeath condition flag.
+const std::map<std::string, EBearerDeathFlag> kBearerDeathFlagByName{
+	{"kCasterInRoom", EBearerDeathFlag::kCasterInRoom},
+	{"kCasterInZone", EBearerDeathFlag::kCasterInZone},
+	{"kCasterInWorld", EBearerDeathFlag::kCasterInWorld},
+	{"kKilledByCaster", EBearerDeathFlag::kKilledByCaster},
+	{"kKilledByAlly", EBearerDeathFlag::kKilledByAlly},
+	{"kKilledByOther", EBearerDeathFlag::kKilledByOther},
+	{"kBearerForeign", EBearerDeathFlag::kBearerForeign},
+	{"kBearerAlly", EBearerDeathFlag::kBearerAlly},
 };
 
 // issue.damage-change: name -> value maps for <damage_change> conditions/flags. DmgType and the fight
@@ -177,7 +190,7 @@ static unsigned long long ParseHitFlagMask(const char *val) {
 // value (kept as int here to avoid a magic-subsystem include; MUST mirror that enum's values). kDamage
 // is intentionally absent -- it is weapon-hit narration, not a restoration a kPoints trigger reacts to.
 const std::map<std::string, int> kPointsCategoryByName{
-	{"kHeal", 0}, {"kMoves", 1}, {"kThirst", 2}, {"kFull", 3},
+	{"kHeal", 0}, {"kMoves", 1}, {"kThirst", 2}, {"kFull", 3}, {"kMana", 5},
 };
 
 // issue.room-affect-trigger-improve: <action target=...> token -> EActionTarget, replacing a
@@ -597,6 +610,26 @@ Points::Points(parser_wrapper::DataNode &node) {
 	ParsePointsAmount(node, "moves",  moves_,  false);
 	ParsePointsAmount(node, "thirst", thirst_, false);
 	ParsePointsAmount(node, "full",   full_,   false);
+	ParsePointsAmount(node, "mana",   mana_,   false);
+	// issue.magus-veil: <skill_charge skill="kTurnUndead" val="1"/>, several allowed.
+	for (auto &charge : node.Children("skill_charge")) {
+		SkillCharge sc;
+		if (const char *sv = charge.GetValue("skill"); sv && *sv) {
+			try {
+				sc.skill = parse::ReadAsConstant<ESkill>(sv);
+			} catch (const std::exception &) {
+				sc.skill = ESkill::kUndefined;
+			}
+		}
+		const char *cv = charge.GetValue("val");
+		sc.count = (cv && *cv) ? parse::ReadAsInt(cv) : 1;
+		if (sc.skill == ESkill::kUndefined || sc.count <= 0) {
+			err_log("Points: bad <skill_charge skill='%s' val='%s'>, skipped.",
+					charge.GetValue("skill"), cv ? cv : "");
+			continue;
+		}
+		skill_charges_.push_back(sc);
+	}
 }
 
 static void PrintAmount(std::ostringstream &buffer, const char *label,
@@ -617,6 +650,11 @@ void Points::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 	PrintAmount(buffer, "Moves",  moves_,  false);
 	PrintAmount(buffer, "Thirst", thirst_, false);
 	PrintAmount(buffer, "Full",   full_,   false);
+	PrintAmount(buffer, "Mana",   mana_,   false);
+	for (const auto &sc : skill_charges_) {
+		buffer << "  Skill charge: " << kColorGrn << NAME_BY_ITEM<ESkill>(sc.skill) << kColorNrm
+			   << " x" << kColorGrn << sc.count << kColorNrm << "\r\n";
+	}
 }
 
 
@@ -1258,11 +1296,22 @@ void Actions::ParseAction(Action &out, parser_wrapper::DataNode node) {
 				if (it != kPointsCategoryByName.end()) {
 					out.trigger_points_category_ = it->second;
 				} else {
-					err_log("Actions: unknown <trigger category='%s'> (kHeal|kMoves|kThirst|kFull).", cv);
+					err_log("Actions: unknown <trigger category='%s'> (kHeal|kMoves|kThirst|kFull|kMana).", cv);
 				}
 			}
 			if (const char *pv = manifestation.GetValue("prob"); pv && *pv) {
 				out.trigger_prob_ = parse::ReadAsInt(pv);
+			}
+			// issue.magus-veil: <trigger val="kBearerDeath" flags="kCasterInRoom|kKilledByCaster"/>.
+			if (const char *fv = manifestation.GetValue("flags"); fv && *fv) {
+				for (const auto &name : utils::Split(fv, '|')) {
+					const auto it = kBearerDeathFlagByName.find(name);
+					if (it != kBearerDeathFlagByName.end()) {
+						out.bearer_death_flags_.set(it->second);
+					} else {
+						err_log("Actions: unknown <trigger flags='%s'>.", name.c_str());
+					}
+				}
 			}
 		}
 	}

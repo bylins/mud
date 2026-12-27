@@ -156,6 +156,12 @@ bool RunCharAffectTrigger(CharData *ch, EAffect affect_type, talents_actions::EA
 // <points><heal>); otherwise it is still at <=0 HP and dies again on the next tick. Defined in magic.cpp.
 bool RunCharDeathTriggers(CharData *ch, CharData *killer);
 
+// issue.magus-veil: the bearer died for good -- pay the CASTERS of its affects that carry kBearerDeath
+// actions (from die(), after kDeath declined to prevent the death, before raw_kill). Each matching action
+// runs as the caster (found by Affect::caster_id) when its <trigger flags=> conditions hold. Defined in
+// affect_triggers.cpp.
+void RunBearerDeathTriggers(CharData *bearer, CharData *killer);
+
 void affect_total(CharData *ch);
 void affect_modify(CharData *ch, EApply loc, int mod, EAffect bitv, bool add);
 // issue #4005: per-instance пометки передаются типизированным набором (AffectFlags), а не словом:

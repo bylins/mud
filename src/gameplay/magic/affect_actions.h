@@ -25,6 +25,11 @@ ECastResult CastRoomTickActionFromActions(CharData *ch, RoomData *room, ESpell c
 										  const std::string &aff_dmg_char = "", const std::string &aff_dmg_vict = "",
 										  const std::string &aff_dmg_room = "", long damage_author = 0);
 
+// issue.magus-veil: the <trigger flags=> test of one kBearerDeath action -- where the caster is, who killed
+// the bearer, and who the bearer was to the caster (see EBearerDeathFlag). Defined in affect_triggers.cpp.
+bool BearerDeathConditionsMet(const BitsetFlags<talents_actions::EBearerDeathFlag> &flags,
+							  CharData *bearer, CharData *caster, CharData *killer);
+
 #endif  // BYLINS_SRC_GAMEPLAY_MAGIC_AFFECT_ACTIONS_H_
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
