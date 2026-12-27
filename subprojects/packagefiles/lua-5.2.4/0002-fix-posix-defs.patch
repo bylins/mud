@@ -1,0 +1,13 @@
+diff --git a/meson.build b/meson.build
+index 42b42a6..356768b 100644
+--- a/meson.build
++++ b/meson.build
+@@ -33,7 +33,7 @@ endif
+ # Platform-specific defines.
+ is_posix = host_machine.system() not in ['windows', 'emscripten', 'android']
+ if is_posix
+-  add_project_arguments('-DLUA_USE_POSIX', language: 'c')
++  add_project_arguments('-DLUA_USE_POSIX', '-D_DEFAULT_SOURCE', language: 'c')
+ endif
+ 
+ # Library dependencies.

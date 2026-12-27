@@ -17,7 +17,7 @@
   * [Windows (MSVC / Clang)](#windows-msvc--clang)
   * [Windows (MinGW / MSYS2)](#windows-mingw--msys2)
   * [Cross-компиляция под Windows с Linux (MinGW)](#cross-компиляция-под-windows-с-linux-mingw)
-  * [LuaJIT и форматирование Lua](#luajit-и-форматирование-lua)
+  * [Lua и форматирование Lua](#lua-и-форматирование-lua)
  * [Unity-сборка](#unity-сборка)
  * [Пересборка](#пересборка)
  * [Тесты](#тесты)
@@ -141,30 +141,34 @@ meson setup build --cross-file toolchains/windows-mingw64-cross.txt -Dbuild_prof
 meson compile -C build
 ```
 
-### LuaJIT и форматирование Lua
+### Lua и форматирование Lua
 
-Для сборки движка с Lua-триггерами и встроенным форматтером EmmyLuaCodeStyle используйте встроенные Meson-зависимости:
+Для сборки движка с Lua-триггерами и встроенным форматтером EmmyLuaCodeStyle выберите backend опцией `lua_backend` и способ получения реализации опцией `lua`:
 
 ```bash
 meson setup build_lua \
   -Dbuild_profile=release \
   -Dbuild_tests=false \
-  -Dluajit=builtin \
+  -Dlua_backend=luajit \
+  -Dlua=builtin \
   -Dlua_formatter=true
 meson compile -C build_lua
 ```
 
-`-Dluajit=builtin` включает LuaJIT и интеграцию через sol2. При включенном LuaJIT опция `lua_formatter` по умолчанию равна `true`; она указана явно, чтобы конфигурация была очевидна.
+Доступны бэкенды `luajit` (по умолчанию), `lua51`, `lua52`, `lua53` и `lua54`.
 
-Если LuaJIT установлен в системе и доступен через `pkg-config`, вместо встроенной версии можно использовать:
+Если выбранный backend установлен в системе и доступен через `pkg-config`, вместо встроенной версии можно использовать системную:
 
 ```bash
 meson setup build_lua \
   -Dbuild_profile=release \
   -Dbuild_tests=false \
-  -Dluajit=system \
+  -Dlua_backend=luajit \
+  -Dlua=system \
   -Dlua_formatter=true
 ```
+
+Опция `lua_formatter` по умолчанию равна `true`; она действует при включённом Lua.
 
 Чтобы оставить Lua-триггеры, но отключить форматтер:
 
@@ -173,7 +177,7 @@ meson configure build_lua -Dlua_formatter=false
 meson compile -C build_lua
 ```
 
-В редакторе OLC форматтер доступен только в сборке с LuaJIT.
+В редакторе OLC форматтер доступен только в сборках с включённым Lua.
 
 ---
 
@@ -291,7 +295,9 @@ docker stop mud
 | `small_world` | boolean | `false` | Создавать данные мира для small-world сборки |
 | `with_asan` | boolean | `false` | Address Sanitizer |
 | `use_pch` | boolean | `true` | Предкомпилированные заголовки |
-| `lua_formatter` | boolean | `true` | Встроенный EmmyLuaCodeStyle; используется только при включенном LuaJIT |
+| `lua_backend` | combo | `luajit` | Backend Lua: `luajit`, `lua51`, `lua52`, `lua53`, `lua54` |
+| `lua` | combo | `auto` | Способ получения Lua: `auto`, `system`, `builtin`, `disabled` |
+| `lua_formatter` | boolean | `true` | Встроенный EmmyLuaCodeStyle; используется при включённом Lua |
 | `linker` | string | `` (системный) | Линковщик: `gold`, `mold`, `lld`, `bfd` |
 | `full_world_path` | string | `` | Абсолютный путь к данным мира для создания симлинков |
 | `sol2_root` | string | `` | Необязательный путь к заголовкам sol2; пустое значение использует Meson dependency/fallback |
@@ -304,7 +310,7 @@ docker stop mud
 meson setup build -Ddependency1=builtin -Ddependency2=system -Ddependency3=disabled -Ddependency4=auto
 ```
 
-Для зависимостей используются режимы `auto` (сначала искать системную, при отсутствии собрать встроенную), `system` (использовать зависимость из системы или ошибка) и `builtin` (сразу собрать встроенную). У `zlib`, `iconv`, `crypt`, `luajit`, `sqlite`, `yaml` и `otel` есть также режим `disabled`.
+Для зависимостей используются режимы `auto` (сначала искать системную, при отсутствии собрать встроенную), `system` (использовать зависимость из системы или ошибка) и `builtin` (сразу собрать встроенную). У `zlib`, `iconv`, `crypt`, `lua`, `sqlite`, `yaml` и `otel` есть также режим `disabled`.
 Если зависимость собирается из исходного кода впервые, Meson автоматически скачает её.
 
 Если планируется собирать все зависимости из исходного кода, получить их заранее можно так:
@@ -318,7 +324,7 @@ meson subprojects download
 | `zlib` | `auto` | Поддержка MCCP через ZLib |
 | `iconv` | `disabled` | Поддержка iconv |
 | `crypt` | `auto` | Использование `crypt()` |
-| `luajit` | `auto` | Lua-триггеры через LuaJIT и sol2; `builtin` собирает встроенные зависимости |
+| `lua` | `auto` | Lua-триггеры через выбранный backend (`lua_backend`) и sol2 |
 | `emmylua` | `auto` | Сборка встроенного EmmyLuaCodeStyle для форматтера Lua |
 | `sqlite` | `disabled` | SQLite как источник данных мира |
 | `yaml` | `builtin` | YAML как источник данных мира |

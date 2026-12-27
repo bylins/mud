@@ -7,7 +7,7 @@
 
 #include "engine/scripting/lua/lua_internal.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include <optional>
 #include <string>
@@ -20,7 +20,7 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 #endif // BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_CHAR_FIELDS_H_
 

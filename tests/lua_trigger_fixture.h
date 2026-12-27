@@ -5,7 +5,7 @@
 // trig_index, тестовые предмет и комната. Результаты скрипты пишут через mud.world.set в
 // контекст kResultContext, тест читает их через Result().
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include <gtest/gtest.h>
 
@@ -242,7 +242,7 @@ class LuaTriggerTestBase : public ::testing::Test {
 
 } // namespace lua_trigger_test
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 #endif // BYLINS_TESTS_LUA_TRIGGER_FIXTURE_H_
 

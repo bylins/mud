@@ -4,7 +4,7 @@ url = https://github.com/LuaJIT/LuaJIT.git
 revision = b82d612fe6d4d9901e63cb9fb9d7ddd201b03180
 depth = 1
 patch_directory = luajit
-diff_files = luajit/0001-fix-gnu-define.patch, luajit/0002-fix-msvc-args.patch, luajit/0003-fix-msvc-link-args.patch, luajit/0004-fix-type-casting.patch, luajit/0005-cygwin-support.patch
+diff_files = luajit/0001-fix-gnu-define.patch, luajit/0002-fix-msvc-args.patch, luajit/0003-fix-msvc-link-args.patch, luajit/0004-fix-type-casting.patch, luajit/0005-cygwin-support.patch, luajit/0006-fix-declare-deps.patch
 wrapdb_version = 2.1.1795877850
 
 [provide]

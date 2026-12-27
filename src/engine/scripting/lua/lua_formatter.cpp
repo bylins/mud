@@ -12,6 +12,8 @@ extern "C" {
 #include <lua.h>
 }
 
+#include "engine/scripting/lua/lua_compat.h"
+
 #include <array>
 #include <atomic>
 #include <exception>
@@ -36,7 +38,7 @@ namespace {
 #if defined(WITH_LUA_FORMATTER)
 bool ValidateLuaSource(lua_State* lua, const std::string& source, std::string& error) {
 	if (!lua) {
-		error = "Проверка синтаксиса LuaJIT недоступна";
+		error = "Проверка синтаксиса Lua недоступна";
 		return false;
 	}
 
@@ -48,7 +50,7 @@ bool ValidateLuaSource(lua_State* lua, const std::string& source, std::string& e
 		if (lua_error) {
 			error.assign(lua_error, error_size);
 		} else {
-			error = "LuaJIT отклонил исходный код";
+			error = "Lua отклонил исходный код";
 		}
 		lua_settop(lua, 0);
 		return false;

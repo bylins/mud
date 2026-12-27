@@ -132,7 +132,7 @@ void flush_queues(DescriptorData *d) {
 // Add a new string to a player's output queue
 void write_to_output(const char *txt, DescriptorData *t) {
 	// if we're in the overflow state already, ignore this new output
-	if (t->bufptr == ~0ull)
+	if (t->bufptr == static_cast<size_t>(~0ull))
 		return;
 
 	if ((ubyte) *txt == 255) {
@@ -154,7 +154,7 @@ void write_to_output(const char *txt, DescriptorData *t) {
 	 * new text and switch to the overflow state.
 	 */
 	if (size + t->bufptr > kLargeBufSize - 1) {
-		t->bufptr = ~0ull;
+		t->bufptr = static_cast<size_t>(~0ull);
 		buf_overflows++;
 		// Дальше и до конца такта весь вывод этому дескриптору молча выбрасывается (проверка
 		// bufptr == ~0ull в начале функции), а игрок об этом не узнает. Пишем в сислог, кому и
@@ -917,7 +917,7 @@ int process_output(DescriptorData *t) {
 	strcpy(i + 2, t->output);
 
 	// if we're in the overflow state, notify the user
-	if (t->bufptr == ~0ull) {
+	if (t->bufptr == static_cast<size_t>(~0ull)) {
 		strcat(i, "***ПЕРЕПОЛНЕНИЕ***\r\n");
 	}
 

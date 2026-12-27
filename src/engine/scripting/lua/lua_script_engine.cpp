@@ -17,7 +17,7 @@
 
 namespace lua_scripting {
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 namespace {
 
@@ -409,6 +409,7 @@ class LuaWaitRegistry {
 			RefreshLuaContext(lua, lua_ctx, state->ctx, state->runtime);
 			lua_pop(main_state, 1);
 		}
+		lua_settop(state->thread, 0);
 
 		LuaExecutionBudget budget;
 		int status = 0;
@@ -416,7 +417,7 @@ class LuaWaitRegistry {
 			LuaRuntimeLimitsScope limits(state->thread, budget);
 			state->waiting = false;
 			state->running = true;
-			status = (lua_resume)(state->thread, 0);
+			status = (LuaResume)(state->thread, 0);
 			state->running = false;
 		}
 		HandleResumeResult(id, *state, status);
@@ -624,7 +625,7 @@ int StartCoroutine(const std::shared_ptr<LuaWaitState> &state)
 	LuaExecutionBudget budget;
 	LuaRuntimeLimitsScope limits(state->thread, budget);
 	state->running = true;
-	const auto status = (lua_resume)(state->thread, 1);
+	const auto status = (LuaResume)(state->thread, 1);
 	state->running = false;
 	if (status == LUA_YIELD)
 	{
@@ -685,7 +686,7 @@ bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses)
 	return LuaWaitRegistry::Instance().Schedule(runtime, pulses);
 }
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, int exec_depth, LuaProcedureFrame *procedure)
 {
@@ -694,7 +695,7 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 		return 1;
 	}
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	if (GET_TRIG_DEPTH(trigger))
 	{
 		return 1;
@@ -803,7 +804,7 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 	char buf[kMaxStringLength];
 	snprintf(buf,
 		sizeof(buf),
-		"ERROR: Lua trigger skipped because binary was built without LuaJIT support: name='%s', vnum=%d",
+		"ERROR: Lua trigger skipped because binary was built without Lua support: name='%s', vnum=%d",
 		GET_TRIG_NAME(trigger),
 		trigger_vnum);
 	mudlog(buf, BRF, kLvlBuilder, ERRLOG, true);
@@ -813,7 +814,7 @@ int LuaScriptEngine::RunTrigger(Trigger *trigger, const LuaTriggerContext &ctx, 
 
 void LuaScriptEngine::CancelWaitsForOwner(CharData *owner)
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	LuaWaitRegistry::Instance().CancelForOwner(owner);
 #else
 	(void) owner;
@@ -822,7 +823,7 @@ void LuaScriptEngine::CancelWaitsForOwner(CharData *owner)
 
 void LuaScriptEngine::CancelWaitsForObject(ObjData *obj)
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	LuaWaitRegistry::Instance().CancelForObject(obj);
 #else
 	(void) obj;
@@ -831,7 +832,7 @@ void LuaScriptEngine::CancelWaitsForObject(ObjData *obj)
 
 void LuaScriptEngine::CancelWaitsForTrigger(Trigger *trigger)
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	LuaWaitRegistry::Instance().CancelForTrigger(trigger);
 #else
 	(void) trigger;
@@ -840,7 +841,7 @@ void LuaScriptEngine::CancelWaitsForTrigger(Trigger *trigger)
 
 void LuaScriptEngine::HeartbeatCleanup()
 {
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	LuaWaitRegistry::Instance().CleanupDeferredExecClones();
 #endif
 }

@@ -9,6 +9,7 @@
 #ifndef BYLINS_SRC_ENGINE_DB_PLAYER_INDEX_H_
 #define BYLINS_SRC_ENGINE_DB_PLAYER_INDEX_H_
 
+#include <cstdint>
 #include <vector>
 #include <unordered_map>
 

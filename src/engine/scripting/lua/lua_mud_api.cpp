@@ -4,7 +4,7 @@
 #include "engine/core/iosystem.h"
 #include "engine/network/descriptor_data.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/scripting/lua/lua_trigger_exec.h"
 
@@ -1408,11 +1408,11 @@ namespace lua_scripting {
 
 void PrintLuaWorldVars(CharData *ch, std::optional<long> /*context*/)
 {
-	SendMsgToChar("LuaJIT-прототип не собран.\r\n", ch);
+	SendMsgToChar("Lua-прототип не собран.\r\n", ch);
 }
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

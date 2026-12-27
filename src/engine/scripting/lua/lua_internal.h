@@ -3,8 +3,9 @@
 
 #include "engine/scripting/lua/lua_script_engine.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
+#include "engine/scripting/lua/lua_compat.h"
 #include "engine/db/db.h"
 #include "engine/entities/obj_data.h"
 #include "engine/scripting/dg_scripts.h"
@@ -119,6 +120,8 @@ inline constexpr const char *kLuaDisabledGlobals[] = {
 	"setfenv",
 	"getfenv",
 	"newproxy",
+	"gcinfo",
+	"warn",
 };
 
 LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room = kNowhere);
@@ -161,7 +164,7 @@ void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 #endif // BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_INTERNAL_H_
 
