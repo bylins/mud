@@ -310,8 +310,10 @@ enum class ESpell {
 	// issue.magus-veil: служебное (kService) -- кладет на себя аффект kNavVeil; творит его способность
 	// "вуаль Нави" (команда "вуаль"), а не каст.
 	kNavVeil = 376,
+	// issue.magus-veil: служебное -- кладет на жертву сглаз kJinxed; творит его умение "сглазить".
+	kJinx = 377,
 	kFirst = kArmor,
-	kLast = 376	// Не забываем менять
+	kLast = 377	// Не забываем менять
 };
 
 const ESpell &operator++(ESpell &s);

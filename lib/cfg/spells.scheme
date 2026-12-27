@@ -246,18 +246,25 @@
 		<child tag="full"/>
 		<child tag="resource" multiple="Y"/>
 		<child tag="skill_charge" multiple="Y"/>
+		<child tag="feat_charge" multiple="Y"/>
 	</tag>
 	<tag name="resource" desc="Change one ability resource of the target (a target without it is unaffected)" parent="points">
 		<attr name="id" type="enum" enum="EResource" desc="The resource (kMana = the magus mana pool)"/>
 		<attr name="min" type="double" desc="Floor amount"/>
 		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
+		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 	</tag>
 	<tag name="skill_charge" desc="Give back uses of a charge-based skill (kTurnUndead, kWarcry)" parent="points">
 		<attr name="skill" type="enum" enum="ESkill" desc="The skill"/>
 		<attr name="val" type="int" min="1" desc="Uses to give back (default 1)"/>
 	</tag>
+	<tag name="feat_charge" desc="Give back uses of a feat with timed charges (kNavVeil); a target without the feat gets nothing" parent="points">
+		<attr name="feat" type="enum" enum="EFeat" desc="The feat"/>
+		<attr name="val" type="int" min="1" desc="Uses to give back (default 1)"/>
+	</tag>
 	<tag name="heal" desc="Hit-point restore amount" parent="points">
+		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
 		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
@@ -265,6 +272,7 @@
 		<attr name="sigma" type="double" min="0" desc="issue.random-noise-rework: >0 -> multiplicative truncated-normal spread; value is the coefficient of variation (e.g. 0.15)"/>
 	</tag>
 	<tag name="moves" desc="Movement-point amount" parent="points">
+		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
 		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>

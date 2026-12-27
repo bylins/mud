@@ -11,6 +11,7 @@
 
 #include "gameplay/skills/skills.h"
 #include "gameplay/abilities/ability_resources.h"
+#include "gameplay/abilities/feats_constants.h"
 #include "gameplay/affects/affect_contants.h"
 #include "engine/entities/entities_constants.h"
 #include "utils/parser_wrapper.h"
@@ -543,6 +544,9 @@ class Points : public IAction {
 		double beta{0};           // additive skill/stat coefficient (was competencies_weight)
 		double npc_coeff{0};
 		double weight{0};  // issue.potency-noise (stage 1): weight on the spell's shared noise draw (0 = deterministic)
+		// issue.magus-veil: cap= -- at most this percent of the target's own maximum of the category
+		// (max HP for heal, max moves, the resource maximum); 0 = no cap. Not used for thirst/full.
+		double cap{0};
 	};
  private:
 	int extra_{0};        // overheal cap as percent ABOVE max_hp
@@ -564,9 +568,16 @@ class Points : public IAction {
 		ESkill skill{ESkill::kUndefined};
 		int count{0};
 	};
+	// issue.magus-veil: <feat_charge feat="kNavVeil" val="1"/> -- give back uses of a feat with
+	// <timed charges=>; a target without the feat gets nothing.
+	struct FeatCharge {
+		EFeat feat{EFeat::kUndefined};
+		int count{0};
+	};
  private:
 	std::vector<ResourceAmount> resources_;
 	std::vector<SkillCharge> skill_charges_;
+	std::vector<FeatCharge> feat_charges_;
  public:
 	explicit Points(parser_wrapper::DataNode &node);
 	[[nodiscard]] int GetExtraPercent() const { return extra_; }
@@ -577,6 +588,7 @@ class Points : public IAction {
 	[[nodiscard]] const Amount &GetFull()   const { return full_; }
 	[[nodiscard]] const std::vector<ResourceAmount> &GetResources() const { return resources_; }
 	[[nodiscard]] const std::vector<SkillCharge> &GetSkillCharges() const { return skill_charges_; }
+	[[nodiscard]] const std::vector<FeatCharge> &GetFeatCharges() const { return feat_charges_; }
 
 	void Print(CharData *ch, std::ostringstream &buffer) const override;
 };

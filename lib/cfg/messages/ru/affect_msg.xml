@@ -542,6 +542,11 @@
 		<message type="kTransformToVict" val="Вуаль Нави поглотила часть удара, выпив вашу силу." />
 		<message type="kTransformToRoom" val="Вуаль Нави вокруг $N1 поглотила часть удара $n1." />
 	</msg_sheaf>
+	<msg_sheaf id="kJinxed">
+		<message type="kShortDesc" val="сглаз" />
+		<message type="kAffExpiredToRoom" val="Недобрый глаз отпустил $n3." />
+		<message type="kBearerDeathToChar" val="Сглаз забрал жизнь $N1 и вернул вам силы." />
+	</msg_sheaf>
 	<msg_sheaf id="kCorrodedArmor">
 		<message type="kShortDesc" val="разъеденный доспех" />
 	</msg_sheaf>

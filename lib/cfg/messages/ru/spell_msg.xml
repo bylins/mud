@@ -2432,6 +2432,9 @@
 	<msg_sheaf id="kNavVeil">
 		<name val="вуаль Нави" />
 	</msg_sheaf>
+	<msg_sheaf id="kJinx">
+		<name val="сглаз" />
+	</msg_sheaf>
 	<msg_sheaf id="kPrayer">
 		<name val="молитва" />
 		<message type="kOfferingToChar" val="Вы пожертвовали {gift} на храм и вознесли молитву {choice}." />

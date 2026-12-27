@@ -6859,6 +6859,24 @@
 			</action>
 		</talent_actions>
 	</spell>
+	<!-- issue.magus-veil: сглаз. Служебное (kService): его творит умение "сглазить" (kJinx) после
+	     удачного броска умения, поэтому своего броска и спасброска нет. Кладет сглаз kJinxed (что он
+	     дает - в affects.xml) на 5 боевых раундов, с умением дольше: +1 раунд за 60 умения. -->
+	<spell id="kJinx" element="kDark" mode="kService">
+		<name val="jinx" />
+		<misc pos="kFight" violent="N" danger="0" />
+		<mana max="0" min="0" change="0" />
+		<targets val="kTarCharRoom|kTarNotSelf" />
+		<flags val="kMagAffects" />
+		<talent_actions>
+			<action>
+				<affects saving="kNone" resist="kImmunity" battleflag="kAfBattledec">
+					<duration base="5" skill_divisor="60" skill="kJinx" min="5" max="10" />
+					<affect id="kJinxed" />
+				</affects>
+			</action>
+		</talent_actions>
+	</spell>
 	<spell id="kPrayer" element="kUndefined" mode="kService">
 		<name val="prayer" />
 		<misc pos="kStand" violent="N" danger="0" />

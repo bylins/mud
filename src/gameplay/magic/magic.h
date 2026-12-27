@@ -91,11 +91,13 @@ struct EventContext {
 	ESkill skill{ESkill::kUndefined};    // skill used for the hit
 	CharData *actor{nullptr};            // the other party in the event (e.g. the hit victim / the healer)
 	int points_category{-1};             // kPoints: which points_intensity::ECategory was restored (-1 = n/a)
+	int bearer_max_hit{0};               // kBearerDeath: the dead bearer's maximum HP (issue.magus-veil)
 	[[nodiscard]] bool valid() const { return trigger != talents_actions::EActionTrigger::kCount; }
 	// Numeric value of a well-known event tag, for <action base="tag" tag="NAME">. Known tags are
 	// backed by the typed fields above; unknown -> 0.
 	[[nodiscard]] long GetTag(std::string_view name) const {
 		if (name == "amount") { return amount; }
+		if (name == "bearer_max_hit") { return bearer_max_hit; }
 		return 0;
 	}
 };

@@ -283,7 +283,7 @@ Obj-affects add their own triggers (`kWeaponHit`, `kGet`/`kDrop`/`kEquip`/`kUneq
 |---|---|
 | `target` | an `EActionTarget` (§5.3), default `kTarSame`. Who the action's effect lands on. |
 | `base` | how the action's magnitude scales: default `kCompetence` (potency); `tag` = an event value; `kDamage`/`kPoints`/`kAffects`/`kDispelled` = a prior action's result (Spell Manual §3.8.2). |
-| `tag` | with `base="tag"`, the event field to read (e.g. `amount` = damage dealt / restored). |
+| `tag` | with `base="tag"`, the event field to read (e.g. `amount` = damage dealt / restored; `bearer_max_hit` = the dead bearer's max HP, `kBearerDeath`). |
 | `reset` | `Y`/`true` — chain-reset flag (Spell Manual §3.8.2). |
 | `id` | the block's stable name, used by feat patches (§9, `kSoulLink`). |
 
@@ -437,6 +437,23 @@ side. A minion is a charmed NPC whose master is the caster.
 
 Flavor: `kBearerDeathToChar` (to the caster) and `kBearerDeathToRoom` (to the caster's
 room); `$n` = the caster, `$N` = the dead bearer.
+
+The event tag `bearer_max_hit` is the dead bearer's maximum HP, so `base="tag"
+tag="bearer_max_hit"` scales the payout off the victim's size. The magus jinx
+(`kJinxed`, put on by the skill `kJinx`) pays 30% of the victim's max HP in mana, at
+most 25% of the magus's own max mana (`cap=`, Spell Manual §6), plus one charge of
+the Veil of the Beyond for a magus who has it. Only an opponent pays (`kBearerForeign`):
+not the magus's own groupmate, minion or mount, and worth experience:
+
+```xml
+<action target="kTarFightSelf" base="tag" tag="bearer_max_hit">
+    <trigger val="kBearerDeath" flags="kKilledByCaster|kKilledByAlly|kBearerForeign"/>
+    <points>
+        <resource id="kMana" min="0" beta="0.3" cap="25"/>
+        <feat_charge feat="kNavVeil" val="1"/>
+    </points>
+</action>
+```
 
 ## 6. Messages
 

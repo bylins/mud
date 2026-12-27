@@ -54,6 +54,17 @@ auto MakeAmountCalculator(const CharData *ch, double competencies, double bonus_
 // - thirst/full IMPROVE uses "fraction of current condition relieved" (positive 0..100).
 // - thirst/full DEGRADE uses signed percent of the AFTER-state on the 0..48 scale, so a
 //   thirstier/hungrier outcome lands a more-negative tier in the unified Resolve walk.
+// issue.magus-veil: the target's maximum of a points category, for the cap= of an amount; 0 if none.
+int PointsCategoryMax(points_intensity::ECategory cat, CharData *victim, EResource resource) {
+	using points_intensity::ECategory;
+	switch (cat) {
+		case ECategory::kHeal: return victim->get_real_max_hit();
+		case ECategory::kMoves: return victim->get_real_max_move();
+		case ECategory::kResource: return ability_resources::GetResourceMax(victim, resource);
+		default: return 0;
+	}
+}
+
 int ComputePointsPercent(points_intensity::ECategory cat, int amount, CharData *victim, EResource resource) {
 	using points_intensity::ECategory;
 	switch (cat) {
@@ -194,6 +205,11 @@ EStageResult CastToPoints(ActionContext &ctx) {
 		if (c.cat == points_intensity::ECategory::kHeal) {
 			amt = CalcComplexSpellMod(ch, spell_id, GAPPLY_SPELL_EFFECT, amt);
 		}
+		// issue.magus-veil: cap= -- at most this share of the target's own maximum of the category.
+		if (c.amount.cap > 0) {
+			const int limit = static_cast<int>(PointsCategoryMax(c.cat, victim, c.resource) * c.amount.cap / 100.0);
+			amt = std::clamp(amt, -limit, limit);
+		}
 		amounts[i] = amt;
 		if (amt != 0) any_amount = true;
 		if (tc) {
@@ -260,6 +276,17 @@ EStageResult CastToPoints(ActionContext &ctx) {
 		if (tc) {
 			spell_trace::Line(ch, victim, "&C  skill charge %s: +%d (asked %d).&n\r\n",
 				NAME_BY_ITEM<ESkill>(sc.skill).c_str(), restored, sc.count);
+		}
+	}
+	// issue.magus-veil: give back uses of charge-based feats (the Veil of the Beyond), if the target has it.
+	for (const auto &fc : points.GetFeatCharges()) {
+		if (!CanUseFeat(victim, fc.feat)) {
+			continue;
+		}
+		const int restored = RestoreFeatCharges(victim, fc.feat, fc.count);
+		if (tc) {
+			spell_trace::Line(ch, victim, "&C  feat charge %s: +%d (asked %d).&n\r\n",
+				NAME_BY_ITEM<EFeat>(fc.feat).c_str(), restored, fc.count);
 		}
 	}
 	update_pos(victim);

@@ -592,6 +592,8 @@ static void ParsePointsAmount(parser_wrapper::DataNode &node, const char *tag,
 	a.beta = (ab && *ab) ? parse::ReadAsDouble(ab) : 0.0;
 	const char *awt2 = node.GetValue("weight");
 	a.weight = (awt2 && *awt2) ? parse::ReadAsDouble(awt2) : 0.0;  // issue.potency-noise (stage 1, additive): weight on the shared draw
+	const char *acap = node.GetValue("cap");
+	a.cap = (acap && *acap) ? std::max(0.0, parse::ReadAsDouble(acap)) : 0.0;
 	if (with_npc) {
 		// 1.0 default mirrors the legacy <heal npc_coeff/> default: NPC casters
 		// get a *2 boost on heal points unless the tag overrides it.
@@ -631,6 +633,8 @@ Points::Points(parser_wrapper::DataNode &node) {
 		ra.amount.beta = (rb && *rb) ? parse::ReadAsDouble(rb) : 0.0;
 		const char *rw = res.GetValue("weight");
 		ra.amount.weight = (rw && *rw) ? parse::ReadAsDouble(rw) : 0.0;
+		const char *rc = res.GetValue("cap");
+		ra.amount.cap = (rc && *rc) ? std::max(0.0, parse::ReadAsDouble(rc)) : 0.0;
 		resources_.push_back(ra);
 	}
 	// issue.magus-veil: <skill_charge skill="kTurnUndead" val="1"/>, several allowed.
@@ -652,6 +656,25 @@ Points::Points(parser_wrapper::DataNode &node) {
 		}
 		skill_charges_.push_back(sc);
 	}
+	// issue.magus-veil: <feat_charge feat="kNavVeil" val="1"/>, several allowed.
+	for (auto &charge : node.Children("feat_charge")) {
+		FeatCharge fc;
+		if (const char *fv = charge.GetValue("feat"); fv && *fv) {
+			try {
+				fc.feat = parse::ReadAsConstant<EFeat>(fv);
+			} catch (const std::exception &) {
+				fc.feat = EFeat::kUndefined;
+			}
+		}
+		const char *cv = charge.GetValue("val");
+		fc.count = (cv && *cv) ? parse::ReadAsInt(cv) : 1;
+		if (fc.feat == EFeat::kUndefined || fc.count <= 0) {
+			err_log("Points: bad <feat_charge feat='%s' val='%s'>, skipped.",
+					charge.GetValue("feat"), cv ? cv : "");
+			continue;
+		}
+		feat_charges_.push_back(fc);
+	}
 }
 
 static void PrintAmount(std::ostringstream &buffer, const char *label,
@@ -659,6 +682,9 @@ static void PrintAmount(std::ostringstream &buffer, const char *label,
 	if (!a.present) return;
 	buffer << "  " << label << ": min=" << kColorGrn << a.min << kColorNrm
 		   << " beta=" << kColorGrn << a.beta << kColorNrm;
+	if (a.cap > 0) {
+		buffer << " cap=" << kColorGrn << a.cap << "%" << kColorNrm;
+	}
 	if (with_npc) {
 		buffer << " npc_coeff=" << kColorGrn << a.npc_coeff << kColorNrm;
 	}
@@ -678,6 +704,10 @@ void Points::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 	for (const auto &sc : skill_charges_) {
 		buffer << "  Skill charge: " << kColorGrn << NAME_BY_ITEM<ESkill>(sc.skill) << kColorNrm
 			   << " x" << kColorGrn << sc.count << kColorNrm << "\r\n";
+	}
+	for (const auto &fc : feat_charges_) {
+		buffer << "  Feat charge: " << kColorGrn << NAME_BY_ITEM<EFeat>(fc.feat) << kColorNrm
+			   << " x" << kColorGrn << fc.count << kColorNrm << "\r\n";
 	}
 }
 

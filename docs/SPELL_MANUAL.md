@@ -906,6 +906,12 @@ restores (or drains) one category from the same potency roll:
   (`kTurnUndead`), Warcry (`kWarcry`). The timer moves back by exactly `val` uses
   (`kExorcist` included) and is cleared if that puts it in the past. Several tags are
   allowed. A skill without charges is logged and skipped.
+* **`<feat_charge feat="kNavVeil" val="1"/>`** — give back `val` (default 1) uses of a
+  feat with `<timed charges=>` (Feat Manual §2.5): its timer moves back by `val`
+  delays. A target without the feat gets nothing. Several tags are allowed.
+* **`cap="N"`** on `<heal>`/`<moves>`/`<resource>` — the amount is at most `N` percent of
+  the target's own maximum of that category (max HP, max moves, the resource maximum);
+  a drain is limited the same way. Default 0 — no cap.
 
 | Outer `<points>` attr | Default | Description |
 |---|---|---|

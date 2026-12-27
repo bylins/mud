@@ -276,6 +276,7 @@ void init_ESpell_ITEM_NAMES() {
 	ESpell_name_by_value[ESpell::kOffering] = "kOffering";
 	ESpell_name_by_value[ESpell::kPrayer] = "kPrayer";
 	ESpell_name_by_value[ESpell::kNavVeil] = "kNavVeil";
+	ESpell_name_by_value[ESpell::kJinx] = "kJinx";
 
 	for (const auto &i : ESpell_name_by_value) {
 		ESpell_value_by_name[i.second] = i.first;

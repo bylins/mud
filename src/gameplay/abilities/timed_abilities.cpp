@@ -118,12 +118,11 @@ int FeatChargeDelay(CharData *ch, EFeat feat) {
 }  // namespace
 
 int FeatChargesLeft(CharData *ch, EFeat feat) {
-	const int delay = FeatChargeDelay(ch, feat);
-	if (delay <= 0) {
+	const auto *timer = MUD::Feat(feat).GetTimer();
+	if (!timer) {
 		return 0;
 	}
-	const int budget = delay * MUD::Feat(feat).GetTimer()->charges;
-	return std::max(0, budget - IsTimedByFeat(ch, feat)) / delay;
+	return timer->ChargesLeft(remort::GetRealRemort(ch), IsTimedByFeat(ch, feat));
 }
 
 bool SpendFeatCharge(CharData *ch, EFeat feat) {
@@ -135,6 +134,26 @@ bool SpendFeatCharge(CharData *ch, EFeat feat) {
 	timed.time = static_cast<ubyte>(IsTimedByFeat(ch, feat) + FeatChargeDelay(ch, feat));
 	ImposeTimedFeat(ch, &timed);
 	return true;
+}
+
+int RestoreFeatCharges(CharData *ch, EFeat feat, int count) {
+	const int delay = FeatChargeDelay(ch, feat);
+	if (delay <= 0 || count <= 0) {
+		return 0;
+	}
+	const auto it = ch->timed_feat.find(feat);
+	if (it == ch->timed_feat.end()) {
+		return 0;
+	}
+	const int before = FeatChargesLeft(ch, feat);
+	// One "hour" of the feat timer is 60 real seconds (see ImposeTimedFeat / IsTimedByFeat).
+	const time_t back = static_cast<time_t>(count) * delay * 60;
+	if (it->second - back <= time(0)) {
+		ch->timed_feat.erase(it);
+	} else {
+		it->second -= back;
+	}
+	return FeatChargesLeft(ch, feat) - before;
 }
 
 int SkillChargeHours(CharData *ch, ESkill skill) {

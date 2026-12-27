@@ -586,6 +586,7 @@ void RunBearerDeathTriggers(CharData *bearer, CharData *killer) {
 		EventContext ev;
 		ev.trigger = EActionTrigger::kBearerDeath;
 		ev.actor = killer;
+		ev.bearer_max_hit = bearer->get_real_max_hit();
 		ctx.SetEvent(ev);
 		for (size_t i = 0; i < fired.size(); ++i) {
 			RunRoomCycledAction(ctx, world[caster->in_room], fired, static_cast<int>(i));

@@ -290,7 +290,7 @@ modifier = factor · raw                      (factor = -1 для дебаффо
 |---|---|
 | `target` | `EActionTarget` (§5.3), по умолчанию `kTarSame`. На кого ложится эффект действия. |
 | `base` | как масштабируется величина: по умолчанию `kCompetence` (potency); `tag` = значение из события; `kDamage`/`kPoints`/`kAffects`/`kDispelled` = результат прошлого действия (§3.8.2 Руководства по заклинаниям). |
-| `tag` | при `base="tag"` — поле события (напр. `amount` = нанесённый/восстановленный объём). |
+| `tag` | при `base="tag"` — поле события (напр. `amount` = нанесённый/восстановленный объём; `bearer_max_hit` = наибольшие жизни умершего носителя, `kBearerDeath`). |
 | `reset` | `Y`/`true` — сброс цепочки (§3.8.2 Руководства по заклинаниям). |
 | `id` | постоянное имя блока, по которому его патчат способности (§9, `kSoulLink`). |
 
@@ -448,6 +448,23 @@ kSoulLink), `kTarRoomThis` (сама комната).
 
 Флейвор — `kBearerDeathToChar` (кастеру) и `kBearerDeathToRoom` (комнате кастера);
 `$n` — кастер, `$N` — умерший носитель.
+
+Тег события `bearer_max_hit` — наибольшие жизни умершего носителя, так что `base="tag"
+tag="bearer_max_hit"` считает выплату от величины жертвы. Сглаз волхва (`kJinxed`,
+кладет умение `kJinx`) платит маной 30% наибольших жизней жертвы, но не больше 25%
+наибольшей маны самого волхва (`cap=`, Spell Manual §6), и возвращает один заряд вуали
+Нави, если она у волхва есть. Платит только противник (`kBearerForeign`): не свой
+согруппник, последователь или скакун, и за него дают опыт:
+
+```xml
+<action target="kTarFightSelf" base="tag" tag="bearer_max_hit">
+    <trigger val="kBearerDeath" flags="kKilledByCaster|kKilledByAlly|kBearerForeign"/>
+    <points>
+        <resource id="kMana" min="0" beta="0.3" cap="25"/>
+        <feat_charge feat="kNavVeil" val="1"/>
+    </points>
+</action>
+```
 
 ## 6. Сообщения
 

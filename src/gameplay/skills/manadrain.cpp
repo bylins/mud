@@ -11,6 +11,7 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/damage.h"
 #include "gameplay/mechanics/luck.h"
+#include "gameplay/magic/magic.h"
 
 namespace {
 
@@ -23,7 +24,7 @@ constexpr int kShortCooldownChance = 25;
 void do_manadrain(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 	struct TimedSkill timed;
-	int drained_mana, prob, percent, skill;
+	int prob, percent, skill;
 
 	if (ch->IsNpc() || !GetSkill(ch, ESkill::kJinx)) {
 		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kJinx, ESkillMsg::kDontKnowSkill) + "\r\n", ch);
@@ -80,13 +81,17 @@ void do_manadrain(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	manadrainDamage.element = EElement::kDark;
 	bool success = percent <= prob;
 	if (success) {
-		skill = std::max(10, skill - 10 * std::max(0, GetRealLevel(ch) - GetRealLevel(vict)));
-		drained_mana = (Mana(GetRealWis(ch)) - ch->mem_queue.stored) * skill / 100;
-		ch->mem_queue.stored = std::min(Mana(GetRealWis(ch)), ch->mem_queue.stored + drained_mana);
+		// issue.magus-veil: the jinx no longer drains mana on the spot. It lays the hex kJinxed (the service
+		// spell kJinx, no roll of its own); the magus is paid when the hexed victim dies at their or an
+		// ally's hand (affects.xml, the kBearerDeath trigger). The hex goes on before the blow, so a
+		// victim killed by the blow itself still pays.
+		CallMagic(ch, vict, nullptr, nullptr, ESpell::kJinx, GetRealLevel(ch));
 		manadrainDamage.dam = 10;
 	}
-	manadrainDamage.flags.set(fight::kIgnoreBlink);
-	manadrainDamage.Process(ch, vict);
+	if (!vict->purged() && vict->in_room == ch->in_room) {
+		manadrainDamage.flags.set(fight::kIgnoreBlink);
+		manadrainDamage.Process(ch, vict);
+	}
 
 	if (!privilege::IsImmortal(ch)) {
 		timed.skill = ESkill::kJinx;

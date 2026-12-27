@@ -3,6 +3,7 @@
 
 #include "gameplay/abilities/feat_timer.h"
 #include "gameplay/abilities/talents_actions.h"
+#include "gameplay/magic/magic.h"
 #include "utils/parser_wrapper.h"
 
 #include <gtest/gtest.h>
@@ -188,6 +189,55 @@ TEST(FeatCharges, InvalidAreDropped) {
 	EXPECT_FALSE(ParseTimer(R"(<timed base="6" charges="0"/>)").has_value());
 	// the summed timer must fit TimedFeat's one byte
 	EXPECT_FALSE(ParseTimer(R"(<timed base="100" charges="3"/>)").has_value());
+}
+
+TEST(FeatCharges, ChargesLeftCountsWholeDelays) {
+	const auto timer = ParseTimer(R"(<timed base="12" charges="4"/>)");
+	ASSERT_TRUE(timer.has_value());
+	EXPECT_EQ(timer->ChargesLeft(0, 0), 4);
+	EXPECT_EQ(timer->ChargesLeft(0, 12), 3);
+	EXPECT_EQ(timer->ChargesLeft(0, 13), 2);   // a started delay holds its charge
+	EXPECT_EQ(timer->ChargesLeft(0, 36), 1);
+	EXPECT_EQ(timer->ChargesLeft(0, 48), 0);
+	EXPECT_EQ(timer->ChargesLeft(0, 60), 0);
+	EXPECT_EQ(feats::FeatTimer{}.ChargesLeft(0, 0), 0);
+}
+
+// ---- the jinx payout: <points> cap and feat charges ------------------------------------------------------
+
+TEST(JinxPayoutParse, ResourceCapAndFeatCharge) {
+	const auto actions = ParseActions(
+		R"(<action target="kTarFightSelf" base="tag" tag="bearer_max_hit">)"
+		R"(<trigger val="kBearerDeath" flags="kKilledByCaster|kKilledByAlly"/>)"
+		R"(<points><resource id="kMana" min="0" beta="0.3" cap="25"/><heal min="5" cap="10"/>)"
+		R"(<feat_charge feat="kNavVeil"/><feat_charge feat="kNoSuchFeat"/><feat_charge feat="kNavVeil" val="0"/>)"
+		R"(</points></action>)");
+	ASSERT_EQ(actions.list().size(), 1u);
+	const auto &action = actions.list()[0];
+	EXPECT_EQ(action.GetBase(), talents_actions::EActionBase::kTag);
+	EXPECT_EQ(action.GetTagName(), "bearer_max_hit");
+	const auto &points = action.GetPoints();
+	ASSERT_EQ(points.GetResources().size(), 1u);
+	EXPECT_DOUBLE_EQ(points.GetResources()[0].amount.beta, 0.3);
+	EXPECT_DOUBLE_EQ(points.GetResources()[0].amount.cap, 25.0);
+	EXPECT_DOUBLE_EQ(points.GetHeal().cap, 10.0);
+	ASSERT_EQ(points.GetFeatCharges().size(), 1u);
+	EXPECT_EQ(points.GetFeatCharges()[0].feat, EFeat::kNavVeil);
+	EXPECT_EQ(points.GetFeatCharges()[0].count, 1);
+}
+
+TEST(JinxPayoutParse, NoCapByDefault) {
+	const auto actions = ParseActions(R"(<action><points><resource id="kMana" beta="1"/></points></action>)");
+	ASSERT_EQ(actions.list().size(), 1u);
+	EXPECT_DOUBLE_EQ(actions.list()[0].GetPoints().GetResources()[0].amount.cap, 0.0);
+}
+
+TEST(JinxPayout, BearerMaxHitEventTag) {
+	EventContext ev;
+	ev.trigger = talents_actions::EActionTrigger::kBearerDeath;
+	ev.bearer_max_hit = 840;
+	EXPECT_EQ(ev.GetTag("bearer_max_hit"), 840);
+	EXPECT_EQ(ev.GetTag("amount"), 0);
 }
 
 } // namespace magus_veil_test

@@ -29,6 +29,8 @@ struct FeatTimer {
 
 	// The delay for a character with `remorts` remorts; only meaningful with has_base.
 	[[nodiscard]] int CalcDelay(int remorts) const;
+	// Uses left for a character with `remorts` remorts whose feat timer has `hours_left` to run; 0 without base.
+	[[nodiscard]] int ChargesLeft(int remorts, int hours_left) const;
 	// The delay as text for immortals, e.g. "18 - remorts hours, at least 3".
 	[[nodiscard]] std::string Describe() const;
 

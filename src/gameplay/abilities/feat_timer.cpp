@@ -69,6 +69,14 @@ int FeatTimer::CalcDelay(int remorts) const {
 	return std::max(min, delay);
 }
 
+int FeatTimer::ChargesLeft(int remorts, int hours_left) const {
+	if (!has_base) {
+		return 0;
+	}
+	const int delay = CalcDelay(remorts);
+	return std::max(0, delay * charges - std::max(0, hours_left)) / delay;
+}
+
 std::string FeatTimer::Describe() const {
 	if (!has_base) {
 		return "set in code";
