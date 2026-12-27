@@ -693,6 +693,7 @@ main_sources = files(
   'src/engine/olc/vedun/enum_registry.cpp',
   'src/engine/olc/vedun/scheme.cpp',
   'src/engine/olc/vedun/value_check.cpp',
+  'src/engine/olc/vedun/vedun_help.cpp',
   'src/engine/olc/olc.cpp',
   'src/gameplay/communication/parcel.cpp',
   'src/utils/utils_parse.cpp',

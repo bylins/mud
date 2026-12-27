@@ -216,7 +216,7 @@
 		<attr name="val" type="enum" enum="EAlign" desc="kGood / kEvil / kNeutral"/>
 	</tag>
 	<tag name="room_flags" desc="Room-flag gate">
-		<attr name="val" type="flagset" enum="ERoomFlag" desc="ERoomFlag token(s), '|'-separated"/>
+		<attr name="val" type="flagset" enum="EBlockingRoomFlag" desc="Room flags of the caster's room, '|'-separated"/>
 	</tag>
 	<tag name="mob_flags" desc="Mob-flag gate (NPC targets)">
 		<attr name="val" type="flagset" enum="EBlockingMobFlag" desc="Mob flags, '|'-separated"/>

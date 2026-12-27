@@ -9,6 +9,7 @@ test_sources = files(
     'vedun.datanode_mutation.cpp',
     'vedun.element_find.cpp',
     'vedun.value_check.cpp',
+    'vedun.help.cpp',
     'msg_container.cdata.cpp',
     'guilds.loader.cpp',
     'feats.conditions.cpp',

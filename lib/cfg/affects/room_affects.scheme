@@ -97,7 +97,7 @@
 		<child tag="align"/>
 	</tag>
 	<tag name="room_flags" desc="Room-flag gate">
-		<attr name="val" type="flagset" enum="ERoomFlag" desc="ERoomFlag token(s), '|'-separated"/>
+		<attr name="val" type="flagset" enum="EBlockingRoomFlag" desc="Room flags of the caster's room, '|'-separated"/>
 	</tag>
 	<tag name="mob_flags" desc="Mob-flag gate (NPC actors; e.g. kIgnoreForbidden, kNoSleep)">
 		<attr name="val" type="flagset" enum="EBlockingMobFlag" desc="Mob flags, '|'-separated"/>

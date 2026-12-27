@@ -282,10 +282,12 @@ std::vector<std::string> KeysOf(const Map &map) {
 }
 }  // namespace
 
+std::vector<std::string> ActionTargetNames() { return KeysOf(kActionTargetByName); }
 std::vector<std::string> HitFlagNames() { return KeysOf(kHitFlagByName); }
 std::vector<std::string> DmgTypeNames() { return KeysOf(kDmgTypeByName); }
 std::vector<std::string> PointsCategoryNames() { return KeysOf(kPointsCategoryByName); }
 std::vector<std::string> BlockingMobFlagNames() { return KeysOf(kBlockingFlagByName); }
+std::vector<std::string> BlockingRoomFlagNames() { return KeysOf(kBlockingRoomFlagByName); }
 std::vector<std::string> BlockingExtraFlagNames() { return KeysOf(kBlockingExtraFlagByName); }
 
 void Roll::Print(CharData */*ch*/, std::ostringstream &buffer) const {

@@ -124,8 +124,7 @@ void RegisterEditorEnums() {
 	registry.RegisterNames("ECase", {"kNom", "kGen", "kDat", "kAcc", "kIns", "kPre"});
 	// Inline-strcmp enums (no NAMES_OF map) registered by explicit name list -- keep in sync with
 	// the parser in talents_actions.cpp (Actions::ParseAction / the align reader).
-	registry.RegisterNames("EActionTarget", {"kTarFightSelf", "kTarFightVict", "kTarGroup", "kTarFoes",
-		"kTarRandomFoe", "kTarRandomAlly", "kTarMinions", "kTarActor", "kTarSame", "kTarRoomThis"});
+	registry.RegisterNames("EActionTarget", talents_actions::ActionTargetNames());
 	registry.RegisterNames("EActionTrigger",
 		{"kPulse", "kBattlePulse", "kEnter", "kEnterPC", "kEnterNPC", "kPick", "kUnlock", "kOpen",
 		 "kClose", "kLock", "kPreHit", "kPostHit", "kWardAttack", "kKill", "kExpired", "kDispell", "kPoints",
@@ -149,16 +148,8 @@ void RegisterEditorEnums() {
 	registry.RegisterNames("EMobGroupMode", {"floor", "exact"});
 	registry.RegisterNames("EMobCombatStat", mob_classes::CombatStatNames());
 	registry.RegisterNames("ENpcResist", {"kMagicResist", "kPhysicResist", "kAffectResist"});
-	// issue.vedun-hotfix #4: ERoomFlag has no NAMES_OF map (multi-int Bitvector with bit-group markers
-	// + exit/sector tokens mixed in), so register the room-flag subset by name for the <room_flags>
-	// flagset menu/validation (flagsets key on member names, not values).
-	registry.RegisterNames("ERoomFlag", {"kDarked", "kDeathTrap", "kNoEntryMob", "kIndoors", "kPeaceful",
-		"kSoundproof", "kNoTrack", "kNoMagic", "kTunnel", "kNoTeleportIn", "kGodsRoom", "kLevelGod",
-		"kHouse", "kHouseCrash", "kHouseEntry", "kOlc", "kBfsMark", "kForMages", "kForSorcerers",
-		"kForThieves", "kForWarriors", "kForAssasines", "kForGuards", "kForPaladines", "kForRangers",
-		"kForPoly", "kForMono", "kForge", "kForMerchants", "kForMaguses", "kArena", "kNoSummonOut",
-		"kNoTeleportOut", "kNohorse", "kNoWeather", "kSlowDeathTrap", "kIceTrap", "kNoRelocateIn",
-		"kTribune", "kArenaSend", "kNoBattle", "kAlwaysLit", "kNoMapper", "kNoItem", "kDominationArena"});
+	// The room flags a <blocking>/<required> <room_flags> gate understands (kBlockingRoomFlagByName).
+	registry.RegisterNames("EBlockingRoomFlag", talents_actions::BlockingRoomFlagNames());
 	// issue.vedun-hotfix #5: registered spell action handlers, so the editor offers a pick-list (and
 	// rejects unknown values) for <manual_cast/summon/obj_creation/alter_obj handler="...">.
 	registry.RegisterNames("ManualHandler", ManualHandlerNames());
