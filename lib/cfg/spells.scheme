@@ -226,9 +226,8 @@
 
 	<tag name="amount" desc="Magnitude: min + beta*C*(1 + weight*d), one shared draw per cast">
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
-		<attr name="sigma" type="double" min="0" desc="issue.random-noise-rework: >0 -> multiplicative truncated-normal spread; value is the coefficient of variation (e.g. 0.15)"/>
 	</tag>
 
 	<tag name="hits" desc="Multi-hit: 1 + extra hits scaled by skill">
@@ -251,7 +250,7 @@
 	<tag name="resource" desc="Change one ability resource of the target (a target without it is unaffected)" parent="points">
 		<attr name="id" type="enum" enum="EResource" desc="The resource (kMana = the magus mana pool)"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 	</tag>
@@ -267,28 +266,26 @@
 		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
-		<attr name="sigma" type="double" min="0" desc="issue.random-noise-rework: >0 -> multiplicative truncated-normal spread; value is the coefficient of variation (e.g. 0.15)"/>
 	</tag>
 	<tag name="moves" desc="Movement-point amount" parent="points">
 		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
-		<attr name="sigma" type="double" min="0" desc="issue.random-noise-rework: >0 -> multiplicative truncated-normal spread; value is the coefficient of variation (e.g. 0.15)"/>
 	</tag>
 	<tag name="thirst" desc="Thirst condition amount" parent="points">
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 	</tag>
 	<tag name="full" desc="Fullness condition amount" parent="points">
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 	</tag>
 
@@ -299,6 +296,7 @@
 		<attr name="resist" type="enum" enum="EResist" desc="Resistance type that mitigates it"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Chance to impose (percent)"/>
 		<attr name="potency_weight" type="double" min="0" desc="Caster potency multiplier"/>
+		<attr name="battleflag" type="flagset" enum="EAffFlag" desc="Flags added to the affect's own ones; kAfBattledec here = duration in raw combat rounds, also out of combat"/>
 		<attr name="tick_spell" type="enum" enum="ESpell" desc="Per-tick spell effect for a room affect (optional)"/>
 		<attr name="tick_handler" type="string" desc="Per-tick code handler name for a room affect (optional)"/>
 		<child tag="duration"/>
@@ -309,7 +307,7 @@
 	</tag>
 
 	<tag name="duration" desc="Affect duration formula">
-		<attr name="base" type="int" min="0" desc="Base duration (ticks)"/>
+		<attr name="base" type="int" min="0" desc="Base duration in game hours (for an NPC target, or with battleflag kAfBattledec: in combat rounds)"/>
 		<attr name="skill_divisor" type="int" min="0" desc="Skill points per extra tick (0 = flat)"/>
 		<attr name="min" type="int" min="0" desc="Minimum duration (0 = no clamp)"/>
 		<attr name="max" type="int" min="0" desc="Maximum duration (0 = no clamp)"/>
@@ -328,7 +326,7 @@
 
 	<tag name="modifier" desc="Modifier magnitude formula">
 		<attr name="min" type="double" desc="Floor modifier"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 		<attr name="factor" type="int" desc="Sign/scale factor (e.g. -1 to make it a penalty)"/>
 		<attr name="stack" type="int" min="2" desc="Number of stacks (must be >= 2)"/>

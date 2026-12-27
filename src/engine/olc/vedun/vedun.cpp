@@ -336,7 +336,7 @@ void RenderFlagEditor(DescriptorData *d) {
 		PrintRawTable(ch, table);
 	}
 	SendMsgToChar(fmt::format("Current: &g{}&n\r\n", current.empty() ? "(none)" : RawText(current)), ch);
-	SendMsgToChar("&Wd&n) done (apply)   &Wc&n) cancel\r\n", ch);
+	SendMsgToChar("&Wd&n) done (apply)   &W~&n) remove the attribute   &Wc&n) cancel\r\n", ch);
 }
 
 // The add-child menu: only the tags the node can still gain (single-use children already present are
@@ -765,6 +765,23 @@ void ParseConfirmQuit(DescriptorData *d, char *arg) {
 	Render(d);
 }
 
+// '~' at a value prompt or in the flag editor: remove the edited (optional) attribute entirely, e.g.
+// clearing any_of in an <unaffect> tag or battleflag in <affects>. Read-only attributes are protected.
+void RemoveEditedAttr(Session &s, CharData *ch) {
+	const TagDef *td = CurrentTagDef(s);
+	const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
+	if (ad && ad->readonly) {
+		SendMsgToChar("&RThat attribute is read-only.&n\r\n", ch);
+	} else if (const std::string old_value = s.path.back().GetValue(s.edit_attr);
+			s.path.back().RemoveValue(s.edit_attr)) {
+		NoteChange(s, fmt::format("{}: \"{}\" -> удален", s.edit_attr, old_value));
+		SendMsgToChar(fmt::format("Removed attribute &g{}&n.\r\n", RawText(s.edit_attr)), ch);
+		s.dirty = true;
+	} else {
+		SendMsgToChar("(attribute was not present)\r\n", ch);
+	}
+}
+
 // Awaiting a new attribute value (case preserved). "?" pages the value list; a bare number picks an
 // enum member; the value is validated against the scheme before it is written (creating the attr).
 void ParseEditAttr(DescriptorData *d, char *arg) {
@@ -785,20 +802,7 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 	if (value.empty() || value == ".") {
 		SendMsgToChar("Cancelled.\r\n", ch);
 	} else if (value == "~") {
-		// issue.spells-hotfix: '~' removes the (optional) attribute entirely, e.g. clearing any_of in
-		// an <unaffect> tag. Read-only attributes are protected.
-		const TagDef *td = CurrentTagDef(s);
-		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
-		if (ad && ad->readonly) {
-			SendMsgToChar("&RThat attribute is read-only.&n\r\n", ch);
-		} else if (const std::string old_value = s.path.back().GetValue(s.edit_attr);
-				s.path.back().RemoveValue(s.edit_attr)) {
-			NoteChange(s, fmt::format("{}: \"{}\" -> удален", s.edit_attr, old_value));
-			SendMsgToChar(fmt::format("Removed attribute &g{}&n.\r\n", s.edit_attr), ch);
-			s.dirty = true;
-		} else {
-			SendMsgToChar("(attribute was not present)\r\n", ch);
-		}
+		RemoveEditedAttr(s, ch);
 	} else {
 		if (!s.edit_enum.empty()) {
 			const auto *members = EnumRegistry::Instance().Members(s.edit_enum);
@@ -831,7 +835,8 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 	Render(d);
 }
 
-// Flag-set toggle editor: a number toggles a member; d) applies (joins selected in enum order); c)/. cancels.
+// Flag-set toggle editor: a number toggles a member; d) applies (joins selected in enum order); ~ removes
+// the attribute; c)/. cancels.
 void ParseEditFlagset(DescriptorData *d, char *arg) {
 	auto &s = *d->vedun_session;
 	auto *ch = d->character.get();
@@ -844,6 +849,16 @@ void ParseEditFlagset(DescriptorData *d, char *arg) {
 		s.edit_attr.clear();
 		s.edit_enum.clear();
 		SendMsgToChar("Cancelled.\r\n", ch);
+		Render(d);
+		return;
+	}
+	if (*arg == '~') {
+		// Пустой набор флагов записал бы атрибут с пустым значением, а не убрал бы его.
+		RemoveEditedAttr(s, ch);
+		s.mode = Mode::kBrowse;
+		s.flag_set.clear();
+		s.edit_attr.clear();
+		s.edit_enum.clear();
 		Render(d);
 		return;
 	}

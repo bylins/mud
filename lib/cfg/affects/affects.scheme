@@ -18,7 +18,7 @@
 
 	<tag name="affect" desc="One affect: the flag it sets, the stat changes it imposes, its shield weight and trigger actions">
 		<attr name="id" type="enum" enum="EAffect" readonly="Y" desc="Affect identity (immutable)"/>
-		<attr name="dispel_mod" type="int" desc="issue.random-noise-rework: additive per-affect modifier to the dispel-contest threshold (percentage points); negative = harder to remove (critical buffs), default 0"/>
+		<attr name="dispel_mod" type="int" desc="Added to the chance of dispelling this affect, in percentage points; negative = harder to remove (default 0)"/>
 		<child tag="flags"/>
 		<child tag="apply" multiple="Y"/>
 		<child tag="shield"/>
@@ -41,7 +41,7 @@
 
 	<tag name="modifier" desc="Modifier magnitude: factor*cap(min + beta*C*(1 + weight*d))">
 		<attr name="min" type="double" desc="Floor magnitude"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Additive skill/stat coefficient"/>
 		<attr name="factor" type="int" desc="Sign/scale factor (-1 makes it a penalty)"/>
 		<attr name="cap" type="int" min="0" desc="Upper bound on raw magnitude before factor (0 = no cap)"/>
