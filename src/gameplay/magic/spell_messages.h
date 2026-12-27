@@ -38,7 +38,7 @@ enum class ESpellMsg {
 	kMovesToVict,
 	kThirstToVict,
 	kFullToVict,
-	kManaToVict,		// issue.magus-veil: <points><mana> restored the kMagus mana pool.
+	kAbilityResourceToVict,	// issue.magus-veil: <points><resource> changed one of the target's ability resources.
 	kAreaToChar,		// area cast: cast message to the caster.
 	kAreaToRoom,		// area cast: cast message to the room.
 	kAreaToVict,		// area cast: message to each affected target.

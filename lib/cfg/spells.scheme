@@ -237,17 +237,18 @@
 		<attr name="prob" type="int" min="0" max="100" desc="Chance of each extra hit"/>
 	</tag>
 
-	<tag name="points" desc="Restore/drain points (hp / moves / thirst / fullness / kMagus mana / skill charges)">
+	<tag name="points" desc="Restore/drain points (hp / moves / thirst / fullness / ability resources / skill charges)">
 		<attr name="extra" type="int" min="0" desc="Extra applications"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Chance to apply (percent)"/>
 		<child tag="heal"/>
 		<child tag="moves"/>
 		<child tag="thirst"/>
 		<child tag="full"/>
-		<child tag="mana"/>
+		<child tag="resource" multiple="Y"/>
 		<child tag="skill_charge" multiple="Y"/>
 	</tag>
-	<tag name="mana" desc="kMagus mana-pool amount (other classes: no effect)" parent="points">
+	<tag name="resource" desc="Change one ability resource of the target (a target without it is unaffected)" parent="points">
+		<attr name="id" type="enum" enum="EResource" desc="The resource (kMana = the magus mana pool)"/>
 		<attr name="min" type="double" desc="Floor amount"/>
 		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>

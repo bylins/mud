@@ -891,10 +891,16 @@ restores (or drains) one category from the same potency roll:
 * **`<full>`** — hunger (engine slot `FULL`). Renamed from `<cond>` in
   issue.point-bugs to free the word "cond" for the overall
   `{DRUNK, FULL, THIRST}` triplet rather than just hunger.
-* **`<mana>`** — the magus mana pool (`kMagus`, `mem_queue.stored`), capped at
-  `Mana(wisdom)`; a pool already above the cap is not cut. Other classes have no pool:
-  the amount does nothing and shows no message. Message key `kManaToVict`,
-  `points_intensity.xml` category `<mana>`.
+* **`<resource id="kMana" min= beta= weight=/>`** — change one of the target's ability
+  resources (`EResource`), with the same amount formula as `<heal>`/`<moves>`. Several
+  tags are allowed, one per resource. Restoring stops at the resource's cap, spending at
+  zero, and an amount already above the cap is not cut. A target without that resource
+  is unaffected and shows no message. Today the only id is `kMana` (the magus mana pool,
+  capped at `Mana(wisdom)`); the planned character resource system (rage, focus, soul
+  shards...) adds ids without changing this tag. All resources share the message key
+  `kAbilityResourceToVict` (the spell's own sheaf, so its text names the resource) and
+  the `points_intensity.xml` category `<resource>`; a `kPoints` reaction filters them
+  with `category="kResource"`.
 * **`<skill_charge skill="kTurnUndead" val="1"/>`** — give back `val` (default 1) uses
   of a charge-based skill, one whose uses share a daily timer: Turn Undead
   (`kTurnUndead`), Warcry (`kWarcry`). The timer moves back by exactly `val` uses

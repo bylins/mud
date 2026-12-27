@@ -1,5 +1,6 @@
 // issue.magus-veil: an affect that pays its CASTER when the bearer dies (the kBearerDeath trigger) --
-// the <trigger flags=> conditions, the <points><mana>/<skill_charge> parse and the skill-charge timer.
+// the <trigger flags=> conditions, the <points><resource>/<skill_charge> parse, the skill-charge timer and
+// the ability-resource access layer.
 
 #include "char.utilities.hpp"
 
@@ -7,8 +8,10 @@
 
 #include "engine/db/db.h"
 #include "engine/entities/room_data.h"
+#include "gameplay/abilities/ability_resources.h"
 #include "gameplay/abilities/talents_actions.h"
 #include "gameplay/abilities/timed_abilities.h"
+#include "gameplay/core/constants.h"
 #include "gameplay/magic/affect_actions.h"
 #include "gameplay/mechanics/weather.h"
 #include "utils/parser_wrapper.h"
@@ -18,6 +21,8 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <vector>
+#include <algorithm>
 
 namespace bearer_death_test {
 
@@ -242,11 +247,11 @@ talents_actions::Actions ParseActions(const std::string &actions_xml) {
 	return result;
 }
 
-TEST(BearerDeathParse, TriggerFlagsManaAndSkillCharges) {
+TEST(BearerDeathParse, TriggerFlagsResourcesAndSkillCharges) {
 	const auto actions = ParseActions(
 		R"(<action target="kTarFightSelf">)"
 		R"(<trigger val="kBearerDeath" flags="kCasterInRoom|kKilledByCaster|kBearerForeign"/>)"
-		R"(<points><mana min="50" beta="0.5"/><skill_charge skill="kTurnUndead" val="2"/>)"
+		R"(<points><resource id="kMana" min="50" beta="0.5"/><skill_charge skill="kTurnUndead" val="2"/>)"
 		R"(<skill_charge skill="kWarcry"/></points>)"
 		R"(</action>)");
 	ASSERT_EQ(actions.list().size(), 1u);
@@ -259,9 +264,11 @@ TEST(BearerDeathParse, TriggerFlagsManaAndSkillCharges) {
 	EXPECT_FALSE(flags.test(EBearerDeathFlag::kCasterInZone));
 	ASSERT_TRUE(action.Contains(talents_actions::EAction::kPoints));
 	const auto &points = action.GetPoints();
-	EXPECT_TRUE(points.GetMana().present);
-	EXPECT_DOUBLE_EQ(points.GetMana().min, 50.0);
-	EXPECT_DOUBLE_EQ(points.GetMana().beta, 0.5);
+	ASSERT_EQ(points.GetResources().size(), 1u);
+	EXPECT_EQ(points.GetResources()[0].id, EResource::kMana);
+	EXPECT_TRUE(points.GetResources()[0].amount.present);
+	EXPECT_DOUBLE_EQ(points.GetResources()[0].amount.min, 50.0);
+	EXPECT_DOUBLE_EQ(points.GetResources()[0].amount.beta, 0.5);
 	EXPECT_FALSE(points.GetHeal().present);
 	ASSERT_EQ(points.GetSkillCharges().size(), 2u);
 	EXPECT_EQ(points.GetSkillCharges()[0].skill, ESkill::kTurnUndead);
@@ -275,6 +282,76 @@ TEST(BearerDeathParse, BadSkillChargeIsSkipped) {
 		R"(<action><points><skill_charge skill="kNoSuchSkill"/><skill_charge skill="kWarcry" val="0"/></points></action>)");
 	ASSERT_EQ(actions.list().size(), 1u);
 	EXPECT_TRUE(actions.list()[0].GetPoints().GetSkillCharges().empty());
+}
+
+TEST(BearerDeathParse, UnknownResourceIsSkipped) {
+	const auto actions = ParseActions(
+		R"(<action><points><resource id="kNoSuchResource" min="5"/><resource min="5"/></points></action>)");
+	ASSERT_EQ(actions.list().size(), 1u);
+	EXPECT_TRUE(actions.list()[0].GetPoints().GetResources().empty());
+}
+
+// ---- ability resources ---------------------------------------------------------------------------------
+
+// The wisdom -> mana-cap table is loaded from basic.xml at boot; fill it for the test and put it back.
+class ManaTable {
+	std::vector<int> saved_;
+
+ public:
+	ManaTable() : saved_(mana, mana + kBaseStatTableSize) {
+		std::fill(mana, mana + kBaseStatTableSize, 100);
+	}
+	~ManaTable() {
+		std::copy(saved_.begin(), saved_.end(), mana);
+	}
+};
+
+CharData::shared_ptr MakeOfClass(ECharClass cls) {
+	test_utils::CharacterBuilder builder;
+	builder.create_new();
+	auto ch = builder.get();
+	ch->set_class(cls);
+	return ch;
+}
+
+TEST(AbilityResources, ManaIsTheMagusPool) {
+	ManaTable table;
+	auto magus = MakeOfClass(ECharClass::kMagus);
+	ASSERT_TRUE(ability_resources::HasResource(magus.get(), EResource::kMana));
+	const int max = ability_resources::GetResourceMax(magus.get(), EResource::kMana);
+	ASSERT_EQ(max, 100);
+	magus->mem_queue.stored = 0;
+	EXPECT_EQ(ability_resources::ChangeResource(magus.get(), EResource::kMana, 10), 10);
+	EXPECT_EQ(magus->mem_queue.stored, 10);
+	EXPECT_EQ(ability_resources::GetResource(magus.get(), EResource::kMana), 10);
+	// Restoring stops at the cap, spending at zero.
+	EXPECT_EQ(ability_resources::ChangeResource(magus.get(), EResource::kMana, max * 2), max - 10);
+	EXPECT_EQ(magus->mem_queue.stored, max);
+	EXPECT_EQ(ability_resources::ChangeResource(magus.get(), EResource::kMana, -max * 2), -max);
+	EXPECT_EQ(magus->mem_queue.stored, 0);
+}
+
+TEST(AbilityResources, PoolAboveTheCapIsNotCut) {
+	ManaTable table;
+	auto magus = MakeOfClass(ECharClass::kMagus);
+	const int max = ability_resources::GetResourceMax(magus.get(), EResource::kMana);
+	magus->mem_queue.stored = max + 5;
+	EXPECT_EQ(ability_resources::ChangeResource(magus.get(), EResource::kMana, 10), 0);
+	EXPECT_EQ(magus->mem_queue.stored, max + 5);
+}
+
+TEST(AbilityResources, OthersHaveNoMana) {
+	auto warrior = MakeOfClass(ECharClass::kWarrior);
+	EXPECT_FALSE(ability_resources::HasResource(warrior.get(), EResource::kMana));
+	EXPECT_EQ(ability_resources::GetResourceMax(warrior.get(), EResource::kMana), 0);
+	warrior->mem_queue.stored = 3;
+	EXPECT_EQ(ability_resources::ChangeResource(warrior.get(), EResource::kMana, 10), 0);
+	EXPECT_EQ(warrior->mem_queue.stored, 3);
+}
+
+TEST(AbilityResources, NamesRoundTrip) {
+	EXPECT_EQ(NAME_BY_ITEM<EResource>(EResource::kMana), "kMana");
+	EXPECT_EQ(ITEM_BY_NAME<EResource>("kMana"), EResource::kMana);
 }
 
 TEST(BearerDeathParse, NoFlagsMeansNoConditions) {

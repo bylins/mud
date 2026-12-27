@@ -10,6 +10,7 @@
 #define BYLINS_SRC_STRUCTS_TALENTS_ACTIONS_H_
 
 #include "gameplay/skills/skills.h"
+#include "gameplay/abilities/ability_resources.h"
 #include "gameplay/affects/affect_contants.h"
 #include "engine/entities/entities_constants.h"
 #include "utils/parser_wrapper.h"
@@ -518,8 +519,9 @@ class Damage : public IAction {
 //           the opposite (0 = sated, higher = thirstier), so CastToPoints
 //           negates the value before calling gain_condition().
 //   cond:   same inversion as thirst, FULL slot.
-//   mana:   issue.magus-veil -- the kMagus mana pool (mem_queue.stored), capped at Mana(wis); positive =
-//           restore, negative = drain. Any other class has no pool, and the amount does nothing.
+//   resource: issue.magus-veil -- <resource id="kMana" .../> (several allowed, one per id): a character
+//           ability resource (EResource, see ability_resources.h); positive = restore up to its cap,
+//           negative = spend. A character without that resource is unaffected.
 //
 // issue.magus-veil: <skill_charge skill="kTurnUndead" val="N"/> (several allowed) gives back N uses of a
 // charge-based skill (one whose uses share a daily timer -- Turn Undead, Warcry); see RestoreSkillCharges.
@@ -552,13 +554,17 @@ class Points : public IAction {
 	// is the hunger counter; the parent overall-state name "cond" is reserved for the
 	// whole condition triplet, not just hunger (issue.point-bugs #3).
 	Amount full_;
-	Amount mana_;
  public:
+	struct ResourceAmount {
+		EResource id{EResource::kUndefined};
+		Amount amount;
+	};
 	struct SkillCharge {
 		ESkill skill{ESkill::kUndefined};
 		int count{0};
 	};
  private:
+	std::vector<ResourceAmount> resources_;
 	std::vector<SkillCharge> skill_charges_;
  public:
 	explicit Points(parser_wrapper::DataNode &node);
@@ -568,7 +574,7 @@ class Points : public IAction {
 	[[nodiscard]] const Amount &GetMoves()  const { return moves_; }
 	[[nodiscard]] const Amount &GetThirst() const { return thirst_; }
 	[[nodiscard]] const Amount &GetFull()   const { return full_; }
-	[[nodiscard]] const Amount &GetMana()   const { return mana_; }
+	[[nodiscard]] const std::vector<ResourceAmount> &GetResources() const { return resources_; }
 	[[nodiscard]] const std::vector<SkillCharge> &GetSkillCharges() const { return skill_charges_; }
 
 	void Print(CharData *ch, std::ostringstream &buffer) const override;

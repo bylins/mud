@@ -268,7 +268,7 @@ consumed by the `kWardDamage` / `kWardAttack` triggers (§5.4).
 | `kExpired` | this affect's timer/charges ran out | on-wear-off effect | no external actor; self/ally targets |
 | `kDispell` | this affect was **forcibly** removed (dispel/cancellation) | sting the dispeller | actor = the dispeller (`kTarActor`) |
 | `kDeath` | the bearer is dying (before raw kill) | death prevention / last gasp | actor=killer; `<trigger return="0"/>` + a self-heal *prevents* death |
-| `kPoints` | the bearer was **restored** by an external caster | react to being healed | actor=healer; `category=` filters to kHeal/kMoves/kThirst/kFull/kMana |
+| `kPoints` | the bearer was **restored** by an external caster | react to being healed | actor=healer; `category=` filters to kHeal/kMoves/kThirst/kFull/kResource |
 | `kBearerDeath` | the bearer died **for good** (`kDeath` did not prevent it) | reward the affect's **caster** | actions run as the caster; actor=killer; conditions via `flags=` (§5.7) |
 | `kWardDamage` | an **incoming** damage instance on the bearer | passive damage scaling (sanctuary, prism) | see §5.4 |
 | `kWardAttack` | the bearer is the **target** of an incoming (magic) attack | reflect / absorb the cast | fired once per cast at the entry gate |
@@ -309,8 +309,8 @@ Inside an `<action>`, the same stages as a spell (Spell Manual §5–8), plus:
   `<damage>` is a **DoT**, scaled off the stored potency via `beta`). Give the affect
   its own `kDamageToChar/Vict/Room` messages (§6) so a DoT isn't silent.
 * `<points><heal>` — restore HP/moves (a `kPulse` heal is a **HoT**; a `kPostHit`
-  heal is a leech, scaled off `base="tag" tag="amount"`). `<points><mana>` refills a
-  magus's mana pool, `<points><skill_charge>` gives back uses of skills like Turn
+  heal is a leech, scaled off `base="tag" tag="amount"`). `<points><resource id="kMana">`
+  changes an ability resource (today the magus mana pool), `<points><skill_charge>` gives back uses of skills like Turn
   Undead (Spell Manual §6).
 * `<affects>` — impose another affect (see §5.6 for the duration/flag controls).
 * `<unaffect>` — dispel/cure (Spell Manual §9 grammar).
@@ -417,7 +417,7 @@ side. A minion is a charmed NPC whose master is the caster.
         <trigger val="kBearerDeath" flags="kCasterInRoom|kKilledByCaster|kKilledByAlly|kBearerForeign"/>
         <points>
             <heal min="20" beta="0.5"/>
-            <mana min="30" beta="0.3"/>
+            <resource id="kMana" min="30" beta="0.3"/>
             <skill_charge skill="kTurnUndead" val="1"/>
         </points>
     </action>

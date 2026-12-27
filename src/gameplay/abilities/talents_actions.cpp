@@ -190,7 +190,7 @@ static unsigned long long ParseHitFlagMask(const char *val) {
 // value (kept as int here to avoid a magic-subsystem include; MUST mirror that enum's values). kDamage
 // is intentionally absent -- it is weapon-hit narration, not a restoration a kPoints trigger reacts to.
 const std::map<std::string, int> kPointsCategoryByName{
-	{"kHeal", 0}, {"kMoves", 1}, {"kThirst", 2}, {"kFull", 3}, {"kMana", 5},
+	{"kHeal", 0}, {"kMoves", 1}, {"kThirst", 2}, {"kFull", 3}, {"kResource", 5},
 };
 
 // issue.room-affect-trigger-improve: <action target=...> token -> EActionTarget, replacing a
@@ -610,7 +610,29 @@ Points::Points(parser_wrapper::DataNode &node) {
 	ParsePointsAmount(node, "moves",  moves_,  false);
 	ParsePointsAmount(node, "thirst", thirst_, false);
 	ParsePointsAmount(node, "full",   full_,   false);
-	ParsePointsAmount(node, "mana",   mana_,   false);
+	// issue.magus-veil: <resource id="kMana" min= beta= weight=/>, several allowed (one per id).
+	for (auto &res : node.Children("resource")) {
+		ResourceAmount ra;
+		if (const char *iv = res.GetValue("id"); iv && *iv) {
+			try {
+				ra.id = parse::ReadAsConstant<EResource>(iv);
+			} catch (const std::exception &) {
+				ra.id = EResource::kUndefined;
+			}
+		}
+		if (ra.id == EResource::kUndefined) {
+			err_log("Points: bad <resource id='%s'>, skipped.", res.GetValue("id"));
+			continue;
+		}
+		ra.amount.present = true;
+		const char *rmin = res.GetValue("min");
+		ra.amount.min = (rmin && *rmin) ? parse::ReadAsDouble(rmin) : 0.0;
+		const char *rb = res.GetValue("beta");
+		ra.amount.beta = (rb && *rb) ? parse::ReadAsDouble(rb) : 0.0;
+		const char *rw = res.GetValue("weight");
+		ra.amount.weight = (rw && *rw) ? parse::ReadAsDouble(rw) : 0.0;
+		resources_.push_back(ra);
+	}
 	// issue.magus-veil: <skill_charge skill="kTurnUndead" val="1"/>, several allowed.
 	for (auto &charge : node.Children("skill_charge")) {
 		SkillCharge sc;
@@ -650,7 +672,9 @@ void Points::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 	PrintAmount(buffer, "Moves",  moves_,  false);
 	PrintAmount(buffer, "Thirst", thirst_, false);
 	PrintAmount(buffer, "Full",   full_,   false);
-	PrintAmount(buffer, "Mana",   mana_,   false);
+	for (const auto &ra : resources_) {
+		PrintAmount(buffer, NAME_BY_ITEM<EResource>(ra.id).c_str(), ra.amount, false);
+	}
 	for (const auto &sc : skill_charges_) {
 		buffer << "  Skill charge: " << kColorGrn << NAME_BY_ITEM<ESkill>(sc.skill) << kColorNrm
 			   << " x" << kColorGrn << sc.count << kColorNrm << "\r\n";
@@ -1296,7 +1320,7 @@ void Actions::ParseAction(Action &out, parser_wrapper::DataNode node) {
 				if (it != kPointsCategoryByName.end()) {
 					out.trigger_points_category_ = it->second;
 				} else {
-					err_log("Actions: unknown <trigger category='%s'> (kHeal|kMoves|kThirst|kFull|kMana).", cv);
+					err_log("Actions: unknown <trigger category='%s'> (kHeal|kMoves|kThirst|kFull|kResource).", cv);
 				}
 			}
 			if (const char *pv = manifestation.GetValue("prob"); pv && *pv) {

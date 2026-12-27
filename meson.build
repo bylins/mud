@@ -524,6 +524,7 @@ main_sources = files(
   'src/gameplay/abilities/feat_conditions.cpp',
   'src/gameplay/abilities/feat_timer.cpp',
   'src/gameplay/abilities/timed_abilities.cpp',
+  'src/gameplay/abilities/ability_resources.cpp',
   'src/gameplay/fight/arena.cpp',
   'src/gameplay/mechanics/alignment.cpp',
   'src/gameplay/mechanics/condition.cpp',
