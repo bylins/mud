@@ -10,6 +10,8 @@ lua_versions = meson.project_version().split('.')
 project_options = ['c_std=c99', 'warning_level=2']
 cc = meson.get_compiler('c')
 
+add_project_arguments('-DLUA_COMPAT_ALL', language: 'c')
+
 # Skip bogus warning.
 if cc.get_id() == 'clang'
   add_project_arguments('-Wno-string-plus-int', language: 'c')

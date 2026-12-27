@@ -281,7 +281,7 @@ elif lua_backend == 'lua51'
     lua_sub_name = 'lua51'
     lua_dep_name = 'lua5.1'
 elif lua_backend == 'lua52'
-    lua_opts += ['unity=off']
+    lua_opts += ['warning_level=0', 'unity=off']
     lua_sub_name = 'lua52'
     lua_dep_name = 'lua5.2'
 elif lua_backend == 'lua53'

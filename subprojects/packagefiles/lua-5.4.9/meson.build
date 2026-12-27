@@ -10,6 +10,8 @@ project(
 lua_versions = meson.project_version().split('.')
 cc = meson.get_compiler('c')
 
+add_project_arguments('-DLUA_COMPAT_5_3', language: 'c')
+
 # Skip bogus warning.
 add_project_arguments(
   cc.get_supported_arguments('-Wno-string-plus-int', '-Wno-stringop-overflow'),
