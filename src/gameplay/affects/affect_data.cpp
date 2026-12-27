@@ -355,12 +355,12 @@ void player_timed_update() {
 				++timed;
 			}
 		}
+		// timed_feat holds an absolute expiry (see ImposeTimedFeat): reap, never count down.
 		for (auto timed = ch->timed_feat.begin(); timed != ch->timed_feat.end();) {
-			if (timed->second >= 1) {
-				timed->second--;
-				++timed;
-			} else {
+			if (time(0) >= timed->second) {
 				timed = ch->timed_feat.erase(timed);
+			} else {
+				++timed;
 			}
 		}
 	}
@@ -755,11 +755,10 @@ void mobile_affect_update() {
 				utils::CExecutionTimer timed_skill_timer;
 				for (auto timed = ch->timed_skill.begin(); timed != ch->timed_skill.end();) {
 					++profile.counters[static_cast<std::size_t>(Counter::kTimedSkillEntries)];
-					if (timed->second >= 1) {
-						timed->second--;
-						++timed;
-					} else {
+					if (time(0) >= timed->second) {
 						timed = ch->timed_skill.erase(timed);
+					} else {
+						++timed;
 					}
 				}
 				profile.sections[static_cast<std::size_t>(Section::kTimedSkill)] += timed_skill_timer.delta().count();
@@ -768,11 +767,10 @@ void mobile_affect_update() {
 				utils::CExecutionTimer timed_feat_timer;
 				for (auto timed = ch->timed_feat.begin(); timed != ch->timed_feat.end();) {
 					++profile.counters[static_cast<std::size_t>(Counter::kTimedFeatEntries)];
-					if (timed->second >= 1) {
-						timed->second--;
-						++timed;
-					} else {
+					if (time(0) >= timed->second) {
 						timed = ch->timed_feat.erase(timed);
+					} else {
+						++timed;
 					}
 				}
 				profile.sections[static_cast<std::size_t>(Section::kTimedFeat)] += timed_feat_timer.delta().count();

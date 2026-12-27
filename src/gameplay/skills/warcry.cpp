@@ -87,7 +87,7 @@ void do_warcry(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 	struct TimedSkill timed;
 	timed.skill = ESkill::kWarcry;
-	timed.time = IsTimedBySkill(ch, ESkill::kWarcry) + kHoursPerWarcry;
+	timed.time = IsTimedBySkill(ch, ESkill::kWarcry) + SkillChargeHours(ch, ESkill::kWarcry);
 
 	if (timed.time > kHoursPerDay) {
 		SendMsgToChar("Вы охрипли и не можете кричать.\r\n", ch);

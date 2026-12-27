@@ -150,6 +150,23 @@ files without a reboot: `reload spells` and `reload spellmsg`.
 | `element` | no | `EElement`: `kFire`, `kAir`, `kWater`, `kEarth`, `kLife`, `kDark`, `kLight`, `kMind`, `kUndefined`. Used for resist/element-coefficient calcs. |
 | `mode` | no | `EItemMode`: `kEnabled` (default), `kDisabled`, `kService` (engine-only stub), `kFrozen` (temporarily off — event/holiday content), `kTesting` (hidden by default, can be granted by an immortal; §17). An unknown value silently falls back to `kEnabled`. |
 
+**Spells cast by skills and feats (the ability entry point).** An active skill or feat
+can be a `kService` spell cast through `MayCastAbilitySpell` / `CastAbilitySpell`
+(`magic.h`) — the start of the abilities pipeline, which all active skills and feats
+are meant to move onto. Such a cast is not a memorized spell: no mana, no slot, no
+memorization, no incantation, no automem and no training of a magic school — the
+command owns its cost (cooldown, charges) and, for now, its roll. Everything else is
+the spell's: `MayCastAbilitySpell` runs the checks of a spoken cast (position, silence,
+`<targets>` rules, the peaceful affect) and of `CallMagic` (room blocking, sight,
+peaceful / no-battle rooms and PK for a violent spell, ally-only targets,
+`<caster_conditions>`), refusing with the spell's messages. Call it **before** the
+ability's roll, so a refused attempt neither rolls nor costs anything; on success
+`CastAbilitySpell` consumes material components (if any) and calls `CallMagic`. Find
+the target with `FindCastTarget`, which follows `<targets>` and prints the spell's
+`kNoTarget`. Examples: the magus jinx (`kJinx`, command "сглазить") and the Veil of
+the Beyond (`kNavVeil`, command "вуаль"). A mortal cannot `колдовать` a `kService`
+spell — it is never learned.
+
 ### 3.2 `<name>`
 
 ```xml
@@ -891,6 +908,27 @@ restores (or drains) one category from the same potency roll:
 * **`<full>`** — hunger (engine slot `FULL`). Renamed from `<cond>` in
   issue.point-bugs to free the word "cond" for the overall
   `{DRUNK, FULL, THIRST}` triplet rather than just hunger.
+* **`<resource id="kMana" min= beta= weight=/>`** — change one of the target's ability
+  resources (`EResource`), with the same amount formula as `<heal>`/`<moves>`. Several
+  tags are allowed, one per resource. Restoring stops at the resource's cap, spending at
+  zero, and an amount already above the cap is not cut. A target without that resource
+  is unaffected and shows no message. Today the only id is `kMana` (the magus mana pool,
+  capped at `Mana(wisdom)`); the planned character resource system (rage, focus, soul
+  shards...) adds ids without changing this tag. All resources share the message key
+  `kAbilityResourceToVict` (the spell's own sheaf, so its text names the resource) and
+  the `points_intensity.xml` category `<resource>`; a `kPoints` reaction filters them
+  with `category="kResource"`.
+* **`<skill_charge skill="kTurnUndead" val="1"/>`** — give back `val` (default 1) uses
+  of a charge-based skill, one whose uses share a daily timer: Turn Undead
+  (`kTurnUndead`), Warcry (`kWarcry`). The timer moves back by exactly `val` uses
+  (`kExorcist` included) and is cleared if that puts it in the past. Several tags are
+  allowed. A skill without charges is logged and skipped.
+* **`<feat_charge feat="kNavVeil" val="1"/>`** — give back `val` (default 1) uses of a
+  feat with `<timed charges=>` (Feat Manual §2.5): its timer moves back by `val`
+  delays. A target without the feat gets nothing. Several tags are allowed.
+* **`cap="N"`** on `<heal>`/`<moves>`/`<resource>` — the amount is at most `N` percent of
+  the target's own maximum of that category (max HP, max moves, the resource maximum);
+  a drain is limited the same way. Default 0 — no cap.
 
 | Outer `<points>` attr | Default | Description |
 |---|---|---|

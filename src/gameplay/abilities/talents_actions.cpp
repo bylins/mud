@@ -116,6 +116,19 @@ const std::map<std::string, EActionTrigger> kActionTriggerByName{
 	{"kEquip", EActionTrigger::kEquip},
 	{"kUnequip", EActionTrigger::kUnequip},
 	{"kWardDamage", EActionTrigger::kWardDamage},
+	{"kBearerDeath", EActionTrigger::kBearerDeath},
+};
+
+// issue.magus-veil: <trigger flags=...> token -> kBearerDeath condition flag.
+const std::map<std::string, EBearerDeathFlag> kBearerDeathFlagByName{
+	{"kCasterInRoom", EBearerDeathFlag::kCasterInRoom},
+	{"kCasterInZone", EBearerDeathFlag::kCasterInZone},
+	{"kCasterInWorld", EBearerDeathFlag::kCasterInWorld},
+	{"kKilledByCaster", EBearerDeathFlag::kKilledByCaster},
+	{"kKilledByAlly", EBearerDeathFlag::kKilledByAlly},
+	{"kKilledByOther", EBearerDeathFlag::kKilledByOther},
+	{"kBearerForeign", EBearerDeathFlag::kBearerForeign},
+	{"kBearerAlly", EBearerDeathFlag::kBearerAlly},
 };
 
 // issue.damage-change: name -> value maps for <damage_change> conditions/flags. DmgType and the fight
@@ -177,7 +190,7 @@ static unsigned long long ParseHitFlagMask(const char *val) {
 // value (kept as int here to avoid a magic-subsystem include; MUST mirror that enum's values). kDamage
 // is intentionally absent -- it is weapon-hit narration, not a restoration a kPoints trigger reacts to.
 const std::map<std::string, int> kPointsCategoryByName{
-	{"kHeal", 0}, {"kMoves", 1}, {"kThirst", 2}, {"kFull", 3},
+	{"kHeal", 0}, {"kMoves", 1}, {"kThirst", 2}, {"kFull", 3}, {"kResource", 5},
 };
 
 // issue.room-affect-trigger-improve: <action target=...> token -> EActionTarget, replacing a
@@ -579,6 +592,8 @@ static void ParsePointsAmount(parser_wrapper::DataNode &node, const char *tag,
 	a.beta = (ab && *ab) ? parse::ReadAsDouble(ab) : 0.0;
 	const char *awt2 = node.GetValue("weight");
 	a.weight = (awt2 && *awt2) ? parse::ReadAsDouble(awt2) : 0.0;  // issue.potency-noise (stage 1, additive): weight on the shared draw
+	const char *acap = node.GetValue("cap");
+	a.cap = (acap && *acap) ? std::max(0.0, parse::ReadAsDouble(acap)) : 0.0;
 	if (with_npc) {
 		// 1.0 default mirrors the legacy <heal npc_coeff/> default: NPC casters
 		// get a *2 boost on heal points unless the tag overrides it.
@@ -597,6 +612,69 @@ Points::Points(parser_wrapper::DataNode &node) {
 	ParsePointsAmount(node, "moves",  moves_,  false);
 	ParsePointsAmount(node, "thirst", thirst_, false);
 	ParsePointsAmount(node, "full",   full_,   false);
+	// issue.magus-veil: <resource id="kMana" min= beta= weight=/>, several allowed (one per id).
+	for (auto &res : node.Children("resource")) {
+		ResourceAmount ra;
+		if (const char *iv = res.GetValue("id"); iv && *iv) {
+			try {
+				ra.id = parse::ReadAsConstant<EResource>(iv);
+			} catch (const std::exception &) {
+				ra.id = EResource::kUndefined;
+			}
+		}
+		if (ra.id == EResource::kUndefined) {
+			err_log("Points: bad <resource id='%s'>, skipped.", res.GetValue("id"));
+			continue;
+		}
+		ra.amount.present = true;
+		const char *rmin = res.GetValue("min");
+		ra.amount.min = (rmin && *rmin) ? parse::ReadAsDouble(rmin) : 0.0;
+		const char *rb = res.GetValue("beta");
+		ra.amount.beta = (rb && *rb) ? parse::ReadAsDouble(rb) : 0.0;
+		const char *rw = res.GetValue("weight");
+		ra.amount.weight = (rw && *rw) ? parse::ReadAsDouble(rw) : 0.0;
+		const char *rc = res.GetValue("cap");
+		ra.amount.cap = (rc && *rc) ? std::max(0.0, parse::ReadAsDouble(rc)) : 0.0;
+		resources_.push_back(ra);
+	}
+	// issue.magus-veil: <skill_charge skill="kTurnUndead" val="1"/>, several allowed.
+	for (auto &charge : node.Children("skill_charge")) {
+		SkillCharge sc;
+		if (const char *sv = charge.GetValue("skill"); sv && *sv) {
+			try {
+				sc.skill = parse::ReadAsConstant<ESkill>(sv);
+			} catch (const std::exception &) {
+				sc.skill = ESkill::kUndefined;
+			}
+		}
+		const char *cv = charge.GetValue("val");
+		sc.count = (cv && *cv) ? parse::ReadAsInt(cv) : 1;
+		if (sc.skill == ESkill::kUndefined || sc.count <= 0) {
+			err_log("Points: bad <skill_charge skill='%s' val='%s'>, skipped.",
+					charge.GetValue("skill"), cv ? cv : "");
+			continue;
+		}
+		skill_charges_.push_back(sc);
+	}
+	// issue.magus-veil: <feat_charge feat="kNavVeil" val="1"/>, several allowed.
+	for (auto &charge : node.Children("feat_charge")) {
+		FeatCharge fc;
+		if (const char *fv = charge.GetValue("feat"); fv && *fv) {
+			try {
+				fc.feat = parse::ReadAsConstant<EFeat>(fv);
+			} catch (const std::exception &) {
+				fc.feat = EFeat::kUndefined;
+			}
+		}
+		const char *cv = charge.GetValue("val");
+		fc.count = (cv && *cv) ? parse::ReadAsInt(cv) : 1;
+		if (fc.feat == EFeat::kUndefined || fc.count <= 0) {
+			err_log("Points: bad <feat_charge feat='%s' val='%s'>, skipped.",
+					charge.GetValue("feat"), cv ? cv : "");
+			continue;
+		}
+		feat_charges_.push_back(fc);
+	}
 }
 
 static void PrintAmount(std::ostringstream &buffer, const char *label,
@@ -604,6 +682,9 @@ static void PrintAmount(std::ostringstream &buffer, const char *label,
 	if (!a.present) return;
 	buffer << "  " << label << ": min=" << kColorGrn << a.min << kColorNrm
 		   << " beta=" << kColorGrn << a.beta << kColorNrm;
+	if (a.cap > 0) {
+		buffer << " cap=" << kColorGrn << a.cap << "%" << kColorNrm;
+	}
 	if (with_npc) {
 		buffer << " npc_coeff=" << kColorGrn << a.npc_coeff << kColorNrm;
 	}
@@ -617,6 +698,17 @@ void Points::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 	PrintAmount(buffer, "Moves",  moves_,  false);
 	PrintAmount(buffer, "Thirst", thirst_, false);
 	PrintAmount(buffer, "Full",   full_,   false);
+	for (const auto &ra : resources_) {
+		PrintAmount(buffer, NAME_BY_ITEM<EResource>(ra.id).c_str(), ra.amount, false);
+	}
+	for (const auto &sc : skill_charges_) {
+		buffer << "  Skill charge: " << kColorGrn << NAME_BY_ITEM<ESkill>(sc.skill) << kColorNrm
+			   << " x" << kColorGrn << sc.count << kColorNrm << "\r\n";
+	}
+	for (const auto &fc : feat_charges_) {
+		buffer << "  Feat charge: " << kColorGrn << NAME_BY_ITEM<EFeat>(fc.feat) << kColorNrm
+			   << " x" << kColorGrn << fc.count << kColorNrm << "\r\n";
+	}
 }
 
 
@@ -1209,6 +1301,8 @@ void Actions::ParseAction(Action &out, parser_wrapper::DataNode node) {
 			ParseAlterObj(out, manifestation);
 		} else if (strcmp(manifestation.GetName(), "points") == 0) {
 			ParsePoints(out, manifestation);
+		} else if (strcmp(manifestation.GetName(), "resource_absorb") == 0) {
+			ParseResourceAbsorb(out, manifestation);
 		} else if (strcmp(manifestation.GetName(), "affects") == 0) {
 			ParseAffect(out, manifestation);
 		} else if (strcmp(manifestation.GetName(), "unaffect") == 0) {
@@ -1258,11 +1352,22 @@ void Actions::ParseAction(Action &out, parser_wrapper::DataNode node) {
 				if (it != kPointsCategoryByName.end()) {
 					out.trigger_points_category_ = it->second;
 				} else {
-					err_log("Actions: unknown <trigger category='%s'> (kHeal|kMoves|kThirst|kFull).", cv);
+					err_log("Actions: unknown <trigger category='%s'> (kHeal|kMoves|kThirst|kFull|kResource).", cv);
 				}
 			}
 			if (const char *pv = manifestation.GetValue("prob"); pv && *pv) {
 				out.trigger_prob_ = parse::ReadAsInt(pv);
+			}
+			// issue.magus-veil: <trigger val="kBearerDeath" flags="kCasterInRoom|kKilledByCaster"/>.
+			if (const char *fv = manifestation.GetValue("flags"); fv && *fv) {
+				for (const auto &name : utils::Split(fv, '|')) {
+					const auto it = kBearerDeathFlagByName.find(name);
+					if (it != kBearerDeathFlagByName.end()) {
+						out.bearer_death_flags_.set(it->second);
+					} else {
+						err_log("Actions: unknown <trigger flags='%s'>.", name.c_str());
+					}
+				}
 			}
 		}
 	}
@@ -1499,6 +1604,26 @@ void Actions::ParseAlterObj(Action &out, parser_wrapper::DataNode &node) {
 	if (const char *idv = node.GetValue("id"); idv && *idv) { it->second->id = idv; }
 }
 
+// issue.magus-veil: <resource_absorb resource="kMana" share="80" cost="5"/>; id= is the usual patch name.
+void Actions::ParseResourceAbsorb(Action &out, parser_wrapper::DataNode &node) {
+	auto ptr = std::make_shared<ResourceAbsorb>();
+	if (const char *iv = node.GetValue("resource"); iv && *iv) {
+		try {
+			ptr->resource = parse::ReadAsConstant<EResource>(iv);
+		} catch (const std::exception &) {
+			ptr->resource = EResource::kUndefined;
+		}
+	}
+	if (ptr->resource == EResource::kUndefined) {
+		err_log("Actions: bad <resource_absorb resource='%s'>, skipped.", node.GetValue("resource"));
+		return;
+	}
+	if (const char *sv = node.GetValue("share"); sv && *sv) { ptr->share = parse::ReadAsDouble(sv); }
+	if (const char *cv = node.GetValue("cost"); cv && *cv) { ptr->cost = parse::ReadAsDouble(cv); }
+	auto it = out.manifestations_.insert({EAction::kResourceAbsorb, std::move(ptr)});
+	if (const char *idv = node.GetValue("id"); idv && *idv) { it->second->id = idv; }
+}
+
 void Actions::ParsePoints(Action &out, parser_wrapper::DataNode &node) {
 	auto it = out.manifestations_.emplace(EAction::kPoints, std::make_shared<Points>(node));
 	if (const char *idv = node.GetValue("id"); idv && *idv) { it->second->id = idv; }
@@ -1555,6 +1680,49 @@ void Area::ApplyFieldMod(const std::string &field, EFieldModOp op, double value)
 	else { err_log("ApplyFieldMod: unknown Area field [%s].", field.c_str()); }
 }
 
+void ResourceAbsorb::ApplyFieldMod(const std::string &field, EFieldModOp op, double value) {
+	if (field == "share") { share = ApplyModOp(share, op, value); }
+	else if (field == "cost") { cost = ApplyModOp(cost, op, value); }
+	else { err_log("ApplyFieldMod: unknown ResourceAbsorb field [%s].", field.c_str()); }
+}
+
+void ResourceAbsorb::Print(CharData */*ch*/, std::ostringstream &buffer) const {
+	buffer << " Resource absorb: " << kColorGrn << NAME_BY_ITEM<EResource>(resource) << kColorNrm
+		   << " share=" << kColorGrn << share << "%" << kColorNrm
+		   << " cost=" << kColorGrn << cost << kColorNrm << "\r\n";
+}
+
+ResourceAbsorbSplit SplitResourceAbsorb(int dam, double share, double cost, int available) {
+	ResourceAbsorbSplit split;
+	if (dam <= 0 || share <= 0.0) {
+		return split;
+	}
+	const int wanted = static_cast<int>(dam * std::min(share, 100.0) / 100.0);
+	if (cost <= 0.0) {
+		split.absorbed = wanted;
+		return split;
+	}
+	const int affordable = static_cast<int>(std::max(0, available) / cost);
+	split.absorbed = std::min(wanted, affordable);
+	split.spent = std::min(std::max(0, available), static_cast<int>(std::ceil(split.absorbed * cost)));
+	return split;
+}
+
+void TalentAffect::ApplyFieldMod(const std::string &field, EFieldModOp op, double value) {
+	auto mod = [op, value](int cur) { return static_cast<int>(std::lround(ApplyModOp(cur, op, value))); };
+	if (field == "base") { dur_base_ = std::max(0, mod(dur_base_)); }
+	else if (field == "min") { dur_min_ = std::max(0, mod(dur_min_)); }
+	else if (field == "max") { dur_max_ = std::max(0, mod(dur_max_)); }
+	else if (field == "skill_divisor") { dur_skill_divisor_ = std::max(0, mod(dur_skill_divisor_)); }
+	else if (field == "duration") {
+		// The whole duration: base plus every bound that is set (0 = "no clamp on that side" stays 0).
+		dur_base_ = std::max(0, mod(dur_base_));
+		if (dur_min_ > 0) { dur_min_ = std::max(0, mod(dur_min_)); }
+		if (dur_max_ > 0) { dur_max_ = std::max(0, mod(dur_max_)); }
+	}
+	else { err_log("ApplyFieldMod: unknown Affect field [%s].", field.c_str()); }
+}
+
 void Damage::ApplyFieldMod(const std::string &field, EFieldModOp op, double value) {
 	if (field == "beta") { amount_beta_ = ApplyModOp(amount_beta_, op, value); }
 	else if (field == "min") { amount_min_ = ApplyModOp(amount_min_, op, value); }
@@ -1575,6 +1743,12 @@ IAction *Action::CloneManifestation(EAction kind) {
 		case EAction::kDamage:
 			it->second = std::make_shared<Damage>(*std::static_pointer_cast<Damage>(it->second));
 			break;
+		case EAction::kAffect:
+			it->second = std::make_shared<TalentAffect>(*std::static_pointer_cast<TalentAffect>(it->second));
+			break;
+		case EAction::kResourceAbsorb:
+			it->second = std::make_shared<ResourceAbsorb>(*std::static_pointer_cast<ResourceAbsorb>(it->second));
+			break;
 		default:
 			return nullptr;   // kind not supported by op="modify" yet
 	}
@@ -1594,6 +1768,14 @@ const Area &Action::GetArea() const {
 		return *std::static_pointer_cast<Area>(manifestations_.find(EAction::kArea)->second);
 	} else {
 		throw std::runtime_error("Getting area parameters from action which has no 'area'.");
+	}
+}
+
+const ResourceAbsorb &Action::GetResourceAbsorb() const {
+	if (manifestations_.contains(EAction::kResourceAbsorb)) {
+		return *std::static_pointer_cast<ResourceAbsorb>(manifestations_.find(EAction::kResourceAbsorb)->second);
+	} else {
+		throw std::runtime_error("Getting resource-absorb parameters from action which has no 'resource_absorb'.");
 	}
 }
 

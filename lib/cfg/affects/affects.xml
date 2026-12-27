@@ -576,6 +576,36 @@
 	<affect id="kClawWounds">
 		<flags val="kAfBattledec|kAfCurable" />
 	</affect>
+	<!-- issue.magus-veil: вуаль Нави. Последним шагом расчета урона (после брони, поглощения, щитов и
+	     сопротивлений) share процентов удара платится ресурсом носителя, cost единиц ресурса за единицу
+	     урона; что ресурс не покрыл, ложится на носителя вместе с остальным. У кого нет маны, тот ничего
+	     не поглощает; кончилась мана - вуаль висит, но не поглощает. Срок в боевых раундах. -->
+	<affect id="kNavVeil">
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfBuff" />
+		<actions>
+			<action>
+				<trigger val="kWardDamage" />
+				<resource_absorb resource="kMana" share="80" cost="5" />
+			</action>
+		</actions>
+	</affect>
+	<!-- issue.magus-veil: сглаз волхва (умение kJinx). Умрет носитель от руки сглазившего или его
+	     союзника (согруппника, последователя) - сглазивший, где бы он ни был, получает ману: 30%
+	     наибольших жизней носителя, но не больше 25% своей наибольшей маны, и один заряд вуали Нави,
+	     если она у него есть. Платит только противник (kBearerForeign): не свой согруппник или
+	     последователь и не скакун, а тот, за кого дают опыт. Срок в боевых раундах. -->
+	<affect id="kJinxed">
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfDispellable|kAfDebuff" />
+		<actions>
+			<action target="kTarFightSelf" base="tag" tag="bearer_max_hit">
+				<trigger val="kBearerDeath" flags="kKilledByCaster|kKilledByAlly|kBearerForeign" />
+				<points>
+					<resource id="kMana" min="0" beta="0.3" cap="25" />
+					<feat_charge feat="kNavVeil" val="1" />
+				</points>
+			</action>
+		</actions>
+	</affect>
 	<affect id="kCorrodedArmor">
 		<flags val="kAfBattledec|kAfCurable" />
 	</affect>

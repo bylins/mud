@@ -28,6 +28,7 @@
 #include "gameplay/affects/obj_affects.h"     // obj_affects::EObjAffect + NAMES_OF
 #include "gameplay/affects/equipment_affects.h"  // EEquipmentAffect + NAMES_OF
 #include "gameplay/affects/room_affect_messages.h"  // ERoomAffectMsgType + NAMES_OF (room_affect_msg scheme)
+#include "gameplay/abilities/ability_resources.h"
 #include "gameplay/skills/skills.h"           // ESkill + NAMES_OF
 #include "engine/core/config.h"               // ECommonMsg + NAMES_OF
 
@@ -83,6 +84,7 @@ void RegisterEditorEnums() {
 	registry.Register<EItemMode>("EItemMode");
 	registry.Register<EAffFlag>("EAffFlag");
 	registry.Register<ESkill>("ESkill");
+	registry.Register<EResource>("EResource");   // issue.magus-veil: <points><resource id=>
 	registry.Register<EBaseStat>("EBaseStat");
 	registry.Register<ESaving>("ESaving");
 	registry.Register<EResist>("EResist");
@@ -113,7 +115,10 @@ void RegisterEditorEnums() {
 	registry.RegisterNames("EActionTrigger",
 		{"kPulse", "kBattlePulse", "kEnter", "kEnterPC", "kEnterNPC", "kPick", "kUnlock", "kOpen",
 		 "kClose", "kLock", "kPreHit", "kPostHit", "kWardAttack", "kKill", "kExpired", "kDispell", "kPoints",
-		 "kWardDamage", "kDeath", "kWeaponHit", "kDecay", "kGet", "kDrop", "kEquip", "kUnequip"});
+		 "kWardDamage", "kDeath", "kWeaponHit", "kDecay", "kGet", "kDrop", "kEquip", "kUnequip", "kBearerDeath"});
+	// issue.magus-veil: <trigger flags=> of a kBearerDeath action (kBearerDeathFlagByName in talents_actions.cpp).
+	registry.RegisterNames("EBearerDeathFlag", {"kCasterInRoom", "kCasterInZone", "kCasterInWorld",
+		"kKilledByCaster", "kKilledByAlly", "kKilledByOther", "kBearerForeign", "kBearerAlly"});
 	registry.RegisterNames("EActionBase", {"kDamage", "kPoints", "kAffects", "kDispelled", "kCompetence"});
 	registry.RegisterNames("EAlign", {"kGood", "kEvil", "kNeutral"});
 	// <misc violent> is stored as the literal Y/N/A the spell loader parses into EViolent.

@@ -197,8 +197,9 @@ enum class EFeat {
 	kMaledictor = 163,		// issue.perk-action-patching P3-selectors: category="curse" pilot
 	kBoneCommander = 164,	// issue #4000: костяной полководец -- открывает особые виды скелетов
 	kInbornMagic = 165,		// ратный дар -- школы магии как врожденный базовый уровень умения
+	kNavVeil = 166,			// issue.magus-veil: вуаль Нави -- часть урона платится маной (заряды, только на себя)
 	kFirst = kBerserker,
-	kLast = kInbornMagic				// !!! Не забываем менять !!!
+	kLast = kNavVeil				// !!! Не забываем менять !!!
 };
 
 template<>

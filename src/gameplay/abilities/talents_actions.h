@@ -10,6 +10,8 @@
 #define BYLINS_SRC_STRUCTS_TALENTS_ACTIONS_H_
 
 #include "gameplay/skills/skills.h"
+#include "gameplay/abilities/ability_resources.h"
+#include "gameplay/abilities/feats_constants.h"
 #include "gameplay/affects/affect_contants.h"
 #include "engine/entities/entities_constants.h"
 #include "utils/parser_wrapper.h"
@@ -34,7 +36,8 @@ enum class EAction {
 	kCreation, // data-driven object creation (issue.obj-casting); IAction-backed
 	kAlterObj, // data-driven object transform (issue.obj-casting); IAction-backed
 	kManual,   // hand-coded handler (issue.manual-cast); not an IAction -- backed by manual_handler_
-	kSideSpell // nested cast of another spell (issue.side-spell); not an IAction -- backed by side_spells_
+	kSideSpell, // nested cast of another spell (issue.side-spell); not an IAction -- backed by side_spells_
+	kResourceAbsorb // issue.magus-veil: a kWardDamage action pays part of an incoming hit from a resource
 };
 
 // issue.area-cast per-action targets: how a NON-FIRST <action> picks its targets (the first
@@ -115,6 +118,29 @@ enum class EActionTrigger {
 	kDrop,         // dropped from inventory to the ground
 	kEquip,        // worn / wielded
 	kUnequip,      // removed from an equipment slot
+	// issue.magus-veil: the bearer of THIS affect died for good (fired from die() after kDeath had its chance
+	// to prevent it, before raw_kill). The actions run on behalf of the affect's CASTER (the char found by
+	// Affect::caster_id), not the dead bearer: kTarFightSelf = the caster, amounts scale off the affect's
+	// stored potency. kTarActor resolves to nothing -- the bearer is dead. Who/where the caster must be is
+	// set by <trigger flags=...> (EBearerDeathFlag).
+	kBearerDeath,
+	kCount
+};
+
+// issue.magus-veil: conditions of a kBearerDeath action, <trigger val="kBearerDeath" flags="a|b"/>. Three
+// independent axes; flags of one axis are OR'ed, and an axis with no flags set does not restrict.
+enum class EBearerDeathFlag {
+	// Where the caster must be at the moment of the death (the widest set flag wins).
+	kCasterInRoom = 0,   // in the bearer's room
+	kCasterInZone,       // in the bearer's zone
+	kCasterInWorld,      // anywhere in the world (the same as setting no axis flag)
+	// Who dealt the death.
+	kKilledByCaster,     // the caster
+	kKilledByAlly,       // a groupmate or a minion of the caster
+	kKilledByOther,      // anyone else, or nobody (a fall, a trap, an unowned DoT)
+	// Who the bearer was to the caster.
+	kBearerForeign,      // NOT the caster's groupmate or minion, and worth experience (anti-farming)
+	kBearerAlly,         // the caster's groupmate or minion
 	kCount
 };
 
@@ -495,6 +521,12 @@ class Damage : public IAction {
 //           the opposite (0 = sated, higher = thirstier), so CastToPoints
 //           negates the value before calling gain_condition().
 //   cond:   same inversion as thirst, FULL slot.
+//   resource: issue.magus-veil -- <resource id="kMana" .../> (several allowed, one per id): a character
+//           ability resource (EResource, see ability_resources.h); positive = restore up to its cap,
+//           negative = spend. A character without that resource is unaffected.
+//
+// issue.magus-veil: <skill_charge skill="kTurnUndead" val="N"/> (several allowed) gives back N uses of a
+// charge-based skill (one whose uses share a daily timer -- Turn Undead, Warcry); see RestoreSkillCharges.
 //
 // Heal class retired; the old <heal><amount/></heal> nesting collapsed into
 // <points><heal/></points> and the inner Amount struct below is shared by
@@ -512,6 +544,9 @@ class Points : public IAction {
 		double beta{0};           // additive skill/stat coefficient (was competencies_weight)
 		double npc_coeff{0};
 		double weight{0};  // issue.potency-noise (stage 1): weight on the spell's shared noise draw (0 = deterministic)
+		// issue.magus-veil: cap= -- at most this percent of the target's own maximum of the category
+		// (max HP for heal, max moves, the resource maximum); 0 = no cap. Not used for thirst/full.
+		double cap{0};
 	};
  private:
 	int extra_{0};        // overheal cap as percent ABOVE max_hp
@@ -525,6 +560,25 @@ class Points : public IAction {
 	// whole condition triplet, not just hunger (issue.point-bugs #3).
 	Amount full_;
  public:
+	struct ResourceAmount {
+		EResource id{EResource::kUndefined};
+		Amount amount;
+	};
+	struct SkillCharge {
+		ESkill skill{ESkill::kUndefined};
+		int count{0};
+	};
+	// issue.magus-veil: <feat_charge feat="kNavVeil" val="1"/> -- give back uses of a feat with
+	// <timed charges=>; a target without the feat gets nothing.
+	struct FeatCharge {
+		EFeat feat{EFeat::kUndefined};
+		int count{0};
+	};
+ private:
+	std::vector<ResourceAmount> resources_;
+	std::vector<SkillCharge> skill_charges_;
+	std::vector<FeatCharge> feat_charges_;
+ public:
 	explicit Points(parser_wrapper::DataNode &node);
 	[[nodiscard]] int GetExtraPercent() const { return extra_; }
 	[[nodiscard]] int GetProb() const { return prob_; }
@@ -532,6 +586,9 @@ class Points : public IAction {
 	[[nodiscard]] const Amount &GetMoves()  const { return moves_; }
 	[[nodiscard]] const Amount &GetThirst() const { return thirst_; }
 	[[nodiscard]] const Amount &GetFull()   const { return full_; }
+	[[nodiscard]] const std::vector<ResourceAmount> &GetResources() const { return resources_; }
+	[[nodiscard]] const std::vector<SkillCharge> &GetSkillCharges() const { return skill_charges_; }
+	[[nodiscard]] const std::vector<FeatCharge> &GetFeatCharges() const { return feat_charges_; }
 
 	void Print(CharData *ch, std::ostringstream &buffer) const override;
 };
@@ -616,6 +673,28 @@ struct AlterObj : public IAction {
 	void Print(CharData *ch, std::ostringstream &buffer) const override;
 };
 
+// issue.magus-veil: <resource_absorb resource="kMana" share="80" cost="5"/> on a kWardDamage action -- the bearer
+// pays `share` percent of every incoming hit from the resource, `cost` resource points per point of damage;
+// whatever the resource cannot cover lands on the bearer with the rest. Applied LAST, after armor,
+// absorption, magic shields and resistances (Damage::ApplyResourceAbsorbs). A bearer without the resource
+// absorbs nothing. share and cost are patchable (op="modify" effect="kResourceAbsorb" field="share|cost").
+struct ResourceAbsorb : public IAction {
+	EResource resource{EResource::kUndefined};
+	double share{0.0};   // percent of the hit taken from the resource, clamped to 0..100 when applied
+	double cost{1.0};    // resource points per point of damage absorbed; <= 0 means free
+	void Print(CharData *ch, std::ostringstream &buffer) const override;
+	void ApplyFieldMod(const std::string &field, EFieldModOp op, double value) override;
+};
+
+// The split of one hit under a ResourceAbsorb: `absorbed` damage points are paid with `spent` resource
+// points, the rest of the hit (dam - absorbed) lands on the bearer.
+struct ResourceAbsorbSplit {
+	int absorbed{0};
+	int spent{0};
+};
+// share/cost as in ResourceAbsorb; `available` is the bearer's current amount of the resource.
+[[nodiscard]] ResourceAbsorbSplit SplitResourceAbsorb(int dam, double share, double cost, int available);
+
 // A spell affect described in data (issue #3334): the <affects> talent action.
 // It stores the affect identity (spell)/saving/resist, the duration parameters
 // (one duration for all applies), the affect flags (EAffFlag, common to all
@@ -649,6 +728,9 @@ class TalentAffect : public IAction {
 
 	explicit TalentAffect(parser_wrapper::DataNode &node);
 	void Print(CharData *ch, std::ostringstream &buffer) const override;
+	// issue.magus-veil: op="modify" effect="kAffect" -- the duration fields: base / min / max / skill_divisor,
+	// and "duration", which shifts base and every set (non-zero) bound together.
+	void ApplyFieldMod(const std::string &field, EFieldModOp op, double value) override;
 
 	[[nodiscard]] ESaving GetSaving() const { return saving_; }
 	[[nodiscard]] EResist GetResist() const { return resist_; }
@@ -855,6 +937,8 @@ class Action {
 	// fires. For a room affect that carries a <seal_strength> formula the per-cast strength
 	// (Affect::modifier) is used as the chance instead, so the seal's strength IS its block chance.
 	std::optional<int> trigger_prob_;
+	// issue.magus-veil: <trigger flags="..."/> -- the conditions of a kBearerDeath action. Empty = always.
+	BitsetFlags<EBearerDeathFlag> bearer_death_flags_;
 
 	friend class Actions;   // Actions builds these via the Parse* helpers.
 
@@ -867,6 +951,7 @@ class Action {
 	[[nodiscard]] const Summon &GetSummon() const;
 	[[nodiscard]] const Creation &GetCreation() const;
 	[[nodiscard]] const AlterObj &GetAlterObj() const;
+	[[nodiscard]] const ResourceAbsorb &GetResourceAbsorb() const;
 	[[nodiscard]] const Points &GetPoints() const;
 	[[nodiscard]] const TalentAffect &GetAffect() const;
 	[[nodiscard]] const TalentUnaffect &GetUnaffect() const;
@@ -906,6 +991,7 @@ class Action {
 	[[nodiscard]] int GetTriggerPointsCategory() const { return trigger_points_category_; }
 	[[nodiscard]] std::optional<int> GetTriggerReturn() const { return trigger_return_; }
 	[[nodiscard]] std::optional<int> GetTriggerProb() const { return trigger_prob_; }
+	[[nodiscard]] const BitsetFlags<EBearerDeathFlag> &GetBearerDeathFlags() const { return bearer_death_flags_; }
 	// Есть ли у действия хоть одно следствие: проявление (урон, аффект, вызов, ...), рукописный
 	// обработчик или вложенный каст. Действие без следствий живёт ради одного вердикта
 	// <trigger return=> -- такова печать, которая просто не пускает. Там, где вердикт не смотрят,
@@ -943,6 +1029,7 @@ class Actions {
 	static void ParseCreation(Action &out, parser_wrapper::DataNode &node);
 	static void ParseAlterObj(Action &out, parser_wrapper::DataNode &node);
 	static void ParsePoints(Action &out, parser_wrapper::DataNode &node);
+	static void ParseResourceAbsorb(Action &out, parser_wrapper::DataNode &node);
 	static void ParseAffect(Action &out, parser_wrapper::DataNode &node);
 	static void ParseUnaffect(Action &out, parser_wrapper::DataNode &node);
 	static void ParseFlagCondition(FlagCondition &cond, parser_wrapper::DataNode &node);

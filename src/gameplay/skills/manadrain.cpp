@@ -11,6 +11,8 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/damage.h"
 #include "gameplay/mechanics/luck.h"
+#include "gameplay/magic/magic.h"
+#include "gameplay/magic/magic_utils.h"
 
 namespace {
 
@@ -20,11 +22,11 @@ constexpr int kShortCooldownChance = 25;
 
 } // namespace
 
+// issue.magus-veil: the jinx is a spell cast through the ability entry point. The service spell kJinx
+// (spells.xml) lays the hex kJinxed and then deals the blow; its target rules, peaceful-room and PK refusals
+// and messages are the spell's. The skill keeps what is its own: knowing it, the cooldown, the NPC-only and
+// gods' shield checks and its roll.
 void do_manadrain(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
-
-	struct TimedSkill timed;
-	int drained_mana, prob, percent, skill;
-
 	if (ch->IsNpc() || !GetSkill(ch, ESkill::kJinx)) {
 		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kJinx, ESkillMsg::kDontKnowSkill) + "\r\n", ch);
 		return;
@@ -35,22 +37,13 @@ void do_manadrain(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
-	CharData *vict = FindVictim(ch, argument);
-	if (!vict) {
-		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kJinx, ESkillMsg::kNoTarget) + "\r\n", ch);
-		return;
-	}
-//	if (vict->purged()) {
-//		return;
-//	}
-
-	if (ch == vict) {
-		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kJinx, ESkillMsg::kCantTargetSelf) + "\r\n", ch);
-		return;
-	}
-
-	if (ROOM_FLAGGED(ch->in_room, ERoomFlag::kPeaceful) || ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoBattle)) {
-		SendMsgToChar("Поищите другое место для выражения своих кровожадных наклонностей.\r\n", ch);
+	char arg[kMaxInputLength];
+	one_argument(argument, arg);
+	CharData *vict = nullptr;
+	ObjData *tobj = nullptr;
+	RoomData *troom = nullptr;
+	int dir = -1;
+	if (!FindCastTarget(ESpell::kJinx, arg, ch, &vict, &tobj, &troom, &dir, nullptr) || !vict) {
 		return;
 	}
 
@@ -63,39 +56,39 @@ void do_manadrain(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
-	if (!may_kill_here(ch, vict, argument)) {
+	if (!MayCastAbilitySpell(ch, vict, nullptr, troom, ESpell::kJinx)) {
 		return;
 	}
 
-	skill = GetSkill(ch, ESkill::kJinx);
-
-	percent = number(1, MUD::Skill(ESkill::kJinx).difficulty);
-	prob = std::max(20, 90 - 5 * std::max(0, GetRealLevel(vict) - GetRealLevel(ch) - std::max(0, (skill - 80) / 6)));
-	auto tmp1 = std::max(0, (skill - 80) / 6);
-	auto tmp2 = 5 * std::max(0, GetRealLevel(vict) - GetRealLevel(ch) - std::max(0, (skill - 80) / 6));
-
-	SendToTC(ch, true, true, true, "&gСГЛАЗ: percent %d prob %d skillbonus %d difflevel %d&n\r\n", percent, prob, tmp1, tmp2);
-	TrainSkill(ch, ESkill::kJinx, percent > prob, vict);
-	Damage manadrainDamage(SkillDmg(ESkill::kJinx), fight::kZeroDmg, fight::kMagicDmg, nullptr);
-	manadrainDamage.element = EElement::kDark;
-	bool success = percent <= prob;
+	const int skill = GetSkill(ch, ESkill::kJinx);
+	const int skill_bonus = std::max(0, (skill - 80) / 6);
+	const int level_gap = std::max(0, GetRealLevel(vict) - GetRealLevel(ch) - skill_bonus);
+	const int percent = number(1, MUD::Skill(ESkill::kJinx).difficulty);
+	const int prob = std::max(20, 90 - 5 * level_gap);
+	SendToTC(ch, true, true, true, "&gСГЛАЗ: percent %d prob %d skillbonus %d difflevel %d&n\r\n",
+			 percent, prob, skill_bonus, 5 * level_gap);
+	const bool success = percent <= prob;
+	TrainSkill(ch, ESkill::kJinx, !success, vict);
 	if (success) {
-		skill = std::max(10, skill - 10 * std::max(0, GetRealLevel(ch) - GetRealLevel(vict)));
-		drained_mana = (Mana(GetRealWis(ch)) - ch->mem_queue.stored) * skill / 100;
-		ch->mem_queue.stored = std::min(Mana(GetRealWis(ch)), ch->mem_queue.stored + drained_mana);
-		manadrainDamage.dam = 10;
+		CastAbilitySpell(ch, vict, nullptr, troom, ESpell::kJinx);
+	} else {
+		const auto &msgs = MUD::SkillMessages();
+		act(msgs.GetMessage(ESkill::kJinx, ESkillMsg::kFightMissToChar).c_str(), false, ch, nullptr, vict, kToChar);
+		act(msgs.GetMessage(ESkill::kJinx, ESkillMsg::kFightMissToVict).c_str(), false, ch, nullptr, vict, kToVict);
+		act(msgs.GetMessage(ESkill::kJinx, ESkillMsg::kFightMissToRoom).c_str(), true, ch, nullptr, vict,
+			kToNotVict | kToArenaListen);
 	}
-	manadrainDamage.flags.set(fight::kIgnoreBlink);
-	manadrainDamage.Process(ch, vict);
 
 	if (!privilege::IsImmortal(ch)) {
+		TimedSkill timed;
 		timed.skill = ESkill::kJinx;
 		const bool lucky = number(1, 100) <= kShortCooldownChance
-			&& luck::Contest(ch, vict);
-		if (lucky || !success)
+			&& !vict->purged() && luck::Contest(ch, vict);
+		if (lucky || !success) {
 			timed.time = 1;
-		else
-			timed.time = 6 - std::min(4, (GetSkill(ch, ESkill::kJinx) + 30) / 50);
+		} else {
+			timed.time = 6 - std::min(4, (skill + 30) / 50);
+		}
 		ImposeTimedSkill(ch, &timed);
 	}
 }

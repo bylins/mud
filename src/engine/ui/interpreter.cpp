@@ -214,6 +214,7 @@
 #include "gameplay/skills/ironwind.h"
 #include "gameplay/skills/kick.h"
 #include "gameplay/skills/lightwalk.h"
+#include "gameplay/skills/nav_veil.h"
 #include "gameplay/skills/manadrain.h"
 #include "gameplay/skills/mighthit.h"
 #include "gameplay/skills/multyparry.h"
@@ -409,6 +410,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"вскочить", EPosition::kFight, do_horseon, 0, 0, 500},
 		{"встать", EPosition::kRest, do_stand, 0, 0, 500},
 		{"вспомнить", EPosition::kDead, do_remember_char, 0, 0, 0},
+		{"вуаль", EPosition::kFight, DoNavVeil, 0, 0, -1},
 		{"выбросить", EPosition::kRest, DoDrop, 0, 0 /*SCMD_DONATE */ , 300},
 		{"выследить", EPosition::kStand, do_track, 0, 0, 500},
 		{"вылить", EPosition::kStand, do_pour, 0, kScmdPour, 500},
@@ -792,6 +794,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"gold", EPosition::kRest, do_gold, 0, 0, 0},
 		{"money", EPosition::kRest, do_money, 0, 0, 0},
 		{"glide", EPosition::kStand, DoLightwalk, 0, 0, 0},
+		{"navveil", EPosition::kFight, DoNavVeil, 0, 0, -1},
 		{"glory", EPosition::kRest, GloryConst::do_glory, kLvlImplementator, 0, 0},
 		{"glorytemp", EPosition::kRest, DoGlory, kLvlBuilder, 0, 0},
 		{"gossip", EPosition::kRest, do_gen_comm, 0, kScmdGossip, -1},

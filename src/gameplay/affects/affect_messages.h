@@ -69,6 +69,10 @@ enum class EAffectMsgType {
 	// dying). Optional -- an empty slot shows nothing. $n = the dying bearer.
 	kDeathToChar,         // to the dying bearer (e.g. "the curse tears you back from death")
 	kDeathToRoom,         // to onlookers
+	// issue.magus-veil: flavor shown when this affect's kBearerDeath trigger pays its caster. Optional.
+	// $n = the caster, $N = the dead bearer.
+	kBearerDeathToChar,   // to the caster
+	kBearerDeathToRoom,   // to onlookers in the caster's room
 	// issue.damage-change: flavor shown when this affect's <damage_change> (kWardDamage) transforms an
 	// incoming attack -- e.g. a shield softening the blow. Optional; an empty slot shows nothing.
 	// The affect BEARER is the damage victim ($N); the attacker is $n. Emitted with kToNoBriefShields.
