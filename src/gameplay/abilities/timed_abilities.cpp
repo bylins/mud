@@ -104,6 +104,39 @@ int IsTimedBySkill(CharData *ch, ESkill id) {
 	return 0;
 }
 
+namespace {
+
+// The delay one use of `feat` costs `ch`, or 0 if the feat has no <timed base>.
+int FeatChargeDelay(CharData *ch, EFeat feat) {
+	const auto *timer = MUD::Feat(feat).GetTimer();
+	if (!timer || !timer->has_base) {
+		return 0;
+	}
+	return timer->CalcDelay(remort::GetRealRemort(ch));
+}
+
+}  // namespace
+
+int FeatChargesLeft(CharData *ch, EFeat feat) {
+	const int delay = FeatChargeDelay(ch, feat);
+	if (delay <= 0) {
+		return 0;
+	}
+	const int budget = delay * MUD::Feat(feat).GetTimer()->charges;
+	return std::max(0, budget - IsTimedByFeat(ch, feat)) / delay;
+}
+
+bool SpendFeatCharge(CharData *ch, EFeat feat) {
+	if (FeatChargesLeft(ch, feat) <= 0) {
+		return false;
+	}
+	TimedFeat timed;
+	timed.feat = feat;
+	timed.time = static_cast<ubyte>(IsTimedByFeat(ch, feat) + FeatChargeDelay(ch, feat));
+	ImposeTimedFeat(ch, &timed);
+	return true;
+}
+
 int SkillChargeHours(CharData *ch, ESkill skill) {
 	switch (skill) {
 		case ESkill::kWarcry:

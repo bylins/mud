@@ -307,8 +307,11 @@ enum class ESpell {
 	// заклинания (<action choice=>) по имени, которое игрок назвал.
 	kOffering = 374,
 	kPrayer = 375,
+	// issue.magus-veil: служебное (kService) -- кладет на себя аффект kNavVeil; творит его способность
+	// "вуаль Нави" (команда "вуаль"), а не каст.
+	kNavVeil = 376,
 	kFirst = kArmor,
-	kLast = 375	// Не забываем менять
+	kLast = 376	// Не забываем менять
 };
 
 const ESpell &operator++(ESpell &s);

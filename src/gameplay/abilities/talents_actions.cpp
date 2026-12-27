@@ -1271,6 +1271,8 @@ void Actions::ParseAction(Action &out, parser_wrapper::DataNode node) {
 			ParseAlterObj(out, manifestation);
 		} else if (strcmp(manifestation.GetName(), "points") == 0) {
 			ParsePoints(out, manifestation);
+		} else if (strcmp(manifestation.GetName(), "resource_absorb") == 0) {
+			ParseResourceAbsorb(out, manifestation);
 		} else if (strcmp(manifestation.GetName(), "affects") == 0) {
 			ParseAffect(out, manifestation);
 		} else if (strcmp(manifestation.GetName(), "unaffect") == 0) {
@@ -1572,6 +1574,26 @@ void Actions::ParseAlterObj(Action &out, parser_wrapper::DataNode &node) {
 	if (const char *idv = node.GetValue("id"); idv && *idv) { it->second->id = idv; }
 }
 
+// issue.magus-veil: <resource_absorb resource="kMana" share="80" cost="5"/>; id= is the usual patch name.
+void Actions::ParseResourceAbsorb(Action &out, parser_wrapper::DataNode &node) {
+	auto ptr = std::make_shared<ResourceAbsorb>();
+	if (const char *iv = node.GetValue("resource"); iv && *iv) {
+		try {
+			ptr->resource = parse::ReadAsConstant<EResource>(iv);
+		} catch (const std::exception &) {
+			ptr->resource = EResource::kUndefined;
+		}
+	}
+	if (ptr->resource == EResource::kUndefined) {
+		err_log("Actions: bad <resource_absorb resource='%s'>, skipped.", node.GetValue("resource"));
+		return;
+	}
+	if (const char *sv = node.GetValue("share"); sv && *sv) { ptr->share = parse::ReadAsDouble(sv); }
+	if (const char *cv = node.GetValue("cost"); cv && *cv) { ptr->cost = parse::ReadAsDouble(cv); }
+	auto it = out.manifestations_.insert({EAction::kResourceAbsorb, std::move(ptr)});
+	if (const char *idv = node.GetValue("id"); idv && *idv) { it->second->id = idv; }
+}
+
 void Actions::ParsePoints(Action &out, parser_wrapper::DataNode &node) {
 	auto it = out.manifestations_.emplace(EAction::kPoints, std::make_shared<Points>(node));
 	if (const char *idv = node.GetValue("id"); idv && *idv) { it->second->id = idv; }
@@ -1628,6 +1650,49 @@ void Area::ApplyFieldMod(const std::string &field, EFieldModOp op, double value)
 	else { err_log("ApplyFieldMod: unknown Area field [%s].", field.c_str()); }
 }
 
+void ResourceAbsorb::ApplyFieldMod(const std::string &field, EFieldModOp op, double value) {
+	if (field == "share") { share = ApplyModOp(share, op, value); }
+	else if (field == "cost") { cost = ApplyModOp(cost, op, value); }
+	else { err_log("ApplyFieldMod: unknown ResourceAbsorb field [%s].", field.c_str()); }
+}
+
+void ResourceAbsorb::Print(CharData */*ch*/, std::ostringstream &buffer) const {
+	buffer << " Resource absorb: " << kColorGrn << NAME_BY_ITEM<EResource>(resource) << kColorNrm
+		   << " share=" << kColorGrn << share << "%" << kColorNrm
+		   << " cost=" << kColorGrn << cost << kColorNrm << "\r\n";
+}
+
+ResourceAbsorbSplit SplitResourceAbsorb(int dam, double share, double cost, int available) {
+	ResourceAbsorbSplit split;
+	if (dam <= 0 || share <= 0.0) {
+		return split;
+	}
+	const int wanted = static_cast<int>(dam * std::min(share, 100.0) / 100.0);
+	if (cost <= 0.0) {
+		split.absorbed = wanted;
+		return split;
+	}
+	const int affordable = static_cast<int>(std::max(0, available) / cost);
+	split.absorbed = std::min(wanted, affordable);
+	split.spent = std::min(std::max(0, available), static_cast<int>(std::ceil(split.absorbed * cost)));
+	return split;
+}
+
+void TalentAffect::ApplyFieldMod(const std::string &field, EFieldModOp op, double value) {
+	auto mod = [op, value](int cur) { return static_cast<int>(std::lround(ApplyModOp(cur, op, value))); };
+	if (field == "base") { dur_base_ = std::max(0, mod(dur_base_)); }
+	else if (field == "min") { dur_min_ = std::max(0, mod(dur_min_)); }
+	else if (field == "max") { dur_max_ = std::max(0, mod(dur_max_)); }
+	else if (field == "skill_divisor") { dur_skill_divisor_ = std::max(0, mod(dur_skill_divisor_)); }
+	else if (field == "duration") {
+		// The whole duration: base plus every bound that is set (0 = "no clamp on that side" stays 0).
+		dur_base_ = std::max(0, mod(dur_base_));
+		if (dur_min_ > 0) { dur_min_ = std::max(0, mod(dur_min_)); }
+		if (dur_max_ > 0) { dur_max_ = std::max(0, mod(dur_max_)); }
+	}
+	else { err_log("ApplyFieldMod: unknown Affect field [%s].", field.c_str()); }
+}
+
 void Damage::ApplyFieldMod(const std::string &field, EFieldModOp op, double value) {
 	if (field == "beta") { amount_beta_ = ApplyModOp(amount_beta_, op, value); }
 	else if (field == "min") { amount_min_ = ApplyModOp(amount_min_, op, value); }
@@ -1648,6 +1713,12 @@ IAction *Action::CloneManifestation(EAction kind) {
 		case EAction::kDamage:
 			it->second = std::make_shared<Damage>(*std::static_pointer_cast<Damage>(it->second));
 			break;
+		case EAction::kAffect:
+			it->second = std::make_shared<TalentAffect>(*std::static_pointer_cast<TalentAffect>(it->second));
+			break;
+		case EAction::kResourceAbsorb:
+			it->second = std::make_shared<ResourceAbsorb>(*std::static_pointer_cast<ResourceAbsorb>(it->second));
+			break;
 		default:
 			return nullptr;   // kind not supported by op="modify" yet
 	}
@@ -1667,6 +1738,14 @@ const Area &Action::GetArea() const {
 		return *std::static_pointer_cast<Area>(manifestations_.find(EAction::kArea)->second);
 	} else {
 		throw std::runtime_error("Getting area parameters from action which has no 'area'.");
+	}
+}
+
+const ResourceAbsorb &Action::GetResourceAbsorb() const {
+	if (manifestations_.contains(EAction::kResourceAbsorb)) {
+		return *std::static_pointer_cast<ResourceAbsorb>(manifestations_.find(EAction::kResourceAbsorb)->second);
+	} else {
+		throw std::runtime_error("Getting resource-absorb parameters from action which has no 'resource_absorb'.");
 	}
 }
 

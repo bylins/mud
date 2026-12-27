@@ -34,6 +34,8 @@
 #include "gameplay/magic/magic.h"   // issue.character-affect-triggers: RunCharEventTriggers / EventContext (kKill)
 #include "gameplay/affects/affect_messages.h"   // issue.damage-change: affects::AffectActions
 #include "gameplay/abilities/talents_actions.h"  // issue.damage-change: DamageChange / kWardDamage
+#include "gameplay/abilities/ability_resources.h"
+#include "gameplay/magic/affect_actions.h"   // issue.magus-veil: PatchedAffectActions
 #include "gameplay/ai/spec_procs.h"
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/tutelar.h"
@@ -299,6 +301,73 @@ void Damage::ApplyAffectDamageChangesOf(CharData *ch, CharData *victim, EAffect 
 			if (!mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | brief); }
 			if (!mr.empty()) {
 				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | brief);
+			}
+		}
+	}
+}
+
+void Damage::ApplyResourceAbsorbs(CharData *ch, CharData *victim) {
+	if (dam <= 0 || !victim || victim->affected.empty()) {
+		return;
+	}
+	using talents_actions::EAction;
+	using talents_actions::EActionTrigger;
+	// One affect -- one absorb, however many instances of it hang on the bearer (as for damage changes).
+	BitsetFlags<EAffect> seen;
+	for (const auto &aff : victim->affected) {
+		if (!aff || aff->affect_type == EAffect::kUndefined || seen.get(aff->affect_type)) {
+			continue;
+		}
+		const EAffect at = aff->affect_type;
+		seen.set(at);
+		const auto &own = affects::AffectActions(at).list();
+		const bool has_absorb = std::any_of(own.begin(), own.end(), [](const talents_actions::Action &a) {
+			return a.GetTrigger().test(EActionTrigger::kWardDamage) && a.Contains(EAction::kResourceAbsorb);
+		});
+		if (!has_absorb) {
+			continue;
+		}
+		for (const auto &action : PatchedAffectActions(victim, at, EActionTrigger::kWardDamage)) {
+			if (dam <= 0) {
+				return;
+			}
+			if (!action.Contains(EAction::kResourceAbsorb)) {
+				continue;
+			}
+			const auto &absorb = action.GetResourceAbsorb();
+			if (!ability_resources::HasResource(victim, absorb.resource)) {
+				continue;   // nothing to pay with: the veil absorbs nothing
+			}
+			const auto split = talents_actions::SplitResourceAbsorb(dam, absorb.share, absorb.cost,
+					ability_resources::GetResource(victim, absorb.resource));
+			if (split.absorbed <= 0) {
+				continue;
+			}
+			ability_resources::ChangeResource(victim, absorb.resource, -split.spent);
+			SendToTC(victim, false, true, false,
+					 "&CПоглощение ресурсом %s: %d урона из %d оплачено %d.&n\r\n",
+					 NAME_BY_ITEM<EResource>(absorb.resource).c_str(), split.absorbed, dam, split.spent);
+			dam -= split.absorbed;
+			// The affect's transform flavor (e.g. "the veil swallowed part of the blow"). Optional.
+			using EAMT = affects::EAffectMsgType;
+			const std::string &mc = affects::AffectMsgRaw(at, EAMT::kTransformToChar);
+			const std::string &mv = affects::AffectMsgRaw(at, EAMT::kTransformToVict);
+			const std::string &mr = affects::AffectMsgRaw(at, EAMT::kTransformToRoom);
+			if (ch == victim) {
+				// Self-inflicted: only the bearer's own line, addressed to them.
+				if (!mv.empty()) {
+					act(mv.c_str(), false, victim, nullptr, victim, kToChar | kToNoBriefShields);
+				}
+				continue;
+			}
+			if (!mc.empty()) {
+				act(mc.c_str(), false, ch, nullptr, victim, kToChar | kToNoBriefShields);
+			}
+			if (!mv.empty()) {
+				act(mv.c_str(), false, ch, nullptr, victim, kToVict | kToNoBriefShields);
+			}
+			if (!mr.empty()) {
+				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | kToNoBriefShields);
 			}
 		}
 	}
@@ -836,6 +905,9 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		// чтобы не убивало обраткой
 		dam = std::min(dam, victim->get_hit() - 1);
 	}
+
+	// issue.magus-veil: the very last reduction -- a resource (the magus mana pool) pays part of the hit.
+	ApplyResourceAbsorbs(ch, victim);
 
 	dam = std::clamp(dam, 0, kMaxHits);
 	if (dam >= 0) {

@@ -448,6 +448,21 @@ bool RunCharDeathTriggers(CharData *ch, CharData *killer) {
 	return prevented;
 }
 
+std::vector<talents_actions::Action> PatchedAffectActions(CharData *bearer, EAffect type,
+														  talents_actions::EActionTrigger trig) {
+	std::vector<talents_actions::Action> list;
+	for (const auto &a : affects::AffectActions(type).list()) {
+		if (a.GetTrigger().test(trig)) {
+			list.push_back(a);
+		}
+	}
+	if (bearer && !feats::AffectTalentPatches(type).empty()) {
+		ApplyMutatingAffectPatches(list, bearer, type,
+				[trig](const talents_actions::Action &a) { return a.GetTrigger().test(trig); });
+	}
+	return list;
+}
+
 namespace {
 
 // A charmed NPC (charmie, helper) whose master is `caster`.

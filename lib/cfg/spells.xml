@@ -6840,6 +6840,25 @@
 			</action>
 		</talent_actions>
 	</spell>
+	<!-- issue.magus-veil: вуаль Нави. Служебное (kService): его не учат и не колдуют, его творит
+	     способность kNavVeil (команда "вуаль"), только на себя. Маны и плетения нет. Срок - 3 боевых
+	     раунда (kAfBattledec); способности продлевают его через talent_patch effect="kAffect"
+	     field="duration". -->
+	<spell id="kNavVeil" element="kDark" mode="kService">
+		<name val="nav veil" />
+		<misc pos="kFight" violent="N" danger="0" />
+		<mana max="0" min="0" change="0" />
+		<targets val="kTarCharRoom|kTarSelfOnly" />
+		<flags val="kMagAffects" />
+		<talent_actions>
+			<action>
+				<affects saving="kNone" resist="kImmunity" battleflag="kAfBattledec">
+					<duration base="3" skill_divisor="0" min="0" max="0" />
+					<affect id="kNavVeil" />
+				</affects>
+			</action>
+		</talent_actions>
+	</spell>
 	<spell id="kPrayer" element="kUndefined" mode="kService">
 		<name val="prayer" />
 		<misc pos="kStand" violent="N" danger="0" />

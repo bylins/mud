@@ -68,6 +68,7 @@
 		<child tag="unaffect"/>
 		<child tag="damage"/>
 		<child tag="damage_change"/>
+		<child tag="resource_absorb"/>
 		<child tag="retaliation"/>
 		<child tag="reflection"/>
 		<child tag="absorption"/>
@@ -167,6 +168,12 @@
 		<child tag="conditions"/>
 		<child tag="variation"/>
 		<child tag="flags"/>
+	</tag>
+	<tag name="resource_absorb" desc="Pay part of every incoming hit from the bearer's resource, last of all (Veil of the Beyond)">
+		<attr name="id" type="string" desc="Optional patch handle (talent_patch action/effect addressing)"/>
+		<attr name="resource" type="enum" enum="EResource" desc="The resource that pays (kMana = the magus mana pool)"/>
+		<attr name="share" type="double" min="0" max="100" desc="Percent of the hit taken from the resource"/>
+		<attr name="cost" type="double" min="0" desc="Resource points per point of damage absorbed"/>
 	</tag>
 	<tag name="variation" desc="Percent variation applied to the incoming damage">
 		<attr name="min" type="int" desc="Minimum percent"/>

@@ -39,6 +39,8 @@
     <feats remorts_for_slot="5">
         <feat id="kSecretRunes"			level="1"	remort="3"	slot="1"	inborn="0"/>
         <feat id="kMagicUser"			level="1"	remort="0"	slot="0"	inborn="1"/>
+        <!-- issue.magus-veil: врожденная с 1 уровня только на время проверки; до выкатки сделать изучаемой с нужного уровня. -->
+        <feat id="kNavVeil"			level="1"	remort="0"	slot="0"	inborn="1"/>
         <feat id="kThrifty"			level="1"	remort="0"	slot="0"	inborn="1"/>
         <feat id="kEndurance"			level="1"	remort="0"	slot="0"	inborn="1"/>
         <feat id="kFastRegen"			level="1"	remort="0"	slot="0"	inborn="1"/>

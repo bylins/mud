@@ -2429,6 +2429,9 @@
 		<message type="kOfferingToRoom" val="$n принес$q {gift} в жертву {choice}." />
 		<message type="kUnknownChoice" val="Вы можете принести жертву: {choices}." />
 	</msg_sheaf>
+	<msg_sheaf id="kNavVeil">
+		<name val="вуаль Нави" />
+	</msg_sheaf>
 	<msg_sheaf id="kPrayer">
 		<name val="молитва" />
 		<message type="kOfferingToChar" val="Вы пожертвовали {gift} на храм и вознесли молитву {choice}." />

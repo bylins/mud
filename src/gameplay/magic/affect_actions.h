@@ -25,6 +25,13 @@ ECastResult CastRoomTickActionFromActions(CharData *ch, RoomData *room, ESpell c
 										  const std::string &aff_dmg_char = "", const std::string &aff_dmg_vict = "",
 										  const std::string &aff_dmg_room = "", long damage_author = 0);
 
+// issue.magus-veil: the affect type's own actions on trigger `trig`, as a copy with the MUTATING talent
+// patches (op=modify/replace/remove/...) applied that `bearer` -- or the relative each patch names -- can
+// use. Additive patches (append/insert) are not included. For passive hooks that read an affect's actions
+// at damage time instead of running them through the cast pipeline. Defined in affect_triggers.cpp.
+std::vector<talents_actions::Action> PatchedAffectActions(CharData *bearer, EAffect type,
+														  talents_actions::EActionTrigger trig);
+
 // issue.magus-veil: the <trigger flags=> test of one kBearerDeath action -- where the caster is, who killed
 // the bearer, and who the bearer was to the caster (see EBearerDeathFlag). Defined in affect_triggers.cpp.
 bool BearerDeathConditionsMet(const BitsetFlags<talents_actions::EBearerDeathFlag> &flags,

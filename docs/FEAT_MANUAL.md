@@ -177,6 +177,7 @@ A feat with a delay before it can be used again carries `<timed>`:
 | `base` | the delay in game hours. 1–255. |
 | `min` | the delay never drops below it. Default 1; must not exceed `base`. |
 | `remort_divisor` | each `remorts / remort_divisor` shortens the delay by one hour. Default 0 — remorts do not shorten it. |
+| `charges` | uses in a row (needs `base`). Default 1. Each use adds the delay to one timer, and a use is refused once that timer would pass `charges` delays — so one charge comes back every delay. `base * charges` must fit in 255. |
 
 **Delay** = `max(min, base - remorts / remort_divisor)`. The holder's other feats can
 still adjust it with `<feat_timer_mods>` (§3.3).
@@ -328,7 +329,13 @@ them.
 </talent_patch>
 ```
 Fields are the manifestation's numeric members (`Area`: `decay`/`free_targets`/
-`max_targets`/`min_targets`/`skill_divisor`; `Damage`: `beta`/`min`/`prob`/`hits_max`).
+`max_targets`/`min_targets`/`skill_divisor`; `Damage`: `beta`/`min`/`prob`/`hits_max`;
+`Affect` (`effect="kAffect"`): the duration `base`/`min`/`max`/`skill_divisor`, or
+`duration` — base plus every set bound at once; `ResourceAbsorb`
+(`effect="kResourceAbsorb"`, on an affect's `kWardDamage` action): `share`/`cost`).
+A `kAffect` patch goes on the spell that imposes the affect (`spell="kNavVeil"`); a
+`kResourceAbsorb` patch on the affect (`affect="kNavVeil"`) and applies at damage
+time, gated on the bearer's (or `relative=`) feat.
 An unknown field is logged and ignored. `mul`/`add`/`set` pick the arithmetic.
 
 ### 4.4 The `<action>` payload

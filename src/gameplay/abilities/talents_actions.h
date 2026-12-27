@@ -35,7 +35,8 @@ enum class EAction {
 	kCreation, // data-driven object creation (issue.obj-casting); IAction-backed
 	kAlterObj, // data-driven object transform (issue.obj-casting); IAction-backed
 	kManual,   // hand-coded handler (issue.manual-cast); not an IAction -- backed by manual_handler_
-	kSideSpell // nested cast of another spell (issue.side-spell); not an IAction -- backed by side_spells_
+	kSideSpell, // nested cast of another spell (issue.side-spell); not an IAction -- backed by side_spells_
+	kResourceAbsorb // issue.magus-veil: a kWardDamage action pays part of an incoming hit from a resource
 };
 
 // issue.area-cast per-action targets: how a NON-FIRST <action> picks its targets (the first
@@ -660,6 +661,28 @@ struct AlterObj : public IAction {
 	void Print(CharData *ch, std::ostringstream &buffer) const override;
 };
 
+// issue.magus-veil: <resource_absorb resource="kMana" share="80" cost="5"/> on a kWardDamage action -- the bearer
+// pays `share` percent of every incoming hit from the resource, `cost` resource points per point of damage;
+// whatever the resource cannot cover lands on the bearer with the rest. Applied LAST, after armor,
+// absorption, magic shields and resistances (Damage::ApplyResourceAbsorbs). A bearer without the resource
+// absorbs nothing. share and cost are patchable (op="modify" effect="kResourceAbsorb" field="share|cost").
+struct ResourceAbsorb : public IAction {
+	EResource resource{EResource::kUndefined};
+	double share{0.0};   // percent of the hit taken from the resource, clamped to 0..100 when applied
+	double cost{1.0};    // resource points per point of damage absorbed; <= 0 means free
+	void Print(CharData *ch, std::ostringstream &buffer) const override;
+	void ApplyFieldMod(const std::string &field, EFieldModOp op, double value) override;
+};
+
+// The split of one hit under a ResourceAbsorb: `absorbed` damage points are paid with `spent` resource
+// points, the rest of the hit (dam - absorbed) lands on the bearer.
+struct ResourceAbsorbSplit {
+	int absorbed{0};
+	int spent{0};
+};
+// share/cost as in ResourceAbsorb; `available` is the bearer's current amount of the resource.
+[[nodiscard]] ResourceAbsorbSplit SplitResourceAbsorb(int dam, double share, double cost, int available);
+
 // A spell affect described in data (issue #3334): the <affects> talent action.
 // It stores the affect identity (spell)/saving/resist, the duration parameters
 // (one duration for all applies), the affect flags (EAffFlag, common to all
@@ -693,6 +716,9 @@ class TalentAffect : public IAction {
 
 	explicit TalentAffect(parser_wrapper::DataNode &node);
 	void Print(CharData *ch, std::ostringstream &buffer) const override;
+	// issue.magus-veil: op="modify" effect="kAffect" -- the duration fields: base / min / max / skill_divisor,
+	// and "duration", which shifts base and every set (non-zero) bound together.
+	void ApplyFieldMod(const std::string &field, EFieldModOp op, double value) override;
 
 	[[nodiscard]] ESaving GetSaving() const { return saving_; }
 	[[nodiscard]] EResist GetResist() const { return resist_; }
@@ -913,6 +939,7 @@ class Action {
 	[[nodiscard]] const Summon &GetSummon() const;
 	[[nodiscard]] const Creation &GetCreation() const;
 	[[nodiscard]] const AlterObj &GetAlterObj() const;
+	[[nodiscard]] const ResourceAbsorb &GetResourceAbsorb() const;
 	[[nodiscard]] const Points &GetPoints() const;
 	[[nodiscard]] const TalentAffect &GetAffect() const;
 	[[nodiscard]] const TalentUnaffect &GetUnaffect() const;
@@ -990,6 +1017,7 @@ class Actions {
 	static void ParseCreation(Action &out, parser_wrapper::DataNode &node);
 	static void ParseAlterObj(Action &out, parser_wrapper::DataNode &node);
 	static void ParsePoints(Action &out, parser_wrapper::DataNode &node);
+	static void ParseResourceAbsorb(Action &out, parser_wrapper::DataNode &node);
 	static void ParseAffect(Action &out, parser_wrapper::DataNode &node);
 	static void ParseUnaffect(Action &out, parser_wrapper::DataNode &node);
 	static void ParseFlagCondition(FlagCondition &cond, parser_wrapper::DataNode &node);

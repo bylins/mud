@@ -21,6 +21,7 @@ test_sources = files(
     'skills.flags.cpp',
     'spell.action_choice.cpp',
     'bearer_death.cpp',
+    'magus_veil.cpp',
     'interpreter.command_shadowing.cpp',
     'socials.loader.cpp',
     'subcmd_resolver.cpp',

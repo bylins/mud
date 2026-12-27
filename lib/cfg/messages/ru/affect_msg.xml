@@ -532,6 +532,16 @@
 	<msg_sheaf id="kClawWounds">
 		<message type="kShortDesc" val="раны от когтей" />
 	</msg_sheaf>
+	<msg_sheaf id="kNavVeil">
+		<message type="kAffImposedToRoom" val="Серая пелена Нави окутала $n3." />
+		<message type="kAffImposedToChar" val="Вы набросили на себя вуаль Нави." />
+		<message type="kAffExpiredToChar" val="Вуаль Нави истаяла." />
+		<message type="kAffExpiredToRoom" val="Серая пелена вокруг $n1 истаяла." />
+		<message type="kShortDesc" val="вуаль Нави" />
+		<message type="kTransformToChar" val="Вуаль Нави вокруг $N1 поглотила часть вашего удара." />
+		<message type="kTransformToVict" val="Вуаль Нави поглотила часть удара, выпив вашу силу." />
+		<message type="kTransformToRoom" val="Вуаль Нави вокруг $N1 поглотила часть удара $n1." />
+	</msg_sheaf>
 	<msg_sheaf id="kCorrodedArmor">
 		<message type="kShortDesc" val="разъеденный доспех" />
 	</msg_sheaf>

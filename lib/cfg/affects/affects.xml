@@ -576,6 +576,19 @@
 	<affect id="kClawWounds">
 		<flags val="kAfBattledec|kAfCurable" />
 	</affect>
+	<!-- issue.magus-veil: вуаль Нави. Последним шагом расчета урона (после брони, поглощения, щитов и
+	     сопротивлений) share процентов удара платится ресурсом носителя, cost единиц ресурса за единицу
+	     урона; что ресурс не покрыл, ложится на носителя вместе с остальным. У кого нет маны, тот ничего
+	     не поглощает; кончилась мана - вуаль висит, но не поглощает. Срок в боевых раундах. -->
+	<affect id="kNavVeil">
+		<flags val="kAfBattledec|kAfUpdateDuration|kAfBuff" />
+		<actions>
+			<action>
+				<trigger val="kWardDamage" />
+				<resource_absorb resource="kMana" share="80" cost="5" />
+			</action>
+		</actions>
+	</affect>
 	<affect id="kCorrodedArmor">
 		<flags val="kAfBattledec|kAfCurable" />
 	</affect>

@@ -166,6 +166,10 @@ class Damage {
   // damage (kMagicReflect) to stop a Process->Process bounce. DealReflectPool deals the pool: passive hits
   // right away, active ones after the main pipeline.
   void ApplyRetaliations(CharData *ch, CharData *victim);
+  // issue.magus-veil: the LAST incoming-damage step (after armor, absorption, magic shields and resistances):
+  // each kWardDamage <resource_absorb> on the victim pays its share of the hit from the victim's resource
+  // (e.g. the Veil of the Beyond, from the magus mana pool). Feat patches of the bearer apply.
+  void ApplyResourceAbsorbs(CharData *ch, CharData *victim);
   void DealReflectPool(CharData *ch, CharData *victim, bool passive);
 
   // issue.damage-change: one accumulated thorns contribution (a <retaliation> that fired). Dealt back to

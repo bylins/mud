@@ -35,6 +35,12 @@ int IsTimedBySkill(CharData *ch, ESkill id);
 // nothing was spent).
 int RestoreSkillCharges(CharData *ch, ESkill skill, int count);
 
+// issue.magus-veil: a feat with <timed base= charges="N"/> in feats.xml can be used N times in a row (see
+// feat_timer.h). Uses left now; 0 for a feat without a <timed base>. A plain timed feat has one charge.
+[[nodiscard]] int FeatChargesLeft(CharData *ch, EFeat feat);
+// Spends one use: adds the feat's delay to its timer. Returns false and changes nothing if none is left.
+bool SpendFeatCharge(CharData *ch, EFeat feat);
+
 #endif // BYLINS_SRC_GAMEPLAY_ABILITIES_TIMED_ABILITIES_H_
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

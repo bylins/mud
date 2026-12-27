@@ -402,6 +402,9 @@
 	<msg_sheaf id="kInbornMagic">
 		<name val="ратный дар" />
 	</msg_sheaf>
+	<msg_sheaf id="kNavVeil">
+		<name val="вуаль Нави" />
+	</msg_sheaf>
 	<msg_sheaf id="kTactician">
 		<name val="десяцкий" />
 	</msg_sheaf>

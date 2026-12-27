@@ -334,6 +334,17 @@ Inside an `<action>`, the same stages as a spell (Spell Manual §5–8), plus:
   is gone). The bearer's apply value is a total, so such a change also fires for a bare AFF
   flag with no affect node (blink from a feat). `msg="always"` shows the `kTransformTo*`
   messages in brief-shields mode too.
+* `<resource_absorb resource="kMana" share="80" cost="5"/>` — **`kWardDamage`**: the
+  bearer pays `share` percent of every incoming hit from an ability resource, `cost`
+  resource points per point of damage (the Veil of the Beyond, `kNavVeil`). It runs
+  **last** — after armor, absorption, magic shields, resistances and the damage
+  changes — right before the hit lands. Whatever the resource can't cover lands on
+  the bearer with the rest of the hit. A bearer without the resource (anyone but a
+  magus for `kMana`) absorbs nothing; one with an empty pool keeps the affect, it just
+  absorbs nothing. The `kTransformTo*` messages (§6) fire when part of a hit is
+  absorbed. The bearer's feats can tune it: `<talent_patch affect="kNavVeil"
+  op="modify" effect="kResourceAbsorb"><modify field="share" add="10"/>` (fields
+  `share`/`cost`, Feat Manual §4.3).
 * `<retaliation>` — **`kWardDamage`**: reflect a percent of the hit back to the
   attacker (`<conditions>`, `<percent min= max= npc_bonus= boss_bonus=>`,
   `<element type=>`; optional `passive=`, `prob=`).

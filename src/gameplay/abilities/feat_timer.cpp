@@ -31,9 +31,10 @@ FeatTimer ParseTimer(parser_wrapper::DataNode &node) {
 	timer.has_base = ReadTimerAttr(node, "base", timer.base);
 	const bool has_min = ReadTimerAttr(node, "min", timer.min);
 	const bool has_divisor = ReadTimerAttr(node, "remort_divisor", timer.remort_divisor);
+	const bool has_charges = ReadTimerAttr(node, "charges", timer.charges);
 	if (!timer.has_base) {
-		if (has_min || has_divisor) {
-			throw std::runtime_error("min and remort_divisor need base");
+		if (has_min || has_divisor || has_charges) {
+			throw std::runtime_error("min, remort_divisor and charges need base");
 		}
 		return timer;
 	}
@@ -48,6 +49,12 @@ FeatTimer ParseTimer(parser_wrapper::DataNode &node) {
 	}
 	if (timer.remort_divisor < 0) {
 		throw std::runtime_error("remort_divisor must not be negative");
+	}
+	if (timer.charges < 1) {
+		throw std::runtime_error("charges must be at least 1");
+	}
+	if (timer.base * timer.charges > FeatTimer::kMaxDelay) {
+		throw std::runtime_error("base * charges must not exceed " + std::to_string(FeatTimer::kMaxDelay));
 	}
 	return timer;
 }
@@ -66,10 +73,11 @@ std::string FeatTimer::Describe() const {
 	if (!has_base) {
 		return "set in code";
 	}
+	const std::string uses = (charges > 1) ? fmt::format(", {} charges", charges) : std::string{};
 	if (remort_divisor > 0) {
-		return fmt::format("{} - {} hours, at least {}", base, RemortsShare(remort_divisor), min);
+		return fmt::format("{} - {} hours, at least {}{}", base, RemortsShare(remort_divisor), min, uses);
 	}
-	return fmt::format("{} hours", base);
+	return fmt::format("{} hours{}", base, uses);
 }
 
 std::optional<FeatTimer> FeatTimer::Parse(parser_wrapper::DataNode &node, EFeat owner) {

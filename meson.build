@@ -815,6 +815,7 @@ main_sources = files(
   'src/gameplay/economics/currencies.cpp',
   'src/gameplay/skills/spell_capable.cpp',
   'src/gameplay/skills/lightwalk.cpp',
+  'src/gameplay/skills/nav_veil.cpp',
   'src/gameplay/skills/death_rage.cpp',
   'src/gameplay/skills/animal_master.cpp',
   'src/gameplay/skills/fit.cpp',
