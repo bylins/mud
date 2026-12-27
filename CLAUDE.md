@@ -214,16 +214,22 @@ Access world state via `MUD::` namespace functions:
 3. Hook into skill system via `SkillRollCheck()` or direct calls
 4. Add the `.cpp` to the appropriate sources list in `meson.build`
 
-### Vedun value help (`cfg/messages/ru/vedun_help.xml`)
-The Vedun editor explains the values of its pick-lists (`? NAME` at a value prompt) from
-`lib/cfg/messages/ru/vedun_help.xml`: `<list id="EAffFlag">` → `<item id="kAfBattledec" val="…"/>`.
-The texts say what the engine *does* with a token, so they are part of the code:
-- changing what a listed token does (an affect flag, an action trigger, a hit flag, a handler…) —
-  update its text in the same change;
-- adding a token to a list the file describes — add its text;
-- renaming or removing a token — rename or remove its entry. The test
+### Vedun help (`cfg/messages/ru/vedun_help.xml`)
+The Vedun editor explains what things mean (`?` in its menus and prompts) from
+`lib/cfg/messages/ru/vedun_help.xml`:
+- values of its pick-lists: `<list id="EAffFlag">` → `<item id="kAfBattledec" val="…"/>`;
+- tags and attributes of the editable configs: `<scheme id="spells">` →
+  `<tag id="action" val="…">` → `<attr id="target" val="…"/>` (`parent=` when the scheme defines
+  the tag for one parent only; `<scheme id="*">` holds texts shared by every scheme).
+
+The texts say what the engine *does*, so they are part of the code:
+- changing what a listed token, a config tag or an attribute does (an affect flag, an action
+  trigger, a handler, how a value is read or what its default is…) — update its text in the same
+  change;
+- adding a token, a tag or an attribute the file describes — add its text;
+- renaming or removing one — rename or remove its entry. The test
   `VedunHelp.ShippedHelpMatchesTheEditorLists` (and the boot-time scheme lint) fails on entries that
-  name a list or a value that no longer exists.
+  name a list, a value, a scheme, a tag or an attribute that no longer exists.
 
 The lists themselves are registered in `src/engine/olc/vedun/enum_registry.cpp`. Texts are Russian;
 another language gets its own copy of the file in `messages/<lang>/`.

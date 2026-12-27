@@ -327,22 +327,64 @@ std::string FieldList(const AttrDef *ad) {
 	return enumish ? ad->enum_type : "";
 }
 
-// Handle a value-prompt line that starts with '?': "?" pages the list with its descriptions, "? X"
-// explains one value. Returns false when the line is not a help request.
-bool HandleHelpRequest(DescriptorData *d, const AttrDef *ad, const std::string &line) {
+// The scheme the session edits by: its stem is the data file's (spells.xml -> spells.scheme).
+std::string SchemeId(const Session &s) {
+	return s.file.stem().string();
+}
+
+// What attribute `attr` of `tag` (under `parent`) does: the vedun_help.xml text, else the scheme's
+// short desc.
+std::string AttrHelpText(const Session &s, const std::string &tag, const std::string &parent,
+						 const std::string &attr) {
+	if (const std::string *text = Help().AttrText(SchemeId(s), tag, parent, attr)) {
+		return *text;
+	}
+	const TagDef *def = s.scheme.FindTag(tag, parent);
+	const AttrDef *ad = def ? def->FindAttr(attr) : nullptr;
+	return (ad && !ad->desc.empty()) ? ad->desc : "(no description)";
+}
+
+// What tag `tag` (under `parent`) is for, then each of its attributes and children.
+std::string TagHelpBlock(const Session &s, const std::string &tag, const std::string &parent) {
+	const TagDef *def = s.scheme.FindTag(tag, parent);
+	const std::string *text = Help().TagText(SchemeId(s), tag, parent);
+	std::string out = fmt::format("&c<{}>&n: {}\r\n", RawText(tag),
+		text ? RawText(*text) : (def && !def->desc.empty() ? RawText(def->desc) : std::string("(no description)")));
+	if (def == nullptr) {
+		return out;
+	}
+	for (const auto &ad : def->attrs) {
+		out += fmt::format("  &g{}&n - {}\r\n", RawText(ad.name), RawText(AttrHelpText(s, tag, parent, ad.name)));
+	}
+	for (const auto &cd : def->children) {
+		const TagDef *kd = s.scheme.FindTag(cd.tag, tag);
+		const std::string *kt = Help().TagText(SchemeId(s), cd.tag, tag);
+		out += fmt::format("  &c<{}>&n - {}\r\n", RawText(cd.tag),
+			kt ? RawText(*kt) : (kd && !kd->desc.empty() ? RawText(kd->desc) : std::string("(no description)")));
+	}
+	return out;
+}
+
+// Handle a value-prompt line that starts with '?': "?" tells what the field does and pages its value
+// list with descriptions, "? X" explains one value. Returns false when the line is not a help request.
+bool HandleHelpRequest(DescriptorData *d, const std::string &line) {
 	if (line.empty() || line.front() != '?') {
 		return false;
 	}
 	auto *ch = d->character.get();
+	const auto &s = *d->vedun_session;
+	const TagDef *td = CurrentTagDef(s);
+	const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
 	const std::string list = FieldList(ad);
-	if (list.empty()) {
-		SendMsgToChar(ad && !ad->desc.empty()
-			? fmt::format("{}\r\n", RawText(ad->desc))
-			: std::string("(no value list for this field)\r\n"), ch);
-		return true;
-	}
 	std::string token = line.substr(1);
 	token.erase(0, token.find_first_not_of(" \t"));
+	if (token.empty() || list.empty()) {
+		SendMsgToChar(fmt::format("&c{}&n: {}\r\n", RawText(s.edit_attr),
+			RawText(AttrHelpText(s, s.path.back().GetName(), ParentTagName(s), s.edit_attr))), ch);
+	}
+	if (list.empty()) {
+		return true;
+	}
 	if (token.empty()) {
 		PageEnumList(d, list, ad->type != FieldType::kList);
 	} else {
@@ -445,7 +487,7 @@ void RenderAddChild(DescriptorData *d) {
 	table_wrapper::DecorateNoBorderTable(ch, table);
 	StyleColumns(table);
 	PrintRawTable(ch, table);
-	SendMsgToChar("\r\nType a number (or the tag name) to add it.  &Wc&n) cancel\r\n", ch);
+	SendMsgToChar("\r\nType a number (or the tag name) to add it.  &W?&n N) explain N   &Wc&n) cancel\r\n", ch);
 }
 
 // The delete-child menu: the current node's children, numbered. A number removes that child.
@@ -619,7 +661,7 @@ void Render(DescriptorData *d) {
 	if (has_kids) {
 		menu += "   &Wd&n) delete child   &Wm&n) move child";
 	}
-	menu += "   &W?&n N) explain   &Ws&n) save   &Wu&n) up   &Wq&n) quit\r\n";
+	menu += "   &W?&n) explain   &W?&n N) explain N   &Ws&n) save   &Wu&n) up   &Wq&n) quit\r\n";
 	SendMsgToChar(menu, ch);
 }
 
@@ -768,11 +810,8 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 		SendMsgToChar("&YRemoved control or invisible characters from the value.&n\r\n", ch);
 		value = TrimmedToken(cleaned.c_str());
 	}
-	{
-		const TagDef *td = CurrentTagDef(s);
-		if (HandleHelpRequest(d, td ? td->FindAttr(s.edit_attr) : nullptr, value)) {
-			return;
-		}
+	if (HandleHelpRequest(d, value)) {
+		return;
 	}
 	if (value.empty() || value == ".") {
 		SendMsgToChar("Cancelled.\r\n", ch);
@@ -906,6 +945,15 @@ void ParseAddChild(DescriptorData *d, char *arg) {
 		s.mode = Mode::kBrowse;
 		SendMsgToChar("&RNothing can be added here.&n\r\n", ch);
 		Render(d);
+		return;
+	}
+	if (token.front() == '?') {
+		const std::size_t pick = static_cast<std::size_t>(atoi(token.c_str() + 1));
+		if (pick >= 1 && pick <= addable.size()) {
+			SendMsgToChar(TagHelpBlock(s, addable[pick - 1]->tag, s.path.back().GetName()), ch);
+		} else {
+			SendMsgToChar("Type &W? N&n to explain child N.\r\n", ch);
+		}
 		return;
 	}
 	const ChildDef *picked = nullptr;
@@ -1078,17 +1126,33 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 		ShowElement(d);
 		return;
 	}
-	// "? N": what attribute N is for and what its current value(s) mean.
+	// "?": what this tag, its attributes and children are for. "? N": what row N is for -- an
+	// attribute (with what its current value(s) mean) or a child tag.
 	if (*arg == '?') {
+		const std::string tag = s.path.back().GetName();
+		const char *rest = arg + 1;
+		while (*rest == ' ') {
+			++rest;
+		}
+		if (*rest == '\0') {
+			page_string(d, TagHelpBlock(s, tag, ParentTagName(s)));
+			return;
+		}
 		const auto rows = AttrRows(s);
-		const int n = atoi(arg + 1);
-		if (n < 1 || n > static_cast<int>(rows.size())) {
-			SendMsgToChar("Type &W? N&n to explain attribute N and its current value.\r\n", ch);
+		const auto kids = ChildrenOf(s.path.back());
+		const int n = atoi(rest);
+		const int num_attrs = static_cast<int>(rows.size());
+		if (n > num_attrs && n <= num_attrs + static_cast<int>(kids.size())) {
+			SendMsgToChar(TagHelpBlock(s, kids[n - num_attrs - 1].GetName(), tag), ch);
+			return;
+		}
+		if (n < 1 || n > num_attrs) {
+			SendMsgToChar("Type &W?&n to explain this tag, or &W? N&n to explain row N.\r\n", ch);
 			return;
 		}
 		const AttrRow &row = rows[n - 1];
 		SendMsgToChar(fmt::format("&c{}&n: {}\r\n", RawText(row.name),
-			row.def && !row.def->desc.empty() ? RawText(row.def->desc) : std::string("(no description)")), ch);
+			RawText(AttrHelpText(s, tag, ParentTagName(s), row.name))), ch);
 		if (const std::string list = FieldList(row.def); !list.empty() && row.present) {
 			for (const auto &token : ParsePipeSet(row.value)) {
 				if (token != "*") {
@@ -1521,7 +1585,7 @@ void LintSchemes() {
 		}
 		// The value descriptions must name real lists and members: a renamed flag leaves a stale entry.
 		if (entry.what == "vedunhelp") {
-			for (const auto &problem : CheckHelp(doc)) {
+			for (const auto &problem : CheckHelp(doc, EditorSchemes())) {
 				log("Vedun help lint: %s", problem.c_str());
 			}
 		}
