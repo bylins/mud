@@ -43,6 +43,7 @@ test_sources = files(
     'appear.equipment.stealth.cpp',
     'fight.switch_on_leave.cpp',
     'room_capacity.cpp',
+    'olc.medit_ability_preview.cpp',
     'register.by_email.cpp',
     'charm.bond.extend.cpp',
     'char.offline_timer.cpp',

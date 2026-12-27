@@ -828,8 +828,11 @@ struct WeaponApplies weapon_app[kBaseStatTableSize] = {};
 
 namespace {
 
-// Имена ролей моба для показа. Порядок здесь -- это НОМЕРА БИТ в CharData::role_ (бит 0 =
-// "босс"), а не значения EMobClass: в перечислении первым стоит kUndefined, и значение роли
+// Имена ролей моба для показа -- токены классов (#4428): игрокам роли не видны, а так в stat,
+// medit, liblist и DG %mob.role% роль называется так же, как класс в mob_classes.xml и
+// в Lua (ch.roles). Совпадение с NAME_BY_ITEM<EMobClass> проверяет тест MobRoles.EveryRoleHasDisplayName.
+// Порядок здесь -- это НОМЕРА БИТ в CharData::role_ (бит 0 =
+// kBoss), а не значения EMobClass: в перечислении первым стоит kUndefined, и значение роли
 // на единицу больше её бита. Печать (stat, liblist, medit, админ-API) ходит по битам и берёт
 // имя по тому же номеру, а код, которому нужна конкретная роль, обязан брать индекс через
 // RoleBit(EMobClass). Две нумерации по одним и тем же битам уже разошлись однажды --
@@ -838,17 +841,17 @@ namespace {
 // Имя переменной досталось от рас копипастой, к расам таблица отношения не имеет.
 const char *tmp_npc_race_types[] =
 	{
-		"босс",
-		"треш",
-		"танк",
-		"мели-дамагер",
-		"лучник",
-		"тать",
-		"маг-дамагер",
-		"маг-суппорт",
-		"хилер",
-		"боец-маг",
-		"маг-боец"
+		"kBoss",
+		"kTrash",
+		"kTank",
+		"kMeleeDmg",
+		"kArcher",
+		"kRogue",
+		"kMageDmg",
+		"kMageBuff",
+		"kHealer",
+		"kFighterMage",
+		"kMageFighter"
 	};
 
 } //namespace

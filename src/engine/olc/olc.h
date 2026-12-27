@@ -12,6 +12,8 @@
 #define _OLC_H_
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "engine/db/db.h"
 #include "engine/structs/structs.h"
@@ -72,6 +74,12 @@ void cleanup_olc(DescriptorData *d, int cleanup_type);
 void disp_planes_values(DescriptorData *d, const char *names[], short num_column);
 void olc_add_to_save_list(int zone, int type);
 void olc_remove_from_save_list(int zone, int type);
+
+// Сколько умений или заклинаний моба показывает главное меню medit (#4428).
+inline constexpr std::size_t kMeditAbilityPreviewSize{5};
+// Строка главного меню medit по списку "название (значение)": первые kMeditAbilityPreviewSize через
+// запятую, в конце точка, если показаны все, или многоточие, если есть еще; пустой список -- "нет".
+std::string MeditAbilityPreview(const std::vector<std::string> &entries);
 
 // Запись зоны в legacy-формате. Куда писать, знает files (#3301); зовёт их только
 // LegacyWorldDataSource.
