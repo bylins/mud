@@ -15,6 +15,7 @@
 #include "gameplay/communication/social.h"        // ESocialMsg + NAMES_OF
 #include "gameplay/fight/fight_messages.h"     // EFightMsg/EDamageSource + NAMES_OF
 #include "gameplay/classes/classes_constants.h"   // ECharClass + NAME_BY_ITEM
+#include "gameplay/classes/mob_classes_info.h"    // mob_classes scheme: group / combat stat names
 #include "gameplay/economics/currencies.h"         // currency text_ids -> ECurrencyId
 #include "gameplay/economics/shop_ext.h"            // shop item-set ids -> ShopItemSetId
 #include "engine/db/global_objects.h"              // MUD::Currencies()
@@ -27,6 +28,7 @@
 #include "gameplay/affects/obj_affects.h"     // obj_affects::EObjAffect + NAMES_OF
 #include "gameplay/affects/equipment_affects.h"  // EEquipmentAffect + NAMES_OF
 #include "gameplay/affects/room_affect_messages.h"  // ERoomAffectMsgType + NAMES_OF (room_affect_msg scheme)
+#include "gameplay/abilities/ability_resources.h"
 #include "gameplay/skills/skills.h"           // ESkill + NAMES_OF
 #include "engine/core/config.h"               // ECommonMsg + NAMES_OF
 
@@ -82,6 +84,7 @@ void RegisterEditorEnums() {
 	registry.Register<EItemMode>("EItemMode");
 	registry.Register<EAffFlag>("EAffFlag");
 	registry.Register<ESkill>("ESkill");
+	registry.Register<EResource>("EResource");   // issue.magus-veil: <points><resource id=>
 	registry.Register<EBaseStat>("EBaseStat");
 	registry.Register<ESaving>("ESaving");
 	registry.Register<EResist>("EResist");
@@ -112,11 +115,26 @@ void RegisterEditorEnums() {
 	registry.RegisterNames("EActionTrigger",
 		{"kPulse", "kBattlePulse", "kEnter", "kEnterPC", "kEnterNPC", "kPick", "kUnlock", "kOpen",
 		 "kClose", "kLock", "kPreHit", "kPostHit", "kWardAttack", "kKill", "kExpired", "kDispell", "kPoints",
-		 "kWardDamage", "kDeath", "kWeaponHit", "kDecay", "kGet", "kDrop", "kEquip", "kUnequip"});
+		 "kWardDamage", "kDeath", "kWeaponHit", "kDecay", "kGet", "kDrop", "kEquip", "kUnequip", "kBearerDeath"});
+	// issue.magus-veil: <trigger flags=> of a kBearerDeath action (kBearerDeathFlagByName in talents_actions.cpp).
+	registry.RegisterNames("EBearerDeathFlag", {"kCasterInRoom", "kCasterInZone", "kCasterInWorld",
+		"kKilledByCaster", "kKilledByAlly", "kKilledByOther", "kBearerForeign", "kBearerAlly"});
 	registry.RegisterNames("EActionBase", {"kDamage", "kPoints", "kAffects", "kDispelled", "kCompetence"});
 	registry.RegisterNames("EAlign", {"kGood", "kEvil", "kNeutral"});
 	// <misc violent> is stored as the literal Y/N/A the spell loader parses into EViolent.
 	registry.RegisterNames("EViolent", {"Y", "N", "A"});
+	// mob_classes scheme. EMobClass has no NAMES_OF map; kTotal is the end sentinel.
+	{
+		std::vector<std::string> mob_classes;
+		for (auto mob_class = EMobClass::kUndefined; mob_class < EMobClass::kTotal; ++mob_class) {
+			mob_classes.push_back(NAME_BY_ITEM<EMobClass>(mob_class));
+		}
+		registry.RegisterNames("EMobClass", mob_classes);
+	}
+	registry.RegisterNames("EMobParamGroup", mob_classes::ParamGroupNames());
+	registry.RegisterNames("EMobGroupMode", {"floor", "exact"});
+	registry.RegisterNames("EMobCombatStat", mob_classes::CombatStatNames());
+	registry.RegisterNames("ENpcResist", {"kMagicResist", "kPhysicResist", "kAffectResist"});
 	// issue.vedun-hotfix #4: ERoomFlag has no NAMES_OF map (multi-int Bitvector with bit-group markers
 	// + exit/sector tokens mixed in), so register the room-flag subset by name for the <room_flags>
 	// flagset menu/validation (flagsets key on member names, not values).

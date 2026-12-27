@@ -121,11 +121,11 @@ void show_wizdom(CharData *ch, int bitset) {
 					min = sec / 60;
 					sec %= 60;
 					if (min > 99)
-						sprintf(timestr, "&g%5d&n", min);
+						snprintf(timestr, sizeof(timestr), "&g%5d&n", min);
 					else
 						snprintf(timestr, sizeof(timestr), "&g%2d:%02d&n", min, sec);
 				} else {
-					sprintf(timestr, "&r    -&n");
+					snprintf(timestr, sizeof(timestr), "&r    -&n");
 				}
 			}
 

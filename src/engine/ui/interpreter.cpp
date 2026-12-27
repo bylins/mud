@@ -151,7 +151,6 @@
 #include "engine/ui/cmd/do_time.h"
 #include "engine/ui/cmd/do_retreat.h"
 #include "engine/ui/cmd/do_sleep.h"
-#include "engine/ui/cmd/do_telegram.h"
 #include "engine/ui/cmd/do_learn.h"
 #include "engine/ui/cmd/do_features.h"
 #include "engine/ui/cmd/do_skills.h"
@@ -215,6 +214,7 @@
 #include "gameplay/skills/ironwind.h"
 #include "gameplay/skills/kick.h"
 #include "gameplay/skills/lightwalk.h"
+#include "gameplay/skills/nav_veil.h"
 #include "gameplay/skills/manadrain.h"
 #include "gameplay/skills/mighthit.h"
 #include "gameplay/skills/multyparry.h"
@@ -257,10 +257,6 @@
 #include "gameplay/classes/recalc_mob_params_by_vnum.h"
 #include "alias.h"
 #include "engine/db/player_index.h"
-
-#if defined WITH_SCRIPTING
-#include "scripting.hpp"
-#endif
 
 #ifndef WIN32
 #include <sys/socket.h>
@@ -414,6 +410,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"вскочить", EPosition::kFight, do_horseon, 0, 0, 500},
 		{"встать", EPosition::kRest, do_stand, 0, 0, 500},
 		{"вспомнить", EPosition::kDead, do_remember_char, 0, 0, 0},
+		{"вуаль", EPosition::kFight, DoNavVeil, 0, 0, -1},
 		{"выбросить", EPosition::kRest, DoDrop, 0, 0 /*SCMD_DONATE */ , 300},
 		{"выследить", EPosition::kStand, do_track, 0, 0, 500},
 		{"вылить", EPosition::kStand, do_pour, 0, kScmdPour, 500},
@@ -583,6 +580,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"перевоплотиться", EPosition::kStand, DoRemort, 0, 1, -1},
 		{"перелить", EPosition::kStand, do_pour, 0, kScmdPour, 500},
 		{"пересчитатьзону", EPosition::kDead, do_recalc_zone, kLvlImmortal, 0, 0},
+		{"перебалансировать", EPosition::kDead, do_rebalance_zone, kLvlImmortal, 0, 0},
 		{"перешить", EPosition::kRest, DoFit, 0, kScmdMakeOver, 500},
 		{"пить", EPosition::kRest, DoDrink, 0, kScmdDrink, 400},
 		{"писать", EPosition::kStand, do_write, 1, 0, -1},
@@ -692,7 +690,6 @@ cpp_extern const struct command_info cmd_info[] =
 		{"стиль", EPosition::kRest, DoStyle, 0, 0, 0},
 		{"строка", EPosition::kDead, do_display, 0, 0, 0},
 		{"счет", EPosition::kDead, DoScore, 0, 0, 0},
-		{"телега", EPosition::kDead, do_telegram, 0, 0, -1},
 		{"тень", EPosition::kFight, DoThrow, 0, kScmdShadowThrow, -1},
 		{"титул", EPosition::kDead, TitleSystem::do_title, 0, 0, 0},
 		{"трусость", EPosition::kDead, do_wimpy, 0, 0, 0},
@@ -797,6 +794,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"gold", EPosition::kRest, do_gold, 0, 0, 0},
 		{"money", EPosition::kRest, do_money, 0, 0, 0},
 		{"glide", EPosition::kStand, DoLightwalk, 0, 0, 0},
+		{"navveil", EPosition::kFight, DoNavVeil, 0, 0, -1},
 		{"glory", EPosition::kRest, GloryConst::do_glory, kLvlImplementator, 0, 0},
 		{"glorytemp", EPosition::kRest, DoGlory, kLvlBuilder, 0, 0},
 		{"gossip", EPosition::kRest, do_gen_comm, 0, kScmdGossip, -1},
@@ -874,6 +872,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"qui", EPosition::kSleep, do_quit, 0, 0, 0},
 		{"quit", EPosition::kSleep, do_quit, 0, kScmdQuit, -1},
 		{"read", EPosition::kRest, DoLook, 0, kScmdRead, 200},
+		{"rebalance", EPosition::kDead, do_rebalance_zone, kLvlImmortal, 0, 0},
 		{"receive", EPosition::kStand, do_specword, 1, static_cast<int>(specials::ESpecial::kMail), -1},
 		{"recipes", EPosition::kRest, do_recipes, 0, 0, 0},
 		{"recite", EPosition::kRest, do_employ, 0, SCMD_RECITE, 500},
@@ -933,7 +932,6 @@ cpp_extern const struct command_info cmd_info[] =
 		{"imlog", EPosition::kDead, DoSyslog, kLvlBuilder, IMLOG, 0},
 		{"take", EPosition::kRest, do_get, 0, 0, 500},
 		{"taste", EPosition::kRest, do_eat, 0, kScmdTaste, 500},
-		{"telegram", EPosition::kDead, do_telegram, kLvlImmortal, 0, -1},
 		{"teleport", EPosition::kDead, DoTeleport, kLvlGreatGod, 0, -1},
 		{"tell", EPosition::kRest, do_tell, 0, 0, -1},
 		{"throwout", EPosition::kFight, DoThrowout, 0, 0, 0},
@@ -1153,12 +1151,6 @@ void command_interpreter(CharData *ch, char *argument) {
 			return;    // command trigger took over
 		}
 	}
-
-#if defined WITH_SCRIPTING
-	// Try scripting
-  if (scripting::execute_player_command(ch, arg, line))
-  return;
-#endif
 
 	// otherwise, find the command
 	for (cmd = 0; *cmd_info[cmd].command != '\n'; cmd++) {

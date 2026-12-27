@@ -12,6 +12,8 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
+
 namespace skill_cap {
 
 namespace {
@@ -123,6 +125,10 @@ const SkillCapCfg &Cfg() {
 
 int RemortCap(int remort_count) {
 	return g_cfg.start + remort_count * g_cfg.remort_increment;
+}
+
+int LevelCap(int remort_count, int level) {
+	return RemortCap(remort_count) * std::clamp(level, 0, g_cfg.full_level) / g_cfg.full_level;
 }
 
 } // namespace skill_cap

@@ -50,6 +50,8 @@
 #include <fmt/format.h>
 #include <fmt/printf.h>
 #include "gameplay/mechanics/sight.h"
+#include "gameplay/mechanics/room_capacity.h"
+#include "gameplay/mechanics/luck.h"
 
 
 std::string print_special(CharData *mob) {
@@ -203,11 +205,13 @@ void do_stat_character(CharData *ch, CharData *k, const int virt) {
 	} else {
 		std::string str;
 		if (k->get_role_bits().any()) {
-			print_bitset(k->get_role_bits(), npc_role_types, ",", str);
+			print_bitset(k->get_role_bits(), npc_role_types, ", ", str);
 		} else {
 			str += "нет";
 		}
-		SendMsgToChar(ch, "Роли NPC: %s%s%s", kColorCyn, str.c_str(), kColorNrm);
+		// Роли -- отдельной строкой: в общей строке с уровнем их не видно.
+		SendMsgToChar(ch, "Роли: %s%s%s\r\n", kColorCyn, str.c_str(), kColorNrm);
+		SendMsgToChar("NPC", ch);
 	}
 
 	std::string group_exp;
@@ -278,7 +282,7 @@ void do_stat_character(CharData *ch, CharData *k, const int virt) {
 	SendMsgToChar(fmt::format("Защитн.аффекты: (базовые) [Will:{}/Crit.:{}/Stab.:{}/Reflex:{}], (полные) Поглощ: [{}], Воля: [{}], Здор.: [{}], Стойк.: [{}], Реакц.: [{}]\r\n", GetBasicSave(k, ESaving::kWill), GetBasicSave(k, ESaving::kCritical), GetBasicSave(k, ESaving::kStability), GetBasicSave(k, ESaving::kReflex), GET_ABSORBE(k), CalcSaving(k, k, ESaving::kWill, 0), CalcSaving(k, k, ESaving::kCritical, 0), CalcSaving(k, k, ESaving::kStability, 0), CalcSaving(k, k, ESaving::kReflex, 0)), ch);
 	SendMsgToChar(fmt::format("Резисты: [Огонь:{}/Воздух:{}/Вода:{}/Земля:{}/Жизнь:{}/Разум:{}/Иммунитет:{}/Тьма:{}]\r\n", GET_RESIST(k, 0), GET_RESIST(k, 1), GET_RESIST(k, 2), GET_RESIST(k, 3), GET_RESIST(k, 4), GET_RESIST(k, 5), GET_RESIST(k, 6), GET_RESIST(k, 7)), ch);
 	SendMsgToChar(fmt::format("Защита от маг. аффектов: [{}], Защита от маг. урона: [{}], Защита от физ. урона: [{}], Маг.урон: [{}], Физ.урон: [{}]\r\n", GET_AR(k), GET_MR(k), GET_PR(k), k->add_abils.percent_spellpower_add, k->add_abils.percent_physdam_add), ch);
-	SendMsgToChar(fmt::format("Запом: [{}], УспехКолд: [{}], ВоссЖиз: [{}], ВоссСил: [{}], Поглощ: [{}], Удача: [{}], Иниц: [{}]\r\n", GET_MANAREG(k), GET_CAST_SUCCESS(k), k->get_hitreg(), k->get_movereg(), GET_ABSORBE(k), k->calc_morale(), GET_INITIATIVE(k)), ch);
+	SendMsgToChar(fmt::format("Запом: [{}], УспехКолд: [{}], ВоссЖиз: [{}], ВоссСил: [{}], Поглощ: [{}], Удача: [{}], Иниц: [{}]\r\n", GET_MANAREG(k), GET_CAST_SUCCESS(k), k->get_hitreg(), k->get_movereg(), GET_ABSORBE(k), luck::Value(k), GET_INITIATIVE(k)), ch);
 
 	{
 		std::string sline = fmt::format("Положение: {}, Сражается: {}, Экипирован в металл: {}",
@@ -751,7 +755,7 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 	}
 
 	SendMsgToChar(ch, "VNum: [%s%7d%s], RNum: [%7d], UniqueID: [%ld], Id: [%ld]\r\n",
-				  kColorGrn, vnum, kColorNrm, j->get_rnum(), j->get_unique_id(), j->get_id());
+				  kColorGrn, vnum, kColorNrm, j->get_rnum(), j->get_unique_id(), j->get_uid());
 
 	SendMsgToChar(ch, "Расчет критерия: %f, мортов: (%f) \r\n", j->show_koef_obj(), j->show_mort_req());
 	SendMsgToChar(fmt::format("Тип: {}, СпецПроцедура: {}",
@@ -850,9 +854,9 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 		str = Depot::print_imm_where_obj(j);
 	}
 	if (str.empty()) {
-		for (ExchangeItem *tmp_obj = exchange_item_list; tmp_obj; tmp_obj = tmp_obj->next) {
-			if (GET_EXCHANGE_ITEM(tmp_obj)->get_unique_id() == j->get_unique_id()) {
-				str =  fmt::format("продается на базаре, лот #{}\r\n", GET_EXCHANGE_ITEM_LOT(tmp_obj));
+		for (const auto &tmp_obj : exchange_items) {
+			if (GET_EXCHANGE_ITEM(&tmp_obj)->get_unique_id() == j->get_unique_id()) {
+				str =  fmt::format("продается на базаре, лот #{}\r\n", GET_EXCHANGE_ITEM_LOT(&tmp_obj));
 				break;
 			}
 		}
@@ -1173,6 +1177,11 @@ void do_stat_room(CharData *ch, const int rnum = 0) {
 	rm->flags_sprint(room_flags, sizeof(room_flags), ",");
 	SendMsgToChar(fmt::format("СпецПроцедура: {}, Флаги: {}\r\n",
 							  (rm->func == nullptr) ? "None" : "Exists", room_flags), ch);
+	const int capacity_limit = room_capacity::Limit(rm);
+	if (capacity_limit != RoomData::kRoomCapacityUnlimited) {
+		SendMsgToChar(fmt::format("Вместимость: {} (занято {})\r\n",
+								  capacity_limit, room_capacity::CountOccupants(rm)), ch);
+	}
 
 	SendMsgToChar("Описание:\r\n", ch);
 	SendMsgToChar(GlobalObjects::descriptions().get(rm->description_num), ch);
@@ -1342,7 +1351,7 @@ void do_stat(CharData *ch, char *argument, int cmd, int/* subcmd*/) {
 			if (target.empty()) {
 				SendMsgToChar("Карму какого игрока?\r\n", ch);
 			} else {
-				if ((victim = target_resolver::FindPlayerVis(ch, target)) != nullptr) {
+				if ((victim = target_resolver::FindPlayer(ch, target)) != nullptr) {
 					DoStatKarma(ch, victim);
 					return;
 				} else {

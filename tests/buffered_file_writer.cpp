@@ -50,10 +50,14 @@ TEST(BufferedFileWriter, EmptyThenAppends) {
 	EXPECT_TRUE(w.str().empty());
 	w.printf("a");
 	w.printf("b%d", 2);
+#if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wformat-zero-length"
-	w.printf("");  // empty format must be a no-op (deliberately a zero-length format)
+#endif
+	w.printf("");  // empty format must be a no-op
+#if defined(__GNUC__) || defined(__clang__)
 #pragma GCC diagnostic pop
+#endif
 	EXPECT_EQ(w.str(), "ab2");
 }
 

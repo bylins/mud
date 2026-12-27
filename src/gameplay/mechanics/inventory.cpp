@@ -44,14 +44,19 @@ int CAN_CARRY_W(const CharData *ch) {
 	return (str_bonus(GetRealStr(ch), STR_CARRY_W) * (ch->HaveFeat(EFeat::kPorter) ? 110 : 100)) / 100;
 }
 
+bool IsInventoryFull(const CharData *ch) {
+	return ch->GetCarryingQuantity() >= CAN_CARRY_N(ch) && !privilege::IsImmortal(ch);
+}
 
 bool CanTakeObj(CharData *ch, ObjData *obj) {
-	if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch)
+	if (IsInventoryFull(ch)
 		&& obj->get_type() != EObjType::kMoney) {
-		act("$p: Вы не могете нести столько вещей.", false, ch, obj, nullptr, kToChar);
+		act("$p: Вы не можете нести столько вещей.", false, ch, obj, nullptr, kToChar);
 		return false;
 	} else if ((ch->GetCarryingWeight() + obj->get_weight()) > CAN_CARRY_W(ch)
-		&& obj->get_type() != EObjType::kMoney) {
+		&& obj->get_type() != EObjType::kMoney
+		// бессмертные вес не считают -- иначе тяжёлый труп с вещами не поднять
+		&& !privilege::IsImmortal(ch)) {
 		act("$p: Вы не в состоянии нести еще и $S.", false, ch, obj, nullptr, kToChar);
 		return false;
 	} else if (!(CAN_WEAR(obj, EWearFlag::kTake))) {
@@ -158,7 +163,6 @@ void ArrangeObjs(ObjData *obj, ObjData **list_start) {
 }
 
 void PlaceObjToInventory(ObjData *object, CharData *ch) {
-	unsigned int tuid;
 	int inworld;
 
 	if (!world_objects.get_by_raw_ptr(object)) {
@@ -186,13 +190,13 @@ void PlaceObjToInventory(ObjData *object, CharData *ch) {
 			|| (ch->has_master()
 				&& !ch->get_master()->IsNpc())) {
 			if (object && object->get_unique_id() != 0 && object->get_timer() > 0) {
-				tuid = object->get_unique_id();
 				inworld = 1;
 				// Объект готов для проверки. Ищем в мире такой же.
-				world_objects.foreach_with_vnum(GET_OBJ_VNUM(object), [&inworld, tuid, object](const ObjData::shared_ptr &i) {
-					if (static_cast<unsigned int>(i->get_unique_id()) == tuid // UID совпадает
-						&& i->get_timer() > 0  // Целенький
-						&& object != i.get()) // Не оно же
+				// По индексу UID, а не обходом внума: у трав и снежинок их в мире десятки тысяч.
+				world_objects.foreach_with_unique_id(object->get_unique_id(), [&inworld, object](ObjData *i) {
+					if (i != object // Не оно же
+						&& GET_OBJ_VNUM(i) == GET_OBJ_VNUM(object)
+						&& i->get_timer() > 0) // Целенький
 					{
 						inworld++;
 					}
@@ -246,7 +250,7 @@ void PlaceObjToInventory(ObjData *object, CharData *ch) {
 			ch->SetFlag(EPlrFlag::kCrashSave);
 		}
 	} else
-		log("SYSERR: NULL obj (%p) or char (%p) passed to obj_to_char.", object, ch);
+		log("SYSERR: NULL obj (%p) or char (%p) passed to obj_to_char.", static_cast<void *>(object), static_cast<void *>(ch));
 }
 
 void RemoveObjFromChar(ObjData *object, bool need_log) {
@@ -280,12 +284,12 @@ void RemoveObjFromChar(ObjData *object, bool need_log) {
 }
 
 void can_carry_obj(CharData *ch, ObjData *obj) {
-	if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch)) {
+	if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch) && !privilege::IsImmortal(ch)) {
 		SendMsgToChar("Вы не можете нести столько предметов.", ch);
 		PlaceObjToRoom(obj, ch->in_room);
 		CheckObjDecay(obj);
 	} else {
-		if (obj->get_weight() + ch->GetCarryingWeight() > CAN_CARRY_W(ch)) {
+		if (obj->get_weight() + ch->GetCarryingWeight() > CAN_CARRY_W(ch) && !privilege::IsImmortal(ch)) {
 			SendMsgToChar(fmt::format("Вам слишком тяжело нести еще и {}.", obj->get_PName(grammar::ECase::kAcc)), ch);
 			PlaceObjToRoom(obj, ch->in_room);
 			// obj_decay(obj);

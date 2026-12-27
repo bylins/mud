@@ -4,6 +4,7 @@
 
 #include <vector>
 #include "parcel.h"
+#include "utils/printf_format.h"
 #include "utils/native_text.h"
 #include "engine/db/player_index.h"
 #include "administration/privilege.h"
@@ -40,7 +41,7 @@ extern void olc_update_object(int robj_num, ObjData *obj, ObjData *olc_proto);
 extern int invalid_anti_class(CharData *ch, const ObjData *obj);
 
 namespace Parcel {
-void parcel_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+void parcel_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 
 const int KEEP_TIMER = 60 * 24 * 3; // 3 суток ждет на почте (в минутах)
 const int SEND_COST = 100; // в любом случае снимается за посылку шмотки
@@ -395,7 +396,7 @@ void CollectObjIds(std::unordered_set<long> &ids) {
 	for (const auto &receiver : parcel_list) {
 		for (const auto &sender : receiver.second) {
 			for (const auto &node : sender.second) {
-				ids.insert(node.obj_->get_id());
+				ids.insert(node.obj_->get_uid());
 			}
 		}
 	}
@@ -784,15 +785,11 @@ void update_timers() {
 
 // * Иммский 'show stats' интересу и статистики ради.
 void show_stats(CharData *ch) {
-	int targets = 0, returned = 0, objs = 0, reserved_money = 0;
+	int objs = 0;
 	for (ParcelListType::const_iterator it = parcel_list.begin(); it != parcel_list.end(); ++it) {
-		++targets;
 		for (SenderListType::const_iterator it2 = it->second.begin(); it2 != it->second.end(); ++it2) {
 			for (std::list<Node>::const_iterator it3 = it2->second.begin(); it3 != it2->second.end(); ++it3) {
 				++objs;
-				reserved_money += it3->money_;
-				if (it3->timer_ == RETURNED_TIMER)
-					++returned;
 			}
 		}
 	}
@@ -845,7 +842,7 @@ std::string FindParcelObj(const ObjData *obj) {
 	for (ParcelListType::const_iterator it = parcel_list.begin(); it != parcel_list.end(); ++it) {
 		for (SenderListType::const_iterator it2 = it->second.begin(); it2 != it->second.end(); ++it2) {
 			for (std::list<Node>::const_iterator it3 = it2->second.begin(); it3 != it2->second.end(); ++it3) {
-				if (obj->get_id() == it3->obj_->get_id()) {
+				if (obj->get_uid() == it3->obj_->get_uid()) {
 					std::string target = GetNameByUnique(it->first);
 					std::string sender = GetNameByUnique(it2->first);
 					

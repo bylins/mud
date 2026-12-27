@@ -208,7 +208,7 @@ int get_stat_mod(int stat) {
 		case EApply::kHpRegen:
 		case EApply::kManaRegen: mod = 10;
 			break;
-		case EApply::kMorale:
+		case EApply::kLuck:
 		case EApply::kInitiative: mod = 3;
 			break;
 		case EApply::kAbsorbe:
@@ -228,7 +228,7 @@ void generate_book_upgrd(ObjData *obj) {
 		ESkill::kOverwhelm, ESkill::kAddshot, ESkill::kAwake, ESkill::kNoParryHit,
 		ESkill::kWarcry, ESkill::kIronwind, ESkill::kStrangle);
 
-	auto skill_id = skill_list[number(0, skill_list.size() - 1)];
+	auto skill_id = skill_list[number(0, static_cast<int>(skill_list.size()) - 1)];
 	std::string book_name = MUD::Skill(skill_id).name;
 
 	obj->set_val(1, to_underlying(skill_id));
@@ -251,7 +251,7 @@ void generate_warrior_enchant(ObjData *obj) {
 	const auto second_list = make_array<EApply>(
 		EApply::kHitroll, EApply::kSavingWill, EApply::kSavingCritical,
 		EApply::kSavingStability, EApply::kHpRegen, EApply::kSavingReflex,
-		EApply::kMorale, EApply::kInitiative, EApply::kAbsorbe, EApply::kAffectResist, EApply::kMagicResist);
+		EApply::kLuck, EApply::kInitiative, EApply::kAbsorbe, EApply::kAffectResist, EApply::kMagicResist);
 
 	switch (GET_OBJ_VNUM(obj)) {
 		case GlobalDrop::WARR1_ENCHANT_VNUM: {
@@ -289,7 +289,7 @@ void generate_magic_enchant(ObjData *obj) {
 	const auto second_list = make_array<EApply>(
 		EApply::kHitroll, EApply::kSavingWill, EApply::kSavingCritical,
 		EApply::kSavingStability, EApply::kHpRegen, EApply::kSavingReflex,
-		EApply::kMorale, EApply::kInitiative, EApply::kAbsorbe, EApply::kAffectResist, EApply::kMagicResist,
+		EApply::kLuck, EApply::kInitiative, EApply::kAbsorbe, EApply::kAffectResist, EApply::kMagicResist,
 		EApply::kManaRegen, EApply::kCastSuccess, EApply::kResistMind, EApply::kDamroll);
 
 	switch (GET_OBJ_VNUM(obj)) {
@@ -579,6 +579,14 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 		obj->set_affected(3, EApply::kSavingWill, -floorf(diff*0.6));
 		position = 5; // слот тело
 		break;
+	}
+	// Повторный каст подчинения на своего же маг-зверя снова приходит сюда, а свое снаряжение
+	// маг-зверь не снимает: слот уже занят вещью с прошлого раза. EquipObj тогда только пишет
+	// "Char is already equipped", а новая вещь остается в мире без места до перезагрузки.
+	// Оставляем прежнюю, лишнюю сразу убираем.
+	if (GET_EQ(ch, position)) {
+		ExtractObjFromWorld(obj.get(), false);
+		return;
 	}
 	// одеваем шмотки
 	EquipObj(ch, obj.get(), position, CharEquipFlags());

@@ -265,6 +265,12 @@ void die(CharData *ch, CharData *killer) {
 	if (RunCharDeathTriggers(ch, killer)) {
 		return;
 	}
+	// issue.magus-veil: the death is final -- the casters of the bearer's affects collect their kBearerDeath
+	// payout while the body is still in the room.
+	RunBearerDeathTriggers(ch, killer);
+	if (ch->purged()) {
+		return;
+	}
 
 	if (ch->IsNpc()
 		|| !ROOM_FLAGGED(ch->in_room, ERoomFlag::kArena)
@@ -403,7 +409,7 @@ void auto_loot(CharData *ch, CharData *killer, ObjData *corpse, int local_gold) 
 		&& killer->IsFlagged(EPrf::kAutoloot)
 		&& (corpse != nullptr)
 		&& can_loot(killer)) {
-		sprintf(obj, "all");
+		snprintf(obj, sizeof(obj), "all");
 		get_from_container(killer, corpse, obj, EFind::kObjInventory, 1, true);
 	} else if (ch->IsNpc()
 		&& !killer->IsNpc()
@@ -411,7 +417,7 @@ void auto_loot(CharData *ch, CharData *killer, ObjData *corpse, int local_gold) 
 		&& killer->IsFlagged(EPrf::kAutomoney)
 		&& (corpse != nullptr)
 		&& can_loot(killer)) {
-		sprintf(obj, "all.coin");
+		snprintf(obj, sizeof(obj), "all.coin");
 		get_from_container(killer, corpse, obj, EFind::kObjInventory, 1, false);
 	} else if (ch->IsNpc()
 		&& killer->IsNpc()
@@ -421,7 +427,7 @@ void auto_loot(CharData *ch, CharData *killer, ObjData *corpse, int local_gold) 
 		&& killer->in_room == killer->get_master()->in_room
 		&& killer->get_master()->IsFlagged(EPrf::kAutoloot)
 		&& can_loot(killer->get_master())) {
-		sprintf(obj, "all");
+		snprintf(obj, sizeof(obj), "all");
 		get_from_container(killer->get_master(), corpse, obj, EFind::kObjInventory, 1, true);
 	} else if (ch->IsNpc()
 		&& killer->IsNpc()
@@ -432,7 +438,7 @@ void auto_loot(CharData *ch, CharData *killer, ObjData *corpse, int local_gold) 
 		&& killer->in_room == killer->get_master()->in_room
 		&& killer->get_master()->IsFlagged(EPrf::kAutomoney)
 		&& can_loot(killer->get_master())) {
-		sprintf(obj, "all.coin");
+		snprintf(obj, sizeof(obj), "all.coin");
 		get_from_container(killer->get_master(), corpse, obj, EFind::kObjInventory, 1, false);
 	}
 }
@@ -463,9 +469,6 @@ void real_kill(CharData *ch, CharData *killer) {
 		AGRESSOR(ch) = 0;
 		AGRO(ch) = 0;
 		ch->agrobd = false;
-#if defined WITH_SCRIPTING
-		//scripting::on_pc_dead(ch, killer, corpse);
-#endif
 	} else {
 		if (killer && (!killer->IsNpc() || IsCharmice(killer))) {
 			log("Killed: %d %d %ld", GetRealLevel(ch), ch->get_max_hit(), ch->get_exp());
@@ -476,9 +479,6 @@ void real_kill(CharData *ch, CharData *killer) {
 			currencies::SetHand(*ch, currencies::kGold, 0);
 		}
 		dead_load::LoadObjFromDeadLoad(corpse, ch, nullptr, dead_load::kOrdinary);
-#if defined WITH_SCRIPTING
-		//scripting::on_npc_dead(ch, killer, corpse);
-#endif
 	}
 /*	до будущих времен
 	if (!ch->IsNpc() && remort::GetRealRemort(ch) > 7 && (GetRealLevel(ch) == 29 || GetRealLevel(ch) == 30))

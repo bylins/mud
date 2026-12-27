@@ -17,6 +17,7 @@ class spend_glory;
 
 int get_glory(long uid);
 void add_glory(long uid, int amount, bool notify = true);
+CharData *FindLoadedPlayer(long uid);
 int remove_glory(long uid, int amount);
 
 void do_spend_glory(CharData *ch, char *argument, int cmd, int subcmd);

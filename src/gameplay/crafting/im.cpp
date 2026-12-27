@@ -1237,7 +1237,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	// rs - используемый рецепт
 	// argument - список ингредиентов
 
-	sprintf(name, "%s использует рецепт %s", GET_NAME(ch), imrecipes[rs->rid].name);
+	snprintf(name, sizeof(name), "%s использует рецепт %s", GET_NAME(ch), imrecipes[rs->rid].name);
 	imlog(BRF, name);
 
 	// Преобразование строки аргументов в массив объектов
@@ -1248,8 +1248,9 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 	imlog(NRM, "Используемые ингредиенты:");
 	name[0] = 0;
+	size_t name_len = strlen(name);
 	for (i = 0; i < num; ++i) {
-		sprintf(name + strlen(name), "%s:%d ",
+		name_len += snprintf(name + name_len, sizeof(name) - name_len, "%s:%d ",
 				imtypes[im_type_rnum(GET_OBJ_VAL(objs[i], IM_TYPE_SLOT))].
 					name, GET_OBJ_VAL(objs[i], IM_POWER_SLOT));
 	}
@@ -1274,7 +1275,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		ktype = *req++;
 		osk = *req++ & 0xFFFF;
 		osr += osk;
-		sprintf(name, "Запрошенный ингредиент: type=%d,osk=%d", ktype, osk);
+		snprintf(name, sizeof(name), "Запрошенный ингредиент: type=%d,osk=%d", ktype, osk);
 		imlog(CMP, name);
 		itype = im_type_rnum(GET_OBJ_VAL(objs[i], IM_TYPE_SLOT));
 		// ktype - требуемый тип, itype - подставляемый тип
@@ -1293,7 +1294,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		int min_osk = osk / 2;
 		if (itype < min_osk) {
 			SendMsgToChar(ch, "Качество %s ниже минимально допустимого.\r\n", objs[i]->get_PName(grammar::ECase::kGen).c_str());
-			sprintf(name, "Качество ингров ниже допустимого: itype=%d, min_osk=%d", itype, min_osk);
+			snprintf(name, sizeof(name), "Качество ингров ниже допустимого: itype=%d, min_osk=%d", itype, min_osk);
 			imlog(NRM, name);
 			free(objs);
 			return;
@@ -1303,7 +1304,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	add_start = i;
 	if (osr)
 		W1 /= osr;
-	sprintf(name, "Рассчитанные основные ингредиенты: W1=%f W2=%f", W1, W2);
+	snprintf(name, sizeof(name), "Рассчитанные основные ингредиенты: W1=%f W2=%f", W1, W2);
 	imlog(CMP, name);
 	// Преобразование параметров прототипа
 	tgt = GetObjRnum(imrecipes[rs->rid].result);
@@ -1336,7 +1337,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			return;
 	}
 
-	sprintf(name, "Базовые параметры и курс перевода в магические Дж: %f,%f %f,%f %f,%f",
+	snprintf(name, sizeof(name), "Базовые параметры и курс перевода в магические Дж: %f,%f %f,%f %f,%f",
 			param[0], imrecipes[rs->rid].k[0],
 			param[1], imrecipes[rs->rid].k[1], param[2], imrecipes[rs->rid].k[2]);
 	imlog(CMP, name);
@@ -1349,11 +1350,11 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	}
 
 	imlog(CMP, "Дамп расчета до поворота направляющей:");
-	sprintf(name, "Вероятность: %f", prob);
+	snprintf(name, sizeof(name), "Вероятность: %f", prob);
 	imlog(CMP, name);
-	sprintf(name, "Закон сохранения ДжМ: x+y+z=%f", W1);
+	snprintf(name, sizeof(name), "Закон сохранения ДжМ: x+y+z=%f", W1);
 	imlog(CMP, name);
-	sprintf(name, "Коэффициенты направления: x0=%f y0=%f z0=%f", param[0], param[1], param[2]);
+	snprintf(name, sizeof(name), "Коэффициенты направления: x0=%f y0=%f z0=%f", param[0], param[1], param[2]);
 	imlog(CMP, name);
 
 	if (prob < 0) {
@@ -1383,9 +1384,9 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		}
 	}
 
-	sprintf(name, "Закон сохранения ДжМ после поворота: x+y+z=%f", W1);
+	snprintf(name, sizeof(name), "Закон сохранения ДжМ после поворота: x+y+z=%f", W1);
 	imlog(CMP, name);
-	sprintf(name, "Коэффициенты направления после поворота: x0=%f y0=%f z0=%f", param[0], param[1], param[2]);
+	snprintf(name, sizeof(name), "Коэффициенты направления после поворота: x0=%f y0=%f z0=%f", param[0], param[1], param[2]);
 	imlog(CMP, name);
 
 	// Этап 3. Получение результата
@@ -1402,7 +1403,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			val[i] = -1;    // не изменять
 	}
 
-	sprintf(name, "Параметры результата: %d %d %d", val[0], val[1], val[2]);
+	snprintf(name, sizeof(name), "Параметры результата: %d %d %d", val[0], val[1], val[2]);
 	imlog(CMP, name);
 
 	// Удалаяю объекты
@@ -1424,7 +1425,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			mres = kImMsgDam;
 	}
 
-	sprintf(name, "Режим - %d", mres);
+	snprintf(name, sizeof(name), "Режим - %d", mres);
 	imlog(CMP, name);
 
 	im_improve_recipe(ch, rs, mres == IM_MSG_OK);
@@ -1570,11 +1571,11 @@ void compose_recipe(CharData *ch, char *argument, int/* subcmd*/) {
 
 	// Этап 1. Основные компоненты
 	for (int i = 1, *req = imrecipes[rs->rid].require; *req != -1; req += 2, ++i) {
-		sprintf(name, "%s%d%s) %s%s%s\r\n", kColorBoldGrn, i,
+		snprintf(name, sizeof(name), "%s%d%s) %s%s%s\r\n", kColorBoldGrn, i,
 				kColorNrm, kColorBoldYel, imtypes[*req].name, kColorNrm);
 		SendMsgToChar(name, ch);
 	}
-	sprintf(name, "для приготовления отвара '%s'\r\n", imrecipes[rs->rid].name);
+	snprintf(name, sizeof(name), "для приготовления отвара '%s'\r\n", imrecipes[rs->rid].name);
 	SendMsgToChar(name, ch);
 
 	// Этап 2. Дополнительные компоненты *** НЕ ОБРАБАТЫВАЮТСЯ ***
@@ -1632,15 +1633,15 @@ void forget_recipe(CharData *ch, char *argument, int/* subcmd*/) {
 	SendMsgToChar(fmt::format("Вы забыли рецепт отвара '{}'.\r\n", imrecipes[rcpt].name), ch);
 }
 
-int im_ing_dump(int *ping, char *s) {
+int im_ing_dump(int *ping, char *str, size_t str_size) {
 	int pow;
 	if (!ping || *ping == -1)
 		return 0;
 	pow = (ping[1] >> 16) & 0xFFFF;
 	if (pow != 0xFFFF)
-		sprintf(s, "%s,%d:%d", imtypes[ping[0]].name, pow, ping[1] & 0xFFFF);
+		snprintf(str, str_size, "%s,%d:%d", imtypes[ping[0]].name, pow, ping[1] & 0xFFFF);
 	else
-		sprintf(s, "%s:%d", imtypes[ping[0]].name, ping[1] & 0xFFFF);
+		snprintf(str, str_size, "%s:%d", imtypes[ping[0]].name, ping[1] & 0xFFFF);
 	return 1;
 }
 
@@ -1660,7 +1661,7 @@ void im_inglist_copy(int **pdst, int *src) {
 // потому что конфиг ингредиентов вынесен из файлов мобов и комнат.
 void im_inglist_save_to_disk(FILE *f, int *ping) {
 	char str[128];
-	for (; im_ing_dump(ping, str); ping += 2)
+	for (; im_ing_dump(ping, str, sizeof(str)); ping += 2)
 		fprintf(f, "I %s\r\n", str);
 }
 

@@ -26,6 +26,7 @@
 #include "utils/utils_time.h"
 #include "gameplay/ai/spec_procs.h"
 #include "gameplay/mechanics/deathtrap.h"
+#include "gameplay/classes/recalc_mob_params_by_vnum.h"
 
 #include <fmt/format.h>
 
@@ -324,6 +325,9 @@ void ZoneDataCopy(ZoneRnum zrn_from, ZoneRnum zrn_to, std::vector<ZrnComplexList
 	zone_to.reset_mode = 1; 
 	zone_to.lifespan = 480;
 	zone_to.reset_idle = true;
+	// Мобов данжа пересчитывает триггер (recalczone) по прототипам. Автобаланс при загрузке посчитал бы
+	// их второй раз, поэтому у копии он выключен, даже если включён у зоны-оригинала.
+	zone_to.autobalance = false;
 	zone_to.typeA_count = 0;
 	zone_to.typeB_count = 0;
 	zone_to.under_construction = zone_from.under_construction;
@@ -688,6 +692,15 @@ std::string WhoInZone(ZoneRnum zrn) {
 }
 
 std::string CreateComplexDungeon(Trigger *trig, const std::vector<std::string> &tokens) {
+	std::string error;
+	auto result = CreateComplexDungeon(tokens, error);
+	if (!error.empty()) {
+		trig_log(trig, error.c_str());
+	}
+	return result;
+}
+
+std::string CreateComplexDungeon(const std::vector<std::string> &tokens, std::string &error) {
 	std::vector<ZrnComplexList> zrn_list;
 	ZoneVnum zvn;
 	ZoneRnum zrn;
@@ -702,7 +715,12 @@ std::string CreateComplexDungeon(Trigger *trig, const std::vector<std::string> &
 		zvn = atoi(it.c_str());
 		zrn = zvn > 0 ? GetZoneRnum(zvn) : kNoZone;
 		if (zrn <= 0) {
-			trig_log(trig, fmt::format("Ошибка в создании комплекса, данж {} не найден", it).c_str());
+			error = fmt::format("Ошибка в создании комплекса, данж {} не найден", it);
+			// Зонам списка до этой CheckDungionErrors уже занял место под копию -- освобождаем,
+			// иначе слот остаётся занятым до перезагрузки.
+			for (auto &i : zrn_list) {
+				zone_table[i.to].copy_from_zone = 0;
+			}
 			return "0";
 		}
 		zvn = CheckDungionErrors(zrn);
@@ -1050,6 +1068,12 @@ void ZoneTransformCMD(ZoneRnum zrn_to, ZoneRnum zrn_from, std::vector<ZrnComplex
 				break;
 			case 'P': TRANS_OBJ(arg1)
 				TRANS_OBJ(arg3)
+				// arg2 у P -- внум комнаты, а не рнум: ResolveZoneCmdVnumArgsToRnums его не переводит,
+				// рнум берет сам сброс зоны. Поэтому TRANS_ROOM тут не годится, сдвигаем внум.
+				if (zone_table[zrn_from].cmd[subcmd].arg2 / 100 == zone_table[zrn_from].vnum) {
+					zone_table[zrn_to].cmd[subcmd].arg2 =
+						zone_table[zrn_to].vnum * 100 + zone_table[zrn_from].cmd[subcmd].arg2 % 100;
+				}
 				break;
 			case 'G': [[fallthrough]];
 			case 'E': TRANS_OBJ(arg1)

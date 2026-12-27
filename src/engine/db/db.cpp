@@ -6,6 +6,7 @@
 #endif
 #include <filesystem>
 #include "utils/native_text.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/affects/affect_messages.h"
 #include "gameplay/abilities/feats.h"   // issue.perk-action-patching: BuildTalentPatchIndex
 #include "utils/utils_encoding.h"
@@ -13,7 +14,7 @@
 #include "gameplay/mechanics/follow.h"
 #include "gameplay/mechanics/portal.h"
 
-#include "third_party_libs/pugixml/pugixml.h"
+#include <pugixml.hpp>
 
 #include "administration/accounts.h"
 #include "administration/ban.h"
@@ -98,6 +99,7 @@
 #include "world_data_source_manager.h"
 #include "composite_world_data_source.h"
 #include "engine/core/config.h"
+#include "engine/entities/mob_limits.h"
 
 
 #include <fmt/format.h>
@@ -134,7 +136,7 @@ std::map<long, CharData *> chardata_by_uid;
 std::unordered_set<CharData *> chardata_wait_list;
 std::unordered_set<CharData *> chardata_cooldown_list;
 int global_uid = 0;
-long top_idnum = 0;        // highest idnum in use
+long top_uid = 0;        // highest player uid in use
 
 int circle_restrict = 0;    // level of game restriction
 bool enable_world_checksum = false;	// enable world checksum calculation
@@ -162,7 +164,7 @@ void LoadGlobalUid();
 void AssignMobiles();
 void AssignObjects();
 void AssignRooms();
-int ReadFileToBuffer(const char *name, char *destination_buf);
+int ReadFileToBuffer(const char *name, char *destination_buf, size_t buf_size);
 void CheckStartRooms();
 void AddVirtualRoomsToAllZones();
 void CalculateFirstAndLastRooms();
@@ -1543,6 +1545,10 @@ void BootMudDataBase() {
 	boot_profiler.next_step("Assigning triggers to rooms");
 	world_loader::WorldDataSourceBase::AssignTriggersToLoadedRooms();
 
+	// Сбалансированные прототипы зон с автобалансом: мир и таблица классов уже загружены, а мобы ещё нет.
+	boot_profiler.next_step("Building balanced mob prototypes");
+	mob_autobalance::RebuildAll();
+
 	// резет должен идти после лоада всех шмоток вне зон (хранилища и т.п.)
 	boot_profiler.next_step("Resetting zones");
 	for (ZoneRnum i = 0; i < static_cast<ZoneRnum>(zone_table.size()); i++) {
@@ -2133,11 +2139,11 @@ void SetZoneRnumForTriggers() {
 
 void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 	int cmd_no, a, b, c, olda, oldb, oldc;
-	char local_buf[128];
+	char local_buf[256];
 	int i;
 	for (i = 0; i < zone_data.typeA_count; i++) {
 		if (GetZoneRnum(zone_data.typeA_list[i]) == kNoZone) {
-			sprintf(local_buf,
+			snprintf(local_buf, sizeof(local_buf),
 					"SYSERROR: некорректное значение в typeA (%d) для зоны: %d",
 					zone_data.typeA_list[i],
 					zone_data.vnum);
@@ -2146,7 +2152,7 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 	}
 	for (i = 0; i < zone_data.typeB_count; i++) {
 		if (GetZoneRnum(zone_data.typeB_list[i]) == kNoZone) {
-			sprintf(local_buf,
+			snprintf(local_buf, sizeof(local_buf),
 					"SYSERROR: некорректное значение в typeB (%d) для зоны: %d",
 					zone_data.typeB_list[i],
 					zone_data.vnum);
@@ -2224,7 +2230,7 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 				break;
 		}
 		if (a < 0 || b < 0 || c < 0) {
-			sprintf(local_buf, "Invalid vnum %d, cmd disabled", (a < 0) ? olda : ((b < 0) ? oldb : oldc));
+			snprintf(local_buf, sizeof(local_buf), "Invalid vnum %d, cmd disabled", (a < 0) ? olda : ((b < 0) ? oldb : oldc));
 			LogZoneError(zone_data, cmd_no, local_buf);
 			reset_cmd.command = '*';
 		} else if (reset_cmd.command == 'E') {
@@ -2248,11 +2254,11 @@ void ResolveZoneCmdVnumArgsToRnums(ZoneData &zone_data) {
 								  ? EWearFlag::kNeck
 								  : (pos_in_range ? WearFlagByEquipPos(pos) : EWearFlag::kUndefined);
 			if (proto && pos == EEquipPos::kLight && proto->get_type() != EObjType::kLightSource) {
-				sprintf(local_buf, "obj #%d on mob #%d is not worn in slot %d, it is not a light source",
+				snprintf(local_buf, sizeof(local_buf), "obj #%d on mob #%d is not worn in slot %d, it is not a light source",
 						proto->get_vnum(), last_mob, reset_cmd.arg3);
 				LogZoneError(zone_data, cmd_no, local_buf);
 			} else if (proto && required != EWearFlag::kUndefined && !CAN_WEAR(proto.get(), required)) {
-				sprintf(local_buf, "obj #%d on mob #%d is not worn in slot %d, its wear flags forbid it",
+				snprintf(local_buf, sizeof(local_buf), "obj #%d on mob #%d is not worn in slot %d, its wear flags forbid it",
 						proto->get_vnum(), last_mob, reset_cmd.arg3);
 				LogZoneError(zone_data, cmd_no, local_buf);
 			}
@@ -2525,7 +2531,13 @@ CharData *ReadMobile(MobVnum nr, int type) {                // and MobRnum
 		log("WARNING: Mobile rnum %d is above the list 'top of mobt' (%s %s %d)", i, __FILE__, __func__, __LINE__);
 		return (nullptr);
 	}
-	CharData *mob = new CharData(mob_proto[i]); //чет мне кажется что конструкции типа этой не принесут нам щастья...
+	// Моб зоны с автобалансом копируется со сбалансированного прототипа. Поднятая нежить и прочие союзники
+	// (отрицательный внум) -- не мобы зоны, они всегда с обычного.
+	const CharData *balanced = is_corpse ? nullptr : mob_autobalance::FindBalancedProto(i);
+	CharData *mob = new CharData(balanced ? *balanced : mob_proto[i]); //чет мне кажется что конструкции типа этой не принесут нам щастья...
+	// Рнум копии мог устареть: массивы прототипов перестраиваются (новый моб в OLC, данжи), а копия
+	// хранится по внуму.
+	mob->set_rnum(i);
 	mob->proto_script = std::make_shared<ObjData::triggers_list_t>();
 	mob->script = std::make_shared<Script>();    //fill it in assign_triggers from proto_script
 	character_list.push_front(mob);
@@ -3038,10 +3050,10 @@ void paste_on_reset(RoomData *to_room) {
 void LogZoneError(const ZoneData &zone_data, int cmd_no, const char *message) {
 	char local_buf[256];
 
-	sprintf(local_buf, "SYSERR: zone file %d.zon: %s", zone_data.vnum, message);
+	snprintf(local_buf, sizeof(local_buf), "SYSERR: zone file %d.zon: %s", zone_data.vnum, message);
 	mudlog(local_buf, NRM, kLvlGod, SYSLOG, true);
 
-	sprintf(local_buf, "SYSERR: ...offending cmd: '%c' cmd in zone #%d, line %d",
+	snprintf(local_buf, sizeof(local_buf), "SYSERR: ...offending cmd: '%c' cmd in zone #%d, line %d",
 			zone_data.cmd[cmd_no].command, zone_data.vnum, zone_data.cmd[cmd_no].line);
 	mudlog(local_buf, NRM, kLvlGod, SYSLOG, true);
 }
@@ -3084,7 +3096,6 @@ bool ZoneReset::HandleZoneCmdQ(const MobRnum rnum) const {
 		return extracted;
 	}
 	character_list.get_mobs_by_vnum(mob_index[rnum].vnum, mobs);
-	const auto get_mobs_time = get_mobs_timer.delta();
 
 	utils::CExecutionTimer extract_timer;
 	for (const auto &mob : mobs) {
@@ -3093,7 +3104,6 @@ bool ZoneReset::HandleZoneCmdQ(const MobRnum rnum) const {
 			extracted = true;
 		}
 	}
-	const auto extract_time = extract_timer.delta();
 
 	const auto execution_time = overall_timer.delta();
 
@@ -3158,10 +3168,12 @@ void ZoneReset::ResetZoneEssential() {
 								   BRF, kLvlBuilder, SYSLOG, true);
 							return;
 						}
-						if (!(mob_proto[mob->get_rnum()].get_role_bits().any() || ROOM_FLAGGED(reset_cmd.arg3, ERoomFlag::kArena))) {
+						// Роли смотрим у самого моба, а не у прототипа: сбалансированная копия (автобаланс зоны)
+						// получает роль при пересчёте, даже если у прототипа ролей нет, и её уровень дрожать не должен.
+						if (!(mob->get_role_bits().any() || ROOM_FLAGGED(reset_cmd.arg3, ERoomFlag::kArena))) {
 							int rndlev = mob->GetLevel();
 							rndlev += number(-2, +2);
-							mob->set_level(std::clamp(rndlev, 1, kMaxMobLevel));
+							mob->set_level(std::clamp(rndlev, 1, mob_limits::kLevel.max));
 						}
 						PlaceCharToRoom(mob, reset_cmd.arg3);
 						load_mtrigger(mob);
@@ -3280,6 +3292,20 @@ void ZoneReset::ResetZoneEssential() {
 							if (!(obj_to = GetObjByRnumInContent(reset_cmd.arg3, world[arg2]->contents))) {
 								break;
 							}
+						} else if (zone_data.vnum >= dungeons::kZoneStartDungeons) {
+							// В данже контейнер ищем только внутри него самого. Номера данжей
+							// переиспользуются, и предмет с тем же рнумом от прошлой копии другой
+							// зоны может лежать где угодно в мире -- поиск по всему миру находил его,
+							// и команда отключалась с "attempt put obj to non container".
+							const auto zone_vnum = zone_data.vnum;
+							const auto container = world_objects.find_if([&reset_cmd, zone_vnum](const ObjData::shared_ptr &o) {
+								const auto room = get_room_where_obj(o.get());
+								return o->get_rnum() == reset_cmd.arg3 && room != kNowhere && room / 100 == zone_vnum;
+							});
+							if (!(obj_to = container.get())) {
+								LogZoneError(zone_data, cmd_no, "target obj not found in dungeon, command omited");
+								break;
+							}
 						} else {
 							if (!(obj_to = target_resolver::FindObjByRnum(reset_cmd.arg3))) {
 								LogZoneError(zone_data, cmd_no, "target obj not found in word, command omited");
@@ -3288,6 +3314,26 @@ void ZoneReset::ResetZoneEssential() {
 						}
 						if (obj_to->get_type() != EObjType::kContainer) {
 							LogZoneError(zone_data, cmd_no, "attempt put obj to non container, omited");
+							// Какой предмет нашелся вместо контейнера: без этого причину не установить
+							// (09.12.2026 в данже 30000 так и осталось неизвестным, что это было).
+							std::string where;
+							if (obj_to->get_in_room() != kNowhere) {
+								where = fmt::format("в комнате {}", GET_ROOM_VNUM(obj_to->get_in_room()));
+							} else if (obj_to->get_worn_by()) {
+								where = fmt::format("надет на {}", GET_NAME(obj_to->get_worn_by()));
+							} else if (obj_to->get_carried_by()) {
+								where = fmt::format("у {}", GET_NAME(obj_to->get_carried_by()));
+							} else if (obj_to->get_in_obj()) {
+								where = fmt::format("в контейнере {} #{}",
+									obj_to->get_in_obj()->get_short_description(), obj_to->get_in_obj()->get_vnum());
+							} else {
+								where = "вне мира";
+							}
+							mudlog(fmt::format("SYSERR: ...found instead: {} #{} (type {}, id {}, parent rnum {}), {}, комната {}",
+									obj_to->get_short_description(), obj_to->get_vnum(),
+									NAME_BY_ITEM(obj_to->get_type()), obj_to->get_uid(), obj_to->get_parent_rnum(),
+									where, get_room_where_obj(obj_to)),
+								NRM, kLvlGod, SYSLOG, true);
 							reset_cmd.command = '*';
 							break;
 						}
@@ -3449,6 +3495,7 @@ void ZoneReset::ResetZoneEssential() {
 						auto trig = read_trigger(reset_cmd.arg2);
 						if (add_trigger(SCRIPT(tmob).get(), trig, -1)) {
 							add_trig_to_owner(-1, trig_index[reset_cmd.arg2]->vnum, GET_MOB_VNUM(tmob));
+							character_list.update_random_trigger_mob(tmob);
 						} else {
 							ExtractTrigger(trig);
 						}
@@ -3617,7 +3664,6 @@ bool IsZoneEmpty(ZoneRnum zone_nr, bool debug) {
 		return true;    // в зоне нет комнат :)
 	}
 	for (; rnum_start <= rnum_stop; rnum_start++) {
-// num_pc_in_room() использовать нельзя, т.к. считает вместе с иммами.
 		for (const auto c : world[rnum_start]->people) {
 			if (!c->IsNpc() && (GetRealLevel(c) < kLvlImmortal)) {
 				return false;
@@ -3714,7 +3760,7 @@ int AllocateBufferForFile(const char *name, char **destination_buf) {
 	}
 
 	// Lets not free() what used to be there unless we succeeded.
-	if (ReadFileToBuffer(name, temp) < 0) {
+	if (ReadFileToBuffer(name, temp, sizeof(temp)) < 0) {
 		return (-1);
 	}
 
@@ -3727,7 +3773,7 @@ int AllocateBufferForFile(const char *name, char **destination_buf) {
 }
 
 // read contents of a text file, and place in destination_buf
-int ReadFileToBuffer(const char *name, char *destination_buf) {
+int ReadFileToBuffer(const char *name, char *destination_buf, size_t buf_size) {
 	FILE *fl;
 	char tmp[READ_SIZE + 3];
 
@@ -3735,7 +3781,8 @@ int ReadFileToBuffer(const char *name, char *destination_buf) {
 
 	if (!(fl = fopen(name, "r"))) {
 		log("SYSERR: reading %s: %s", name, strerror(errno));
-		sprintf(destination_buf + strlen(destination_buf), "Error: file '%s' is empty.\r\n", name);
+		size_t buf_len = strlen(destination_buf);
+		snprintf(destination_buf + buf_len, buf_size - buf_len, "Error: file '%s' is empty.\r\n", name);
 		return (0);
 	}
 	// Цикл идёт по результату fgets. Прежний do/while обрабатывал tmp и после неудачного чтения:
@@ -3901,7 +3948,7 @@ Rooms::~Rooms() {
 	}
 }
 
-int get_filename(const char *orig_name, char *filename, int mode) {
+int get_filename(const char *orig_name, char *filename, size_t filename_size, int mode) {
 	const char *prefix, *middle, *suffix;
 	char name[64];
 
@@ -3978,7 +4025,7 @@ int get_filename(const char *orig_name, char *filename, int mode) {
 			break;
 	}
 
-	sprintf(filename, "%s%s" SLASH "%s.%s", prefix, middle, name, suffix);
+	snprintf(filename, filename_size, "%s%s" SLASH "%s.%s", prefix, middle, name, suffix);
 	return (1);
 }
 

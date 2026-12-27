@@ -12,6 +12,8 @@
 #define _OLC_H_
 
 #include <cstdint>
+#include <string>
+#include <vector>
 
 #include "engine/db/db.h"
 #include "engine/structs/structs.h"
@@ -72,6 +74,12 @@ void cleanup_olc(DescriptorData *d, int cleanup_type);
 void disp_planes_values(DescriptorData *d, const char *names[], short num_column);
 void olc_add_to_save_list(int zone, int type);
 void olc_remove_from_save_list(int zone, int type);
+
+// Сколько умений или заклинаний моба показывает главное меню medit (#4428).
+inline constexpr std::size_t kMeditAbilityPreviewSize{5};
+// Строка главного меню medit по списку "название (значение)": первые kMeditAbilityPreviewSize через
+// запятую, в конце точка, если показаны все, или многоточие, если есть еще; пустой список -- "нет".
+std::string MeditAbilityPreview(const std::vector<std::string> &entries);
 
 // Запись зоны в legacy-формате. Куда писать, знает files (#3301); зовёт их только
 // LegacyWorldDataSource.
@@ -263,6 +271,7 @@ extern struct olc_save_info *olc_save_list;
 #define REDIT_EXTRADESC_DESCRIPTION    16
 // #define	REDIT_ING				17 UNUSED!
 #define REDIT_LOCK_COMPLEXITY    18
+#define REDIT_CAPACITY           19
 
 // * Submodes of ZEDIT connectedness.
 #define ZEDIT_MAIN_MENU          0
@@ -294,6 +303,8 @@ extern struct olc_save_info *olc_save_list;
 #define ZEDIT_ZONE_COMMENT       27
 #define ZEDIT_ZONE_GROUP         28
 #define ZEDIT_ZONE_ENTRANCE      29
+#define ZEDIT_AUTOBALANCE        30
+#define ZEDIT_AUTOBALANCE_REMORTS 31
 
 // * Submodes of MEDIT connectedness.
 #define MEDIT_MAIN_MENU        0

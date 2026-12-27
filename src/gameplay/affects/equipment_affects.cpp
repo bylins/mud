@@ -164,9 +164,9 @@ void EquipmentAffectsLoader::Reload(parser_wrapper::DataNode data) {
 	Load(std::move(data));
 }
 
-// issue.equipment-affects-vedun: `vedun equipment_affects` -- keyed by the <affect id=> (EEquipmentAffect
+// issue.equipment-affects-vedun: `vedun equipmentaffects` -- keyed by the <affect id=> (EEquipmentAffect
 // token); the default FindElementNode (child-by-id) is reused.
-std::string EquipmentAffectsLoader::EditableWhat() const { return "equipment_affects"; }
+std::string EquipmentAffectsLoader::EditableWhat() const { return "equipmentaffects"; }
 
 std::vector<cfg_manager::EditableElement> EquipmentAffectsLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;

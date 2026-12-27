@@ -24,7 +24,7 @@ class DescriptorBasedReporter : public AbstractReporter {
 	DescriptorBasedReporter(const DescriptorData *descriptor) : m_descriptor(descriptor) {}
 
  protected:
-	const auto descriptor() const { return m_descriptor; }
+	auto descriptor() const { return m_descriptor; }
 
  private:
 	const DescriptorData *m_descriptor;

@@ -1,4 +1,5 @@
 #include "fight_hit.h"
+#include "gameplay/classes/mob_classes_info.h"
 
 #include <fmt/format.h>
 
@@ -47,6 +48,7 @@
 #include "gameplay/mechanics/armor.h"
 #include "gameplay/skills/addshot.h"
 #include "gameplay/mechanics/sight.h"
+#include "utils/accum_profiler.h"
 
 /**
 * Расчет множителя дамаги пушки с концентрацией силы.
@@ -450,7 +452,7 @@ void HitData::CalcBaseHitroll(CharData *ch) {
 		calc_thaco += GetThac0(ch->GetClass(), GetRealLevel(ch));
 	} else {
 		// штраф мобам по рекомендации Триглава
-		calc_thaco += (25 - GetRealLevel(ch) / 3);
+		calc_thaco += (25 - GetEffectiveLevel(ch) / 3);
 	}
 
 	//Вычисляем штраф за голод
@@ -691,7 +693,8 @@ void HitData::CalcCritHitChance(CharData *ch) {
 			calc_critic += static_cast<int>(GetSkill(ch, ESkill::kPunctual) / 2);
 			calc_critic += static_cast<int>(GetSkill(ch, ESkill::kNoParryHit) / 3);
 		}
-		calc_critic += GetRealLevel(ch) + remort::GetRealRemort(ch);
+		// Мобу перевоплощения уже вошли в эффективный уровень: второй раз их не прибавляем.
+		calc_critic += ch->IsNpc() ? GetEffectiveLevel(ch) : GetRealLevel(ch) + remort::GetRealRemort(ch);
 	}
 	if (number(0, 2000) < calc_critic) {
 		SetFlag(fight::kCritHit);
@@ -941,6 +944,7 @@ std::string DescribeFighter(CharData *ch) {
 }  // namespace
 
 void hit(CharData *ch, CharData *victim, ESkill type, fight::AttackType weapon) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "hit");
 	if (!victim) {
 		return;
 	}
@@ -1236,8 +1240,9 @@ int CalcPcDamrollBonus(CharData *ch) {
 }
 
 int CalcNpcDamrollBonus(CharData *ch) {
-	if (GetRealLevel(ch) > kStrongMobLevel) {
-		return static_cast<int>(GetRealLevel(ch) * number(100, 200) / 100.0);
+	const int level = GetEffectiveLevel(ch);
+	if (level > kStrongMobLevel) {
+		return static_cast<int>(level * number(100, 200) / 100.0);
 	}
 	return 0;
 }

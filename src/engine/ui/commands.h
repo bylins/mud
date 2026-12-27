@@ -147,6 +147,7 @@ class AbstractCommandsHanler {
 
 	virtual void initialize() = 0;
 	virtual void process(CharData *character, char *arguments) = 0;
+  virtual ~AbstractCommandsHanler() = default;
 };
 
 template<class T>

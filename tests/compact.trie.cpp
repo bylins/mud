@@ -103,12 +103,12 @@ TEST_F(CompactTrieBasics, AllChars)
 {
 	constexpr size_t CHARS_NUMBER = 1 << (sizeof(char) * 8);
 
-	for (auto i = 0; i < CHARS_NUMBER; ++i)
+	for (size_t i = 0; i < CHARS_NUMBER; ++i)
 	{
 		ASSERT_TRUE(trie.add_string(std::string(2, char(i))));
 	}
 
-	for (auto i = 0; i < CHARS_NUMBER; ++i)
+	for (size_t i = 0; i < CHARS_NUMBER; ++i)
 	{
 		ASSERT_FALSE(trie.has_string(std::string(1, char(i))));
 		ASSERT_TRUE(trie.has_string(std::string(2, char(i))));

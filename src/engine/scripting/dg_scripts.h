@@ -232,7 +232,7 @@ class TriggerEventObserver {
  public:
 	using shared_ptr = std::shared_ptr<TriggerEventObserver>;
 
-	~TriggerEventObserver() = default;
+	virtual ~TriggerEventObserver() = default;
 
 	virtual void notify(Trigger *trigger) = 0;
 };
@@ -419,6 +419,7 @@ void do_sstat_room(CharData *ch);
 void do_sstat_object(CharData *ch, ObjData *j);
 void do_sstat_character(CharData *ch, CharData *k);
 void print_worlds_vars(CharData *ch, std::optional<long> context);
+extern std::list<TriggerVar> worlds_vars;
 
 void script_log(const char *msg,
 				LogMode type = LogMode::OFF);//type нужен чтоб не спамить мессаги тем у кого errlog не полный а краткий например
@@ -467,7 +468,7 @@ private:
 
 extern GlobalTriggersStorage &trigger_list;
 
-void dg_obj_trigger(char *line, ObjData *obj);
+void dg_obj_trigger(char *line, size_t line_size, ObjData *obj);
 void assign_triggers(void *i, int type);
 int GetTriggerRnum(int vnum);
 
@@ -479,7 +480,7 @@ void do_dg_cast(void *go, Trigger *trig, int type, std::string cmd);
 void do_dg_affect(void *go, Script *sc, Trigger *trig, int type, std::string cmd);
 
 void add_var_cntx(std::list<TriggerVar> &var_list, std::string name, std::string value, long id);
-TriggerVar find_var_cntx(std::list<TriggerVar>, std::string name, long id);
+TriggerVar find_var_cntx(const std::list<TriggerVar> &var_list, std::string name, long id);
 int remove_var_cntx(std::list<TriggerVar> &var_list, std::string name, long id);
 
 // Строковые поля переменной: %var.strlen%, %var.trim%, %var.fullword(...)%,

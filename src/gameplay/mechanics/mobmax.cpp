@@ -10,8 +10,9 @@
 
 #include "engine/entities/char_data.h"
 #include "engine/entities/zone.h"
+#include "engine/entities/mob_limits.h"
 
-std::array<int, kMaxMobLevel / 11 + 1> animals_levels = {{0}};
+std::array<int, mob_limits::kLevel.max / 11 + 1> animals_levels = {{0}};
 namespace {
 
 // Минимальное количество мобов одного уровня в списке замакса по левелам
@@ -21,7 +22,7 @@ const int MAX_MOB_IN_MOBKILL = 100;
 // Во сколько раз надо убить мобов меньше, чем их есть в мире, чтобы начать размаксивать
 const int MOBKILL_KOEFF = 3;
 // кол-во мобов каждого уровня
-std::array<int, kMaxMobLevel + 1> num_levels = {{0}};
+std::array<int, mob_limits::kLevel.max + 1> num_levels = {{0}};
 
 // мап соответствий внумов и левелов (для быстрого чтения плеер-файла)
 typedef std::map<int/* внум моба */, int/* левел моба */> VnumToLevelType;
@@ -52,10 +53,10 @@ void MobMax::get_stats(mobmax_stats_t &result) const {
 
 // * Иним массив кол-ва мобов каждого левела и мап соответствий внумов и левелов.
 void MobMax::init() {
-	std::array<int, kMaxMobLevel + 1> num_animals_levels = {{0}};
+	std::array<int, mob_limits::kLevel.max + 1> num_animals_levels = {{0}};
 	for (int i = 0; i <= top_of_mobt; ++i) {
 		int level = GetRealLevel(mob_proto + i);
-		if (level > kMaxMobLevel)
+		if (level > mob_limits::kLevel.max)
 			log("Warning! Mob >MAXIMUN lev!");
 		else if (level < 0)
 			log("Warning! Mob <0 lev!");
@@ -67,7 +68,7 @@ void MobMax::init() {
 		}
 	}
 
-	for (int i = 0; i <= kMaxMobLevel; ++i) {
+	for (int i = 0; i <= mob_limits::kLevel.max; ++i) {
 		//log("Mob lev %d. Num of mobs %d", i, num_levels[i]);
 		//log("Mob animals lev %d. Num of animals mobs %d", i, num_animals_levels[i]);
 		num_levels[i] = num_levels[i] / MOBKILL_KOEFF;
@@ -117,7 +118,7 @@ void MobMax::add(CharData *ch, int vnum, int count, int level) {
 		MobVnum  mvn = vnum % 100;
 		vnum = zone_table[GetZoneRnum(zvn)].copy_from_zone * 100 + mvn;
 	}
-	if (ch->IsNpc() || privilege::IsImmortal(ch) || vnum < 0 || count < 1 || level < 0 || level > kMaxMobLevel) return;
+	if (ch->IsNpc() || privilege::IsImmortal(ch) || vnum < 0 || count < 1 || level < 0 || level > mob_limits::kLevel.max) return;
 
 	auto it = std::find_if(mobmax_.begin(), mobmax_.end(), [&](const mobmax_data &data) {
 		return data.vnum == vnum;
@@ -134,7 +135,7 @@ void MobMax::add(CharData *ch, int vnum, int count, int level) {
 
 // * Версия add без лишних расчетов для инита во время загрузки персонажа.
 void MobMax::load(CharData *ch, int vnum, int count, int level) {
-	if (ch->IsNpc() || privilege::IsImmortal(ch) || vnum < 0 || count < 1 || level < 0 || level > kMaxMobLevel) {
+	if (ch->IsNpc() || privilege::IsImmortal(ch) || vnum < 0 || count < 1 || level < 0 || level > mob_limits::kLevel.max) {
 		return;
 	}
 	mobmax_data tmp_data(vnum, count, level);

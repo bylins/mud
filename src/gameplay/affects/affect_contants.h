@@ -272,6 +272,10 @@ enum class EAffect : Bitvector {
 	// умению "порез", а оно есть только у татя, и общий аффект давал общий стак (порог
 	// непереключения набегал от чужих ударов) плюс чужой штраф -- срез лечения вдвое.
 	kClawWounds = 150,
+	// issue.magus-veil: вуаль Нави -- часть урона по носителю платится маной (affects.xml, <resource_absorb>).
+	kNavVeil = 151,
+	// issue.magus-veil: сглаз волхва -- умрет жертва от его руки или руки союзника, волхву вернется мана.
+	kJinxed = 152,
 };
 
 // --- BitsetFlags integration for EAffect ----------------------------------------------------------
@@ -281,7 +285,7 @@ enum class EAffect : Bitvector {
 // BitsetFlags<EAffect> stays byte-identical to the old FlagData on disk. count = 89 distinct bits.
 template<>
 struct flag_traits<EAffect> {
-	static constexpr std::size_t count = 151;   // kClawWounds=150 + 1
+	static constexpr std::size_t count = 153;   // kJinxed=152 + 1
 };
 template<>
 struct flag_index_mapping<EAffect> {
@@ -350,7 +354,7 @@ enum EApply : int {
 	kPoison = 38,
 	kSavingReflex = 39,
 	kCastSuccess = 40,
-	kMorale = 41,
+	kLuck = 41,
 	kInitiative = 42,
 	kReligion = 43,
 	kAbsorbe = 44,

@@ -288,7 +288,7 @@
     armour_bonus: 100
     mana_regen: 180
     cast_success: 190
-    morale: 60
+    luck: 60
     initiative_add: 40
     absorb: 50
     aresist: 100

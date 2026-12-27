@@ -1,12 +1,4 @@
 message('Seting up tests...')
-if gtest_opt == 'builtin'
-    gtest_sub = subproject('gtest', default_options: ['default_library=static', 'optimization=2'])
-    gtest_dep = gtest_sub.get_variable('gtest_dep')
-elif gtest_opt == 'system'
-    gtest_dep = dependency('gtest', required: true, allow_fallback: false)
-else
-    gtest_dep = dependency('gtest', required: true, fallback: ['gtest', 'gtest_dep'], default_options: ['default_library=static', 'optimization=2'])
-endif
 
 test_sources = files(
     'main.cpp',
@@ -28,6 +20,8 @@ test_sources = files(
     'skill_cap.cfg.cpp',
     'skills.flags.cpp',
     'spell.action_choice.cpp',
+    'bearer_death.cpp',
+    'magus_veil.cpp',
     'interpreter.command_shadowing.cpp',
     'socials.loader.cpp',
     'subcmd_resolver.cpp',
@@ -50,10 +44,13 @@ test_sources = files(
     'affect.duration.cpp',
     'appear.equipment.stealth.cpp',
     'fight.switch_on_leave.cpp',
+    'room_capacity.cpp',
+    'olc.medit_ability_preview.cpp',
     'register.by_email.cpp',
     'charm.bond.extend.cpp',
     'char.offline_timer.cpp',
     'state_manager.cpp',
+    'saved_file.cpp',
     'dot.death.credit.cpp',
     'affects.loader.cpp',
     'animate_dead.grants.cpp',
@@ -74,10 +71,12 @@ test_sources = files(
     'utils.run_script.cpp',
     'currencies.name_with_amount.cpp',
     'obj_save.buf_lines.cpp',
+    'obj_save.damage_gems.cpp',
     'currencies.clan_tax.cpp',
     'currencies.transfer_tax.cpp',
     'spells.stage_flags_check.cpp',
     'crit_hit_damage.cpp',
+    'luck_contest.cpp',
     'dg_affect_flags.cpp',
     'shop.sale_price.cpp',
     'slight_defence.damage.cpp',
@@ -109,6 +108,7 @@ test_sources = files(
     'target_resolver.pet_master.cpp',
     'weapon.class.cpp',
     'sprintbitwd.cpp',
+    'random_trigger_mobs.cpp',
     'triggers.list.cpp',
     'fight_otrigger_return_codes.cpp',
     'compact.trie.cpp',
@@ -128,6 +128,9 @@ test_sources = files(
     'yaml_mob_saves_resistances.cpp',
     'world_checksum_serialization.cpp',
     'world_revision.cpp',
+    'zone_autobalance.cpp',
+    'world_objects.unique_id_index.cpp',
+    'illumination.darkness_scope.cpp',
     'dg_string_matching.cpp',
     'dg_apply_names.cpp',
     'affect_short_desc_lookup.cpp',
@@ -135,11 +138,18 @@ test_sources = files(
     'dg_var_context.cpp',
     'trigger_type_names.cpp',
     'lua.trigger.exec.cpp',
+    'lua.trigger.mob_events.cpp',
+    'lua.api.cpp',
+    'lua.char_affects.cpp',
+    'lua.char_fields.cpp',
+    'lua.zones_rooms_roles.cpp',
     'naws.parse.cpp',
     'output.pass.cpp',
     'yaml_error_context.cpp',
     'map.sign.cpp',
     'mob_classes.loader.cpp',
+    'mob_classes.recalc.cpp',
+    'mob_limits.cpp',
     'world_load_order.cpp',
     'obj_decay_manager.cpp',
     # char.utilities.cpp removed: test_utils::CharacterBuilder is now an
@@ -218,6 +228,25 @@ files_to_copy = [
     ['data/boards/news.sample',       'data/boards/news.sample'],
     ['data/mob_classes/test_initial.xml', 'data/mob_classes/test_initial.xml'],
     ['data/mob_classes/test_updated.xml', 'data/mob_classes/test_updated.xml'],
+    ['data/mob_classes/test_missing_sections.xml', 'data/mob_classes/test_missing_sections.xml'],
+    ['data/mob_classes/test_over_limits.xml', 'data/mob_classes/test_over_limits.xml'],
+    ['data/mob_classes/test_breath_dice.xml', 'data/mob_classes/test_breath_dice.xml'],
+    ['data/mob_classes/test_role_order.xml', 'data/mob_classes/test_role_order.xml'],
+    ['data/mob_classes/test_cleaning_rules.xml', 'data/mob_classes/test_cleaning_rules.xml'],
+    ['data/mob_classes/test_exp_difficulty.xml', 'data/mob_classes/test_exp_difficulty.xml'],
+    ['data/mob_classes/test_old_global_vars.xml', 'data/mob_classes/test_old_global_vars.xml'],
+    ['data/mob_classes/test_fallback_class.xml', 'data/mob_classes/test_fallback_class.xml'],
+    ['data/mob_classes/test_autobalance.xml', 'data/mob_classes/test_autobalance.xml'],
+    ['data/mob_classes/test_formula.xml', 'data/mob_classes/test_formula.xml'],
+    ['data/mob_classes/test_old_param_format.xml', 'data/mob_classes/test_old_param_format.xml'],
+    ['data/mob_classes/test_old_skill_format.xml', 'data/mob_classes/test_old_skill_format.xml'],
+    ['data/mob_classes/test_old_other_skill.xml', 'data/mob_classes/test_old_other_skill.xml'],
+    ['data/mob_classes/test_old_other_spell.xml', 'data/mob_classes/test_old_other_spell.xml'],
+    ['data/mob_classes/test_base_stats.xml', 'data/mob_classes/test_base_stats.xml'],
+    ['data/mob_classes/test_skills.xml', 'data/mob_classes/test_skills.xml'],
+    ['data/mob_classes/test_regular_zone_groups.xml', 'data/mob_classes/test_regular_zone_groups.xml'],
+    ['data/mob_classes/test_old_npc_resist.xml', 'data/mob_classes/test_old_npc_resist.xml'],
+    ['data/mob_classes/test_old_global_names.xml', 'data/mob_classes/test_old_global_names.xml'],
     ['data/msg_container/test_messages.xml', 'data/msg_container/test_messages.xml'],
 ]
 
@@ -240,6 +269,8 @@ foreach pair : files_to_copy
 endforeach
 
 test_compile_args = []
+# Корень исходников: тесты берут из него словари мира (lib.template), не копируя их в каталог сборки.
+test_compile_args += '-DBYLINS_SOURCE_ROOT="' + meson.project_source_root() + '"'
 if host_machine.system() == 'windows'
     test_compile_args += '-DFMT_UNICODE=0'
 endif

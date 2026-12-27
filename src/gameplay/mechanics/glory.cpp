@@ -968,6 +968,12 @@ bool remove_stats(CharData *ch, CharData *god, int amount) {
 	return true;
 }
 
+// Персонаж, загруженный в память: на связи (хоть бы и в меню) или в игре без связи.
+CharData *FindLoadedPlayer(long uid) {
+	DescriptorData *d = DescriptorByUid(uid);
+	return d ? d->character.get() : find_char(uid);
+}
+
 /**
 * Трансфер 'вчистую', т.е. у принимаюего чара все обнуляем (кроме свободной славы) и сетим все,
 * что было у передающего (свободная слава плюсуется).
@@ -995,23 +1001,21 @@ void transfer_stats(CharData *ch, CharData *god, const std::string& name, char *
 		return;
 	}
 
-	DescriptorData *d_vict = DescriptorByUid(vict_uid);
-	CharData::shared_ptr vict;
-	if (d_vict) {
-		vict = d_vict->character;
-	} else {
+	CharData *vict = FindLoadedPlayer(vict_uid);
+	const bool is_loaded = vict != nullptr;
+	Player t_vict;
+	if (!vict) {
 		// принимающий оффлайн
-		CharData::shared_ptr t_vict(new Player); // TODO: переделать на стек
-		if (LoadPlayerCharacter(name.c_str(), t_vict.get(), ELoadCharFlags::kFindId) < 0) {
+		if (LoadPlayerCharacter(name.c_str(), &t_vict, ELoadCharFlags::kFindId) < 0) {
 			SendMsgToChar(god, "Некорректное имя персонажа (%s), принимающего славу.\r\n", name.c_str());
 			return;
 		}
 
-		vict = t_vict;
+		vict = &t_vict;
 	}
 
 	// дальше у нас принимающий vict в любом случае
-	if (privilege::IsImmortal(vict.get())) {
+	if (privilege::IsImmortal(vict)) {
 		SendMsgToChar(god, "Трансфер славы на бессмертного - это глупо.\r\n");
 		return;
 	}
@@ -1039,12 +1043,12 @@ void transfer_stats(CharData *ch, CharData *god, const std::string& name, char *
 	imm_log("%s", log_line.c_str());
 	mudlog(log_line, DEF, kLvlImmortal, SYSLOG, true);
 	AddKarma(ch, log_line.c_str(), reason);
-	GloryMisc::add_log(GloryMisc::TRANSFER_GLORY, 0, log_line, std::string(reason), vict.get());
+	GloryMisc::add_log(GloryMisc::TRANSFER_GLORY, 0, log_line, std::string(reason), vict);
 
 	// если принимающий чар онлайн - сетим сразу ему статы
-	if (d_vict) {
+	if (is_loaded) {
 		// стартовые статы полюбому должны быть валидными, раз он уже в игре
-		GloryMisc::recalculate_stats(vict.get());
+		GloryMisc::recalculate_stats(vict);
 		for (auto tm_it = vict_it->second->timers.begin(); tm_it != vict_it->second->timers.end(); ++tm_it) {
 			if ((*tm_it)->timer > 0) {
 				switch ((*tm_it)->stat) {
@@ -1067,16 +1071,16 @@ void transfer_stats(CharData *ch, CharData *god, const std::string& name, char *
 			}
 		}
 	}
-	AddKarma(vict.get(), log_line.c_str(), reason);
+	AddKarma(vict, log_line.c_str(), reason);
 	vict->save_char();
 
 	// удаляем запись чара, с которого перекидывали
 	glory_list.erase(it);
 	// и выставляем ему новые статы (он то полюбому уже загружен канеш,
-	// но тут стройная картина через дескриптор везде) и если он был оффлайн - обнулится при входе
-	DescriptorData *k = DescriptorByUid(ch->get_uid());
-	if (k) {
-		GloryMisc::recalculate_stats(k->character.get());
+	// но тут стройная картина через поиск по uid везде) и если он был оффлайн - обнулится при входе
+	CharData *giver = FindLoadedPlayer(ch->get_uid());
+	if (giver) {
+		GloryMisc::recalculate_stats(giver);
 	}
 
 	save_glory();

@@ -49,6 +49,8 @@ struct SaveInfo {
 };
 
 ObjData::shared_ptr read_one_object_new(char **data, int *error);
+// Сколько процентов повреждений должны давать вплавленные камни вместо прежних (5% -> 3%).
+int RecalcDamageGems(int gems_percent);
 void write_one_object(std::stringstream &out, ObjData *object, int location);
 int Crash_offer_rent(CharData *ch, CharData *receptionist, int display, int factor, int *totalcost);
 void Crash_rentsave(CharData *ch, int cost);

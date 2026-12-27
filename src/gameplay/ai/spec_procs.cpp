@@ -571,7 +571,7 @@ void npc_wield(CharData *ch) {
 
 	for (obj = ch->carrying; obj; obj = next) {
 		next = obj->get_next_content();
-		if (obj->get_type() != EObjType::kWeapon || obj->get_unique_id() != 0) {
+		if (obj->get_type() != EObjType::kWeapon || obj->has_flag(EObjFlag::kTicktimer)) {
 			continue;
 		}
 

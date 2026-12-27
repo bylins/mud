@@ -1,6 +1,7 @@
 #include "utils/utils.h"
 #include "utils/utils_encoding.h"
 #include "utils/native_text.h"
+#include "engine/network/descriptor_data.h"
 
 #include <gtest/gtest.h>
 
@@ -18,6 +19,26 @@ std::string Utf8ToKoi(const char* utf8_input)
 std::string HexToString(const std::initializer_list<unsigned char>& bytes)
 {
 	return std::string(bytes.begin(), bytes.end());
+}
+
+TEST(Utils_Encoding, KeytableMenuPreservesEncodedSamples)
+{
+	DescriptorData d;
+	d.state = EConState::kGetKeytable;
+	d.keytable = kKtSelectmenu;
+
+	// Буква «я» во всех вариантах меню, включая экранирование IAC и замены для zMUD.
+	const char menu[] = "0) \xD1\r\n1) \xEF\r\n2) \xFF\xFF\r\n3) \xFF\xFF?\r\n"
+						"4) z\r\n5) \xD1\x8F\r\n6) z\r\n";
+	char out[sizeof(menu) * 3];
+	std::memset(out, '!', sizeof(out));
+	d.string_to_client_encoding(menu, out);
+	EXPECT_EQ(0, std::memcmp(menu, out, sizeof(menu)));
+
+	d.state = EConState::kGetName;
+	d.keytable = kCodePageWin;
+	d.string_to_client_encoding("я", out);
+	EXPECT_STREQ("\xFF\xFF", out);
 }
 
 TEST(Utils_Encoding, Utf8ToKoi_EmptyString)

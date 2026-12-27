@@ -3,7 +3,7 @@
 
 #include "engine/scripting/lua/lua_internal.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 namespace lua_scripting {
 
@@ -16,7 +16,7 @@ void FailNextMudExecGlobalRegistrationForTesting();
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 #endif // BYLINS_SRC_ENGINE_SCRIPTING_LUA_LUA_TRIGGER_EXEC_H_
 

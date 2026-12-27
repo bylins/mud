@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: cleaning rules. kTrash gives the mob every skill and spell the
+     rules look at. The values are flat: only base, at any level; the skills are 62.5% of the
+     skill cap, which is 50 at level 30 without remorts. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
+    <cleaning_rules>
+        <everywhere>
+            <rule remove_spells="kPowerHold"/>
+            <rule if_spell="kHold|kMassHold" remove_skills="kHammer|kBash"/>
+            <rule if_spell="kGroupHeal" remove_spells="kHeal|kCureLight"/>
+            <rule cap_skills="kPunctual" val="10"/>
+            <!-- both conditions must hold: the mob has kKick but not kBlindness, so kKick stays -->
+            <rule if_skill="kKick" if_spell="kBlindness" remove_skills="kKick"/>
+            <!-- broken rules, all skipped -->
+            <rule if_spell="kHodl" remove_skills="kPunch"/>
+            <rule cap_skills="kPunch"/>
+            <rule if_skill="kPunch"/>
+        </everywhere>
+        <dungeon>
+            <rule remove_spells="kCureCritic"/>
+        </dungeon>
+        <regular_zone>
+            <rule remove_spells="kFireball"/>
+        </regular_zone>
+        <unknown_section/>
+    </cleaning_rules>
+    <mobclass id="kTrash" mode="kEnabled">
+        <skills>
+            <skill id="kBash" cap_percent="62.5"/>
+            <skill id="kHammer" cap_percent="62.5"/>
+            <skill id="kPunctual" cap_percent="62.5"/>
+            <skill id="kKick" cap_percent="62.5"/>
+            <skill id="kPunch" cap_percent="62.5"/>
+        </skills>
+        <spells>
+            <spell id="kHold" base="5"/>
+            <spell id="kPowerHold" base="5"/>
+            <spell id="kGroupHeal" base="5"/>
+            <spell id="kHeal" base="5"/>
+            <spell id="kCureLight" base="5"/>
+            <spell id="kCureCritic" base="5"/>
+            <spell id="kFireball" base="5"/>
+        </spells>
+    </mobclass>
+    <!-- the only spell is kPowerHold, which the rules remove: the mob ends up with no spells -->
+    <mobclass id="kBoss" mode="kEnabled">
+        <spells>
+            <spell id="kPowerHold" base="5"/>
+        </spells>
+    </mobclass>
+</mob_classes>

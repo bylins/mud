@@ -1,0 +1,10 @@
+[wrap-git]
+directory = nlohmann_json
+url = https://github.com/nlohmann/json
+revision = 65ee68451d8eb2b5f3a30b410476ab83deb3289b
+depth = 1
+patch_directory = nlohmann_json
+wrapdb_version = 3.12.0
+
+[provide]
+nlohmann_json = nlohmann_json_dep

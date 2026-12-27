@@ -153,15 +153,23 @@ class Damage {
   bool CalcDmgAbsorption(CharData *ch, CharData *victim);
   void ProcessDeath(CharData *ch, CharData *victim) const;
   void SendCritHitMsg(CharData *ch, CharData *victim);
-  void ProcessBlink(CharData *ch, CharData *victim);
   // issue.damage-change: apply the victim's kWardDamage <damage_change> actions to this in-flight Damage
   // (data-driven incoming-damage modifiers: scale dam, edit flags), gated by type/element/flags.
   void ApplyAffectDamageChanges(CharData *ch, CharData *victim, bool late_stage);
+  // Какие <damage_change> аффекта проверять: все (у носителя есть узел аффекта) или только те, чей шанс --
+  // apply носителя (у него лишь голый флаг, например от способности).
+  enum EDamageChangeSet { kAllDamageChanges, kChanceDamageChangesOnly };
+  void ApplyAffectDamageChangesOf(CharData *ch, CharData *victim, EAffect at, bool late_stage,
+								  EDamageChangeSet which);
   // issue.damage-change: scan the victim's kWardDamage <retaliation> actions and append their thorns
   // contributions to reflect_pool_ (reads the PRE-reduction dam; never mutates it). Skipped for reflected
   // damage (kMagicReflect) to stop a Process->Process bounce. DealReflectPool deals the pool: passive hits
   // right away, active ones after the main pipeline.
   void ApplyRetaliations(CharData *ch, CharData *victim);
+  // issue.magus-veil: the LAST incoming-damage step (after armor, absorption, magic shields and resistances):
+  // each kWardDamage <resource_absorb> on the victim pays its share of the hit from the victim's resource
+  // (e.g. the Veil of the Beyond, from the magus mana pool). Feat patches of the bearer apply.
+  void ApplyResourceAbsorbs(CharData *ch, CharData *victim);
   void DealReflectPool(CharData *ch, CharData *victim, bool passive);
 
   // issue.damage-change: one accumulated thorns contribution (a <retaliation> that fired). Dealt back to

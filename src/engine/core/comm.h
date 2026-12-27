@@ -19,6 +19,7 @@
 #include "engine/network/descriptor_data.h"
 #include <string>
 #include <sstream>
+#include "utils/printf_format.h"
 
 class CObjectPrototype;    // forward declaration to avoid inclusion of obj.hpp and any dependencies of that header.
 class CharData;    // forward declaration to avoid inclusion of char.hpp and any dependencies of that header.
@@ -28,7 +29,7 @@ extern DescriptorData *descriptor_list;
 // comm.cpp
 void SendMsgToAll(const char *msg);
 void SendMsgToChar(const char *msg, const CharData *ch);
-void SendMsgToChar(const CharData *ch, const char *msg, ...) __attribute__((format(printf, 2, 3)));
+void SendMsgToChar(const CharData *ch, const char *msg, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 2, 3)));
 void SendMsgToChar(const std::string &msg, const CharData *ch);
 // Ширина, по которой переносить вывод для ch: 0 -- не переносить (NPC, ширина экрана не
 // задана или режим "перенос строк" выключен).

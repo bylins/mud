@@ -62,6 +62,7 @@ const std::map<ENpcRace, std::string> &NAMES_OF<ENpcRace>();
 #include "engine/entities/entities_constants.h"
 #include "engine/structs/info_container.h"
 #include "engine/boot/cfg_manager.h"
+#include "engine/entities/mob_limits.h"
 
 namespace mob_races {
 
@@ -69,7 +70,7 @@ namespace mob_races {
 struct ingredient {
 	int imtype{0};
 	std::string imname;
-	std::array<int, kMaxMobLevel + 1> prob{}; // drop probability for each mob level
+	std::array<int, mob_limits::kLevel.max + 1> prob{}; // drop probability for each mob level
 };
 
 // One race's description: drop list + flags/traits applied to a loaded mob of this race.

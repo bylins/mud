@@ -1,14 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Minimal mob_classes XML for unit tests: initial state with kBoss -->
 <mob_classes>
-    <global_vars lvl_per_difficulty="3" boss_add_lvl="7"/>
+    <global_vars>
+        <low_level_threshold val="20"/>
+        <remorts_per_dungeon_difficulty val="3"/>
+        <boss_add_remorts val="7"/>
+        <remort_weight_in_levels val="4"/>
+    </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
     <mobclass id="kBoss" mode="kEnabled">
         <name rus="Boss" eng="Boss"/>
         <savings>
-            <saving id="kWill" base="0" low_increment="0" threshold_mort="1" increment="-1" deviation_type="0" deviation="0"/>
+            <saving id="kWill" base="0" remort_increment="-1"/>
         </savings>
-        <skills>
-            <skill id="kUndefined" base="70" low_increment="0" threshold_mort="1" increment="0" deviation_type="0" deviation="0"/>
+        <skills other_cap_percent="87.5">
         </skills>
     </mobclass>
 </mob_classes>

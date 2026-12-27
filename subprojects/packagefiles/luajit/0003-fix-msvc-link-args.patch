@@ -1,0 +1,13 @@
+diff --git a/src/host/meson.build b/src/host/meson.build
+index 023aa89..2ec3392 100644
+--- a/src/host/meson.build
++++ b/src/host/meson.build
+@@ -6,7 +6,7 @@ minilua_exe = executable(
+   'minilua.c',
+   c_args: HOST_XCFLAGS + TARGET_ARCH,
+   dependencies: m_dep,
+-  link_args: HOST_XCFLAGS + TARGET_ARCH,
++  link_args: HOST_XCFLAGS,
+   native: true,
+   override_options: native_overrides,
+ )

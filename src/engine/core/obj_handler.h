@@ -26,7 +26,9 @@ std::string ObjLocDesc(ObjData *obj);
 void LogObjLife(const char *event, ObjData *obj);
 // need_log = false -- без строк [objlife] (и у вложенных снятий): для массовой выгрузки, где
 // вызывающий пишет одну итоговую строку сам. По умолчанию лог пишется.
-void ExtractObjFromWorld(ObjData *obj, bool need_log = true);
+// check_exchange = false -- не искать вещь среди лотов базара: вызывающий знает, что она
+// не лот (рента персонажа выгружает так все его вещи).
+void ExtractObjFromWorld(ObjData *obj, bool need_log = true, bool check_exchange = true);
 // issue #3563: пишет в syslog о пропаже вещи у игрока; звать до отвязки от владельца.
 void LogPlayerObjLoss(ObjData *obj, const char *reason);
 // issue #3563: описание держателя для лога -- "игрока X" / "чармиса 'Y' игрока X" / "" (моб).

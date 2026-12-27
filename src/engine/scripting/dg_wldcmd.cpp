@@ -136,7 +136,7 @@ void do_wsend(RoomData *room, char *argument, int/* cmd*/, int subcmd, Trigger *
 
 	if ((ch = get_char_by_room(room, buf))) {
 		if (reloc_target != -1 && reloc_target != ch->in_room) {
-			sprintf(buf, "&YВНИМАНИЕ&G Неверное использование команды wat, reloc_target %d vict room  %d", world[reloc_target]->vnum, world[ch->in_room]->vnum);
+			snprintf(buf, sizeof(buf), "&YВНИМАНИЕ&G Неверное использование команды wat, reloc_target %d vict room  %d", world[reloc_target]->vnum, world[ch->in_room]->vnum);
 			wld_log(room, trig, buf);
 		}
 		if (subcmd == SCMD_WSEND)
@@ -165,7 +165,7 @@ void do_wzoneecho(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, T
 		wld_log(room, trig, str_log.str().c_str());
 	}
 	else {
-		sprintf(buf, "%s\r\n", msg);
+		snprintf(buf, sizeof(buf), "%s\r\n", msg);
 		send_to_zone(buf, zone);
 	}
 }
@@ -479,7 +479,8 @@ void do_wload(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 	char arg1[kMaxInputLength], arg2[kMaxInputLength];
 	char uid[kMaxInputLength], varname[kMaxInputLength] = "LoadedUid";
 	char uid_type;
-	int number = 0, idnum;
+	int number = 0;
+	long loaded_uid = 0;
 	CharData *mob;
 
 	two_arguments(argument, arg1, arg2);
@@ -494,7 +495,7 @@ void do_wload(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 			return;
 		}
 		uid_type = UID_CHAR;
-		idnum = mob->get_uid();
+		loaded_uid = mob->get_uid();
 		PlaceCharToRoom(mob, GetRoomRnum(room->vnum));
 		load_mtrigger(mob);
 	} else if (utils::IsAbbr(arg1, "obj")) {
@@ -517,14 +518,14 @@ void do_wload(RoomData *room, char *argument, int/* cmd*/, int/* subcmd*/, Trigg
 		log("Load obj #%d by %s (wload)", number, room->name);
 		object->set_vnum_zone_from(zone_table[room->zone_rn].vnum);
 		uid_type = UID_OBJ;
-		idnum = object->get_id();
+		loaded_uid = object->get_uid();
 		PlaceObjToRoom(object.get(), GetRoomRnum(room->vnum));
 		load_otrigger(object.get());
 	} else {
 		wld_log(room, trig, "wload: bad type");
 		return;
 	}
-	sprintf(uid, "%c%d", uid_type, idnum);
+	snprintf(uid, sizeof(uid), "%c%ld", uid_type, loaded_uid);
 	add_var_cntx(trig->var_list, varname, uid, 0);
 }
 

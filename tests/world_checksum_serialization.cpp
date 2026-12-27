@@ -99,12 +99,12 @@ TEST(SerializeMob, MobsDifferingOnlyByAddAbilSerializeDifferently) {
 	CharData a, b;
 	a.SetNpcAttribute(true);
 	b.SetNpcAttribute(true);
-	a.add_abils.morale = 7;
+	a.add_abils.luck = 7;
 
 	const std::string sa = WorldChecksum::SerializeMob(42, a);
 	const std::string sb = WorldChecksum::SerializeMob(42, b);
 	EXPECT_NE(sa, sb)
-		<< "Mobs with different add_abils.morale must hash differently";
+		<< "Mobs with different add_abils.luck must hash differently";
 }
 
 // Distinct mobs whose ONLY difference is a high-plane action flag must produce

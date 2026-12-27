@@ -18,7 +18,7 @@
 			<skills      beta="0"    mode="add"  cap="200" />
 			<saving      beta="0"    mode="add" />        <!-- all 4 saves; lower = better -->
 			<armor       beta="0"    mode="add" />
-			<morale      beta="0"    mode="add" />
+			<luck        beta="0"    mode="add" />
 			<initiative  beta="0"    mode="add" />
 		</scaling>
 	</creature>
@@ -34,7 +34,7 @@
 			<skills      beta="0"    mode="add"  cap="200" />
 			<saving      beta="0"    mode="add" />        <!-- all 4 saves; lower = better -->
 			<armor       beta="0"    mode="add" />
-			<morale      beta="0"    mode="add" />
+			<luck        beta="0"    mode="add" />
 			<initiative  beta="0"    mode="add" />
 		</scaling>
 	</creature>
@@ -50,7 +50,7 @@
 			<skills      beta="0"    mode="add"  cap="200" />
 			<saving      beta="0"    mode="add" />        <!-- all 4 saves; lower = better -->
 			<armor       beta="0"    mode="add" />
-			<morale      beta="0"    mode="add" />
+			<luck        beta="0"    mode="add" />
 			<initiative  beta="0"    mode="add" />
 		</scaling>
 	</creature>
@@ -66,7 +66,7 @@
 			<skills      beta="0"    mode="add"  cap="200" />
 			<saving      beta="0"    mode="add" />        <!-- all 4 saves; lower = better -->
 			<armor       beta="0"    mode="add" />
-			<morale      beta="0"    mode="add" />
+			<luck        beta="0"    mode="add" />
 			<initiative  beta="0"    mode="add" />
 		</scaling>
 	</creature>
@@ -82,7 +82,7 @@
 			<skills      beta="0"    mode="add"  cap="200" />
 			<saving      beta="0"    mode="add" />        <!-- all 4 saves; lower = better -->
 			<armor       beta="0"    mode="add" />
-			<morale      beta="0"    mode="add" />
+			<luck        beta="0"    mode="add" />
 			<initiative  beta="0"    mode="add" />
 		</scaling>
 	</creature>
@@ -98,7 +98,7 @@
 			<skills      beta="0"    mode="add"  cap="200" />
 			<saving      beta="1.0"   mode="add"  cap="-250" />        <!-- all 4 saves; lower = better -->
 			<armor       beta="0.5"   mode="add"  cap="100" />
-			<morale      beta="0"    mode="add" />
+			<luck        beta="0"    mode="add" />
 			<initiative  beta="0"    mode="add" />
 		</scaling>
 	</creature>
@@ -114,7 +114,7 @@
 			<skills      beta="0"    mode="add"  cap="200" />
 			<saving      beta="1.0"   mode="add"  cap="-250" />        <!-- all 4 saves; lower = better -->
 			<armor       beta="0.5"   mode="add"  cap="100" />
-			<morale      beta="0"    mode="add" />
+			<luck        beta="0"    mode="add" />
 			<initiative  beta="0"    mode="add" />
 		</scaling>
 	</creature>
@@ -130,7 +130,7 @@
 			<skills      beta="0"    mode="add"  cap="200" />
 			<saving      beta="1.0"   mode="add"  cap="-250" />        <!-- all 4 saves; lower = better -->
 			<armor       beta="0.5"   mode="add"  cap="100" />
-			<morale      beta="0"    mode="add" />
+			<luck        beta="0"    mode="add" />
 			<initiative  beta="0"    mode="add" />
 		</scaling>
 	</creature>

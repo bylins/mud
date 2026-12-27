@@ -120,7 +120,8 @@ bool compare_password(CharData *ch, const std::string &pwd) {
 		result = CompareParam(ch->get_passwd(), CRYPT(password_bytes(pwd).c_str(), ch->get_passwd().c_str()), 1);
 	else {
 		// если пароль des сошелся - конвертим сразу в md5 (10 - бывший MAX_PWD_LENGTH)
-		char *s = (char *) CRYPT(password_bytes(pwd).c_str(), ch->get_passwd().c_str());
+		const auto password = password_bytes(pwd);
+		char *s = (char *) CRYPT(password.c_str(), ch->get_passwd().c_str());
 		if (s && !strncmp(s, ch->get_passwd().c_str(), 10)) {
 			set_password(ch, pwd);
 			result = 1;

@@ -22,11 +22,11 @@ const specials::ESpecial kReloadableMobSpecials[] = {
 	specials::ESpecial::kMercenary, specials::ESpecial::kOutfit, specials::ESpecial::kPuff,
 };
 
-bool IsManagedObjectSpecial(const special_f *func) {
+bool IsManagedObjectSpecial(special_f *func) {
 	return func == Boards::Static::Special;
 }
 
-bool IsManagedRoomSpecial(const special_f * /*func*/) {
+bool IsManagedRoomSpecial(special_f * /*func*/) {
 	return false;  // dump (the only room special) removed
 }
 

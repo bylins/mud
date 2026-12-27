@@ -97,7 +97,7 @@ int pk_player_count(CharData *ch);
 //*************************************************************************
 // Информационные функции отображения статуса ПК
 
-void AddPkAuraDescription(CharData *victim, char *s);
+void AddPkAuraDescription(CharData *victim, char *str, size_t str_size);
 const char *GetPkNameColor(CharData *victim);
 inline const char *GetPkNameColor(const std::shared_ptr<CharData> &victim) {
 	return GetPkNameColor(victim.get());

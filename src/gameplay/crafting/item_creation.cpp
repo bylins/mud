@@ -419,7 +419,7 @@ void do_make_item(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			auto tobj = GetObjectPrototype(canlist[i]->obj_proto);
 			if (!tobj)
 				return;
-			sprintf(tmpbuf, "%zd) %s\r\n", i + 1, tobj->get_PName(grammar::ECase::kNom).c_str());
+			snprintf(tmpbuf, sizeof(tmpbuf), "%zd) %s\r\n", i + 1, tobj->get_PName(grammar::ECase::kNom).c_str());
 			tmpstr += string(tmpbuf);
 		};
 		SendMsgToChar(tmpstr.c_str(), ch);
@@ -1207,7 +1207,7 @@ float MakeRecept::count_affect_weight(int num, int mod) {
 			break;
 		case EApply::kManaRegen: weight = mod * 0.2;
 			break;
-		case EApply::kMorale: weight = mod * 1.0;
+		case EApply::kLuck: weight = mod * 1.0;
 			break;
 		case EApply::kInitiative: weight = mod * 2.0;
 			break;
@@ -1644,7 +1644,7 @@ int MakeRecept::make(CharData *ch) {
 			if (ch->GetPosition() == EPosition::kDead) {
 				// Убился веником.
 				if (!ch->IsNpc()) {
-					sprintf(tmpbuf, "%s killed by a crafting at %s",
+					snprintf(tmpbuf, sizeof(tmpbuf), "%s killed by a crafting at %s",
 							GET_NAME(ch),
 							ch->in_room == kNowhere ? "kNowhere" : world[ch->in_room]->name);
 					mudlog(tmpbuf, BRF, kLvlBuilder, SYSLOG, true);

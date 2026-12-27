@@ -2850,7 +2850,7 @@
       value: 150
   enhanced:
     cast_success: 200
-    morale: 30
+    luck: 30
     absorb: 30
     aresist: 30
     mresist: 30

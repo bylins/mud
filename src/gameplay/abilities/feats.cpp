@@ -342,6 +342,7 @@ static const std::pair<const char *, talents_actions::EAction> kEActionKindNames
 	{"kPoints", talents_actions::EAction::kPoints}, {"kAffect", talents_actions::EAction::kAffect},
 	{"kUnaffect", talents_actions::EAction::kUnaffect}, {"kSummon", talents_actions::EAction::kSummon},
 	{"kCreation", talents_actions::EAction::kCreation}, {"kAlterObj", talents_actions::EAction::kAlterObj},
+	{"kResourceAbsorb", talents_actions::EAction::kResourceAbsorb},
 };
 
 static bool ParseEActionKind(const char *name, talents_actions::EAction &out) {

@@ -113,7 +113,7 @@ int im_assign_power(ObjData *obj);
 int im_get_recipe(int id);
 int im_get_type_by_name(char *name, int mode);
 ObjData *load_ingredient(int index, int power, int rnum);
-int im_ing_dump(int *ping, char *s);
+int im_ing_dump(int *ping, char *str, size_t str_size);
 void im_inglist_copy(int **pdst, int *src);
 void im_extract_ing(int **pdst, int num);
 int im_get_char_rskill_count(CharData *ch);

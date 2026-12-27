@@ -1,9 +1,11 @@
 [wrap-git]
 directory = emmyluacodestyle
 url = https://github.com/CppCXY/EmmyLuaCodeStyle.git
-revision = fdbaa0fa411abda0dd172eb7e360a08f4500208b
+revision = 1.6.0
 depth = 1
 patch_directory = emmyluacodestyle
+diff_files = emmyluacodestyle/0001-fix-missing-includes.patch
+wrapdb_version = 1.6.0
 
 [provide]
 emmyluacodestyle = emmyluacodestyle_dep

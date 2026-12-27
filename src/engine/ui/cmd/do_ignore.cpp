@@ -14,7 +14,19 @@
 #include "engine/ui/color.h"
 #include "gameplay/communication/ignores.h"
 
+#include <fmt/format.h>
+
 void ignore_usage(CharData *ch);
+
+namespace {
+
+std::string IgnoredName(long id) {
+	std::string name = ign_find_name(id);
+	native_text::capitalize_first(name);
+	return name;
+}
+
+} // namespace
 
 void do_ignore(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	char arg1[kMaxInputLength];
@@ -22,7 +34,7 @@ void do_ignore(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	char arg3[kMaxInputLength];
 	unsigned int mode = 0, list_empty = 1, all = 0, flag = 0;
 	long vict_id;
-	char buf[256], buf1[256], name[50];
+	char buf1[256];
 
 	argument = one_argument(argument, arg1);
 	argument = one_argument(argument, arg2);
@@ -35,21 +47,14 @@ void do_ignore(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	}
 // при вызове без параметров выведем весь список
 	if (!arg1[0] && !arg2[0] && !arg3[0]) {
-		sprintf(buf, "%sВы игнорируете следующих персонажей:%s\r\n", kColorWht, kColorNrm);
-		SendMsgToChar(buf, ch);
+		SendMsgToChar(fmt::format("{}Вы игнорируете следующих персонажей:{}\r\n", kColorWht, kColorNrm), ch);
 		for (const auto &ignore : ch->get_ignores()) {
 			if (!ignore->id)
 				continue;
-			if (ignore->id == -1) {
-				strcpy(name, "Все");
-			} else {
-				strcpy(name, ign_find_name(ignore->id).c_str());
-				native_text::capitalize_first(name);
-			}
-			sprintf(buf, "  %s: ", name);
-			SendMsgToChar(buf, ch);
+			const std::string name = ignore->id == -1 ? "Все" : IgnoredName(ignore->id);
+			SendMsgToChar(fmt::format("  {}: ", name), ch);
 			mode = ignore->mode;
-			SendMsgToChar(text_ignore_modes(mode, buf), ch);
+			SendMsgToChar(text_ignore_modes(mode, buf1), ch);
 			SendMsgToChar("\r\n", ch);
 			list_empty = 0;
 		}
@@ -146,12 +151,8 @@ void do_ignore(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			if (vict_id == -1) {
 				SendMsgToChar("Вы и так не игнорируете всех сразу.\r\n", ch);
 			} else {
-				strcpy(name, ign_find_name(vict_id).c_str());
-				native_text::capitalize_first(name);
-				sprintf(buf,
-						"Вы и так не игнорируете "
-						"персонажа %s%s%s.\r\n", kColorWht, name, kColorNrm);
-				SendMsgToChar(buf, ch);
+				SendMsgToChar(fmt::format("Вы и так не игнорируете персонажа {}{}{}.\r\n",
+										  kColorWht, IgnoredName(vict_id), kColorNrm), ch);
 			}
 			return;
 		}
@@ -170,24 +171,19 @@ void do_ignore(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	}
 	if (mode) {
 		if (ignore->id == -1) {
-			sprintf(buf, "Для всех сразу вы игнорируете:%s.\r\n", text_ignore_modes(ignore->mode, buf1));
-			SendMsgToChar(buf, ch);
+			SendMsgToChar(fmt::format("Для всех сразу вы игнорируете:{}.\r\n",
+									  text_ignore_modes(ignore->mode, buf1)), ch);
 		} else {
-			strcpy(name, ign_find_name(ignore->id).c_str());
-			native_text::capitalize_first(name);
-			sprintf(buf, "Для персонажа %s%s%s вы игнорируете:%s.\r\n",
-					kColorWht, name, kColorNrm, text_ignore_modes(ignore->mode, buf1));
-			SendMsgToChar(buf, ch);
+			SendMsgToChar(fmt::format("Для персонажа {}{}{} вы игнорируете:{}.\r\n",
+									  kColorWht, IgnoredName(ignore->id), kColorNrm,
+									  text_ignore_modes(ignore->mode, buf1)), ch);
 		}
 	} else {
 		if (vict_id == -1) {
 			SendMsgToChar("Вы больше не игнорируете всех сразу.\r\n", ch);
 		} else {
-			strcpy(name, ign_find_name(vict_id).c_str());
-			native_text::capitalize_first(name);
-			sprintf(buf, "Вы больше не игнорируете персонажа %s%s%s.\r\n",
-					kColorWht, name, kColorNrm);
-			SendMsgToChar(buf, ch);
+			SendMsgToChar(fmt::format("Вы больше не игнорируете персонажа {}{}{}.\r\n",
+									  kColorWht, IgnoredName(vict_id), kColorNrm), ch);
 		}
 	}
 }

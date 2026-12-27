@@ -23,7 +23,7 @@
 #include "administration/accounts.h"
 #include "administration/password.h"
 #include "gameplay/core/constants.h"
-#include "third_party_libs/nlohmann/json.hpp"
+#include <nlohmann/json.hpp>
 
 #include <set>
 #include <string>

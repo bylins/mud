@@ -41,7 +41,7 @@ void win32_backtrace(FILE* file)
     free(symbol);
 }
 #elif __CYGWIN__
-void linux_backtrace(FILE *file) {}
+void linux_backtrace(FILE * /*file*/) {}
 #elif defined(__GLIBC__)
 void linux_backtrace(FILE *file) {
     void *stack[MAX_STACK_SIZE];
@@ -50,7 +50,7 @@ void linux_backtrace(FILE *file) {
 }
 #else
 // заглушка для musl или других систем без execinfo.h
-void linux_backtrace(FILE *file) {}
+void linux_backtrace(FILE * /*file*/) {}
 #endif
 
 void backtrace(FILE *file) {

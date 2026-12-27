@@ -5,7 +5,7 @@
 #ifndef BYLINS_SRC_CMD_DO_MODE_H_
 #define BYLINS_SRC_CMD_DO_MODE_H_
 
-class DescriptorData;
+struct DescriptorData;
 
 class CharData;
 void DoMode(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/);

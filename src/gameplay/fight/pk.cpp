@@ -28,11 +28,13 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
+#include "utils/utils_string.h"
 #include "fight.h"
 #include "gameplay/classes/pc_classes.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/mechanics/groups.h"
 #include "engine/db/player_index.h"
+#include "utils/accum_profiler.h"
 
 void SetWait(CharData *ch, int waittime, int victim_in_room);
 
@@ -366,13 +368,13 @@ void pk_increment_gkill(CharData *agressor, CharData *victim) {
 }
 
 bool pk_agro_action(CharData *agressor, CharData *victim) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "pk_agro");
 	pk_translate_pair(&agressor, &victim);
 	if (victim == nullptr) {
 		return false;
 	}
 
 	const int pkType = pk_action_type(agressor, victim);
-	log("pk_agro_action: %s vs %s, pkType = %d", GET_NAME(agressor), GET_NAME(victim), pkType);
 
 	// issue.spell-ally-aggression: police only a genuinely hostile PK classification here.
 	// PK_ACTION_NO (self, an NPC on either side, arena / no-battle rooms, ...) is not an
@@ -568,25 +570,25 @@ const char *GetPkNameColor(CharData *victim) {
 	}
 }
 
-void AddPkAuraDescription(CharData *victim, char *s) {
+void AddPkAuraDescription(CharData *victim, char *str, size_t str_size) {
 	auto i = pk_count(victim);
 	if (i >= FifthPK) {
-		sprintf(s, "%s(кровавая аура)%s", kColorRed, kColorBoldRed);
+		snprintf(str, str_size, "%s(кровавая аура)%s", kColorRed, kColorBoldRed);
 		return;
 	} else if (i >= FourthPK) {
-		sprintf(s, "%s(пурпурная аура)%s", kColorBoldMag, kColorBoldRed);
+		snprintf(str, str_size, "%s(пурпурная аура)%s", kColorBoldMag, kColorBoldRed);
 		return;
 	} else if (i >= ThirdPK) {
-		sprintf(s, "%s(желтая аура)%s", kColorBoldYel, kColorBoldRed);
+		snprintf(str, str_size, "%s(желтая аура)%s", kColorBoldYel, kColorBoldRed);
 		return;
 	} else if (i >= SecondPK) {
-		sprintf(s, "%s(голубая аура)%s", kColorBoldCyn, kColorBoldRed);
+		snprintf(str, str_size, "%s(голубая аура)%s", kColorBoldCyn, kColorBoldRed);
 		return;
 	} else if (i >= FirstPK) {
-		sprintf(s, "%s(зеленая аура)%s", kColorBoldGrn, kColorBoldRed);
+		snprintf(str, str_size, "%s(зеленая аура)%s", kColorBoldGrn, kColorBoldRed);
 		return;
 	} else {
-		sprintf(s, "%s(чистая аура)%s", kColorBoldBlk, kColorBoldRed);
+		snprintf(str, str_size, "%s(чистая аура)%s", kColorBoldBlk, kColorBoldRed);
 		return;
 	}
 }
@@ -917,12 +919,11 @@ bool need_full_alias(CharData *ch, CharData *opponent) {
 
 //Проверка, является ли строка arg полным именем ch
 int name_cmp(CharData *ch, const char *arg) {
-	char opp_name_part[200] = "\0", opp_name[200] = "\0", *opp_name_remain;
-	strcpy(opp_name, ch->GetCharAliases().c_str());
-//	utils::RemoveColors(opp_name); алиасы не бывают цветными
-	for (opp_name_remain = opp_name; *opp_name_remain;) {
-		opp_name_remain = one_argument(opp_name_remain, opp_name_part);
-		if (!str_cmp(arg, opp_name_part)) {
+	// алиасы не бывают цветными; длина их ничем не ограничена, поэтому без буферов
+	std::string remains = ch->GetCharAliases();
+	while (!remains.empty()) {
+		const std::string part = utils::ExtractFirstArgumentLower(remains, remains);
+		if (!str_cmp(arg, part.c_str())) {
 			return true;
 		}
 	}

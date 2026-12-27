@@ -13,6 +13,7 @@
 #include <string>
 #include <cstring>
 #include "utils/native_text.h"
+#include "utils/saved_file.h"
 #include "engine/core/sysdep.h"
 #include "utils/utils.h"
 #include "diskio.h"
@@ -230,7 +231,6 @@ size_t fbclose_for_read(FBFILE *fbfl) {
 
 size_t fbclose_for_write(FBFILE *fbfl) {
 	const char *arg;
-	char *tname;
 	FILE *fl;
 
 	if (!fbfl || !fbfl->name || fbfl->ptr == fbfl->buf) {
@@ -243,39 +243,30 @@ size_t fbclose_for_write(FBFILE *fbfl) {
 		arg = "w";
 	}
 
-	if (!(tname = (char *) malloc(strlen(fbfl->name) + 6))) {
-		return 0;
-	}
-
 	size_t len = strlen(fbfl->buf);
 	if (0 == len) {
-		free(tname);
 		return 0;
 	}
-	sprintf(tname, "%s.tmp", fbfl->name);
+	std::string tname_str = std::string(fbfl->name) + ".tmp";
+	const char* tname = tname_str.c_str();
 
 	if (!(fl = fopen(tname, arg))) {
-		free(tname);
 		return 0;
 	}
 
 	const size_t bytes_written = fwrite(fbfl->buf, sizeof(char), len, fl);
-	if (bytes_written < len) {
-		fclose(fl);
+	const int close_status = fclose(fl);
+	const bool complete = bytes_written == len && close_status == 0;
+	if (!complete) {
+		log("SYSERR: cannot write or close '%s'", tname);
 		remove(tname);
-		free(tname);
-		return 0;
 	}
-
-	fclose(fl);
-	remove(fbfl->name);
-	rename(tname, fbfl->name);
-	free(tname);
+	const bool saved = complete && utils::ReplaceSavedFile(tname, fbfl->name);
 	free(fbfl->name);
 	free(fbfl->buf);
 	free(fbfl);
 
-	return bytes_written;
+	return saved ? bytes_written : 0;
 }
 
 size_t fbclose(FBFILE *fbfl) {
@@ -290,20 +281,40 @@ size_t fbclose(FBFILE *fbfl) {
 }
 
 int fbprintf(FBFILE *fbfl, const char *format, ...) {
-	int bytes_written = 0, length = 0;
 	va_list args;
-
-	if (fbfl->ptr - fbfl->buf > (FB_STARTSIZE * 3) / 4) {
-		length = fbfl->ptr - fbfl->buf;
-		if (!(fbfl->buf = (char *) realloc(fbfl->buf, fbfl->size + FB_STARTSIZE)))
-			return 0;
-		fbfl->ptr = fbfl->buf + length;
-		fbfl->size += FB_STARTSIZE;
-	}
+	va_list measure;
 
 	va_start(args, format);
-	bytes_written = vsprintf(fbfl->ptr, format, args);
+	va_copy(measure, args);
+	const int bytes_needed = vsnprintf(nullptr, 0, format, measure);
+	va_end(measure);
+	if (bytes_needed < 0) {
+		va_end(args);
+		return bytes_needed;
+	}
+
+	const size_t length = static_cast<size_t>(fbfl->ptr - fbfl->buf);
+	const size_t required = length + static_cast<size_t>(bytes_needed) + 1;
+	if (required > static_cast<size_t>(fbfl->size)) {
+		size_t new_size = static_cast<size_t>(fbfl->size);
+		while (new_size < required) {
+			new_size += FB_STARTSIZE;
+		}
+		char *buffer = static_cast<char *>(realloc(fbfl->buf, new_size));
+		if (!buffer) {
+			va_end(args);
+			return 0;
+		}
+		fbfl->buf = buffer;
+		fbfl->ptr = fbfl->buf + length;
+		fbfl->size = static_cast<int>(new_size);
+	}
+
+	const int bytes_written = vsnprintf(fbfl->ptr, static_cast<size_t>(fbfl->size) - length, format, args);
 	va_end(args);
+	if (bytes_written < 0) {
+		return bytes_written;
+	}
 
 	fbfl->ptr += bytes_written;
 	return bytes_written;

@@ -66,7 +66,7 @@ const char *skill_percent(Trigger *trig, CharData *ch, char *skill) {
 
 	const ESkill skill_id = FixNameAndFindSkillId(skill);
 	if (MUD::Skills().IsValid(skill_id)) {
-		sprintf(retval, "%d", GetSkillBonus(ch, skill_id));
+		snprintf(retval, sizeof(retval), "%d", GetSkillBonus(ch, skill_id));
 		return retval;
 	}
 	rid = im_get_recipe_by_name(skill);
@@ -74,7 +74,7 @@ const char *skill_percent(Trigger *trig, CharData *ch, char *skill) {
 		rs = im_get_char_rskill(ch, rid);
 		if (!rs)
 			return "0";
-		sprintf(retval, "%d", rs->perc);
+		snprintf(retval, sizeof(retval), "%d", rs->perc);
 		return retval;
 	}
 	if ((skill_id == ESkill::kUndefined) && (rid < 0)) {
@@ -105,7 +105,7 @@ const char *spell_count(Trigger *trig, CharData *ch, char *spell) {
 	}
 
 	if (GET_SPELL_MEM(ch, spell_id)) {
-		sprintf(retval, "%d", GET_SPELL_MEM(ch, spell_id));
+		snprintf(retval, sizeof(retval), "%d", GET_SPELL_MEM(ch, spell_id));
 	} else {
 		strcpy(retval, "0");
 	}
@@ -122,7 +122,7 @@ const char *spell_knowledge(Trigger *trig, CharData *ch, char *spell) {
 	}
 
 	if (GET_SPELL_TYPE(ch, spell_id))
-		sprintf(retval, "%d", GET_SPELL_TYPE(ch, spell_id));
+		snprintf(retval, sizeof(retval), "%d", GET_SPELL_TYPE(ch, spell_id));
 	else
 		strcpy(retval, "0");
 	return retval;

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: the share for unlisted skills written the old way, as a kUndefined skill.
+     It is <skills other_cap_percent="..."> now; the old line must not be dropped silently: the class is a
+     parse error. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <mobclass id="kTank" mode="kEnabled">
+        <skills>
+            <skill id="kUndefined" cap_percent="87.5"/>
+        </skills>
+    </mobclass>
+</mob_classes>

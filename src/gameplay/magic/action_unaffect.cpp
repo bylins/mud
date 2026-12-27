@@ -11,6 +11,7 @@
 #include "utils/grammar/declensions.h"
 #include "gameplay/affects/affect_handler.h"
 #include "engine/db/global_objects.h"
+#include "utils/accum_profiler.h"
 
 namespace {
 // The <unaffect affect_flags=> set lists the EAffFlag bits (kAfCurable / kAfDispellable) an affect
@@ -243,7 +244,7 @@ void SuppressSourceEquipmentAffect(CharData *victim, EAffect affect_type, double
 	}
 	for (int i = EEquipPos::kFirstEquipPos; i < EEquipPos::kNumEquipPos; ++i) {
 		ObjData *obj = GET_EQ(victim, i);
-		if (obj && obj->get_id() == src_id) {
+		if (obj && obj->get_uid() == src_id) {
 			obj_affects::SuppressEquipAffect(obj, affect_type, kEquipmentAffectSuppressHours, static_cast<float>(competence));
 			if (displaced) {
 				snprintf(msg, sizeof(msg), "Волшебство $o2 уступило несовместимым чарам.");
@@ -717,6 +718,7 @@ bool DispelContest(float &target_potency, double competence, int dispel_bonus, i
 // Data-driven dispel stage: a CharData target strips the victim's affects, a RoomData target the
 // room's. If both are set, the char path wins.
 EStageResult CastUnaffects(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.unaffects");
 	CharData *const ch = ctx.caster();
 	CharData *const victim = ctx.cvict;
 	RoomData *const room = ctx.rvict;

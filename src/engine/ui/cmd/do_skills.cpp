@@ -58,14 +58,9 @@ void DisplaySkills(CharData *ch, CharData *vict, const char *filter/* = nullptr*
 			auto skill_id = skill.GetId();
 			switch (skill_id) {
 				case ESkill::kWarcry:
-					line = fmt::format("[-{}-] ", (kHoursPerDay - IsTimedBySkill(ch, skill_id)) / kHoursPerWarcry);
+				case ESkill::kTurnUndead:
+					line = fmt::format("[-{}-] ", SkillChargesLeft(ch, skill_id));
 					break;
-				case ESkill::kTurnUndead: {
-					auto bonus = CanUseFeat(ch, EFeat::kExorcist) ? -2 : 0;
-					bonus = std::max(1, kHoursPerTurnUndead + bonus);
-					line = fmt::format("[-{}-] ", (kHoursPerDay - IsTimedBySkill(ch, skill_id)) / bonus);
-					break;
-				}
 				case ESkill::kFirstAid:
 				case ESkill::kHangovering:
 				case ESkill::kIdentify:

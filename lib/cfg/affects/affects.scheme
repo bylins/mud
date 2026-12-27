@@ -68,6 +68,7 @@
 		<child tag="unaffect"/>
 		<child tag="damage"/>
 		<child tag="damage_change"/>
+		<child tag="resource_absorb"/>
 		<child tag="retaliation"/>
 		<child tag="reflection"/>
 		<child tag="absorption"/>
@@ -77,6 +78,8 @@
 		<attr name="val" type="flagset" enum="EActionTrigger" desc="| -separated EActionTrigger set"/>
 		<attr name="return" type="int" desc="Value yielded to the firing event (0 = block it)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Percent chance to fire (absent = always)"/>
+		<attr name="category" type="string" desc="kPoints only: react to one category (kHeal / kMoves / kThirst / kFull / kResource)"/>
+		<attr name="flags" type="flagset" enum="EBearerDeathFlag" desc="kBearerDeath only: where the caster is (kCasterIn*), who killed (kKilledBy*), who the bearer was (kBearer*); OR within an axis, AND across, empty axis = any"/>
 	</tag>
 	<tag name="target_conditions" desc="Gates on the target before this action fires">
 		<child tag="blocking"/>
@@ -138,8 +141,27 @@
 	<tag name="points" desc="Restore points (e.g. heal) as this action's effect">
 		<attr name="extra" type="int" desc="Flat extra points added"/>
 		<child tag="heal"/>
+		<child tag="resource" multiple="Y"/>
+		<child tag="skill_charge" multiple="Y"/>
+		<child tag="feat_charge" multiple="Y"/>
+	</tag>
+	<tag name="resource" desc="Change one ability resource of the target (a target without it is unaffected)">
+		<attr name="id" type="enum" enum="EResource" desc="The resource (kMana = the magus mana pool)"/>
+		<attr name="min" type="double" desc="Floor amount"/>
+		<attr name="beta" type="double" desc="Additive skill/stat coefficient"/>
+		<attr name="weight" type="double" desc="Weight on the spell's shared noise draw"/>
+		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
+	</tag>
+	<tag name="skill_charge" desc="Give back uses of a charge-based skill (kTurnUndead, kWarcry)">
+		<attr name="skill" type="enum" enum="ESkill" desc="The skill"/>
+		<attr name="val" type="int" min="1" desc="Uses to give back (default 1)"/>
+	</tag>
+	<tag name="feat_charge" desc="Give back uses of a feat with timed charges (kNavVeil); a target without the feat gets nothing">
+		<attr name="feat" type="enum" enum="EFeat" desc="The feat"/>
+		<attr name="val" type="int" min="1" desc="Uses to give back (default 1)"/>
 	</tag>
 	<tag name="heal" desc="Heal magnitude formula">
+		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 		<attr name="min" type="double" desc="Floor heal"/>
 		<attr name="beta" type="double" desc="Additive skill/stat coefficient"/>
 		<attr name="weight" type="double" desc="Weight on the spell's shared noise draw"/>
@@ -147,11 +169,18 @@
 	</tag>
 	<tag name="damage_change" desc="Passively scale incoming damage on the affect bearer (thorns/shield reduction)">
 		<attr name="stage" type="string" desc="When to apply: early | late"/>
-		<attr name="msg" type="string" desc="Message variant (none = silent)"/>
+		<attr name="msg" type="string" desc="Message variant: crit | none (silent) | always (also in brief-shields mode)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Percent chance to apply"/>
+		<attr name="chance" type="enum" enum="EApply" desc="Chance is the bearer's value of this apply (the effect's strength), instead of prob"/>
 		<child tag="conditions"/>
 		<child tag="variation"/>
 		<child tag="flags"/>
+	</tag>
+	<tag name="resource_absorb" desc="Pay part of every incoming hit from the bearer's resource, last of all (Veil of the Beyond)">
+		<attr name="id" type="string" desc="Optional patch handle (talent_patch action/effect addressing)"/>
+		<attr name="resource" type="enum" enum="EResource" desc="The resource that pays (kMana = the magus mana pool)"/>
+		<attr name="share" type="double" min="0" max="100" desc="Percent of the hit taken from the resource"/>
+		<attr name="cost" type="double" min="0" desc="Resource points per point of damage absorbed"/>
 	</tag>
 	<tag name="variation" desc="Percent variation applied to the incoming damage">
 		<attr name="min" type="int" desc="Minimum percent"/>

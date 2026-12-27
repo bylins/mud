@@ -2024,7 +2024,7 @@
   enhanced:
     hp_regen: 175
     armour_bonus: 100
-    morale: 30
+    luck: 30
     initiative_add: 20
     absorb: 60
     bare_hand_attack: 11
@@ -2829,7 +2829,7 @@
     armour_bonus: 50
     mana_regen: 50
     cast_success: 150
-    morale: 15
+    luck: 15
     initiative_add: 30
     absorb: 49
     aresist: 50

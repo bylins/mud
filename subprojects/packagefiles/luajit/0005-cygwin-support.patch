@@ -1,0 +1,69 @@
+diff --git a/meson.build b/meson.build
+index 6bbc30f..f698914 100644
+--- a/meson.build
++++ b/meson.build
+@@ -125,7 +125,7 @@ DASM_FLAGS += ['-D', f'VER=@LJ_ARCH_VERSION@']
+ 
+ if host_machine.system() == 'darwin'
+   unwind_external = true
+-elif host_machine.system() == 'windows'
++elif host_machine.system() in ['windows', 'cygwin']
+   unwind_external = false
+ else
+   unwind_external = (
+@@ -148,7 +148,7 @@ if host_machine.system() in ['android', 'linux', 'openbsd']
+   LJVM_MODE = 'elfasm'
+ elif host_machine.system() == 'darwin'
+   LJVM_MODE = 'machasm'
+-elif host_machine.system() == 'windows'
++elif host_machine.system() in ['windows', 'cygwin']
+   LJVM_MODE = 'peobj'
+   DASM_FLAGS += ['-D', 'WIN']
+   if meson.is_cross_build() and host_machine.cpu_family() == 'x86'
+@@ -173,6 +173,7 @@ if meson.is_cross_build()
+     'android': 'LINUX',
+     'linux'  : 'LINUX',
+     'windows': 'WINDOWS',
++    'cygwin': 'WINDOWS',
+     'openbsd': 'BSD',
+   }.get(host_machine.system(), 'OTHER')
+   HOST_XCFLAGS += '-DLUAJIT_OS=LUAJIT_OS_' + _luajit_os
+diff --git a/src/meson.build b/src/meson.build
+index d203ab6..3beb795 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -43,7 +43,7 @@ subdir('host')
+ 
+ lj_vm = custom_target(
+   'lj_vm',
+-  output: host_machine.system() == 'windows' ? 'lj_vm.o' : 'lj_vm.S',
++  output: host_machine.system() in ['windows', 'cygwin'] ? 'lj_vm.o' : 'lj_vm.S',
+   command: [
+     buildvm_exe,
+     '-m', LJVM_MODE,
+@@ -192,7 +192,7 @@ if get_option('default_library') != 'static'
+     luajit_lib_name,
+     luajit_lib_src,
+     c_args: luajit_lib_flags + (
+-      host_machine.system() == 'windows' ? '-DLUA_BUILD_AS_DLL' : []
++      host_machine.system() in ['windows', 'cygwin'] ? '-DLUA_BUILD_AS_DLL' : []
+     ),
+     kwargs: luajit_lib_kwargs,
+     soversion: meson.project_version(),
+@@ -245,14 +245,14 @@ if get_option('luajit')
+ 
+   if get_option('default_library') == 'both'
+     # Mixed mode creates a static + dynamic library and a statically linked luajit.
+-    if host_machine.system() == 'windows'
++    if host_machine.system() in ['windows', 'cygwin']
+       error('mixing a static LuaJIT executable with a dynamic LuaJIT library is not supported on Windows')
+     endif
+     luajit_exe_export_dynamic = true
+     luajit_exe_lib = luajit_static_lib
+   elif get_option('default_library') == 'static'
+     # Static mode creates a static library and a statically linked luajit.
+-    if host_machine.system() == 'windows'
++    if host_machine.system() in ['windows', 'cygwin']
+       warning('static mode doesn\'t work well on Windows: C modules cannot be loaded, because they bind to lua51.dll')
+     endif
+     luajit_exe_export_dynamic = true

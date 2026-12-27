@@ -184,6 +184,10 @@
                 <div class="detail-field-label">Сбрасывать только при отсутствии игроков (reset_idle)</div>
                 <div class="detail-field-value">{{ 'Да' if zone.reset_idle else 'Нет' }}</div>
             </div>
+            <div class="detail-field">
+                <div class="detail-field-label">Автобаланс мобов (autobalance)</div>
+                <div class="detail-field-value">{% if zone.autobalance %}Да, перевоплощения {{ zone.autobalance_remort_min|default(0) }}..{{ zone.autobalance_remort_max|default(0) }}{% else %}Нет{% endif %}</div>
+            </div>
         </div>
 
         {% if zone.reset_mode == 3 %}

@@ -8,6 +8,7 @@
 #include "administration/privilege.h"
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/minions.h"
+#include "gameplay/mechanics/room_capacity.h"
 #include "engine/entities/char_data.h"
 #include "engine/core/comm.h"
 #include "engine/db/global_objects.h"
@@ -164,6 +165,11 @@ EStageResult SpellSummon(ActionContext &ctx) {
 		if (ch->IsNpc() && number(1, 100) < 30) {
 			return EStageResult::kSuccess;
 		}
+	}
+	if (room_capacity::CheckEntry(victim, ch_room) != room_capacity::EEntryRefusal::kNone) {
+		SendToTC(ch, true, true, true, "Комната заполнена (вместимость)\r\n");
+		SendMsgToChar(MUD::SpellMessages().GetMessage(ESpell::kSummon, ESpellMsg::kSummonFail) + "\r\n", ch);
+		return EStageResult::kSuccess;
 	}
 	if (!enter_wtrigger(world[ch_room], ch, -1)) {
 		SendToTC(ch, true, true, true, "Чармис призыв запрещен триггером\r\n");

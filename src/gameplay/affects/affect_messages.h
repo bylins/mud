@@ -69,6 +69,10 @@ enum class EAffectMsgType {
 	// dying). Optional -- an empty slot shows nothing. $n = the dying bearer.
 	kDeathToChar,         // to the dying bearer (e.g. "the curse tears you back from death")
 	kDeathToRoom,         // to onlookers
+	// issue.magus-veil: flavor shown when this affect's kBearerDeath trigger pays its caster. Optional.
+	// $n = the caster, $N = the dead bearer.
+	kBearerDeathToChar,   // to the caster
+	kBearerDeathToRoom,   // to onlookers in the caster's room
 	// issue.damage-change: flavor shown when this affect's <damage_change> (kWardDamage) transforms an
 	// incoming attack -- e.g. a shield softening the blow. Optional; an empty slot shows nothing.
 	// The affect BEARER is the damage victim ($N); the attacker is $n. Emitted with kToNoBriefShields.
@@ -129,6 +133,11 @@ enum class EBuff { kNo, kYes, kAmbiguous };
 // issue.mob-flag-affect-materialization: affect types flagged kAfMaterialize, cached at load. These are
 // the buffs realized as real (dispellable, duration=-1) affects on a flag-only NPC when its zone wakes.
 [[nodiscard]] const std::vector<EAffect> &MaterializableAffects();
+
+// Affect types with a kWardDamage <damage_change chance="<apply>">, cached at load. Such a change takes
+// its strength from the bearer's apply, so Damage runs it for a carrier of the bare AFF flag as well
+// (e.g. blink from a feat), not only for a real affect node.
+[[nodiscard]] const std::vector<EAffect> &AffectsWithWardDamageChance();
 
 // issue.damage-change: affect types flagged kAfFullAbsorb -- grant total damage immunity. The engine's
 // total-immunity block tests whether the victim has any of these AFF flags set (works for cast, worn and

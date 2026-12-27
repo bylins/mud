@@ -11,6 +11,9 @@
 #include "gameplay/fight/pk.h"
 #include "magic_utils.h"
 #include "engine/db/global_objects.h"
+#include "gameplay/abilities/timed_abilities.h"
+#include "gameplay/abilities/ability_resources.h"
+#include "utils/accum_profiler.h"
 
 namespace {
 // One row of the category dispatch table; a category whose Amount is not present is skipped.
@@ -18,6 +21,7 @@ struct PointsCategory {
 	points_intensity::ECategory cat;
 	ESpellMsg msg_key;
 	const talents_actions::Points::Amount &amount;
+	EResource resource{EResource::kUndefined};   // kResource rows: which ability resource
 };
 
 const char *PointsCatName(points_intensity::ECategory cat) {
@@ -27,6 +31,7 @@ const char *PointsCatName(points_intensity::ECategory cat) {
 		case ECategory::kMoves: return "moves";
 		case ECategory::kThirst: return "thirst";
 		case ECategory::kFull: return "full";
+		case ECategory::kResource: return "resource";
 		default: return "?";
 	}
 }
@@ -49,7 +54,18 @@ auto MakeAmountCalculator(const CharData *ch, double competencies, double bonus_
 // - thirst/full IMPROVE uses "fraction of current condition relieved" (positive 0..100).
 // - thirst/full DEGRADE uses signed percent of the AFTER-state on the 0..48 scale, so a
 //   thirstier/hungrier outcome lands a more-negative tier in the unified Resolve walk.
-int ComputePointsPercent(points_intensity::ECategory cat, int amount, CharData *victim) {
+// issue.magus-veil: the target's maximum of a points category, for the cap= of an amount; 0 if none.
+int PointsCategoryMax(points_intensity::ECategory cat, CharData *victim, EResource resource) {
+	using points_intensity::ECategory;
+	switch (cat) {
+		case ECategory::kHeal: return victim->get_real_max_hit();
+		case ECategory::kMoves: return victim->get_real_max_move();
+		case ECategory::kResource: return ability_resources::GetResourceMax(victim, resource);
+		default: return 0;
+	}
+}
+
+int ComputePointsPercent(points_intensity::ECategory cat, int amount, CharData *victim, EResource resource) {
 	using points_intensity::ECategory;
 	switch (cat) {
 		case ECategory::kHeal: {
@@ -59,6 +75,10 @@ int ComputePointsPercent(points_intensity::ECategory cat, int amount, CharData *
 		case ECategory::kMoves: {
 			const int max_mv = victim->get_real_max_move();
 			return (max_mv > 0) ? (amount * 100) / max_mv : 0;
+		}
+		case ECategory::kResource: {
+			const int max_amount = ability_resources::GetResourceMax(victim, resource);
+			return (max_amount > 0) ? (amount * 100) / max_amount : 0;
 		}
 		case ECategory::kThirst:
 		case ECategory::kFull: {
@@ -127,6 +147,7 @@ void ApplyHeal(CharData *victim, int hit, int extra_percent) {
 }  // namespace
 
 EStageResult CastToPoints(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.points");
 	CharData *const ch = ctx.caster();
 	CharData *const victim = ctx.cvict;
 	const ESpell spell_id = ctx.spell_id();
@@ -158,28 +179,43 @@ EStageResult CastToPoints(ActionContext &ctx) {
 			MUD::Spell(spell_id).GetCName(), GET_NAME(victim), competencies, bonus_mod, ctx.area_coeff);
 	}
 
-	const PointsCategory categories[] = {
+	std::vector<PointsCategory> categories{
 		{points_intensity::ECategory::kHeal,   ESpellMsg::kHealToVict,   points.GetHeal()},
 		{points_intensity::ECategory::kMoves,  ESpellMsg::kMovesToVict,  points.GetMoves()},
 		{points_intensity::ECategory::kThirst, ESpellMsg::kThirstToVict, points.GetThirst()},
 		{points_intensity::ECategory::kFull,   ESpellMsg::kFullToVict,   points.GetFull()},
 	};
+	// issue.magus-veil: one row per <resource id=> (mana, later rage/focus/...), all on the generic message.
+	for (const auto &ra : points.GetResources()) {
+		categories.push_back({points_intensity::ECategory::kResource, ESpellMsg::kAbilityResourceToVict,
+							  ra.amount, ra.id});
+	}
 
-	int amounts[std::size(categories)] = {0, 0, 0, 0};
+	std::vector<int> amounts(categories.size(), 0);
 	bool any_amount = false;
-	for (size_t i = 0; i < std::size(categories); ++i) {
+	for (size_t i = 0; i < categories.size(); ++i) {
 		const auto &c = categories[i];
 		if (!c.amount.present) continue;
 		int amt = static_cast<int>(calc_amount(c.amount) * ctx.area_coeff);
+		// A target without this resource (e.g. no mana pool) is unaffected -- no message either.
+		if (c.cat == points_intensity::ECategory::kResource && !ability_resources::HasResource(victim, c.resource)) {
+			amt = 0;
+		}
 		// The spell-modifier hook applies to heal only, so gear effects don't scale moves.
 		if (c.cat == points_intensity::ECategory::kHeal) {
 			amt = CalcComplexSpellMod(ch, spell_id, GAPPLY_SPELL_EFFECT, amt);
 		}
+		// issue.magus-veil: cap= -- at most this share of the target's own maximum of the category.
+		if (c.amount.cap > 0) {
+			const int limit = static_cast<int>(PointsCategoryMax(c.cat, victim, c.resource) * c.amount.cap / 100.0);
+			amt = std::clamp(amt, -limit, limit);
+		}
 		amounts[i] = amt;
 		if (amt != 0) any_amount = true;
 		if (tc) {
-			spell_trace::Line(ch, victim, "&C  %s: min %.1f beta %.1f npc_coeff %.2f -> %d.&n\r\n",
-				PointsCatName(c.cat), c.amount.min,
+			spell_trace::Line(ch, victim, "&C  %s%s%s: min %.1f beta %.1f npc_coeff %.2f -> %d.&n\r\n",
+				PointsCatName(c.cat), c.resource == EResource::kUndefined ? "" : " ",
+				c.resource == EResource::kUndefined ? "" : NAME_BY_ITEM<EResource>(c.resource).c_str(), c.amount.min,
 				c.amount.beta, c.amount.npc_coeff, amt);
 		}
 	}
@@ -192,12 +228,12 @@ EStageResult CastToPoints(ActionContext &ctx) {
 	}
 
 	const auto &points_sheaf = MUD::SpellMessages()[spell_id];
-	for (size_t i = 0; i < std::size(categories); ++i) {
+	for (size_t i = 0; i < categories.size(); ++i) {
 		const int amt = amounts[i];
 		if (amt == 0) continue;
 		const auto &c = categories[i];
 		// BEFORE mutating the victim: the thirst/full degrade formula projects the after-state itself.
-		const int percent = ComputePointsPercent(c.cat, amt, victim);
+		const int percent = ComputePointsPercent(c.cat, amt, victim, c.resource);
 		if (tc) {
 			spell_trace::Line(ch, victim, "&C  %s applied: amount %d, intensity %d%%.&n\r\n",
 				PointsCatName(c.cat), amt, percent);
@@ -217,14 +253,41 @@ EStageResult CastToPoints(ActionContext &ctx) {
 			case points_intensity::ECategory::kFull:
 				gain_condition(victim, condition::kFull, -amt);
 				break;
+			case points_intensity::ECategory::kResource:
+				ability_resources::ChangeResource(victim, c.resource, amt);
+				break;
 			default:
 				break;
 		}
 		EmitPointsMessage(victim, points_sheaf, c.msg_key, c.cat, percent);
 	}
 
-	for (size_t i = 0; i < std::size(categories); ++i) {
+	for (size_t i = 0; i < categories.size(); ++i) {
 		ctx.points_count += amounts[i];
+	}
+	// issue.magus-veil: give back uses of charge-based skills (Turn Undead, Warcry).
+	for (const auto &sc : points.GetSkillCharges()) {
+		if (SkillChargeHours(victim, sc.skill) <= 0) {
+			log("SYSERR: <skill_charge skill=%s>: the skill has no charges, ignored.",
+				NAME_BY_ITEM<ESkill>(sc.skill).c_str());
+			continue;
+		}
+		const int restored = RestoreSkillCharges(victim, sc.skill, sc.count);
+		if (tc) {
+			spell_trace::Line(ch, victim, "&C  skill charge %s: +%d (asked %d).&n\r\n",
+				NAME_BY_ITEM<ESkill>(sc.skill).c_str(), restored, sc.count);
+		}
+	}
+	// issue.magus-veil: give back uses of charge-based feats (the Veil of the Beyond), if the target has it.
+	for (const auto &fc : points.GetFeatCharges()) {
+		if (!CanUseFeat(victim, fc.feat)) {
+			continue;
+		}
+		const int restored = RestoreFeatCharges(victim, fc.feat, fc.count);
+		if (tc) {
+			spell_trace::Line(ch, victim, "&C  feat charge %s: +%d (asked %d).&n\r\n",
+				NAME_BY_ITEM<EFeat>(fc.feat).c_str(), restored, fc.count);
+		}
 	}
 	update_pos(victim);
 
@@ -233,6 +296,7 @@ EStageResult CastToPoints(ActionContext &ctx) {
 	// whoever heals the bearer with no PvP against the bearer. Fired once per applied category
 	// (a <trigger category=> reacts only to its own) and deduped by affect type.
 	if (ch != victim && !ch->purged() && !victim->purged()) {
+		utils::CAccumScope react_scope(utils::ViolenceProfiler(), "cast.points.react");
 		// Snapshot first: spending a charge may remove an affect and invalidate the iteration.
 		std::vector<EAffect> vtypes;
 		for (const auto &aff : victim->affected) {
@@ -240,7 +304,7 @@ EStageResult CastToPoints(ActionContext &ctx) {
 				vtypes.push_back(aff->affect_type);
 			}
 		}
-		for (size_t i = 0; i < std::size(categories); ++i) {
+		for (size_t i = 0; i < categories.size(); ++i) {
 			if (amounts[i] == 0) {
 				continue;
 			}

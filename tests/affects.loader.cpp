@@ -9,7 +9,9 @@
 #include "gameplay/affects/affect_messages.h"
 #include "gameplay/affects/affect_contants.h"
 #include "utils/parser_wrapper.h"
+#include "gameplay/abilities/talents_actions.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 
@@ -58,4 +60,37 @@ TEST(AffectsLoader_Applies, ParsesPerAffectApplyListAndFormula) {
 	EXPECT_TRUE(affects::AffectApplies(EAffect::kSilence).empty());
 
 	std::remove(kAffectsSrc);
+}
+
+// Мигание и затуманивание -- защитные эффекты на данных: kWardDamage <damage_change>, чей шанс --
+// значение apply носителя (сила эффекта), а не фиксированный prob. И оба в списке аффектов, которые
+// срабатывают и по голому флагу (мигание от способности "Увертливость").
+TEST(AffectsLoader_Blink, BlinkAndCloudlyAreApplyDrivenWards) {
+	parser_wrapper::DataNode doc(std::string("cfg/affects/affects.xml"));
+	affects::AffectsLoader().Load(doc);
+
+	const auto ward_chance = [](EAffect at) {
+		for (const auto &action : affects::AffectActions(at).list()) {
+			const auto &dc = action.GetDamageChange();
+			if (action.GetTrigger().test(talents_actions::EActionTrigger::kWardDamage) && dc.present) {
+				if (dc.chance != EApply::kNone) {
+					// Мигнул -- удар ушел целиком.
+					EXPECT_EQ(dc.var_min, 100);
+					EXPECT_EQ(dc.var_factor, -1);
+					EXPECT_TRUE(dc.late);
+				}
+				return dc.chance;
+			}
+		}
+		return EApply::kNone;
+	};
+	EXPECT_EQ(ward_chance(EAffect::kBlink), EApply::kSpelledBlinkPhys);
+	EXPECT_EQ(ward_chance(EAffect::kCloudly), EApply::kSpelledBlinkMag);
+	// Щиты бросают фиксированный prob -- у них chance нет.
+	EXPECT_EQ(ward_chance(EAffect::kAirShield), EApply::kNone);
+
+	const auto &listed = affects::AffectsWithWardDamageChance();
+	EXPECT_NE(std::find(listed.begin(), listed.end(), EAffect::kBlink), listed.end());
+	EXPECT_NE(std::find(listed.begin(), listed.end(), EAffect::kCloudly), listed.end());
+	EXPECT_EQ(std::find(listed.begin(), listed.end(), EAffect::kAirShield), listed.end());
 }

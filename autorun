@@ -16,16 +16,34 @@ done
 BOARD_DIR="$WORLD_DIR/etc/board"
 
 CIRCLE_PID=""
-trap 'kill $CIRCLE_PID 2>/dev/null; exit' TERM INT
+STOP=""
+# userdata в памяти (tmpfs): на каждый выход мада кладем свежий архив на диск.
+save_userdata() {
+  if [ "$(findmnt -no FSTYPE "$WORLD_DIR/userdata" 2>/dev/null)" = tmpfs ]; then
+    bash ./backup_plrs.sh >> syslog 2>&1
+  fi
+}
+
+# Мад по SIGTERM сам дописывает сейвы. Ловушка только передает ему сигнал и ставит отметку:
+# цикл дождется выхода, положит архив, разберет сислог и кору и уже потом выйдет. Раньше она
+# выходила сразу, и после остановки службы сислог не ротировался, а кора оставалась в lib.
+trap 'STOP=1; kill $CIRCLE_PID 2>/dev/null' TERM INT
 #############################################################################
-while ( : ) do
+while [ -z "$STOP" ]; do
   DATE=`date`
   echo "autorun starting game $DATE" >> syslog
   echo "running $CIRCLE $@" >> syslog
+  if [ "$WORLD_DIR" = lib ] && ! bash ./restore_plrs.sh >> syslog 2>&1; then
+    echo "autorun: userdata не готово, мад не запускаю, см. syslog" | tee -a syslog
+    exit 1
+  fi
   chmod 660 "$BOARD_DIR"/* 2>/dev/null || true
   $CIRCLE "$@" >>sd.out &
   CIRCLE_PID=$!
-  wait $CIRCLE_PID
+  # wait прерывается пойманным сигналом -- ждем, пока мад действительно выйдет
+  while kill -0 $CIRCLE_PID 2>/dev/null; do wait $CIRCLE_PID; done
+  CIRCLE_PID=""
+  save_userdata
   mv syslog.CRASH.1 syslog.CRASH.2
   mv syslog.CRASH syslog.CRASH.1
   tail -1000 syslog > syslog.CRASH
@@ -43,11 +61,18 @@ while ( : ) do
   bzip2 syslog
   rm syslog
   mv syslog.bz2 archive/syslog.$(date +%d%m%y-%H%M%S).bz2
-  mv core.2 core.3
-  mv core.1 core.2
-  mv "$WORLD_DIR"/core* core.1 2>/dev/null || true
-  chmod 660 core.1
+  latest=$(ls -t "$WORLD_DIR"/core "$WORLD_DIR"/core.[0-9][0-9][0-9]* 2>/dev/null | head -1)
+  if [ -n "$latest" ]; then
+    mv core.2 core.3 2>/dev/null
+    mv core.1 core.2 2>/dev/null
+    mv "$latest" core.1
+    chmod 660 core.1
+  fi
 
+  if [ -n "$STOP" ]; then
+    echo "autorun stopped by signal $(date)" >> syslog
+    exit
+  fi
   if [ -r .killscript ]; then
     DATE=`date`;
     echo "autoscript killed $DATE"  >>syslog

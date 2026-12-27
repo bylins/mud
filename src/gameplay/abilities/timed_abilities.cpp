@@ -15,6 +15,7 @@
 #include "gameplay/core/remort.h"
 #include "gameplay/mechanics/weather.h"     // kHoursPerDay
 #include "gameplay/skills/skills.h"
+#include "gameplay/magic/spells.h"        // kHoursPerWarcry, kHoursPerTurnUndead
 #include "utils/utils.h"
 #include "utils/backtrace.h"
 
@@ -101,6 +102,97 @@ int IsTimedBySkill(CharData *ch, ESkill id) {
 		return (it->second - time(0) - 1) / 60 + 1;
 	}
 	return 0;
+}
+
+namespace {
+
+// The delay one use of `feat` costs `ch`, or 0 if the feat has no <timed base>.
+int FeatChargeDelay(CharData *ch, EFeat feat) {
+	const auto *timer = MUD::Feat(feat).GetTimer();
+	if (!timer || !timer->has_base) {
+		return 0;
+	}
+	return timer->CalcDelay(remort::GetRealRemort(ch));
+}
+
+}  // namespace
+
+int FeatChargesLeft(CharData *ch, EFeat feat) {
+	const auto *timer = MUD::Feat(feat).GetTimer();
+	if (!timer) {
+		return 0;
+	}
+	return timer->ChargesLeft(remort::GetRealRemort(ch), IsTimedByFeat(ch, feat));
+}
+
+bool SpendFeatCharge(CharData *ch, EFeat feat) {
+	if (FeatChargesLeft(ch, feat) <= 0) {
+		return false;
+	}
+	TimedFeat timed;
+	timed.feat = feat;
+	timed.time = static_cast<ubyte>(IsTimedByFeat(ch, feat) + FeatChargeDelay(ch, feat));
+	ImposeTimedFeat(ch, &timed);
+	return true;
+}
+
+int RestoreFeatCharges(CharData *ch, EFeat feat, int count) {
+	const int delay = FeatChargeDelay(ch, feat);
+	if (delay <= 0 || count <= 0) {
+		return 0;
+	}
+	const auto it = ch->timed_feat.find(feat);
+	if (it == ch->timed_feat.end()) {
+		return 0;
+	}
+	const int before = FeatChargesLeft(ch, feat);
+	// One "hour" of the feat timer is 60 real seconds (see ImposeTimedFeat / IsTimedByFeat).
+	const time_t back = static_cast<time_t>(count) * delay * 60;
+	if (it->second - back <= time(0)) {
+		ch->timed_feat.erase(it);
+	} else {
+		it->second -= back;
+	}
+	return FeatChargesLeft(ch, feat) - before;
+}
+
+int SkillChargeHours(CharData *ch, ESkill skill) {
+	switch (skill) {
+		case ESkill::kWarcry:
+			return kHoursPerWarcry;
+		case ESkill::kTurnUndead:
+			return std::max(1, kHoursPerTurnUndead - (CanUseFeat(ch, EFeat::kExorcist) ? 2 : 0));
+		default:
+			return 0;
+	}
+}
+
+int SkillChargesLeft(CharData *ch, ESkill skill) {
+	const int per_use = SkillChargeHours(ch, skill);
+	if (per_use <= 0) {
+		return 0;
+	}
+	return std::max(0, kHoursPerDay - IsTimedBySkill(ch, skill)) / per_use;
+}
+
+int RestoreSkillCharges(CharData *ch, ESkill skill, int count) {
+	const int per_use = SkillChargeHours(ch, skill);
+	if (per_use <= 0 || count <= 0) {
+		return 0;
+	}
+	const auto it = ch->timed_skill.find(skill);
+	if (it == ch->timed_skill.end()) {
+		return 0;
+	}
+	const int before = SkillChargesLeft(ch, skill);
+	// One "hour" of the skill timer is 60 real seconds (see ImposeTimedSkill / IsTimedBySkill).
+	const time_t back = static_cast<time_t>(count) * per_use * 60;
+	if (it->second - back <= time(0)) {
+		ch->timed_skill.erase(it);
+	} else {
+		it->second -= back;
+	}
+	return SkillChargesLeft(ch, skill) - before;
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

@@ -272,6 +272,9 @@ Zone definitions with metadata and reset parameters.
 | lifespan | INTEGER | 10 | Reset interval (minutes) |
 | reset_mode | INTEGER | 2 | Reset mode (0=never, 1=empty, 2=always) |
 | reset_idle | INTEGER | 0 | Reset on idle flag |
+| autobalance | INTEGER | 0 | Recalculate the zone's mobs by mob classes on load |
+| autobalance_remort_min | INTEGER | 0 | Autobalance remort range, lower bound |
+| autobalance_remort_max | INTEGER | 0 | Autobalance remort range, upper bound |
 | under_construction | INTEGER | 0 | Zone is under construction |
 | enabled | INTEGER | 1 | 0 = skipped by the loader |
 
@@ -326,7 +329,7 @@ Mobile (NPC) definitions with all stats.
 | armour_bonus | INTEGER | 0 | Armour bonus |
 | mana_regen | INTEGER | 0 | Mana regeneration |
 | cast_success | INTEGER | 0 | Cast success |
-| morale | INTEGER | 0 | Morale |
+| luck | INTEGER | 0 | Luck |
 | initiative_add | INTEGER | 0 | Initiative bonus |
 | absorb | INTEGER | 0 | Absorb |
 | aresist | INTEGER | 0 | Affect resist |
@@ -391,6 +394,7 @@ Room definitions with descriptions and sector type.
 | name | TEXT | | Room name |
 | description | TEXT | | Room description |
 | sector_id | INTEGER FK | | Sector type → sectors.id |
+| capacity | INTEGER | 0 | Max players in the room at once (0 = unlimited) |
 | enabled | INTEGER | 1 | 0 = skipped by the loader |
 
 ### triggers

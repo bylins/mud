@@ -31,11 +31,7 @@ void do_turn_undead(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd
 	int skill = GetSkill(ch, ESkill::kTurnUndead);
 	TimedSkill timed;
 	timed.skill = ESkill::kTurnUndead;
-	if (CanUseFeat(ch, EFeat::kExorcist)) {
-		timed.time = IsTimedBySkill(ch, ESkill::kTurnUndead) + kHoursPerTurnUndead - 2;
-	} else {
-		timed.time = IsTimedBySkill(ch, ESkill::kTurnUndead) + kHoursPerTurnUndead;
-	}
+	timed.time = IsTimedBySkill(ch, ESkill::kTurnUndead) + SkillChargeHours(ch, ESkill::kTurnUndead);
 	if (timed.time > kHoursPerDay) {
 		SendMsgToChar("Вам пока не по силам изгонять нежить, нужно отдохнуть.\r\n", ch);
 		return;

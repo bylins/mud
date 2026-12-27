@@ -621,6 +621,7 @@ def test_comprehensive_room(sock, vnum):
         "name": "Comprehensive Test Room",
         "description": "This room is used for comprehensive field testing.",
         "sector_type": 0,  # INSIDE
+        "capacity": 2,  # up to two players at once
         "triggers": [100],  # Add trigger 100
         "room_flags": [6, 0, 0, 0],  # Plane 0: bits 1 and 2 (DARK + DEATH = 0x6)
         "exits": [
@@ -644,8 +645,9 @@ def test_comprehensive_room(sock, vnum):
             print(f"  ✓ Verified: sector={room.get('sector_type')}, triggers={triggers}")
             print(f"  ✓ Verified: exits={exit_dirs} (expected: [0, 4])")
             print(f"  ✓ Verified: room_flags[0]={room_flags[0]} (expected: 6 = DARK+DEATH)")
-            if sorted(exit_dirs) == [0, 4] and room_flags[0] == 6:
-                print(f"  ✅ ROOM UPDATE TEST PASSED (exits + flags verified)")
+            print(f"  ✓ Verified: capacity={room.get('capacity')} (expected: 2)")
+            if sorted(exit_dirs) == [0, 4] and room_flags[0] == 6 and room.get('capacity') == 2:
+                print(f"  ✅ ROOM UPDATE TEST PASSED (exits + flags + capacity verified)")
                 return True
             else:
                 print(f"  ❌ ROOM UPDATE TEST FAILED - exits or flags mismatch")
@@ -685,13 +687,16 @@ def test_comprehensive_zone(sock, vnum):
         'lifespan': 25,
         'reset_mode': 2,
         'reset_idle': True,
+        'autobalance': True,
+        'autobalance_remort_min': 5,
+        'autobalance_remort_max': 12,
         'under_construction': False,
         'group': 5,
         'is_town': True,
         'locked': False
     }
 
-    print(f"  → Updating zone with all 14 fields...")
+    print(f"  → Updating zone with all 17 fields...")
     response = send_command(sock, "update_zone", vnum=vnum, data=update_data)
 
     if response.get('status') != 'ok':
@@ -720,6 +725,9 @@ def test_comprehensive_zone(sock, vnum):
         ('lifespan', update_data['lifespan']),
         ('reset_mode', update_data['reset_mode']),
         ('reset_idle', update_data['reset_idle']),
+        ('autobalance', update_data['autobalance']),
+        ('autobalance_remort_min', update_data['autobalance_remort_min']),
+        ('autobalance_remort_max', update_data['autobalance_remort_max']),
         ('under_construction', update_data['under_construction']),
         ('group', update_data['group']),
         ('is_town', update_data['is_town']),
@@ -753,6 +761,9 @@ def test_comprehensive_zone(sock, vnum):
         'lifespan': original.get('lifespan', 20),
         'reset_mode': original.get('reset_mode', 2),
         'reset_idle': original.get('reset_idle', False),
+        'autobalance': original.get('autobalance', False),
+        'autobalance_remort_min': original.get('autobalance_remort_min', 0),
+        'autobalance_remort_max': original.get('autobalance_remort_max', 0),
         'under_construction': original.get('under_construction', False),
         'group': original.get('group', 1),
         'is_town': original.get('is_town', False),

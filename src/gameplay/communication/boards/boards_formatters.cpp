@@ -16,7 +16,7 @@ class CommonBoardFormatter : public Board::Formatter {
 
  protected:
 	const auto &date() const { return m_date; }
-	const auto character() const { return m_character; }
+	auto character() const { return m_character; }
 
  private:
 	const time_t m_date;
@@ -115,7 +115,7 @@ class SingleMessage_BoardFormatter : public StreamBoardFormatter {
 	virtual bool format(const Message::shared_ptr message) override;
 
 	time_t &m_last_date;
-	BoardTypes m_type;
+	[[maybe_unused]] BoardTypes m_type;
 };
 
 bool SingleMessage_BoardFormatter::format(const Message::shared_ptr message) {

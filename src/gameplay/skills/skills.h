@@ -211,7 +211,6 @@ int CalcSkillMinCap(const CharData *ch, ESkill skill);
 SkillRollResult MakeSkillTest(CharData *ch, ESkill skill_id, CharData *vict, bool need_log = true);
 void SendSkillBalanceMsg(CharData *ch, const std::string &skill_name, int percent, int prob, bool success);
 int CalculateSkillAwakeModifier(CharData *killer, CharData *victim);
-bool CritLuckTest(CharData *ch, CharData *vict);
 int CalculateSkillRate(CharData *ch, const ESkill skill_id, CharData *vict);
 int CalcNoviceSkillBonus(CharData *ch, ESkill skill_id, unsigned skill_divisor);
 int CalcNoviceSkillBonusForValue(int skill, unsigned skill_divisor);

@@ -158,7 +158,7 @@ TEST(ThreadPool, ExceptionInTask_FutureRethrows) {
 		return 42;
 	});
 
-	EXPECT_THROW(future.get(), std::runtime_error);
+	EXPECT_THROW((void) future.get(), std::runtime_error);
 }
 
 // Test: ThreadPool(0) falls back to hardware_concurrency (at least 1 thread)

@@ -125,11 +125,6 @@ const int kMaxHits = 32000;
 const long kMaxMoneyKept = 1000000000L; // планка на кол-во денег у чара на руках и в банке (раздельно) //
 const int_least32_t MAX_TIME = 0x7fffffff;
 const int kMinCharLevel = 0;
-const int kMaxMobLevel = 100;
-const int kMaxSaving = 400;
-constexpr int kMinSaving = -kMaxSaving;
-const int kMaxNpcResist = 100;
-constexpr int kMinResistance = -kMaxNpcResist;
 const int kStrongMobLevel = 30;
 
 

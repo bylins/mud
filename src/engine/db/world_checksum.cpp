@@ -86,6 +86,12 @@ std::string SerializeZone(const ZoneData &zone)
 	oss << zone.group << "|";
 	oss << zone.mob_level << "|";
 	oss << zone.is_town << "|";
+	// Автобаланс -- только у зон, где он задан: у остальных контрольная сумма не меняется.
+	if (zone.autobalance || zone.autobalance_remort_min != 0 || zone.autobalance_remort_max != 0)
+	{
+		oss << "autobalance:" << zone.autobalance << ":" << zone.autobalance_remort_min << ":"
+			<< zone.autobalance_remort_max << "|";
+	}
 
 	// Serialize zone commands
 	if (zone.cmd)
@@ -130,6 +136,11 @@ std::string SerializeRoom(const RoomData *room)
 	oss << room->vnum << "|";
 	// zone_rn excluded - runtime index
 	oss << room->sector_type << "|";
+	// Вместимость -- только ограниченная, чтобы суммы комнат без нее не изменились.
+	if (room->capacity > RoomData::kRoomCapacityUnlimited)
+	{
+		oss << "capacity:" << room->capacity << "|";
+	}
 	if (room->name)
 	{
 		oss << room->name;
@@ -298,7 +309,7 @@ std::string SerializeMob(int vnum, const CharData &mob)
 	oss << mob.add_abils.armour << "|";
 	oss << mob.add_abils.manareg << "|";
 	oss << mob.add_abils.cast_success << "|";
-	oss << mob.add_abils.morale << "|";
+	oss << mob.add_abils.luck << "|";
 	oss << mob.add_abils.initiative_add << "|";
 	oss << mob.add_abils.absorb << "|";
 	oss << mob.add_abils.aresist << "|";

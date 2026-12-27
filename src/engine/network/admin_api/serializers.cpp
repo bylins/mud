@@ -95,7 +95,7 @@ json SerializeMob(const CharData& mob, int vnum)
 	}
 	mob_obj["death_load"] = death_load_arr;
 
-	// NPC Roles (bitset<9>)
+	// NPC Roles (номера битов)
 	json roles = json::array();
 	for (unsigned i = 0; i < mob.get_role_bits().size(); ++i)
 	{
@@ -324,6 +324,7 @@ json SerializeRoom(RoomData& room, int vnum)
 		room_data["description"] = GlobalObjects::descriptions().get(room.description_num).c_str();
 	}
 	room_data["sector_type"] = static_cast<int>(room.sector_type);
+	room_data["capacity"] = room.capacity;
 
 	// Room flags (4 planes)
 	{
@@ -421,6 +422,9 @@ json SerializeZoneData(const ZoneData& zone, int vnum)
 	zone_data["lifespan"] = zone.lifespan;
 	zone_data["reset_mode"] = zone.reset_mode;
 	zone_data["reset_idle"] = zone.reset_idle;
+	zone_data["autobalance"] = zone.autobalance;
+	zone_data["autobalance_remort_min"] = zone.autobalance_remort_min;
+	zone_data["autobalance_remort_max"] = zone.autobalance_remort_max;
 	zone_data["top"] = zone.top;
 	zone_data["under_construction"] = zone.under_construction;
 	zone_data["group"] = zone.group;

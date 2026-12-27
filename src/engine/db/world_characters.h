@@ -36,11 +36,11 @@ class Characters {
 	void push_front(CharData *character) { push_front(CharData::shared_ptr(character)); }
 
 	const auto &get_list() const { return m_list; }
-	const auto get_character_by_address(const CharData *character) const;
+	auto get_character_by_address(const CharData *character) const;
 	void get_mobs_by_vnum(const MobVnum vnum, list_t &result);
 	void mobs_by_vnum_remove(CharData *character, MobVnum vnum);
-	const auto begin() const { return m_list.begin(); }
-	const auto end() const { return m_list.end(); }
+	auto begin() const { return m_list.begin(); }
+	auto end() const { return m_list.end(); }
 
 	void foreach(const foreach_f &function) const;
 	void foreach_on_copy(const foreach_f function) const;
@@ -62,6 +62,12 @@ class Characters {
 	const auto &active() const { return m_active; }
 	const auto &players() const { return m_players; }
 	void clear_active() { m_active.clear(); }
+
+	// Мобы со случайными триггерами: проход раз в PULSE_DG_SCRIPT идет по ним, а не по всему миру.
+	// Звать после каждого добавления триггера мобу. После снятия не обязательно: лишнюю запись
+	// проход выкинет сам.
+	void update_random_trigger_mob(CharData *ch);
+	void foreach_random_trigger_mob(const std::function<void(CharData *)> &function);
 	// Снимок набора для point_update: активные мобы + все игроки (одним вектором).
 	std::vector<CharData *> active_and_players() const {
 		std::vector<CharData *> result;
@@ -82,12 +88,13 @@ class Characters {
 	vnum_to_characters_set_t m_vnum_to_characters_set;
 	std::unordered_set<CharData *> m_active;     // #3414: активные мобы (за окно между point_update)
 	std::unordered_set<CharData *> m_players;    // #3414: все игроки в игре
+	std::unordered_set<CharData *> m_random_trigger_mobs;
 	CharacterRNum_ChangeObserver::shared_ptr m_rnum_change_observer;
 	list_t m_purge_list;
 	set_t m_purge_set;
 };
 
-inline const auto Characters::get_character_by_address(const CharData *character) const {
+inline auto Characters::get_character_by_address(const CharData *character) const {
 	const auto i = m_character_raw_ptr_to_character_ptr.find(character);
 	return i != m_character_raw_ptr_to_character_ptr.end() ? *i->second : list_t::value_type();
 }

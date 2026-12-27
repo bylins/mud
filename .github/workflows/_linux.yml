@@ -13,19 +13,31 @@ jobs:
       matrix:
         config:
           - name: "YAML"
-            meson_flags: "-Dbuild_profile=release -Dyaml=system"
+            meson_flags: "-Dbuild_profile=release -Dyaml=system -Dlua=disabled"
             packages: "libyaml-cpp-dev"
 
           # -Dyaml=disabled so SQLite is the active world format (HAVE_YAML
           # would otherwise take precedence at runtime).
           - name: "SQLite"
-            meson_flags: "-Dbuild_profile=release -Dsqlite=system -Dyaml=disabled"
+            meson_flags: "-Dbuild_profile=release -Dsqlite=system -Dyaml=disabled -Dlua=disabled"
             packages: "libsqlite3-dev"
 
           - name: "Admin API + OTEL"
-            meson_flags: "-Dbuild_profile=release -Dadmin_api=true -Dotel=system"
+            meson_flags: "-Dbuild_profile=release -Dadmin_api=true -Dotel=system -Dlua=disabled"
             packages: "cmake"
             with_otel: true
+
+          - name: "LuaJIT"
+            meson_flags: "-Dbuild_profile=release -Dlua_backend=luajit -Dlua=system"
+            packages: "libluajit-5.1-dev"
+
+          - name: "Lua 5.1"
+            meson_flags: "-Dbuild_profile=release -Dlua_backend=lua51 -Dlua=system"
+            packages: "liblua5.1-0-dev"
+
+          - name: "Lua 5.4"
+            meson_flags: "-Dbuild_profile=release -Dlua_backend=lua54 -Dlua=system"
+            packages: "liblua5.4-dev"
 
     steps:
       - uses: actions/checkout@v4

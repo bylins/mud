@@ -91,11 +91,13 @@ struct EventContext {
 	ESkill skill{ESkill::kUndefined};    // skill used for the hit
 	CharData *actor{nullptr};            // the other party in the event (e.g. the hit victim / the healer)
 	int points_category{-1};             // kPoints: which points_intensity::ECategory was restored (-1 = n/a)
+	int bearer_max_hit{0};               // kBearerDeath: the dead bearer's maximum HP (issue.magus-veil)
 	[[nodiscard]] bool valid() const { return trigger != talents_actions::EActionTrigger::kCount; }
 	// Numeric value of a well-known event tag, for <action base="tag" tag="NAME">. Known tags are
 	// backed by the typed fields above; unknown -> 0.
 	[[nodiscard]] long GetTag(std::string_view name) const {
 		if (name == "amount") { return amount; }
+		if (name == "bearer_max_hit") { return bearer_max_hit; }
 		return 0;
 	}
 };
@@ -355,6 +357,16 @@ ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomDat
 ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id, ESpell spell_subst,
 		int dir = -1,  // dir>=0: kTarDirection cast on the exit in that direction
 		const CastArgs &cast_args = {});   // слова каста после имени заклинания
+// issue.magus-veil: the entry point for spells that skills and feats cast (mode="kService"), the start of
+// the abilities pipeline. A spoken cast (DoCast -> CastSpell) is a memorized spell: slots, mana,
+// incantation, automem, training the magic school. An ability spell is none of that -- the command owns
+// its own cost (cooldown, charges) and its own roll -- but it passes the same checks and runs the same
+// pipeline. Call MayCastAbilitySpell BEFORE the ability's roll (it refuses with the spell's messages:
+// position, silence, target rules, peaceful / no-battle rooms, PK, caster conditions), then
+// CastAbilitySpell on success (consumes material components, if the spell has any, then CallMagic).
+[[nodiscard]] bool MayCastAbilitySpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id);
+ECastResult CastAbilitySpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id,
+							 const CastArgs &cast_args = {});
 // Run the bearer's affect actions whose trigger matches event.trigger, threading `event` onto the
 // context so manual_cast handlers can read its rich data. Called from the trigger fire-sites (hits in
 // fight_hit.cpp, kills in Damage::ProcessDeath, restorations). True if any ran.

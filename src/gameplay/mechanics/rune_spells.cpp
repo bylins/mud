@@ -55,7 +55,7 @@ void ParseSpellNode(Registry &registry, parser_wrapper::DataNode &node) {
 		for (const auto &token : utils::Split(runes_str, '|')) {
 			try {
 				info.runes.push_back(parse::ReadAsInt(token.c_str()));
-			} catch (std::exception &e) {
+			} catch (std::exception& /*e*/) {
 				err_log("rune_spells: bad rune vnum '%s' for spell %s",
 						token.c_str(), NAME_BY_ITEM<ESpell>(spell_id).c_str());
 			}

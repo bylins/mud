@@ -51,6 +51,8 @@ int CalcHitroll(CharData *ch);
 
 #include "gameplay/mechanics/initiative.h"
 #include "gameplay/mechanics/resist.h"
+#include "gameplay/mechanics/luck.h"
+
 void GetClassWeaponMod(ECharClass class_id, ESkill skill, int *damroll, int *hitroll);
 
 const char *ac_text[] =
@@ -166,7 +168,7 @@ void PrintScoreList(CharData *ch) {
 				  max_dam,
 				  int(GET_MANAREG(ch) * condition::GetCondPenalty(ch, condition::kCast)),
 				  antisaving::CalcAntiSavings(ch),
-				  ch->calc_morale(),
+				  luck::Value(ch),
 				  calc_initiative(ch, false));
 	SendMsgToChar(ch, "Бонусы в процентах: магический урон: %d, физический урон: %d, опыт: %d\r\n",
 				  ch->add_abils.percent_spellpower_add,
@@ -586,7 +588,7 @@ int PrintSecondaryStatsToTable(CharData *ch, table_wrapper::Table &table, std::s
 	table[++row][col] = "Повреждение";	table[row][col + 1] = std::to_string(max_dam);
 	table[++row][col] = "Колдовство";	table[row][col + 1] = std::to_string(antisaving::CalcAntiSavings(ch));
 	table[++row][col] = "Запоминание";	table[row][col + 1] = std::to_string(std::lround(GET_MANAREG(ch)*condition::GetCondPenalty(ch, condition::kCast)));
-	table[++row][col] = "Удача";		table[row][col + 1] = std::to_string(ch->calc_morale());
+	table[++row][col] = "Удача";		table[row][col + 1] = std::to_string(luck::Value(ch));
 	table[++row][col] = "Сила заклинаний %";	table[row][col + 1] = std::to_string(ch->add_abils.percent_spellpower_add);
 	table[++row][col] = "Физический урон %";	table[row][col + 1] = std::to_string(ch->add_abils.percent_physdam_add);
 	table[++row][col] = "Инициатива";	table[row][col + 1] = std::to_string(calc_initiative(ch, false));

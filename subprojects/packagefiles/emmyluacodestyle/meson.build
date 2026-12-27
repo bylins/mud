@@ -1,4 +1,4 @@
-project('emmyluacodestyle', ['c', 'cpp'], version: '1.7.3', default_options: ['cpp_std=c++20'])
+project('emmyluacodestyle', ['c', 'cpp'], version: '1.6.0', default_options: ['cpp_std=c++20'])
 
 uri_inc = include_directories('3rd/uriparser/include', '3rd/uriparser/src')
 uri_sources = files(

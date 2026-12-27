@@ -55,38 +55,39 @@ void gods_day_now(CharData *ch) {
 	std::string real_name = celebrates::GetNameReal(celebrates::GetRealDay());
 
 	if (privilege::IsImmortal(ch)) {
-		sprintf(poly, "Язычники : %s Нет праздника. %s\r\n", kColorWht, kColorNrm);
-		sprintf(mono, "Христиане: %s Нет праздника. %s\r\n", kColorWht, kColorNrm);
-		sprintf(real, "В реальном мире: %s Нет праздника. %s\r\n", kColorWht, kColorNrm);
+		snprintf(poly, sizeof(poly), "Язычники : %s Нет праздника. %s\r\n", kColorWht, kColorNrm);
+		snprintf(mono, sizeof(mono), "Христиане: %s Нет праздника. %s\r\n", kColorWht, kColorNrm);
+		snprintf(real, sizeof(real), "В реальном мире: %s Нет праздника. %s\r\n", kColorWht, kColorNrm);
 
 		if (!mono_name.empty()) {
-			sprintf(mono, "Христиане: %s %s. %s\r\n", kColorWht,
+			snprintf(mono, sizeof(mono), "Христиане: %s %s. %s\r\n", kColorWht,
 					mono_name.c_str(), kColorNrm);
 		}
 
 		if (!poly_name.empty()) {
-			sprintf(poly, "Язычники : %s %s. %s\r\n", kColorWht,
+			snprintf(poly, sizeof(poly), "Язычники : %s %s. %s\r\n", kColorWht,
 					poly_name.c_str(), kColorNrm);
 		}
 
-		sprintf(mono + strlen(mono), "Пасха    : %d.%02d\r\n", EasterDay + 1, EasterMonth + 1);
+		size_t mono_len = strlen(mono);
+		snprintf(mono + mono_len, sizeof(mono) - mono_len, "Пасха    : %d.%02d\r\n", EasterDay + 1, EasterMonth + 1);
 		SendMsgToChar(poly, ch);
 		SendMsgToChar(mono, ch);
 	} else if (GET_RELIGION(ch) == kReligionPoly) {
 		if (!poly_name.empty()) {
-			sprintf(poly, "%s Сегодня %s. %s\r\n", kColorWht,
+			snprintf(poly, sizeof(poly), "%s Сегодня %s. %s\r\n", kColorWht,
 					poly_name.c_str(), kColorNrm);
 			SendMsgToChar(poly, ch);
 		}
 	} else if (GET_RELIGION(ch) == kReligionMono) {
 		if (!mono_name.empty()) {
-			sprintf(mono, "%s Сегодня %s. %s\r\n", kColorWht,
+			snprintf(mono, sizeof(mono), "%s Сегодня %s. %s\r\n", kColorWht,
 					mono_name.c_str(), kColorNrm);
 			SendMsgToChar(mono, ch);
 		}
 	}
 	if (!real_name.empty()) {
-		sprintf(real, "В реальном мире : %s %s. %s\r\n", kColorWht,
+		snprintf(real, sizeof(real), "В реальном мире : %s %s. %s\r\n", kColorWht,
 				real_name.c_str(), kColorNrm);
 	}
 	SendMsgToChar(real, ch);

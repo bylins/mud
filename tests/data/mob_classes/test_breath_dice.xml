@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: two roles with different damage dice, for the breathing mob dice cut.
+     The values are flat: only base, at any level. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
+    <mobclass id="kBoss" mode="kEnabled">
+        <combat_stats>
+            <param id="kDamNoDice" base="10"/>
+            <param id="kDamSizeDice" base="1"/>
+        </combat_stats>
+    </mobclass>
+    <mobclass id="kTrash" mode="kEnabled">
+        <combat_stats>
+            <param id="kDamNoDice" base="5"/>
+            <param id="kDamSizeDice" base="1"/>
+        </combat_stats>
+    </mobclass>
+</mob_classes>

@@ -21,14 +21,14 @@ class ShutdownParameters {
 	bool reboot_after_shutdown() const { return 0 != circle_reboot; }
 	bool reboot_is_2() const { return 2 == circle_reboot; }
 
-	const auto get_shutdown_timeout() const { return m_shutdown_time; }
+	auto get_shutdown_timeout() const { return m_shutdown_time; }
 	void set_shutdown_timeout(const int timeout) { m_shutdown_time = timeout; }
 
-	const auto get_reboot_uptime() const { return m_reboot_uptime; }
+	auto get_reboot_uptime() const { return m_reboot_uptime; }
 	void set_reboot_uptime(const int reboot_uptime) { m_reboot_uptime = reboot_uptime; }
 
 	void mark_boot_time() { m_boot_time = time(nullptr); }
-	const auto get_boot_time() const { return m_boot_time; }
+	auto get_boot_time() const { return m_boot_time; }
 
  private:
 	enum EShutdown {

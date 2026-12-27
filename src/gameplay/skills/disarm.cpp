@@ -1,4 +1,5 @@
 #include "disarm.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "gameplay/fight/fight_stuff.h"
 #include "administration/privilege.h"
 
@@ -119,7 +120,7 @@ void go_injure(CharData *ch, CharData *vict) {
 		EmitAffectImpose(vict, ch, EAffect::kSuspiciousness, false);
 
 		int dam = number(ceil(GetSkill(ch, ESkill::kDisarm) / 1.25), ceil(GetSkill(ch, ESkill::kDisarm) * 1.25))
-			* GetRealLevel(ch) / 30;
+			* GetEffectiveLevel(ch) / 30;
 		Damage dmg(SkillDmg(ESkill::kDisarm), dam, fight::kPhysDmg, nullptr);
 		dmg.flags.set(fight::kIgnoreBlink);
 		dmg.Process(ch, vict);

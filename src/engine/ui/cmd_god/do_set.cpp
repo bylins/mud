@@ -313,10 +313,10 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 			SendMsgToChar("Значение может быть 'on' или 'off'.\r\n", ch);
 			return 0;
 		}
-		sprintf(output, "%s %s для %s.", set_fields[mode].cmd, (on_off_mode ? "ON" : "OFF"), GET_PAD(vict, 1));
+		snprintf(output, sizeof(output), "%s %s для %s.", set_fields[mode].cmd, (on_off_mode ? "ON" : "OFF"), GET_PAD(vict, 1));
 	} else if (set_fields[mode].type == ESetValue::kNumber) {
 		value = atoi(val_arg);
-		sprintf(output, "У %s %s установлено в %d.", GET_PAD(vict, 1), set_fields[mode].cmd, value);
+		snprintf(output, sizeof(output), "У %s %s установлено в %d.", GET_PAD(vict, 1), set_fields[mode].cmd, value);
 	} else {
 		strcpy(output, "Хорошо.");
 	}
@@ -326,7 +326,7 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 		case 1: on_off_mode ? vict->SetFlag(EPlrFlag::kInvStart) : vict->UnsetFlag(EPlrFlag::kInvStart);
 			break;
 		case 2: on_off_mode ? vict->SetFlag(EPrf::KSummonable) : vict->UnsetFlag(EPrf::KSummonable);
-			sprintf(output, "Возможность призыва %s для %s.\r\n", (on_off_mode ? "ON" : "OFF"), GET_PAD(vict, 1));
+			snprintf(output, sizeof(output), "Возможность призыва %s для %s.\r\n", (on_off_mode ? "ON" : "OFF"), GET_PAD(vict, 1));
 			break;
 		case 3: vict->points.max_hit = std::clamp(value, 1, 5000);
 			affect_total(vict);
@@ -423,12 +423,12 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 			}
 			if (!str_cmp(val_arg, "off") || !str_cmp(val_arg, "выкл")) {
 				GET_COND(vict, circle_magic_number) = -1;
-				sprintf(output, "Для %s %s сейчас отключен.", GET_PAD(vict, 1), set_fields[mode].cmd);
+				snprintf(output, sizeof(output), "Для %s %s сейчас отключен.", GET_PAD(vict, 1), set_fields[mode].cmd);
 			} else if (is_number(val_arg)) {
 				value = atoi(val_arg);
 				value = std::clamp(value, 0, kMaxCondition);
 				GET_COND(vict, circle_magic_number) = value;
-				sprintf(output, "Для %s %s установлен в %d.", GET_PAD(vict, 1), set_fields[mode].cmd, value);
+				snprintf(output, sizeof(output), "Для %s %s установлен в %d.", GET_PAD(vict, 1), set_fields[mode].cmd, value);
 			} else {
 				SendMsgToChar("Должно быть 'off' или значение от 0 до 24.\r\n", ch);
 				return 0;
@@ -500,7 +500,7 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 				rvnum = atoi(val_arg);
 				if (GetRoomRnum(rvnum) != kNowhere) {
 					GET_LOADROOM(vict) = rvnum;
-					sprintf(output, "%s будет входить в игру из комнаты #%d.",
+					snprintf(output, sizeof(output), "%s будет входить в игру из комнаты #%d.",
 							GET_NAME(vict), GET_LOADROOM(vict));
 				} else {
 					SendMsgToChar
@@ -536,7 +536,7 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 			Password::set_password(vict, val_arg);
 			Password::send_password(GET_EMAIL(vict), val_arg, std::string(GET_NAME(vict)));
 			AddKarma(vict, fmt::format("{} заменен пароль богом.", GET_PAD(vict, 2)), GET_NAME(ch));
-			sprintf(output, "Пароль изменен на '%s'.", val_arg);
+			snprintf(output, sizeof(output), "Пароль изменен на '%s'.", val_arg);
 			break;
 		case 37: on_off_mode ? vict->SetFlag(EPlrFlag::kNoDelete) : vict->UnsetFlag(EPlrFlag::kNoDelete);
 			break;
@@ -982,36 +982,36 @@ void RenamePlayer(CharData *ch, char *oname) {
 
 	// 1) Rename(if need) char and pkill file - directly
 	log("Rename char %s->%s", GET_NAME(ch), oname);
-	get_filename(oname, ofilename, kPlayersFile);
-	get_filename(GET_NAME(ch), filename, kPlayersFile);
+	get_filename(oname, ofilename, sizeof(ofilename), kPlayersFile);
+	get_filename(GET_NAME(ch), filename, sizeof(filename), kPlayersFile);
 	rename(ofilename, filename);
 
 	ch->save_char();
 
 	// 2) Rename all other files
-	get_filename(oname, ofilename, kTextCrashFile);
-	get_filename(GET_NAME(ch), filename, kTextCrashFile);
+	get_filename(oname, ofilename, sizeof(ofilename), kTextCrashFile);
+	get_filename(GET_NAME(ch), filename, sizeof(filename), kTextCrashFile);
 	rename(ofilename, filename);
 
-	get_filename(oname, ofilename, kTimeCrashFile);
-	get_filename(GET_NAME(ch), filename, kTimeCrashFile);
+	get_filename(oname, ofilename, sizeof(ofilename), kTimeCrashFile);
+	get_filename(GET_NAME(ch), filename, sizeof(filename), kTimeCrashFile);
 	rename(ofilename, filename);
 
-	get_filename(oname, ofilename, kAliasFile);
-	get_filename(GET_NAME(ch), filename, kAliasFile);
+	get_filename(oname, ofilename, sizeof(ofilename), kAliasFile);
+	get_filename(GET_NAME(ch), filename, sizeof(filename), kAliasFile);
 	rename(ofilename, filename);
 
-	get_filename(oname, ofilename, kScriptVarsFile);
-	get_filename(GET_NAME(ch), filename, kScriptVarsFile);
+	get_filename(oname, ofilename, sizeof(ofilename), kScriptVarsFile);
+	get_filename(GET_NAME(ch), filename, sizeof(filename), kScriptVarsFile);
 	rename(ofilename, filename);
 
 	// хранилища
 	Depot::rename_char(ch);
-	get_filename(oname, ofilename, kPersDepotFile);
-	get_filename(GET_NAME(ch), filename, kPersDepotFile);
+	get_filename(oname, ofilename, sizeof(ofilename), kPersDepotFile);
+	get_filename(GET_NAME(ch), filename, sizeof(filename), kPersDepotFile);
 	rename(ofilename, filename);
-	get_filename(oname, ofilename, kPurgeDepotFile);
-	get_filename(GET_NAME(ch), filename, kPurgeDepotFile);
+	get_filename(oname, ofilename, sizeof(ofilename), kPurgeDepotFile);
+	get_filename(GET_NAME(ch), filename, sizeof(filename), kPurgeDepotFile);
 	rename(ofilename, filename);
 }
 

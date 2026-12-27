@@ -11,6 +11,7 @@
 #include "gameplay/mechanics/resist.h"
 #include "gameplay/affects/affect_data.h"
 #include "engine/entities/room_data.h"
+#include "engine/entities/mob_limits.h"
 
 #include <vector>
 
@@ -38,7 +39,7 @@ TEST(ResistCap, MobKeepsFullRange)
 	const auto mob = MakeMob();
 	EXPECT_EQ(CapResist(mob.get(), 100), 100);   // иммунитет
 	EXPECT_EQ(CapResist(mob.get(), 95), 95);
-	EXPECT_EQ(CapResist(mob.get(), 150), kMaxNpcResist);
+	EXPECT_EQ(CapResist(mob.get(), 150), mob_limits::kResistance.max);
 }
 
 // Пересчёт выходит сразу, если персонаж в kNowhere (это нулевая комната), поэтому тест кладёт

@@ -1,8 +1,10 @@
 [wrap-git]
 directory = zlib
 url = https://github.com/madler/zlib.git
-revision = v1.3.2
+revision = dd9d5c2d62b52e8acb0e678de5768087eedce914
+depth = 1
 patch_directory = zlib
+wrapdb_version = 1.4
 
 [provide]
 dependency_names = zlib

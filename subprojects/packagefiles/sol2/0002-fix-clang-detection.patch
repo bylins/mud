@@ -1,0 +1,13 @@
+diff --git a/include/sol/version.hpp b/include/sol/version.hpp
+index ae002e1d..3d3a107f 100644
+--- a/include/sol/version.hpp
++++ b/include/sol/version.hpp
+@@ -107,7 +107,7 @@
+ 	#else
+ 		#define SOL_COMPILER_GCC_I_ SOL_OFF
+ 	#endif
+-#elif defined(__GNUC__)
++#elif defined(__GNUC__) && !defined(__clang__)
+ 	#define SOL_COMPILER_GCC_I_ SOL_DEFAULT_ON
+ #else
+ 	#define SOL_COMPILER_GCC_I_ SOL_DEFAULT_OFF

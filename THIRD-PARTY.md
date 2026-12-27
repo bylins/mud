@@ -1,65 +1,47 @@
 # Сторонние компоненты
 
-«Былины» используют чужой код — он остаётся под лицензиями своих авторов. Ниже перечислено
-всё, что попадает в сборку: и то, что лежит прямо в дереве, и то, что meson выкачивает при
-конфигурации. Уведомления об авторстве сохранены в исходных файлах каждой библиотеки; этот
-файл — сводка, чтобы их не приходилось искать, и чтобы условия ехали вместе с бинарём, где
-шапок исходников нет.
+Проект использует сторонние библиотеки, перечисленные ниже. Все они подключаются как
+Meson-сабпроекты: исходники подгружаются из оригинальных репозиториев при необходимости, `subprojects/*.wrap` фиксируют версию, ревизию и ссылку на исходный код. Полные тексты лицензий лежат в самих библиотеках.
 
-## В дереве репозитория
-
-Лежат в `src/third_party_libs/`, собираются вместе с движком.
-
-| Библиотека | Версия | Лицензия | Правообладатель |
+| Библиотека | Версия | Лицензия | Авторы / правообладатели |
 |---|---|---|---|
-| [libfort](https://github.com/seleznevae/libfort) | 0.5.0 | MIT | Seleznev Anton, 2017–2020 |
-| [pugixml](https://pugixml.org/) | 1.7 | MIT | Arseny Kapoulkine, 2006–2015 |
-| [nlohmann/json](https://github.com/nlohmann/json) | 3.11.3 | MIT | Niels Lohmann, 2013–2022 |
+| [crypt](https://github.com/michaeldipperstein/crypt) | `cef73ca8` | public domain (Unlicense) | Michael Dipperstein |
+| [EmmyLuaCodeStyle](https://github.com/CppCXY/EmmyLuaCodeStyle) | 1.6.0 | MIT | CppCXY, 2022 |
+| [{fmt}](https://github.com/fmtlib/fmt) | 12.2.1 | MIT | Victor Zverovich и участники, 2012-наст. вр. |
+| [GoogleTest](https://github.com/google/googletest) | 1.18.0 | BSD-3-Clause | Google Inc., 2008 |
+| [libfort](https://github.com/seleznevae/libfort) | 0.5.2 | MIT | Seleznev Anton, 2017-2026 |
+| [LuaJIT](https://luajit.org/) | 2.1 (`b82d612f`) | MIT | Mike Pall, 2005-2026 |
+| [nlohmann/json](https://github.com/nlohmann/json) | 3.12.0 | MIT | Niels Lohmann, 2013-2025 |
+| [pugixml](https://pugixml.org/) | 1.16 | MIT | Arseny Kapoulkine, 2006-2026 |
+| [sol2](https://github.com/ThePhD/sol2) | 3.3.0 | MIT | Rapptz, ThePhD и участники, 2013-2022 |
+| [SQLite](https://sqlite.org/) | 3.54.1 | public domain | SQLite authors |
+| [yaml-cpp](https://github.com/jbeder/yaml-cpp) | 0.9.0 | MIT | Jesse Beder, 2008-2015 |
+| [zlib](https://zlib.net/) | 1.4 | zlib | Jean-loup Gailly и Mark Adler, 1995-2026 |
 
-**Изменения, внесённые нами.** MIT это разрешает, но честнее сказать прямо:
+## Наши изменения
 
-* `libfort` — переопределён стиль `FT_EMPTY2_STYLE` (добавлен разделитель столбцов, чтобы
-  таблицы читались незрячими игроками) и заменён массив escape-последовательностей цветов:
-  библиотека не знает про цвета telnet. Подробности — в шапке `src/engine/ui/table_wrapper.h`.
-  При обновлении библиотеки обе правки придётся повторить.
-* `pugixml`, `nlohmann/json` — без изменений.
+Патчи лежат в `subprojects/packagefiles/`. Мы изменяем исходники следующих библиотек:
 
-## Выкачиваются при сборке
+- libfort - собственные ANSI-цвета, разделитель `:` в `FT_EMPTY2_STYLE` и явные C-касты для MSVC;
+- {fmt} - `operator~` для запасного `uint128`, без которого не собираются 32-битные цели;
+- LuaJIT - `_GNU_SOURCE` для GNU-целей, флаги MSVC для host-части и явные приведения типов;
+- sol2 - исправления emplace, определения компилятора и неявных преобразований в `unicode.hpp`;
+- EmmyLuaCodeStyle - недостающие include.
 
-meson тянет их по `subprojects/*.wrap`; в репозитории лежат только ссылки и патчи сборки.
+Остальные библиотеки используются без изменений исходного кода. Настройки сборки и
+обёртки для Meson правками библиотек не считаются.
 
-| Библиотека | Версия | Лицензия | Правообладатель |
-|---|---|---|---|
-| [{fmt}](https://github.com/fmtlib/fmt) | 12.1.0 | MIT | Victor Zverovich и участники, 2012–наст. вр. |
-| [yaml-cpp](https://github.com/jbeder/yaml-cpp) | 0.9.0 | MIT | Jesse Beder, 2008–2015 |
-| [zlib](https://zlib.net/) | 1.3.2 | zlib | Jean-loup Gailly, Mark Adler, 1995–2026 |
-| [LuaJIT](https://luajit.org/) | 2.1 (18b087cd) | MIT | Mike Pall, 2005–2026 |
-| [sol2](https://github.com/ThePhD/sol2) | 3.3.0 | MIT | Rapptz, ThePhD и участники, 2013–2022 |
-| [GoogleTest](https://github.com/google/googletest) | 1.17.0 | BSD-3-Clause | Google Inc., 2008 |
-| [EmmyLuaCodeStyle](https://github.com/CppCXY/EmmyLuaCodeStyle) | fdbaa0fa | MIT | CppCXY |
-
-GoogleTest подключается только при `-Dbuild_tests=true`, EmmyLuaCodeStyle — только при
-`-Dlua_formatter=true`; в обычный игровой бинарь они не попадают.
+GoogleTest подключается только при `-Dbuild_tests=true`. EmmyLuaCodeStyle используется
+только при включённом LuaJIT и `-Dlua_formatter=true`.
 
 ## Системные библиотеки
 
-Не входят в наш код и не распространяются с ним, но нужны для сборки и работы: OpenSSL,
-libcurl, expat, gettext, zlib (если не собирается из wrap), SQLite. Их условия определяются
-установленными в системе пакетами.
+Не входят в исходники проекта и не распространяются вместе с ним, но могут быть нужны
+для сборки и работы: OpenSSL, libcurl, expat, gettext, а также zlib, SQLite, iconv и
+crypt, если они берутся из системы. Их условия определяются установленными пакетами.
 
 ## Основа движка
 
-«Былины» выросли из CircleMUD, который, в свою очередь, происходит от DikuMUD. Условия
-использования этого кода — в [LICENSE](LICENSE), там же перечислены авторы обеих систем и
-разработчики «Былин».
-
-## Как поддерживать этот файл
-
-Добавили или обновили стороннюю библиотеку — поправьте таблицу: версия, лицензия,
-правообладатель, и обязательно строка про наши изменения, если они есть. Проверить, что
-ничего не забыто, можно так:
-
-```
-ls src/third_party_libs
-ls subprojects/*.wrap
-```
+"Былины" выросли из CircleMUD, который, в свою очередь, происходит от DikuMUD. Условия
+использования этого кода - в [LICENSE](LICENSE), там же перечислены авторы обеих систем и
+разработчики "Былин".

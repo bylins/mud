@@ -106,9 +106,13 @@ TEST(FeatTimer, ShippedFileMatchesLegacyDelays) {
 			timers.emplace(id, *timer);
 		}
 	}
-	ASSERT_EQ(timers.size(), 5u) << "cfg/feats.xml not found or wrong set of timed feats";
+	ASSERT_EQ(timers.size(), 6u) << "cfg/feats.xml not found or wrong set of timed feats";
 	ASSERT_TRUE(timers.contains(EFeat::kSpellCapabler));
 	EXPECT_FALSE(timers.at(EFeat::kSpellCapabler).has_base);
+	// issue.magus-veil: four charges, one back every 12 hours of the feat timer
+	ASSERT_TRUE(timers.contains(EFeat::kNavVeil));
+	EXPECT_EQ(timers.at(EFeat::kNavVeil).base, 12);
+	EXPECT_EQ(timers.at(EFeat::kNavVeil).charges, 4);
 
 	const std::map<EFeat, int> fixed = {{EFeat::kBerserker, 4}, {EFeat::kLightWalk, 24}, {EFeat::kShadowThrower, 6}};
 	for (int remorts = 0; remorts <= 100; ++remorts) {

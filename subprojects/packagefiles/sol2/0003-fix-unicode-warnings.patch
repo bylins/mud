@@ -1,0 +1,15 @@
+diff --git a/include/sol/unicode.hpp b/include/sol/unicode.hpp
+index 3eedb70d..756606dd 100644
+--- a/include/sol/unicode.hpp
++++ b/include/sol/unicode.hpp
+@@ -118,8 +118,8 @@ namespace sol {
+ 			static constexpr char32_t replacement = 0xFFFD;
+ 
+ 			static char32_t combine_surrogates(char16_t lead, char16_t trail) {
+-				auto hi = lead - first_lead_surrogate;
+-				auto lo = trail - first_trail_surrogate;
++				auto hi = static_cast<char32_t>(lead) - first_lead_surrogate;
++				auto lo = static_cast<char32_t>(trail) - first_trail_surrogate;
+ 				return normalizing_value + ((hi << lead_shifted_bits) | lo);
+ 			}
+ 		};

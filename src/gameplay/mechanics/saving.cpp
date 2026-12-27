@@ -10,6 +10,7 @@
 #include "gameplay/mechanics/mount.h"
 
 #include "engine/entities/char_data.h"
+#include "engine/entities/mob_limits.h"
 #include "gameplay/abilities/feats.h"               // CanUseFeat
 #include "gameplay/abilities/abilities_constants.h" // abilities::kSaveWeight
 #include "gameplay/magic/spell_trace.h"             // spell_trace::Line
@@ -77,7 +78,9 @@ ESaving& operator++(ESaving &s) {
 	return s;
 }
 
-static int bonus_saving[] ={
+// Бонус к спасброску по характеристике, индекс = характеристика - 1. Покрывает весь диапазон
+// характеристик: GetReal* зажимают их в mob_limits::kBaseStat, и стат 100 читает последнюю строку.
+static int bonus_saving[mob_limits::kBaseStat.max] ={
 			-9,-8,-7,-6,-5,-4,-3,-2,-1, 0,
 			1, 2, 3 ,4, 5, 6, 7, 8, 9, 10,
 			11,12,13,14,15,16,17,18,19,20,

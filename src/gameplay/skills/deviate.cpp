@@ -7,6 +7,7 @@
 */
 
 #include "deviate.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "gameplay/mechanics/mount.h"
 #include "skill_messages.h"
 
@@ -106,7 +107,7 @@ bool CanPerformDeviate(CharData *victim, const HitData &hit_data) {
 		&& !AFF_FLAGGED(victim, EAffect::kStopFight)
 		&& !AFF_FLAGGED(victim, EAffect::kMagicStopFight)
 		&& AFF_FLAGGED(victim, EAffect::kHold) == 0
-		&& victim->battle_counter < (GetRealLevel(victim) + 7) / 8);
+		&& victim->battle_counter < (GetEffectiveLevel(victim) + 7) / 8);
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

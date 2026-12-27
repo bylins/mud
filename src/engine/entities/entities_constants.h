@@ -89,7 +89,6 @@ const int kDefaultBaseStatMin{10};
 const int kDefaultBaseStatMax{25};
 const int kDefaultBaseStatAutoGen{12};
 const int kDefaultBaseStatCap{50};
-const int kMobBaseStatCap{100};
 const int kLeastBaseStat{1};
 
 
@@ -446,6 +445,8 @@ enum EMobFlag : Bitvector {
 	kNoResurrection = kIntTwo | (1 << 20),
 	kMobAwake = kIntTwo | (1 << 21),
 	kIgnoresFormation = kIntTwo | (1 << 22),
+	// Ручной баланс: автобаланс зоны моба не трогает, моб остаётся таким, каким его написал автор.
+	kManualBalance = kIntTwo | (1 << 23),
 
 	kGreatHelper = kIntThree | (1 << 0)	// помогает не только из соседней клетки, а из трех ближайших
 };

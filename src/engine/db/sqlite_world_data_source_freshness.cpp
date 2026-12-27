@@ -53,6 +53,54 @@ void SqliteWorldDataSource::EnsureSyncTables()
 		log("SYSERR: SQLite EnsureSyncTables failed: %s", err ? err : "?");
 		sqlite3_free(err);
 	}
+
+	// Автобаланс зоны появился позже схемы: старой world.db добавляем его столбцы (по умолчанию выключен).
+	// Таблицы зон ещё нет -- нечего и дополнять: схема, которую создаст EnsureCoreSchema, их уже содержит.
+	if (!HasColumn("zones", "vnum"))
+	{
+		return;
+	}
+	static const char *const kZoneAutobalanceColumns[] = {
+		"autobalance", "autobalance_remort_min", "autobalance_remort_max"};
+	for (const char *column : kZoneAutobalanceColumns)
+	{
+		if (HasColumn("zones", column))
+		{
+			continue;
+		}
+		const std::string alter = std::string("ALTER TABLE zones ADD COLUMN ") + column + " INTEGER DEFAULT 0;";
+		if (sqlite3_exec(m_db, alter.c_str(), nullptr, nullptr, &err) != SQLITE_OK)
+		{
+			log("SYSERR: SQLite: cannot add column zones.%s: %s", column, err ? err : "?");
+			sqlite3_free(err);
+			err = nullptr;
+		}
+	}
+
+	// Вместимость комнаты (#4406) тоже появилась позже схемы; 0 -- без ограничения.
+	if (HasColumn("rooms", "vnum") && !HasColumn("rooms", "capacity"))
+	{
+		if (sqlite3_exec(m_db, "ALTER TABLE rooms ADD COLUMN capacity INTEGER DEFAULT 0;",
+						 nullptr, nullptr, &err) != SQLITE_OK)
+		{
+			log("SYSERR: SQLite: cannot add column rooms.capacity: %s", err ? err : "?");
+			sqlite3_free(err);
+		}
+	}
+}
+
+bool SqliteWorldDataSource::HasColumn(const char *table, const char *column) const
+{
+	const std::string sql = std::string("SELECT 1 FROM pragma_table_info('") + table + "') WHERE name = ?;";
+	sqlite3_stmt *stmt = nullptr;
+	if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK)
+	{
+		return false;
+	}
+	sqlite3_bind_text(stmt, 1, column, -1, SQLITE_STATIC);
+	const bool found = (sqlite3_step(stmt) == SQLITE_ROW);
+	sqlite3_finalize(stmt);
+	return found;
 }
 
 namespace
@@ -60,9 +108,9 @@ namespace
 // Verbatim copy of tools/converter/world_schema.sql (minus the introductory
 // comments) -- the same schema the Python converter builds, so an
 // engine-bootstrapped world.db is identical in shape to a converter-built
-// one. Kept as a single literal (rather than reading the .sql file at
-// runtime) so a production binary can create its own SQLite cache with no
-// external file and no converter step.
+// one. Kept at compile time (rather than reading the .sql file at runtime)
+// so a production binary can create its own SQLite cache with no external
+// file and no converter step.
 const char *kCoreSchemaDdl = R"SQL(
 CREATE TABLE obj_types (
     id INTEGER PRIMARY KEY,
@@ -128,6 +176,9 @@ CREATE TABLE zones (
     reset_mode INTEGER DEFAULT 2,
     reset_idle INTEGER DEFAULT 0,
     under_construction INTEGER DEFAULT 0,
+    autobalance INTEGER DEFAULT 0,
+    autobalance_remort_min INTEGER DEFAULT 0,
+    autobalance_remort_max INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1
 );
 CREATE TABLE zone_groups (
@@ -183,7 +234,7 @@ CREATE TABLE mobs (
     armour_bonus INTEGER DEFAULT 0,
     mana_regen INTEGER DEFAULT 0,
     cast_success INTEGER DEFAULT 0,
-    morale INTEGER DEFAULT 0,
+    luck INTEGER DEFAULT 0,
     initiative_add INTEGER DEFAULT 0,
     absorb INTEGER DEFAULT 0,
     aresist INTEGER DEFAULT 0,
@@ -307,13 +358,14 @@ CREATE TABLE obj_skills (
     PRIMARY KEY (obj_vnum, skill_id),
     FOREIGN KEY (obj_vnum) REFERENCES objects(vnum) ON DELETE CASCADE,
     FOREIGN KEY (skill_id) REFERENCES skills(id)
-);
+);)SQL" R"SQL(
 CREATE TABLE rooms (
     vnum INTEGER PRIMARY KEY,
     zone_vnum INTEGER REFERENCES zones(vnum),
     name TEXT,
     description TEXT,
     sector_id INTEGER REFERENCES sectors(id),
+    capacity INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1
 );
 CREATE TABLE room_flags (

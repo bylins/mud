@@ -42,10 +42,6 @@
 #include "gameplay/statistics/top.h"
 #include "utils/tracing/trace_manager.h"
 
-#if defined WITH_SCRIPTING
-#include "scripting.hpp"
-#endif
-
 constexpr bool FRAC_SAVE = true;
 
 void check_idle_passwords() {
@@ -488,9 +484,6 @@ Heartbeat::steps_t &pulse_steps() {
 							 kPassesPerSec - 5,
 							 std::make_shared<SimpleCall>(point_update)),
 		Heartbeat::PulseStep("Beat points updating", kPassesPerSec, 0, std::make_shared<BeatPointsUpdateCall>()),
-#if defined WITH_SCRIPTING
-		Heartbeat::PulseStep("Scripting: heartbeat", scripting::HEARTBEAT_PASSES, 0, std::make_shared<SimpleCall>(scripting::heartbeat)),
-#endif
 		Heartbeat::PulseStep("Crash frac save", kPassesPerSec, 7, std::make_shared<CrashFracSaveCall>()),
 		Heartbeat::PulseStep("Exchange database save",
 							 EXCHANGE_AUTOSAVETIME * kPassesPerSec,
@@ -588,7 +581,7 @@ void Heartbeat::operator()(const int missed_pulses) {
 //		log("SYSERR: Long-running tick #%d worked for %.4f seconds (missed pulses argument has value %d)",
 //			pulse_number(), execution_time.count(), missed_pulses);
 		char tmpbuf[256];
-		sprintf(tmpbuf, "WARNING: Long-running tick #%d worked for %.4f seconds (missed pulses argument has value %d), last trig %d",
+		snprintf(tmpbuf, sizeof(tmpbuf), "WARNING: Long-running tick #%d worked for %.4f seconds (missed pulses argument has value %d), last trig %d",
 			pulse_number(), execution_time.count(), missed_pulses, last_trig_vnum);
 		mudlog(tmpbuf, LGH, kLvlImmortal, SYSLOG, true);
 	}

@@ -30,6 +30,7 @@
 #include "gameplay/core/remort.h"
 #include "gameplay/skills/skill_cap.h"
 #include "gameplay/abilities/abilities_constants.h"   // abilities::kNoviceSkillThreshold
+#include "gameplay/mechanics/luck.h"
 
 #include <cmath>
 #include <algorithm>
@@ -60,13 +61,6 @@ const short kDummyWeapon = 392;
 const int kMinTalentLevelDecrement = -1;
 const long kMinImprove = 0L;
 
-enum class ELuckTestResult {
-	kLuckTestFail = 0,
-	kLuckTestSuccess,
-	kLuckTestCriticalSuccess,
-};
-
-ELuckTestResult MakeLuckTest(CharData *ch, CharData *vict);
 void SendSkillRollMsg(CharData *ch, CharData *victim, ESkill skill_id,
 					  int actor_rate, int victim_rate, int threshold, int roll, SkillRollResult &result);
 
@@ -77,48 +71,49 @@ char *how_good(int skill_level, int skill_cap) {
 	if (skill_level < 0)
 		strcpy(out_str, " !Ошибка! ");
 	else if (skill_level == 0)
-		sprintf(out_str, " %s(не изучено)", kColorBoldBlk);
+		snprintf(out_str, sizeof(out_str), " %s(не изучено)", kColorBoldBlk);
 	else if (skill_percent <= 10)
-		sprintf(out_str, " %s(ужасно)", kColorBoldBlk);
+		snprintf(out_str, sizeof(out_str), " %s(ужасно)", kColorBoldBlk);
 	else if (skill_percent <= 20)
-		sprintf(out_str, " %s(очень плохо)", kColorRed);
+		snprintf(out_str, sizeof(out_str), " %s(очень плохо)", kColorRed);
 	else if (skill_percent <= 30)
-		sprintf(out_str, " %s(плохо)", kColorRed);
+		snprintf(out_str, sizeof(out_str), " %s(плохо)", kColorRed);
 	else if (skill_percent <= 40)
-		sprintf(out_str, " %s(слабо)", kColorBoldRed);
+		snprintf(out_str, sizeof(out_str), " %s(слабо)", kColorBoldRed);
 	else if (skill_percent <= 50)
-		sprintf(out_str, " %s(ниже среднего)", kColorBoldRed);
+		snprintf(out_str, sizeof(out_str), " %s(ниже среднего)", kColorBoldRed);
 	else if (skill_percent <= 55)
-		sprintf(out_str, " %s(средне)", kColorYel);
+		snprintf(out_str, sizeof(out_str), " %s(средне)", kColorYel);
 	else if (skill_percent <= 60)
-		sprintf(out_str, " %s(выше среднего)", kColorYel);
+		snprintf(out_str, sizeof(out_str), " %s(выше среднего)", kColorYel);
 	else if (skill_percent <= 70)
-		sprintf(out_str, " %s(хорошо)", kColorYel);
+		snprintf(out_str, sizeof(out_str), " %s(хорошо)", kColorYel);
 	else if (skill_percent <= 75)
-		sprintf(out_str, " %s(очень хорошо)", kColorBoldYel);
+		snprintf(out_str, sizeof(out_str), " %s(очень хорошо)", kColorBoldYel);
 	else if (skill_percent <= 80)
-		sprintf(out_str, " %s(отлично)", kColorBoldYel);
+		snprintf(out_str, sizeof(out_str), " %s(отлично)", kColorBoldYel);
 	else if (skill_percent <= 90)
-		sprintf(out_str, " %s(превосходно)", kColorGrn);
+		snprintf(out_str, sizeof(out_str), " %s(превосходно)", kColorGrn);
 	else if (skill_percent <= 95)
-		sprintf(out_str, " %s(великолепно)", kColorGrn);
+		snprintf(out_str, sizeof(out_str), " %s(великолепно)", kColorGrn);
 	else if (skill_percent <= 100)
-		sprintf(out_str, " %s(мастерски)", kColorBoldGrn);
+		snprintf(out_str, sizeof(out_str), " %s(мастерски)", kColorBoldGrn);
 	else if (skill_percent <= 110)
-		sprintf(out_str, " %s(идеально)", kColorBoldGrn);
+		snprintf(out_str, sizeof(out_str), " %s(идеально)", kColorBoldGrn);
 	else if (skill_percent <= 120)
-		sprintf(out_str, " %s(совершенно)", kColorMag);
+		snprintf(out_str, sizeof(out_str), " %s(совершенно)", kColorMag);
 	else if (skill_percent <= 130)
-		sprintf(out_str, " %s(бесподобно)", kColorMag);
+		snprintf(out_str, sizeof(out_str), " %s(бесподобно)", kColorMag);
 	else if (skill_percent <= 140)
-		sprintf(out_str, " %s(возвышенно)", kColorCyn);
+		snprintf(out_str, sizeof(out_str), " %s(возвышенно)", kColorCyn);
 	else if (skill_percent <= 150)
-		sprintf(out_str, " %s(заоблачно)", kColorBoldCyn);
+		snprintf(out_str, sizeof(out_str), " %s(заоблачно)", kColorBoldCyn);
 	else if (skill_percent <= 160)
-		sprintf(out_str, " %s(божественно)", kColorWht);
+		snprintf(out_str, sizeof(out_str), " %s(божественно)", kColorWht);
 	else
-		sprintf(out_str, " %s(недостижимо)", kColorWht);
-	sprintf(out_str + strlen(out_str), " %d", skill_level);
+		snprintf(out_str, sizeof(out_str), " %s(недостижимо)", kColorWht);
+	size_t str_len = strlen(out_str);
+	snprintf(out_str + str_len, sizeof(out_str) - str_len, " %d", skill_level);
 	return out_str;
 }
 
@@ -148,7 +143,7 @@ class WeapForAct {
 	auto type() const { return m_type; }
 	const auto &get_prototype_shared_ptr() const;
 	auto get_prototype_raw_ptr() const;
-	const auto get_object_ptr() const;
+	auto get_object_ptr() const;
 
  private:
 	WeapForAct &operator=(const WeapForAct &);
@@ -177,7 +172,7 @@ auto WeapForAct::get_prototype_raw_ptr() const {
 	return m_prototype_raw_ptr;
 }
 
-const auto WeapForAct::get_object_ptr() const {
+auto WeapForAct::get_object_ptr() const {
 	if (check_type(EWT_OBJECT_RAW_PTR, false)) {
 		return m_prototype_raw_ptr;
 	} else if (check_type(EWT_PROTOTYPE_SHARED_PTR, false)) {
@@ -1235,7 +1230,7 @@ int CalculateSkillRate(CharData *ch, const ESkill skill_id, CharData *vict) {
 	}
 
 	double rate = 0;
-//	if (MakeLuckTest(ch, vict) != ELuckTestResult::kLuckTestFail) {
+//	if (luck::SkillTest(ch, vict) != luck::ESkillTestResult::kFail) {
 		rate = round(std::max(0, base_percent - kNoviceSkillThreshold) * kSkillWeight
 						 + std::min(kNoviceSkillThreshold, base_percent) * kNoviceSkillWeight
 						 + bonus * kBonusWeight
@@ -1245,39 +1240,6 @@ int CalculateSkillRate(CharData *ch, const ESkill skill_id, CharData *vict) {
 	return static_cast<int>(rate);
 }
 
-bool CritLuckTest(CharData *ch, CharData *vict) {
-	if (MakeLuckTest(ch, vict) == ELuckTestResult::kLuckTestCriticalSuccess)
-		return true;
-	return false;
-}
-
-ELuckTestResult MakeLuckTest(CharData *ch, CharData *vict) {
-	int luck = ch->calc_morale();
-
-	if (AFF_FLAGGED(ch, EAffect::kDeafness)) {
-		luck -= 20;
-	}
-	if (vict && CanUseFeat(vict, EFeat::kWarriorSpirit)) {
-		luck -= 10;
-	}
-
-	const int prob = number(0, 999);
-	if (luck < 0) {
-		luck = luck * 10;
-	}
-	const int bonus_limit = std::min(150, std::max(1, luck - 50));
-	int fail_limit = std::min(990, 950 + luck * 10 / 6);
-	if (luck >= 50) {
-		fail_limit = 999;
-	}
-	if (prob >= fail_limit) {   // Абсолютный фейл 4.9 процента
-		return ELuckTestResult::kLuckTestFail;
-	} else if (prob < bonus_limit) {
-		return ELuckTestResult::kLuckTestCriticalSuccess;
-	}
-	return ELuckTestResult::kLuckTestSuccess;
-}
-
 SkillRollResult MakeSkillTest(CharData *ch, ESkill skill_id, CharData *vict, bool need_log) {
 	int actor_rate = CalculateSkillRate(ch, skill_id, vict);
 	int victim_rate = CalculateVictimRate(ch, skill_id, vict);
@@ -1285,13 +1247,13 @@ SkillRollResult MakeSkillTest(CharData *ch, ESkill skill_id, CharData *vict, boo
 	int success_threshold = std::max(0, actor_rate - victim_rate);// - MUD::Skill(skill_id).difficulty);
 	int dice_roll = number(1, MUD::Skill(skill_id).difficulty); //number(1, kSkillDiceSize);
 	SkillRollResult result;
-	switch (MakeLuckTest(ch, vict)) {
-		case ELuckTestResult::kLuckTestSuccess: 
+	switch (luck::SkillTest(ch, vict)) {
+		case luck::ESkillTestResult::kSuccess: 
 			break;
-		case ELuckTestResult::kLuckTestFail: 
+		case luck::ESkillTestResult::kFail: 
 			actor_rate = 0;
 			break;
-		case ELuckTestResult::kLuckTestCriticalSuccess: 
+		case luck::ESkillTestResult::kCriticalSuccess: 
 			actor_rate = MUD::Skill(skill_id).cap;
 			result.CritLuck = true;
 			break;
@@ -1774,7 +1736,7 @@ int CalcCurrentSkill(CharData *ch, const ESkill skill_id, CharData *vict, bool /
 		case ESkill::kAwake: {
 			const size_t real_dex = static_cast<size_t>(GetRealDex(ch));
 			if (real_dex < INT_APP_SIZE) {
-				bonus = IntApp(real_dex).observation;
+				bonus = IntApp(static_cast<int>(real_dex)).observation;
 
 				if (vict) {
 					victim_modi -= IntApp(GetRealInt(vict)).observation;
@@ -1865,16 +1827,16 @@ int CalcCurrentSkill(CharData *ch, const ESkill skill_id, CharData *vict, bool /
 
 	std::string LuckTempStr = "Удача игнор";
 	if (!ignore_luck) {
-		switch (MakeLuckTest(ch, vict)) {
-			case ELuckTestResult::kLuckTestSuccess: 
+		switch (luck::SkillTest(ch, vict)) {
+			case luck::ESkillTestResult::kSuccess: 
 				LuckTempStr = "Удача прошла";
 				break;
-			case ELuckTestResult::kLuckTestFail: 
+			case luck::ESkillTestResult::kFail: 
 				LuckTempStr = "Удача фэйл";
 				total_percent = 0;
 				bonus = 0;
 				break;
-			case ELuckTestResult::kLuckTestCriticalSuccess: 
+			case luck::ESkillTestResult::kCriticalSuccess: 
 				total_percent = MUD::Skill(skill_id).cap;
 				LuckTempStr = "Удача крит";
 				break;

@@ -56,7 +56,7 @@ class Cache {
  private:
 	IdMap id_map;
 	PtrMap ptr_map;
-	static IdType max_id;
+	static inline IdType max_id = 0;
 	mutable std::mutex m_mutex;  // Protects id_map, ptr_map, and max_id from concurrent access
 };
 

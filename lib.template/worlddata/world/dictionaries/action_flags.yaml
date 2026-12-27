@@ -83,7 +83,7 @@ UNUSED_79: 79
 kNoResurrection: 80
 kMobAwake: 81
 kIgnoresFormation: 82
-UNUSED_83: 83
+kManualBalance: 83
 UNUSED_84: 84
 UNUSED_85: 85
 UNUSED_86: 86

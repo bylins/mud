@@ -15,11 +15,10 @@ vedun <набор>               список элементов набора
 vedun <набор> <элемент>     правка элемента
 ```
 
-Имя набора пишется **одним словом**. Подчёркивание есть ровно у трёх наборов — `obj_affects`,
-`equipment_affects`, `room_affects`, — остальные слитно: `affects`, `spell`, `skillmsg`, `shopmsg`,
-`pcrace`, `currencyname`. Отсюда частая ошибка: `vedun obj affects` даёт
-`Vedun: unknown data set 'obj'`, потому что вторым словом редактор ждёт уже имя элемента. Правильно
-`vedun obj_affects`.
+Имя набора пишется **одним словом**, слитно и без подчёркиваний: `affects`, `objaffects`,
+`equipmentaffects`, `roomaffects`, `spell`, `skillmsg`, `shopmsg`, `pcrace`, `currencyname`. Частая ошибка --
+`vedun obj affects`: она даёт `Vedun: unknown data set 'obj'`, потому что вторым словом редактор ждёт уже
+имя элемента. Правильно `vedun objaffects`.
 
 Имя элемента можно писать в несколько слов: `vedun spell ледяной ветер` разрешится по полному
 названию (а не по первому слову).
@@ -40,6 +39,10 @@ l) list   p) print   a) add child   d) delete child   m) move child   s) save   
 
 Сверху — имя набора, путь по дереву (хлебные крошки) и пометка `*modified*`, если есть несохранённые
 правки. Дальше таблицей атрибуты текущего узла и его дети, всё под общей нумерацией.
+
+Имена тегов, атрибутов и элементов, а также значения выводятся **как в файле**: подчёркивание не
+превращается в пробел (`global_vars`, а не `global vars`), цветовые ключи в текстах сообщений видны
+кодами (`&K`), а не раскрашивают строку. Что видно на экране, то и набирается.
 
 **Выбор по номеру:** номер атрибута — правка значения, номер узла `<тег>` — вход внутрь.
 
@@ -90,6 +93,35 @@ scheme)`.
 
 Если проверка не прошла, приходит `Vedun: save refused -- <причина>` и приписка, что файл не менялся:
 исходный файл при неудаче не рискует никогда.
+
+### Журнал
+
+Правки Ведуна пишутся в два места.
+
+**`log/vedun.log`** — отдельный журнал редактора, как `log/olc.log` у OLC:
+
+* открытие элемента — кто, набор, элемент, файл, и пометка, если элемент новый;
+* каждое **успешное** сохранение — строкой «кто сохранил что и сколько правок», а под ней по строке на
+  правку: путь до узла, атрибут и значение «было → стало», добавленные, удалённые и переставленные
+  узлы, создание нового элемента;
+* выход — с числом брошенных несохранённых правок, если их не сохранили;
+* `vedun normalize` — каждый переписанный файл.
+
+```
+… Тестобог opened mobclass kUndefined (cfg/mob_classes.xml)
+… Тестобог saved mobclass kUndefined (cfg/mob_classes.xml): 2 change(s)
+…   kUndefined / <base_stats> / <stat kStr>: base: "15" -> "17"
+…   kUndefined / <skills>: добавлен <skill>
+… Тестобог closed mobclass kUndefined
+```
+
+**syslog** (канал CMP, видят боги от `kLvlImplementator`) — сохранения с теми же строками правок и
+`vedun normalize`; открытие и выход сюда не пишутся.
+
+```
+… Ведун: Тестобог сохранил mobclass kUndefined (cfg/mob_classes.xml), правок: 2.
+… Ведун: Тестобог: mobclass kUndefined / <base_stats> / <stat kStr>: base: "15" -> "17"
+```
 
 ## 5a. `vedun normalize` — привести файлы к формату редактора
 
@@ -177,7 +209,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `creature` | `cfg/mechanics/animate_dead.xml` |
 | `currency` | `cfg/economics/currencies.xml` |
 | `currencyname` | `cfg/messages/ru/currency_msg.xml` |
-| `equipment_affects` | `cfg/affects/equipment_affects.xml` |
+| `equipmentaffects` | `cfg/affects/equipment_affects.xml` |
 | `exchmsg` | `cfg/messages/ru/exchange_msg.xml` |
 | `featmsg` | `cfg/messages/ru/feat_msg.xml` |
 | `guild` | `cfg/mechanics/guilds.xml` |
@@ -187,7 +219,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `mailmsg` | `cfg/messages/ru/mail_msg.xml` |
 | `makeitems` | `cfg/craft/item_creation.xml` |
 | `mercmsg` | `cfg/messages/ru/mercenary_msg.xml` |
-| `obj_affects` | `cfg/affects/obj_affects.xml` |
+| `objaffects` | `cfg/affects/obj_affects.xml` |
 | `pcrace` | `cfg/mechanics/pc_races.xml` |
 | `pcracemsg` | `cfg/messages/ru/pc_race_msg.xml` |
 | `piety` | `cfg/mechanics/piety.xml` (элементы `sacrifice`, `prayer`, `growth`) |
@@ -195,7 +227,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `remort` | `cfg/remort.xml` (элементы `system`, `abilities_reset`, `hp`, `moves`, `prices`) |
 | `regionmsg` | `cfg/messages/ru/region_msg.xml` |
 | `rentmsg` | `cfg/messages/ru/rent_msg.xml` |
-| `room_affects` | `cfg/affects/room_affects.xml` |
+| `roomaffects` | `cfg/affects/room_affects.xml` |
 | `roomaffectmsg` | `cfg/messages/ru/room_affect_msg.xml` |
 | `runestone` | `cfg/mechanics/rune_stones.xml` |
 | `runestonemsg` | `cfg/messages/ru/rune_stone_msg.xml` |
@@ -217,7 +249,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 
 | Сообщение | Отчего |
 |---|---|
-| `unknown data set 'obj'` | забыто подчёркивание: нужно `obj_affects` |
+| `unknown data set 'obj'` | имя набора разбито на слова: нужно `objaffects` |
 | `you have no permission to edit '<набор>'` | набор не перечислен в `<vedun list=...>` ваших прав |
 | `'...' is not a valid <набор> identifier` | опечатка в идентификаторе, либо такой ключ набору не годится |
 | `'...' is not editable (prohibited by its scheme)` | элемент закрыт от правки схемой |

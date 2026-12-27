@@ -82,7 +82,7 @@ std::string GetNameReal(int day);
 int GetMudDay();
 int GetRealDay();
 void Sanitize();
-void RemoveFromObjLists(long uid);
+void RemoveFromObjLists(long unique_id);
 void RemoveFromMobLists(long uid);
 void ProcessCelebrates(int vnum);
 

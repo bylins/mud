@@ -5,7 +5,7 @@
 */
 #pragma once
 
-class DescriptorData;
+struct DescriptorData;
 
 // Same-IP multi-play gate. autocheck=true -> silent (no player message). Returns 0 if blocked.
 int check_dupes_host(DescriptorData *d, bool autocheck = false);

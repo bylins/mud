@@ -12,6 +12,10 @@
 #include "gameplay/affects/room_affect_messages.h"
 #include "gameplay/affects/affect_messages.h"
 #include "engine/db/global_objects.h"
+#include "engine/db/db.h"
+#include "gameplay/mechanics/groups.h"
+#include "gameplay/mechanics/minions.h"
+#include "gameplay/mechanics/mount.h"
 
 // Spend one trigger charge on a character affect after its trigger fired. Decrements every
 // instance of the affect type (one per apply, kept in sync); when any hits 0 the whole affect is
@@ -114,7 +118,7 @@ static bool RunAdditiveAffectPatches(ActionContext &ctx, CharData *ch, RoomData 
 	}
 	ctx.UseExternalActions(&extra);
 	for (size_t i = 0; i < extra.size(); ++i) {
-		RunRoomCycledAction(ctx, room, extra, i);
+		RunRoomCycledAction(ctx, room, extra, static_cast<int>(i));
 		if (ch->purged()) {
 			return true;
 		}
@@ -442,6 +446,166 @@ bool RunCharDeathTriggers(CharData *ch, CharData *killer) {
 		SpendCharAffectCharge(ch, t);
 	}
 	return prevented;
+}
+
+std::vector<talents_actions::Action> PatchedAffectActions(CharData *bearer, EAffect type,
+														  talents_actions::EActionTrigger trig) {
+	std::vector<talents_actions::Action> list;
+	for (const auto &a : affects::AffectActions(type).list()) {
+		if (a.GetTrigger().test(trig)) {
+			list.push_back(a);
+		}
+	}
+	if (bearer && !feats::AffectTalentPatches(type).empty()) {
+		ApplyMutatingAffectPatches(list, bearer, type,
+				[trig](const talents_actions::Action &a) { return a.GetTrigger().test(trig); });
+	}
+	return list;
+}
+
+namespace {
+
+// A charmed NPC (charmie, helper) whose master is `caster`.
+bool IsMinionOf(const CharData *ch, const CharData *caster) {
+	return ch && ch->IsNpc() && IsCharmice(ch) && ch->get_master() == caster;
+}
+
+// The caster's own side: a groupmate (group::same_group, which also folds a horse/companion into its
+// master) or one of the caster's minions.
+bool IsAllyOf(CharData *ch, CharData *caster) {
+	return ch && ch != caster && (group::same_group(caster, ch) || IsMinionOf(ch, caster));
+}
+
+// Killing `bearer` would bring no experience: not an NPC, an NPC worth nothing, or a mount -- the
+// victim-side half of experience::OkGainExp.
+bool GivesNoExperience(const CharData *bearer) {
+	return !bearer->IsNpc() || bearer->get_exp() <= 0 || mount::IsHorse(bearer);
+}
+
+}  // namespace
+
+bool BearerDeathConditionsMet(const BitsetFlags<talents_actions::EBearerDeathFlag> &flags,
+							  CharData *bearer, CharData *caster, CharData *killer) {
+	using talents_actions::EBearerDeathFlag;
+	if (!bearer || !caster || caster == bearer
+			|| caster->in_room == kNowhere || bearer->in_room == kNowhere) {
+		return false;
+	}
+	// Where the caster is. The widest set flag wins; with none set the caster may be anywhere.
+	const bool in_room = flags.test(EBearerDeathFlag::kCasterInRoom);
+	const bool in_zone = flags.test(EBearerDeathFlag::kCasterInZone);
+	const bool in_world = flags.test(EBearerDeathFlag::kCasterInWorld);
+	if (!in_world && (in_room || in_zone)) {
+		const bool same_room = caster->in_room == bearer->in_room;
+		const bool same_zone = world[caster->in_room]->zone_rn == world[bearer->in_room]->zone_rn;
+		if (!(same_room || (in_zone && same_zone))) {
+			return false;
+		}
+	}
+	// Who dealt the death.
+	const bool by_caster = flags.test(EBearerDeathFlag::kKilledByCaster);
+	const bool by_ally = flags.test(EBearerDeathFlag::kKilledByAlly);
+	const bool by_other = flags.test(EBearerDeathFlag::kKilledByOther);
+	if (by_caster || by_ally || by_other) {
+		const bool killer_is_caster = killer == caster;
+		const bool killer_is_ally = !killer_is_caster && IsAllyOf(killer, caster);
+		const bool killer_is_other = !killer_is_caster && !killer_is_ally;
+		if (!((by_caster && killer_is_caster) || (by_ally && killer_is_ally) || (by_other && killer_is_other))) {
+			return false;
+		}
+	}
+	// Who the bearer was to the caster.
+	const bool foreign = flags.test(EBearerDeathFlag::kBearerForeign);
+	const bool ally = flags.test(EBearerDeathFlag::kBearerAlly);
+	if (foreign || ally) {
+		const bool bearer_is_ally = IsAllyOf(bearer, caster);
+		const bool bearer_is_foreign = !bearer_is_ally && !GivesNoExperience(bearer);
+		if (!((foreign && bearer_is_foreign) || (ally && bearer_is_ally))) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// Pays the casters of the dead bearer's kBearerDeath affects (from die(), once the death is final). Each
+// (affect type, caster) pair pays once, however many applies of the type that caster left on the bearer;
+// two casters who each put the affect on the bearer are both paid. The actions run as the caster.
+void RunBearerDeathTriggers(CharData *bearer, CharData *killer) {
+	if (!bearer || bearer->in_room == kNowhere || bearer->affected.empty()) {
+		return;
+	}
+	using talents_actions::EActionTrigger;
+	// Snapshot first: the payout runs arbitrary actions, and the bearer's list must not be walked meanwhile.
+	struct Pending { EAffect type; long caster_id; float potency; };
+	std::vector<Pending> pending;
+	for (const auto &aff : bearer->affected) {
+		if (!aff || aff->caster_id == 0) {
+			continue;
+		}
+		const bool seen = std::any_of(pending.begin(), pending.end(), [&aff](const Pending &p) {
+			return p.type == aff->affect_type && p.caster_id == aff->caster_id;
+		});
+		if (seen) {
+			continue;
+		}
+		const auto &list = affects::AffectActions(aff->affect_type).list();
+		const bool has_trigger = std::any_of(list.begin(), list.end(), [](const talents_actions::Action &a) {
+			return a.GetTrigger().test(EActionTrigger::kBearerDeath);
+		});
+		if (has_trigger) {
+			pending.push_back({aff->affect_type, aff->caster_id, aff->potency});
+		}
+	}
+	for (const auto &p : pending) {
+		CharData *caster = find_char(p.caster_id);
+		if (!caster || caster->purged() || caster->GetPosition() <= EPosition::kDead) {
+			continue;
+		}
+		std::vector<talents_actions::Action> fired;
+		for (const auto &a : affects::AffectActions(p.type).list()) {
+			if (a.GetTrigger().test(EActionTrigger::kBearerDeath)
+					&& BearerDeathConditionsMet(a.GetBearerDeathFlags(), bearer, caster, killer)) {
+				fired.push_back(a);
+			}
+		}
+		if (!feats::AffectTalentPatches(p.type).empty()) {
+			ApplyMutatingAffectPatches(fired, caster, p.type, [bearer, caster, killer](const talents_actions::Action &a) {
+				return a.GetTrigger().test(EActionTrigger::kBearerDeath)
+					&& BearerDeathConditionsMet(a.GetBearerDeathFlags(), bearer, caster, killer);
+			});
+		}
+		if (fired.empty()) {
+			continue;
+		}
+		const int level = caster->IsNpc() ? GetRealLevel(caster) : 1;
+		// Competence-based amounts scale with the affect's stored potency -- the caster's strength when
+		// they put the affect on, as for the other event triggers.
+		ActionContext ctx = BuildActionContext(caster, ESpell::kUndefined, level, -1.0f, p.potency);
+		ctx.UseExternalActions(&fired);
+		ctx.cvict = nullptr;   // kTarActor resolves to nothing: the bearer is dead
+		EventContext ev;
+		ev.trigger = EActionTrigger::kBearerDeath;
+		ev.actor = killer;
+		ev.bearer_max_hit = bearer->get_real_max_hit();
+		ctx.SetEvent(ev);
+		for (size_t i = 0; i < fired.size(); ++i) {
+			RunRoomCycledAction(ctx, world[caster->in_room], fired, static_cast<int>(i));
+			if (caster->purged() || caster->in_room == kNowhere) {
+				break;
+			}
+		}
+		if (caster->purged() || caster->in_room == kNowhere) {
+			continue;
+		}
+		const std::string &to_char = affects::AffectMsgRaw(p.type, affects::EAffectMsgType::kBearerDeathToChar);
+		if (!to_char.empty()) {
+			act(to_char.c_str(), false, caster, nullptr, bearer, kToChar);
+		}
+		const std::string &to_room = affects::AffectMsgRaw(p.type, affects::EAffectMsgType::kBearerDeathToRoom);
+		if (!to_room.empty()) {
+			act(to_room.c_str(), true, caster, nullptr, bearer, kToRoom | kToArenaListen);
+		}
+	}
 }
 
 // Runs every action on the bearer's affects whose trigger matches event.trigger (e.g. kPreHit/kPostHit),

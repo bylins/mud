@@ -1,0 +1,14 @@
+diff --git a/include/fmt/format.h b/include/fmt/format.h
+index 672a8dd..0ac770a 100644
+--- a/include/fmt/format.h
++++ b/include/fmt/format.h
+@@ -344,6 +344,9 @@ class uint128 {
+   friend constexpr auto operator-(const uint128& lhs, uint64_t rhs) -> uint128 {
+     return {lhs.hi_ - (lhs.lo_ < rhs ? 1 : 0), lhs.lo_ - rhs};
+   }
++  friend constexpr auto operator~(const uint128& n) -> uint128 {
++    return {~n.hi_, ~n.lo_};
++  }
+   FMT_CONSTEXPR auto operator>>(int shift) const -> uint128 {
+     if (shift == 64) return {0, hi_};
+     if (shift > 64) return uint128(0, hi_) >> (shift - 64);

@@ -370,7 +370,7 @@ void Player::save_char(bool update_save_time) {
 	{ utils::CExecutionTimer t; save_char_vars(this); d_vars = t.delta().count(); }
 
 	// Запись чара в новом формате
-	get_filename(GET_NAME(this), filename, kPlayersFile);
+	get_filename(GET_NAME(this), filename, sizeof(filename), kPlayersFile);
 	// Пишем в буфер в памяти (BufferedFileWriter), файл создаётся в конце.
 	// подготовка
 	// снимаем все возможные аффекты
@@ -928,12 +928,12 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 	long int lnum = 0, lnum3 = 0;
 	unsigned long long llnum = 0;
 	FBFILE *fl = nullptr;
-	char filename[40];
+	char filename[kMaxStringLength];
 	char line[kMaxStringLength], tag[6];
 	// сюда разбираются текстовые хвосты строк пфайла (причины наказаний, квесты, логоны)
 	char text[kMaxStringLength];
 	char line1[kMaxStringLength];
-	TimedFeat timed_feat;
+	[[maybe_unused]] TimedFeat timed_feat;
 	*filename = '\0';
 	log("Load ascii char %s", name);
 	if (load_flags & ELoadCharFlags::kFindId) {
@@ -943,7 +943,7 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 	}
 
 	bool result = id >= 0;
-	result = result && get_filename(name, filename, kPlayersFile);
+	result = result && get_filename(name, filename, sizeof(filename), kPlayersFile);
 	result = result && (fl = fbopen(filename, FB_READ));
 	if (!result) {
 		const std::size_t BUFFER_SIZE = 1024;

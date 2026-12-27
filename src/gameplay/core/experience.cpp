@@ -312,14 +312,14 @@ void EndowExpToChar(CharData *ch, int gain) {
 			   && ch->get_exp() >= experience::GetExpUntilNextLvl(ch, GetRealLevel(ch) + 1)) {
 			ch->set_level(ch->GetLevel() + 1);
 			num_levels++;
-			sprintf(local_buf, "%sВы достигли следующего уровня!%s\r\n", kColorWht, kColorNrm);
+			snprintf(local_buf, sizeof(local_buf), "%sВы достигли следующего уровня!%s\r\n", kColorWht, kColorNrm);
 			SendMsgToChar(local_buf, ch);
 			experience::advance_level(ch);
 			is_altered = true;
 		}
 
 		if (is_altered) {
-			sprintf(local_buf, "%s advanced %d level%s to level %d.",
+			snprintf(local_buf, sizeof(local_buf), "%s advanced %d level%s to level %d.",
 					GET_NAME(ch), num_levels, num_levels == 1 ? "" : "s", GetRealLevel(ch));
 			mudlog(local_buf, BRF, kLvlImplementator, SYSLOG, true);
 		}
@@ -330,7 +330,7 @@ void EndowExpToChar(CharData *ch, int gain) {
 			   && ch->get_exp() < experience::GetExpUntilNextLvl(ch, GetRealLevel(ch))) {
 			ch->set_level(ch->GetLevel() - 1);
 			num_levels++;
-			sprintf(local_buf,
+			snprintf(local_buf, sizeof(local_buf),
 					"%sВы потеряли уровень. Вам должно быть стыдно!%s\r\n",
 					kColorBoldRed, kColorNrm);
 			SendMsgToChar(local_buf, ch);
@@ -338,7 +338,7 @@ void EndowExpToChar(CharData *ch, int gain) {
 			is_altered = true;
 		}
 		if (is_altered) {
-			sprintf(local_buf, "%s decreases %d level%s to level %d.",
+			snprintf(local_buf, sizeof(local_buf), "%s decreases %d level%s to level %d.",
 					GET_NAME(ch), num_levels, num_levels == 1 ? "" : "s", GetRealLevel(ch));
 			mudlog(local_buf, BRF, kLvlImplementator, SYSLOG, true);
 		}

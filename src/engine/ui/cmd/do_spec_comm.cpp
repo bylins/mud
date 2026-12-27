@@ -55,9 +55,9 @@ void do_spec_comm(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		SendMsgToChar(fmt::format("{} не желает вас слышать.\r\n", GET_NAME(vict)), ch);
 	} else {
 		if (subcmd == kScmdWhisper)
-			sprintf(vict3, "%s", GET_PAD(vict, 2));
+			snprintf(vict3, sizeof(vict3), "%s", GET_PAD(vict, 2));
 		else
-			sprintf(vict3, "у %s", GET_PAD(vict, 1));
+			snprintf(vict3, sizeof(vict3), "у %s", GET_PAD(vict, 1));
 
 		act(fmt::format("$n {}$g {} : {}", action_plur, vict2, message),
 			false, ch, nullptr, vict, kToVict | kToNotDeaf);

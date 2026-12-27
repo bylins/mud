@@ -296,7 +296,7 @@ void RoomAffectsLoader::Load(parser_wrapper::DataNode data) { ValidateRoomAffect
 void RoomAffectsLoader::Reload(parser_wrapper::DataNode data) { ValidateRoomAffectRegistry(data); BuildRoomAffectFlagTable(data); }
 
 // issue.vedun-editor: in-game editing of cfg/affects/room_affects.xml.
-std::string RoomAffectsLoader::EditableWhat() const { return "room_affects"; }
+std::string RoomAffectsLoader::EditableWhat() const { return "roomaffects"; }
 
 std::vector<cfg_manager::EditableElement> RoomAffectsLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;

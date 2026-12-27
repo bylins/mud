@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests: skills as a share of the skill cap without wisdom,
+     (80 + 5 * remorts) * level / 30 with the level no higher than 30. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <!-- every group, exact: the regular zone recalculates like the dungeon, without its own changes -->
+    <regular_zone_groups>
+        <group id="base_stats" mode="exact"/>
+        <group id="savings" mode="exact"/>
+        <group id="resistances" mode="exact"/>
+        <group id="npc_resistances" mode="exact"/>
+        <group id="combat_stats" mode="exact"/>
+        <group id="skills" mode="exact"/>
+        <group id="spells" mode="exact"/>
+        <group id="feats" mode="exact"/>
+    </regular_zone_groups>
+    <mobclass id="kTrash" mode="kEnabled">
+        <skills other_cap_percent="50">
+            <!-- the mob's own skills the class does not list -->
+            <skill id="kPunch" cap_percent="70"/>
+            <skill id="kBash" cap_percent="100"/>
+            <!-- kSteal has cap 200 in cfg/skills.xml -->
+            <skill id="kSteal" cap_percent="300"/>
+            <!-- a zero share gives nothing -->
+            <skill id="kKick" cap_percent="0"/>
+        </skills>
+    </mobclass>
+    <!-- a second role: the larger share wins -->
+    <mobclass id="kTank" mode="kEnabled">
+        <skills>
+            <skill id="kPunch" cap_percent="90"/>
+        </skills>
+    </mobclass>
+    <!-- the mob's own skills are raised to at least 75%, never lowered -->
+    <mobclass id="kHealer" mode="kEnabled">
+        <skills own_min_percent="75">
+            <skill id="kPunch" cap_percent="20"/>
+        </skills>
+    </mobclass>
+</mob_classes>

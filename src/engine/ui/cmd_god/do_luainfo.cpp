@@ -8,14 +8,16 @@
 #include "engine/scripting/lua/lua_internal.h"
 #include "engine/ui/modify.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 extern "C" {
 #include <lua.h>
+#if defined(LUA_BACKEND_LUAJIT)
 #include <luajit.h>
+#endif
 }
 #endif
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 namespace {
 
 void AppendLuaRuntimeDiagnostics(std::ostringstream &out) {
@@ -75,10 +77,10 @@ void DoLuaInfo(CharData *ch, char * /*argument*/, int /*cmd*/, int /*subcmd*/) {
 	out << "  форматтер: "
 		<< (lua_scripting::LuaFormatterAvailable() ? "включен (EmmyLuaCodeStyle)" : "выключен") << "\r\n";
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 	out << "  статус: включено\r\n";
 	out << "  движок: LuaScriptEngine\r\n";
-	out << "  макрос сборки: WITH_LUAJIT_PROTOTYPE\r\n";
+	out << "  макрос сборки: WITH_LUA_SCRIPTING\r\n";
 #if defined(LUAJIT_VERSION)
 	out << "  тип: LuaJIT\r\n";
 	out << "  версия JIT: " << LUAJIT_VERSION << "\r\n";
@@ -117,7 +119,7 @@ void DoLuaInfo(CharData *ch, char * /*argument*/, int /*cmd*/, int /*subcmd*/) {
 	out << "  статус: выключено\r\n";
 	out << "  движок: заглушка\r\n";
 	out << "  язык триггеров: записи lua игнорируются движком-заглушкой\r\n";
-	out << "  макрос сборки: WITH_LUAJIT_PROTOTYPE не определен\r\n";
+	out << "  макрос сборки: WITH_LUA_SCRIPTING не определен\r\n";
 #endif
 
 	page_string(ch->desc, out.str());

@@ -7,6 +7,7 @@
 
 #include "world_revision.h"
 #include "utils/native_text.h"
+#include "utils/saved_file.h"
 #include "utils/utils_encoding.h"
 #include "dictionary_loader.h"
 #include "trigger_type_names.h"
@@ -23,6 +24,7 @@
 #include "engine/entities/room_data.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/entities_constants.h"
+#include "engine/entities/mob_limits.h"
 #include "engine/scripting/dg_scripts.h"
 #include "engine/db/description.h"
 #include "engine/structs/extra_description.h"
@@ -73,12 +75,7 @@ namespace {
 // в кодировку диска и вернул бы зону в KOI8-R. Загрузка принимает обе кодировки
 // (from_disk_text), так что мир, переведённый не целиком, читается и таким.
 bool WriteWorldFile(const std::string &path, const std::string &text) {
-	std::ofstream out(path, std::ios::binary);
-	if (!out) {
-		return false;
-	}
-	out.write(text.data(), static_cast<std::streamsize>(text.size()));
-	return out.good();
+	return utils::WriteSavedFile(path, text);
 }
 
 }  // namespace
@@ -873,6 +870,10 @@ ZoneData YamlWorldDataSource::ParseZoneFile(const std::string &file_path)
 	zone.lifespan = GetInt(root, "lifespan", 30);
 	zone.reset_mode = GetInt(root, "reset_mode", 2);
 	zone.reset_idle = GetInt(root, "reset_idle", 0) != 0;
+	zone.autobalance = GetInt(root, "autobalance", 0) != 0;
+	zone.autobalance_remort_min = GetInt(root, "autobalance_remort_min", 0);
+	zone.autobalance_remort_max = GetInt(root, "autobalance_remort_max", 0);
+	NormalizeAutobalanceRemorts(zone);
 	zone.type = GetInt(root, "zone_type", 0);
 	zone.level = GetInt(root, "mode", 0);
 	zone.entrance = GetInt(root, "entrance", 0);
@@ -895,7 +896,7 @@ ZoneData YamlWorldDataSource::ParseZoneFile(const std::string &file_path)
 	// Load zone groups (typeA and typeB)
 	if (root["typeA_zones"] && root["typeA_zones"].IsSequence())
 	{
-		zone.typeA_count = root["typeA_zones"].size();
+		zone.typeA_count = static_cast<int>(root["typeA_zones"].size());
 		CREATE(zone.typeA_list, zone.typeA_count);
 		int i = 0;
 		for (const auto &z : root["typeA_zones"])
@@ -906,7 +907,7 @@ ZoneData YamlWorldDataSource::ParseZoneFile(const std::string &file_path)
 
 	if (root["typeB_zones"] && root["typeB_zones"].IsSequence())
 	{
-		zone.typeB_count = root["typeB_zones"].size();
+		zone.typeB_count = static_cast<int>(root["typeB_zones"].size());
 		CREATE(zone.typeB_list, zone.typeB_count);
 		CREATE(zone.typeB_flag, zone.typeB_count);
 		int i = 0;
@@ -932,10 +933,10 @@ void YamlWorldDataSource::LoadZonesParallel()
 		return;
 	}
 
-	int zone_count = zone_vnums.size();
+	size_t zone_count = zone_vnums.size();
 	zone_table.reserve(zone_count + dungeons::kNumberOfZoneDungeons);
 	zone_table.resize(zone_count);
-	log("   %d zones, %zd bytes.", zone_count, sizeof(ZoneData) * zone_count);
+	log("   %zu zones, %zu bytes.", zone_count, sizeof(ZoneData) * zone_count);
 
 	// Sort zone vnums to match Legacy loader order (CRITICAL for checksums)
 	std::sort(zone_vnums.begin(), zone_vnums.end());
@@ -1000,7 +1001,7 @@ void YamlWorldDataSource::LoadZonesParallel()
 	log("   [yaml-timing] zones (threads=%zu): total=%.1f ms | discovery=%.1f | "
 		"parallel-parse=%.1f | merge/post=%.1f",
 		m_num_threads, total_ms, disc_ms, par_ms, total_ms - disc_ms - par_ms);
-	log("Loaded %d zones from YAML (parallel).", zone_count);
+	log("Loaded %zu zones from YAML (parallel).", zone_count);
 }
 
 void YamlWorldDataSource::EnsureThreadPool()
@@ -1206,7 +1207,7 @@ void YamlWorldDataSource::LoadZoneCommands(ZoneData &zone, const YAML::Node &com
 		return;
 	}
 
-	int cmd_count = commands_node.size();
+	size_t cmd_count = commands_node.size();
 	CREATE(zone.cmd, cmd_count + 1);
 
 	int idx = 0;
@@ -1503,6 +1504,9 @@ RoomData* YamlWorldDataSource::ParseRoomNode(const YAML::Node &root, int vnum, i
 		}
 	}
 	room->sector_type = ParseEnum(root["sector"], "sectors", 0);
+	// Вместимость: ключа нет или значение неположительное -- без ограничения.
+	room->capacity = std::max(RoomData::kRoomCapacityUnlimited,
+							  GetInt(root, "capacity", RoomData::kRoomCapacityUnlimited));
 
 	// Load exits
 	if (root["exits"])
@@ -1757,12 +1761,12 @@ void YamlWorldDataSource::LoadRoomExtraDescriptions(RoomData *room, const YAML::
 CharData YamlWorldDataSource::ParseMobFile(const std::string &file_path)
 {
 	YAML::Node root = YAML::LoadFile(file_path);
-	return ParseMobNode(root);
+	return ParseMobNode(root, GetInt(root, "vnum", -1));
 }
 
 // Parse a single mob from an already-loaded YAML node. Shared by the per-file
 // and flat layouts; vnum is assigned by the caller during the merge phase.
-CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
+CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root, int vnum)
 {
 	CharData mob;
 	mob.player_specials = player_special_data::s_for_mobiles;
@@ -1809,15 +1813,19 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 		// the same conversions here is required for round-trip: otherwise
 		// legacy -> yaml -> legacy oscillates the on-disk hitroll value
 		// (e.g. 5 -> 15 -> 5 -> 15) every pass.
-		GET_HR(&mob) = 20 - GetInt(stats, "hitroll_penalty", 20);
-		GET_AC(&mob) = 10 * GetInt(stats, "armor", 10);
+		GET_HR(&mob) = mob_limits::ClampOnLoad(mob_limits::kHitroll,
+			20 - GetInt(stats, "hitroll_penalty", 20), vnum, "hitroll");
+		GET_AC(&mob) = mob_limits::ClampOnLoad(mob_limits::kArmorClass,
+			10 * GetInt(stats, "armor", 10), vnum, "armor class");
 
 		YAML::Node hp = stats["hp"];
 		if (hp)
 		{
-			mob.mem_queue.total = GetInt(hp, "dice_count", 1);
-			mob.mem_queue.stored = GetInt(hp, "dice_size", 1);
-			int hp_bonus = GetInt(hp, "bonus", 0);
+			mob.mem_queue.total = mob_limits::ClampOnLoad(mob_limits::kHpDiceCount,
+				GetInt(hp, "dice_count", 1), vnum, "hp dice count");
+			mob.mem_queue.stored = mob_limits::ClampOnLoad(mob_limits::kHpDiceSize,
+				GetInt(hp, "dice_size", 1), vnum, "hp dice size");
+			int hp_bonus = mob_limits::ClampOnLoad(mob_limits::kHpBonus, GetInt(hp, "bonus", 0), vnum, "hp bonus");
 			mob.set_hit(hp_bonus);
 			mob.set_max_hit(0);
 		}
@@ -1825,9 +1833,12 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 		YAML::Node dmg = stats["damage"];
 		if (dmg)
 		{
-			mob.mob_specials.damnodice = GetInt(dmg, "dice_count", 1);
-			mob.mob_specials.damsizedice = GetInt(dmg, "dice_size", 1);
-			mob.real_abils.damroll = GetInt(dmg, "bonus", 0);
+			mob.mob_specials.damnodice = mob_limits::ClampOnLoad(mob_limits::kDamDiceCount,
+				GetInt(dmg, "dice_count", 1), vnum, "damage dice count");
+			mob.mob_specials.damsizedice = mob_limits::ClampOnLoad(mob_limits::kDamDiceSize,
+				GetInt(dmg, "dice_size", 1), vnum, "damage dice size");
+			mob.real_abils.damroll = mob_limits::ClampOnLoad(mob_limits::kDamroll,
+				GetInt(dmg, "bonus", 0), vnum, "damroll");
 		}
 	}
 
@@ -1879,10 +1890,10 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 	// когда NPC_CLASS_LAST был 107.
 	mob.set_class(ECharClass::kNpcBase);
 
-	// Physical attributes -- bounds mirror legacy interpret_espec.
-	GET_SIZE(&mob) = std::clamp<int>(GetInt(root, "size", 0), 0, 100);
-	GET_HEIGHT(&mob) = std::clamp(GetInt(root, "height", 0), 0, 200);
-	GET_WEIGHT(&mob) = std::clamp(GetInt(root, "weight", 0), 0, 200);
+	// Physical attributes
+	GET_SIZE(&mob) = mob_limits::ClampOnLoad(mob_limits::kSize, GetInt(root, "size", 0), vnum, "size");
+	GET_HEIGHT(&mob) = mob_limits::ClampOnLoad(mob_limits::kHeight, GetInt(root, "height", 0), vnum, "height");
+	GET_WEIGHT(&mob) = mob_limits::ClampOnLoad(mob_limits::kWeight, GetInt(root, "weight", 0), vnum, "weight");
 
 	// E-spec attributes - set defaults, then override
 	mob.set_str(11);
@@ -1894,12 +1905,12 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 	if (root["attributes"])
 	{
 		YAML::Node attrs = root["attributes"];
-		mob.set_str(GetInt(attrs, "strength", 11));
-		mob.set_dex(GetInt(attrs, "dexterity", 11));
-		mob.set_int(GetInt(attrs, "intelligence", 11));
-		mob.set_wis(GetInt(attrs, "wisdom", 11));
-		mob.set_con(GetInt(attrs, "constitution", 11));
-		mob.set_cha(GetInt(attrs, "charisma", 11));
+		mob.set_str(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "strength", 11), vnum, "strength"));
+		mob.set_dex(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "dexterity", 11), vnum, "dexterity"));
+		mob.set_int(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "intelligence", 11), vnum, "intelligence"));
+		mob.set_wis(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "wisdom", 11), vnum, "wisdom"));
+		mob.set_con(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "constitution", 11), vnum, "constitution"));
+		mob.set_cha(mob_limits::ClampOnLoad(mob_limits::kBaseStat, GetInt(attrs, "charisma", 11), vnum, "charisma"));
 	}
 
 	// Flags
@@ -1959,25 +1970,27 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 	{
 		YAML::Node enhanced = root["enhanced"];
 
-		// Clamps mirror MobileFile::interpret_espec in boot_data_files.cpp.
+		// Пределы -- mob_limits.h, общие для всех загрузчиков и OLC.
 		// Без них старые данные (например, MaxFactor: 1000 у моба 200300)
 		// попадали в YAML/SQLite как сырые значения и расходились с легаси.
 		mob.set_str_add(GetInt(enhanced, "str_add", 0));
-		mob.add_abils.hitreg = std::clamp(GetInt(enhanced, "hp_regen", 0), -200, 200);
-		mob.add_abils.armour = std::clamp(GetInt(enhanced, "armour_bonus", 0), 0, 100);
-		mob.add_abils.manareg = std::clamp(GetInt(enhanced, "mana_regen", 0), -200, 200);
-		mob.add_abils.cast_success = std::clamp(GetInt(enhanced, "cast_success", 0), -200, 300);
-		mob.add_abils.morale = std::clamp(GetInt(enhanced, "morale", 0), 0, 100);
-		mob.add_abils.initiative_add = std::clamp(GetInt(enhanced, "initiative_add", 0), -200, 200);
-		mob.add_abils.absorb = std::clamp(GetInt(enhanced, "absorb", 0), -200, 200);
-		mob.add_abils.aresist = std::clamp(GetInt(enhanced, "aresist", 0), 0, 100);
-		mob.add_abils.mresist = std::clamp(GetInt(enhanced, "mresist", 0), 0, 100);
-		mob.add_abils.presist = std::clamp(GetInt(enhanced, "presist", 0), 0, 100);
-		mob.mob_specials.attack_type = std::clamp(GetInt(enhanced, "bare_hand_attack", 0), 0, 99);
-		mob.mob_specials.like_work = std::clamp<int>(GetInt(enhanced, "like_work", 0), 0, 100);
-		mob.mob_specials.MaxFactor = std::clamp<int>(GetInt(enhanced, "max_factor", 0), 0, 127);
-		mob.mob_specials.extra_attack = std::clamp<int>(GetInt(enhanced, "extra_attack", 0), 0, 127);
-		mob.set_remort(std::clamp<int>(GetInt(enhanced, "mob_remort", 0), 0, 100));
+		mob.add_abils.hitreg = mob_limits::ClampOnLoad(mob_limits::kHitReg, GetInt(enhanced, "hp_regen", 0), vnum, "hp_regen");
+		mob.add_abils.armour = mob_limits::ClampOnLoad(mob_limits::kArmour, GetInt(enhanced, "armour_bonus", 0), vnum, "armour_bonus");
+		mob.add_abils.manareg = mob_limits::ClampOnLoad(mob_limits::kManaReg, GetInt(enhanced, "mana_regen", 0), vnum, "mana_regen");
+		mob.add_abils.cast_success = mob_limits::ClampOnLoad(mob_limits::kCastSuccess, GetInt(enhanced, "cast_success", 0), vnum, "cast_success");
+		// DEPRECATED(luck-rename): "morale" -- старое имя ключа удачи. Удалить, когда мир пересохранят с "luck".
+		mob.add_abils.luck = mob_limits::ClampOnLoad(mob_limits::kLuck,
+			GetInt(enhanced, "luck", GetInt(enhanced, "morale", 0)), vnum, "luck");
+		mob.add_abils.initiative_add = mob_limits::ClampOnLoad(mob_limits::kInitiative, GetInt(enhanced, "initiative_add", 0), vnum, "initiative_add");
+		mob.add_abils.absorb = mob_limits::ClampOnLoad(mob_limits::kAbsorb, GetInt(enhanced, "absorb", 0), vnum, "absorb");
+		mob.add_abils.aresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, GetInt(enhanced, "aresist", 0), vnum, "aresist");
+		mob.add_abils.mresist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, GetInt(enhanced, "mresist", 0), vnum, "mresist");
+		mob.add_abils.presist = mob_limits::ClampOnLoad(mob_limits::kSpecialResist, GetInt(enhanced, "presist", 0), vnum, "presist");
+		mob.mob_specials.attack_type = mob_limits::ClampOnLoad(mob_limits::kBareHandAttack, GetInt(enhanced, "bare_hand_attack", 0), vnum, "bare_hand_attack");
+		mob.mob_specials.like_work = mob_limits::ClampOnLoad(mob_limits::kLikeWork, GetInt(enhanced, "like_work", 0), vnum, "like_work");
+		mob.mob_specials.MaxFactor = mob_limits::ClampOnLoad(mob_limits::kMaxFactor, GetInt(enhanced, "max_factor", 0), vnum, "max_factor");
+		mob.mob_specials.extra_attack = mob_limits::ClampOnLoad(mob_limits::kExtraAttack, GetInt(enhanced, "extra_attack", 0), vnum, "extra_attack");
+		mob.set_remort(mob_limits::ClampOnLoad(mob_limits::kRemort, GetInt(enhanced, "mob_remort", 0), vnum, "mob_remort"));
 
 		if (enhanced["special_bitvector"])
 		{
@@ -2008,7 +2021,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 					{
 						const auto r = ITEM_BY_NAME<EResist>(key);
 						mob.add_abils.apply_resistance[r] =
-							std::clamp(kv.second.as<int>(), kMinResistance, kMaxNpcResist);
+							mob_limits::ClampOnLoad(mob_limits::kResistance, kv.second.as<int>(), vnum, "resistance");
 					}
 					catch (const std::out_of_range &)
 					{
@@ -2026,7 +2039,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 				int idx = 0;
 				for (const auto &val_node : node)
 				{
-					int value = std::clamp(val_node.as<int>(), kMinResistance, kMaxNpcResist);
+					int value = mob_limits::ClampOnLoad(mob_limits::kResistance, val_node.as<int>(), vnum, "resistance");
 					if (idx < static_cast<int>(mob.add_abils.apply_resistance.size()))
 					{
 						mob.add_abils.apply_resistance[idx] = value;
@@ -2051,7 +2064,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 						if (s >= 0 && s < static_cast<int>(mob.add_abils.apply_saving_throw.size()))
 						{
 							mob.add_abils.apply_saving_throw[s] =
-								std::clamp(kv.second.as<int>(), kMinSaving, kMaxSaving);
+								mob_limits::ClampOnLoad(mob_limits::kSaving, kv.second.as<int>(), vnum, "saving");
 						}
 					}
 					catch (const std::out_of_range &)
@@ -2069,7 +2082,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 				int idx = 0;
 				for (const auto &val_node : node)
 				{
-					int value = std::clamp(val_node.as<int>(), kMinSaving, kMaxSaving);
+					int value = mob_limits::ClampOnLoad(mob_limits::kSaving, val_node.as<int>(), vnum, "saving");
 					if (idx < static_cast<int>(mob.add_abils.apply_saving_throw.size()))
 					{
 						mob.add_abils.apply_saving_throw[idx] = value;
@@ -2098,7 +2111,7 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 			// (boot_data_files.cpp). SplKnw был yaml/sqlite-only сокращением,
 			// терявшим кратность, из-за чего кастер после загрузки оставался
 			// фактически без спеллов.
-			const auto add_spell_mem = [&mob](int spell_id_int, int count) {
+			const auto add_spell_mem = [&mob, vnum](int spell_id_int, int count) {
 				if (count <= 0) { return; }
 				if (spell_id_int < to_underlying(ESpell::kFirst)
 					|| spell_id_int > to_underlying(ESpell::kLast))
@@ -2107,7 +2120,8 @@ CharData YamlWorldDataSource::ParseMobNode(const YAML::Node &root)
 					return;
 				}
 				const auto spell_id = static_cast<ESpell>(spell_id_int);
-				GET_SPELL_MEM(&mob, spell_id) += count;
+				GET_SPELL_MEM(&mob, spell_id) = mob_limits::ClampOnLoad(mob_limits::kSpellCharges,
+					GET_SPELL_MEM(&mob, spell_id) + count, vnum, "spell charges");
 				mob.caster_level += (MUD::Spell(spell_id).IsFlagged(NPC_CALCULATE) ? count : 0);
 				mob.mob_specials.have_spell = true;
 			};
@@ -2259,7 +2273,7 @@ std::vector<LoadedMob> YamlWorldDataSource::LoadMobs(const std::vector<int> *zon
 					{
 						LoadedMob lm;
 						lm.vnum = vnum;
-						lm.mob = new CharData(ParseMobNode(node));
+						lm.mob = new CharData(ParseMobNode(node, vnum));
 
 						if (node["triggers"] && node["triggers"].IsSequence())
 						{
@@ -2750,7 +2764,7 @@ std::vector<std::string> YamlWorldDataSource::ConvertFlagsToNames(const FlagsT &
 		{
 			if (plane_bits & (1 << bit))
 			{
-				int bit_index = plane * 30 + bit;
+				int bit_index = static_cast<int>(plane) * 30 + bit;
 
 				std::string flag_name;
 				for (const auto &[name, value] : entries)
@@ -2801,8 +2815,6 @@ std::string YamlWorldDataSource::ReverseLookupEnum(const std::string &dict_name,
 
 bool YamlWorldDataSource::WriteYamlAtomic(const std::string &filepath, const YAML::Node &node) const
 {
-	std::string temp_filepath = filepath + ".tmp";
-
 	try
 	{
 		YAML::Emitter emitter;
@@ -2811,14 +2823,7 @@ bool YamlWorldDataSource::WriteYamlAtomic(const std::string &filepath, const YAM
 		// Мир пишется как есть, в нативной кодировке -- см. WriteWorldFile выше (issue #3787).
 		std::ostringstream out;
 		out << emitter.c_str();
-		if (!WriteWorldFile(temp_filepath, out.str()))
-		{
-			log("SYSERR: Failed to open temp file for writing: %s", temp_filepath.c_str());
-			return false;
-		}
-
-		std::rename(temp_filepath.c_str(), filepath.c_str());
-		return true;
+		return WriteWorldFile(filepath, out.str());
 	}
 	catch (const std::exception &e)
 	{
@@ -2837,7 +2842,6 @@ bool YamlWorldDataSource::WriteIndexYaml(const std::string &filepath,
 	{
 		fs::create_directories(fs::path(filepath).parent_path());
 
-		std::string temp_filepath = filepath + ".tmp";
 		std::ostringstream out;
 		// Match the layout the Python converter emits and the loader expects:
 		//   <top_key>:
@@ -2855,13 +2859,7 @@ bool YamlWorldDataSource::WriteIndexYaml(const std::string &filepath,
 				out << "- " << v << "\n";
 			}
 		}
-		if (!WriteWorldFile(temp_filepath, out.str()))
-		{
-			log("SYSERR: Failed to open temp file for index: %s", temp_filepath.c_str());
-			return false;
-		}
-		std::rename(temp_filepath.c_str(), filepath.c_str());
-		return true;
+		return WriteWorldFile(filepath, out.str());
 	}
 	catch (const std::exception &e)
 	{
@@ -2942,7 +2940,6 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 	world_revision::NoteZoneSaved(zone.vnum, "зона");
 	std::string zone_dir = m_world_dir + "/zones/" + std::to_string(zone.vnum);
 	std::string zone_file = zone_dir + "/zone.yaml";
-	std::string temp_file = zone_file + ".tmp";
 
 	namespace fs = std::filesystem;
 	if (!fs::exists(zone_dir))
@@ -3003,6 +3000,17 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 
 	yaml.Key("reset_idle");
 	yaml.Value(zone.reset_idle ? 1 : 0);
+
+	// Автобаланс пишем только у зон, где он задан: файлы остальных зон не меняются.
+	if (zone.autobalance || zone.autobalance_remort_min != 0 || zone.autobalance_remort_max != 0)
+	{
+		yaml.Key("autobalance");
+		yaml.Value(zone.autobalance ? 1 : 0);
+		yaml.Key("autobalance_remort_min");
+		yaml.Value(zone.autobalance_remort_min);
+		yaml.Key("autobalance_remort_max");
+		yaml.Value(zone.autobalance_remort_max);
+	}
 
 	{
 		std::string zone_type_name = GetZoneTypeName(zone.type);
@@ -3257,14 +3265,10 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 		yaml.DecreaseIndent();
 	}
 
-	if (!WriteWorldFile(temp_file, out.str()))
+	if (!WriteWorldFile(zone_file, out.str()))
 	{
-		log("SYSERR: Failed to open temp file for writing: %s", temp_file.c_str());
 		return;
 	}
-	std::rename(temp_file.c_str(), zone_file.c_str());
-
-	log("Saved zone %d to YAML file", zone.vnum);
 
 	// Top-level zones/index.yaml snapshot. Skip dungeon zones (vnum >=
 	// kZoneStartDungeons) -- they are generated in-memory by
@@ -3280,7 +3284,11 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 		}
 	}
 	std::sort(zone_vnums.begin(), zone_vnums.end());
-	WriteIndexYaml(m_world_dir + "/zones/index.yaml", "zones", zone_vnums);
+	if (!WriteIndexYaml(m_world_dir + "/zones/index.yaml", "zones", zone_vnums))
+	{
+		return;
+	}
+	log("Saved zone %d to YAML file", zone.vnum);
 }
 
 // Remove the artifacts of the layout we did NOT just write, so a save migrates
@@ -3445,7 +3453,6 @@ bool YamlWorldDataSource::SaveTriggers(int zone_rnum, int specific_vnum, int not
 		// Flat layout ignores specific_vnum: the whole zone file is rewritten
 		// from the in-memory prototypes (which already reflect the edit).
 		const std::string flat_path = m_world_dir + "/zones/" + std::to_string(zone.vnum) + "/triggers.yaml";
-		const std::string temp_file = flat_path + ".tmp";
 		std::ostringstream out;
 		YamlScalarSafeEmitter yaml(out);
 		yaml.Comment("Triggers for zone " + std::to_string(zone.vnum));
@@ -3458,14 +3465,8 @@ bool YamlWorldDataSource::SaveTriggers(int zone_rnum, int specific_vnum, int not
 			EmitTriggerBody(yaml, trig);
 			yaml.DecreaseIndent();
 		}
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(flat_path, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			return false;
-		}
-		if (std::rename(temp_file.c_str(), flat_path.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), flat_path.c_str());
 			return false;
 		}
 		log("Saved %zu triggers (flat) for zone %d", entries.size(), zone.vnum);
@@ -3488,7 +3489,6 @@ bool YamlWorldDataSource::SaveTriggers(int zone_rnum, int specific_vnum, int not
 		std::ostringstream trig_file_ss;
 		trig_file_ss << trig_dir << "/" << std::setfill('0') << std::setw(2) << rel_num << ".yaml";
 		const std::string trig_file = trig_file_ss.str();
-		const std::string temp_file = trig_file + ".tmp";
 		std::ostringstream out;
 
 		YamlScalarSafeEmitter yaml(out);
@@ -3496,21 +3496,18 @@ bool YamlWorldDataSource::SaveTriggers(int zone_rnum, int specific_vnum, int not
 		yaml.EmptyLine();
 		EmitTriggerBody(yaml, trig);
 
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(trig_file, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			continue;
-		}
-		if (std::rename(temp_file.c_str(), trig_file.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), trig_file.c_str());
-			continue;
+			return false;
 		}
 		++saved_count;
 	}
 
+	if (!RebuildPerZoneIndex(zone.vnum, "triggers"))
+	{
+		return false;
+	}
 	log("Saved %d triggers for zone %d", saved_count, zone.vnum);
-	RebuildPerZoneIndex(zone.vnum, "triggers");
 	CleanupOtherLayout(zone.vnum, "triggers", YamlLayout::PerFile);
 	return true;
 }
@@ -3535,6 +3532,13 @@ void YamlWorldDataSource::EmitRoomBody(YamlScalarSafeEmitter &yaml, std::ostream
 	// Sector
 	yaml.Key("sector");
 	yaml.Value(ReverseLookupEnum("sectors", static_cast<int>(room->sector_type)));
+
+	// Вместимость пишем, только если она ограничена: у большинства комнат ее нет.
+	if (room->capacity > RoomData::kRoomCapacityUnlimited)
+	{
+		yaml.Key("capacity");
+		yaml.Value(room->capacity);
+	}
 
 	// Flags
 	auto room_flags = room->read_flags();
@@ -3753,7 +3757,6 @@ void YamlWorldDataSource::SaveRooms(int zone_rnum, int specific_vnum)
 	if (m_save_layout == YamlLayout::Flat)
 	{
 		const std::string flat_path = m_world_dir + "/zones/" + std::to_string(zone.vnum) + "/rooms.yaml";
-		const std::string temp_file = flat_path + ".tmp";
 		std::ostringstream out;
 		YamlScalarSafeEmitter yaml(out);
 		yaml.Comment("Rooms for zone " + std::to_string(zone.vnum));
@@ -3766,14 +3769,8 @@ void YamlWorldDataSource::SaveRooms(int zone_rnum, int specific_vnum)
 			EmitRoomBody(yaml, out, room);
 			yaml.DecreaseIndent();
 		}
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(flat_path, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			return;
-		}
-		if (std::rename(temp_file.c_str(), flat_path.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), flat_path.c_str());
 			return;
 		}
 		log("Saved %zu rooms (flat) for zone %d", entries.size(), zone.vnum);
@@ -3794,7 +3791,6 @@ void YamlWorldDataSource::SaveRooms(int zone_rnum, int specific_vnum)
 
 		int rel_num = vnum % 100;
 		std::string room_file = rooms_dir + "/" + fmt::format("{:02d}", rel_num) + ".yaml";
-		std::string temp_file = room_file + ".tmp";
 		std::ostringstream out;
 
 		YamlScalarSafeEmitter yaml(out);
@@ -3802,21 +3798,18 @@ void YamlWorldDataSource::SaveRooms(int zone_rnum, int specific_vnum)
 		yaml.EmptyLine();
 		EmitRoomBody(yaml, out, room);
 
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(room_file, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			continue;
-		}
-		if (std::rename(temp_file.c_str(), room_file.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), room_file.c_str());
-			continue;
+			return;
 		}
 		++saved_count;
 	}
 
+	if (!RebuildPerZoneIndex(zone.vnum, "rooms"))
+	{
+		return;
+	}
 	log("Saved %d rooms for zone %d", saved_count, zone.vnum);
-	RebuildPerZoneIndex(zone.vnum, "rooms");
 	CleanupOtherLayout(zone.vnum, "rooms", YamlLayout::PerFile);
 }
 
@@ -4096,7 +4089,7 @@ void YamlWorldDataSource::EmitMobBody(YamlScalarSafeEmitter &yaml, std::ostream 
 	char special_buf[kMaxStringLength];
 	special_buf[0] = '\0';
 	mob.mob_specials.npc_flags.tascii(kFlagPlanes, special_buf, sizeof(special_buf));
-	std::string role_str = mob.get_role().to_string();
+	const std::string role_str = CharData::RoleToString(mob.get_role());
 	{
 		{
 			yaml.Key("enhanced");
@@ -4128,10 +4121,10 @@ void YamlWorldDataSource::EmitMobBody(YamlScalarSafeEmitter &yaml, std::ostream 
 				yaml.Key("cast_success");
 				yaml.Value(mob.add_abils.cast_success);
 			}
-			if (mob.add_abils.morale != 0)
+			if (mob.add_abils.luck != 0)
 			{
-				yaml.Key("morale");
-				yaml.Value(mob.add_abils.morale);
+				yaml.Key("luck");
+				yaml.Value(mob.add_abils.luck);
 			}
 			if (mob.add_abils.initiative_add != 0)
 			{
@@ -4199,7 +4192,7 @@ void YamlWorldDataSource::EmitMobBody(YamlScalarSafeEmitter &yaml, std::ostream 
 				yaml.Value(std::string(special_buf));
 			}
 
-			if (!role_str.empty() && role_str != "000000000")
+			if (mob.get_role().any())
 			{
 				yaml.Key("role");
 				yaml.Value(role_str);
@@ -4402,7 +4395,6 @@ void YamlWorldDataSource::SaveMobs(int zone_rnum, int specific_vnum)
 	if (m_save_layout == YamlLayout::Flat)
 	{
 		const std::string flat_path = m_world_dir + "/zones/" + std::to_string(zone.vnum) + "/mobs.yaml";
-		const std::string temp_file = flat_path + ".tmp";
 		std::ostringstream out;
 		YamlScalarSafeEmitter yaml(out);
 		yaml.Comment("Mobs for zone " + std::to_string(zone.vnum));
@@ -4415,14 +4407,8 @@ void YamlWorldDataSource::SaveMobs(int zone_rnum, int specific_vnum)
 			EmitMobBody(yaml, out, *mob);
 			yaml.DecreaseIndent();
 		}
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(flat_path, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			return;
-		}
-		if (std::rename(temp_file.c_str(), flat_path.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), flat_path.c_str());
 			return;
 		}
 		log("Saved %zu mobs (flat) for zone %d", entries.size(), zone.vnum);
@@ -4445,7 +4431,6 @@ void YamlWorldDataSource::SaveMobs(int zone_rnum, int specific_vnum)
 		std::ostringstream mob_file_ss;
 		mob_file_ss << mobs_dir << "/" << std::setfill('0') << std::setw(2) << rel_num << ".yaml";
 		std::string mob_file = mob_file_ss.str();
-		std::string temp_file = mob_file + ".tmp";
 		std::ostringstream out;
 
 		YamlScalarSafeEmitter yaml(out);
@@ -4453,21 +4438,18 @@ void YamlWorldDataSource::SaveMobs(int zone_rnum, int specific_vnum)
 		yaml.EmptyLine();
 		EmitMobBody(yaml, out, *mob);
 
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(mob_file, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			continue;
-		}
-		if (std::rename(temp_file.c_str(), mob_file.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), mob_file.c_str());
-			continue;
+			return;
 		}
 		++saved_count;
 	}
 
+	if (!RebuildPerZoneIndex(zone.vnum, "mobs"))
+	{
+		return;
+	}
 	log("Saved %d mobs for zone %d", saved_count, zone.vnum);
-	RebuildPerZoneIndex(zone.vnum, "mobs");
 	CleanupOtherLayout(zone.vnum, "mobs", YamlLayout::PerFile);
 }
 void YamlWorldDataSource::EmitObjectBody(YamlScalarSafeEmitter &yaml, std::ostream &out, CObjectPrototype *obj)
@@ -4879,7 +4861,6 @@ void YamlWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 	if (m_save_layout == YamlLayout::Flat)
 	{
 		const std::string flat_path = m_world_dir + "/zones/" + std::to_string(zone.vnum) + "/objects.yaml";
-		const std::string temp_file = flat_path + ".tmp";
 		std::ostringstream out;
 		YamlScalarSafeEmitter yaml(out);
 		yaml.Comment("Objects for zone " + std::to_string(zone.vnum));
@@ -4892,14 +4873,8 @@ void YamlWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 			EmitObjectBody(yaml, out, obj);
 			yaml.DecreaseIndent();
 		}
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(flat_path, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			return;
-		}
-		if (std::rename(temp_file.c_str(), flat_path.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), flat_path.c_str());
 			return;
 		}
 		log("Saved %zu objects (flat) for zone %d", entries.size(), zone.vnum);
@@ -4922,7 +4897,6 @@ void YamlWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 		std::ostringstream obj_file_ss;
 		obj_file_ss << objs_dir << "/" << std::setfill('0') << std::setw(2) << rel_num << ".yaml";
 		std::string obj_file = obj_file_ss.str();
-		std::string temp_file = obj_file + ".tmp";
 		std::ostringstream out;
 
 		YamlScalarSafeEmitter yaml(out);
@@ -4930,21 +4904,18 @@ void YamlWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 		yaml.EmptyLine();
 		EmitObjectBody(yaml, out, obj);
 
-		if (!WriteWorldFile(temp_file, out.str()))
+		if (!WriteWorldFile(obj_file, out.str()))
 		{
-			log("SYSERR: Failed to open %s for writing", temp_file.c_str());
-			continue;
-		}
-		if (std::rename(temp_file.c_str(), obj_file.c_str()) != 0)
-		{
-			log("SYSERR: Failed to rename %s to %s", temp_file.c_str(), obj_file.c_str());
-			continue;
+			return;
 		}
 		++saved_count;
 	}
 
+	if (!RebuildPerZoneIndex(zone.vnum, "objects"))
+	{
+		return;
+	}
 	log("Saved %d objects for zone %d", saved_count, zone.vnum);
-	RebuildPerZoneIndex(zone.vnum, "objects");
 	CleanupOtherLayout(zone.vnum, "objects", YamlLayout::PerFile);
 }
 // ============================================================================

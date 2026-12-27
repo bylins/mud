@@ -97,6 +97,8 @@ private:
 	// older world.db produced before this feature still works (it just reports
 	// freshness 0 until the first sync repopulates it).
 	void EnsureSyncTables();
+	// Есть ли в таблице столбец: старая world.db могла быть собрана до его появления.
+	bool HasColumn(const char *table, const char *column) const;
 	// Bootstrap the core world schema (zones/rooms/mobs/objects/triggers/...)
 	// into a brand-new, schema-less world.db, so the engine can create its own
 	// SQLite cache from scratch without the Python converter. No-op if the

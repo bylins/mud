@@ -98,12 +98,12 @@ ECharClass FindAvailableCharClassId(const std::string &class_name) {
 
 // Таблицы бызовых спасбросков
 //
-// Все таблицы на kMaxMobLevel (100) элементов, хвост нулевой. Половинных быть не должно:
+// Все таблицы на mob_limits::kLevel.max (100) элементов, хвост нулевой. Половинных быть не должно:
 // GetExtendSavingThrows пускает уровень до сотни, а у мира-мобов под YAML профессия остаётся
 // kUndefined (#4248), и её строка читается выше пятидесятого уровня -- на таблицах из 50
 // элементов это был выход за границу массива.
 
-const int sav_01[100] =
+const int sav_01[mob_limits::kLevel.max] =
 	{
 		90, 90, 90, 90, 90, 89, 89, 88, 88, 87,    // 00-09
 		86, 85, 84, 83, 81, 79, 78, 75, 73, 71,    // 10-19
@@ -116,7 +116,7 @@ const int sav_01[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_02[100] =
+const int sav_02[mob_limits::kLevel.max] =
 	{
 		90, 90, 90, 90, 90, 89, 89, 88, 87, 87,    // 00-09
 		86, 84, 83, 81, 80, 78, 75, 73, 70, 68,    // 10-19
@@ -129,7 +129,7 @@ const int sav_02[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_03[100] =
+const int sav_03[mob_limits::kLevel.max] =
 	{
 		90, 90, 90, 90, 90, 89, 89, 88, 88, 87,    // 00-09
 		86, 85, 83, 82, 80, 79, 76, 74, 72, 69,    // 10-19
@@ -142,7 +142,7 @@ const int sav_03[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_04[100] =
+const int sav_04[mob_limits::kLevel.max] =
 	{
 		90, 90, 90, 90, 90, 90, 89, 89, 89, 88,    // 00-09
 		87, 87, 86, 85, 84, 83, 82, 80, 79, 77,    // 10-19
@@ -155,7 +155,7 @@ const int sav_04[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_05[100] =
+const int sav_05[mob_limits::kLevel.max] =
 	{
 		90, 90, 90, 90, 90, 89, 89, 89, 88, 87,    // 00-09
 		86, 86, 84, 83, 82, 80, 79, 77, 75, 72,    // 10-19
@@ -169,7 +169,7 @@ const int sav_05[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
 //kClassMob
-const int sav_06[100] =
+const int sav_06[mob_limits::kLevel.max] =
 	{
 		90, 90, 90, 90, 90, 90, 89, 89, 88, 88,    // 00-09
 		87, 86, 85, 84, 82, 80, 78, 76, 74, 72,    // 10-19
@@ -182,7 +182,7 @@ const int sav_06[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,            // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0            // 90-99
 	};
-const int sav_08[100] =
+const int sav_08[mob_limits::kLevel.max] =
 	{
 		90, 90, 90, 90, 90, 89, 89, 89, 88, 88,    // 00-09
 		87, 86, 85, 84, 83, 81, 80, 78, 76, 74,    // 10-19
@@ -195,7 +195,7 @@ const int sav_08[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_09[100] =
+const int sav_09[mob_limits::kLevel.max] =
 	{
 		90, 75, 73, 71, 69, 67, 65, 63, 61, 60,    // 00-09
 		59, 57, 55, 53, 51, 50, 49, 47, 45, 43,    // 10-19
@@ -208,7 +208,7 @@ const int sav_09[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_10[100] =
+const int sav_10[mob_limits::kLevel.max] =
 	{
 		90, 80, 79, 78, 76, 75, 73, 70, 67, 65,    // 00-09
 		64, 63, 61, 60, 59, 57, 56, 55, 54, 53,    // 10-19
@@ -221,7 +221,7 @@ const int sav_10[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_11[100] =
+const int sav_11[mob_limits::kLevel.max] =
 	{
 		90, 80, 79, 78, 77, 76, 75, 74, 73, 72,    // 00-09
 		71, 70, 69, 68, 67, 66, 65, 64, 63, 62,    // 10-19
@@ -234,7 +234,7 @@ const int sav_11[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_12[100] =
+const int sav_12[mob_limits::kLevel.max] =
 	{
 		90, 85, 83, 82, 80, 75, 70, 65, 63, 62,    // 00-09
 		60, 55, 50, 45, 43, 42, 40, 37, 33, 30,    // 10-19
@@ -248,7 +248,7 @@ const int sav_12[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
 //kClassMob
-const int sav_13[100] =
+const int sav_13[mob_limits::kLevel.max] =
 	{
 		90, 83, 81, 79, 77, 75, 72, 68, 65, 63,    // 00-09
 		61, 58, 56, 53, 50, 47, 45, 43, 42, 41,    // 10-19
@@ -261,7 +261,7 @@ const int sav_13[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,            // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0            // 90-99
 	};
-const int sav_14[100] =
+const int sav_14[mob_limits::kLevel.max] =
 	{
 		100, 100, 100, 100, 100, 100, 100, 100, 100, 100,    // 00-09
 		100, 100, 100, 100, 100, 100, 100, 100, 100, 100,    // 10-19
@@ -274,7 +274,7 @@ const int sav_14[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_15[100] =
+const int sav_15[mob_limits::kLevel.max] =
 	{
 		100, 99, 98, 97, 96, 95, 94, 93, 92, 91,    // 00-09
 		90, 89, 88, 87, 86, 85, 84, 83, 82, 81,    // 10-19
@@ -287,7 +287,7 @@ const int sav_15[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_16[100] =
+const int sav_16[mob_limits::kLevel.max] =
 	{
 		100, 99, 97, 96, 95, 94, 92, 91, 89, 88,    // 00-09
 		86, 85, 84, 83, 81, 80, 79, 77, 76, 75,    // 10-19
@@ -300,7 +300,7 @@ const int sav_16[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0,    // 80-89
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
-const int sav_17[100] =
+const int sav_17[mob_limits::kLevel.max] =
 	{
 		100, 99, 97, 96, 95, 94, 92, 91, 89, 88,    // 00-09
 		86, 84, 82, 80, 78, 76, 74, 72, 70, 68,    // 10-19
@@ -314,7 +314,7 @@ const int sav_17[100] =
 		0, 0, 0, 0, 0, 0, 0, 0, 0, 0    // 90-99
 	};
 //kClassMob
-const int sav_18[100] =
+const int sav_18[mob_limits::kLevel.max] =
 	{
 		100, 100, 100, 100, 100, 99, 99, 99, 99, 99,    // 00-09
 		98, 98, 98, 98, 98, 97, 97, 97, 97, 97,            // 10-19
@@ -360,9 +360,9 @@ int GetSavingThrows(ECharClass class_id, ESaving type, int level) {
 int GetExtendSavingThrows(ECharClass class_id, ESaving save, int level) {
 	int i;
 	if (save < ESaving::kFirst || save > ESaving::kLast) {
-		return 100; // Что за 100? Почему 100? kMaxSaving равен 400. Идиотизм.
+		return 100; // Что за 100? Почему 100? mob_limits::kSaving.max равен 400. Идиотизм.
 	}
-	if (level <= 0 || level > kMaxMobLevel) {
+	if (level <= 0 || level > mob_limits::kLevel.max) {
 		return 100;
 	}
 	--level;
@@ -1346,6 +1346,7 @@ int invalid_no_class_proto(CharData *ch, const CObjectPrototype *obj) {
  * the spell or skill.
  */
 #include "classes_spell_slots.h"
+#include "engine/entities/mob_limits.h"
 // (issue.runes-migrate) InitSpellLevels() retired in favour of the
 // cfg_manager-driven rune_spells loader (cfg/mechanics/rune_spells.xml).
 // The boot call moved to MUD::CfgManager().LoadCfg("rune_spells") at the

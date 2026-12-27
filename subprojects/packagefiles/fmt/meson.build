@@ -1,7 +1,7 @@
 project(
   'fmt',
   'cpp',
-  version: '12.1.0',
+  version: '12.2.1',
   meson_version: '>=0.50.0',
   license: 'MIT WITH fmt-exception',
 )

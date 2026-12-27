@@ -62,7 +62,7 @@
             <skills       beta="0"    mode="add"  cap="200" />
             <saving       beta="0"    mode="add" />       <!-- все 4 спасброска; меньше = лучше -->
             <armor        beta="0"    mode="add" />
-            <morale       beta="0"    mode="add" />
+            <luck         beta="0"    mode="add" />
             <initiative   beta="0"    mode="add" />
         </scaling>
     </creature>
@@ -181,20 +181,20 @@
   - **`damage_dice`** — *число* костей (N, `damnodice`);
   - **`damage_size`** — *размер* кости / величина (M, `damsizedice`);
   - **`damage_bonus`** — плоская прибавка *+B* к каждому удару (дамролл моба).
-- **`hitroll`**, **`armor`**, **`morale`**, **`initiative`** — «растущие».
+- **`hitroll`**, **`armor`**, **`luck`**, **`initiative`** — «растущие».
 - **`ac`**, **`saving`** (все 4 спасброска) — «убывающие» (меньше = лучше).
 - **`skills`** — все умения, которые уже есть у прототипа, равномерно.
 
 Характеристики `luck` нет намеренно — у мобов её не существует.
 
 `hp`, урон, `hitroll`, `ac` и `skills` записываются прямо в поднятого моба (`SetupUndeadStats`), а
-`armor`, `morale`, `initiative` и `saving` выдаются аффектами (`ApplyVolatileUndeadStats`): прямую
+`armor`, `luck`, `initiative` и `saving` выдаются аффектами (`ApplyVolatileUndeadStats`): прямую
 запись в эти поля стирает первый же пересчёт аффектов. Аффекты эти не видны игроку, снятию не
 подлежат и живут столько же, сколько чары.
 
 **Формулы.** Пусть `C` — компетентность (см. раздел 8):
 
-- «Растущие» (`hitroll`, `armor`, `morale`, `initiative`, `skills`, `damage_dice`, `damage_size`,
+- «Растущие» (`hitroll`, `armor`, `luck`, `initiative`, `skills`, `damage_dice`, `damage_size`,
   `damage_bonus`), `mode="add"`: `значение = прототип + round(beta · C)`, затем ограничивается сверху `cap`.
 - «Убывающие» (`ac`, `saving`), где меньше = лучше, `mode="add"`:
   `значение = прототип − round(beta · C)`, затем ограничивается снизу `cap`.
@@ -596,7 +596,7 @@ C = набожность / 100 + (обаяние − 10) × 0.03
 | Макошь | `kMakoshFavor` | восстановление жизни, % |
 | Перун | `kPerunFavor` | сила |
 | Велес | `kVelesFavor` | ловкость |
-| Богородица | `kTheotokosGrace` | мораль |
+| Богородица | `kTheotokosGrace` | удача |
 | Никола-Угодник | `kNicholasGrace` | ум |
 | Илия-Пророк | `kElijahGrace` | попадание |
 | Георгий-Победоносец | `kGeorgeGrace` | урон |

@@ -1,4 +1,5 @@
 #include "do_flee.h"
+#include "utils/accum_profiler.h"
 #include "gameplay/core/experience.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/mount.h"
@@ -18,6 +19,7 @@ void ReduceExpAfterFlee(CharData *ch, CharData *victim, RoomRnum room) {
 
 // ********************* FLEE PROCEDURE
 void GoFlee(CharData *ch) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "flee");
 	if (AFF_FLAGGED(ch, EAffect::kHold) || ch->get_wait() > 0) {
 		return;
 	}

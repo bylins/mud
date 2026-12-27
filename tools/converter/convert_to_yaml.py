@@ -399,7 +399,7 @@ ACTION_FLAGS = [
     'kFrostBreath', 'kAcidBreath', 'kLightingBreath', 'kNoSkillTrain', 'kNoRest', 'kAreaAttack',
     'kNoOverwhelm', 'kNoHelp', 'kOpensDoor', 'kIgnoresNoMob', 'kIgnoresPeaceRoom', 'kResurrected',
     'UNUSED_74', 'UNUSED_75', 'UNUSED_76', 'UNUSED_77', 'UNUSED_78', 'UNUSED_79',
-    'kNoResurrection', 'kMobAwake', 'kIgnoresFormation', 'UNUSED_83', 'UNUSED_84', 'UNUSED_85',
+    'kNoResurrection', 'kMobAwake', 'kIgnoresFormation', 'kManualBalance', 'UNUSED_84', 'UNUSED_85',
     'UNUSED_86', 'UNUSED_87', 'UNUSED_88', 'UNUSED_89', 'UNUSED_90', 'UNUSED_91', 'UNUSED_92',
     'UNUSED_93', 'UNUSED_94', 'UNUSED_95', 'UNUSED_96', 'UNUSED_97', 'UNUSED_98', 'UNUSED_99',
     'UNUSED_100', 'UNUSED_101', 'UNUSED_102', 'UNUSED_103', 'UNUSED_104', 'UNUSED_105',
@@ -861,7 +861,7 @@ APPLY_LOCATIONS = {
     29: 'kThirdCircle', 30: 'kFourthCircle', 31: 'kFifthCircle', 32: 'kSixthCircle',
     33: 'kSeventhCircle', 34: 'kEighthCircle', 35: 'kNinthCircle',
     36: 'kSize', 37: 'kArmour', 38: 'kPoison', 39: 'kSavingReflex',
-    40: 'kCastSuccess', 41: 'kMorale', 42: 'kInitiative', 43: 'kReligion',
+    40: 'kCastSuccess', 41: 'kLuck', 42: 'kInitiative', 43: 'kReligion',
     44: 'kAbsorbe', 45: 'kLikes', 46: 'kResistWater', 47: 'kResistEarth',
     48: 'kResistVitality', 49: 'kResistMind', 50: 'kResistImmunity', 51: 'kResistDark',
     52: 'kAffectResist', 53: 'kMagicResist', 54: 'kPhysicResist', 55: 'kPhysicDamage',
@@ -1383,7 +1383,7 @@ class SqliteSaver(BaseSaver):
                 gold_dice_count, gold_dice_size, gold_bonus, experience,
                 default_pos, start_pos, sex, speed, size, height, weight, mob_class, race,
                 attr_str, attr_dex, attr_int, attr_wis, attr_con, attr_cha,
-                attr_str_add, hp_regen, armour_bonus, mana_regen, cast_success, morale,
+                attr_str_add, hp_regen, armour_bonus, mana_regen, cast_success, luck,
                 initiative_add, absorb, aresist, mresist, presist, bare_hand_attack,
                 like_work, max_factor, extra_attack, mob_remort, special_bitvector, role,
                 enabled
@@ -1429,7 +1429,7 @@ class SqliteSaver(BaseSaver):
             enhanced.get('armour_bonus', 0),
             enhanced.get('mana_regen', 0),
             enhanced.get('cast_success', 0),
-            enhanced.get('morale', 0),
+            enhanced.get('luck', 0),
             enhanced.get('initiative_add', 0),
             enhanced.get('absorb', 0),
             enhanced.get('aresist', 0),
@@ -1648,8 +1648,9 @@ class SqliteSaver(BaseSaver):
         cursor.execute('''
             INSERT OR REPLACE INTO zones (
                 vnum, name, comment, location, author, description, builders,
-                first_room, top_room, mode, zone_type, zone_group, entrance, lifespan, reset_mode, reset_idle, under_construction, enabled
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                first_room, top_room, mode, zone_type, zone_group, entrance, lifespan, reset_mode, reset_idle, under_construction,
+                autobalance, autobalance_remort_min, autobalance_remort_max, enabled
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ''', (
             vnum,
             zone.get('name'),
@@ -1668,6 +1669,9 @@ class SqliteSaver(BaseSaver):
             zone.get('reset_mode', 2),
             zone.get('reset_idle', 0),
             zone.get('under_construction', 0),
+            zone.get('autobalance', 0),
+            zone.get('autobalance_remort_min', 0),
+            zone.get('autobalance_remort_max', 0),
             zone.get('enabled', 1),
         ))
 
@@ -2331,7 +2335,8 @@ def parse_mob_file(filepath):
                 elif line.startswith('Success:'):
                     if 'enhanced' not in mob:
                         mob['enhanced'] = {}
-                    mob['enhanced']['morale'] = int(line[8:].strip())
+                    # Success: -- удача моба (в YAML и SQLite -- luck; прежде morale).
+                    mob['enhanced']['luck'] = int(line[8:].strip())
                 elif line.startswith('Initiative:'):
                     if 'enhanced' not in mob:
                         mob['enhanced'] = {}
@@ -2610,8 +2615,8 @@ def mob_to_yaml(mob):
             enhanced['mana_regen'] = enh['mana_regen']
         if 'cast_success' in enh:
             enhanced['cast_success'] = enh['cast_success']
-        if 'morale' in enh:
-            enhanced['morale'] = enh['morale']
+        if 'luck' in enh:
+            enhanced['luck'] = enh['luck']
         if 'initiative_add' in enh:
             enhanced['initiative_add'] = enh['initiative_add']
         if 'absorb' in enh:
@@ -3861,6 +3866,11 @@ def zon_to_yaml(zone):
         data['reset_mode'] = zone['reset_mode']
     if 'reset_idle' in zone:
         data['reset_idle'] = zone['reset_idle']
+    # Автобаланс мобов: пишется только у зон, где он задан (как и в движке).
+    if zone.get('autobalance') or zone.get('autobalance_remort_min') or zone.get('autobalance_remort_max'):
+        data['autobalance'] = zone.get('autobalance', 0)
+        data['autobalance_remort_min'] = zone.get('autobalance_remort_min', 0)
+        data['autobalance_remort_max'] = zone.get('autobalance_remort_max', 0)
     if zone.get('under_construction'):
         data['under_construction'] = zone['under_construction']
 

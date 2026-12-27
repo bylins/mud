@@ -17,6 +17,7 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/skills/skill_cap.h"
+#include "utils/accum_profiler.h"
 
 void ShowAffExpiredMsg(EAffect affect_type, CharData *ch) {
 	if (!ch->IsNpc() && ch->IsFlagged(EPlrFlag::kWriting)) {
@@ -150,7 +151,7 @@ std::vector<Affect<EApply>> BuildEquipmentMaterializedAffect(const ObjData *obj,
 		af.duration = timer;
 		af.location = loc;
 		af.modifier = mod;
-		af.caster_id = obj->get_id();
+		af.caster_id = obj->get_uid();
 		af.potency = cast_potency;
 		af.battleflag = affects::AffectFlagsByType(affect_type);
 		af.battleflag.set(EAffFlag::kAfFromEquipment);
@@ -218,7 +219,7 @@ static void ApplyTalentAffect(CharData *victim, Affect<EApply> &af, int max_stac
 			break;
 		}
 	}
-	affect_to_char(victim, af, extra_battleflag);
+	affect_to_char(victim, af, extra_battleflag, false);
 }
 
 // Apply the spell's <affects> talent block to `victim`, returning whether the affect actually
@@ -466,6 +467,7 @@ static void EmitImpositionEffects(CharData *ch, CharData *victim, ESpell spell_i
 }
 
 EStageResult CastAffect(ActionContext &ctx) {
+	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.affect");
 	CharData *const ch = ctx.caster();
 	CharData *const victim = ctx.cvict;
 	const ESpell spell_id = ctx.spell_id();

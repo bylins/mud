@@ -62,7 +62,7 @@ in game. Changes take effect immediately for **newly** raised undead.
             <skills       beta="0"    mode="add"  cap="200" />
             <saving       beta="0"    mode="add" />       <!-- all 4 saves; lower = better -->
             <armor        beta="0"    mode="add" />
-            <morale       beta="0"    mode="add" />
+            <luck         beta="0"    mode="add" />
             <initiative   beta="0"    mode="add" />
         </scaling>
     </creature>
@@ -182,20 +182,20 @@ Scaled stats:
   - **`damage_dice`** — the *number* of dice (N, `damnodice`);
   - **`damage_size`** — the die *size* / magnitude (M, `damsizedice`);
   - **`damage_bonus`** — the flat *+B* added to every hit (the mob's damroll).
-- **`hitroll`**, **`armor`**, **`morale`**, **`initiative`** — "growing" stats.
+- **`hitroll`**, **`armor`**, **`luck`**, **`initiative`** — "growing" stats.
 - **`ac`**, **`saving`** (all 4 saves) — "shrinking" stats (lower = better).
 - **`skills`** — every skill the prototype already has, uniformly.
 
 There is no `luck` on purpose — mobs do not have it.
 
 `hp`, damage, `hitroll`, `ac` and `skills` are written straight into the raised mob
-(`SetupUndeadStats`), while `armor`, `morale`, `initiative` and `saving` are granted as affects
+(`SetupUndeadStats`), while `armor`, `luck`, `initiative` and `saving` are granted as affects
 (`ApplyVolatileUndeadStats`): a direct write to those fields is wiped by the first affect recalculation.
 These affects are invisible to the player, cannot be removed, and last as long as the charm.
 
 **Formulas.** Let `C` be the competence (see section 8):
 
-- "Growing" stats (`hitroll`, `armor`, `morale`, `initiative`, `skills`, `damage_dice`, `damage_size`,
+- "Growing" stats (`hitroll`, `armor`, `luck`, `initiative`, `skills`, `damage_dice`, `damage_size`,
   `damage_bonus`), `mode="add"`: `value = prototype + round(beta · C)`, then bounded above by `cap`.
 - "Shrinking" stats (`ac`, `saving`), where lower = better, `mode="add"`:
   `value = prototype − round(beta · C)`, then bounded below by `cap`.
@@ -604,7 +604,7 @@ bonus = ceil(beta × C)          no cap
 | Makosh | `kMakoshFavor` | HP regeneration, % |
 | Perun | `kPerunFavor` | strength |
 | Veles | `kVelesFavor` | dexterity |
-| Theotokos | `kTheotokosGrace` | morale |
+| Theotokos | `kTheotokosGrace` | luck |
 | St Nicholas | `kNicholasGrace` | intelligence |
 | Elijah | `kElijahGrace` | hitroll |
 | St George | `kGeorgeGrace` | damroll |
@@ -759,7 +759,7 @@ get the old way back:
 - piety grows from every offering by the usual skill roll, but not above `kLegacyGrowthLimit = 35`.
 
 At piety 35 and charisma 14 the favour roughly equals the old fixed table: +1 strength, +2 hitroll,
-+5 morale, +47% regeneration. In this mode the commands do not use `piety.xml`.
++5 luck, +47% regeneration. In this mode the commands do not use `piety.xml`.
 
 ### 12. Pitfalls
 

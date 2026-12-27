@@ -429,7 +429,7 @@ int remove(const char *path);
 template <class T>
 inline void UNUSED_ARG(const T& UNUSED_ID(t)) { }
 # else /* ghs || __GNUC__ || ..... */
-#  define UNUSED_ARG(a) (a)
+#  define UNUSED_ARG(a) (void)(a)
 # endif /* ghs || __GNUC__ || ..... */
 #endif /* !UNUSED_ARG */
 

@@ -13,6 +13,7 @@
 ************************************************************************ */
 
 #include "gameplay/core/game_limits.h"
+#include "gameplay/classes/mob_autobalance.h"
 #include "utils/native_text.h"
 #include "gameplay/core/experience.h"
 #include "gameplay/affects/affect_data.h"   // issue.mob-flag-affect-materialization: restore re-materialize
@@ -1173,9 +1174,9 @@ void room_point_update() {
 }
 
 void exchange_point_update() {
-	ExchangeItem *exch_item, *next_exch_item;
-	for (exch_item = exchange_item_list; exch_item; exch_item = next_exch_item) {
-		next_exch_item = exch_item->next;
+	for (auto it = exchange_items.begin(); it != exchange_items.end();) {
+		ExchangeItem *exch_item = &*it;
+		++it;    // extract_exchange_item удаляет текущий лот
 
 		if (GET_EXCHANGE_ITEM(exch_item)->get_timer() == 0) {
 			std::string cap = GET_EXCHANGE_ITEM(exch_item)->get_PName(grammar::ECase::kNom);
@@ -1244,15 +1245,15 @@ void charmee_obj_decay_tell(CharData *charmee, ObjData *obj, ECharmeeObjPos obj_
 	}
 
 	if (obj_pos == ECharmeeObjPos::kHandsOrEquip) {
-		sprintf(local_buf1, "в ваших руках");
+		snprintf(local_buf1, sizeof(local_buf1), "в ваших руках");
 	} else if (obj_pos == ECharmeeObjPos::kInventory) {
-		sprintf(local_buf1, "прямо на вас");
+		snprintf(local_buf1, sizeof(local_buf1), "прямо на вас");
 	} else if (obj_pos == ECharmeeObjPos::kContainer && obj->get_in_obj()) {
-		snprintf(local_buf1, 128, "в %s%s",
+		snprintf(local_buf1, sizeof(local_buf1), "в %s%s",
 				 obj->get_in_obj()->get_PName(grammar::ECase::kPre).c_str(),
 				 char_get_custom_label(obj->get_in_obj(), charmee->get_master()).c_str());
 	} else {
-		sprintf(local_buf1, "непонятно где"); // для дебага -- сюда выполнение доходить не должно
+		snprintf(local_buf1, sizeof(local_buf1), "непонятно где"); // для дебага -- сюда выполнение доходить не должно
 	}
 
 	/*
@@ -1440,7 +1441,7 @@ void obj_point_update() {
 			ExtractObjFromWorld(j);
 		}
 	}
-	log("obj_point_update stop, size %ld,  delta %f", world_objects.decay_manager().size(), timer.delta().count());
+	log("obj_point_update stop, size %zu,  delta %f", world_objects.decay_manager().size(), timer.delta().count());
 
 }
 
@@ -1556,14 +1557,14 @@ void point_update() {
 				}
 				// Remember some spells
 				if (i->mob_specials.have_spell && GET_MOB_RNUM(i) >= 0) {
-					const auto mob_num = GET_MOB_RNUM(i);
 					auto mana{0};
 					auto count{0};
 					const auto max_mana = GetRealInt(i) * 10;
 					while (count <= to_underlying(ESpell::kLast) && mana < max_mana) {
 						const auto spell_id = real_spell[count];
-						// Моб добивает память спеллов до уровня своего прототипа.
-						if (GET_SPELL_MEM(mob_proto + mob_num, spell_id) > GET_SPELL_MEM(i, spell_id)) {
+						// Моб добивает память спеллов до уровня своего прототипа (сбалансированного, если
+						// зона с автобалансом).
+						if (GET_SPELL_MEM(&mob_autobalance::GetProtoFor(i), spell_id) > GET_SPELL_MEM(i, spell_id)) {
 							GET_SPELL_MEM(i, spell_id)++;
 							mana += ((MUD::Spell(spell_id).GetMaxMana() + MUD::Spell(spell_id).GetMinMana()) / 2);
 							i->caster_level += (MUD::Spell(spell_id).IsFlagged(NPC_CALCULATE) ? 1 : 0);
@@ -1636,18 +1637,25 @@ void ExtractRepopDecayObject(ObjData *obj) {
 }
 
 void DecayObjectsOnRepop(UniqueList<ZoneRnum> &zone_list) {
-	std::list<ObjData *> extract_list;
+	// Держим shared_ptr, а не сырой указатель: в списке бывают и контейнер, и его содержимое.
+	// Удаление контейнера удаляет и содержимое, и сырой указатель на него дальше по списку
+	// висел на освобожденной памяти (LOGIC ERROR: Couldn't find object at address).
+	std::vector<ObjData::shared_ptr> extract_list;
 
 	for (auto &zrn : zone_list) {
 		const auto zone_vnum = zone_table[zrn].vnum;
 		world_objects.foreach_in_zone(zone_vnum, [&extract_list](const ObjData::shared_ptr &j) {
 			if (j->has_flag(EObjFlag::kRepopDecay)) {
-				extract_list.push_back(j.get());
+				extract_list.push_back(j);
 			}
 		});
 	}
-	for (auto it : extract_list) {
-		ExtractRepopDecayObject(it);
+	for (const auto &obj : extract_list) {
+		// Уже удален вместе со своим контейнером.
+		if (obj->get_script()->is_purged()) {
+			continue;
+		}
+		ExtractRepopDecayObject(obj.get());
 	}
 }
 

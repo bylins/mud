@@ -49,7 +49,7 @@ std::string AliasToNative(const char *utf8) {
 
 std::string AliasFilePath(const char *name) {
 	char path[512];
-	EXPECT_TRUE(get_filename(name, path, kAliasFile));
+	EXPECT_TRUE(get_filename(name, path, sizeof(path), kAliasFile));
 	return path;
 }
 

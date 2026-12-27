@@ -21,7 +21,7 @@ void do_echo(CharData *ch, char *argument, int cmd, int subcmd);
 void tell_to_char(CharData *keeper, CharData *ch, const char *argument) {
 	char local_buf[kMaxInputLength];
 	if (AFF_FLAGGED(ch, EAffect::kDeafness) || ch->IsFlagged(EPrf::kNoTell)) {
-		sprintf(local_buf, "жестами показал$g на свой рот и уши. Ну его, болезного ..");
+		snprintf(local_buf, sizeof(local_buf), "жестами показал$g на свой рот и уши. Ну его, болезного ..");
 		do_echo(keeper, local_buf, 0, kScmdEmote);
 		return;
 	}

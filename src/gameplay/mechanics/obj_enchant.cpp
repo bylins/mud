@@ -150,6 +150,18 @@ bool Enchants::check(int type) const {
 	return false;
 }
 
+int Enchants::GetTotalModifier(EApply location) const {
+	int total = 0;
+	for (const auto &ench : list_) {
+		for (const auto &affect : ench.affected_) {
+			if (affect.location == location) {
+				total += affect.modifier;
+			}
+		}
+	}
+	return total;
+}
+
 std::string Enchants::print_to_file() const {
 	std::string out;
 	for (auto i = list_.cbegin(), iend = list_.cend(); i != iend; ++i) {

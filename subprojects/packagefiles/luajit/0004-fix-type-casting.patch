@@ -1,0 +1,44 @@
+diff --git a/src/lj_asm_x86.h b/src/lj_asm_x86.h
+index 3d910df..f24f2f3 100644
+--- a/src/lj_asm_x86.h
++++ b/src/lj_asm_x86.h
+@@ -604,7 +604,7 @@ static void asm_gencall(ASMState *as, const CCallInfo *ci, IRRef *args)
+     }
+ #else
+     patchnfpr = --as->mcp;  /* Indicate number of used FPRs in register al. */
+-    *--as->mcp = XI_MOVrib | RID_EAX;
++    *--as->mcp = XI_MOVrib | (x86Op)RID_EAX;
+ #endif
+   }
+ #endif
+@@ -3162,4 +3162,3 @@ void lj_asm_patchexit(jit_State *J, GCtrace *T, ExitNo exitno, MCode *target)
+   lj_mcode_sync(T->mcode, T->mcode + T->szmcode);
+   lj_mcode_patch(J, mcarea, 1);
+ }
+-
+diff --git a/src/lj_ccallback.c b/src/lj_ccallback.c
+index 3316c2c..abff854 100644
+--- a/src/lj_ccallback.c
++++ b/src/lj_ccallback.c
+@@ -136,17 +136,17 @@ static void *callback_mcode_init(global_State *g, uint8_t *page)
+     *(uint32_t *)p = XI_ENDBR64; p += 4;
+ #endif
+     /* mov al, slot; jmp group */
+-    *p++ = XI_MOVrib | RID_EAX; *p++ = (uint8_t)slot;
++    *p++ = XI_MOVrib | (x86Op)RID_EAX; *p++ = (uint8_t)slot;
+     if ((slot & (CALLBACK_MCODE_NSLOT-1)) == (CALLBACK_MCODE_NSLOT-1) ||
+ 	slot == CALLBACK_MAX_SLOT-1) {
+       /* push ebp/rbp; mov ah, slot>>8; mov ebp, &g. */
+       *p++ = XI_PUSH + RID_EBP;
+-      *p++ = XI_MOVrib | (RID_EAX+4); *p++ = (uint8_t)(slot >> 8);
++      *p++ = XI_MOVrib | (x86Op)(RID_EAX+4); *p++ = (uint8_t)(slot >> 8);
+ #if LJ_GC64
+-      *p++ = 0x48; *p++ = XI_MOVri | RID_EBP;
++      *p++ = 0x48; *p++ = XI_MOVri | (x86Op)RID_EBP;
+       *(uint64_t *)p = (uint64_t)(g); p += 8;
+ #else
+-      *p++ = XI_MOVri | RID_EBP;
++      *p++ = XI_MOVri | (x86Op)RID_EBP;
+       *(int32_t *)p = i32ptr(g); p += 4;
+ #endif
+ #if LJ_64

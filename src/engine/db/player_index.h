@@ -9,6 +9,7 @@
 #ifndef BYLINS_SRC_ENGINE_DB_PLAYER_INDEX_H_
 #define BYLINS_SRC_ENGINE_DB_PLAYER_INDEX_H_
 
+#include <cstdint>
 #include <vector>
 #include <unordered_map>
 
@@ -94,7 +95,7 @@ int IsCorrectUnique(int unique);
 void RecreateSaveinfo(size_t number);
 void BuildPlayerIndexNew();
 
-class DescriptorData;
+struct DescriptorData;
 
 // Identity lookups (moved from interpreter.cpp, issue.interpreter-cleaning Bucket 3)
 DescriptorData *DescriptorByUid(long uid);

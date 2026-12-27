@@ -8,6 +8,7 @@
 #include "engine/core/conf.h"
 #include "engine/core/sysdep.h"
 #include "engine/ui/interpreter.h"
+#include "utils/printf_format.h"
 
 namespace GloryConst {
 struct glory_olc;
@@ -50,7 +51,7 @@ int main_stats_count(CharData *ch);
 
 void show_stats(CharData *ch);
 
-void transfer_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+void transfer_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void add_total_spent(int amount);
 void apply_modifiers(CharData *ch);
 void PrintGloryChart(CharData *ch);

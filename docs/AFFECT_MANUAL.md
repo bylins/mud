@@ -225,7 +225,7 @@ removed — the affect vanishes only when the last stack goes. This makes
 
 Among sibling applies flagged `<apply … random="Y">`, **exactly one** is chosen
 per imposition (uniform). Unconditional applies always fire; the random ones share
-one pool. E.g. `kFailure`: one guaranteed morale penalty + one random stat penalty
+one pool. E.g. `kFailure`: one guaranteed luck penalty + one random stat penalty
 of six.
 
 ### 4.3 `<shield weight="N"/>`
@@ -268,7 +268,8 @@ consumed by the `kWardDamage` / `kWardAttack` triggers (§5.4).
 | `kExpired` | this affect's timer/charges ran out | on-wear-off effect | no external actor; self/ally targets |
 | `kDispell` | this affect was **forcibly** removed (dispel/cancellation) | sting the dispeller | actor = the dispeller (`kTarActor`) |
 | `kDeath` | the bearer is dying (before raw kill) | death prevention / last gasp | actor=killer; `<trigger return="0"/>` + a self-heal *prevents* death |
-| `kPoints` | the bearer was **restored** by an external caster | react to being healed | actor=healer; `category=` filters to kHeal/kMoves/kThirst/kFull |
+| `kPoints` | the bearer was **restored** by an external caster | react to being healed | actor=healer; `category=` filters to kHeal/kMoves/kThirst/kFull/kResource |
+| `kBearerDeath` | the bearer died **for good** (`kDeath` did not prevent it) | reward the affect's **caster** | actions run as the caster; actor=killer; conditions via `flags=` (§5.7) |
 | `kWardDamage` | an **incoming** damage instance on the bearer | passive damage scaling (sanctuary, prism) | see §5.4 |
 | `kWardAttack` | the bearer is the **target** of an incoming (magic) attack | reflect / absorb the cast | fired once per cast at the entry gate |
 | `kEnter` / `kEnterPC` / `kEnterNPC` | a char / PC / NPC enters (room affects) | on-entry effect / seal | actor = the entrant (`kTarActor`); `return="0"` refuses entry |
@@ -282,13 +283,14 @@ Obj-affects add their own triggers (`kWeaponHit`, `kGet`/`kDrop`/`kEquip`/`kUneq
 |---|---|
 | `target` | an `EActionTarget` (§5.3), default `kTarSame`. Who the action's effect lands on. |
 | `base` | how the action's magnitude scales: default `kCompetence` (potency); `tag` = an event value; `kDamage`/`kPoints`/`kAffects`/`kDispelled` = a prior action's result (Spell Manual §3.8.2). |
-| `tag` | with `base="tag"`, the event field to read (e.g. `amount` = damage dealt / restored). |
+| `tag` | with `base="tag"`, the event field to read (e.g. `amount` = damage dealt / restored; `bearer_max_hit` = the dead bearer's max HP, `kBearerDeath`). |
 | `reset` | `Y`/`true` — chain-reset flag (Spell Manual §3.8.2). |
 | `id` | the block's stable name, used by feat patches (§9, `kSoulLink`). |
 
 `<trigger>` sub-attributes: `val` (required; several `|`-separated values allowed),
 `category` (kPoints filter), `return` (`"0"` = block the triggering action — for
-`kDeath`, `kEnter*`, door triggers), `prob` (firing chance).
+`kDeath`, `kEnter*`, door triggers), `prob` (firing chance), `flags` (`kBearerDeath`
+conditions, §5.7).
 
 ### 5.3 Targets (`EActionTarget`)
 
@@ -307,7 +309,9 @@ Inside an `<action>`, the same stages as a spell (Spell Manual §5–8), plus:
   `<damage>` is a **DoT**, scaled off the stored potency via `beta`). Give the affect
   its own `kDamageToChar/Vict/Room` messages (§6) so a DoT isn't silent.
 * `<points><heal>` — restore HP/moves (a `kPulse` heal is a **HoT**; a `kPostHit`
-  heal is a leech, scaled off `base="tag" tag="amount"`).
+  heal is a leech, scaled off `base="tag" tag="amount"`). `<points><resource id="kMana">`
+  changes an ability resource (today the magus mana pool), `<points><skill_charge>` gives back uses of skills like Turn
+  Undead (Spell Manual §6).
 * `<affects>` — impose another affect (see §5.6 for the duration/flag controls).
 * `<unaffect>` — dispel/cure (Spell Manual §9 grammar).
 * `<side_spell id="…">` — cast a whole spell as a nested effect.
@@ -315,7 +319,7 @@ Inside an `<action>`, the same stages as a spell (Spell Manual §5–8), plus:
 * `<damage_change>` — **`kWardDamage`**: passively scale/edit an incoming damage
   instance. Structure:
   ```xml
-  <damage_change>                             <!-- optional: prob=, stage="late", msg="crit|none" -->
+  <damage_change>                             <!-- optional: prob= or chance=, stage="late", msg="crit|none|always" -->
       <conditions>
           <type val="kPhysDmg"/>              <!-- kPhysDmg / kMagicDmg / kPoisonDmg / kPureDmg / kUndefDmg -->
           <flags missing="kIgnoreSanct"/>     <!-- skip if the hit ignores this ward; also present= -->
@@ -324,6 +328,23 @@ Inside an `<action>`, the same stages as a spell (Spell Manual §5–8), plus:
       <flags add="kShieldApplied"/>                <!-- optional: edit the hit's flags (add= / remove=) -->
   </damage_change>
   ```
+  `chance="<apply>"` replaces the fixed `prob` with the bearer's value of that apply — the
+  effect's own strength, rolled from the caster's potency (this is how blink works:
+  `chance="kSpelledBlinkPhys"`, `<variation min="100" max="100" factor="-1"/>` — the whole hit
+  is gone). The bearer's apply value is a total, so such a change also fires for a bare AFF
+  flag with no affect node (blink from a feat). `msg="always"` shows the `kTransformTo*`
+  messages in brief-shields mode too.
+* `<resource_absorb resource="kMana" share="80" cost="5"/>` — **`kWardDamage`**: the
+  bearer pays `share` percent of every incoming hit from an ability resource, `cost`
+  resource points per point of damage (the Veil of the Beyond, `kNavVeil`). It runs
+  **last** — after armor, absorption, magic shields, resistances and the damage
+  changes — right before the hit lands. Whatever the resource can't cover lands on
+  the bearer with the rest of the hit. A bearer without the resource (anyone but a
+  magus for `kMana`) absorbs nothing; one with an empty pool keeps the affect, it just
+  absorbs nothing. The `kTransformTo*` messages (§6) fire when part of a hit is
+  absorbed. The bearer's feats can tune it: `<talent_patch affect="kNavVeil"
+  op="modify" effect="kResourceAbsorb"><modify field="share" add="10"/>` (fields
+  `share`/`cost`, Feat Manual §4.3).
 * `<retaliation>` — **`kWardDamage`**: reflect a percent of the hit back to the
   attacker (`<conditions>`, `<percent min= max= npc_bonus= boss_bonus=>`,
   `<element type=>`; optional `passive=`, `prob=`).
@@ -366,6 +387,74 @@ new instance:
 
 ---
 
+### 5.7 `kBearerDeath` — paying the affect's caster
+
+Fires when the affect's bearer died for good: from `die()`, after `kDeath` had its
+chance to prevent the death, while the body is still in the room. The actions run **on
+behalf of the caster** — the char found by the affect's `caster_id` — not the dead
+bearer:
+
+* `kTarFightSelf` is the caster, `kTarGroup` the caster's group in the caster's room;
+* `kTarActor` resolves to nobody (the bearer is dead);
+* amounts scale off the affect's stored potency, the caster's strength when they put it on;
+* **every** matching action fires, not just the first;
+* each (affect type, caster) pair pays once, however many applies of the type that
+  caster left; two casters who each put the affect on are paid separately;
+* an affect with no caster (from an item, innate) pays nobody, and neither does a caster
+  who is out of the world or dead.
+
+Conditions are `<trigger flags="…">`. Flags of one axis OR together, the axes AND;
+an axis with no flags does not restrict, so without `flags` the action always pays.
+
+| axis | flag | condition |
+|---|---|---|
+| where the caster is | `kCasterInRoom` | in the bearer's room |
+| | `kCasterInZone` | in the bearer's zone |
+| | `kCasterInWorld` | anywhere (same as no flag on the axis) |
+| who killed | `kKilledByCaster` | the caster |
+| | `kKilledByAlly` | a groupmate or minion of the caster |
+| | `kKilledByOther` | anyone else, or nobody (a trap, a fall, an unowned poison) |
+| who the bearer was | `kBearerForeign` | **not** the caster's groupmate or minion, and worth experience (anti-farming) |
+| | `kBearerAlly` | the caster's groupmate or minion |
+
+"Worth experience" is the victim side of `OkGainExp`: an NPC with experience above
+zero that is not a mount. A player is worth none, so `kBearerForeign` excludes players.
+Groupmates follow `group::same_group`; for an NPC caster every NPC counts as its own
+side. A minion is a charmed NPC whose master is the caster.
+
+```xml
+<actions>
+    <action target="kTarFightSelf">
+        <trigger val="kBearerDeath" flags="kCasterInRoom|kKilledByCaster|kKilledByAlly|kBearerForeign"/>
+        <points>
+            <heal min="20" beta="0.5"/>
+            <resource id="kMana" min="30" beta="0.3"/>
+            <skill_charge skill="kTurnUndead" val="1"/>
+        </points>
+    </action>
+</actions>
+```
+
+Flavor: `kBearerDeathToChar` (to the caster) and `kBearerDeathToRoom` (to the caster's
+room); `$n` = the caster, `$N` = the dead bearer.
+
+The event tag `bearer_max_hit` is the dead bearer's maximum HP, so `base="tag"
+tag="bearer_max_hit"` scales the payout off the victim's size. The magus jinx
+(`kJinxed`, put on by the skill `kJinx`) pays 30% of the victim's max HP in mana, at
+most 25% of the magus's own max mana (`cap=`, Spell Manual §6), plus one charge of
+the Veil of the Beyond for a magus who has it. Only an opponent pays (`kBearerForeign`):
+not the magus's own groupmate, minion or mount, and worth experience:
+
+```xml
+<action target="kTarFightSelf" base="tag" tag="bearer_max_hit">
+    <trigger val="kBearerDeath" flags="kKilledByCaster|kKilledByAlly|kBearerForeign"/>
+    <points>
+        <resource id="kMana" min="0" beta="0.3" cap="25"/>
+        <feat_charge feat="kNavVeil" val="1"/>
+    </points>
+</action>
+```
+
 ## 6. Messages
 
 Affect narration lives in `lib/cfg/messages/<lang>/affect_msg.xml` (and
@@ -381,6 +470,7 @@ Affect narration lives in `lib/cfg/messages/<lang>/affect_msg.xml` (and
 | `kDamageToChar/Vict/Room` | a `<damage>` action fires (give DoTs these, else they're silent) |
 | `kWardToChar/Vict/Room` | a ward intercepts (kWardDamage/kWardAttack) |
 | `kDeathToChar/Room` | a `kDeath` action fires |
+| `kBearerDeathToChar/Room` | the affect paid its caster for the bearer's death (`kBearerDeath`); `$n` = caster, `$N` = bearer |
 | `kTransformToChar/Vict/Room`, `kTransformCrit…` | transform/polymorph flavour |
 | `kShortDesc`, `kLook`/`kLookPoly`, `kShieldFrame`/`kShieldNoun…`, `kAuraFrame`/`kAuraNoun…`, `kLookTag` | display: the affect's short name (affect lists, identify), the look line on its bearer, the merged shield/aura line, and the short coloured tag (`&RОЩ&R`) the compact/compressed mageshields modes show after the bearer's room line instead of the lines they hide. Which affects get a tag in which mode is code (`sight::BuildCompactShieldSuffix`); an affect without `kLookTag` shows no tag |
 

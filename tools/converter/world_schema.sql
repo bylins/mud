@@ -100,6 +100,9 @@ CREATE TABLE zones (
     reset_mode INTEGER DEFAULT 2,
     reset_idle INTEGER DEFAULT 0,
     under_construction INTEGER DEFAULT 0,
+    autobalance INTEGER DEFAULT 0,
+    autobalance_remort_min INTEGER DEFAULT 0,
+    autobalance_remort_max INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1
 );
 
@@ -173,7 +176,7 @@ CREATE TABLE mobs (
     armour_bonus INTEGER DEFAULT 0,
     mana_regen INTEGER DEFAULT 0,
     cast_success INTEGER DEFAULT 0,
-    morale INTEGER DEFAULT 0,
+    luck INTEGER DEFAULT 0,
     initiative_add INTEGER DEFAULT 0,
     absorb INTEGER DEFAULT 0,
     aresist INTEGER DEFAULT 0,
@@ -340,6 +343,7 @@ CREATE TABLE rooms (
     name TEXT,
     description TEXT,
     sector_id INTEGER REFERENCES sectors(id),
+    capacity INTEGER DEFAULT 0,
     enabled INTEGER DEFAULT 1
 );
 

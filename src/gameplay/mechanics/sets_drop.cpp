@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "third_party_libs/pugixml/pugixml.h"
+#include <pugixml.hpp>
 #include <fmt/format.h>
 
 #include "engine/db/obj_prototypes.h"

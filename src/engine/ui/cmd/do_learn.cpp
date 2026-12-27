@@ -322,15 +322,15 @@ void ProcessAlreadyKnownException(CharData *ch, ObjData *book, const AlreadyKnow
 void ProcessExceptions(CharData *ch, ObjData *book) {
 	try {
 		throw;
-	} catch (const LowRemortOrLvl &e) {
+	} catch (const LowRemortOrLvl& /*e*/) {
 		ProcessLowRemortOrLevelException(ch, book);
-	} catch (const LearningFail &e) {
+	} catch (const LearningFail& /*e*/) {
 		ProcessLearningFailException(ch, book);
-	} catch (const AlreadyKnown &e) {
+	} catch (const AlreadyKnown& e) {
 		ProcessAlreadyKnownException(ch, book, e);
-	} catch (const NotAvailable &e) {
+	} catch (const NotAvailable& /*e*/) {
 		ProcessLearningNotAvailable(ch, book);
-	} catch (const LearningError &e) {
+	} catch (const LearningError& /*e*/) {
 		// We don't need to do something in this case.
 	} catch (...) {
 		log("Unprocessed exception has been thrown in DoLearn!");
@@ -352,7 +352,7 @@ void DoLearn(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	try {
 		do_learn::LearnBook(ch, book);
 		ExtractObjFromWorld(book);
-	} catch (const std::exception &e) {
+	} catch (const std::exception& /*e*/) {
 		do_learn::ProcessExceptions(ch, book);
 	}
 }

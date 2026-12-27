@@ -7,6 +7,7 @@
 */
 
 #include "multyparry.h"
+#include "gameplay/classes/mob_classes_info.h"
 #include "administration/privilege.h"
 #include "skill_messages.h"
 
@@ -126,7 +127,7 @@ bool CanPerformMultyparry(CharData *victim, const HitData &hit_data) {
 		&& !AFF_FLAGGED(victim, EAffect::kMagicStopFight)
 		&& !AFF_FLAGGED(victim, EAffect::kStopRight)
 		&& !AFF_FLAGGED(victim, EAffect::kStopLeft)
-		&& victim->battle_counter < (GetRealLevel(victim) + 4) / 5
+		&& victim->battle_counter < (GetEffectiveLevel(victim) + 4) / 5
 		&& victim->get_wait() <= 0
 		&& AFF_FLAGGED(victim, EAffect::kHold) == 0);
 }

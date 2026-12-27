@@ -1,7 +1,7 @@
 #include "engine/scripting/lua/lua_internal.h"
 #include "engine/scripting/lua/lua_line_numbers.h"
 
-#if defined(WITH_LUAJIT_PROTOTYPE)
+#if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
@@ -58,10 +58,10 @@ LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room)
 	return handle;
 }
 
-LuaEntityHandle MakeObjHandle(ObjData *obj)
+LuaEntityHandle MakeObjHandle(const ObjData *obj)
 {
 	LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Obj);
-	handle.obj_id = obj ? obj->get_id() : 0;
+	handle.obj_id = obj ? obj->get_uid() : 0;
 	return handle;
 }
 
@@ -119,13 +119,7 @@ CharData *ResolveChar(const LuaEntityHandle &handle)
 		return nullptr;
 	}
 
-	CharData *result = nullptr;
-	character_list.foreach([&result, uid = handle.char_uid](const CharData::shared_ptr &ch) {
-		if (!result && ch && ch->get_uid() == uid && !ch->purged())
-		{
-			result = ch.get();
-		}
-	});
+	CharData *result = ResolveCharacterByUid(handle.char_uid);
 	if (result && handle.required_room != kNowhere && result->in_room != handle.required_room)
 	{
 		return nullptr;
@@ -140,7 +134,7 @@ ObjData *ResolveObj(const LuaEntityHandle &handle)
 		return nullptr;
 	}
 
-	const auto obj = world_objects.find_by_id(handle.obj_id);
+	const auto obj = world_objects.find_by_uid(handle.obj_id);
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
 }
 
@@ -160,6 +154,12 @@ bool LogLuaApiError(LuaRuntimeContext runtime, const char *message)
 		message);
 	script_log(buf, LogMode::OFF);
 	return false;
+}
+
+void LogLuaCharChange(LuaRuntimeContext runtime, const CharData *ch, const std::string &change)
+{
+	log("Lua trigger #%d (%s): %s: %s", GetTriggerVnum(runtime.trigger), GetTriggerName(runtime.trigger),
+		ch ? GET_NAME(ch) : "?", change.c_str());
 }
 
 void LogLuaError(LuaRuntimeContext runtime, const char *phase, const sol::error &err)
@@ -204,6 +204,12 @@ void HardenLuaState(sol::state &lua)
 	lua_getglobal(state, "ipairs");
 	lua_pushcclosure(state, LuaIpairs, 1);
 	lua_setglobal(state, "ipairs");
+
+#if LUA_VERSION_NUM >= 502
+	lua["unpack"] = lua["table"]["unpack"];
+#else
+	lua["table"]["unpack"] = lua["unpack"];
+#endif
 
 	for (const auto *name : kLuaDisabledGlobals) {
 		lua[name] = sol::lua_nil;
@@ -289,6 +295,6 @@ LuaRuntimeLimitsScope::~LuaRuntimeLimitsScope()
 
 } // namespace lua_scripting
 
-#endif // WITH_LUAJIT_PROTOTYPE
+#endif // WITH_LUA_SCRIPTING
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

@@ -132,11 +132,11 @@ void DoPrintArmor(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 					break;
 				}
 				switch (*tmpbuf) {
-					case '1': sprintf(tmpbuf, "можно вплавить 1 камень");
+					case '1': snprintf(tmpbuf, sizeof(tmpbuf), "можно вплавить 1 камень");
 						break;
-					case '2': sprintf(tmpbuf, "можно вплавить 2 камня");
+					case '2': snprintf(tmpbuf, sizeof(tmpbuf), "можно вплавить 2 камня");
 						break;
-					case '3': sprintf(tmpbuf, "можно вплавить 3 камня");
+					case '3': snprintf(tmpbuf, sizeof(tmpbuf), "можно вплавить 3 камня");
 						break;
 					default: break;
 				}

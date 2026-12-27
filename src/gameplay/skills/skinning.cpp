@@ -8,10 +8,11 @@
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/meat_maker.h"
 #include "utils/utils_string.h"
+#include "engine/entities/mob_limits.h"
 
 #include <fmt/format.h>
 
-extern std::array<int, kMaxMobLevel / 11 + 1> animals_levels;
+extern std::array<int, mob_limits::kLevel.max / 11 + 1> animals_levels;
 
 const int effects_l[5][40][2]{
 	{{0, 0}},
@@ -28,7 +29,7 @@ const int effects_l[5][40][2]{
 	 {EApply::kHpRegen, 35},
 	 {EApply::kInitiative, 5},
 	 {EApply::kManaRegen, 15},
-	 {EApply::kMorale, 5},
+	 {EApply::kLuck, 5},
 	 {EApply::kMove, 35},
 	 {EApply::kResistAir, 15},
 	 {EApply::kResistEarth, 15},
@@ -77,7 +78,7 @@ const int effects_l[5][40][2]{
 	 {EApply::kInitiative, 10},
 	 {EApply::kInt, 1},
 	 {EApply::kManaRegen, 30},
-	 {EApply::kMorale, 7},
+	 {EApply::kLuck, 7},
 	 {EApply::kMove, 55},
 	 {EApply::kResistAir, 25},
 	 {EApply::kResistEarth, 25},
@@ -108,7 +109,7 @@ const int effects_l[5][40][2]{
 	 {EApply::kHitroll, 3},
 	 {EApply::kInitiative, 15},
 	 {EApply::kInt, 2},
-	 {EApply::kMorale, 9},
+	 {EApply::kLuck, 9},
 	 {EApply::kResistImmunity, 15},
 	 {EApply::kResistMind, 15},
 	 {EApply::kResistVitality, 15},
@@ -146,7 +147,7 @@ const int effects_l[5][40][2]{
 	 {EApply::kHitroll, 4},
 	 {EApply::kInitiative, 20},
 	 {EApply::kInt, 2},
-	 {EApply::kMorale, 12},
+	 {EApply::kLuck, 12},
 	 {EApply::kMagicResist, 3},
 	 {EApply::kResistImmunity, 20},
 	 {EApply::kResistMind, 20},
