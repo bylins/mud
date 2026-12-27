@@ -150,6 +150,23 @@ files without a reboot: `reload spells` and `reload spellmsg`.
 | `element` | no | `EElement`: `kFire`, `kAir`, `kWater`, `kEarth`, `kLife`, `kDark`, `kLight`, `kMind`, `kUndefined`. Used for resist/element-coefficient calcs. |
 | `mode` | no | `EItemMode`: `kEnabled` (default), `kDisabled`, `kService` (engine-only stub), `kFrozen` (temporarily off — event/holiday content), `kTesting` (hidden by default, can be granted by an immortal; §17). An unknown value silently falls back to `kEnabled`. |
 
+**Spells cast by skills and feats (the ability entry point).** An active skill or feat
+can be a `kService` spell cast through `MayCastAbilitySpell` / `CastAbilitySpell`
+(`magic.h`) — the start of the abilities pipeline, which all active skills and feats
+are meant to move onto. Such a cast is not a memorized spell: no mana, no slot, no
+memorization, no incantation, no automem and no training of a magic school — the
+command owns its cost (cooldown, charges) and, for now, its roll. Everything else is
+the spell's: `MayCastAbilitySpell` runs the checks of a spoken cast (position, silence,
+`<targets>` rules, the peaceful affect) and of `CallMagic` (room blocking, sight,
+peaceful / no-battle rooms and PK for a violent spell, ally-only targets,
+`<caster_conditions>`), refusing with the spell's messages. Call it **before** the
+ability's roll, so a refused attempt neither rolls nor costs anything; on success
+`CastAbilitySpell` consumes material components (if any) and calls `CallMagic`. Find
+the target with `FindCastTarget`, which follows `<targets>` and prints the spell's
+`kNoTarget`. Examples: the magus jinx (`kJinx`, command "сглазить") and the Veil of
+the Beyond (`kNavVeil`, command "вуаль"). A mortal cannot `колдовать` a `kService`
+spell — it is never learned.
+
 ### 3.2 `<name>`
 
 ```xml

@@ -2434,6 +2434,21 @@
 	</msg_sheaf>
 	<msg_sheaf id="kJinx">
 		<name val="сглаз" />
+		<message type="kNoTarget" val="Кого вы столь сильно ненавидите?" />
+		<message type="kCantCastNotSelf" val="Вы укусили себя за левое ухо." />
+		<message type="kCantCastHereToChar" val="Поищите другое место для выражения своих кровожадных наклонностей." />
+		<message type="kFightDeathToChar" val="Стоило вам только посмотреть на $N3, как $E просто умер$Q. Похоже от страха!" />
+		<message type="kFightDeathToVict" val="Последнее что вы увидели в своей жизни, это злой взгляд $n1 в вашу сторону." />
+		<message type="kFightDeathToRoom" val="Под радостным взглядом $n1 $N0 весело умер$Q." />
+		<message type="kFightMissToChar" val="Вы зло посмотрели на $N3, но $M похоже наплевать." />
+		<message type="kFightMissToVict" val="Злобный взгляд $n1 упал на вас. Упал и пропал." />
+		<message type="kFightMissToRoom" val="Пылающий злобой взгляд $n1 готов испепелить $N3. Но проку маловато." />
+		<message type="kFightHitToChar" val="Вы посмотрели своим недобрым глазом на $N3, $E передернул$U от боли." />
+		<message type="kFightHitToVict" val="$n посмотрел$g на вас своим недобрым глазом. Мама, роди меня обратно!" />
+		<message type="kFightHitToRoom" val="$n прищурил$u и зло зыркнул$g на $N3. \u$N3 просто передернуло от боли." />
+		<message type="kFightGodToChar" val="Вы прищурились, кинули взгляд на $N3 и чуть не ослепли!" />
+		<message type="kFightGodToVict" val="$n тупо уставил$u на вас - идиот идиотом." />
+		<message type="kFightGodToRoom" val="$n прищурил$u и тупо глянул$g на $N3. Ну и морда!" />
 	</msg_sheaf>
 	<msg_sheaf id="kPrayer">
 		<name val="молитва" />

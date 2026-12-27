@@ -13,11 +13,14 @@ void DoNavVeil(CharData *ch, char * /*argument*/, int /*cmd*/, int /*subcmd*/) {
 		SendMsgToChar("Навь пока не откликается на ваш зов.\r\n", ch);
 		return;
 	}
-	// The service spell imposes the affect (and its talent patches) on the owner only; no success roll.
-	if (CallMagic(ch, ch, nullptr, nullptr, ESpell::kNavVeil, GetRealLevel(ch)) == ECastResult::kNotCast) {
+	// The service spell kNavVeil (spells.xml) imposes the affect, with its talent patches, on the owner only,
+	// through the ability entry point: no roll, mana or slots; the charge is the feat's own cost.
+	if (!MayCastAbilitySpell(ch, ch, nullptr, nullptr, ESpell::kNavVeil)) {
 		return;
 	}
-	SpendFeatCharge(ch, EFeat::kNavVeil);
+	if (CastTookEffect(CastAbilitySpell(ch, ch, nullptr, nullptr, ESpell::kNavVeil))) {
+		SpendFeatCharge(ch, EFeat::kNavVeil);
+	}
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

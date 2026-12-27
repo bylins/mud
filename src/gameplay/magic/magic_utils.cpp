@@ -525,6 +525,74 @@ ActionContext BuildActionContext(CharData *caster, ESpell spell_id, int level, f
  * and NPC spells, the works -- all come through this function eventually.
  * This is also the entry point for non-spoken or unrestricted spells.
  */
+// The caster/room/target gates every cast passes, whatever its source (CallMagic and the ability entry
+// point MayCastAbilitySpell): a valid spell, the room allows it, the caster can see, MayCastHere
+// (peaceful / no-battle rooms, PK), ally-only targets and the spell's caster conditions. Tells the caster
+// why on refusal.
+static bool PassesCallMagicGates(CharData *caster, CharData *cvict, ESpell spell_id) {
+	if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast) {
+		return false;
+	}
+
+	// A spell fizzles if the caster's room matches its <blocking><room_flags>, or if it carries
+	// <components><weave/> (weave is the single source of truth for "is this magic") and the room
+	// is kNoMagic. MayCastInForbiddenRoom() is the per-caster bypass (greater gods, uncharmed
+	// non-tutelar NPCs). Fizzle messages: the default sheaf carries the generic narration; spells
+	// like kRuneLabel override with their own kCastForbidden* keys.
+	const bool weave_blocked =
+			MUD::Spell(spell_id).GetComponents().HasWeaveComponent()
+			&& ROOM_FLAGGED(caster->in_room, ERoomFlag::kNoMagic);
+	const bool data_blocked = IsRoomBlocked(world[caster->in_room],
+			MUD::Spell(spell_id).actions.GetBlocking());
+	if ((weave_blocked || data_blocked) && !MayCastInForbiddenRoom(caster)) {
+		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCastForbiddenToChar) + "\r\n", caster);
+		const auto &to_room = MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCastForbiddenToRoom);
+		if (!to_room.empty()) {
+			act(to_room.c_str(), false, caster, nullptr, nullptr, kToRoom | kToArenaListen);
+		}
+		return false;
+	}
+
+	// A spell carrying <components><sight/> requires the caster to see -- a
+	// blind caster cannot cast it. The "blinded" notice is inline for now; the generic no-effect
+	// line comes from the spell's message sheaf (kNoeffect).
+	if (MUD::Spell(spell_id).GetComponents().HasSightComponent() && AFF_FLAGGED(caster, EAffect::kBlind)) {
+		SendMsgToChar("Вы ослеплены!\r\n", caster);
+		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kNoeffect) + "\r\n", caster);
+		return false;
+	}
+
+	if (!MayCastHere(caster, cvict, spell_id)) {
+		// Warcry spells override with their louder variant; the default is the magic-flash line.
+		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastHereToChar) + "\r\n", caster);
+		const auto &cant_here_room =
+				MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastHereToRoom);
+		if (!cant_here_room.empty()) {
+			act(cant_here_room.c_str(), false, caster, nullptr, nullptr, kToRoom | kToArenaListen);
+		}
+		return false;
+	}
+
+	// kTarAllyOnly: a PC may cast such spells only on self
+	// or a groupmate, whatever the cast source (command, scroll, wand, staff, ...).
+	// NPCs are unrestricted; self/groupmates pass via same_group; a null/non-char
+	// target falls through to the spell's normal handling.
+	if (cvict && !caster->IsNpc() && MUD::Spell(spell_id).AllowTarget(kTarAllyOnly)
+			&& !group::same_group(caster, cvict)) {
+		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastNotAlly) + "\r\n", caster);
+		return false;
+	}
+
+	// Spell-level caster gate, checked ONCE here -- before per-target dispatch -- not per target.
+	// e.g. kDispelEvil carries <caster_conditions><blocking><align val="kEvil"/></blocking>
+	// so an evil caster simply can't fire it.
+	if (CasterBlocked(caster, MUD::Spell(spell_id).GetCasterConditions())) {
+		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kNoeffect) + "\r\n", caster);
+		return false;
+	}
+	return true;
+}
+
 ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomData *rvict, ESpell spell_id, int level, float fixed_potency, double fixed_noise_z, int fixed_skill, int dir, const CastArgs &cast_args) {
 	SpellCastMetrics metrics(spell_id, caster, level, cvict, ovict, rvict);
 	utils::CSteppedProfiler profiler("Spell Cast", 0.030);
@@ -546,63 +614,7 @@ ECastResult CallMagic(CharData *caster, CharData *cvict, ObjData *ovict, RoomDat
 		}
 	} slow_cast_log{caster, spell_id};
 
-	if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast)
-		return ECastResult::kNotCast;
-
-	// A spell fizzles if the caster's room matches its <blocking><room_flags>, or if it carries
-	// <components><weave/> (weave is the single source of truth for "is this magic") and the room
-	// is kNoMagic. MayCastInForbiddenRoom() is the per-caster bypass (greater gods, uncharmed
-	// non-tutelar NPCs). Fizzle messages: the default sheaf carries the generic narration; spells
-	// like kRuneLabel override with their own kCastForbidden* keys.
-	const bool weave_blocked =
-			MUD::Spell(spell_id).GetComponents().HasWeaveComponent()
-			&& ROOM_FLAGGED(caster->in_room, ERoomFlag::kNoMagic);
-	const bool data_blocked = IsRoomBlocked(world[caster->in_room],
-			MUD::Spell(spell_id).actions.GetBlocking());
-	if ((weave_blocked || data_blocked) && !MayCastInForbiddenRoom(caster)) {
-		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCastForbiddenToChar) + "\r\n", caster);
-		const auto &to_room = MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCastForbiddenToRoom);
-		if (!to_room.empty()) {
-			act(to_room.c_str(), false, caster, nullptr, nullptr, kToRoom | kToArenaListen);
-		}
-		return ECastResult::kNotCast;
-	}
-
-	// A spell carrying <components><sight/> requires the caster to see -- a
-	// blind caster cannot cast it. The "blinded" notice is inline for now; the generic no-effect
-	// line comes from the spell's message sheaf (kNoeffect).
-	if (MUD::Spell(spell_id).GetComponents().HasSightComponent() && AFF_FLAGGED(caster, EAffect::kBlind)) {
-		SendMsgToChar("Вы ослеплены!\r\n", caster);
-		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kNoeffect) + "\r\n", caster);
-		return ECastResult::kNotCast;
-	}
-
-	if (!MayCastHere(caster, cvict, spell_id)) {
-		// Warcry spells override with their louder variant; the default is the magic-flash line.
-		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastHereToChar) + "\r\n", caster);
-		const auto &cant_here_room =
-				MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastHereToRoom);
-		if (!cant_here_room.empty()) {
-			act(cant_here_room.c_str(), false, caster, nullptr, nullptr, kToRoom | kToArenaListen);
-		}
-		return ECastResult::kNotCast;
-	}
-
-	// kTarAllyOnly: a PC may cast such spells only on self
-	// or a groupmate, whatever the cast source (command, scroll, wand, staff, ...).
-	// NPCs are unrestricted; self/groupmates pass via same_group; a null/non-char
-	// target falls through to the spell's normal handling.
-	if (cvict && !caster->IsNpc() && MUD::Spell(spell_id).AllowTarget(kTarAllyOnly)
-			&& !group::same_group(caster, cvict)) {
-		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastNotAlly) + "\r\n", caster);
-		return ECastResult::kNotCast;
-	}
-
-	// Spell-level caster gate, checked ONCE here -- before per-target dispatch -- not per target.
-	// e.g. kDispelEvil carries <caster_conditions><blocking><align val="kEvil"/></blocking>
-	// so an evil caster simply can't fire it.
-	if (CasterBlocked(caster, MUD::Spell(spell_id).GetCasterConditions())) {
-		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kNoeffect) + "\r\n", caster);
+	if (!PassesCallMagicGates(caster, cvict, spell_id)) {
 		return ECastResult::kNotCast;
 	}
 
@@ -848,20 +860,15 @@ int FindCastTarget(ESpell spell_id, const char *t, CharData *ch, CharData **tch,
  * Entry point for NPC casts.  Recommended entry point for spells cast
  * by NPCs via specprocs.
  */
-ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id, ESpell spell_subst, int dir, const CastArgs &cast_args) {
-	if (spell_id == ESpell::kUndefined) {
-		log("SYSERR: CastSpell trying to call spell id %d.\n", to_underlying(spell_id));
-		return ECastResult::kNotCast;
-	}
-
+// The checks a deliberate cast of `spell_id` by `ch` must pass before anything is spent: NPC alignment,
+// position, a charmed caster on its master, silence for a verbal spell, the target rules (self only / not
+// self / the target is reachable) and the peaceful affect. Shared by CastSpell (spoken casts) and
+// MayCastAbilitySpell (skills and feats). Tells the caster why on refusal.
+static bool PassesCastSpellChecks(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id) {
 	if (tch && ch) {
 		if (tch->IsNpc() && ch->IsNpc() && !alignment::SameAlign(ch, tch) && !MUD::Spell(spell_id).IsViolent()) {
-			return ECastResult::kNotCast;
+			return false;
 		}
-	}
-
-	if (!troom) {
-		troom = world[ch->in_room];
 	}
 
 	if (ch->GetPosition() < MUD::Spell(spell_id).GetMinPos()) {
@@ -877,12 +884,12 @@ ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troo
 			default: SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastPosition) + "\r\n", ch);
 				break;
 		}
-		return ECastResult::kNotCast;
+		return false;
 	}
 
 	if (AFF_FLAGGED(ch, EAffect::kCharmed) && ch->get_master() == tch) {
 		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastMaster) + "\r\n", ch);
-		return ECastResult::kNotCast;
+		return false;
 	}
 
 	// CastSpell is the universal entry point for "spoken" casts (PC do_cast, NPC specprocs,
@@ -890,37 +897,30 @@ ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troo
 	// kSilence; non-verbal spells fall through.
 	if (MUD::Spell(spell_id).IsVerbal() && AFF_FLAGGED(ch, EAffect::kSilence)) {
 		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastSilenced) + "\r\n", ch);
-		return ECastResult::kNotCast;
-	}
-
-	// A spoken cast consumes its material component(s) here, at launch -- alongside the verbal
-	// gate -- NOT inside CastAffect. CastAffect also runs for casts from equipment / scrolls / procs
-	// (which reach CallMagic directly, bypassing this function) and those must not require components. A missing component refuses the cast.
-	if (ProcessMatComponents(ch, ch, spell_id) == EStageResult::kBreak) {
-		return ECastResult::kNotCast;
+		return false;
 	}
 
 	if (tch != ch && !privilege::IsImmortal(ch) && MUD::Spell(spell_id).AllowTarget(kTarSelfOnly)) {
 		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastSelfOnly) + "\r\n", ch);
-		return ECastResult::kNotCast;
+		return false;
 	}
 
 	if (tch == ch && MUD::Spell(spell_id).AllowTarget(kTarNotSelf)) {
 		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastNotSelf) + "\r\n", ch);
-		return ECastResult::kNotCast;
+		return false;
 	}
 
 	if ((!tch || tch->in_room == kNowhere) && !tobj && !troom &&
 		MUD::Spell(spell_id).AllowTarget(kTarCharRoom | kTarCharWorld | kTarFightSelf | kTarFightVict |
 			kTarObjInv | kTarObjRoom | kTarObjWorld | kTarObjEquip | kTarRoomThis | kTarRoomDir)) {
 		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kTargetUnavailable) + "\r\n", ch);
-		return ECastResult::kNotCast;
+		return false;
 	}
 
 	if (tch != nullptr && tch->in_room != ch->in_room) {
 		if (!MUD::Spell(spell_id).AllowTarget(kTarCharWorld)) {
 			SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kTargetUnavailable) + "\r\n", ch);
-			return ECastResult::kNotCast;
+			return false;
 		}
 	}
 
@@ -935,22 +935,45 @@ ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troo
 			// hit an outsider".
 			if (MUD::Spell(spell_id).GetViolent() != spells::EViolent::kNo) {
 				SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastPeaceful) + "\r\n", ch);
-				return ECastResult::kNotCast;    // нельзя злые кастовать
+				return false;    // нельзя злые кастовать
 			}
 		}
 		for (const auto ch_vict : world[ch->in_room]->people) {
 			if (MUD::Spell(spell_id).IsViolentAgainst(ch, ch_vict)) {
 				if (ch_vict == tch) {
 					SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastPeaceful) + "\r\n", ch);
-					return ECastResult::kNotCast;
+					return false;
 				}
 			} else {
 				if (ch_vict == tch && !group::same_group(ch, ch_vict)) {
 					SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastPeaceful) + "\r\n", ch);
-					return ECastResult::kNotCast;
+					return false;
 				}
 			}
 		}
+	}
+
+	return true;
+}
+
+ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id, ESpell spell_subst, int dir, const CastArgs &cast_args) {
+	if (spell_id == ESpell::kUndefined) {
+		log("SYSERR: CastSpell trying to call spell id %d.\n", to_underlying(spell_id));
+		return ECastResult::kNotCast;
+	}
+
+	if (!troom) {
+		troom = world[ch->in_room];
+	}
+	if (!PassesCastSpellChecks(ch, tch, tobj, troom, spell_id)) {
+		return ECastResult::kNotCast;
+	}
+
+	// A spoken cast consumes its material component(s) here, at launch -- alongside the verbal
+	// gate -- NOT inside CastAffect. CastAffect also runs for casts from equipment / scrolls / procs
+	// (which reach CallMagic directly, bypassing this function) and those must not require components. A missing component refuses the cast.
+	if (ProcessMatComponents(ch, ch, spell_id) == EStageResult::kBreak) {
+		return ECastResult::kNotCast;
 	}
 
 	if (auto skill_id = MUD::Spell(spell_id).GetSuccessRoll().GetBaseSkill(); skill_id != ESkill::kUndefined) {
@@ -975,6 +998,29 @@ ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troo
 	}
 
 	return (CallMagic(ch, tch, tobj, troom, spell_id, GetRealLevel(ch), -1.0f, std::numeric_limits<double>::quiet_NaN(), -1, dir, cast_args));
+}
+
+bool MayCastAbilitySpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id) {
+	if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast) {
+		log("SYSERR: MayCastAbilitySpell trying to call spell id %d.", to_underlying(spell_id));
+		return false;
+	}
+	if (!troom) {
+		troom = world[ch->in_room];
+	}
+	return PassesCastSpellChecks(ch, tch, tobj, troom, spell_id) && PassesCallMagicGates(ch, tch, spell_id);
+}
+
+ECastResult CastAbilitySpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id,
+							 const CastArgs &cast_args) {
+	if (!troom) {
+		troom = world[ch->in_room];
+	}
+	if (ProcessMatComponents(ch, ch, spell_id) == EStageResult::kBreak) {
+		return ECastResult::kNotCast;
+	}
+	return CallMagic(ch, tch, tobj, troom, spell_id, GetRealLevel(ch), -1.0f,
+					 std::numeric_limits<double>::quiet_NaN(), -1, -1, cast_args);
 }
 
 int CalcCastSuccess(CharData *ch, CharData *victim, ESaving saving, ESpell spell_id) {

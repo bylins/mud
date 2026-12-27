@@ -6859,21 +6859,30 @@
 			</action>
 		</talent_actions>
 	</spell>
-	<!-- issue.magus-veil: сглаз. Служебное (kService): его творит умение "сглазить" (kJinx) после
-	     удачного броска умения, поэтому своего броска и спасброска нет. Кладет сглаз kJinxed (что он
-	     дает - в affects.xml) на 5 боевых раундов, с умением дольше: +1 раунд за 60 умения. -->
+	<!-- issue.magus-veil: сглаз. Служебное (kService): его творит умение "сглазить" (kJinx) через
+	     вход для умений (CastAbilitySpell) после удачного броска умения, поэтому своего броска и
+	     спасброска нет; маны, слотов и заучивания нет тоже. Злое: мирная комната и ПК - - проверки
+	     заклинания. Первое действие кладет сглаз kJinxed (что он дает - в affects.xml) на 5 боевых
+	     раундов, с умением дольше: +1 раунд за 60 умения; темное сопротивление жертвы его укорачивает.
+	     Второе - - удар в 10 единиц. Порядок важен: сглаз ложится до удара, так что и жертва, убитая
+	     самим ударом, платит. -->
 	<spell id="kJinx" element="kDark" mode="kService">
 		<name val="jinx" />
-		<misc pos="kFight" violent="N" danger="0" />
+		<misc pos="kFight" violent="Y" danger="1" />
 		<mana max="0" min="0" change="0" />
-		<targets val="kTarCharRoom|kTarNotSelf" />
+		<targets val="kTarCharRoom|kTarFightVict|kTarNotSelf" />
 		<flags val="kMagAffects" />
 		<talent_actions>
 			<action>
-				<affects saving="kNone" resist="kImmunity" battleflag="kAfBattledec">
+				<affects saving="kNone" resist="kDark" battleflag="kAfBattledec">
 					<duration base="5" skill_divisor="60" skill="kJinx" min="5" max="10" />
 					<affect id="kJinxed" />
 				</affects>
+			</action>
+			<action>
+				<damage saving="kNone">
+					<amount min="10" beta="0" />
+				</damage>
 			</action>
 		</talent_actions>
 	</spell>
