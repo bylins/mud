@@ -110,7 +110,7 @@
 	<tag name="manual_cast" desc="Invoke a hardcoded spell handler function">
 		<attr name="handler" type="enum" enum="ManualHandler" desc="Registered spell handler"/>
 	</tag>
-	<tag name="affects" desc="Impose an affect (with optional duration) on the target">
+	<tag name="affects" parent="action" desc="Impose an affect (with optional duration) on the target">
 		<attr name="battleflag" type="flagset" enum="EAffFlag" desc="Battle flags for the imposed affect"/>
 		<child tag="affect" multiple="Y"/>
 		<child tag="apply" multiple="Y"/>
