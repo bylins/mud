@@ -3,8 +3,8 @@ option('build_profile', type: 'combo',choices: ['release', 'debug', 'dev', 'fast
 option('linker', type: 'string', value: '', description: 'Linker to use: gold, mold, lld, bfd, or empty for system default')
 option('build_tests', type: 'boolean', value: true, description: 'Build and run tests.')
 option('has_epoll', type: 'boolean', value: true, description: 'Use epoll (Linux or *bsd)')
-option('sol2_root', type: 'string', value: '', description: 'Optional path to sol2 root for luajit_prototype; empty uses Meson dependency/fallback')
-option('lua_formatter', type: 'boolean', value: true, description: 'Build the embedded EmmyLuaCodeStyle formatter when LuaJIT is enabled')
+option('sol2_root', type: 'string', value: '', description: 'Optional path to sol2 root for Lua scripting; empty uses Meson dependency/fallback')
+option('lua_formatter', type: 'boolean', value: true, description: 'Build the embedded EmmyLuaCodeStyle formatter when Lua is enabled')
 option('with_asan', type: 'boolean', value: false, description: 'Build with Address Sanitizer')
 option('use_pch', type: 'boolean', value: true, description: 'Use precompiled headers for circle.library')
 
