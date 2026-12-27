@@ -697,10 +697,14 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 				}
 			}
 		}
-		// Умения, что были у моба до пересчёта, поднимаются до own_min_percent, если ниже. Только вверх -- и
-		// в режиме exact: это нижняя граница, а не значение.
+		// Умения, что были у моба до пересчёта и которых класс не перечисляет, поднимаются до own_min_percent,
+		// если ниже. Только вверх -- и в режиме exact: это нижняя граница, а не значение. Умения из таблицы
+		// класса граница не трогает: их доля -- cap_percent (#4428).
 		if (best_own_min_skill) {
 			for (ESkill id : old_skills) {
+				if (planned_skills.find(id) != planned_skills.end()) {
+					continue;
+				}
 				const int value = CalcMobSkill(id, level, mob_remorts, *best_own_min_skill);
 				if (value > GetTrainedSkill(ch, id)) {
 					SetSkill(ch, id, value);
