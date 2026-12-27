@@ -285,6 +285,7 @@ elif lua_backend == 'lua52'
     lua_sub_name = 'lua52'
     lua_dep_name = 'lua5.2'
 elif lua_backend == 'lua53'
+    lua_opts += ['unity=off']
     lua_sub_name = 'lua53'
     lua_dep_name = 'lua5.3'
 else
