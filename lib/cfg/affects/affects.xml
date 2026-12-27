@@ -554,8 +554,12 @@
 			</action>
 		</actions>
 	</affect>
+	<!-- issue #4486: порезы - вдвое слабее входящее исцеление (эффективность 100% - 50 = 50%). -->
 	<affect id="kLacerations">
 		<flags val="kAfBattledec|kAfCurable" />
+		<apply location="kHealEfficiency">
+			<modifier min="50" beta="0" factor="-1" />
+		</apply>
 	</affect>
 	<!-- issue #4000: врождённая метка костяных скелетов чернокнижника. Сама ничего не даёт: её
 	     действие стреляет на удар носителя и зовёт обработчик, который по виду скелета кладёт на

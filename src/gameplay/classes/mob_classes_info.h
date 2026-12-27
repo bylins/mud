@@ -60,6 +60,7 @@ enum class EParamGroup {
     kSkills,            // <skills>
     kSpells,            // <spells>
     kFeats,             // <feats>
+    kHealEfficiency,    // <heal_efficiency>: эффективность входящего исцеления (issue #4486)
 };
 
 // Как пересчёт ставит значение группы.
@@ -186,6 +187,13 @@ public:
 
     void PrintCombatStatsTable(CharData *ch, std::ostringstream &buffer) const;
 
+    // Эффективность входящего исцеления в процентах (100 -- как у игрока), раздел <heal_efficiency>
+    // (issue #4486). Ниже mob_limits::kHealEfficiency.min не бывает: формула может уходить в минус на
+    // низких уровнях, тогда моб лечится как игрок.
+    ParametersData heal_efficiency;
+    bool has_heal_efficiency{false};
+    void PrintHealEfficiencyTable(CharData *ch, std::ostringstream &buffer) const;
+
     // NPC resists: MR / PR / AR, раздел <npc_resistances>
     ParametersData magic_resist;
     ParametersData physical_resist;
@@ -252,6 +260,7 @@ private:
     static void ParseNpcResistances(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseCombatStatsData(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseCombatStats(ItemPtr &info, parser_wrapper::DataNode &node);
+    static void ParseHealEfficiency(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseMobSkillsData(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseMobSkills(ItemPtr &info, parser_wrapper::DataNode &node);
     static void ParseMobSpells(ItemPtr &info, parser_wrapper::DataNode &node);

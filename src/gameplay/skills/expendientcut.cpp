@@ -11,6 +11,8 @@
 #include "gameplay/fight/pk.h"
 #include "protect.h"
 #include "gameplay/mechanics/damage.h"
+#include "gameplay/affects/affect_messages.h"
+#include "gameplay/magic/magic_utils.h"
 
 void ApplyNoFleeAffect(CharData *ch, int duration) {
 	Affect<EApply> noflee;
@@ -23,19 +25,40 @@ void ApplyNoFleeAffect(CharData *ch, int duration) {
 	SendMsgToChar("Вы выпали из ритма боя.\r\n", ch);
 }
 
-void ApplyDebuffs(abilities_roll::TechniqueRoll &roll) {
+// Порезы. Чем они вредят (эффективность входящего исцеления, issue #4486), задаёт сам аффект в
+// affects.xml: модификаторы берутся оттуда, без умения и броска, то есть ровно min * factor. Нет там
+// ни одного -- кладём голый флаг, как раньше.
+void ImposeLacerations(CharData *victim, int duration) {
 	Affect<EApply> cut;
-	cut.duration = CalcDuration(roll.GetActor(), roll.GetActor(), ESkill::kUndefined, 3 * number(2, 4), 0, 0, 0);;
+	cut.duration = duration;
 	cut.battleflag = {kAfBattledec};
-	if (roll.GetActor()->IsFlagged(EPrf::kPerformSerratedBlade)) {
+	cut.affect_type = EAffect::kLacerations;
+	const auto &applies = affects::AffectApplies(EAffect::kLacerations);
+	if (applies.empty()) {
 		cut.modifier = 1;
-		cut.affect_type = EAffect::kLacerations;
 		cut.location = EApply::kNone;
-	} else {
-		cut.modifier = -std::min(25, number(1, roll.GetActorRating()) / 10) - (roll.IsCriticalSuccess() ? 10 : 0);
-		cut.affect_type = EAffect::kHaemorrhage;
-		cut.location = EApply::kResistVitality;
+		ImposeAffect(victim, cut, false, true, false, true);
+		return;
 	}
+	for (const auto &apply : applies) {
+		cut.location = apply.location;
+		cut.modifier = ComputeApplyModifier(apply, 0.0, RollResult{});
+		ImposeAffect(victim, cut, false, true, false, false);
+	}
+}
+
+void ApplyDebuffs(abilities_roll::TechniqueRoll &roll) {
+	const int duration = CalcDuration(roll.GetActor(), roll.GetActor(), ESkill::kUndefined, 3 * number(2, 4), 0, 0, 0);
+	if (roll.GetActor()->IsFlagged(EPrf::kPerformSerratedBlade)) {
+		ImposeLacerations(roll.GetRival(), duration);
+		return;
+	}
+	Affect<EApply> cut;
+	cut.duration = duration;
+	cut.battleflag = {kAfBattledec};
+	cut.modifier = -std::min(25, number(1, roll.GetActorRating()) / 10) - (roll.IsCriticalSuccess() ? 10 : 0);
+	cut.affect_type = EAffect::kHaemorrhage;
+	cut.location = EApply::kResistVitality;
 	ImposeAffect(roll.GetRival(), cut, false, true, false, true);
 }
 

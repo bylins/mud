@@ -83,6 +83,7 @@
 		<child tag="resistances"/>
 		<child tag="npc_resistances"/>
 		<child tag="combat_stats"/>
+		<child tag="heal_efficiency"/>
 		<child tag="skills"/>
 		<child tag="spells"/>
 		<child tag="feats"/>
@@ -162,6 +163,18 @@
 
 	<tag name="combat_stats" desc="Боевые параметры">
 		<child tag="param" multiple="Y"/>
+	</tag>
+
+	<tag name="heal_efficiency" desc="Эффективность входящего исцеления, % (100 - как у игрока; ниже 100 не бывает)">
+		<attr name="base" type="double" desc="Значение на 1-м уровне без перевоплощений"/>
+		<attr name="low_level_increment" type="double" desc="Прибавка за уровень до low_level_threshold включительно"/>
+		<attr name="high_level_increment" type="double" desc="Прибавка за уровень выше low_level_threshold"/>
+		<attr name="remort_increment" type="double" desc="Прибавка за перевоплощение"/>
+		<attr name="low_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый низкий уровень"/>
+		<attr name="high_level_remort_increment" type="double" desc="Прибавка за перевоплощение на каждый высокий уровень"/>
+		<attr name="deviation_type" type="int" min="0" max="1" desc="Отклонение: 0 — прибавка/вычитание, 1 — процент от значения"/>
+		<attr name="deviation" type="double" desc="Размер отклонения"/>
+		<attr name="max" type="int" desc="Предел: с отклонением значение не выше него (нет — не ограничено)"/>
 	</tag>
 
 	<tag name="param" desc="Боевой параметр (kExp — только в данже)">

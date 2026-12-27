@@ -82,6 +82,7 @@ namespace {
         {"skills", EParamGroup::kSkills},
         {"spells", EParamGroup::kSpells},
         {"feats", EParamGroup::kFeats},
+        {"heal_efficiency", EParamGroup::kHealEfficiency},
     };
 
     // Боевые параметры, раздел <combat_stats>: id и поле класса.
@@ -558,6 +559,7 @@ MobClassInfoBuilder::ItemPtr MobClassInfoBuilder::ParseMobClass(DataNode node) {
     ParseResistances(info, node);
     ParseNpcResistances(info, node);
     ParseCombatStats(info, node);
+    ParseHealEfficiency(info, node);
     ParseName(info, node);
     ParseMobSkills(info, node);
     ParseMobSpells(info, node);
@@ -764,6 +766,21 @@ void MobClassInfoBuilder::ParseCombatStatsData(ItemPtr &info, DataNode &node) {
         info.get()->*(stat->data) = data;
         info.get()->*(stat->has) = true;
     }
+}
+
+// ----- Heal efficiency (issue #4486) -----
+void MobClassInfoBuilder::ParseHealEfficiency(ItemPtr &info, DataNode &node) {
+    if (!node.GoToChild("heal_efficiency")) {
+        return;
+    }
+    try {
+        info->heal_efficiency = ReadParametersData(node);
+    } catch (const std::exception &e) {
+        node.GoToParent();
+        throw std::runtime_error(std::string("Incorrect <heal_efficiency> format (wrong value: ") + e.what() + ").");
+    }
+    info->has_heal_efficiency = true;
+    node.GoToParent();
 }
 
 // ----- Skills -----
@@ -999,6 +1016,16 @@ void MobClassInfo::PrintCombatStatsTable(CharData *ch, std::ostringstream &buffe
     }
 }
 
+void MobClassInfo::PrintHealEfficiencyTable(CharData *ch, std::ostringstream &buffer) const {
+    if (!has_heal_efficiency) {
+        return;
+    }
+    table_wrapper::Table table;
+    AddParamHeader(table, "Param");
+    AddParamRow(table, "HealEfficiency%", heal_efficiency);
+    PrintTable(ch, buffer, "Heal efficiency", table);
+}
+
 void MobClassInfo::PrintMobSkillsTable(CharData *ch, std::ostringstream &buffer) const {
     table_wrapper::Table table;
     table << table_wrapper::kHeader << "Skill" << "CapPercent" << "Deviation" << table_wrapper::kEndRow;
@@ -1052,6 +1079,7 @@ void MobClassInfo::Print(CharData *ch, std::ostringstream &buffer) const {
     PrintResistancesTable(ch, buffer);
     PrintNpcResistancesTable(ch, buffer);
     PrintCombatStatsTable(ch, buffer);
+    PrintHealEfficiencyTable(ch, buffer);
     PrintMobSkillsTable(ch, buffer);
     PrintMobSpellsTable(ch, buffer);
     PrintMobFeatsTable(ch, buffer);
