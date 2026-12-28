@@ -19,6 +19,7 @@
 #include "utils/grammar/cases.h"
 
 #include <array>
+#include <optional>
 #include <vector>
 #include <string>
 #include <map>
@@ -90,6 +91,15 @@ class ObjVal {
 	// сет новой записи/обновление существующей
 	// \param val < 0 - запись (если была) удаляется
 	void set(const EValueKey key, int val);
+
+	// issue #4489: ключи, которые хранят любое число, в том числе отрицательное (-1 = "нет ключа от
+	// замка", "вечный свет" и т.п.). Отсутствие ключа отличается от значения: Find вернёт nullopt.
+	// Старые get/set выше остаются для кода зелий и сосудов, который считает -1 отсутствием, пока
+	// его не перепишут на эти.
+	[[nodiscard]] std::optional<int> Find(EValueKey key) const;
+	[[nodiscard]] bool Has(EValueKey key) const { return m_values.count(key) > 0; }
+	void Set(EValueKey key, int value) { m_values[key] = value; }
+	void Remove(EValueKey key) { m_values.erase(key); }
 	// если key не найден, то ничего не сетится
 	// \param val допускается +-
 	void inc(const EValueKey key, int val = 1);
@@ -108,7 +118,9 @@ class ObjVal {
 	}
 	// чистка левых параметров (поменяли тип предмета в олц/файле и т.п.)
 	// дергается после редактирований в олц, лоада прототипов и просто шмоток
-	void remove_incorrect_keys(int type);
+	// Какие ключи у какого типа законны, говорит таблица obj_values::FindLayout.
+	// \return сколько ключей удалено
+	int remove_incorrect_keys(EObjType type);
 
  private:
 	values_t m_values;
@@ -253,6 +265,19 @@ class CObjectPrototype {
 		return m_vals[index];
 	}
 	auto GetPotionValueKey(const ObjVal::EValueKey key) const { return m_values.get(key); }
+	// issue #4489: именованные значения предмета (см. ObjVal::Find/Set). missing -- что вернуть, если
+	// ключа нет.
+	[[nodiscard]] std::optional<int> FindValue(const ObjVal::EValueKey key) const { return m_values.Find(key); }
+	[[nodiscard]] bool HasValue(const ObjVal::EValueKey key) const { return m_values.Has(key); }
+	[[nodiscard]] int GetValue(const ObjVal::EValueKey key, const int missing = 0) const {
+		return m_values.Find(key).value_or(missing);
+	}
+	void SetValue(const ObjVal::EValueKey key, const int value) { m_values.Set(key, value); }
+	void RemoveValue(const ObjVal::EValueKey key) { m_values.Remove(key); }
+	// Сырое значение слота в обход перенаправления сосудов в ключи -- только для переноса старых
+	// данных в ключи (obj_values::ConvertSlots).
+	[[nodiscard]] int GetRawVal(const size_t index) const { return m_vals[index]; }
+	void SetRawVal(const size_t index, const int value) { m_vals[index] = value; }
 	wear_flags_t get_wear_flags() const { return m_wear_flags.get_plane(0); }
 	// issue.magic-items: номер заклинания в позиции 1..3. У свитков, зелий, посохов и жезлов
 	// заклинания живут в extra_values, сырые val[] у них нулевые.
@@ -327,7 +352,7 @@ class CObjectPrototype {
 	void load_anti_flags(const char *string) { m_anti_flags.from_string(string); }
 	void load_extra_flags(const char *string) { m_extra_flags.from_string(string); }
 	void load_no_flags(const char *string) { m_no_flags.from_string(string); }
-	void remove_incorrect_values_keys(const int type) { m_values.remove_incorrect_keys(type); }
+	int remove_incorrect_values_keys(const EObjType type) { return m_values.remove_incorrect_keys(type); }
 	void set_action_description(const std::string &_) { m_action_description = _; }
 	void SetEEquipmentAffectFlag(const EEquipmentAffect packed_flag) { m_waffect_flags.set(packed_flag); }
 	void SetEquipmentAffectFlags(const BitsetFlags<EEquipmentAffect> &flags) { m_waffect_flags = flags; }

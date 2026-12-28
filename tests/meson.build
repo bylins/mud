@@ -61,6 +61,7 @@ test_sources = files(
     'obj.copy.cpp',
     'obj.liquid_core.cpp',
     'obj.poison_key.cpp',
+    'obj.values_layout.cpp',
     'liquid.name_roundtrip.cpp',
     'spell_item_convert.cpp',
     'password.encoding.cpp',

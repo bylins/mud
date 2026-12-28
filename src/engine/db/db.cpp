@@ -46,6 +46,7 @@
 #include "engine/core/char_movement.h"
 #include "engine/core/obj_handler.h"
 #include "engine/entities/char_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
 #include "engine/core/target_resolver.h"
@@ -474,6 +475,15 @@ void ConvertObjValues() {
 		save = std::max(save, ConvertPotionToEValueKey(i.get(), true));
 		save = std::max(save, ConvertSpellItemToEValueKey(i.get(), true));
 		save = std::max(save, ConvertDrinkconLiquidCore(i.get(), true));
+		// issue #4489: old val slots of types already moved to keys, then drop keys the type doesn't
+		// carry. The YAML and SQLite loaders never pruned, so leftovers (potion keys on wands etc.) are
+		// dropped here once and the zone is saved without them.
+		if (obj_values::ConvertSlots(*i)) {
+			save = 1;
+		}
+		if (i->remove_incorrect_values_keys(i->get_type()) > 0) {
+			save = 1;
+		}
 		if (i->has_flag(EObjFlag::k2inlaid)) {
 			i->unset_extraflag(EObjFlag::k2inlaid);
 			save = 1;

@@ -683,6 +683,7 @@ main_sources = files(
   'src/administration/names.cpp',
   'src/gameplay/mechanics/noob.cpp',
   'src/engine/entities/obj_data.cpp',
+  'src/engine/entities/obj_values_layout.cpp',
   'src/gameplay/mechanics/obj_enchant.cpp',
   'src/engine/db/obj_save.cpp',
   'src/gameplay/mechanics/obj_save_ext.cpp',

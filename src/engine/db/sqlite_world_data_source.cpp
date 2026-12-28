@@ -3965,7 +3965,7 @@ void SqliteWorldDataSource::SaveObjects(int zone_rnum, int specific_vnum)
 		return;
 	}
 
-	// Extra (V-line) object values had no home in the converter schema.
+	// The schema has the table now (issue #4489); a world.db built before that gets it here.
 	ExecuteStatement(
 		"CREATE TABLE IF NOT EXISTS obj_extra_values ("
 		" obj_vnum INTEGER PRIMARY KEY,"

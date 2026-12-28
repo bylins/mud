@@ -3,6 +3,7 @@
 // Part of Bylins http://www.mud.ru
 
 #include "obj_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "utils/grammar/declensions.h"
 #include "gameplay/mechanics/minions.h"
 
@@ -1128,6 +1129,14 @@ int ObjVal::get(const EValueKey key) const {
 	return -1;
 }
 
+std::optional<int> ObjVal::Find(const EValueKey key) const {
+	const auto i = m_values.find(key);
+	if (i == m_values.end()) {
+		return std::nullopt;
+	}
+	return i->second;
+}
+
 void ObjVal::set(const EValueKey key, int val) {
 	if (val >= 0) {
 		m_values[key] = val;
@@ -1176,17 +1185,15 @@ bool ObjVal::init_from_file(const char *str) {
 	std::stringstream text(str);
 	std::string key_str;
 	bool result = true;
-	int val = -1;
+	int val = 0;
 
+	// issue #4489: значение может быть отрицательным (-1 = "нет", "вечный" и т.п.).
 	while (text >> key_str >> val) {
 		const int key = text_id::ToNum(text_id::kObjVals, key_str);
-		if (key >= 0 && val >= 0) {
+		if (key >= 0) {
 			m_values.emplace(static_cast<EValueKey>(key), val);
-			key_str.clear();
-			val = -1;
 		} else {
-			err_log("invalid key=%d or val=%d (%s %s:%d)",
-					key, val, __func__, __FILE__, __LINE__);
+			err_log("invalid key '%s' (%s %s:%d)", key_str.c_str(), __func__, __FILE__, __LINE__);
 		}
 	}
 
@@ -1225,82 +1232,30 @@ std::string ObjVal::print_to_zone() const {
 void ObjVal::init_from_zone(const char *str) {
 	std::stringstream text(str);
 	std::string key_str;
-	int val = -1;
+	int val = 0;
 
+	// issue #4489: значение может быть отрицательным (-1 = "нет", "вечный" и т.п.).
 	if (text >> key_str >> val) {
 		const int key = text_id::ToNum(text_id::kObjVals, key_str);
-		if (key >= 0 && val >= 0) {
+		if (key >= 0) {
 			m_values.emplace(static_cast<EValueKey>(key), val);
 		} else {
-			err_log("invalid key=%d or val=%d (%s %s:%d)",
-					key, val, __func__, __FILE__, __LINE__);
+			err_log("invalid key '%s' (%s %s:%d)", key_str.c_str(), __func__, __FILE__, __LINE__);
 		}
 	}
 }
 
-bool is_valid_drinkcon(const ObjVal::EValueKey key) {
-	switch (key) {
-		case ObjVal::EValueKey::kSpell1Num:
-		case ObjVal::EValueKey::kPotionSpell1Lvl:
-		case ObjVal::EValueKey::kSpell2Num:
-		case ObjVal::EValueKey::kPotionSpell2Lvl:
-		case ObjVal::EValueKey::kSpell3Num:
-		case ObjVal::EValueKey::kPotionSpell3Lvl:
-		case ObjVal::EValueKey::kPotionProtoVnum:
-		case ObjVal::EValueKey::kPotionPotency:
-		case ObjVal::EValueKey::kPotionBrewRoll:
-		case ObjVal::EValueKey::kMakerSkill:
-		case ObjVal::EValueKey::kMakerStat:
-		case ObjVal::EValueKey::kLiquidTimer:
-		case ObjVal::EValueKey::kLiquidCapacity:
-		case ObjVal::EValueKey::kLiquidCurrent:
-		case ObjVal::EValueKey::kLiquidType:
-		case ObjVal::EValueKey::kLiquidPoison: return true;
-		default: return false;   // issue.magic-items: kSpellItem* keys are not drinkcon keys
-	}
-}
-
-// issue.magic-items: keys a scroll/wand/staff may legally carry (the kSpellItem* shared payload).
-bool is_valid_spell_item(const ObjVal::EValueKey key) {
-	switch (key) {
-		case ObjVal::EValueKey::kSpell1Num:
-		case ObjVal::EValueKey::kSpell2Num:
-		case ObjVal::EValueKey::kSpell3Num:
-		case ObjVal::EValueKey::kMakerSkill:
-		case ObjVal::EValueKey::kMakerStat:
-		case ObjVal::EValueKey::kMaxCharges:
-		case ObjVal::EValueKey::kCurCharges: return true;
-		default: return false;
-	}
-}
-
-void ObjVal::remove_incorrect_keys(int type) {
+int ObjVal::remove_incorrect_keys(const EObjType type) {
+	int removed = 0;
 	for (auto i = m_values.begin(); i != m_values.end(); /* empty */) {
-		bool erased = false;
-		switch (type) {
-			case EObjType::kPotion:
-			case EObjType::kLiquidContainer:
-			case EObjType::kFountain:
-				if (!is_valid_drinkcon(i->first)) {
-					i = m_values.erase(i);
-					erased = true;
-				}
-				break;
-			case EObjType::kScroll:
-			case EObjType::kWand:
-			case EObjType::kStaff:
-				if (!is_valid_spell_item(i->first)) {
-					i = m_values.erase(i);
-					erased = true;
-				}
-				break;
-			default: break;
-		} // switch
-
-		if (!erased) {
+		if (obj_values::IsAllowedKey(type, i->first)) {
 			++i;
+		} else {
+			i = m_values.erase(i);
+			++removed;
 		}
 	}
+	return removed;
 }
 
 namespace {

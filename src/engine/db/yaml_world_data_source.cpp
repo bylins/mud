@@ -23,6 +23,7 @@
 #include "engine/entities/zone.h"
 #include "engine/entities/room_data.h"
 #include "engine/entities/char_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/entities/entities_constants.h"
 #include "engine/entities/mob_limits.h"
 #include "engine/scripting/dg_scripts.h"
@@ -4505,14 +4506,10 @@ void YamlWorldDataSource::EmitObjectBody(YamlScalarSafeEmitter &yaml, std::ostre
 	yaml.Key("material");
 	yaml.Value(material_id, GetMaterialNameComment(material_id));
 
-	// issue.magic-items-hotfix (point 5): scrolls/wands/staves/potions/drink-containers/fountains keep
-	// their payload in extra_values; the raw val[0..3] just duplicate it, so skip them (YAML). Loaders
-	// reconstruct val[] from the keys (ConvertObjValues / obj_save).
+	// Types whose data moved to extra_values (obj_values::SlotsRetired) no longer write val[0..3]: the
+	// raw slots would just duplicate the keys. issue.magic-items-hotfix, issue #4489.
 	const auto obj_type = obj->get_type();
-	const bool hotfix_extended = obj_type == EObjType::kScroll || obj_type == EObjType::kWand
-		|| obj_type == EObjType::kStaff || obj_type == EObjType::kPotion
-		|| obj_type == EObjType::kLiquidContainer || obj_type == EObjType::kFountain;
-	if (!hotfix_extended) {
+	if (!obj_values::SlotsRetired(obj_type)) {
 		yaml.Key("values");
 		yaml.BeginSequence();
 		yaml.IncreaseIndent();

@@ -1038,7 +1038,7 @@ std::string print_spell_value(ObjData *obj, const ObjVal::EValueKey key1,
 
 // A potion payload (spells + maker skill/stat) can live on a potion OR on a
 // drink container / fountain that holds a magic liquid -- all three share the
-// kPotion* ObjVal keys (see is_valid_drinkcon).
+// kPotion* ObjVal keys (see obj_values::FindLayout).
 static bool obj_has_potion_payload(EObjType t) {
 	return t == EObjType::kPotion
 		|| t == EObjType::kLiquidContainer

@@ -14,6 +14,7 @@
 #include "utils/native_text.h"
 #include "gameplay/mechanics/equipment.h"
 #include "obj_save.h"
+#include "engine/entities/obj_values_layout.h"
 #include "gameplay/mechanics/groups.h"
 #include "administration/privilege.h"
 #include "engine/db/global_objects.h"
@@ -721,6 +722,7 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	ConvertPotionToEValueKey(object.get(), false);
 	ConvertSpellItemToEValueKey(object.get(), false);   // issue.magic-items: migrate held scroll/wand/staff
 	ConvertDrinkconLiquidCore(object.get(), false);   // issue.magic-items-hotfix: reconcile held drink liquid core
+	obj_values::ConvertSlots(*object);   // issue #4489: old val slots of types already moved to keys
 	object->remove_incorrect_values_keys(object->get_type());
 	object->set_extra_flag(EObjFlag::kTicktimer);
 	// ВРЕМЕННЫЙ КОСТЫЛЬ (2026-06-19, issue #3459/#3490): краш-баг крафта (#3486) вешал
