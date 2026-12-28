@@ -79,6 +79,7 @@ test_sources = files(
     'luck_contest.cpp',
     'dg_affect_flags.cpp',
     'shop.sale_price.cpp',
+    'inventory.auto_bag.cpp',
     'slight_defence.damage.cpp',
     'damage_percent.cpp',
     'utils.editor.cpp',
