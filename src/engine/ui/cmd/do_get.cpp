@@ -327,17 +327,17 @@ void do_get(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		SendMsgToChar("Укажите положительное количество предметов.\r\n", ch);
 		return;
 	}
-	// Без «в» действует настройка автосумки. «в инвентарь» обходит ее на один раз.
+	// Без «в» действует настройка автосумки. «в руки» обходит ее на один раз.
 	auto into = [](const char *word) { return !strcmp(word, "в") || !strcmp(word, "into"); };
 	const char *target = nullptr;
 	if (into(thecont) || into(theplace)) {
 		const bool room = into(thecont);
 		target = room ? theplace : (counted ? arg5 : arg4);
 		if (!*target || *argument || (!counted && *arg5) || (room && *(counted ? arg5 : arg4))) {
-			SendMsgToChar("Формат: взять [количество] предмет [труп] в сумку|инвентарь.\r\n", ch);
+			SendMsgToChar("Формат: взять [количество] предмет [труп] в сумку|руки.\r\n", ch);
 			return;
 		}
-		if (!strcmp(target, "инвентарь") || !strcmp(target, "inventory")) {
+		if (!strcmp(target, "руки") || !strcmp(target, "inventory")) {
 			target = "";
 		} else if (ch->IsNpc() || !auto_bag::FindOpenBag(ch, target)) {
 			return;
