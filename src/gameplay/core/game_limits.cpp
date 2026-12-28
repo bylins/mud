@@ -36,6 +36,7 @@
 #include "gameplay/clans/house.h"
 #include "gameplay/economics/exchange.h"
 #include "gameplay/mechanics/deathtrap.h"
+#include "gameplay/mechanics/heal_efficiency.h"
 #include "administration/ban.h"
 #include "gameplay/mechanics/depot.h"
 #include "gameplay/mechanics/glory.h"
@@ -758,7 +759,10 @@ void beat_points_update(int pulse) {
 		if (AFF_FLAGGED(d->character.get(), EAffect::kBandage)) {
 			for (const auto &aff : d->character->affected) {
 				if (aff->affect_type == EAffect::kBandage) {
-					restore += std::min(d->character.get()->get_real_max_hit() / 10, aff->modifier);
+					// Перевязка -- лечение, её меняет эффективность входящего исцеления (issue #4486);
+					// естественное восстановление выше -- нет.
+					restore += heal_efficiency::Scale(d->character.get(),
+						std::min(d->character.get()->get_real_max_hit() / 10, aff->modifier));
 					break;
 				}
 			}

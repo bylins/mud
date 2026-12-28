@@ -385,6 +385,7 @@ enum EApply : int {
 	kSpelledBlinkMag = 69, //мигание от магурона
 	kBind = 70,        // issue.affects-improve: bind / no-flee accumulator (queried as > 0)
 	kPoisoned = 71,    // issue.affects-improve: unified poison level (-> GET_POISON), summed across poisons
+	kHealEfficiency = 72,  // issue #4486: incoming heal efficiency, percent points over the base 100%
 	kNumberApplies
 };
 

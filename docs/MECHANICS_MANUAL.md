@@ -322,7 +322,7 @@ its own and is reloaded only by `reload all`.
 | Attribute | Meaning for skeletons |
 |---|---|
 | `spell` | Whose tier this is. `kAnimateSkeleton` takes the kind out of the "raise corpse" ladder; without the attribute the tier counts as undead (`kAnimateDead`). |
-| `id` | The tier name. **Important:** the hit handler tells the kinds apart by it — `kFierceSkeleton` (claws), `kNimbleSkeleton` (lacerations), `kFetidSkeleton` (breath). Rename it and the kind loses its debuff. |
+| `id` | The tier name. **Important:** the hit handler tells the kinds apart by it — `kFierceSkeleton` (claws), `kNimbleSkeleton` (claw wounds), `kFetidSkeleton` (breath). Rename it and the kind loses its debuff. |
 | `proto_vnum` | The mob prototype from the world. If it is missing from the world, an ordinary skeleton rises and the syslog gets `SYSERR: 'оживить скелет': в мире нет прототипов …`. |
 | `weight` | **Keep it zero.** Skeletons do not spend the retinue budget: their number is limited differently — one of each kind. |
 | `damroll_cap` | The kind's damroll ceiling in auto-attack (prototype + raise + "forces of evil" buffs). |
@@ -409,7 +409,13 @@ What is in the config (`cfg/affects/affects.xml` and `messages/ru/affect_msg.xml
 - `kCorrodedArmor` ("разъеденный доспех", corroded armor) and `kCorrodedWard` ("разъеденный оберег",
   corroded ward) — the debuffs themselves, flags `kAfBattledec|kAfCurable` (duration in combat rounds,
   curable).
-- Lacerations reuse the existing `kLacerations`, the switch ban — the existing `kNoBattleSwitch`.
+- `kClawWounds` ("раны от когтей", claw wounds) — the nimble skeleton's own wound stack, flags
+  `kAfBattledec|kAfCurable` (issue #4260). It is not the thief's `kLacerations`: that affect belongs to
+  the cut skill, and on a shared stack the threshold filled up from other people's hits. The wounds
+  bleed through the existing poison: a `kPoisoned` node whose tick (`kPoison`) equals the number of
+  wounds, authored by the skeletons' master so a kill by bleeding counts for him.
+- The switch ban is the existing `kNoBattleSwitch`. The skeleton adds its own node and renews only
+  that one, so the poisons that carry the same affect (henbane, datura, scopolia) keep their modifiers.
 
 What is still **in code** (`src/gameplay/handlers/bone_commander.cpp`):
 
@@ -417,8 +423,9 @@ What is still **in code** (`src/gameplay/handlers/bone_commander.cpp`):
 |---|---|
 | Resist shred step | 1% per hit |
 | Shred ceiling | 12% / 10% / 8% with one, two and three living skeletons |
-| Laceration threshold for the switch ban | 4 / 6 / 8 lacerations with one, two and three skeletons |
+| Claw wound threshold for the switch ban | 4 / 6 / 8 wounds with one, two and three skeletons |
 | Debuff duration | 10 combat rounds, renewed by every hit |
+| Switch ban duration | 2 combat rounds, renewed by every hit while the threshold holds |
 | Against players | debuffs are not applied |
 
 The strength is computed at the moment of application from the master's number of living skeletons:
