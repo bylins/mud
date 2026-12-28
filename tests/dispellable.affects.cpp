@@ -63,26 +63,23 @@ TEST(DispellableAffects, ReportsNothingRemoved) {
 	EXPECT_EQ(2u, character->affected.size());
 }
 
-// issue.4492: пул заклинательного снятия смотрит только на невещевые экземпляры.
+// issue.4492: заклинание снимает наколдованное и врождённое, но не аффекты с вещей.
 TEST(DispellableAffects, SpellUnaffectSkipsEquipmentKeepsCastAndInnate) {
 	const AffectFlags dispel_flags{kAfDispellable};
 
 	Affect<EApply> from_item;
 	from_item.affect_type = EAffect::kSanctuary;
 	from_item.battleflag = {kAfDispellable, kAfFromEquipment};
-	EXPECT_TRUE(IsEquipmentAffectInstance(from_item));
 	EXPECT_FALSE(SpellUnaffectCanTarget(from_item, dispel_flags));
 
 	Affect<EApply> from_set;
 	from_set.affect_type = EAffect::kSanctuary;
 	from_set.battleflag = {kAfDispellable, kAfFromEquipment, kAfFromSet};
-	EXPECT_TRUE(IsEquipmentAffectInstance(from_set));
 	EXPECT_FALSE(SpellUnaffectCanTarget(from_set, dispel_flags));
 
 	Affect<EApply> cast_sanct;
 	cast_sanct.affect_type = EAffect::kSanctuary;
 	cast_sanct.battleflag = {kAfDispellable};
-	EXPECT_FALSE(IsEquipmentAffectInstance(cast_sanct));
 	EXPECT_TRUE(SpellUnaffectCanTarget(cast_sanct, dispel_flags));
 
 	Affect<EApply> innate;

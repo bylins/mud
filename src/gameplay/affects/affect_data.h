@@ -111,11 +111,8 @@ struct obj_affected_type {
 //     баф, и следующее снятие уносило то, с чем существо пришло (освящение небесной защитницы).
 [[nodiscard]] bool IsStandaloneAffectInstance(const Affect<EApply>::shared_ptr &affect);
 
-// issue.4492: волшебство надетого. Заклинания снятия такие узлы не выбирают и не снимают:
-// иначе «развеять магию» тратит жребий на вещи, а накастованный аффект почти не находится.
-[[nodiscard]] bool IsEquipmentAffectInstance(const Affect<EApply> &affect);
-// Экземпляр, который заклинание снятия вправе взять в пул: флаги снятия совпали, это не пакет
-// призванного (kAfCharmBond) и не волшебство вещи или набора. Врождённый баф моба проходит.
+// issue.4492: можно ли снять этот аффект заклинанием. Аффекты с вещей и наборов и то, что даётся
+// при призыве, снимать нельзя. Врождённый баф моба можно, если у него есть флаг снятия.
 [[nodiscard]] bool SpellUnaffectCanTarget(const Affect<EApply> &affect, const AffectFlags &flags);
 
 // issue.affect-migration: "same affect" by IDENTITY (affect_type) rather than by casting spell -- for

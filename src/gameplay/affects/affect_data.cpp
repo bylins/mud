@@ -242,16 +242,9 @@ bool IsStandaloneAffectInstance(const Affect<EApply>::shared_ptr &affect) {
 	return affect->duration < 0 || affect->battleflag.intersects(kStandalone);
 }
 
-bool IsEquipmentAffectInstance(const Affect<EApply> &affect) {
-	static const AffectFlags kEquipment{kAfFromEquipment, kAfFromSet};
-	return affect.battleflag.intersects(kEquipment);
-}
-
 bool SpellUnaffectCanTarget(const Affect<EApply> &affect, const AffectFlags &flags) {
-	if (affect.battleflag.get(kAfCharmBond) || IsEquipmentAffectInstance(affect)) {
-		return false;
-	}
-	return affect.battleflag.intersects(flags);
+	static const AffectFlags kKept{kAfCharmBond, kAfFromEquipment, kAfFromSet};
+	return affect.battleflag.intersects(flags) && !affect.battleflag.intersects(kKept);
 }
 
 template<>
@@ -875,9 +868,9 @@ void RemoveAffectFromCharAndRecalculate(CharData *ch, EAffect affect_type) {
 	affect_total(ch);
 }
 
-// issue.equipment-affects-improve: materialize a worn item's timer-bearing equipment affects as real
-// Affects (permanent -1 or timed), tagged kAfFromEquipment with caster_id = the item id so they can
-// be dispelled naturally and stripped on unequip. No recalc here -- the equip path calls affect_total.
+// Вешаем на персонажа аффекты надетой вещи, постоянные (-1) или с таймером. Помечаем их
+// kAfFromEquipment, в caster_id пишем id вещи: так мы снимем их вместе с вещью и не тронем
+// заклинанием. Пересчёта здесь нет, его делает надевание.
 // affect_to_char_no_recalc is defined further down in this TU; forward-declare it so
 // MaterializeEquipmentAffects below can add the pipeline-built nodes without recalculating per node.
 void affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af);
@@ -887,8 +880,7 @@ void MaterializeEquipmentAffects(CharData *ch, ObjData *obj, bool announce) {
 		return;
 	}
 	for (const auto &j : equipment_affect) {
-		// A currently-suppressed affect (dispelled while worn) stays down until its timer expires,
-		// even across a re-equip -- do not re-materialize it here.
+		// Вытесненный аффект не возвращаем, пока не выйдет срок, даже если вещь надели заново.
 		if (j.timer == kEquipmentAffectNoTimer || !obj->GetEEquipmentAffect(j.aff_pos)
 				|| obj->is_affect_suppressed(j.aff_affect)) {
 			continue;
@@ -974,15 +966,9 @@ void RemoveEquipmentAffects(CharData *ch, long source_id) {
 	}
 }
 
-// issue #3988: сверка "вещь надета, волшебство не подавлено, а узла на хозяине нет" -- вернуть
-// пропавшее. Узел материализованного вещевого аффекта заводит надевание, а affect_total его заново
-// не создаёт, и это намеренно: иначе подавление не работало бы вовсе -- рассеянный аффект вставал
-// бы обратно тем же пересчётом. Поэтому законный способ убрать его один -- подавить на самом
-// предмете (SuppressSourceEquipmentAffect), и аффект вернётся сам, когда подавление истечёт. Всё
-// остальное, что сносит узел мимо подавления, оставляло надетую вещь без её волшебства до
-// перенадевания. Здесь такая потеря залечивается: у наборов то же делает reconcile_set_affects,
-// а у аффектов самой вещи сверки до сих пор не было. Возвращает true, если что-то восстановлено;
-// пересчёт делается здесь же. Молча: аффект и не должен был исчезать, объявлять его нечего.
+// issue #3988: вещь надета, её аффект не вытеснен, а на персонаже его нет. Возвращаем его и
+// пересчитываем персонажа. affect_total этого не делает нарочно: иначе вытесненный аффект
+// возвращался бы сразу. Игроку ничего не пишем. true, если что-то вернули.
 bool ReconcileEquipmentAffects(CharData *ch) {
 	if (!ch) {
 		return false;
