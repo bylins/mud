@@ -90,6 +90,9 @@ struct char_played_ability_data {
 	int initiative_add;
 	int poison_add;
 	int bind_add;        // issue.affects-improve: EApply::kBind accumulator (no-flee); not persisted
+	// issue #4486: прибавка к эффективности входящего исцеления (EApply::kHealEfficiency), в процентных
+	// пунктах сверх базовых 100%. Мобу её задаёт ещё и класс (<heal_efficiency> в mob_classes.xml).
+	int heal_efficiency_add;
 	int skill_reduce_add;
 	int pray_add;
 	int percent_exp_add;

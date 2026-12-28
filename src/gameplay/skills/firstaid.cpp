@@ -2,6 +2,7 @@
 
 #include "firstaid.h"
 #include "administration/privilege.h"
+#include "gameplay/mechanics/heal_efficiency.h"
 #include "gameplay/mechanics/minions.h"
 
 #include "engine/entities/char_data.h"
@@ -223,7 +224,8 @@ void DoFirstaid(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	bool healed_hp = false;
 	if (needs_hp_heal && heal_success) {
 		const int dif = std::min(vict->get_real_max_hit(), vict->get_real_max_hit() - vict->get_hit());
-		const int add = std::min(dif, (dif * (prob_hp - percent_hp) / 100) + 1);
+		// Эффективность входящего исцеления (issue #4486) меняет вылеченное, но не выше недостающей жизни.
+		const int add = std::min(dif, heal_efficiency::Scale(vict, (dif * (prob_hp - percent_hp) / 100) + 1));
 		vict->set_hit(vict->get_hit() + add);
 		healed_hp = true;
 	}

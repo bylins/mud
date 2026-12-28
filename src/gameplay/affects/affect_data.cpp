@@ -1853,6 +1853,8 @@ void affect_modify(CharData *ch, EApply loc, int mod, const EAffect bitv, bool a
 			break;
 		case EApply::kBind: GET_BIND(ch) += mod;
 			break;
+		case EApply::kHealEfficiency: ch->add_abils.heal_efficiency_add += mod;
+			break;
 		case EApply::kSkillsBonus: {
 			ch->set_skill_bonus(ch->get_skill_bonus() + mod);
 		}

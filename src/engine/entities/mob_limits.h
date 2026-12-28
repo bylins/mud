@@ -65,6 +65,9 @@ inline constexpr Range kBareHandAttack{0, 16};
 inline constexpr Range kDamagePercent{-1000, 1000};
 // Число зарядов одного заклинания.
 inline constexpr Range kSpellCharges{0, 200};
+// Эффективность входящего исцеления по классу моба, в процентах (issue #4486): не хуже, чем у игрока
+// (100), и не больше чем в сто раз.
+inline constexpr Range kHealEfficiency{100, 10000};
 
 // Прочее.
 inline constexpr Range kSize{0, 100};

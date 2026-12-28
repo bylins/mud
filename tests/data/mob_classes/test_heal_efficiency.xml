@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mob_classes XML for unit tests (issue #4486): the production heal efficiency curve on kTrash -
+     100% up to level 12 (the formula is below the 100% limit there), 600% at 25, 1000% at 30.
+     kBoss has no heal_efficiency. -->
+<mob_classes>
+    <global_vars>
+        <low_level_threshold val="25"/>
+        <remorts_per_dungeon_difficulty val="1"/>
+        <boss_add_remorts val="0"/>
+        <remort_weight_in_levels val="1"/>
+    </global_vars>
+    <regular_zone_groups>
+        <group id="heal_efficiency"/>
+    </regular_zone_groups>
+    <mobclass id="kTrash" mode="kEnabled">
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
+    </mobclass>
+    <mobclass id="kBoss" mode="kEnabled">
+        <combat_stats>
+            <param id="kLuck" base="1"/>
+        </combat_stats>
+    </mobclass>
+</mob_classes>
