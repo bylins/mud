@@ -20,6 +20,7 @@
 #include "gameplay/skills/skill_cap.h"
 #include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/mechanics/follow.h"
+#include "gameplay/mechanics/heal_efficiency.h"
 #include "engine/core/char_handler.h"
 
 #include <algorithm>
@@ -286,6 +287,7 @@ struct BestParams {
 	BestValue likes_work;
 	BestValue phys_damage;
 	BestValue spell_power;
+	BestValue heal_efficiency;
 };
 
 // Предел, у которого нижняя граница не меньше единицы: кубиков и жизни у моба меньше одной не бывает.
@@ -577,6 +579,7 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		offer(info->has_likes_work, info->likes_work, mob_limits::kLikeWork, best.likes_work);
 		offer(info->has_phys_damage, info->phys_damage, mob_limits::kDamagePercent, best.phys_damage);
 		offer(info->has_spell_power, info->spell_power, mob_limits::kDamagePercent, best.spell_power);
+		offer(info->has_heal_efficiency, info->heal_efficiency, mob_limits::kHealEfficiency, best.heal_efficiency);
 
 		// -------- Умения (планируемые) --------
 		// Доля для умений моба, которых класс не задаёт
@@ -667,6 +670,15 @@ bool ApplyMobParams(CharData* ch, ZoneVnum zone_vnum, int level, int remorts, in
 		ApplyBest(best.likes_work, GET_LIKES(ch), *mode);
 		ApplyBest(best.phys_damage, ch->add_abils.percent_physdam_add, *mode);
 		ApplyBest(best.spell_power, ch->add_abils.percent_spellpower_add, *mode);
+	}
+
+	// Эффективность входящего исцеления (issue #4486). Класс задаёт её целиком, в процентах, а мобу она
+	// ложится прибавкой сверх базовых 100%: в ту же прибавку складываются аффекты (порезы).
+	if (const auto mode = GroupMode(EParamGroup::kHealEfficiency, place); mode && best.heal_efficiency.IsSet()) {
+		const int add = best.heal_efficiency.Get() - heal_efficiency::kBasePercent;
+		if (*mode == EGroupMode::kExact || add > ch->add_abils.heal_efficiency_add) {
+			ch->add_abils.heal_efficiency_add = add;
+		}
 	}
 
 	// --- Проставляем умения и заклинания ---

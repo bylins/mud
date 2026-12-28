@@ -8,7 +8,7 @@
     </global_vars>
     <!-- Группы параметров, которые пересчёт по классам трогает в обычной зоне (автобаланс). Группа —
          раздел <mobclass> с тем же именем: base_stats, savings, resistances, npc_resistances, combat_stats,
-         skills, spells, feats. mode="floor" (по умолчанию) — не хуже таблицы: своё значение моба остаётся,
+         skills, spells, feats, heal_efficiency. mode="floor" (по умолчанию) — не хуже таблицы: своё значение моба остаётся,
          если оно лучше; mode="exact" — ровно по таблице. Ничего не убирается: умения, заклинания и
          способности автора остаются. Группы, которой здесь нет, пересчёт в обычной зоне не трогает. В данже
          пересчитываются все группы, ровно по таблице. -->
@@ -17,6 +17,7 @@
         <group id="resistances" mode="floor"/>
         <group id="skills" mode="exact"/>
         <group id="spells" mode="floor"/>
+        <group id="heal_efficiency"/>
     </regular_zone_groups>
     <!-- Правила чистки умений и заклинаний после пересчёта. Мобу данжа применяются <everywhere>, потом
          <dungeon>; мобу обычной зоны — <everywhere>, потом <regular_zone>. if_skill / if_spell: есть хоть
@@ -113,6 +114,9 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <!-- issue #4486: эффективность входящего исцеления, %. До 12 уровня 100 (формула ниже нуля,
+             предел mob_limits поднимает до 100), к 25 уровню 600, к 30 - 1000. -->
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -219,6 +223,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -324,6 +329,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -433,6 +439,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -538,6 +545,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -645,6 +653,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -752,6 +761,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -856,6 +866,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -961,6 +972,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -1066,6 +1078,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -1170,6 +1183,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>
@@ -1274,6 +1288,7 @@
             <param id="kPhysDamage" base="0"/>
             <param id="kSpellPower" base="0"/>
         </combat_stats>
+        <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
 
         <feats>
             <feat id="kBerserker" min_level="130"/>

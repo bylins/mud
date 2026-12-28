@@ -600,6 +600,7 @@ main_sources = files(
   'src/gameplay/core/obj_decay_manager.cpp',
   'src/utils/levenshtein.cpp',
   'src/gameplay/mechanics/liquid.cpp',
+  'src/gameplay/mechanics/heal_efficiency.cpp',
   'src/gameplay/mechanics/luck.cpp',
   'src/utils/logger.cpp',
   'src/gameplay/magic/magic.cpp',

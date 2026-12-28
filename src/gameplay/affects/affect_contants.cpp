@@ -298,6 +298,7 @@ const char *apply_types[] = {"ничего",
 							 "волшебное уклонение от магического урона",
 							 "путы",
 							 "отравление",
+							 "эффективность входящего исцеления",
 							 "\n"
 };
 
@@ -385,6 +386,7 @@ void init_EApplyLocation_ITEM_NAMES() {
 	EApplyLocation_name_by_value[EApply::kSpelledBlinkMag] =  "kSpelledBlinkMag";
 	EApplyLocation_name_by_value[EApply::kBind] = "kBind";
 	EApplyLocation_name_by_value[EApply::kPoisoned] = "kPoisoned";
+	EApplyLocation_name_by_value[EApply::kHealEfficiency] = "kHealEfficiency";
 	EApplyLocation_name_by_value[EApply::kNumberApplies] = "kNumberApplies";
 	for (const auto &i : EApplyLocation_name_by_value) {
 		EApplyLocation_value_by_name[i.second] = i.first;

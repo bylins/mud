@@ -16,6 +16,7 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/mechanics/dungeons.h"
+#include "gameplay/mechanics/heal_efficiency.h"
 
 #include <gtest/gtest.h>
 
@@ -253,6 +254,53 @@ TEST_F(MobClassesRecalc, Formula_LowAndHighLevels_Remorts) {
 	// 19 + 10 * (0.5 + 0.1 * 9)
 	EXPECT_EQ(19 + 14, luck(10, 10));
 	EXPECT_EQ(10 + 5, luck(1, 10));
+}
+
+// issue #4486: a class sets the mob's incoming heal efficiency, in percent. Below the 100% limit (low
+// levels, where the formula goes negative) the mob heals like a player.
+TEST_F(MobClassesRecalc, HealEfficiency_ByLevel) {
+	LoadClasses("data/mob_classes/test_heal_efficiency.xml");
+
+	const auto percent = [](int level) {
+		auto mob = MakeMob();
+		mob->set_role(RoleBit(EMobClass::kTrash), true);
+		EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, level, 0, 0));
+		return heal_efficiency::Percent(mob.get());
+	};
+	EXPECT_EQ(100, percent(1));
+	EXPECT_EQ(100, percent(12));
+	EXPECT_EQ(600, percent(25));
+	EXPECT_EQ(1000, percent(30));
+}
+
+// In a regular zone the group is floor: a mob that heals better than its class keeps its own value. A
+// dungeon sets exactly the table (and its mobs are at least level 15).
+TEST_F(MobClassesRecalc, HealEfficiency_FloorInRegularZone_ExactInDungeon) {
+	LoadClasses("data/mob_classes/test_heal_efficiency.xml");
+
+	auto regular = MakeMob();
+	regular->set_role(RoleBit(EMobClass::kTrash), true);
+	regular->add_abils.heal_efficiency_add = 2000;
+	EXPECT_TRUE(ApplyMobParams(regular.get(), kRegularZone, 25, 0, 0));
+	EXPECT_EQ(2100, heal_efficiency::Percent(regular.get()));
+
+	auto dungeon = MakeMob();
+	dungeon->set_role(RoleBit(EMobClass::kTrash), true);
+	dungeon->add_abils.heal_efficiency_add = 2000;
+	EXPECT_TRUE(ApplyMobParams(dungeon.get(), kDungeonZone, 10, 0, 0));
+	// -323.08 + 38.4615 * 14 = 215.4
+	EXPECT_EQ(215, heal_efficiency::Percent(dungeon.get()));
+}
+
+// A class without <heal_efficiency> leaves the mob's own value alone.
+TEST_F(MobClassesRecalc, HealEfficiency_ClassWithoutIt_MobKeepsOwn) {
+	LoadClasses("data/mob_classes/test_heal_efficiency.xml");
+
+	auto mob = MakeMob();
+	mob->set_role(RoleBit(EMobClass::kBoss), true);
+	mob->add_abils.heal_efficiency_add = -30;
+	EXPECT_TRUE(ApplyMobParams(mob.get(), kRegularZone, 30, 0, 0));
+	EXPECT_EQ(70, heal_efficiency::Percent(mob.get()));
 }
 
 // A half written in decimals rounds as written: 0.7 + 0.7 * 14 = 10.5 gives 11, although in binary the sum

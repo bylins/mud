@@ -148,6 +148,81 @@ TEST_F(LuaApiTest, ObjectTypeAndOwner) {
 	EXPECT_EQ(RunScript("return " + obj + ":owner(0)"), 0);
 }
 
+TEST_F(LuaApiTest, UidRoundTripsEntityTypes) {
+	MakeRoom();
+	auto *item = MakeObject();
+	const auto obj_id = std::to_string(item->get_uid());
+
+	EXPECT_EQ(RunScript(
+		"local c = mud.getUid(ctx.owner)\n"
+		"local a = mud.getUid(ctx.actor)\n"
+		"local o = mud.getUid(mud.objById(" + obj_id + "))\n"
+		"local r = mud.getUid(mud.room(931001))\n"
+		"if c == nil or a == nil or o == nil or r == nil then return 1 end\n"
+		"if mud.whatIs(c) ~= 'char' or mud.whatIs(a) ~= 'char' then return 2 end\n"
+		"if mud.whatIs(o) ~= 'obj' or mud.whatIs(r) ~= 'room' then return 3 end\n"
+		"if string.byte(c, 1) ~= 30 or string.byte(o, 1) ~= 28 or string.byte(r, 1) ~= 29 then return 4 end\n"
+		"if c == a then return 5 end\n"
+		"local rc = mud.resolveUid(c)\n"
+		"local ro = mud.resolveUid(o)\n"
+		"local rr = mud.resolveUid(r)\n"
+		"if rc == nil or rc.uid ~= ctx.owner.uid then return 6 end\n"
+		"if ro == nil or ro.id ~= " + obj_id + " then return 7 end\n"
+		"if rr == nil or rr.vnum ~= 931001 then return 8 end\n"
+		"return 1"), 1);
+}
+
+TEST_F(LuaApiTest, UidRejectsMalformedTokens) {
+	EXPECT_EQ(RunScript(
+		"if mud.getUid(nil) ~= nil then return 1 end\n"
+		"if mud.getUid('not a view') ~= nil then return 2 end\n"
+		"if mud.whatIs('911001') ~= nil then return 3 end\n"
+		"if mud.whatIs('M911001') ~= nil then return 4 end\n"
+		"if mud.whatIs('') ~= nil then return 5 end\n"
+		"if mud.whatIs(string.char(30)) ~= nil then return 6 end\n"
+		"if mud.whatIs(string.char(30) .. 'x') ~= nil then return 7 end\n"
+		"if mud.whatIs(string.char(30) .. '0') ~= nil then return 8 end\n"
+		"if mud.whatIs(string.char(30) .. '911001x') ~= nil then return 9 end\n"
+		"if mud.whatIs(string.char(99) .. '1') ~= nil then return 10 end\n"
+		"if mud.whatIs(string.char(30) .. '999999999') ~= 'char' then return 11 end\n"
+		"if mud.resolveUid(string.char(30) .. '999999999') ~= nil then return 12 end\n"
+		"if mud.resolveUid(string.char(29) .. '1') ~= nil then return 13 end\n"
+		"if mud.resolveUid(string.char(30) .. '0') ~= nil then return 14 end\n"
+		"if mud.resolveUid('garbage') ~= nil then return 15 end\n"
+		"return 1"), 1);
+}
+
+TEST_F(LuaApiTest, EntityTypeChecksAcceptOnlyViews) {
+	MakeRoom();
+	auto *item = MakeObject();
+	const auto obj = "mud.objById(" + std::to_string(item->get_uid()) + ")";
+
+	EXPECT_EQ(RunScript(
+		"local c, a = ctx.owner, ctx.actor\n"
+		"local o, r = " + obj + ", mud.room(931001)\n"
+		"if not mud.isChar(c) or not mud.isChar(a) then return 1 end\n"
+		"if not mud.isObj(o) or not mud.isRoom(r) then return 2 end\n"
+		"if mud.isObj(c) or mud.isRoom(c) then return 3 end\n"
+		"if mud.isChar(o) or mud.isRoom(o) then return 4 end\n"
+		"if mud.isChar(r) or mud.isObj(r) then return 5 end\n"
+		"if mud.isChar(nil) or mud.isChar({}) or mud.isObj('not a view') or mud.isRoom(931001) then return 6 end\n"
+		"if mud.isChar(mud.getUid(ctx.owner)) then return 7 end\n"
+		"return 1"), 1);
+}
+
+TEST_F(LuaApiTest, UidPassesThroughExecArguments) {
+	AttachToOwner(7601, 0, 0,
+		"local owner = mud.resolveUid(ctx.args.owner)\n"
+		"if owner == nil or owner.uid ~= ctx.owner.uid then return 0 end\n"
+		"ctx.out.kind = mud.whatIs(ctx.args.owner)\n"
+		"ctx.out.ok = 1\n"
+		"return 0");
+
+	EXPECT_EQ(RunScript(
+		"local started, out = mud.exec(7601, ctx.owner, {owner = mud.getUid(ctx.owner)})\n"
+		"return started and out.ok == 1 and out.kind == 'char' and 1 or 0"), 1);
+}
+
 // DG otransform: предмет меняет форму из собственного триггера, триггер продолжает работу.
 TEST_F(LuaApiTest, ObjectTransformKeepsIdAndRunningTrigger) {
 	auto *item = MakeObject();
