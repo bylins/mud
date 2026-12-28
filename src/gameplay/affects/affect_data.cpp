@@ -242,6 +242,18 @@ bool IsStandaloneAffectInstance(const Affect<EApply>::shared_ptr &affect) {
 	return affect->duration < 0 || affect->battleflag.intersects(kStandalone);
 }
 
+bool IsEquipmentAffectInstance(const Affect<EApply> &affect) {
+	static const AffectFlags kEquipment{kAfFromEquipment, kAfFromSet};
+	return affect.battleflag.intersects(kEquipment);
+}
+
+bool SpellUnaffectCanTarget(const Affect<EApply> &affect, const AffectFlags &flags) {
+	if (affect.battleflag.get(kAfCharmBond) || IsEquipmentAffectInstance(affect)) {
+		return false;
+	}
+	return affect.battleflag.intersects(flags);
+}
+
 template<>
 bool Affect<EApply>::removable() const {
 	// issue.affect-migration: curability is the kAfCurable battleflag (single source of truth),
@@ -1135,12 +1147,11 @@ void RemoveCurableAffects(CharData *ch) {
 // трогаться не должно было.
 bool RemoveDispellableAffects(CharData *ch) {
 	static const AffectFlags kRemovable{kAfCurable, kAfDispellable};
-	static const AffectFlags kKept{kAfCharmBond, kAfFromEquipment, kAfFromSet};
 	bool removed = false;
 	auto it = ch->affected.begin();
 	while (it != ch->affected.end()) {
 		const auto af = *it;
-		if (af->battleflag.intersects(kRemovable) && !af->battleflag.intersects(kKept)) {
+		if (af && SpellUnaffectCanTarget(*af, kRemovable)) {
 			EmitAffectEvent("affect_removed", ch, *af);
 			it = RemoveAffect(ch, it);
 			removed = true;

@@ -32,9 +32,10 @@ bool AffectMatchesFlags(const Affect<EApply>::shared_ptr &affect, const AffectFl
 }
 
 // True if the victim carries a removable affect of the given type (one matching `flags`).
+// issue.4492: волшебство вещей в отбор заклинательного снятия не входит.
 bool HasDispellableAffect(CharData *victim, EAffect affect_type, const AffectFlags &flags) {
 	for (const auto &aff : victim->affected) {
-		if (aff && aff->affect_type == affect_type && AffectMatchesFlags(aff, flags)) {
+		if (aff && aff->affect_type == affect_type && SpellUnaffectCanTarget(*aff, flags)) {
 			return true;
 		}
 	}
@@ -79,10 +80,22 @@ bool NotABuff(const Affect<EApply> &affect) {
 	return affects::AffectBuffKind(affect) != affects::EBuff::kYes;
 }
 
+// Заклинательное снятие не трогает волшебство надетого: иначе any_of="*" почти всегда
+// выбирает вещь, а накастованный аффект остаётся. Вытеснение при надевании идёт другим
+// фильтром (AnyInstance) и вещевые узлы снимает.
+bool SpellUnaffectInstance(const Affect<EApply> &affect) {
+	return !IsEquipmentAffectInstance(affect);
+}
+
+bool SpellUnaffectDebuffInstance(const Affect<EApply> &affect) {
+	return SpellUnaffectInstance(affect) && NotABuff(affect);
+}
+
 // Первый экземпляр типа, который снятие тронет; nullptr -- такого нет.
 const Affect<EApply> *FirstInstance(CharData *victim, EAffect affect_type, InstanceFilter instances) {
 	for (const auto &aff : victim->affected) {
-		if (aff && aff->affect_type == affect_type && instances(*aff)) {
+		if (aff && aff->affect_type == affect_type && instances(*aff)
+				&& !aff->battleflag.get(kAfCharmBond)) {
 			return aff.get();
 		}
 	}
@@ -106,9 +119,9 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 					 std::vector<RemovalCandidate> &out, const AffectFlags &flags, bool debuff_only = false) {
 	// debuff_only skips clear buffs (EBuff::kYes), so a friendly wildcard cleanse ("unweave")
 	// removes debuffs/ambiguous affects without stripping real buffs.
-	const InstanceFilter instances = debuff_only ? NotABuff : AnyInstance;
+	const InstanceFilter instances = debuff_only ? SpellUnaffectDebuffInstance : SpellUnaffectInstance;
 	const auto eligible = [&](const Affect<EApply>::shared_ptr &aff) {
-		return AffectMatchesFlags(aff, flags) && instances(*aff);
+		return aff && SpellUnaffectCanTarget(*aff, flags) && instances(*aff);
 	};
 	if (set.wildcard_any) {
 		EAffect pick_at = EAffect::kUndefined;
@@ -125,7 +138,8 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 	} else {
 		for (const auto affect_type : set.any_of.chars) {
 			if (HasDispellableAffect(victim, affect_type, flags)) {
-				out.push_back({.break_on_fail = set.breaking_by_failure, .affect_type = affect_type});
+				out.push_back({.break_on_fail = set.breaking_by_failure, .instances = instances,
+							   .affect_type = affect_type});
 				break;
 			}
 		}
@@ -140,7 +154,8 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 	} else {
 		for (const auto affect_type : set.all_of.chars) {
 			if (HasDispellableAffect(victim, affect_type, flags)) {
-				out.push_back({.break_on_fail = set.breaking_by_failure, .affect_type = affect_type});
+				out.push_back({.break_on_fail = set.breaking_by_failure, .instances = instances,
+							   .affect_type = affect_type});
 			}
 		}
 	}
@@ -151,7 +166,8 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 // Снимаются только экземпляры, прошедшие фильтр снятия: решение «снимать» принимается по одному
 // подходящему экземпляру (HasDispellableAffect), и без фильтра вместе с накастованным бафом улетали
 // бы врождённый аффект моба (battleflag пуст) и пакет призванного (kAfCharmBond). Вещевой экземпляр
-// снимается: он подавляется на предмете (SuppressSourceEquipmentAffect) и вернётся сам.
+// заклинание снятия не трогает (SpellUnaffectInstance); вытеснение при надевании снимает его само
+// и подавляет на предмете (SuppressSourceEquipmentAffect).
 static const AffectFlags kDispellableInstance{kAfCurable, kAfDispellable};
 
 void ReduceStackOrRemove(CharData *victim, EAffect affect_type, InstanceFilter instances = AnyInstance) {
@@ -265,11 +281,15 @@ void RemoveAffectAndAnnounce(CharData *ch, CharData *victim, EAffect affect_type
 	// actor: the retaliation is self-inflicted (no pk-aggro, no revenge rights, the bearer is never
 	// dragged into PvP). Only on the announced-dispel path (dispel magic / unaffect).
 	RunCharAffectTrigger(ch, affect_type, talents_actions::EActionTrigger::kDispell, ch);
-	// An item-conferred affect is suppressed on the item (auto-returns) instead of being lost.
-	SuppressSourceEquipmentAffect(victim, affect_type, competence, displaced);
+	// Подавление вещи -- только у вытеснения при надевании. Заклинательное снятие вещевой узел
+	// не трогает: иначе вместе с накастованным sanct погасло бы и кольцо того же типа.
+	if (displaced) {
+		SuppressSourceEquipmentAffect(victim, affect_type, competence, displaced);
+	}
 	ReduceStackOrRemove(victim, affect_type, instances);
-	// Остался экземпляр этого аффекта (врождённый, пакет призванного) -- эффект никуда не делся,
-	// рассказывать про «угасло» нельзя. Истечение по таймеру проверяет то же (NoLiveTwinLeft).
+	// Остался экземпляр этого аффекта (врождённый, пакет призванного, волшебство вещи) -- эффект
+	// никуда не делся, рассказывать про «угасло» нельзя. Истечение по таймеру проверяет то же
+	// (NoLiveTwinLeft).
 	if (IsAffected(victim, affect_type)) {
 		return;
 	}
@@ -310,7 +330,8 @@ bool DispelSucceeds(CharData *ch, CharData *victim, ESpell dispel_spell, EAffect
 	float *matched_potency = nullptr;
 	affects::EBuff buff_kind = affects::EBuff::kAmbiguous;
 	for (const auto &aff : victim->affected) {
-		if (aff && aff->affect_type == affect_type && instances(*aff)) {
+		if (aff && aff->affect_type == affect_type && instances(*aff)
+				&& !aff->battleflag.get(kAfCharmBond)) {
 			affect_potency = aff->potency;
 			matched_potency = &aff->potency;
 			buff_kind = affects::AffectBuffKind(*aff);
@@ -537,28 +558,6 @@ EStageResult RunCastUnaffects(CharData *ch, TTarget *target, ESpell spell_id,
 			if (!dup) { deduped.push_back(c); }
 		}
 		to_remove.swap(deduped);
-	}
-
-	// A non-violent unaffect (ally cleanse or self-cast) must not touch item-conferred affects --
-	// cleansing a friend's debuffs must not strip the buffs their gear grants. Char target only.
-	if constexpr (std::is_same_v<TTarget, CharData>) {
-		if (!MUD::Spell(spell_id).IsViolentAgainst(ch, target)) {
-			std::vector<RemovalCandidate> kept;
-			for (const auto &c : to_remove) {
-				bool from_equipment = false;
-				for (const auto &aff : target->affected) {
-					if (aff && aff->affect_type == c.affect_type
-							&& IS_SET(aff->battleflag, EAffFlag::kAfFromEquipment)) {
-						from_equipment = true;
-						break;
-					}
-				}
-				if (!from_equipment) {
-					kept.push_back(c);
-				}
-			}
-			to_remove.swap(kept);
-		}
 	}
 
 	if (!to_remove.empty()) {
