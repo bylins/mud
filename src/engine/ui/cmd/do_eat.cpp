@@ -192,7 +192,10 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 
 	}
 
-	if ((GET_OBJ_VAL(food, 3) == 1) && !privilege::IsImmortal(ch))    // The shit was poisoned !
+	// Отрава лежит в kLiquidPoison: старое val[3] переносится туда при загрузке (ConvertDrinkPoisonField).
+	if (food->get_type() == EObjType::kFood
+			&& food->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison) > 0
+			&& !privilege::IsImmortal(ch))    // The shit was poisoned !
 	{
 		SendMsgToChar("Однако, какой странный вкус!\r\n", ch);
 		act("$n закашлял$u и начал$g отплевываться.",
@@ -203,13 +206,13 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		af.modifier = 0;
 		af.location = EApply::kStr;
 		af.affect_type = EAffect::kPoisoned;
-		af.battleflag = {kAfSameTime};
+		af.battleflag = {kAfSameTime, kAfCurable};   // как у отравленного питья: "удалить яд" снимает
 		ImposeAffect(ch, af, false, false, false, false);
 		af.duration = CalcDuration(ch, ch, ESkill::kUndefined, amount == 1 ? amount : amount * 2, 0, 0, 0);
 		af.modifier = amount * 3;
 		af.location = EApply::kPoison;
 		af.affect_type = EAffect::kPoisoned;
-		af.battleflag = {kAfSameTime};
+		af.battleflag = {kAfSameTime, kAfCurable};
 		ImposeAffect(ch, af, false, false, false, false);
 		// отравленная еда -- сам виноват: у аффекта нет автора (caster_id остаётся 0)
 	}

@@ -13,9 +13,12 @@ namespace handlers {
 
 EStageResult AlterPoison(ActionContext &ctx) {
 	ObjData *obj = ctx.ovict;
-	if (!GET_OBJ_VAL(obj, 3) && (obj->get_type() == EObjType::kLiquidContainer
-			|| obj->get_type() == EObjType::kFountain || obj->get_type() == EObjType::kFood)) {
-		obj->set_val(3, 1);
+	// Отрава хранится в kLiquidPoison -- её читают питьё (TryDrinkPoison) и еда (do_eat), её же снимает
+	// "удалить яд". Прежняя запись в val[3] срабатывала только после перезагрузки предмета.
+	if (obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison) <= 0
+			&& (obj->get_type() == EObjType::kLiquidContainer
+				|| obj->get_type() == EObjType::kFountain || obj->get_type() == EObjType::kFood)) {
+		obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidPoison, 1);
 		obj->set_extra_flag(EObjFlag::kTransformed);   // issue #3618: отрава остается в вещи навсегда
 		return AlterMsg(ctx, ESpellMsg::kAlterObjToChar);
 	}
