@@ -168,7 +168,7 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	}
 	else if (source.owner_room)
 	{
-		ctx["owner"] = BuildRoomView(lua, LuaRoomView{GetRoomRnum(source.owner_room->vnum)}, runtime);
+		ctx["owner"] = BuildRoomView(lua, LuaRoomView{source.owner_room->vnum}, runtime);
 	}
 	else
 	{
@@ -213,11 +213,11 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	}
 	else if (source.owner_obj)
 	{
-		ctx["room"] = BuildRoomView(lua, LuaRoomView{runtime.owner_room}, runtime);
+		ctx["room"] = BuildRoomView(lua, MakeLuaRoomView(runtime.owner_room), runtime);
 	}
 	else if (source.owner_room)
 	{
-		ctx["room"] = BuildRoomView(lua, LuaRoomView{GetRoomRnum(source.owner_room->vnum)}, runtime);
+		ctx["room"] = BuildRoomView(lua, LuaRoomView{source.owner_room->vnum}, runtime);
 	}
 	else
 	{

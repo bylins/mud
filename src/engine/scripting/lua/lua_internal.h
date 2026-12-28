@@ -22,7 +22,8 @@ class ObjData;
 namespace lua_scripting {
 
 struct LuaRoomView {
-	RoomRnum room = kNowhere;
+	RoomVnum vnum = kNowhere;
+	mutable RoomRnum cached_rnum = kNowhere;
 };
 
 struct LuaEntityHandle {
@@ -36,7 +37,7 @@ struct LuaEntityHandle {
 
 	LuaEntityType type;
 	long char_uid = 0;
-	RoomRnum required_room = kNowhere;
+	RoomVnum required_room_vnum = kNowhere;
 	object_id_t obj_id = 0;
 	RoomVnum room_vnum = kNowhere;
 };
@@ -130,6 +131,9 @@ CharData *ResolveChar(const LuaEntityHandle &handle);
 bool GetLuaSkillId(const sol::object &value, ESkill &skill_id);
 bool GetLuaSpellId(const sol::object &value, ESpell &spell_id);
 ObjData *ResolveObj(const LuaEntityHandle &handle);
+std::optional<LuaEntityHandle> GetLuaEntityHandle(const sol::object &entity);
+RoomRnum ResolveLuaRoomRnum(const LuaRoomView &view);
+LuaRoomView MakeLuaRoomView(RoomRnum room);
 bool IsValidRoom(const LuaRoomView &view);
 std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &target);
 int GetTriggerVnum(const Trigger *trigger);
