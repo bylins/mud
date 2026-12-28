@@ -25,6 +25,7 @@ namespace animate_dead {
 enum class EScaleMode { kAdd, kMult };
 
 // One scaled stat: stat = add ? proto + round(beta*C) : proto * (1 + beta*C), then bounded by cap.
+// The loader reads mode for hp only; every other stat is always kAdd.
 struct StatScale {
 	double beta = 0.0;
 	EScaleMode mode = EScaleMode::kAdd;

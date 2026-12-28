@@ -54,16 +54,16 @@ in game. Changes take effect immediately for **newly** raised undead.
         <cost corpse_max_level="5" min_rating="0" />
         <scaling>
             <hp           beta="0.25" mode="mult" cap="2.0" />
-            <damage_dice  beta="1.5"  mode="add"  cap="25" />
-            <damage_size  beta="0"    mode="add" />       <!-- die size (dN); 0 = off -->
-            <damage_bonus beta="0"    mode="add" />       <!-- flat +B added to every hit (damroll) -->
-            <hitroll      beta="0"    mode="add" />
-            <ac           beta="0"    mode="add" />       <!-- lower AC = better; set cap= for a lower bound -->
-            <skills       beta="0"    mode="add"  cap="200" />
-            <saving       beta="0"    mode="add" />       <!-- all 4 saves; lower = better -->
-            <armor        beta="0"    mode="add" />
-            <luck         beta="0"    mode="add" />
-            <initiative   beta="0"    mode="add" />
+            <damage_dice  beta="1.5"  cap="25" />
+            <damage_size  beta="0" />       <!-- die size (dN); 0 = off -->
+            <damage_bonus beta="0" />       <!-- flat +B added to every hit (damroll) -->
+            <hitroll      beta="0" />
+            <ac           beta="0" />       <!-- lower AC = better; set cap= for a lower bound -->
+            <skills       beta="0"  cap="200" />
+            <saving       beta="0" />       <!-- all 4 saves; lower = better -->
+            <armor        beta="0" />
+            <luck         beta="0" />
+            <initiative   beta="0" />
         </scaling>
     </creature>
 
@@ -172,8 +172,8 @@ parameters:
 | Attribute | Meaning |
 |---|---|
 | `beta` | Scaling coefficient. `0` = the stat is unchanged (taken from the prototype). |
-| `mode` | `add` — an addition; `mult` — a multiplier (see the formulas below). |
-| `cap` | Bound on the result. **`cap="0"` or an absent cap = no cap** (unbounded). For `mode="mult"` the cap is the **maximum multiplier** (`value ≤ prototype × cap`); for `mode="add"` it is an absolute **ceiling** for "growing" stats and a **floor** for "shrinking" ones (AC, saves). |
+| `mode` | Only on `hp`: `add` (default) — an addition; `mult` — a multiplier (see the formulas below). Every other stat is always additive and has no `mode`. |
+| `cap` | Bound on the result. **`cap="0"` or an absent cap = no cap** (unbounded). For `hp` with `mode="mult"` the cap is the **maximum multiplier** (`value ≤ prototype × cap`); otherwise it is an absolute **ceiling** for "growing" stats and a **floor** for "shrinking" ones (AC, saves). |
 
 Scaled stats:
 
@@ -196,8 +196,8 @@ These affects are invisible to the player, cannot be removed, and last as long a
 **Formulas.** Let `C` be the competence (see section 8):
 
 - "Growing" stats (`hitroll`, `armor`, `luck`, `initiative`, `skills`, `damage_dice`, `damage_size`,
-  `damage_bonus`), `mode="add"`: `value = prototype + round(beta · C)`, then bounded above by `cap`.
-- "Shrinking" stats (`ac`, `saving`), where lower = better, `mode="add"`:
+  `damage_bonus`): `value = prototype + round(beta · C)`, then bounded above by `cap`.
+- "Shrinking" stats (`ac`, `saving`), where lower = better:
   `value = prototype − round(beta · C)`, then bounded below by `cap`.
 - Health `hp`, `mode="mult"`: `value = prototype × min(1 + beta · C, cap)` — the cap limits the
   **multiplier** (e.g. `cap="2.0"` ⇒ never above 2× the prototype). It preserves tier proportions.
@@ -205,7 +205,7 @@ These affects are invisible to the player, cannot be removed, and last as long a
   `damnodice` / `damsizedice`).
 
 The config's seed values: `hp beta=0.25 mode=mult cap=2.0` (up to +25% · C, ceiling 2× the prototype —
-≈ the pre-rework maximum) and `damage_dice beta=1.5 mode=add cap=25`. `damage_size`, `damage_bonus`
+≈ the pre-rework maximum) and `damage_dice beta=1.5 cap=25`. `damage_size`, `damage_bonus`
 and the other combat stats ship **off** (`beta=0`) — enable and tune them as you like.
 
 ### 8. What the competence `C` is
@@ -312,8 +312,8 @@ its own and is reloaded only by `reload all`.
     <cost corpse_min_level="26" corpse_max_level="127" min_rating="0" />
     <scaling>
         <hp          beta="0.12"  mode="mult" cap="4.0" />
-        <damage_dice beta="0.624" mode="add"  cap="33" />
-        <hitroll     beta="0.3"   mode="add"  cap="30" />
+        <damage_dice beta="0.624"  cap="33" />
+        <hitroll     beta="0.3"  cap="30" />
         <!-- everything else beta="0" -->
     </scaling>
 </creature>

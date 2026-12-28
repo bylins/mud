@@ -2,8 +2,9 @@
   issue.animate-dead: Vedun editor scheme for cfg/mechanics/animate_dead.xml. Each <creature>
   is a construct tier keyed by integer vnum (ladder order, weakest -> strongest). <control> is
   the global headcount budget. <scaling> holds one child per scaled stat; beta is the per-C
-  factor, mode is add|mult, cap bounds the result (mult=max multiplier, add=ceiling/floor; cap=0=no cap). Optional sidecar; undeclared nodes degrade
-  to plain strings and are validated on save by the loader.
+  factor, cap bounds the result (cap=0 = no cap). Only <hp> takes mode=add|mult (mult: cap is the
+  max multiplier); every other stat is always additive, its cap a ceiling (ac/saving: a floor).
+  Optional sidecar; undeclared nodes degrade to plain strings and are validated on save by the loader.
 -->
 <scheme>
 	<tag name="animate_dead" desc="Warlock construct (animate-dead) parameters">
@@ -55,57 +56,47 @@
 	</tag>
 	<tag name="hp" desc="Max HP (mode=mult keeps tier proportions)">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="mode" type="enum" enum="EScaleMode" desc="mult: proto * (1 + beta*C); add (default): proto + beta*C"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add: ceiling"/>
 	</tag>
-	<tag name="damage_dice" desc="Number of damage dice (mode=add)">
+	<tag name="damage_dice" desc="Number of damage dice">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the ceiling of the result"/>
 	</tag>
-	<tag name="damage_size" desc="Damage die size / magnitude (mode=add)">
+	<tag name="damage_size" desc="Damage die size / magnitude">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the ceiling of the result"/>
 	</tag>
-	<tag name="damage_bonus" desc="Flat damage bonus +B every hit / damroll (mode=add)">
+	<tag name="damage_bonus" desc="Flat damage bonus +B every hit / damroll">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the ceiling of the result"/>
 	</tag>
 	<tag name="hitroll" desc="Hitroll (higher = better)">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the ceiling of the result"/>
 	</tag>
 	<tag name="ac" desc="Armor class (lower = better; cap = best/lowest)">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the floor (best, lowest) of the result"/>
 	</tag>
 	<tag name="skills" desc="Every prototype skill, uniform (higher = better)">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the ceiling of the result"/>
 	</tag>
 	<tag name="saving" desc="All saving throws (lower = better; cap = best/lowest)">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the floor (best, lowest) of the result"/>
 	</tag>
 	<tag name="armor" desc="Armour value (higher = better)">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the ceiling of the result"/>
 	</tag>
 	<tag name="luck" desc="Luck (higher = better)">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the ceiling of the result"/>
 	</tag>
 	<tag name="initiative" desc="Initiative (higher = better)">
 		<attr name="beta" type="double" desc="Per-unit-of-C factor (0 = off)"/>
-		<attr name="mode" type="enum" enum="EScaleMode" desc="add | mult"/>
-		<attr name="cap" type="double" desc="cap=0/absent = no cap; mult: max multiplier (proto*cap); add up: ceiling, down (ac/saving): floor"/>
+		<attr name="cap" type="double" desc="cap=0/absent = no cap; otherwise the ceiling of the result"/>
 	</tag>
 </scheme>
