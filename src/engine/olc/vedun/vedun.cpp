@@ -18,6 +18,8 @@
 #include "engine/olc/vedun/enum_registry.h"   // EnumRegistry / RegisterEditorEnums
 #include "engine/olc/vedun/value_check.h"     // CheckValue
 #include "engine/olc/vedun/vedun_help.h"      // Help(): what a list value means
+#include "engine/olc/vedun/editor_settings.h"  // Settings(): cfg/vedun_editor.xml
+#include "gameplay/magic/action_estimate.h"   // e) estimate
 #include "utils/utf8.h"                        // utf8::remove_unsafe
 #include "utils/mud_string.h"                 // two_arguments
 #include "utils/utils_string.h"               // str_cmp (case-insensitive)
@@ -217,10 +219,6 @@ void StyleColumns(table_wrapper::Table &table) {
 	table.column(2).set_cell_content_fg_color(table_wrapper::color::kLightWhite);
 }
 
-// Enums up to this size are listed inline when editing; larger ones (ESpell ~268, ESkill ~96)
-// would flood the screen, so the prompt points at "?" for a paged list instead.
-constexpr std::size_t kInlineEnumLimit = 100;
-
 // Fill a 4-column grid with an enum's members (numbered for a single-pick enum) and decorate it.
 void FillEnumGrid(CharData *ch, const std::vector<EnumMember> &members, bool numbered,
 				  table_wrapper::Table &table) {
@@ -248,7 +246,8 @@ void ShowEnumChoices(CharData *ch, const std::string &enum_type, bool numbered) 
 	if (members == nullptr || members->empty()) {
 		return;
 	}
-	if (members->size() > kInlineEnumLimit) {
+	// A long list (ESpell ~268) would flood the screen: the prompt points at "?" for a paged list.
+	if (members->size() > Settings().inline_enum_limit) {
 		SendMsgToChar(fmt::format("(&c{}&n has {} values -- type &W?&n for the full list, or type the token name)\r\n",
 			RawText(enum_type), members->size()), ch);
 		return;
@@ -559,6 +558,26 @@ void ShowSpellInfoForCurrent(DescriptorData *d) {
 	page_string(d, out.str());
 }
 
+// What the element's actions would do for the casters of vedun_editor.xml, from the element as it is
+// now (unsaved edits count).
+void ShowEstimate(DescriptorData *d) {
+	const auto &s = *d->vedun_session;
+	if (!action_estimate::HasEstimate(s.path.front())) {
+		SendMsgToChar("Nothing to estimate here: the element has no actions or applies.\r\n", d->character.get());
+		return;
+	}
+	const auto &settings = Settings();
+	action_estimate::Inputs in;
+	for (const auto &p : settings.profiles) {
+		in.casters.push_back({p.stat, p.skill});
+	}
+	in.spread = settings.spread;
+	in.chain_amounts = settings.chain_amounts;
+	in.chain_affects = settings.chain_affects;
+	in.fallback_roll = &settings.affect_roll;
+	page_string(d, action_estimate::Estimate(s.path.front(), in));
+}
+
 // browse selection number, so the user can type it directly afterwards. Read-only.
 void ListChildrenFull(DescriptorData *d) {
 	auto *ch = d->character.get();
@@ -655,6 +674,9 @@ void Render(DescriptorData *d) {
 	const bool can_add = !AddableChildren(s).empty();
 	const bool has_kids = !kids.empty();
 	std::string menu = "&Wl&n) list   &Wp&n) print";
+	if (action_estimate::HasEstimate(s.path.front())) {
+		menu += "   &We&n) estimate";
+	}
 	if (can_add) {
 		menu += "   &Wa&n) add child";
 	}
@@ -1124,6 +1146,10 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 	}
 	if (*arg == 'p' || *arg == 'P') {
 		ShowElement(d);
+		return;
+	}
+	if (*arg == 'e' || *arg == 'E') {
+		ShowEstimate(d);
 		return;
 	}
 	// "?": what this tag, its attributes and children are for. "? N": what row N is for -- an

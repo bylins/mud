@@ -2028,34 +2028,39 @@ bool GetAffectNumByName(const std::string &affName, EAffect &result) {
 // the unit (PC: convert hours to player-affect ticks; NPC: raw).
 // skill_id == kUndefined skips the skill bonus -- used for flat durations and for spells without
 // a <potency_roll>. min/max keep the OLD-style "0 means no clamp on that side" semantics.
-int CalcDuration(CharData *caster, CharData *victim, ESkill skill_id,
-				 int base, unsigned skill_divisor, int min, int max, int skill_override, bool raw_rounds) {
-	// issue.vampirism-haste: raw_rounds keeps the value in combat-round units (as for NPCs) instead of
-	// converting hours->ticks for PCs -- used by battle-decrementing affects, which are round-measured.
-	const bool no_convert = victim->IsNpc() || raw_rounds;
+int CalcDurationForSkill(ESkill skill_id, int skill, int base, unsigned skill_divisor, int min, int max) {
 	// Отрицательную базу считаем нулевой. Пока base был unsigned, минус от вызывающего (скажем,
 	// number(1, 31 - тело) у кровотечения при теле выше 31) превращался в четыре миллиарда, и аффект
 	// получал вечный срок -- в списке у игрока светилось "35790110 часов".
 	base = std::max(0, base);
 	if (skill_divisor == 0 && min == 0 && max == 0) {
-		return (no_convert ? base : (base * kSecsPerMudHour / kSecsPerPlayerAffect));
+		return base;
 	}
-	// issue.potion-hotfix: skill_override >= 0 (a potion) scales off the potion MAKER's stored skill;
-	// override < 0 = a live cast (the caster's skill); kUndefined skill = flat (no scaling).
+	// kUndefined skill = flat (no scaling).
 	const int skill_bonus =
-		(skill_id == ESkill::kUndefined) ? 0
-		: (skill_override >= 0) ? CalcDurationSkillBonusForValue(skill_override, skill_divisor)
-		: CalcDurationSkillBonus(caster, skill_id, skill_divisor);
-	int total = static_cast<int>(base) + skill_bonus;   // Option A: min/max bound the TOTAL
+		(skill_id == ESkill::kUndefined) ? 0 : CalcDurationSkillBonusForValue(skill, skill_divisor);
+	int total = base + skill_bonus;   // Option A: min/max bound the TOTAL
 	const int default_max = (skill_divisor == 0)
-		? static_cast<int>(base)
-		: static_cast<int>(base) + abilities::kNoviceSkillThreshold / static_cast<int>(skill_divisor);
+		? base
+		: base + abilities::kNoviceSkillThreshold / static_cast<int>(skill_divisor);
 	const int hi = std::max(min, (max > 0) ? max : default_max);   // never below the min floor
 	if (min > 0) {
 		total = std::max(total, min);
 	}
 	total = std::min(total, hi);
-	const auto duration = static_cast<unsigned>(std::max(0, total));
+	return std::max(0, total);
+}
+
+int CalcDuration(CharData *caster, CharData *victim, ESkill skill_id,
+				 int base, unsigned skill_divisor, int min, int max, int skill_override, bool raw_rounds) {
+	// issue.vampirism-haste: raw_rounds keeps the value in combat-round units (as for NPCs) instead of
+	// converting hours->ticks for PCs -- used by battle-decrementing affects, which are round-measured.
+	const bool no_convert = victim->IsNpc() || raw_rounds;
+	// issue.potion-hotfix: skill_override >= 0 (a potion) scales off the potion MAKER's stored skill;
+	// override < 0 = a live cast (the caster's skill).
+	const int skill = (skill_id == ESkill::kUndefined) ? 0
+		: (skill_override >= 0) ? skill_override : GetSkill(caster, skill_id);
+	const int duration = CalcDurationForSkill(skill_id, skill, base, skill_divisor, min, max);
 	return (no_convert ? duration : (duration * kSecsPerMudHour / kSecsPerPlayerAffect));
 }
 

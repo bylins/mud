@@ -15,6 +15,10 @@
 #include "gameplay/abilities/ability_resources.h"
 #include "utils/accum_profiler.h"
 
+int PointsAmount(const talents_actions::Points::Amount &a, double competence, double noise_dev) {
+	return CalcNoisyAmount(a.min, a.beta * competence, a.weight, /*cap*/ 0, noise_dev);
+}
+
 namespace {
 // One row of the category dispatch table; a category whose Amount is not present is skipped.
 struct PointsCategory {
@@ -40,7 +44,7 @@ const char *PointsCatName(points_intensity::ECategory cat) {
 // npc_coeff for NPCs (heal defaults to 1.0 ~ +100% for mobs; other categories to 0).
 auto MakeAmountCalculator(const CharData *ch, double competencies, double bonus_mod, double noise_z) {
 	return [ch, competencies, bonus_mod, noise_z](const talents_actions::Points::Amount &a) -> int {
-		int v = CalcNoisyAmount(a.min, a.beta * competencies, a.weight, /*cap*/ 0, noise_z);
+		int v = PointsAmount(a, competencies, noise_z);
 		v += static_cast<int>(v * bonus_mod);
 		if (ch->IsNpc()) {
 			v += static_cast<int>(v * a.npc_coeff);

@@ -18,7 +18,6 @@
 
 namespace talents_actions {
 
-namespace {
 // issue.vedun-print: token names for the internal action enums (mirror the parser below and the
 // enum order in talents_actions.h) so "show spell" prints e.g. kTarMinions rather than the raw 7.
 const char *ActionTargetName(EActionTarget t) {
@@ -49,6 +48,8 @@ const char *ActionBaseName(EActionBase b) {
 	}
 	return "?";
 }
+
+namespace {
 
 const char *AreaDistributionName(EAreaDistribution d) {
 	switch (d) {
@@ -767,8 +768,15 @@ void AlterObj::Print(CharData */*ch*/, std::ostringstream &buffer) const {
 // historical skill-scaled-dice count + an optional secondary-stat nudge.
 // stat_coeff is the cast potency roll's stat coefficient; stat_weight=0 -> exactly the old count.
 int Area::CalcTargetsQuantity(const int skill, const double stat_coeff) const {
-	const int bonus = RollDices(skill / skill_divisor, dice_size)
-			+ static_cast<int>(std::ceil(stat_weight * stat_coeff));
+	return TargetsForDice(RollDices(DiceCount(skill), dice_size), stat_coeff);
+}
+
+int Area::DiceCount(const int skill) const {
+	return skill / skill_divisor;
+}
+
+int Area::TargetsForDice(const int dice_total, const double stat_coeff) const {
+	const int bonus = dice_total + static_cast<int>(std::ceil(stat_weight * stat_coeff));
 	// max <= 0 -> no upper limit on the bonus.
 	return min_targets + (max_targets > 0 ? std::min(bonus, max_targets) : bonus);
 }
@@ -1158,6 +1166,12 @@ void Actions::Print(CharData *ch, std::ostringstream &buffer) const {
 }
 
 void Actions::Build(parser_wrapper::DataNode &node) {
+	if (const std::string error = TryBuild(node); !error.empty()) {
+		err_log("Incorrect value '%s' in '%s'.", error.c_str(), node.GetName());
+	}
+}
+
+std::string Actions::TryBuild(parser_wrapper::DataNode &node) {
 	std::vector<Action> list;
 	for (auto &action: node.Children()) {
 		try {
@@ -1165,11 +1179,11 @@ void Actions::Build(parser_wrapper::DataNode &node) {
 			ParseAction(parsed, action);
 			list.push_back(std::move(parsed));
 		} catch (std::exception &e) {
-			err_log("Incorrect value '%s' in '%s'.", e.what(), node.GetName());
-			return;
+			return e.what();
 		}
 	}
 	list_ = std::move(list);
+	return "";
 }
 
 /*

@@ -618,6 +618,10 @@ struct Area : public IAction {
 	//                    + ceil(stat_weight*stat_coeff), max). The bonus (incl. the stat term)
 	// is capped at max, so the total ranges [min, min+max] -- the historical semantics.
 	[[nodiscard]] int CalcTargetsQuantity(int skill, double stat_coeff) const;
+	// The two halves of CalcTargetsQuantity: how many dice a skill rolls, and the count for a given dice
+	// total. The Vedun estimate feeds TargetsForDice the lowest and highest totals.
+	[[nodiscard]] int DiceCount(int skill) const;
+	[[nodiscard]] int TargetsForDice(int dice_total, double stat_coeff) const;
 	// Per-target coefficient f_j (1-based j of n). decay_eff lets the caller pass the
 	// kMultipleCast-softened rate. Always in [0,1] and non-increasing (never amplifies).
 	[[nodiscard]] double DistributionCoeff(int j, int n, double decay_eff) const;
@@ -1048,6 +1052,9 @@ class Actions {
 
  public:
 	void Build(parser_wrapper::DataNode &node);
+	// Build without logging: returns why the list could not be read ("" = read). On an error the
+	// actions are left as they were -- a spell whose one action is broken loses all of them.
+	[[nodiscard]] std::string TryBuild(parser_wrapper::DataNode &node);
 	// Parse a spell-level <caster_conditions> block (issue.spell-unification) into
 	// `out`: <blocking>/<required> children with <align>/<affect_flags> tags. Static
 	// because it fills a SpellInfo-level member, not an Actions instance.
@@ -1093,6 +1100,9 @@ class Actions {
 // types of <type val> / <element type>, the categories of <trigger category>, and the mob and
 // extra flags a <blocking>/<required> gate may name.
 [[nodiscard]] std::vector<std::string> ActionTargetNames();
+// The data tokens of an action's target and base (kTarFoes, kDamage...).
+[[nodiscard]] const char *ActionTargetName(EActionTarget t);
+[[nodiscard]] const char *ActionBaseName(EActionBase b);
 [[nodiscard]] std::vector<std::string> HitFlagNames();
 [[nodiscard]] std::vector<std::string> DmgTypeNames();
 [[nodiscard]] std::vector<std::string> PointsCategoryNames();

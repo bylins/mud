@@ -78,6 +78,7 @@
 #include "gameplay/crafting/item_creation.h"
 #include "gameplay/core/basic_values.h"
 #include "engine/olc/vedun/vedun_help.h"
+#include "engine/olc/vedun/editor_settings.h"
 
 namespace cfg_manager {
 
@@ -198,6 +199,7 @@ CfgManager::CfgManager() {
 		{"mob_classes", CfgDir::kRoot, [] { return MakeLoader<mob_classes::MobClassesLoader>(); }},
 		{"privilege", CfgDir::kRoot, [] { return MakeLoader<privilege::PrivilegeLoader>(); }},
 		{"vedun_help", CfgDir::kMessagesRu, [] { return MakeLoader<vedun::VedunHelpLoader>(); }},
+		{"vedun_editor", CfgDir::kRoot, [] { return MakeLoader<vedun::EditorSettingsLoader>(); }},
 	};
 	for (const auto &reg : registry) {
 		const auto [it, inserted] = loaders_.emplace(std::string(reg.name),

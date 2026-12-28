@@ -1286,6 +1286,7 @@ void BootMudDataBase() {
 
 	boot_profiler.next_step("Linting editor schemes.");
 	MUD::CfgManager().LoadCfg("vedun_help");
+	MUD::CfgManager().LoadCfg("vedun_editor");
 	vedun::LintSchemes();
 
 	boot_profiler.next_step("Loading points intensity cfg.");

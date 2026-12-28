@@ -234,6 +234,16 @@ The texts say what the engine *does*, so they are part of the code:
 The lists themselves are registered in `src/engine/olc/vedun/enum_registry.cpp`. Texts are Russian;
 another language gets its own copy of the file in `messages/<lang>/`.
 
+### Vedun estimate (`e) estimate`)
+The editor estimates what a spell's or an affect's actions do for the casters listed in
+`cfg/vedun_editor.xml` (`src/gameplay/magic/action_estimate.cpp`). It has no formulas of its own: it
+calls the same functions the cast stages call — `DamageAmount`, `PointsAmount`, `MaxExtraHits`
+(`magic_utils.h`), `ComputeApplyModifier`, `CalcDurationForSkill` (`affect_data.h`),
+`DispelThreshold` (`magic.h`), `Area::DiceCount`/`TargetsForDice`, `affects::ParseAffectApply`.
+When you change how a cast computes an amount, change it **inside** these functions, not around
+their call in the stage — otherwise the estimate silently shows the old numbers. A new kind of
+action gets its rows in `action_estimate.cpp`; until then the estimate says it has nothing to show.
+
 ### Adding a DG Script Trigger Type
 1. Define trigger constant in `src/engine/scripting/dg_scripts.h`
 2. Add trigger handling in appropriate file (`dg_mobcmd.cpp`, `dg_objcmd.cpp`, `dg_wldcmd.cpp`)

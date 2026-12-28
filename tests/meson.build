@@ -10,6 +10,7 @@ test_sources = files(
     'vedun.element_find.cpp',
     'vedun.value_check.cpp',
     'vedun.help.cpp',
+    'vedun.estimate.cpp',
     'msg_container.cdata.cpp',
     'guilds.loader.cpp',
     'feats.conditions.cpp',

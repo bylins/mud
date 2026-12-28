@@ -116,6 +116,8 @@ void DoReload(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		MUD::CfgManager().ReloadCfg("cities");
 	} else if (!str_cmp(target, "vedunhelp")) {
 		MUD::CfgManager().ReloadCfg("vedun_help");
+	} else if (!str_cmp(target, "vedun")) {
+		MUD::CfgManager().ReloadCfg("vedun_editor");
 	} else if (!str_cmp(target, "regions")) {
 		MUD::CfgManager().ReloadCfg("region_msg");
 		MUD::CfgManager().ReloadCfg("regions");
