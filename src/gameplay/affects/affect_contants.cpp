@@ -961,7 +961,7 @@ void AffectsLoader::Load(parser_wrapper::DataNode data) { ValidateAffectRegistry
 void AffectsLoader::Reload(parser_wrapper::DataNode data) { ValidateAffectRegistry(data); BuildAffectFlagTable(data); }
 
 // issue.vedun-editor: in-game editing of cfg/affects/affects.xml.
-std::string AffectsLoader::EditableWhat() const { return "affects"; }
+std::string AffectsLoader::EditableWhat() const { return "affect"; }
 
 std::vector<cfg_manager::EditableElement> AffectsLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;

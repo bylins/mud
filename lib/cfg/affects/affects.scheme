@@ -1,5 +1,5 @@
 <!--
-  issue.vedun-editor: editor scheme for cfg/affects.xml (`vedun affects`). OPTIONAL sidecar - it
+  issue.vedun-editor: editor scheme for cfg/affects.xml (`vedun affect`). OPTIONAL sidecar - it
   describes field types, bounds and help so the Vedun editor shows enum pick-lists / numeric ranges
   instead of bare strings, and the loader's Validate rejects bad values on save. Any tag/attribute not
   declared here degrades to a plain string field (still validated on save by AffectsLoader::Validate).

@@ -223,7 +223,7 @@ static int FirstFreeRecipeVnum() {
 	return v;
 }
 
-std::string ItemCreationLoader::EditableWhat() const { return "makeitems"; }
+std::string ItemCreationLoader::EditableWhat() const { return "makeitem"; }
 
 std::vector<cfg_manager::EditableElement> ItemCreationLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;
