@@ -120,6 +120,11 @@ CharData *GetLuaCharFromObject(const sol::object &entity, LuaRuntimeContext)
 
 } // namespace
 
+std::optional<LuaEntityHandle> GetLuaEntityHandle(const sol::object &entity)
+{
+	return GetViewHandle(entity);
+}
+
 // Имя или номер умения/заклинания из Lua; нужны и в lua_char_fields.cpp.
 bool GetLuaSkillId(const sol::object &value, ESkill &skill_id)
 {

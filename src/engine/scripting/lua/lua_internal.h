@@ -130,6 +130,7 @@ CharData *ResolveChar(const LuaEntityHandle &handle);
 bool GetLuaSkillId(const sol::object &value, ESkill &skill_id);
 bool GetLuaSpellId(const sol::object &value, ESpell &spell_id);
 ObjData *ResolveObj(const LuaEntityHandle &handle);
+std::optional<LuaEntityHandle> GetLuaEntityHandle(const sol::object &entity);
 bool IsValidRoom(const LuaRoomView &view);
 std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &target);
 int GetTriggerVnum(const Trigger *trigger);

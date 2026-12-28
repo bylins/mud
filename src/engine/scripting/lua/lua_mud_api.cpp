@@ -35,6 +35,7 @@
 #include <map>
 #include <optional>
 #include <sstream>
+#include <charconv>
 
 namespace lua_scripting {
 namespace {
@@ -263,6 +264,116 @@ ObjData *FindObjById(const sol::object &id)
 
 	const auto obj = world_objects.find_by_uid(static_cast<object_id_t>(value));
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
+}
+
+std::string FormatLuaUid(const LuaEntityHandle &handle)
+{
+	switch (handle.type)
+	{
+		case LuaEntityHandle::LuaEntityType::Char:
+			return std::string(1, UID_CHAR) + std::to_string(handle.char_uid);
+		case LuaEntityHandle::LuaEntityType::Obj:
+			return std::string(1, UID_OBJ) + std::to_string(handle.obj_id);
+		case LuaEntityHandle::LuaEntityType::Room:
+			return std::string(1, UID_ROOM) + std::to_string(kRoomToBase + handle.room_vnum);
+	}
+	return {};
+}
+
+std::optional<std::pair<LuaEntityHandle::LuaEntityType, long>> ParseLuaUid(const sol::object &value)
+{
+	if (!value.is<std::string>())
+	{
+		return std::nullopt;
+	}
+
+	const std::string text = value.as<std::string>();
+	if (text.size() < 2)
+	{
+		return std::nullopt;
+	}
+
+	LuaEntityHandle::LuaEntityType type;
+	switch (text[0])
+	{
+		case UID_CHAR: type = LuaEntityHandle::LuaEntityType::Char; break;
+		case UID_OBJ: type = LuaEntityHandle::LuaEntityType::Obj; break;
+		case UID_ROOM: type = LuaEntityHandle::LuaEntityType::Room; break;
+		default: return std::nullopt;
+	}
+
+	long number = 0;
+	const char *begin = text.data() + 1;
+	const char *end = text.data() + text.size();
+	const auto parsed = std::from_chars(begin, end, number);
+	if (parsed.ec != std::errc() || parsed.ptr != end || number <= 0)
+	{
+		return std::nullopt;
+	}
+
+	return std::make_pair(type, number);
+}
+
+const char *GetLuaUidTypeName(const LuaEntityHandle::LuaEntityType type)
+{
+	switch (type)
+	{
+		case LuaEntityHandle::LuaEntityType::Char: return "char";
+		case LuaEntityHandle::LuaEntityType::Obj: return "obj";
+		case LuaEntityHandle::LuaEntityType::Room: return "room";
+	}
+	return nullptr;
+}
+
+bool IsLuaEntity(const sol::object &value, const LuaEntityHandle::LuaEntityType type)
+{
+	const auto handle = GetLuaEntityHandle(value);
+	return handle && handle->type == type;
+}
+
+sol::object WhatIsLuaUid(sol::state &lua, const sol::object &value)
+{
+	const auto parsed = ParseLuaUid(value);
+	if (!parsed)
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	const char *type_name = GetLuaUidTypeName(parsed->first);
+	if (!type_name)
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	return sol::make_object(lua, std::string(type_name));
+}
+
+sol::object ResolveLuaUid(sol::state &lua, const LuaRuntimeContext runtime, const sol::object &value)
+{
+	const auto parsed = ParseLuaUid(value);
+	if (!parsed)
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+
+	switch (parsed->first)
+	{
+		case LuaEntityHandle::LuaEntityType::Char:
+			return BuildCharView(lua, ResolveCharacterByUid(parsed->second), runtime);
+
+		case LuaEntityHandle::LuaEntityType::Obj:
+			return BuildObjView(lua, FindObjById(sol::make_object(lua, parsed->second)), runtime);
+
+		case LuaEntityHandle::LuaEntityType::Room:
+		{
+			const long vnum = parsed->second - kRoomToBase;
+			if (vnum <= 0 || vnum > std::numeric_limits<int>::max())
+			{
+				return sol::make_object(lua, sol::lua_nil);
+			}
+			return BuildRoomViewByVnum(lua, sol::make_object(lua, static_cast<int>(vnum)), runtime);
+		}
+	}
+
+	return sol::make_object(lua, sol::lua_nil);
 }
 
 ObjData *GetObjArgument(const sol::object &object)
@@ -1268,6 +1379,26 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	mud["charByUid"] = [&lua, runtime](const sol::object &uid) {
 		return BuildCharView(lua, FindCharByUid(uid), CurrentRuntime(runtime));
+	};
+	mud["getUid"] = [&lua](const sol::object &entity) -> sol::object {
+		const auto handle = GetLuaEntityHandle(entity);
+		if (handle) return sol::make_object(lua, FormatLuaUid(*handle));
+		else return sol::make_object(lua, sol::lua_nil);
+	};
+	mud["whatIs"] = [&lua](const sol::object &value) -> sol::object {
+		return WhatIsLuaUid(lua, value);
+	};
+	mud["resolveUid"] = [&lua, runtime](const sol::object &value) -> sol::object {
+		return ResolveLuaUid(lua, CurrentRuntime(runtime), value);
+	};
+	mud["isChar"] = [](const sol::object &value) {
+		return IsLuaEntity(value, LuaEntityHandle::LuaEntityType::Char);
+	};
+	mud["isObj"] = [](const sol::object &value) {
+		return IsLuaEntity(value, LuaEntityHandle::LuaEntityType::Obj);
+	};
+	mud["isRoom"] = [](const sol::object &value) {
+		return IsLuaEntity(value, LuaEntityHandle::LuaEntityType::Room);
 	};
 	mud["objById"] = [&lua, runtime](const sol::object &id) {
 		return BuildObjView(lua, FindObjById(id), CurrentRuntime(runtime));
