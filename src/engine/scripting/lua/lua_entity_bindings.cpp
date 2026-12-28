@@ -330,7 +330,7 @@ bool DetachLuaTrigger(Script *script, int vnum)
 
 ObjData *LoadObjToRoom(ObjVnum vnum, RoomRnum room)
 {
-	if (!IsValidRoom(LuaRoomView{room}))
+	if (!IsValidRoom(MakeLuaRoomView(room)))
 	{
 		return nullptr;
 	}
@@ -359,7 +359,7 @@ ObjData *LoadObjToRoom(ObjVnum vnum, RoomRnum room)
 
 CharData *LoadMobToRoom(MobVnum vnum, RoomRnum room)
 {
-	if (!IsValidRoom(LuaRoomView{room}))
+	if (!IsValidRoom(MakeLuaRoomView(room)))
 	{
 		return nullptr;
 	}
@@ -892,7 +892,7 @@ bool TeleportChar(const LuaEntityHandle &handle, const sol::object &room)
 {
 	auto *ch = ResolveChar(handle);
 	const auto room_rnum = GetRoomFromLua(room);
-	if (!ch || !IsValidRoom(LuaRoomView{room_rnum}))
+	if (!ch || !IsValidRoom(MakeLuaRoomView(room_rnum)))
 	{
 		return false;
 	}
@@ -1256,17 +1256,19 @@ bool ActFromChar(
 
 int GetRoomVnum(const LuaRoomView &view)
 {
-	return IsValidRoom(view) ? world[view.room]->vnum : 0;
+	return IsValidRoom(view) ? view.vnum : 0;
 }
 
 std::string GetRoomName(const LuaRoomView &view)
 {
-	return IsValidRoom(view) && world[view.room]->name ? world[view.room]->name : "";
+	const auto room_rnum = ResolveLuaRoomRnum(view);
+	return room_rnum != kNowhere && world[room_rnum]->name ? world[room_rnum]->name : "";
 }
 
 bool EchoToRoom(const LuaRoomView &view, const sol::object &message)
 {
-	if (!IsValidRoom(view) || !message.is<std::string>())
+	const auto room_rnum = ResolveLuaRoomRnum(view);
+	if (room_rnum == kNowhere || !message.is<std::string>())
 	{
 		return false;
 	}
@@ -1277,7 +1279,7 @@ bool EchoToRoom(const LuaRoomView &view, const sol::object &message)
 		return false;
 	}
 
-	SendMsgToRoom(text.c_str(), view.room, 0);
+	SendMsgToRoom(text.c_str(), room_rnum, 0);
 	return true;
 }
 
@@ -1340,17 +1342,18 @@ bool DgTeleportSingleChar(CharData *ch, RoomRnum source, RoomRnum target)
 
 bool DgTeleportRoomPeople(LuaRoomView source, RoomRnum target, bool chars_only)
 {
-	if (!IsValidRoom(source) || !IsValidRoom(LuaRoomView{target}))
+	const auto source_rnum = ResolveLuaRoomRnum(source);
+	if (source_rnum == kNowhere || !IsValidRoom(MakeLuaRoomView(target)))
 	{
 		return false;
 	}
 
 	bool moved = false;
 	CharData *lastchar = nullptr;
-	const auto people_copy = world[source.room]->people;
+	const auto people_copy = world[source_rnum]->people;
 	for (auto *ch : people_copy)
 	{
-		if (!ch || ch->in_room != source.room)
+		if (!ch || ch->in_room != source_rnum)
 		{
 			continue;
 		}
@@ -1391,13 +1394,14 @@ bool DgTeleportRoomPeople(LuaRoomView source, RoomRnum target, bool chars_only)
 
 bool DgTeleportFromRoom(LuaRuntimeContext runtime, LuaRoomView source, const sol::object &target, const sol::object &room)
 {
-	if (!IsValidRoom(source))
+	const auto source_rnum = ResolveLuaRoomRnum(source);
+	if (source_rnum == kNowhere)
 	{
 		return LogLuaApiError(runtime, "wteleport: invalid source room");
 	}
 
 	const auto room_rnum = GetRoomFromLua(room);
-	if (!IsValidRoom(LuaRoomView{room_rnum}))
+	if (!IsValidRoom(MakeLuaRoomView(room_rnum)))
 	{
 		return LogLuaApiError(runtime, "wteleport: invalid target room");
 	}
@@ -1421,21 +1425,23 @@ bool DgTeleportFromRoom(LuaRuntimeContext runtime, LuaRoomView source, const sol
 	{
 		return LogLuaApiError(runtime, "wteleport: target must be all, allchar, or Char");
 	}
-	return DgTeleportSingleChar(ch, source.room, room_rnum);
+	return DgTeleportSingleChar(ch, source_rnum, room_rnum);
 }
 
 int CountRoomPeople(LuaRoomView room)
 {
-	if (!IsValidRoom(room))
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere)
 	{
 		return 0;
 	}
-	return static_cast<int>(world[room.room]->people.size());
+	return static_cast<int>(world[room_rnum]->people.size());
 }
 
 CharData *GetRoomPersonAt(LuaRoomView room, int index)
 {
-	if (!IsValidRoom(room))
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere)
 	{
 		return nullptr;
 	}
@@ -1444,7 +1450,7 @@ CharData *GetRoomPersonAt(LuaRoomView room, int index)
 		return nullptr;
 	}
 	int current = 1;
-	for (auto *ch : world[room.room]->people)
+	for (auto *ch : world[room_rnum]->people)
 	{
 		if (current++ == index)
 		{
@@ -1456,16 +1462,18 @@ CharData *GetRoomPersonAt(LuaRoomView room, int index)
 
 int CountRoomObjects(LuaRoomView room)
 {
-	if (!IsValidRoom(room))
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere)
 	{
 		return 0;
 	}
-	return static_cast<int>(world[room.room]->contents.size());
+	return static_cast<int>(world[room_rnum]->contents.size());
 }
 
 ObjData *GetRoomObjectAt(LuaRoomView room, int index)
 {
-	if (!IsValidRoom(room))
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere)
 	{
 		return nullptr;
 	}
@@ -1474,7 +1482,7 @@ ObjData *GetRoomObjectAt(LuaRoomView room, int index)
 		return nullptr;
 	}
 	int current = 1;
-	for (auto *obj : world[room.room]->contents)
+	for (auto *obj : world[room_rnum]->contents)
 	{
 		if (current++ == index)
 		{
@@ -1557,43 +1565,46 @@ bool PushLuaLiveCollectionIpairsInternal(lua_State *state)
 
 RoomRnum GetRoomExit(const LuaRoomView &view, const sol::object &direction)
 {
+	const auto room_rnum = ResolveLuaRoomRnum(view);
 	int dir = 0;
-	if (!IsValidRoom(view) || !GetLuaDirection(direction, dir) || !world[view.room]->dir_option[dir])
+	if (room_rnum == kNowhere || !GetLuaDirection(direction, dir) || !world[room_rnum]->dir_option[dir])
 	{
 		return kNowhere;
 	}
 
-	return world[view.room]->dir_option[dir]->to_room();
+	return world[room_rnum]->dir_option[dir]->to_room();
 }
 
 bool PurgeRoomExit(const LuaRoomView &view, const sol::object &direction)
 {
+	const auto room_rnum = ResolveLuaRoomRnum(view);
 	int dir = 0;
-	if (!IsValidRoom(view) || !GetLuaDirection(direction, dir))
+	if (room_rnum == kNowhere || !GetLuaDirection(direction, dir))
 	{
 		return false;
 	}
 
-	if (world[view.room]->dir_option[dir])
+	if (world[room_rnum]->dir_option[dir])
 	{
-		world[view.room]->dir_option[dir].reset();
+		world[room_rnum]->dir_option[dir].reset();
 	}
 	return true;
 }
 
 bool SetRoomExit(const LuaRoomView &view, const sol::object &direction, const sol::object &options)
 {
+	const auto room_rnum = ResolveLuaRoomRnum(view);
 	int dir = 0;
-	if (!IsValidRoom(view) || !GetLuaDirection(direction, dir) || !options.is<sol::table>())
+	if (room_rnum == kNowhere || !GetLuaDirection(direction, dir) || !options.is<sol::table>())
 	{
 		return false;
 	}
 
-	auto exit = world[view.room]->dir_option[dir];
+	auto exit = world[room_rnum]->dir_option[dir];
 	if (!exit)
 	{
 		exit = std::make_shared<ExitData>();
-		world[view.room]->dir_option[dir] = exit;
+		world[room_rnum]->dir_option[dir] = exit;
 	}
 
 	bool result = true;
@@ -1657,29 +1668,31 @@ bool SetRoomExit(const LuaRoomView &view, const sol::object &direction, const so
 
 bool AttachTriggerToRoom(const LuaRoomView &view, const sol::object &vnum)
 {
-	if (!IsValidRoom(view) || !vnum.is<int>())
+	const auto room_rnum = ResolveLuaRoomRnum(view);
+	if (room_rnum == kNowhere || !vnum.is<int>())
 	{
 		return false;
 	}
 
-	const auto result = AttachTriggerToScript(SCRIPT(world[view.room]).get(), vnum.as<int>(), WLD_TRIGGER);
+	const auto result = AttachTriggerToScript(SCRIPT(world[room_rnum]).get(), vnum.as<int>(), WLD_TRIGGER);
 	if (result)
 	{
-		timechange_register_room(world[view.room]);
+		timechange_register_room(world[room_rnum]);
 	}
 	return result;
 }
 
 bool DetachTriggerFromRoom(const LuaRoomView &view, const sol::object &vnum)
 {
-	if (!IsValidRoom(view) || !vnum.is<int>()
-		|| !DetachLuaTrigger(SCRIPT(world[view.room]).get(), vnum.as<int>()))
+	const auto room_rnum = ResolveLuaRoomRnum(view);
+	if (room_rnum == kNowhere || !vnum.is<int>()
+		|| !DetachLuaTrigger(SCRIPT(world[room_rnum]).get(), vnum.as<int>()))
 	{
 		return false;
 	}
-	if (!IS_SET(SCRIPT(world[view.room])->types, WTRIG_TIMECHANGE))
+	if (!IS_SET(SCRIPT(world[room_rnum])->types, WTRIG_TIMECHANGE))
 	{
-		timechange_unregister_room(world[view.room]);
+		timechange_unregister_room(world[room_rnum]);
 	}
 	return true;
 }
@@ -1883,7 +1896,7 @@ bool MoveObjToRoom(const LuaEntityHandle &handle, const sol::object &room)
 {
 	auto *obj = ResolveObj(handle);
 	const auto room_rnum = GetRoomFromLua(room);
-	if (!obj || !IsValidRoom(LuaRoomView{room_rnum}) || !RemoveObjFromCurrentLocation(obj))
+	if (!obj || !IsValidRoom(MakeLuaRoomView(room_rnum)) || !RemoveObjFromCurrentLocation(obj))
 	{
 		return false;
 	}
@@ -2346,7 +2359,7 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		if (key == "room")
 		{
 			auto *ch = ResolveChar(handle);
-			return BuildRoomView(lua, ch ? LuaRoomView{ch->in_room} : LuaRoomView{}, runtime);
+			return BuildRoomView(lua, ch ? MakeLuaRoomView(ch->in_room) : LuaRoomView{}, runtime);
 		}
 		if (key == "roomVnum")
 		{
@@ -2701,7 +2714,7 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		if (key == "room")
 		{
 			auto *obj = ResolveObj(handle);
-			return BuildRoomView(lua, obj ? LuaRoomView{obj->get_in_room()} : LuaRoomView{}, runtime);
+			return BuildRoomView(lua, obj ? MakeLuaRoomView(obj->get_in_room()) : LuaRoomView{}, runtime);
 		}
 		if (key == "carriedBy")
 		{
@@ -2832,11 +2845,12 @@ sol::object RoomHasFlag(sol::state &lua, LuaRuntimeContext runtime, const LuaRoo
 		LogLuaApiError(runtime, ("room:hasFlag: unknown flag '" + flag_name + "'").c_str());
 		return nil;
 	}
-	if (!IsValidRoom(room))
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere)
 	{
 		return nil;
 	}
-	return sol::make_object(lua, world[room.room]->get_flag(flag));
+	return sol::make_object(lua, world[room_rnum]->get_flag(flag));
 }
 
 sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime)
@@ -2848,7 +2862,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 
 	sol::table view = lua.create_table();
 	LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Room);
-	handle.room_vnum = world[room.room]->vnum;
+	handle.room_vnum = room.vnum;
 	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
 	metatable[sol::meta_function::index] = [&lua, room, runtime](sol::object, const std::string &key) -> sol::object {
@@ -2896,7 +2910,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		if (key == "exit")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object, sol::object direction) {
-				return BuildRoomView(lua, LuaRoomView{GetRoomExit(room, direction)}, runtime);
+				return BuildRoomView(lua, MakeLuaRoomView(GetRoomExit(room, direction)), runtime);
 			}));
 		}
 		if (key == "setExit")
@@ -2915,7 +2929,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		{
 			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object, sol::object vnum) {
 				return vnum.is<int>()
-					? BuildObjView(lua, LoadObjToRoom(vnum.as<int>(), room.room), runtime)
+					? BuildObjView(lua, LoadObjToRoom(vnum.as<int>(), ResolveLuaRoomRnum(room)), runtime)
 					: sol::make_object(lua, sol::lua_nil);
 			}));
 		}
@@ -2923,7 +2937,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		{
 			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object, sol::object vnum) {
 				return vnum.is<int>()
-					? BuildCharView(lua, LoadMobToRoom(vnum.as<int>(), room.room), runtime)
+					? BuildCharView(lua, LoadMobToRoom(vnum.as<int>(), ResolveLuaRoomRnum(room)), runtime)
 					: sol::make_object(lua, sol::lua_nil);
 			}));
 		}
@@ -2957,7 +2971,7 @@ sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext ru
 		return sol::make_object(lua, sol::lua_nil);
 	}
 
-	return BuildRoomView(lua, LuaRoomView{owner->in_room}, runtime);
+	return BuildRoomView(lua, MakeLuaRoomView(owner->in_room), runtime);
 }
 
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime)
@@ -2967,8 +2981,7 @@ sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRun
 		return sol::make_object(lua, sol::lua_nil);
 	}
 
-	const auto room = GetRoomRnum(vnum.as<int>());
-	return BuildRoomView(lua, LuaRoomView{room}, runtime);
+	return BuildRoomView(lua, LuaRoomView{vnum.as<int>()}, runtime);
 }
 
 RoomRnum GetRoomFromLua(const sol::object &room)
@@ -3031,7 +3044,7 @@ std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &targe
 	{
 		const auto room_vnum = handle->room_vnum;
 		const auto room = GetRoomRnum(room_vnum);
-		if (!IsValidRoom(LuaRoomView{room}))
+		if (room == kNowhere)
 		{
 			return std::nullopt;
 		}

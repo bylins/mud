@@ -428,7 +428,7 @@ CharData *FindMobByVnum(const sol::object &vnum)
 ObjData *LoadObjToRoom(const sol::object &vnum, const sol::object &room)
 {
 	const auto room_rnum = GetRoomFromLua(room);
-	if (!vnum.is<int>() || !IsValidRoom(LuaRoomView{room_rnum}))
+	if (!vnum.is<int>() || !IsValidRoom(MakeLuaRoomView(room_rnum)))
 	{
 		return nullptr;
 	}
@@ -705,7 +705,7 @@ bool MudCastSpell(LuaRuntimeContext runtime, const sol::object &spell_name, cons
 ObjData *LoadObjToChar(const sol::object &vnum, const sol::object &character)
 {
 	auto *ch = GetCharArgument(character);
-	if (!vnum.is<int>() || !ch || !IsValidRoom(LuaRoomView{ch->in_room}))
+	if (!vnum.is<int>() || !ch || !IsValidRoom(MakeLuaRoomView(ch->in_room)))
 	{
 		return nullptr;
 	}
@@ -735,7 +735,7 @@ ObjData *LoadObjToChar(const sol::object &vnum, const sol::object &character)
 CharData *LoadMobToRoom(const sol::object &vnum, const sol::object &room)
 {
 	const auto room_rnum = GetRoomFromLua(room);
-	if (!vnum.is<int>() || !IsValidRoom(LuaRoomView{room_rnum}))
+	if (!vnum.is<int>() || !IsValidRoom(MakeLuaRoomView(room_rnum)))
 	{
 		return nullptr;
 	}
