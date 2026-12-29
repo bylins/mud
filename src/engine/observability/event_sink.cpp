@@ -1,10 +1,7 @@
 #include "event_sink.h"
-#include "utils/utils_encoding.h"
 
-#include "utils/utils.h"
 
 #include <algorithm>
-#include <array>
 #include <vector>
 
 namespace observability {

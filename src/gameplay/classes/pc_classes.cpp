@@ -31,9 +31,7 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/fight/pk.h"
-#include "gameplay/statistics/top.h"
 #include "gameplay/communication/offtop.h"
-#include "engine/ui/color.h"
 #include "engine/entities/char_player.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "gameplay/mechanics/noob.h"
@@ -1345,7 +1343,6 @@ int invalid_no_class_proto(CharData *ch, const CObjectPrototype *obj) {
  * which classes, and the minimum level the character must be to use
  * the spell or skill.
  */
-#include "classes_spell_slots.h"
 #include "engine/entities/mob_limits.h"
 // (issue.runes-migrate) InitSpellLevels() retired in favour of the
 // cfg_manager-driven rune_spells loader (cfg/mechanics/rune_spells.xml).
