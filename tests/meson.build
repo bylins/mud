@@ -79,6 +79,7 @@ test_sources = files(
     'crit_hit_damage.cpp',
     'luck_contest.cpp',
     'dg_affect_flags.cpp',
+    'firstaid.cure_target.cpp',
     'shop.sale_price.cpp',
     'inventory.auto_bag.cpp',
     'inventory.drop.cpp',
