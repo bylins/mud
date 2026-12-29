@@ -243,7 +243,7 @@ struct player_special_data {
 
 	player_special_data_saved saved;
 
-	// Сохраняем личную метку. Доступность сумки проверяется заново при подборе.
+	// Сохраняем название или личную метку сумки. Доступность проверяем при подборе.
 	std::string auto_bag_label;
 	enum class EBagState { kReady, kMissing, kAmbiguous, kClosed, kFull };
 	EBagState auto_bag_state = EBagState::kReady;
