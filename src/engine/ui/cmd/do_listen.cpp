@@ -9,7 +9,6 @@
 
 #include "engine/entities/char_data.h"
 #include "administration/privilege.h"
-#include "engine/ui/color.h"
 #include "gameplay/mechanics/sight.h"
 #include "engine/db/global_objects.h"
 #include "engine/core/char_movement.h"

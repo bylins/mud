@@ -13,7 +13,6 @@
 ************************************************************************ */
 
 #include "engine/db/obj_prototypes.h"
-#include "gameplay/clans/house.h"
 #include "gameplay/mechanics/guilds.h"
 #include "gameplay/communication/boards/boards_constants.h"
 #include "gameplay/communication/boards/boards.h"

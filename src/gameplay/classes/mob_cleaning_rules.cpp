@@ -2,7 +2,6 @@
 
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/dungeons.h"
-#include "utils/logger.h"
 #include "utils/utils_parse.h"
 #include "utils/utils_string.h"
 

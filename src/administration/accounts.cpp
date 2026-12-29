@@ -5,7 +5,6 @@
 #include "accounts.h"
 #include "utils/native_text.h"
 #include "password.h"
-#include "engine/entities/zone.h"
 #include <sstream>
 #include "engine/db/player_index.h"
 

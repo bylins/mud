@@ -3,7 +3,6 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
 #include "engine/core/target_resolver.h"          // generic_find / EFind
-#include "engine/core/utils_char_obj.inl"
 #include "gameplay/affects/obj_affects.h"        // obj_affects::Impose / EObjAffect::kDartTrap
 
 // It is a test command for different testings.

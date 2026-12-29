@@ -5,7 +5,6 @@
 #include "gameplay/clans/house.h"
 #include "depot.h"
 #include "gameplay/communication/parcel.h"
-#include "engine/db/world_characters.h"
 
 namespace ObjSaveSync {
 

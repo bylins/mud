@@ -9,7 +9,6 @@
 #include "gameplay/clans/house.h"
 #include "engine/db/db.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/economics/shop_ext.h"
 #include "gameplay/mechanics/noob.h"
 #include "gameplay/mechanics/sets_drop.h"
 #include "gameplay/mechanics/named_stuff.h"

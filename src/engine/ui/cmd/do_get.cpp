@@ -3,7 +3,6 @@
 #include "gameplay/mechanics/depot.h"
 #include "gameplay/magic/magic.h"   // issue.obj-affects: RunObjAffectTrigger
 #include "gameplay/mechanics/sight.h"
-#include "utils/grammar/declensions.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/fight/pk.h"
 #include "engine/core/obj_handler.h"

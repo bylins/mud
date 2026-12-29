@@ -29,7 +29,6 @@
 #include "dg_event.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/zone.h"
-#include <sys/stat.h>
 #include "engine/db/world_characters.h"
 #include "engine/scripting/lua/lua_formatter.h"
 #include "engine/db/global_objects.h"

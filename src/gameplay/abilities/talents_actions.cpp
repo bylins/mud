@@ -7,7 +7,6 @@
 #include "gameplay/fight/fight_constants.h"   // issue.damage-change: fight::DmgType + hit-flag values
 #include "gameplay/affects/room_affects.h"  // ERoomAffect, ITEM_BY_NAME/NAME_BY_ITEM<ERoomAffect>
 #include "gameplay/skills/skills.h"  // NAME_BY_ITEM<ESkill>
-#include "fmt/format.h"
 #include "utils/random.h"
 #include "utils/utils_string.h"
 

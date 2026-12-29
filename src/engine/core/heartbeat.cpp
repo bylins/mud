@@ -31,7 +31,6 @@
 #include "engine/db/global_objects.h"
 #include "engine/ui/cmd_god/do_set_all.h"
 #include "engine/observability/metrics.h"
-#include "engine/observability/helpers.h"
 #include "gameplay/statistics/money_drop.h"
 #include "gameplay/mechanics/weather.h"
 #include "utils/utils_time.h"

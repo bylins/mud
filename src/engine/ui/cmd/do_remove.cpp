@@ -9,7 +9,6 @@
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/clans/house.h"
-#include "engine/core/utils_char_obj.inl"
 
 void RemoveEquipment(CharData *ch, int pos, bool skip_total) {
 	ObjData *obj;

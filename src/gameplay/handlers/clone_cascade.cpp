@@ -13,7 +13,6 @@
 #include "gameplay/mechanics/summon.h"
 #include "gameplay/mechanics/minions.h"
 #include "utils/utils.h"
-#include <cstdio>
 
 // ApplyCloneCosmetics: single-use helper for CloneCascade (kept file-local).
 static void ApplyCloneCosmetics(CharData *ch, CharData *mob) {

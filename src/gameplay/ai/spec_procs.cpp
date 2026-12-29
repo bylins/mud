@@ -20,7 +20,6 @@
 #include "engine/core/comm.h"
 #include "engine/network/descriptor_data.h"
 #include "utils/grammar/gender.h"
-#include "utils/grammar/declensions.h"
 #include "utils/utils_string.h"
 #include "gameplay/mechanics/follow.h"
 #include "gameplay/ai/special_messages.h"

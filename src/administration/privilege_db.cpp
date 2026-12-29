@@ -11,7 +11,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "utils/logger.h"
 #include "utils/utils_string.h"   // utils::Split, utils::Trim
 
 namespace privilege {

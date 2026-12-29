@@ -11,7 +11,6 @@
 #include "engine/entities/char_data.h"
 #include "utils/utils_string.h"
 #include "gameplay/core/experience.h"
-#include "gameplay/classes/pc_classes.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/core/game_limits.h"
 

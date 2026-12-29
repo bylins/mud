@@ -7,7 +7,6 @@
 */
 
 #include "engine/entities/char_data.h"
-#include "engine/entities/obj_data.h"
 #include "gameplay/abilities/timed_abilities.h"
 #include "gameplay/magic/magic.h"
 

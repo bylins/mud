@@ -12,7 +12,6 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/sight.h"
 #include "engine/entities/obj_data.h"
-#include "engine/core/utils_char_obj.inl"
 #include "engine/ui/modify.h"
 
 const int kMaxNoteLength{4096};    // arbitrary

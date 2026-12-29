@@ -6,7 +6,6 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/abilities/timed_abilities.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/mechanics/weather.h"
 
 void DoSkills(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	if (ch->IsNpc()) {

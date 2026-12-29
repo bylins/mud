@@ -2,7 +2,6 @@
 // Created by Sventovit on 22.02.2022.
 //
 
-#include "engine/ui/color.h"
 #include <fmt/format.h>
 #include "administration/privilege.h"
 #include "gameplay/classes/pc_classes.h"

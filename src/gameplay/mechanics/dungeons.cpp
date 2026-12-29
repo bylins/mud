@@ -18,7 +18,6 @@
 #include "engine/core/obj_handler.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
-#include "liquid.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/db/global_objects.h"
 #include "sight.h"

@@ -4,7 +4,6 @@
 #include "engine/db/global_objects.h"
 
 #include "gameplay/fight/pk.h"
-#include "gameplay/fight/fight_hit.h"
 #include "gameplay/fight/common.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/abilities/abilities_rollsystem.h"
