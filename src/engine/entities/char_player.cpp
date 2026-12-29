@@ -685,6 +685,9 @@ void Player::save_char(bool update_save_time) {
 	saved.printf("NaID: %ld\n", (this)->player_specials->saved.NameIDGod);
 	saved.printf("StrL: %d\n", (this)->player_specials->saved.stringLength);
 	saved.printf("StrW: %d\n", (this)->player_specials->saved.stringWidth);
+	if (!player_specials->auto_bag_label.empty()) {
+		saved.printf("ABag: %s\n", player_specials->auto_bag_label.c_str());
+	}
 	saved.printf("NtfE: %ld\n", (this)->player_specials->saved.ntfyExchangePrice);
 
 	if (this->remember_get_num() != Remember::DEF_REMEMBER_NUM) {
@@ -1209,6 +1212,8 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 	EXCHANGE_FILTER(this) = nullptr;
 	clear_ignores();
 	CREATE(GET_LOGS(this), 1 + LAST_LOG);
+	player_specials->auto_bag_label.clear();
+	player_specials->auto_bag_state = player_special_data::EBagState::kReady;
 	(this)->player_specials->saved.ntfyExchangePrice = 0;
 	this->player_specials->saved.HiredCost = 0;
 	this->player_specials->saved.brief_shields_mode = EBriefShieldsMode::kBrief;
@@ -1232,7 +1237,9 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 		}
 		switch (*tag) {
 			case 'A':
-				if (!strcmp(tag, "Ac  ")) {
+				if (!strcmp(tag, "ABag")) {
+					player_specials->auto_bag_label = line;
+				} else if (!strcmp(tag, "Ac  ")) {
 					GET_AC(this) = num;
 				} else if (!strcmp(tag, "Aff ")) {
 					AFF_FLAGS(this).from_string(line);

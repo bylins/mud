@@ -1,4 +1,7 @@
 #include "shops_implementation.h"
+
+#include <charconv>
+
 #include "administration/karma.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/sight.h"
@@ -21,6 +24,8 @@
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/auto_bag.h"
+#include "utils/mud_string.h"
 #include "engine/ui/modify.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "gameplay/fight/pk.h"
@@ -613,15 +618,40 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 		return;
 	}
 
+	ObjData *source = nullptr;
+	std::string request(argument);
+	utils::Trim(request);
+	if (cmd == "Продать" || cmd == "Оценить") {
+		std::vector<std::string> words;
+		SplitArgument(argument, words);
+		const size_t item = is_number(buffer1.c_str()) ? 1 : 0;
+		if (words.size() > item + 1 && (words[item + 1] == "из" || words[item + 1] == "from")) {
+			if (words.size() != item + 3) {
+				SendMsgToChar("Укажите одну сумку после «из».\r\n", ch);
+				return;
+			}
+			source = auto_bag::FindOpenBag(ch, words.back());
+			if (!source) {
+				return;
+			}
+			// Не искать одноименные вещи в инвентаре, если в сумке их нет.
+			request = buffer = words[item];
+		}
+	}
+	auto *items = source ? source->get_contains() : ch->carrying;
+	if (source && !items) {
+		SendMsgToChar("В сумке ничего нет.\r\n", ch);
+		return;
+	}
+
 	if (is_number(buffer1.c_str())) {
 		int n = 0;
-		try {
-			n = std::stoi(buffer1, nullptr, 10);
-		}
-		catch (const std::invalid_argument &) {
+		if (std::from_chars(buffer1.data(), buffer1.data() + buffer1.size(), n).ec != std::errc{} || n < 1) {
+			SendMsgToChar("Укажите положительное количество предметов.\r\n", ch);
+			return;
 		}
 
-		ObjData *obj = get_obj_in_list_vis(ch, buffer, ch->carrying);
+		ObjData *obj = get_obj_in_list_vis(ch, buffer, items);
 
 		if (!obj) {
 			SendMsgToChar(fmt::format(fmt::runtime(ShopMsg(ESM::kNoItem)),
@@ -631,17 +661,16 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 
 		while (obj && n > 0) {
 			const auto obj_next = get_obj_in_list_vis(ch, buffer, obj->get_next_content());
-			do_shop_cmd(ch, keeper, obj, cmd);
+			do_shop_cmd(ch, keeper, obj, cmd, source);
 			obj = obj_next;
 			n--;
 		}
 	} else {
-		skip_spaces(&argument);
-		int i, dotmode = ParseAllPrefix(argument);
-		std::string buffer2(argument);
+		int i, dotmode = ParseAllPrefix(request);
+		const auto &buffer2 = request;
 		switch (dotmode) {
 			case kFindIndiv: {
-				const auto obj = get_obj_in_list_vis(ch, buffer2, ch->carrying);
+				const auto obj = get_obj_in_list_vis(ch, buffer2, items);
 
 				if (!obj) {
 					if (cmd == "Чинить" && utils::IsAbbr(argument, "экипировка")) {
@@ -657,23 +686,30 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 					return;
 				}
 
-				do_shop_cmd(ch, keeper, obj, cmd);
+				do_shop_cmd(ch, keeper, obj, cmd, source);
 			}
 
 				break;
 
 			case kFindAll: {
 				ObjData *obj_next = nullptr;
-				for (auto obj = ch->carrying; obj; obj = obj_next) {
+				for (auto obj = items; obj; obj = obj_next) {
 					obj_next = obj->get_next_content();
-					do_shop_cmd(ch, keeper, obj, cmd);
+					if (source && !sight::CanSeeObj(ch, obj)) {
+						continue;
+					}
+					do_shop_cmd(ch, keeper, obj, cmd, source);
 				}
 			}
 
 				break;
 
 			case kFindAlldot: {
-				auto obj = get_obj_in_list_vis(ch, buffer2, ch->carrying);
+				if (buffer2.empty()) {
+					SendMsgToChar("Укажите название предмета после «все.».\r\n", ch);
+					return;
+				}
+				auto obj = get_obj_in_list_vis(ch, buffer2, items);
 				if (!obj) {
 					SendMsgToChar(fmt::format(fmt::runtime(ShopMsg(ESM::kNoItem)),
 							fmt::arg("item", buffer2)) + "\r\n", ch);
@@ -682,7 +718,7 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 
 				while (obj) {
 					const auto obj_next = get_obj_in_list_vis(ch, buffer2, obj->get_next_content());
-					do_shop_cmd(ch, keeper, obj, cmd);
+					do_shop_cmd(ch, keeper, obj, cmd, source);
 					obj = obj_next;
 				}
 			}
@@ -964,13 +1000,15 @@ long get_sell_price(ObjData *obj) {
 	return std::max(1L, cost);
 }
 
-void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::string cmd) {
+void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::string cmd, ObjData *source) {
 	if (!obj) {
 		return;
 	}
 
 	int rnum = obj->get_rnum();
 	if (rnum < 0
+		|| (source && (obj->get_in_obj() != source || obj->get_type() == EObjType::kMoney
+			|| system_obj::is_purse(obj) || IS_CORPSE(obj)))
 		|| obj->has_flag(EObjFlag::kArmored)
 		|| obj->has_flag(EObjFlag::kSharpen)
 		|| obj->has_flag(EObjFlag::kNodrop)) {
@@ -1054,13 +1092,18 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 
 			return;
 		} else {
-			RemoveObjFromChar(obj);
+			if (source) {
+				RemoveObjFromObj(obj);
+				ch->SetFlag(EPlrFlag::kCrashSave);
+			} else {
+				RemoveObjFromChar(obj);
+			}
 			tell_to_char(keeper, ch, fmt::format(fmt::runtime(ShopMsg(ESM::kSellPaid)),
 					fmt::arg("item", obj->get_PName(grammar::ECase::kAcc)), fmt::arg("amount", buy_price),
 					fmt::arg("currency", MUD::Currencies().FindAvailableItem(payout_currency).GetNameWithAmount(buy_price, grammar::ECase::kNom).c_str())).c_str());
 			currencies::AddHand(*ch, payout_currency, buy_price);
-			put_item_to_shop(obj);
 			obj->set_where_obj(EWhereObj::kSeller);
+			put_item_to_shop(obj);  // Может удалить объект, если лавка торгует его прототипом.
 		}
 	}
 	if (cmd == "Чинить") {

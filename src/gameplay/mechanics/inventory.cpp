@@ -44,8 +44,31 @@ int CAN_CARRY_W(const CharData *ch) {
 	return (str_bonus(GetRealStr(ch), STR_CARRY_W) * (ch->HaveFeat(EFeat::kPorter) ? 110 : 100)) / 100;
 }
 
+
 bool IsInventoryFull(const CharData *ch) {
 	return ch->GetCarryingQuantity() >= CAN_CARRY_N(ch) && !privilege::IsImmortal(ch);
+}
+
+BagFit CheckBagFit(ObjData *obj, ObjData *bag) {
+	if (bag->get_weight() + obj->get_weight() > GET_OBJ_VAL(bag, 0)) {
+		return BagFit::kFull;
+	}
+	if (obj->get_type() == EObjType::kContainer && obj->get_contains()) {
+		return BagFit::kNotEmpty;
+	}
+	// Обычный контейнер в комнате -- не постоянное хранилище, поэтому
+	// нерентуемость предмета (kRepopDecay/kNorent/rent_off<0 -> is_unrentable())
+	// не должна мешать положить его внутрь. Постоянные хранилища (рент/depot/
+	// сундук клана) обработаны выше и сами применяют is_unrentable(). Здесь
+	// возвращаем прежнюю узкую проверку: блокируем только zone-decay и ключи
+	// (анти-стеш). См. issue #3371: в квесте зоны 65 гнездо (obj 6505,
+	// kRepopDecay) нужно положить в молодое дерево (obj 6504) -- расширенная
+	// проверка is_unrentable() это сломала.
+	if (obj->has_flag(EObjFlag::kNodrop) || obj->has_flag(EObjFlag::kZonedecay)
+		|| obj->get_type() == EObjType::kKey) {
+		return BagFit::kForbidden;
+	}
+	return BagFit::kFits;
 }
 
 bool CanTakeObj(CharData *ch, ObjData *obj) {
@@ -53,7 +76,13 @@ bool CanTakeObj(CharData *ch, ObjData *obj) {
 		&& obj->get_type() != EObjType::kMoney) {
 		act("$p: Вы не можете нести столько вещей.", false, ch, obj, nullptr, kToChar);
 		return false;
-	} else if ((ch->GetCarryingWeight() + obj->get_weight()) > CAN_CARRY_W(ch)
+	}
+	return CanTakeIntoBag(ch, obj);
+}
+
+// The new item takes up no inventory slot inside a bag. All other checks apply.
+bool CanTakeIntoBag(CharData *ch, ObjData *obj) {
+	if ((ch->GetCarryingWeight() + obj->get_weight()) > CAN_CARRY_W(ch)
 		&& obj->get_type() != EObjType::kMoney
 		// бессмертные вес не считают -- иначе тяжёлый труп с вещами не поднять
 		&& !privilege::IsImmortal(ch)) {
@@ -162,9 +191,53 @@ void ArrangeObjs(ObjData *obj, ObjData **list_start) {
 	before->set_next_content(p); // будет 0 если после перемещаемых ничего не лежало
 }
 
-void PlaceObjToInventory(ObjData *object, CharData *ch) {
-	int inworld;
+// Both direct pickup into a container and the inventory path must track the
+// same UID, duplicate detection and decay timer, without adding a temporary slot.
+void PreparePlayerPickup(CharData *ch, ObjData *object) {
+	if (object->get_unique_id() != 0 && object->get_timer() > 0) {
+		int inworld = 1;
+		// Объект готов для проверки. Ищем в мире такой же.
+		// По индексу UID, а не обходом внума: у трав и снежинок их в мире десятки тысяч.
+		world_objects.foreach_with_unique_id(object->get_unique_id(), [&inworld, object](ObjData *i) {
+			if (i != object // Не оно же
+				&& GET_OBJ_VNUM(i) == GET_OBJ_VNUM(object)
+				&& i->get_timer() > 0) // Целенький
+			{
+				inworld++;
+			}
+		});
 
+		if (inworld > 1) // У объекта есть как минимум одна копия
+		{
+			mudlog(fmt::format(
+					"Copy detected and prepared to extract! Object {} (UID={}, VNUM={}), holder {}. In world {}.",
+					object->get_PName(grammar::ECase::kNom),
+					object->get_unique_id(),
+					GET_OBJ_VNUM(object),
+					GET_NAME(ch),
+					inworld),
+				   BRF, kLvlImmortal, SYSLOG, true);
+			act("$o0 замигал$Q и вы увидели медленно проступившие руны 'DUPE'.", false, ch, object, nullptr, kToChar);
+			object->set_timer(0);
+			object->set_extra_flag(EObjFlag::kNosell); // Ибо нефиг
+		}
+	} // Назначаем UID
+	else {
+		InitUid(object);
+		log("%s obj_to_char %s #%d|%ld",
+			GET_NAME(ch),
+			object->get_PName(grammar::ECase::kNom).c_str(),
+			GET_OBJ_VNUM(object),
+			object->get_unique_id());
+	}
+	object->set_extra_flag(EObjFlag::kTicktimer);    // start timer unconditionally when character picks item up.
+	world_objects.decay_manager().insert(object);
+	if (!ch->IsNpc()) {
+		ch->SetFlag(EPlrFlag::kCrashSave);
+	}
+}
+
+void PlaceObjToInventory(ObjData *object, CharData *ch) {
 	if (!world_objects.get_by_raw_ptr(object)) {
 		std::stringstream ss;
 		ss << "SYSERR: Object at address 0x" << object
@@ -186,50 +259,8 @@ void PlaceObjToInventory(ObjData *object, CharData *ch) {
 			PlaceObjToRoom(object, ch->in_room);
 			return;
 		}
-		if (!ch->IsNpc()
-			|| (ch->has_master()
-				&& !ch->get_master()->IsNpc())) {
-			if (object && object->get_unique_id() != 0 && object->get_timer() > 0) {
-				inworld = 1;
-				// Объект готов для проверки. Ищем в мире такой же.
-				// По индексу UID, а не обходом внума: у трав и снежинок их в мире десятки тысяч.
-				world_objects.foreach_with_unique_id(object->get_unique_id(), [&inworld, object](ObjData *i) {
-					if (i != object // Не оно же
-						&& GET_OBJ_VNUM(i) == GET_OBJ_VNUM(object)
-						&& i->get_timer() > 0) // Целенький
-					{
-						inworld++;
-					}
-				});
-
-				if (inworld > 1) // У объекта есть как минимум одна копия
-				{
-					mudlog(fmt::format(
-							"Copy detected and prepared to extract! Object {} (UID={}, VNUM={}), holder {}. In world {}.",
-							object->get_PName(grammar::ECase::kNom),
-							object->get_unique_id(),
-							GET_OBJ_VNUM(object),
-							GET_NAME(ch),
-							inworld),
-						   BRF, kLvlImmortal, SYSLOG, true);
-					act("$o0 замигал$Q и вы увидели медленно проступившие руны 'DUPE'.", false, ch, object, nullptr, kToChar);
-					object->set_timer(0);
-					object->set_extra_flag(EObjFlag::kNosell); // Ибо нефиг
-				}
-			} // Назначаем UID
-			else {
-				InitUid(object);
-				log("%s obj_to_char %s #%d|%ld",
-					GET_NAME(ch),
-					object->get_PName(grammar::ECase::kNom).c_str(),
-					GET_OBJ_VNUM(object),
-					object->get_unique_id());
-			}
-		}
-
 		if (!ch->IsNpc() || (ch->has_master() && !ch->get_master()->IsNpc())) {
-			object->set_extra_flag(EObjFlag::kTicktimer);    // start timer unconditionally when character picks item up.
-			world_objects.decay_manager().insert(object);
+			PreparePlayerPickup(ch, object);
 			ArrangeObjs(object, &ch->carrying);
 		} else {
 			// Вот эта муть, чтобы временно обойти завязку магазинов на порядке предметов в инве моба // Krodo
@@ -245,12 +276,8 @@ void PlaceObjToInventory(ObjData *object, CharData *ch) {
 		if (!ch->IsNpc()) {
 			log("obj_to_char: %s -> %d", ch->get_name().c_str(), GET_OBJ_VNUM(object));
 		}
-		// set flag for crash-save system, but not on mobs!
-		if (!ch->IsNpc()) {
-			ch->SetFlag(EPlrFlag::kCrashSave);
-		}
 	} else
-		log("SYSERR: NULL obj (%p) or char (%p) passed to obj_to_char.", static_cast<void *>(object), static_cast<void *>(ch));
+		log("SYSERR: NULL obj (%p) or char (%p) passed to obj_to_char.", object, ch);
 }
 
 void RemoveObjFromChar(ObjData *object, bool need_log) {
@@ -284,12 +311,12 @@ void RemoveObjFromChar(ObjData *object, bool need_log) {
 }
 
 void can_carry_obj(CharData *ch, ObjData *obj) {
-	if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch) && !privilege::IsImmortal(ch)) {
+	if (IsInventoryFull(ch)) {
 		SendMsgToChar("Вы не можете нести столько предметов.", ch);
 		PlaceObjToRoom(obj, ch->in_room);
 		CheckObjDecay(obj);
 	} else {
-		if (obj->get_weight() + ch->GetCarryingWeight() > CAN_CARRY_W(ch) && !privilege::IsImmortal(ch)) {
+		if (obj->get_weight() + ch->GetCarryingWeight() > CAN_CARRY_W(ch)) {
 			SendMsgToChar(fmt::format("Вам слишком тяжело нести еще и {}.", obj->get_PName(grammar::ECase::kAcc)), ch);
 			PlaceObjToRoom(obj, ch->in_room);
 			// obj_decay(obj);

@@ -243,6 +243,11 @@ struct player_special_data {
 
 	player_special_data_saved saved;
 
+	// Сохраняем личную метку. Доступность сумки проверяется заново при подборе.
+	std::string auto_bag_label;
+	enum class EBagState { kReady, kMissing, kAmbiguous, kClosed, kFull };
+	EBagState auto_bag_state = EBagState::kReady;
+
 	char *poofin;        // Description on arrival of a god.
 	char *poofout;        // Description upon a god's exit.
 	struct alias_data *aliases;    // Character's aliases

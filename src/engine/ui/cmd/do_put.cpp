@@ -1,6 +1,7 @@
 #include <fmt/format.h>
 
 #include "gameplay/mechanics/depot.h"
+#include "gameplay/mechanics/inventory.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/mechanics/sight.h"
 #include "engine/entities/char_data.h"
@@ -71,24 +72,14 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 		return 0;
 	}
 
-	if (cont->get_weight() + obj->get_weight() > GET_OBJ_VAL(cont, 0)) {
+	const auto fit = CheckBagFit(obj.get(), cont);
+	if (fit == BagFit::kFull) {
 		act("$O : $o не помещается туда.", false, ch, obj.get(), cont, kToChar);
 	}
-	else if (obj->get_type() == EObjType::kContainer && obj->get_contains()) {
+	else if (fit == BagFit::kNotEmpty) {
 		SendMsgToChar(ch, "В %s что-то лежит.\r\n", obj->get_PName(grammar::ECase::kPre).c_str());
 	}
-	else if (obj->has_flag(EObjFlag::kNodrop)) {
-		act("Неведомая сила помешала положить $o3 в $O3.", false, ch, obj.get(), cont, kToChar);
-	}
-	// Обычный контейнер в комнате -- не постоянное хранилище, поэтому
-	// нерентуемость предмета (kRepopDecay/kNorent/rent_off<0 -> is_unrentable())
-	// не должна мешать положить его внутрь. Постоянные хранилища (рент/depot/
-	// сундук клана) обработаны выше и сами применяют is_unrentable(). Здесь
-	// возвращаем прежнюю узкую проверку: блокируем только zone-decay и ключи
-	// (анти-стеш). См. issue #3371: в квесте зоны 65 гнездо (obj 6505,
-	// kRepopDecay) нужно положить в молодое дерево (obj 6504) -- расширенная
-	// проверка is_unrentable() это сломала.
-	else if (obj->has_flag(EObjFlag::kZonedecay) || obj->get_type() == EObjType::kKey) {
+	else if (fit == BagFit::kForbidden) {
 		act("Неведомая сила помешала положить $o3 в $O3.", false, ch, obj.get(), cont, kToChar);
 	}
 	else {

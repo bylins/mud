@@ -688,6 +688,7 @@ main_sources = files(
   'src/gameplay/mechanics/obj_save_ext.cpp',
   'src/gameplay/mechanics/obj_sets.cpp',
   'src/gameplay/mechanics/inventory.cpp',
+  'src/gameplay/mechanics/auto_bag.cpp',
   'src/gameplay/mechanics/obj_sets_olc.cpp',
   'src/engine/olc/oedit.cpp',
   'src/engine/olc/vedun/vedun.cpp',

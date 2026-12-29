@@ -8,6 +8,7 @@
 #include "gameplay/fight/pk.h"
 #include "engine/core/utils_char_obj.inl"
 #include "utils/native_text.h"
+#include "gameplay/mechanics/auto_bag.h"
 
 // чтоб не абузили длину. персональные пофиг, а клановые не надо.
 const int kMaxLabelLength = 32;
@@ -103,6 +104,10 @@ void DoSign(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 				act(msg, false, ch, target, nullptr, kToChar);
 			}
 		}
+	}
+
+	if (target && target->get_type() == EObjType::kContainer) {
+		auto_bag::Refresh(ch);
 	}
 
 	if (objname) {
