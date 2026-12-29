@@ -964,7 +964,7 @@ void put_gold_chest(CharData *ch, const ObjData::shared_ptr &obj) {
 	}
 	// Зачисляется валюта самого предмета, а не куны. Если её нельзя хранить в банке -- она остаётся на руках.
 	const auto &cur = currencies::MoneyObjCurrency(*obj);
-	const long amount = GET_OBJ_VAL(obj, 0);
+	const long amount = obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
 	RemoveObjFromChar(obj.get());
 	ExtractObjFromWorld(obj.get());
 	if (!currencies::IsGlory(cur.GetId()) && cur.IsStorable()) {

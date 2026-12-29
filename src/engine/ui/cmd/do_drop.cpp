@@ -33,9 +33,10 @@ void PerformDropGold(CharData *ch, int amount) {
 		for (auto it = world[ch->in_room]->contents.begin(); it != world[ch->in_room]->contents.end(); ) {
 			auto existing_obj = *it;
 			++it;
-			if (existing_obj->get_type() == EObjType::kMoney && GET_OBJ_VAL(existing_obj, 1) == currencies::kGoldVnum) {
+			if (existing_obj->get_type() == EObjType::kMoney
+				&& existing_obj->GetValue(ObjVal::EValueKey::kCurrency) == currencies::kGoldVnum) {
 				//Запоминаем стоимость существующей кучки и удаляем ее
-				additional_amount = GET_OBJ_VAL(existing_obj, 0);
+				additional_amount = existing_obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
 				RemoveObjFromRoom(existing_obj);
 				ExtractObjFromWorld(existing_obj);
 			}
@@ -89,8 +90,9 @@ void PerformDropCurrency(CharData *ch, const currencies::CurrencyInfo &cur, int 
 	for (auto it = world[ch->in_room]->contents.begin(); it != world[ch->in_room]->contents.end(); ) {
 		auto existing_obj = *it;
 		++it;
-		if (existing_obj->get_type() == EObjType::kMoney && GET_OBJ_VAL(existing_obj, 1) == currency_vnum) {
-			additional_amount = GET_OBJ_VAL(existing_obj, 0);
+		if (existing_obj->get_type() == EObjType::kMoney
+			&& existing_obj->GetValue(ObjVal::EValueKey::kCurrency) == currency_vnum) {
+			additional_amount = existing_obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
 			RemoveObjFromRoom(existing_obj);
 			ExtractObjFromWorld(existing_obj);
 		}

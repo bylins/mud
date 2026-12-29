@@ -352,7 +352,7 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 	if (AFF_FLAGGED(character, EAffect::kSingleLight)
 		|| AFF_FLAGGED(character, EAffect::kHolyLight)
 		|| (GET_EQ(character, EEquipPos::kLight)
-			&& GET_OBJ_VAL(GET_EQ(character, EEquipPos::kLight), 2))) {
+			&& GET_EQ(character, EEquipPos::kLight)->GetValue(ObjVal::EValueKey::kBurnHours))) {
 		affects += "С";
 	}
 

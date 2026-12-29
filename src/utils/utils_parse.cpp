@@ -75,6 +75,16 @@ void InitObjVals() {
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kLiquidCapacity), "LIQUID_CAPACITY");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kLiquidCurrent), "LIQUID_CURRENT");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kLiquidType), "LIQUID_TYPE");
+	// issue #4489: former val[] slots of the simple types
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBurnHours), "BURN_HOURS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kMoneyAmount), "MONEY_AMOUNT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCurrency), "CURRENCY");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBandageHeal), "BANDAGE_HEAL");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kEnchantWeight), "ENCHANT_WEIGHT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kFoodFullness), "FOOD_FULLNESS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCapacity), "ARROW_CAPACITY");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCount), "ARROW_COUNT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCharges), "ARROW_CHARGES");
 }
 
 ///

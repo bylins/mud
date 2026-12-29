@@ -42,7 +42,7 @@ int check_awake(CharData *ch, int what) {
 			if (IS_SET(what, kAcheckLight)
 				&& IsDefaultDark(ch->in_room)
 				&& GET_EQ(ch, i)->get_type() == EObjType::kLightSource
-				&& GET_OBJ_VAL(GET_EQ(ch, i), 2)) {
+				&& GET_EQ(ch, i)->GetValue(ObjVal::EValueKey::kBurnHours)) {
 				SET_BIT(retval, kAcheckLight);
 			}
 

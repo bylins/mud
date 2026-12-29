@@ -161,7 +161,7 @@ int horse_keeper(CharData *ch, void *me, int /*cmd*/, char *argument) {
 bool item_nouse(ObjData *obj) {
 	switch (obj->get_type()) {
 		case EObjType::kLightSource:
-			if (GET_OBJ_VAL(obj, 2) == 0) {
+			if (obj->GetValue(ObjVal::EValueKey::kBurnHours) == 0) {
 				return true;
 			}
 			break;
@@ -291,7 +291,7 @@ int npc_scavenge(CharData *ch) {
 			if (best_obj != best_cont) {
 				act("$n поднял$g $o3.", false, ch, best_obj, 0, kToRoom);
 				if (best_obj->get_type() == EObjType::kMoney) {
-					currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(best_obj, 0));
+					currencies::AddHand(*ch, currencies::kGold, best_obj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 					ExtractObjFromWorld(best_obj);
 				} else {
 					RemoveObjFromRoom(best_obj);
@@ -301,7 +301,7 @@ int npc_scavenge(CharData *ch) {
 				act(fmt::format("$n достал$g $o3 из {}.", cont->get_PName(grammar::ECase::kGen)),
 					false, ch, best_obj, 0, kToRoom);
 				if (best_obj->get_type() == EObjType::kMoney) {
-					currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(best_obj, 0));
+					currencies::AddHand(*ch, currencies::kGold, best_obj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 					ExtractObjFromWorld(best_obj);
 				} else {
 					RemoveObjFromObj(best_obj);
@@ -335,7 +335,7 @@ int npc_loot(CharData *ch) {
 						act(fmt::format("$n вытащил$g $o3 из {}.", obj->get_PName(grammar::ECase::kGen)),
 							false, ch, loot_obj, 0, kToRoom);
 						if (loot_obj->get_type() == EObjType::kMoney) {
-							currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(loot_obj, 0));
+							currencies::AddHand(*ch, currencies::kGold, loot_obj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 							ExtractObjFromWorld(loot_obj);
 						} else {
 							RemoveObjFromObj(loot_obj);
@@ -362,7 +362,7 @@ int npc_loot(CharData *ch) {
 								act(fmt::format("$n вытащил$g $o3 из {}.", obj->get_PName(grammar::ECase::kGen)),
 									false, ch, cobj, 0, kToRoom);
 								if (cobj->get_type() == EObjType::kMoney) {
-									currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(cobj, 0));
+									currencies::AddHand(*ch, currencies::kGold, cobj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 									ExtractObjFromWorld(cobj);
 								} else {
 									RemoveObjFromObj(cobj);
@@ -408,7 +408,7 @@ int npc_loot(CharData *ch) {
 								act(fmt::format("$n вытащил$g $o3 из {}.", obj->get_PName(grammar::ECase::kGen)),
 									false, ch, cobj, 0, kToRoom);
 								if (cobj->get_type() == EObjType::kMoney) {
-									currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(cobj, 0));
+									currencies::AddHand(*ch, currencies::kGold, cobj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 									ExtractObjFromWorld(cobj);
 								} else {
 									RemoveObjFromObj(cobj);
@@ -758,7 +758,7 @@ void npc_light(CharData *ch) {
 	if (AFF_FLAGGED(ch, EAffect::kInfravision))
 		return;
 
-	if ((obj = GET_EQ(ch, EEquipPos::kLight)) && (GET_OBJ_VAL(obj, 2) == 0 || !is_dark(ch->in_room))) {
+	if ((obj = GET_EQ(ch, EEquipPos::kLight)) && (obj->GetValue(ObjVal::EValueKey::kBurnHours) == 0 || !is_dark(ch->in_room))) {
 		act("$n прекратил$g использовать $o3.", false, ch, obj, 0, kToRoom);
 		PlaceObjToInventory(UnequipChar(ch, EEquipPos::kLight, CharEquipFlag::show_msg), ch);
 	}
@@ -769,7 +769,7 @@ void npc_light(CharData *ch) {
 			if (obj->get_type() != EObjType::kLightSource) {
 				continue;
 			}
-			if (GET_OBJ_VAL(obj, 2) == 0) {
+			if (obj->GetValue(ObjVal::EValueKey::kBurnHours) == 0) {
 				act("$n выбросил$g $o3.", false, ch, obj, 0, kToRoom);
 				RemoveObjFromChar(obj);
 				PlaceObjToRoom(obj, ch->in_room);

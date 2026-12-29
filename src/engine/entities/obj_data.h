@@ -63,7 +63,17 @@ class ObjVal {
 		// val[] stays the runtime store; these keys are the on-disk (YAML) + OLC/display form.
 		kLiquidCapacity = 15,  // drink/fountain-only: total volume (was val[0])
 		kLiquidCurrent = 16,   // drink/fountain-only: current contents (was val[1])
-		kLiquidType = 17       // drink/fountain-only: liquid kind (was val[2])
+		kLiquidType = 17,      // drink/fountain-only: liquid kind (was val[2])
+		// issue #4489: former val[] slots of the simple types (see obj_values_layout.cpp).
+		kBurnHours = 18,       // light: hours left to burn (0 out, -1 eternal) (was val[2])
+		kMoneyAmount = 19,     // money: amount (was val[0])
+		kCurrency = 20,        // money: currency vnum (was val[1])
+		kBandageHeal = 21,     // bandage: hit points healed per second (was val[0])
+		kEnchantWeight = 22,   // enchant: weight change of the enchanted item, signed (was val[0])
+		kFoodFullness = 23,    // food: fullness hours / bites left (was val[0])
+		kArrowCapacity = 24,   // quiver: capacity; arrow bundle: bundle size (was val[1])
+		kArrowCount = 25,      // quiver / arrow bundle: arrows left (was val[2])
+		kArrowCharges = 26     // quiver / arrow bundle: charges (was val[3])
 	};
 
 	// issue.potion-hotfix: fixed-point scale for kPotionBrewRoll. The stored int is
@@ -125,6 +135,12 @@ class ObjVal {
  private:
 	values_t m_values;
 };
+
+namespace obj_values {
+// issue #4489: the key old slot val[slot] of this type moved to; nullopt -- the slot is still raw.
+// The table is in obj_values_layout.cpp.
+[[nodiscard]] std::optional<ObjVal::EValueKey> SlotKey(EObjType type, size_t slot);
+}  // namespace obj_values
 
 class CObjectPrototype;
 
@@ -243,8 +259,14 @@ class CObjectPrototype {
 	bool uses_liquid_core(size_t index) const {
 		return index <= 2 && (m_type == EObjType::kLiquidContainer || m_type == EObjType::kFountain);
 	}
+	// issue #4489: the same redirect for the types already moved to keys (obj_values::SlotKey): the
+	// slot reads and writes its key, so code that still goes by slot index -- triggers, Lua, OLC,
+	// item files -- keeps working until it is rewritten. Removed together with val[].
+	bool redirects_val(size_t index) const {
+		return uses_liquid_core(index) || obj_values::SlotKey(m_type, index).has_value();
+	}
 	int dec_val(size_t index) {
-		if (uses_liquid_core(index)) { const int v = get_val(index) - 1; set_val(index, v); return v; }
+		if (redirects_val(index)) { const int v = get_val(index) - 1; set_val(index, v); return v; }
 		return --m_vals[index];
 	}
 	auto get_current_durability() const { return m_current_durability; }
@@ -261,6 +283,8 @@ class CObjectPrototype {
 		if (uses_liquid_core(index)) {
 			const int v = m_values.get(liquid_core_key(index));
 			if (v >= 0) { return v; }
+		} else if (const auto key = obj_values::SlotKey(m_type, index)) {
+			if (const auto v = m_values.Find(*key)) { return *v; }
 		}
 		return m_vals[index];
 	}
@@ -326,7 +350,7 @@ class CObjectPrototype {
 	void add_no_flags(const BitsetFlags<ENoFlag> &flags) { m_no_flags += flags; }
 	void add_proto_script(const ObjVnum vnum) { m_proto_script->push_back(vnum); }
 	void add_val(const size_t index, const int amount) {
-		if (uses_liquid_core(index)) { set_val(index, get_val(index) + amount); return; }
+		if (redirects_val(index)) { set_val(index, get_val(index) + amount); return; }
 		m_vals[index] += amount;
 	}
 	void add_weight(const int _) { m_weight += _; }
@@ -344,7 +368,7 @@ class CObjectPrototype {
 		m_extra_flags.gm_flag(subfield, list, res);
 	}
 	void inc_val(const size_t index) {
-		if (uses_liquid_core(index)) { set_val(index, get_val(index) + 1); return; }
+		if (redirects_val(index)) { set_val(index, get_val(index) + 1); return; }
 		++m_vals[index];
 	}
 	void init_values_from_zone(const char *str) { m_values.init_from_zone(str); }
@@ -394,11 +418,21 @@ class CObjectPrototype {
 	void set_weight(const int _) { m_weight = _; }
 	void set_val(size_t index, int value) {
 		if (uses_liquid_core(index)) { m_values.set(liquid_core_key(index), value); return; }
+		if (const auto key = obj_values::SlotKey(m_type, index)) {
+			// A missing key reads as 0, so 0 is stored as no key (ConvertSlots does the same).
+			if (value == 0) {
+				m_values.Remove(*key);
+			} else {
+				m_values.Set(*key, value);
+			}
+			m_vals[index] = 0;   // the key holds it now; a stale slot would be converted over it again
+			return;
+		}
 		m_vals[index] = value;
 	}
 	void sub_current(const int _) { m_current_durability -= _; }
 	void sub_val(const size_t index, const int amount) {
-		if (uses_liquid_core(index)) { set_val(index, get_val(index) - amount); return; }
+		if (redirects_val(index)) { set_val(index, get_val(index) - amount); return; }
 		m_vals[index] -= amount;
 	}
 	void sub_weight(const int _) { m_weight -= _; }

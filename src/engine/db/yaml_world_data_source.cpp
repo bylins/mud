@@ -46,6 +46,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iomanip>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include <regex>
@@ -322,6 +323,26 @@ std::string GetExtraValueSpellComment(const std::string &key, int value) {
 std::string GetExtraValueComment(const std::string &key, int value) {
 	if (key == "LIQUID_TYPE") {
 		return (value >= 0 && value < NUM_LIQ_TYPES) ? std::string(drinks[value]) : "";
+	}
+	// issue #4489: former slots of the simple types
+	if (key == "BURN_HOURS") {
+		return value < 0 ? "вечный" : "часов горения";
+	}
+	if (key == "CURRENCY") {
+		const std::string &n = MUD::Currency(value).GetName();
+		return (n.empty() || n == "!undefined!") ? "тип валюты" : n;
+	}
+	static const std::unordered_map<std::string, std::string> kSimpleComments = {
+		{"MONEY_AMOUNT", "сумма"},
+		{"BANDAGE_HEAL", "хитов в секунду"},
+		{"ENCHANT_WEIGHT", "изменяет вес"},
+		{"FOOD_FULLNESS", "насыщает, часов"},
+		{"ARROW_CAPACITY", "объём колчана / размер пучка"},
+		{"ARROW_COUNT", "количество стрел"},
+		{"ARROW_CHARGES", "заряды"},
+	};
+	if (const auto it = kSimpleComments.find(key); it != kSimpleComments.end()) {
+		return it->second;
 	}
 	return GetExtraValueSpellComment(key, value);
 }
@@ -4507,7 +4528,7 @@ void YamlWorldDataSource::EmitObjectBody(YamlScalarSafeEmitter &yaml, std::ostre
 	yaml.Value(material_id, GetMaterialNameComment(material_id));
 
 	// Types whose data moved to extra_values (obj_values::SlotsRetired) no longer write val[0..3]: the
-	// raw slots would just duplicate the keys. issue.magic-items-hotfix, issue #4489.
+	// slots would just duplicate the keys. issue.magic-items-hotfix, issue #4489.
 	const auto obj_type = obj->get_type();
 	if (!obj_values::SlotsRetired(obj_type)) {
 		yaml.Key("values");

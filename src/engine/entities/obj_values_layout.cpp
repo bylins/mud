@@ -32,23 +32,44 @@ const std::vector<EKey> kSpellItemKeys = {
 	EKey::kMaxCharges, EKey::kCurCharges,
 };
 
+using Slots = std::array<std::optional<EKey>, CObjectPrototype::VALS_COUNT>;
+
 std::vector<TypeLayout> BuildLayouts() {
 	std::vector<TypeLayout> layouts;
-	auto add = [&layouts](EObjType type, const std::vector<EKey> &keys, bool slots_retired) {
+	auto add = [&layouts](EObjType type, const std::vector<EKey> &keys, const Slots &slots) {
 		TypeLayout layout;
 		layout.type = type;
 		layout.keys = keys;
-		layout.slots_retired = slots_retired;
+		layout.slots = slots;
+		layout.slots_retired = true;
 		layouts.push_back(std::move(layout));
 	};
-	add(EObjType::kPotion, kDrinkKeys, true);
-	add(EObjType::kLiquidContainer, kDrinkKeys, true);
-	add(EObjType::kFountain, kDrinkKeys, true);
-	add(EObjType::kScroll, kSpellItemKeys, true);
-	add(EObjType::kWand, kSpellItemKeys, true);
-	add(EObjType::kStaff, kSpellItemKeys, true);
-	// Food's poison and freshness moved out of val3; val0 (fullness) is still a slot.
-	add(EObjType::kFood, {EKey::kLiquidTimer, EKey::kLiquidPoison}, false);
+	// Drinks and spell items convert their old slots by hand (db.cpp), so their slots aren't mapped.
+	auto add_by_hand = [&add, &layouts](EObjType type, const std::vector<EKey> &keys) {
+		add(type, keys, {});
+		layouts.back().converted_by_hand = true;
+	};
+	add_by_hand(EObjType::kPotion, kDrinkKeys);
+	add_by_hand(EObjType::kLiquidContainer, kDrinkKeys);
+	add_by_hand(EObjType::kFountain, kDrinkKeys);
+	add_by_hand(EObjType::kScroll, kSpellItemKeys);
+	add_by_hand(EObjType::kWand, kSpellItemKeys);
+	add_by_hand(EObjType::kStaff, kSpellItemKeys);
+
+	// The simple types. A slot not named here meant nothing for its type.
+	add(EObjType::kLightSource, {EKey::kBurnHours}, {std::nullopt, std::nullopt, EKey::kBurnHours});
+	add(EObjType::kMoney, {EKey::kMoneyAmount, EKey::kCurrency}, {EKey::kMoneyAmount, EKey::kCurrency});
+	add(EObjType::kBandage, {EKey::kBandageHeal}, {EKey::kBandageHeal});
+	add(EObjType::kEnchant, {EKey::kEnchantWeight}, {EKey::kEnchantWeight});
+	// A note's val0 (language) and a trap's val0/val1 (spell, hit points) were never used.
+	add(EObjType::kNote, {}, {});
+	add(EObjType::kTrap, {}, {});
+	// Food's val3 (poison, freshness) is split by ConvertDrinkPoisonField (db.cpp) before ConvertSlots.
+	add(EObjType::kFood, {EKey::kFoodFullness, EKey::kLiquidTimer, EKey::kLiquidPoison}, {EKey::kFoodFullness});
+	const std::vector<EKey> arrow_keys = {EKey::kSpell1Num, EKey::kArrowCapacity, EKey::kArrowCount, EKey::kArrowCharges};
+	const Slots arrow_slots = {EKey::kSpell1Num, EKey::kArrowCapacity, EKey::kArrowCount, EKey::kArrowCharges};
+	add(EObjType::kMagicContaner, arrow_keys, arrow_slots);
+	add(EObjType::kMagicArrow, arrow_keys, arrow_slots);
 	return layouts;
 }
 
@@ -57,7 +78,29 @@ const std::vector<TypeLayout> &Layouts() {
 	return layouts;
 }
 
+// get_val/set_val ask this on every call, so it is an array indexed by type.
+constexpr size_t kTypeCount = EObjType::kCraftMaterial2 + 1;
+
+const std::array<Slots, kTypeCount> &SlotKeys() {
+	static const auto slot_keys = [] {
+		std::array<Slots, kTypeCount> result{};
+		for (const auto &layout : Layouts()) {
+			result[layout.type] = layout.slots;
+		}
+		return result;
+	}();
+	return slot_keys;
+}
+
 }  // namespace
+
+std::optional<ObjVal::EValueKey> SlotKey(const EObjType type, const size_t slot) {
+	const auto index = static_cast<size_t>(type);
+	if (index >= kTypeCount || slot >= CObjectPrototype::VALS_COUNT) {
+		return std::nullopt;
+	}
+	return SlotKeys()[index][slot];
+}
 
 const TypeLayout *FindLayout(const EObjType type) {
 	for (const auto &layout : Layouts()) {
@@ -78,25 +121,32 @@ bool SlotsRetired(const EObjType type) {
 	return layout && layout->slots_retired;
 }
 
-bool ConvertSlots(CObjectPrototype &obj, const TypeLayout &layout) {
-	bool moved = false;
+SlotConversion ConvertSlots(CObjectPrototype &obj, const TypeLayout &layout) {
+	SlotConversion result;
+	if (layout.converted_by_hand) {
+		return result;
+	}
 	for (size_t slot = 0; slot < layout.slots.size(); ++slot) {
-		if (!layout.slots[slot]) {
+		const int value = obj.GetRawVal(slot);
+		if (value == 0) {
 			continue;
 		}
-		const int value = obj.GetRawVal(slot);
-		if (value != 0) {
+		if (layout.slots[slot]) {
 			obj.SetValue(*layout.slots[slot], value);
-			obj.SetRawVal(slot, 0);
-			moved = true;
+		} else if (layout.slots_retired) {
+			result.dropped.push_back({slot, value});
+		} else {
+			continue;
 		}
+		obj.SetRawVal(slot, 0);
+		result.changed = true;
 	}
-	return moved;
+	return result;
 }
 
-bool ConvertSlots(CObjectPrototype &obj) {
+SlotConversion ConvertSlots(CObjectPrototype &obj) {
 	const auto *layout = FindLayout(obj.get_type());
-	return layout && ConvertSlots(obj, *layout);
+	return layout ? ConvertSlots(obj, *layout) : SlotConversion{};
 }
 
 }  // namespace obj_values

@@ -222,6 +222,12 @@ void CObjectPrototype::toggle_skill(const uint32_t skill) {
 }
 
 void CObjectPrototype::toggle_val_bit(const size_t index, const Bitvector bit) {
+	if (redirects_val(index)) {
+		auto value = static_cast<Bitvector>(get_val(index));
+		TOGGLE_BIT(value, bit);
+		set_val(index, static_cast<int>(value));
+		return;
+	}
 	TOGGLE_BIT(m_vals[index], bit);
 }
 
@@ -1234,11 +1240,12 @@ void ObjVal::init_from_zone(const char *str) {
 	std::string key_str;
 	int val = 0;
 
-	// issue #4489: значение может быть отрицательным (-1 = "нет", "вечный" и т.п.).
+	// issue #4489: значение может быть отрицательным (-1 = "нет", "вечный" и т.п.). Ключ перекрывает
+	// уже выставленное: лоадеры читают extra_values после values, и значение из ключа главнее.
 	if (text >> key_str >> val) {
 		const int key = text_id::ToNum(text_id::kObjVals, key_str);
 		if (key >= 0) {
-			m_values.emplace(static_cast<EValueKey>(key), val);
+			m_values[static_cast<EValueKey>(key)] = val;
 		} else {
 			err_log("invalid key '%s' (%s %s:%d)", key_str.c_str(), __func__, __FILE__, __LINE__);
 		}

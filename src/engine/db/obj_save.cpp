@@ -295,6 +295,9 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 			return nullptr;
 		}
 	}
+	// ValN применяются после всей записи: блок Vals заменяет весь набор ключей, а слоты типов,
+	// переехавших в ключи, пишут в ключ (issue #4489). Прочитанные до Vals, они бы им затёрлись.
+	std::array<std::optional<int>, CObjectPrototype::VALS_COUNT> vals_read;
 	// Далее найденные параметры присваиваем к прототипу
 	while (get_buf_lines(data, buffer)) {
 		ExtractTagFromArgument(buffer, read_line);
@@ -404,16 +407,16 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 				object->set_type(static_cast<EObjType>(atoi(buffer)));
 			} else if (!strcmp(read_line, "Val0")) {
 				*error = 29;
-				object->set_val(0, atoi(buffer));
+				vals_read[0] = atoi(buffer);
 			} else if (!strcmp(read_line, "Val1")) {
 				*error = 30;
-				object->set_val(1, atoi(buffer));
+				vals_read[1] = atoi(buffer);
 			} else if (!strcmp(read_line, "Val2")) {
 				*error = 31;
-				object->set_val(2, atoi(buffer));
+				vals_read[2] = atoi(buffer);
 			} else if (!strcmp(read_line, "Val3")) {
 				*error = 32;
-				object->set_val(3, atoi(buffer));
+				vals_read[3] = atoi(buffer);
 			} else if (!strcmp(read_line, "Weig")) {
 				*error = 33;
 				int wt = atoi(buffer);
@@ -691,6 +694,11 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		}
 	}
 	*error = 0;
+	for (size_t i = 0; i < vals_read.size(); ++i) {
+		if (vals_read[i]) {
+			object->set_val(i, *vals_read[i]);
+		}
+	}
 
 	// Проверить вес фляг и т.п.
 	if (object->get_type() == EObjType::kLiquidContainer

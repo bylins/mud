@@ -28,9 +28,26 @@ struct TypeLayout {
 	// slots[i]: the key old slot val_i became; nullopt -- the slot meant nothing for this type, or its
 	// old data is converted by hand (the potion, spell-item and liquid converters in db.cpp).
 	std::array<std::optional<ObjVal::EValueKey>, CObjectPrototype::VALS_COUNT> slots{};
-	// The type no longer keeps anything in val0..val3: savers stop writing them.
+	// The type no longer keeps anything in val0..val3: savers stop writing them, and ConvertSlots clears
+	// a slot with no key (data left from an earlier type the object had before OLC changed it).
 	bool slots_retired{false};
+	// Old slots are converted by the hand-written converters in db.cpp, which still fall back on the
+	// raw slots: ConvertSlots leaves such a type alone.
+	bool converted_by_hand{false};
 };
+
+struct DroppedSlot {
+	size_t slot;
+	int value;
+};
+
+struct SlotConversion {
+	bool changed{false};
+	// Slots of a retired type that had no key and still held something; they are cleared.
+	std::vector<DroppedSlot> dropped;
+};
+
+// SlotKey (the key a slot moved to) is declared in obj_data.h: get_val/set_val use it.
 
 // nullptr -- the type carries no keys.
 [[nodiscard]] const TypeLayout *FindLayout(EObjType type);
@@ -40,10 +57,11 @@ struct TypeLayout {
 // Moves old slot values into their keys, for the slots the object's type maps. A non-zero raw slot
 // always means old data: once converted, the slots of such a type are zero. A key that is already
 // there is overwritten -- an instance's own old slot beats the key it got from its prototype.
-// Zero slots set no key: a missing key reads as 0. \return true if anything moved.
-bool ConvertSlots(CObjectPrototype &obj);
+// Zero slots set no key: a missing key reads as 0. A retired type's slots with no key are cleared.
+// Run it after the hand-written converters: food's val3 (poison) is split by ConvertDrinkPoisonField.
+SlotConversion ConvertSlots(CObjectPrototype &obj);
 // The same for an explicit layout (tests).
-bool ConvertSlots(CObjectPrototype &obj, const TypeLayout &layout);
+SlotConversion ConvertSlots(CObjectPrototype &obj, const TypeLayout &layout);
 
 }  // namespace obj_values
 

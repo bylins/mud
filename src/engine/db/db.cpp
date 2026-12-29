@@ -478,8 +478,13 @@ void ConvertObjValues() {
 		// issue #4489: old val slots of types already moved to keys, then drop keys the type doesn't
 		// carry. The YAML and SQLite loaders never pruned, so leftovers (potion keys on wands etc.) are
 		// dropped here once and the zone is saved without them.
-		if (obj_values::ConvertSlots(*i)) {
+		const auto slots = obj_values::ConvertSlots(*i);
+		if (slots.changed) {
 			save = 1;
+		}
+		for (const auto &dropped : slots.dropped) {
+			log("Obj #%d (%s): val%zu=%d means nothing for its type and is dropped (left from an earlier type?)",
+				i->get_vnum(), NAME_BY_ITEM<EObjType>(i->get_type()).c_str(), dropped.slot, dropped.value);
 		}
 		if (i->remove_incorrect_values_keys(i->get_type()) > 0) {
 			save = 1;

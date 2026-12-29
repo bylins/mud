@@ -46,7 +46,7 @@ void DoBandage(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
 
 	Affect<EApply> af;
 	af.location = EApply::kNone;
-	af.modifier = GET_OBJ_VAL(bandage, 0);
+	af.modifier = bandage->GetValue(ObjVal::EValueKey::kBandageHeal);
 	af.duration = CalcDuration(ch, ch, ESkill::kUndefined, 10, 0, 0, 0);
 	af.affect_type = EAffect::kBandage;
 	af.battleflag = {kAfPulsedec};

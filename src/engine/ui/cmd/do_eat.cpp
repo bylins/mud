@@ -167,7 +167,7 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	}
 
 	amount = ((subcmd == kScmdEat && food->get_type() != EObjType::kNote)
-			  ? GET_OBJ_VAL(food, 0)
+			  ? food->GetValue(ObjVal::EValueKey::kFoodFullness)
 			  : 1);
 
 	gain_condition(ch, condition::kFull, -2 * amount);
@@ -220,9 +220,12 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		|| (subcmd == kScmdTaste
 			&& food->get_type() == EObjType::kNote)) {
 		ExtractObjFromWorld(food);
-	} else {
-		food->set_val(0, food->get_val(0) - 1);
-		if (!food->get_val(0)) {
+	} else if (food->get_type() == EObjType::kFood) {
+		// Укусы считаются только у еды: бессмертный может пробовать что угодно, и у прочих типов
+		// счётчика укусов нет.
+		const int bites_left = food->GetValue(ObjVal::EValueKey::kFoodFullness) - 1;
+		food->SetValue(ObjVal::EValueKey::kFoodFullness, bites_left);
+		if (!bites_left) {
 			SendMsgToChar("Вы доели все!\r\n", ch);
 			ExtractObjFromWorld(food);
 		}

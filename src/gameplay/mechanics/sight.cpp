@@ -1283,7 +1283,7 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 			return "";
 		} else if (object->get_type() == EObjType::kBandage) {
 			out = fmt::format("Бинты для перевязки ран ('перевязать').\r\nОсталось применений: {}, восстановление: {}",
-							  object->get_weight(), GET_OBJ_VAL(object, 0) * 10);
+							  object->get_weight(), object->GetValue(ObjVal::EValueKey::kBandageHeal) * 10);
 		} else if (object->get_type() == EObjType::kBook && !GetBookContents(object, ch).empty()) {
 			// issue #3877: осмотр книги не говорил о ней ничего -- что внутри, знало только
 			// опознание. Заголовок берём из общего справочника типов книг.
@@ -1301,13 +1301,14 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 		std::string state;
 		if (mode == 1 && how <= 1) {
 			if (object->get_type() == EObjType::kLightSource) {
-				if (GET_OBJ_VAL(object, 2) == -1)
+				const int burn_hours = object->GetValue(ObjVal::EValueKey::kBurnHours);
+				if (burn_hours == -1)
 					state = " (вечный свет)";
-				else if (GET_OBJ_VAL(object, 2) == 0)
+				else if (burn_hours == 0)
 					state = fmt::format(" (погас{})", grammar::ObjSexEnding((object)->get_sex(), 4));
 				else
-					state = fmt::format(" ({} {})", GET_OBJ_VAL(object, 2),
-										grammar::GetDeclensionInNumber(GET_OBJ_VAL(object, 2), grammar::EWhat::kHour));
+					state = fmt::format(" ({} {})", burn_hours,
+										grammar::GetDeclensionInNumber(burn_hours, grammar::EWhat::kHour));
 			} else {
 				if (obj_affects::PoisonSpell(object) != ESpell::kUndefined) {
 					state = fmt::format(" &g*&w{}", diag_obj_to_char(object, 1));
@@ -1344,13 +1345,14 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 			std::string obj_name = OBJN(object, ch, grammar::ECase::kNom);
 			native_text::capitalize_first(obj_name);
 			if (object->get_type() == EObjType::kLightSource) {
-				if (GET_OBJ_VAL(object, 2) == -1) {
+				const int burn_hours = object->GetValue(ObjVal::EValueKey::kBurnHours);
+				if (burn_hours == -1) {
 					state = fmt::format("\r\n{} дает вечный свет.", obj_name);
-				} else if (GET_OBJ_VAL(object, 2) == 0) {
+				} else if (burn_hours == 0) {
 					state = fmt::format("\r\n{} погас{}.", obj_name, grammar::ObjSexEnding((object)->get_sex(), 4));
 				} else {
-					state = fmt::format("\r\n{} будет светить {} {}.", obj_name, GET_OBJ_VAL(object, 2),
-										grammar::GetDeclensionInNumber(GET_OBJ_VAL(object, 2), grammar::EWhat::kHour));
+					state = fmt::format("\r\n{} будет светить {} {}.", obj_name, burn_hours,
+										grammar::GetDeclensionInNumber(burn_hours, grammar::EWhat::kHour));
 				}
 			} else if (object->get_current_durability() < object->get_maximum_durability()) {
 				state = fmt::format("\r\n{} {}.", obj_name, diag_obj_to_char(object, 2));
@@ -2167,7 +2169,8 @@ char *diag_shot_to_char(ObjData *obj, CharData *ch) {
 	if (obj->get_type() == EObjType::kMagicContaner
 		&& (ch->GetClass() == ECharClass::kRanger || ch->GetClass() == ECharClass::kCharmer || IS_MANA_CASTER(ch))) {
 		snprintf(out_str, sizeof(out_str), "Осталось стрел: %s%d&n.\r\n",
-				GET_OBJ_VAL(obj, 2) > 3 ? "&G" : "&R", GET_OBJ_VAL(obj, 2));
+				obj->GetValue(ObjVal::EValueKey::kArrowCount) > 3 ? "&G" : "&R",
+				obj->GetValue(ObjVal::EValueKey::kArrowCount));
 	}
 	return (out_str);
 }

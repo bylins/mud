@@ -32,7 +32,7 @@ enchant::enchant(ObjData *obj) {
 	extra_flags_ = obj->get_extra_flags();
 	extra_flags_.unset(EObjFlag::kTicktimer);
 	no_flags_ = obj->get_no_flags();
-	weight_ = GET_OBJ_VAL(obj, 0);
+	weight_ = obj->GetValue(ObjVal::EValueKey::kEnchantWeight);
 	ndice_ = 0;
 	sdice_ = 0;
 }

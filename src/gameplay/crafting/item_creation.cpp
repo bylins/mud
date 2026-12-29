@@ -1697,8 +1697,9 @@ int MakeRecept::make(CharData *ch) {
 	switch (obj->get_type()) {
 		case EObjType::kLightSource:
 			// Считаем длительность свечения.
-			if (GET_OBJ_VAL(obj, 2) != -1) {
-				obj->set_val(2, stat_modify(ch, GET_OBJ_VAL(obj, 2), 1));
+			if (obj->GetValue(ObjVal::EValueKey::kBurnHours) != -1) {
+				obj->SetValue(ObjVal::EValueKey::kBurnHours,
+					stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kBurnHours), 1));
 			}
 			break;
 		case EObjType::kWand:

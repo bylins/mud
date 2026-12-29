@@ -325,9 +325,9 @@ switch (obj->get_type()) {
 		break;
 
 	case EObjType::kMoney: {
-		// Номинал -- внум валюты в values[1]. Валюту берём так же, как подбор (do_get): если
+		// Номинал -- внум валюты в ключе CURRENCY. Валюту берём так же, как подбор (do_get): если
 		// такой валюты нет, сумма зачисляется кунами -- значит, и показываем куны (#4296).
-		const int amount = GET_OBJ_VAL(obj, 0);
+		const int amount = obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
 		const auto &currency = currencies::MoneyObjCurrency(*obj);
 		SendMsgToChar(fmt::format("Сумма: {}{} {}{}.\r\n", kColorBoldCyn, amount,
 								  currency.GetNameWithAmount(amount, grammar::ECase::kNom), kColorNrm), ch);
@@ -335,9 +335,12 @@ switch (obj->get_type()) {
 	}
 
 	case EObjType::kMagicArrow:
-	case EObjType::kMagicContaner: line = fmt::format("Может вместить стрел: {}.\r\n", GET_OBJ_VAL(obj, 1));
-		SendMsgToChar(fmt::format("Осталось стрел: {}{}&n.\r\n", GET_OBJ_VAL(obj, 2) > 3 ? "&G" : "&R", GET_OBJ_VAL(obj, 2)), ch);
+	case EObjType::kMagicContaner: {
+		line = fmt::format("Может вместить стрел: {}.\r\n", obj->GetValue(ObjVal::EValueKey::kArrowCapacity));
+		const int arrows = obj->GetValue(ObjVal::EValueKey::kArrowCount);
+		SendMsgToChar(fmt::format("Осталось стрел: {}{}&n.\r\n", arrows > 3 ? "&G" : "&R", arrows), ch);
 		break;
+	}
 
 	default: break;
 } // switch
@@ -481,15 +484,16 @@ void MortShowObjValues(const ObjData *obj, CharData *ch, int fullness) {
 		}
 	}
 
+	const int enchant_weight = obj->GetValue(ObjVal::EValueKey::kEnchantWeight);
 	if (obj->get_type() == EObjType::kEnchant
-		&& GET_OBJ_VAL(obj, 0) != 0) {
+		&& enchant_weight != 0) {
 		if (!found) {
 			SendMsgToChar("Дополнительные свойства :\r\n", ch);
 			found = true;
 		}
 		SendMsgToChar(ch, "%s   %s вес предмета на %d%s\r\n", kColorCyn,
-					  GET_OBJ_VAL(obj, 0) > 0 ? "увеличивает" : "уменьшает",
-					  abs(GET_OBJ_VAL(obj, 0)), kColorNrm);
+					  enchant_weight > 0 ? "увеличивает" : "уменьшает",
+					  abs(enchant_weight), kColorNrm);
 	}
 
 	if (obj->has_skills()) {

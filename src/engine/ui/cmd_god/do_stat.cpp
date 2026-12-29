@@ -973,10 +973,10 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			}
 			break;
 		case EObjType::kLightSource:
-			if (GET_OBJ_VAL(j, 2) < 0) {
+			if (j->GetValue(ObjVal::EValueKey::kBurnHours) < 0) {
 				line = fmt::format("Вечный свет!");
 			} else {
-				line = fmt::format("Осталось светить: [{}]", GET_OBJ_VAL(j, 2));
+				line = fmt::format("Осталось светить: [{}]", j->GetValue(ObjVal::EValueKey::kBurnHours));
 			}
 			break;
 
@@ -1011,8 +1011,6 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 		case EObjType::kHeavyArmor:line = fmt::format("AC: [{}]  Броня: [{}]", GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1));
 			break;
 
-		case EObjType::kTrap:line = fmt::format("Spell: {}, - Hitpoints: {}", GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1));
-			break;
 
 		case EObjType::kContainer: {
 			const std::string key_type = sprintbit(GET_OBJ_VAL(j, 1), container_bits);
@@ -1037,18 +1035,17 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			}
 			break;
 
-		case EObjType::kNote:line = fmt::format("Tongue: {}", GET_OBJ_VAL(j, 0));
-			break;
 
 		case EObjType::kKey:line.clear();
 			break;
 
 		case EObjType::kFood:
-			line = fmt::format("Насыщает(час): {}, Свежесть: {}, Отрава: {}", GET_OBJ_VAL(j, 0), j->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer), j->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison));
+			line = fmt::format("Насыщает(час): {}, Свежесть: {}, Отрава: {}", j->GetValue(ObjVal::EValueKey::kFoodFullness), j->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer), j->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison));
 			break;
 
 		case EObjType::kMoney:
-			line = fmt::format("Сумма: {}\r\nВалюта: {}", GET_OBJ_VAL(j, 0), MUD::Currency(GET_OBJ_VAL(j, 1)).GetCName(grammar::ECase::kNom));
+			line = fmt::format("Сумма: {}\r\nВалюта: {}", j->GetValue(ObjVal::EValueKey::kMoneyAmount),
+				MUD::Currency(j->GetValue(ObjVal::EValueKey::kCurrency)).GetCName(grammar::ECase::kNom));
 			break;
 
 		case EObjType::kMagicIngredient:
@@ -1078,7 +1075,9 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			break;
 		case EObjType::kMagicContaner:
 		case EObjType::kMagicArrow:
-			line = fmt::format("Заклинание: [{}]. Объем [{}]. Осталось стрел[{}].", MUD::Spell(static_cast<ESpell>(GET_OBJ_VAL(j, 0))).GetCName(), GET_OBJ_VAL(j, 1), GET_OBJ_VAL(j, 2));
+			line = fmt::format("Заклинание: [{}]. Объем [{}]. Осталось стрел[{}].",
+				MUD::Spell(static_cast<ESpell>(j->GetValue(ObjVal::EValueKey::kSpell1Num))).GetCName(),
+				j->GetValue(ObjVal::EValueKey::kArrowCapacity), j->GetValue(ObjVal::EValueKey::kArrowCount));
 			break;
 
 		default:

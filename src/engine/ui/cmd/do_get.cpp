@@ -51,10 +51,12 @@ void get_check_money(CharData *ch, ObjData *obj, ObjData *cont) {
 		return;
 	}
 
-	const int value = GET_OBJ_VAL(obj, 0);
-	const int curr_type = GET_OBJ_VAL(obj, 1);
-
-	if (obj->get_type() != EObjType::kMoney || value <= 0) {
+	if (obj->get_type() != EObjType::kMoney) {
+		return;
+	}
+	const int value = obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
+	const int curr_type = obj->GetValue(ObjVal::EValueKey::kCurrency);
+	if (value <= 0) {
 		return;
 	}
 
