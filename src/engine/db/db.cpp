@@ -453,6 +453,22 @@ void RestoreDrinkCapacity(CObjectPrototype *obj) {
 	}
 }
 
+// issue #4489: a purse from an old item file read its owner's uid out of val3 into the lock difficulty,
+// the key a plain container's val3 maps to. The purse is told by its prototype, so the uid moves to
+// PURSE_OWNER here. Runs after ConvertSlots.
+void RestorePurseOwner(CObjectPrototype *obj) {
+	if (obj->get_type() != EObjType::kContainer
+		|| obj->get_rnum() < 0
+		|| obj->get_rnum() != system_obj::PURSE_RNUM
+		|| obj->HasValue(ObjVal::EValueKey::kPurseOwner)) {
+		return;
+	}
+	if (const auto owner = obj->FindValue(ObjVal::EValueKey::kLockDifficulty)) {
+		obj->SetValue(ObjVal::EValueKey::kPurseOwner, *owner);
+		obj->RemoveValue(ObjVal::EValueKey::kLockDifficulty);
+	}
+}
+
 void ConvertObjValues() {
 	int save = 0;
 	std::set<int> marked;

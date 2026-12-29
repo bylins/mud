@@ -94,6 +94,13 @@ void InitObjVals() {
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookContent), "BOOK_CONTENT");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookLevel), "BOOK_LEVEL");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookSkillCap), "BOOK_SKILL_CAP");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCarryWeight), "CARRY_WEIGHT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kContainerFlags), "CONTAINER_FLAGS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kKeyVnum), "KEY_VNUM");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kLockDifficulty), "LOCK_DIFFICULTY");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCorpse), "CORPSE");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCorpseMobVnum), "CORPSE_MOB_VNUM");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kPurseOwner), "PURSE_OWNER");
 }
 
 ///

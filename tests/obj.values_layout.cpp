@@ -3,6 +3,7 @@
 #include "engine/entities/obj_data.h"
 #include "engine/entities/obj_values_layout.h"
 #include "utils/utils_parse.h"
+#include "utils/utils.h"
 #include "engine/db/db.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/db/obj_save.h"
@@ -117,7 +118,7 @@ TEST(ObjValuesLayout, PotionAndDrinksShareTheirKeys) {
 		EXPECT_TRUE(obj_values::SlotsRetired(type));
 	}
 	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kFood)) << "food's fullness is a key now";
-	EXPECT_FALSE(obj_values::SlotsRetired(EObjType::kContainer));
+	EXPECT_FALSE(obj_values::SlotsRetired(EObjType::kMagicIngredient)) << "ingredients come in step 7";
 }
 
 // issue #4489, step 2: the simple types. Each old slot and the key it became.
@@ -150,7 +151,7 @@ TEST(ObjValuesLayout, SimpleTypesMapTheirSlots) {
 	}
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kLightSource, 0).has_value());
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kFood, 3).has_value()) << "food's val3 has its own converter";
-	EXPECT_FALSE(obj_values::SlotKey(EObjType::kContainer, 0).has_value()) << "containers come in step 6";
+	EXPECT_FALSE(obj_values::SlotKey(EObjType::kMagicIngredient, 0).has_value()) << "ingredients come in step 7";
 	for (const auto type : {EObjType::kNote, EObjType::kTrap}) {
 		ASSERT_NE(nullptr, obj_values::FindLayout(type));
 		EXPECT_TRUE(obj_values::FindLayout(type)->keys.empty()) << "type " << type << " used none of its slots";
@@ -390,6 +391,57 @@ TEST_F(ObjValuesItemFile, AnOldDrinkSaveGetsItsCapacityFromThePrototype) {
 	EXPECT_EQ(24, flask->GetValue(EKey::kLiquidCapacity));
 	EXPECT_EQ(0, flask->GetValue(EKey::kLiquidCurrent));
 	EXPECT_EQ(100, flask->GetValue(EKey::kLiquidTimer));
+}
+
+// A purse saved before the migration kept its owner in val3, which a plain container reads as its lock.
+TEST_F(ObjValuesItemFile, AnOldPurseKeepsItsOwner) {
+	SetProto(EObjType::kContainer, 1, 5);
+	obj_proto[rnum_]->set_val(2, -1);
+	const auto saved_purse_rnum = system_obj::PURSE_RNUM;
+	system_obj::PURSE_RNUM = rnum_;
+	const auto purse = Read("#100711\nVal3: 4242~\n");
+	ASSERT_TRUE(purse);
+	EXPECT_EQ(4242, purse->GetValue(EKey::kPurseOwner));
+	EXPECT_FALSE(purse->HasValue(EKey::kLockDifficulty));
+	EXPECT_EQ(5, purse->GetValue(EKey::kContainerFlags));
+
+	std::stringstream out;
+	write_one_object(out, purse.get(), 0);
+	const auto again = Read(out.str());
+	system_obj::PURSE_RNUM = saved_purse_rnum;
+	ASSERT_TRUE(again);
+	EXPECT_EQ(4242, again->GetValue(EKey::kPurseOwner));
+	EXPECT_FALSE(again->HasValue(EKey::kLockDifficulty));
+}
+
+TEST(ObjValuesLayout, AContainerMapsItsSlotsByWhatItIs) {
+	const auto chest = MakeObj(EObjType::kContainer);
+	chest->set_val(0, 100);
+	chest->set_val(1, 13);
+	chest->set_val(2, 9501);
+	chest->set_val(3, 1);
+	EXPECT_EQ(100, chest->GetValue(EKey::kCarryWeight));
+	EXPECT_EQ(13, chest->GetValue(EKey::kContainerFlags));
+	EXPECT_EQ(9501, chest->GetValue(EKey::kKeyVnum));
+	EXPECT_EQ(1, chest->GetValue(EKey::kLockDifficulty));
+	EXPECT_FALSE(IS_CORPSE(chest)) << "a lock difficulty of 1 is not a corpse";
+
+	const auto corpse = MakeObj(EObjType::kContainer);
+	corpse->SetValue(EKey::kCorpse, ObjData::CORPSE_INDICATOR);
+	corpse->SetValue(EKey::kCorpseMobVnum, -1);
+	EXPECT_TRUE(IS_CORPSE(corpse));
+	EXPECT_FALSE(IS_MOB_CORPSE(corpse));
+	EXPECT_EQ(-1, corpse->get_val(2));
+	EXPECT_EQ(1, corpse->get_val(3));
+	corpse->set_val(2, 9001);    // a trigger's old setval lands on the corpse key
+	EXPECT_EQ(9001, corpse->GetValue(EKey::kCorpseMobVnum));
+	EXPECT_TRUE(IS_MOB_CORPSE(corpse));
+	EXPECT_FALSE(corpse->HasValue(EKey::kKeyVnum));
+
+	const auto purse = MakeObj(EObjType::kContainer);
+	purse->SetValue(EKey::kPurseOwner, 77);
+	EXPECT_EQ(77, purse->get_val(3));
+	EXPECT_FALSE(IS_CORPSE(purse));
 }
 
 TEST(ObjValuesLayout, EverySlotKeyIsAKeyOfItsType) {

@@ -1093,11 +1093,11 @@ ObjData *create_purse(CharData *ch, int/* gold*/) {
 	obj->set_type(EObjType::kContainer);
 	obj->set_wear_flags(to_underlying(EWearFlag::kTake));
 
-	obj->set_val(0, 0);
+	obj->SetValue(ObjVal::EValueKey::kCarryWeight, 0);
 	// CLOSEABLE + CLOSED
-	obj->set_val(1, 5);
-	obj->set_val(2, -1);
-	obj->set_val(3, ch->get_uid());
+	obj->SetValue(ObjVal::EValueKey::kContainerFlags, 5);
+	obj->SetValue(ObjVal::EValueKey::kKeyVnum, -1);
+	obj->SetValue(ObjVal::EValueKey::kPurseOwner, ch->get_uid());
 
 	obj->set_rent_off(0);
 	obj->set_rent_on(0);
@@ -1115,9 +1115,9 @@ bool is_purse(ObjData *obj) {
 
 /// вываливаем и пуржим кошелек при попытке открыть или при взятии хозяином
 void process_open_purse(CharData *ch, ObjData *obj) {
-	auto value = obj->get_val(1);
+	auto value = obj->GetValue(ObjVal::EValueKey::kContainerFlags);
 	REMOVE_BIT(value, EContainerFlag::kShutted);
-	obj->set_val(1, value);
+	obj->SetValue(ObjVal::EValueKey::kContainerFlags, value);
 
 	char buf_[kMaxInputLength];
 	snprintf(buf_, sizeof(buf_), "all");

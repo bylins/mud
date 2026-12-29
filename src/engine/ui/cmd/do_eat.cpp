@@ -34,8 +34,8 @@ void feed_charmice(CharData *ch, char *local_arg) {
 	// heals + extends the charm -- no budget gate / cull here.
 	int mob_level = 1;
 	// труп не игрока
-	if (GET_OBJ_VAL(obj, 2) != -1) {
-		mob_level = GetRealLevel(mob_proto + GetMobRnum(GET_OBJ_VAL(obj, 2)));
+	if (obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1) != -1) {
+		mob_level = GetRealLevel(mob_proto + GetMobRnum(obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1)));
 	}
 	const int max_heal_hp = 3 * mob_level;
 	chance_to_eat = (100 - 2 * mob_level) / 2;

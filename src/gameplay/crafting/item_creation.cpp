@@ -1739,7 +1739,7 @@ int MakeRecept::make(CharData *ch) {
 			break;
 		case EObjType::kContainer:
 			// Считаем объем контейнера.
-			obj->set_val(0, stat_modify(ch, GET_OBJ_VAL(obj, 0), 1));
+			obj->SetValue(ObjVal::EValueKey::kCarryWeight, stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kCarryWeight), 1));
 			break;
 		case EObjType::kLiquidContainer:
 			// Считаем объем контейнера.

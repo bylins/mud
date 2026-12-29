@@ -317,7 +317,7 @@ switch (obj->get_type()) {
 		break;
 
 		//Информация о контейнерах (Купала)
-	case EObjType::kContainer: line = fmt::format("Максимально вместимый вес: {}.\r\n", GET_OBJ_VAL(obj, 0));
+	case EObjType::kContainer: line = fmt::format("Максимально вместимый вес: {}.\r\n", obj->GetValue(ObjVal::EValueKey::kCarryWeight));
 		SendMsgToChar(line, ch);
 		break;
 

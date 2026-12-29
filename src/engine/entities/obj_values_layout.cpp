@@ -82,6 +82,12 @@ std::vector<TypeLayout> BuildLayouts() {
 	for (const auto type : {EObjType::kArmor, EObjType::kLightArmor, EObjType::kMediumArmor, EObjType::kHeavyArmor}) {
 		add(type, {EKey::kArmorClass, EKey::kArmour}, {EKey::kArmorClass, EKey::kArmour});
 	}
+	// A container's val2/val3 were also a corpse's mob and mark, and a purse's owner. Old data is a key
+	// and a lock: no world container is a corpse, and item files are sorted out on reading (obj_save).
+	add(EObjType::kContainer,
+		{EKey::kCarryWeight, EKey::kContainerFlags, EKey::kKeyVnum, EKey::kLockDifficulty,
+		 EKey::kCorpse, EKey::kCorpseMobVnum, EKey::kPurseOwner},
+		{EKey::kCarryWeight, EKey::kContainerFlags, EKey::kKeyVnum, EKey::kLockDifficulty});
 	const std::vector<EKey> book_keys = {EKey::kBookKind, EKey::kBookContent, EKey::kBookLevel, EKey::kBookSkillCap};
 	add(EObjType::kBook, book_keys, {EKey::kBookKind, EKey::kBookContent, EKey::kBookLevel, EKey::kBookSkillCap});
 	return layouts;

@@ -46,7 +46,7 @@ void split_or_clan_tax(CharData *ch, long amount) {
 
 void get_check_money(CharData *ch, ObjData *obj, ObjData *cont) {
 
-	if (system_obj::is_purse(obj) && GET_OBJ_VAL(obj, 3) == ch->get_uid()) {
+	if (system_obj::is_purse(obj) && obj->GetValue(ObjVal::EValueKey::kPurseOwner) == ch->get_uid()) {
 		system_obj::process_open_purse(ch, obj);
 		return;
 	}
@@ -154,7 +154,7 @@ void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, 
 	int obj_dotmode, found = 0;
 
 	obj_dotmode = ParseAllPrefix(local_arg);
-	if (IS_SET(GET_OBJ_VAL((cont), 1), (EContainerFlag::kShutted)))
+	if (IS_SET(cont->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted)))
 		act("$o закрыт$A.", false, ch, cont, nullptr, kToChar);
 	else if (obj_dotmode == kFindIndiv) {
 		if (!(obj = get_obj_in_list_vis(ch, local_arg, cont->get_contains()))) {

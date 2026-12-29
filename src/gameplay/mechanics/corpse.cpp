@@ -370,9 +370,9 @@ void make_arena_corpse(CharData *ch, CharData *killer) {
 	corpse->set_wear_flag(EWearFlag::kTake);
 	corpse->set_extra_flag(EObjFlag::kNodonate);
 	corpse->set_extra_flag(EObjFlag::kNosell);
-	corpse->set_val(0, 0);    // You can't store stuff in a corpse
-	corpse->set_val(2, ch->IsNpc() ? GET_MOB_VNUM(ch) : -1);
-	corpse->set_val(3, 1);    // corpse identifier
+	// You can't store stuff in a corpse: it carries no CARRY_WEIGHT.
+	corpse->SetValue(ObjVal::EValueKey::kCorpse, ObjData::CORPSE_INDICATOR);
+	corpse->SetValue(ObjVal::EValueKey::kCorpseMobVnum, ch->IsNpc() ? GET_MOB_VNUM(ch) : -1);
 	corpse->set_weight(GET_WEIGHT(ch));
 	corpse->set_rent_off(100000);
 	if (ch->IsNpc() && !IsCharmice(ch)) {
@@ -450,9 +450,9 @@ ObjData *make_corpse(CharData *ch, CharData *killer) {
 	corpse->set_extra_flag(EObjFlag::kNodonate);
 	corpse->set_extra_flag(EObjFlag::kNosell);
 	corpse->set_extra_flag(EObjFlag::kNorent);
-	corpse->set_val(0, 0);    // You can't store stuff in a corpse
-	corpse->set_val(2, ch->IsNpc() ? GET_MOB_VNUM(ch) : -1);
-	corpse->set_val(3, ObjData::CORPSE_INDICATOR);    // corpse identifier
+	// You can't store stuff in a corpse: it carries no CARRY_WEIGHT.
+	corpse->SetValue(ObjVal::EValueKey::kCorpse, ObjData::CORPSE_INDICATOR);
+	corpse->SetValue(ObjVal::EValueKey::kCorpseMobVnum, ch->IsNpc() ? GET_MOB_VNUM(ch) : -1);
 	corpse->set_rent_off(100000);
 
 	if (ch->IsNpc() && !IsCharmice(ch)) {

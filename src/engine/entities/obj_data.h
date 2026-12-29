@@ -82,7 +82,14 @@ class ObjVal {
 		kBookKind = 32,        // book: EBook kind (was val[0])
 		kBookContent = 33,     // book: spell, skill, recipe or feat number, by kind (was val[1])
 		kBookLevel = 34,       // book: level to learn; an upgrade book also adds this much skill (was val[2])
-		kBookSkillCap = 35     // upgrade book: skill cap, 0 or less means the remort cap (was val[3])
+		kBookSkillCap = 35,    // upgrade book: skill cap, 0 or less means the remort cap (was val[3])
+		kCarryWeight = 36,     // container: the weight it holds (was val[0])
+		kContainerFlags = 37,  // container: EContainerFlag bits (was val[1])
+		kKeyVnum = 38,         // container: vnum of its key, -1 or 0 none (was val[2])
+		kLockDifficulty = 39,  // container: lock difficulty, 0..1000 (was val[3])
+		kCorpse = 40,          // corpse: 1 (was val[3] == 1, which a lock difficulty of 1 also matched)
+		kCorpseMobVnum = 41,   // corpse: vnum of the mob, -1 for a player (was val[2])
+		kPurseOwner = 42       // purse: uid of the owner (was val[3])
 	};
 
 	// issue.potion-hotfix: fixed-point scale for kPotionBrewRoll. The stored int is
@@ -216,7 +223,7 @@ class CObjectPrototype {
 	constexpr static int DEFAULT_DESTROYER = 60;
 	constexpr static int DEFAULT_RNUM = kNothing;
 	constexpr static int VALS_COUNT = 4;
-	constexpr static int CORPSE_INDICATOR = 1; // container with value 3 set to 1 is a corpse
+	constexpr static int CORPSE_INDICATOR = 1; // a container whose CORPSE key holds it is a corpse
 
 	using skills_t = std::map<ESkill, int>;
 	using vals_t = std::array<int, VALS_COUNT>;
@@ -260,7 +267,20 @@ class CObjectPrototype {
 	// until it is rewritten. Removed together with val[]. (Drinks and fountains had a redirect of their
 	// own since issue.magic-items-hotfix; it is this one now.)
 	bool redirects_val(size_t index) const {
-		return obj_values::SlotKey(m_type, index).has_value();
+		return slot_key(index).has_value();
+	}
+	// A container's val2/val3 meant a key and a lock, a corpse's mob and corpse mark, a purse's owner:
+	// the keys the object already carries say which.
+	std::optional<ObjVal::EValueKey> slot_key(size_t index) const {
+		if (m_type == EObjType::kContainer && index >= 2) {
+			if (m_values.Has(ObjVal::EValueKey::kCorpse)) {
+				return index == 2 ? ObjVal::EValueKey::kCorpseMobVnum : ObjVal::EValueKey::kCorpse;
+			}
+			if (index == 3 && m_values.Has(ObjVal::EValueKey::kPurseOwner)) {
+				return ObjVal::EValueKey::kPurseOwner;
+			}
+		}
+		return obj_values::SlotKey(m_type, index);
 	}
 	int dec_val(size_t index) {
 		if (redirects_val(index)) { const int v = get_val(index) - 1; set_val(index, v); return v; }
@@ -277,7 +297,7 @@ class CObjectPrototype {
 	auto get_spell() const { return m_spell; }
 	auto get_type() const { return m_type; }
 	int get_val(size_t index) const {
-		if (const auto key = obj_values::SlotKey(m_type, index)) {
+		if (const auto key = slot_key(index)) {
 			if (const auto v = m_values.Find(*key)) { return *v; }
 		}
 		return m_vals[index];
@@ -411,7 +431,7 @@ class CObjectPrototype {
 	void set_wear_flags(const wear_flags_t _) { m_wear_flags.clear(); m_wear_flags.set_plane(0, _); }
 	void set_weight(const int _) { m_weight = _; }
 	void set_val(size_t index, int value) {
-		if (const auto key = obj_values::SlotKey(m_type, index)) {
+		if (const auto key = slot_key(index)) {
 			// A missing key reads as 0, so 0 is stored as no key (ConvertSlots does the same).
 			if (value == 0) {
 				m_values.Remove(*key);

@@ -324,7 +324,7 @@ void DoSkinning(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
-	const auto mobn = GET_OBJ_VAL(obj, 2);
+	const auto mobn = obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1);
 	if (!IS_CORPSE(obj) || mobn < 0) {
 		act("Вы не сможете освежевать $o3.", false, ch, obj, nullptr, kToChar);
 		return;

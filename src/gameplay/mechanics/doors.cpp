@@ -73,7 +73,7 @@ FindDoorDirResult FindDoorDir(CharData *ch, const char *type, char *dir, EDoorSc
 
 ObjVnum GetDoorKeyVnum(CharData *ch, ObjData *obj, EDirection dir) {
 	if (obj) {
-		return ObjVnum(GET_OBJ_VAL(obj, 2));
+		return ObjVnum(obj->GetValue(ObjVal::EValueKey::kKeyVnum));
 	} else {
 		return EXIT(ch, dir)->key;
 	}
@@ -81,7 +81,7 @@ ObjVnum GetDoorKeyVnum(CharData *ch, ObjData *obj, EDirection dir) {
 
 bool IsdoorOpenable(CharData *ch, ObjData *obj, EDirection dir) {
 	if (obj) {
-		return (obj->get_type() == EObjType::kContainer) && IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kCloseable));
+		return (obj->get_type() == EObjType::kContainer) && IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kCloseable));
 	} else {
 		return EXIT_FLAGGED(EXIT(ch, dir), EExitFlag::kHasDoor);
 	}
@@ -89,7 +89,7 @@ bool IsdoorOpenable(CharData *ch, ObjData *obj, EDirection dir) {
 
 bool IsDoorBroken(CharData *ch, ObjData *obj, EDirection dir) {
 	if (obj) {
-		return IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockIsBroken));
+		return IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockIsBroken));
 	} else {
 		return EXIT_FLAGGED(EXIT(ch, dir), EExitFlag::kBrokenLock);
 	}
@@ -101,7 +101,7 @@ bool IdDoorExist(CharData *ch, EDirection dir) {
 
 bool IsDoorPickroof(CharData *ch, ObjData *obj, EDirection dir) {
 	if (obj) {
-		return IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kUncrackable)) || IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockIsBroken));
+		return IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kUncrackable)) || IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockIsBroken));
 	} else {
 		return EXIT_FLAGGED(EXIT(ch, dir), EExitFlag::kPickroof)
 			|| EXIT_FLAGGED(EXIT(ch, dir), EExitFlag::kBrokenLock);
@@ -110,7 +110,7 @@ bool IsDoorPickroof(CharData *ch, ObjData *obj, EDirection dir) {
 
 ubyte GetLockComplexity(CharData *ch, ObjData *obj, EDirection dir) {
 	if (obj) {
-		return GET_OBJ_VAL(obj, 3);
+		return obj->GetValue(ObjVal::EValueKey::kLockDifficulty);
 	} else {
 		return EXIT(ch, dir)->lock_complexity;
 	}
@@ -118,7 +118,7 @@ ubyte GetLockComplexity(CharData *ch, ObjData *obj, EDirection dir) {
 
 bool IsDoorOpen(CharData *ch, ObjData *obj, EDirection dir) {
 	if (obj) {
-		return !IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kShutted));
+		return !IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted));
 	} else {
             return !EXIT_FLAGGED(EXIT(ch, dir), EExitFlag::kClosed);
 	}
@@ -126,7 +126,7 @@ bool IsDoorOpen(CharData *ch, ObjData *obj, EDirection dir) {
 
 bool IsDoorUnlocked(CharData *ch, ObjData *obj, EDirection dir) {
 	if (obj) {
-		return !IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockedUp));
+		return !IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp));
 	} else {
 		return !EXIT_FLAGGED(EXIT(ch, dir), EExitFlag::kLocked);
 	}
@@ -226,9 +226,9 @@ bool IsPickLockSucessdul(CharData *ch, ObjVnum /*keynum*/, ObjData *obj, EDirect
 		if (pbi.brake_lock_probability >= brake_probe) {
 			SendMsgToChar("Вы все-таки сломали этот замок...\r\n", ch);
 			if (obj) {
-				auto v = obj->get_val(1);
+				auto v = obj->GetValue(ObjVal::EValueKey::kContainerFlags);
 				SET_BIT(v, EContainerFlag::kLockIsBroken);
-				obj->set_val(1, v);
+				obj->SetValue(ObjVal::EValueKey::kContainerFlags, v);
 			} else {
 				SET_BIT(EXIT(ch, door)->exit_info, EExitFlag::kBrokenLock);
 			}
@@ -247,9 +247,9 @@ bool IsPickLockSucessdul(CharData *ch, ObjVnum /*keynum*/, ObjData *obj, EDirect
 
 void OPEN_DOOR(const RoomRnum room, ObjData *obj, const int door) {
 	if (obj) {
-		auto v = obj->get_val(1);
+		auto v = obj->GetValue(ObjVal::EValueKey::kContainerFlags);
 		TOGGLE_BIT(v, EContainerFlag::kShutted);
-		obj->set_val(1, v);
+		obj->SetValue(ObjVal::EValueKey::kContainerFlags, v);
 	} else {
 		TOGGLE_BIT(world[room]->dir_option[door]->exit_info, EExitFlag::kClosed);
 	}
@@ -257,9 +257,9 @@ void OPEN_DOOR(const RoomRnum room, ObjData *obj, const int door) {
 
 void LOCK_DOOR(const RoomRnum room, ObjData *obj, const int door) {
 	if (obj) {
-		auto v = obj->get_val(1);
+		auto v = obj->GetValue(ObjVal::EValueKey::kContainerFlags);
 		TOGGLE_BIT(v, EContainerFlag::kLockedUp);
-		obj->set_val(1, v);
+		obj->SetValue(ObjVal::EValueKey::kContainerFlags, v);
 	} else {
 		TOGGLE_BIT(world[room]->dir_option[door]->exit_info, EExitFlag::kLocked);
 	}
@@ -328,7 +328,7 @@ void do_doorcmd(CharData *ch, ObjData *obj, int door, EDoorScmd scmd) {
 			if (obj && system_obj::is_purse(obj)) {
 				mudlog(fmt::format("<{}> {{{}}} открыл трупный кошелек {}.",
 								   ch->get_name(), GET_ROOM_VNUM(ch->in_room),
-								   GetPlayerNameByUnique(GET_OBJ_VAL(obj, 3))),
+								   GetPlayerNameByUnique(obj->GetValue(ObjVal::EValueKey::kPurseOwner))),
 					   NRM, kLvlGreatGod, MONEY_LOG, true);
 				system_obj::process_open_purse(ch, obj);
 				return;

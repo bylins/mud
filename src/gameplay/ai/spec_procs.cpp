@@ -250,27 +250,27 @@ int npc_scavenge(CharData *ch) {
 				}
 
 				// Заперто, открываем, если есть ключ
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockedUp))
-					&& HasKey(ch, GET_OBJ_VAL(obj, 2))) {
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
+					&& HasKey(ch, obj->GetValue(ObjVal::EValueKey::kKeyVnum))) {
 					do_doorcmd(ch, obj, 0, kScmdUnlock);
 				}
 
 				// Заперто, взламываем, если умеем
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockedUp))
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
 					&& GetSkill(ch, ESkill::kPickLock)
 					&& IsPickLockSucessdul(ch, 0, obj, EDirection::kUndefinedDir, kScmdPick)) {
 					do_doorcmd(ch, obj, EDirection::kUndefinedDir, kScmdPick);
 				}
 				// Все равно заперто, ну тогда фиг с ним
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockedUp))) {
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))) {
 					continue;
 				}
 
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kShutted))) {
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted))) {
 					do_doorcmd(ch, obj, 0, kScmdOpen);
 				}
 
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kShutted))) {
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted))) {
 					continue;
 				}
 
@@ -349,13 +349,13 @@ int npc_loot(CharData *ch) {
 					next_loot = loot_obj->get_next_content();
 					if (loot_obj->get_type() == EObjType::kContainer) {
 						if (IS_CORPSE(loot_obj)
-							|| IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))
+							|| IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
 							|| system_obj::is_purse(loot_obj)) {
 							continue;
 						}
-						auto value = loot_obj->get_val(1); //откроем контейнер
+						auto value = loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags); //откроем контейнер
 						REMOVE_BIT(value, EContainerFlag::kShutted);
-						loot_obj->set_val(1, value);
+						loot_obj->SetValue(ObjVal::EValueKey::kContainerFlags, value);
 						for (cobj = loot_obj->get_contains(); cobj; cobj = cnext_obj) {
 							cnext_obj = cobj->get_next_content();
 							if (CAN_GET_OBJ(ch, cobj) && !item_nouse(cobj)) {
@@ -378,30 +378,30 @@ int npc_loot(CharData *ch) {
 					next_loot = loot_obj->get_next_content();
 					if (loot_obj->get_type() == EObjType::kContainer) {
 						if (IS_CORPSE(loot_obj)
-							|| !IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))
+							|| !IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
 							|| system_obj::is_purse(loot_obj)) {
 							continue;
 						}
 
 						// Есть ключ?
-						if (IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))
-							&& HasKey(ch, GET_OBJ_VAL(loot_obj, 2))) {
-							loot_obj->toggle_val_bit(1, EContainerFlag::kLockedUp);
+						if (IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
+							&& HasKey(ch, loot_obj->GetValue(ObjVal::EValueKey::kKeyVnum))) {
+							loot_obj->SetValue(ObjVal::EValueKey::kContainerFlags, loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags) ^ EContainerFlag::kLockedUp);
 						}
 
 						// ...или взломаем?
-						if (IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))
+						if (IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
 							&& GetSkill(ch, ESkill::kPickLock)
 							&& IsPickLockSucessdul(ch, 0, loot_obj, EDirection::kUndefinedDir, kScmdPick)) {
-							loot_obj->toggle_val_bit(1, EContainerFlag::kLockedUp);
+							loot_obj->SetValue(ObjVal::EValueKey::kContainerFlags, loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags) ^ EContainerFlag::kLockedUp);
 						}
 
 						// Эх, не открыть. Ну ладно.
-						if (IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))) {
+						if (IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))) {
 							continue;
 						}
 
-						loot_obj->toggle_val_bit(1, EContainerFlag::kShutted);
+						loot_obj->SetValue(ObjVal::EValueKey::kContainerFlags, loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags) ^ EContainerFlag::kShutted);
 						for (cobj = loot_obj->get_contains(); cobj; cobj = cnext_obj) {
 							cnext_obj = cobj->get_next_content();
 							if (CAN_GET_OBJ(ch, cobj) && !item_nouse(cobj)) {

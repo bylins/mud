@@ -33,6 +33,7 @@
 #include "gameplay/mechanics/dead_load.h"
 #include "gameplay/mechanics/dungeons.h"
 #include "gameplay/mechanics/liquid.h"          // issue #3593: drinks[]/NUM_LIQ_TYPES
+#include "gameplay/core/constants.h"            // issue #4489: container_bits[]
 #include "gameplay/economics/currencies.h"       // issue #3593: MUD::Currency().GetName()
 #include "gameplay/fight/fight_messages.h"        // issue #3593: GetAttackTypeDescription
 #include "engine/scripting/dg_olc.h"
@@ -332,6 +333,9 @@ std::string GetExtraValueComment(const std::string &key, int value) {
 		const std::string &n = MUD::Currency(value).GetName();
 		return (n.empty() || n == "!undefined!") ? "тип валюты" : n;
 	}
+	if (key == "CONTAINER_FLAGS") {
+		return sprintbit(static_cast<Bitvector>(value), container_bits);
+	}
 	if (key == "BOOK_KIND") {
 		const char *n = GetBookTypeName(static_cast<EBook>(value));
 		return (n && *n) ? n : "тип книги";
@@ -354,6 +358,12 @@ std::string GetExtraValueComment(const std::string &key, int value) {
 		{"ARMOUR", "изменяет броню"},
 		{"BOOK_CONTENT", "номер заклинания, умения, рецепта или способности"},
 		{"BOOK_LEVEL", "уровень изучения (улучшение умения: и прибавка)"},
+		{"CARRY_WEIGHT", "макс. вместимый вес"},
+		{"KEY_VNUM", "vnum ключа (-1 или 0 нет)"},
+		{"LOCK_DIFFICULTY", "сложность замка (0-1000)"},
+		{"CORPSE", "труп"},
+		{"CORPSE_MOB_VNUM", "vnum моба (-1 игрок)"},
+		{"PURSE_OWNER", "uid владельца кошелька"},
 		{"BOOK_SKILL_CAP", "предел умения (0 и меньше: предел перевоплощения)"},
 	};
 	if (const auto it = kSimpleComments.find(key); it != kSimpleComments.end()) {

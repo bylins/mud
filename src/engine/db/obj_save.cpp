@@ -731,6 +731,7 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	ConvertSpellItemToEValueKey(object.get(), false);   // issue.magic-items: migrate held scroll/wand/staff
 	obj_values::ConvertSlots(*object);   // issue #4489: old val slots of types already moved to keys
 	RestoreDrinkCapacity(object.get());   // issue #3691: a held drink from an old save gets its capacity back
+	RestorePurseOwner(object.get());   // issue #4489: an old purse's owner was read as a lock difficulty
 	object->remove_incorrect_values_keys(object->get_type());
 	object->set_extra_flag(EObjFlag::kTicktimer);
 	// ВРЕМЕННЫЙ КОСТЫЛЬ (2026-06-19, issue #3459/#3490): краш-баг крафта (#3486) вешал

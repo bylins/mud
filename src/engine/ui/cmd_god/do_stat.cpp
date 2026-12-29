@@ -1016,11 +1016,17 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 
 
 		case EObjType::kContainer: {
-			const std::string key_type = sprintbit(GET_OBJ_VAL(j, 1), container_bits);
+			const std::string key_type = sprintbit(j->GetValue(ObjVal::EValueKey::kContainerFlags), container_bits);
+			const int carry_weight = j->GetValue(ObjVal::EValueKey::kCarryWeight);
 			if (IS_CORPSE(j)) {
-				line = fmt::format("Объем: {}, Тип ключа: {}, VNUM моба: {}, Труп: да", GET_OBJ_VAL(j, 0), key_type, GET_OBJ_VAL(j, 2));
+				line = fmt::format("Объем: {}, Тип ключа: {}, VNUM моба: {}, Труп: да", carry_weight, key_type,
+					j->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1));
+			} else if (j->HasValue(ObjVal::EValueKey::kPurseOwner)) {
+				line = fmt::format("Объем: {}, Тип ключа: {}, Кошелек: {}", carry_weight, key_type,
+					GetPlayerNameByUnique(j->GetValue(ObjVal::EValueKey::kPurseOwner)));
 			} else {
-				line = fmt::format("Объем: {}, Тип ключа: {}, Номер ключа: {}, Сложность замка: {}", GET_OBJ_VAL(j, 0), key_type, GET_OBJ_VAL(j, 2), GET_OBJ_VAL(j, 3));
+				line = fmt::format("Объем: {}, Тип ключа: {}, Номер ключа: {}, Сложность замка: {}", carry_weight, key_type,
+					j->GetValue(ObjVal::EValueKey::kKeyVnum), j->GetValue(ObjVal::EValueKey::kLockDifficulty));
 			}
 			break;
 		}

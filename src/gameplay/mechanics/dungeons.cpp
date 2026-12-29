@@ -519,22 +519,22 @@ void ObjDataCopy(ZoneRnum zrn_from, ZoneRnum zrn_to, std::vector<ZrnComplexList>
 				}
 			}
 			if (new_obj->get_type() == EObjType::kContainer) {
-				ObjVnum from_key = obj_proto[orn_from]->get_val(2);
+				ObjVnum from_key = obj_proto[orn_from]->GetValue(ObjVal::EValueKey::kKeyVnum);
 				
 				if (from_key > 0) {
 					if (from_key / 100 == zone_table[zrn_from].vnum) {
-						new_obj->set_val(2, zone_table[zrn_to].vnum * 100 + from_key % 100);
+						new_obj->SetValue(ObjVal::EValueKey::kKeyVnum, zone_table[zrn_to].vnum * 100 + from_key % 100);
 					} else if (!dungeon_list.empty()) {
 						auto zrn_to_it = std::find_if(dungeon_list.begin(), dungeon_list.end(), [&from_key](auto it) {
 							return zone_table[it.from].vnum == from_key / 100;
 						});
 						if (zrn_to_it != dungeon_list.end()) {
-							new_obj->set_val(2, zone_table[zrn_to_it->to].vnum * 100 + from_key % 100);
+							new_obj->SetValue(ObjVal::EValueKey::kKeyVnum, zone_table[zrn_to_it->to].vnum * 100 + from_key % 100);
 						} else {
-							new_obj->set_val(2, from_key);
+							new_obj->SetValue(ObjVal::EValueKey::kKeyVnum, from_key);
 						}
 					} else{
-						new_obj->set_val(2, from_key);
+						new_obj->SetValue(ObjVal::EValueKey::kKeyVnum, from_key);
 					}
 				}
 			}

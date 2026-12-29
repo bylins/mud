@@ -71,7 +71,7 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 		return 0;
 	}
 
-	if (cont->get_weight() + obj->get_weight() > GET_OBJ_VAL(cont, 0)) {
+	if (cont->get_weight() + obj->get_weight() > cont->GetValue(ObjVal::EValueKey::kCarryWeight)) {
 		act("$O : $o не помещается туда.", false, ch, obj.get(), cont, kToChar);
 	}
 	else if (obj->get_type() == EObjType::kContainer && obj->get_contains()) {
@@ -216,7 +216,7 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			SendMsgToChar(fmt::format("Вы не видите здесь '{}'.\r\n", thecont), ch);
 		} else if (cont->get_type() != EObjType::kContainer) {
 			act("В $o3 нельзя ничего положить.", false, ch, cont, nullptr, kToChar);
-		} else if (IS_SET(GET_OBJ_VAL((cont), 1), (EContainerFlag::kShutted))) {
+		} else if (IS_SET(cont->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted))) {
 			act("$o0 закрыт$A!", false, ch, cont, nullptr, kToChar);
 		} else {
 			if (obj_dotmode == kFindIndiv)    // put <obj> <container>
