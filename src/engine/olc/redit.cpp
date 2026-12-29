@@ -154,7 +154,8 @@ void redit_save_internally(DescriptorData *d) {
 		} else {
 			world.push_back(new_room);
 		}
-		zone_table[OLC_ZNUM(d)].RnumRoomsLocation.second++;
+		// Комнаты за вставленной сдвинулись: границы уехали у всех зон после этой, у данжей тоже.
+		CalculateFirstAndLastRooms();
 		fix_ingr_chest_rnum(rrn);//Фиксим позиции сундуков с инграми
 
 		// Copy world table over to new one.
