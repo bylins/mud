@@ -406,6 +406,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"выбросить", EPosition::kRest, DoDrop, 0, 0 /*SCMD_DONATE */ , 300},
 		{"выследить", EPosition::kStand, do_track, 0, 0, 500},
 		{"вылить", EPosition::kStand, do_pour, 0, kScmdPour, 500},
+		{"выпить", EPosition::kRest, do_employ, 0, SCMD_QUAFF, 300},
 		{"выходы", EPosition::kRest, DoExits, 0, 0, 0},
 		{"вышвырнуть", EPosition::kFight, DoThrowout, 0, 0, 0},
 
@@ -571,6 +572,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"перевоплотитьс", EPosition::kStand, DoRemort, 0, 0, -1},
 		{"перевоплотиться", EPosition::kStand, DoRemort, 0, 1, -1},
 		{"перелить", EPosition::kStand, do_pour, 0, kScmdPour, 500},
+		{"переложить", EPosition::kRest, DoRepack, 0, 0, 500},
 		{"пересчитатьзону", EPosition::kDead, do_recalc_zone, kLvlImmortal, 0, 0},
 		{"перебалансировать", EPosition::kDead, do_rebalance_zone, kLvlImmortal, 0, 0},
 		{"перешить", EPosition::kRest, DoFit, 0, kScmdMakeOver, 500},
@@ -874,6 +876,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"reload", EPosition::kDead, DoReload, kLvlImplementator, 0, 0},
 		{"remove", EPosition::kRest, do_remove, 0, 0, 500},
 		{"rent", EPosition::kStand, do_specword, 1, static_cast<int>(specials::ESpecial::kRent), -1},
+		{"repack", EPosition::kRest, DoRepack, 0, 0, 500},
 		{"reply", EPosition::kRest, do_reply, 0, 0, -1},
 		{"report", EPosition::kRest, do_report, 0, 0, -1},
 		{"reroll", EPosition::kDead, DoWizutil, kLvlGreatGod, kScmdReroll, 0},

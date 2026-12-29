@@ -193,7 +193,7 @@ TEST_F(MobClassesLoaderTest, RegularZoneGroups_Parsed) {
 // fails to parse (an old attribute, a typo) is dropped from the table, and its mobs would silently fall
 // back to kUndefined or not be recalculated at all.
 TEST_F(MobClassesLoaderTest, ShippedConfig_AllClassesLoad) {
-	const std::string path = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.xml";
+	const std::string path = std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/mob_classes.xml";
 	parser_wrapper::DataNode data(path);
 	std::size_t classes = 0;
 	for (const auto &node : data.Children("mobclass")) {
@@ -245,7 +245,7 @@ TEST_F(MobClassesLoaderTest, MissingSection_LaterSectionsStillParsed) {
 // The shipped file has no problem the editor would refuse: otherwise no edit of it could be saved.
 TEST_F(MobClassesLoaderTest, Vedun_ShippedConfig_Valid) {
 	mob_classes::MobClassesLoader loader;
-	parser_wrapper::DataNode doc(std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.xml");
+	parser_wrapper::DataNode doc(std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/mob_classes.xml");
 	const auto result = loader.Validate(doc);
 	EXPECT_TRUE(result.ok) << result.error;
 }
@@ -396,7 +396,7 @@ void CheckSchemeCoverage(const vedun::Scheme &scheme, parser_wrapper::DataNode n
 // text; a value outside its list means the list (or the file) is wrong.
 TEST(MobClassesScheme, CoversShippedConfig) {
 	vedun::RegisterEditorEnums();
-	const std::string root = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/";
+	const std::string root = std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/";
 	const auto scheme = vedun::LoadScheme(root + "mob_classes.scheme");
 	ASSERT_FALSE(scheme.Empty());
 
@@ -410,7 +410,7 @@ TEST(MobClassesScheme, CoversShippedConfig) {
 
 // The shipped file configures every role: a role without its <mobclass> silently falls back to kUndefined.
 TEST(MobClassesShipped, EveryRoleHasClass) {
-	const std::string root = std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/";
+	const std::string root = std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/";
 	parser_wrapper::DataNode doc(root + "mob_classes.xml");
 	std::set<std::string> ids;
 	for (const auto &node : doc.Children("mobclass")) {
@@ -426,7 +426,7 @@ TEST(MobClassesShipped, EveryRoleHasClass) {
 TEST(MobClassesScheme, EnumsRegisteredAndChildrenDefined) {
 	vedun::RegisterEditorEnums();
 	const auto &registry = vedun::EnumRegistry::Instance();
-	const auto scheme = vedun::LoadScheme(std::string(BYLINS_SOURCE_ROOT) + "/lib/cfg/mob_classes.scheme");
+	const auto scheme = vedun::LoadScheme(std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/mob_classes.scheme");
 	for (const auto &[key, tag] : scheme.Tags()) {
 		for (const auto &attr : tag.attrs) {
 			if (!attr.enum_type.empty()) {

@@ -5,7 +5,14 @@
  utils_char_obj.inl (CanTakeObj), base_stats (CAN_CARRY_N/W) and the do_inventory command.
 */
 
+#include <charconv>
 #include <fmt/format.h>
+
+#include "engine/core/target_resolver.h"
+#include "engine/db/world_objects.h"
+#include "gameplay/clans/house.h"
+#include "utils/utils_parse.h"
+#include "utils/utils_string.h"
 
 #include "gameplay/mechanics/inventory.h"
 
@@ -25,6 +32,68 @@
 
 // file-local helpers (were file-local in handler.cpp)
 static bool IsLabelledObjsStackable(ObjData *obj_one, ObjData *obj_two);
+
+bool ItemSelection::Parse(CharData *ch, const char *argument, std::string &remains) {
+	name = utils::ExtractFirstArgumentLower(argument, remains);
+	if (name.empty()) {
+		SendMsgToChar("Укажите предмет.\r\n", ch);
+		return false;
+	}
+
+	amount = 0;
+	if (is_number(name)) {
+		if (std::from_chars(name.data(), name.data() + name.size(), amount).ec != std::errc{} || amount < 1) {
+			SendMsgToChar("Укажите положительное количество предметов.\r\n", ch);
+			return false;
+		}
+		name = utils::ExtractFirstArgumentLower(remains, remains);
+		if (name.empty()) {
+			SendMsgToChar("Укажите предмет после количества.\r\n", ch);
+			return false;
+		}
+	}
+
+	mode = ParseAllPrefix(name);
+	if (amount && mode != kFindIndiv) {
+		SendMsgToChar("Укажите количество или «все».\r\n", ch);
+		return false;
+	}
+	if (mode == kFindAlldot && name.empty()) {
+		SendMsgToChar("Укажите тип предметов после «все.».\r\n", ch);
+		return false;
+	}
+	return true;
+}
+
+std::vector<ObjData::shared_ptr> ItemSelection::Collect(CharData *ch, ObjData *first) const {
+	// Сохраняем выбор до первого триггера: он может изменить и следующий элемент списка.
+	std::vector<ObjData::shared_ptr> selected;
+	auto what = name;
+	int remaining = amount ? amount : 1;
+	int ordinal = mode == kFindIndiv ? get_number(what) : 1;
+	if (ordinal < 1 || what.empty()) {
+		return selected;
+	}
+	for (auto *obj = first; obj; obj = obj->get_next_content()) {
+		if (obj->get_extracted_list() || !sight::CanSeeObj(ch, obj)) {
+			continue;
+		}
+		if (mode != kFindAll && !isname(what, obj->get_aliases()) && !CHECK_CUSTOM_LABEL(what, obj, ch)) {
+			continue;
+		}
+		if (ordinal > 1) {
+			--ordinal;
+			continue;
+		}
+		if (auto ref = world_objects.get_by_raw_ptr(obj)) {
+			selected.push_back(ref);
+			if (mode == kFindIndiv && --remaining == 0) {
+				break;
+			}
+		}
+	}
+	return selected;
+}
 
 int CAN_CARRY_N(const CharData *ch) {
 	int n = 5 + GetRealDex(ch) / 2 + GetRealLevel(ch) / 2;

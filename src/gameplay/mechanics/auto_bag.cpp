@@ -1,3 +1,4 @@
+#include "utils/mud_string.h"
 #include "gameplay/mechanics/auto_bag.h"
 
 #include <algorithm>
@@ -39,26 +40,30 @@ bool Closed(ObjData *bag) {
 struct Match {
 	ObjData *bag = nullptr;
 	State state = State::kMissing;
+
+	void Add(ObjData *obj) {
+		if (bag) {
+			state = State::kAmbiguous;
+			return;
+		}
+		bag = obj;
+		state = Closed(obj) ? State::kClosed : State::kReady;
+	}
 };
 
-Match Find(CharData *ch, const std::string &key, bool automatic) {
-	Match result;
+Match Find(CharData *ch, const std::string &key) {
+	Match by_label, by_name;
 	auto check = [&](ObjData *obj) {
 		if (!obj || !IsBag(obj) || !sight::CanSeeObj(ch, obj)) {
 			return;
 		}
 		const auto label = obj->get_custom_label();
-		const bool marked = label && label->author == ch->get_uid() && label->clan_abbrev.empty()
-			&& Key(label->text_label) == key;
-		// Never bind a saved label to a similarly named replacement by accident.
-		if (!marked && (automatic || !isname(key, obj->get_aliases()))) {
-			return;
+		if (label && label->author == ch->get_uid() && label->clan_abbrev.empty()
+			&& Key(label->text_label) == key) {
+			by_label.Add(obj);
+		} else if (!by_label.bag && isname(key, obj->get_aliases())) {
+			by_name.Add(obj);
 		}
-		if (result.bag) {
-			result.state = State::kAmbiguous;
-			return;
-		}
-		result = {obj, Closed(obj) ? State::kClosed : State::kReady};
 	};
 	for (auto *obj = ch->carrying; obj; obj = obj->get_next_content()) {
 		check(obj);
@@ -66,7 +71,8 @@ Match Find(CharData *ch, const std::string &key, bool automatic) {
 	for (int i = 0; i < EEquipPos::kNumEquipPos; ++i) {
 		check(ch->equipment[i]);
 	}
-	return result;
+	// Даже закрытая сумка или дубликат метки не должны перенаправить продажу в другую сумку.
+	return by_label.bag ? by_label : by_name;
 }
 
 const char *Reason(State state) {
@@ -97,7 +103,7 @@ void Notify(CharData *ch, State state) {
 
 void Refresh(CharData *ch) {
 	if (!ch->IsNpc() && !ch->player_specials->auto_bag_label.empty()) {
-		const auto found = Find(ch, ch->player_specials->auto_bag_label, true);
+		const auto found = Find(ch, ch->player_specials->auto_bag_label);
 		if (found.state != State::kReady || ch->player_specials->auto_bag_state != State::kFull) {
 			Notify(ch, found.state);
 		}
@@ -116,12 +122,12 @@ void SetMode(CharData *ch, std::string label) {
 		} else {
 			for (auto letter : native_text::chars(label)) {
 				if (!native_text::is_alnum_char(letter.data()) && letter != "." && letter != "-" && letter != "_") {
-					SendMsgToChar("Укажите личную метку сумки без специальных символов.\r\n", ch);
+					SendMsgToChar("Укажите название или личную метку сумки без специальных символов.\r\n", ch);
 					return;
 				}
 			}
 			if (native_text::char_count(label) > 32 || label.front() == '.' || label.back() == '.') {
-				SendMsgToChar("Укажите метку сумки длиной до 32 символов.\r\n", ch);
+				SendMsgToChar("Укажите название или метку сумки длиной до 32 символов.\r\n", ch);
 				return;
 			}
 		}
@@ -133,7 +139,7 @@ void SetMode(CharData *ch, std::string label) {
 		SendMsgToChar("Автосумка выключена.\r\n", ch);
 		return;
 	}
-	auto found = Find(ch, pc.auto_bag_label, true);
+	auto found = Find(ch, pc.auto_bag_label);
 	if (found.state == State::kReady && found.bag->get_weight() >= GET_OBJ_VAL(found.bag, 0)) {
 		found.state = State::kFull;
 	}
@@ -142,14 +148,63 @@ void SetMode(CharData *ch, std::string label) {
 		found.state == State::kReady ? "" : " Добыча пойдет в инвентарь, если там есть место."), ch);
 }
 
+bool IsOpenBagOf(CharData *ch, ObjData *bag) {
+	return bag && !bag->get_extracted_list() && !bag->get_in_obj() && IsBag(bag) && !Closed(bag)
+		&& (bag->get_carried_by() == ch || bag->get_worn_by() == ch);
+}
+
 ObjData *FindOpenBag(CharData *ch, const std::string &name) {
-	const auto key = Key(name);
-	const auto found = Find(ch, key, !ch->IsNpc() && key == ch->player_specials->auto_bag_label);
+	const auto found = Find(ch, Key(name));
 	if (found.state != State::kReady) {
 		SendMsgToChar(fmt::format("Сумка «{}» {}.\r\n", name, Reason(found.state)), ch);
 		return nullptr;
 	}
 	return found.bag;
+}
+
+bool BagArgument::Parse(CharData *ch, const char *argument, Direction direction, size_t max_words) {
+	bag.reset();
+	args = argument;
+	std::vector<std::string> words;
+	SplitArgument(argument, words);
+	for (size_t i = 1; i < words.size(); ++i) {
+		const bool from = words[i] == "из" || words[i] == "from";
+		const bool into = words[i] == "в" || words[i] == "into" || words[i] == "to";
+		if (!from && !into) {
+			continue;
+		}
+		if (i > max_words || words.size() != i + 2 || from != (direction == Direction::kFrom)) {
+			SendMsgToChar(direction == Direction::kFrom
+				? "В конце команды укажите «из сумки».\r\n"
+				: "В конце команды укажите «в сумку».\r\n", ch);
+			return false;
+		}
+		bag = world_objects.get_by_raw_ptr(FindOpenBag(ch, words.back()));
+		if (!bag) {
+			return false;
+		}
+		args = words.front();
+		for (size_t j = 1; j < i; ++j) {
+			args += " " + words[j];
+		}
+		break;
+	}
+	return true;
+}
+
+void ReportBatch(CharData *ch, const char *action, std::size_t selected, int done, int full) {
+	const int total = static_cast<int>(selected);
+	if (ch->purged() || ch->IsNpc() || total < 2) {
+		return;
+	}
+	auto message = fmt::format("{} {} из {}.", action, done, total);
+	if (full) {
+		message += fmt::format(" Не поместилось {}.", full);
+	}
+	if (total > done + full) {
+		message += fmt::format(" Пропущено {}.", total - done - full);
+	}
+	SendMsgToChar(message + "\r\n", ch);
 }
 
 Pickup TryPickup(CharData *ch, ObjData *obj, ObjData *corpse, const char *target) {
@@ -164,7 +219,7 @@ Pickup TryPickup(CharData *ch, ObjData *obj, ObjData *corpse, const char *target
 		if (label.empty()) {
 			return Pickup::kInventory;
 		}
-		auto found = Find(ch, label, true);
+		auto found = Find(ch, label);
 		if (found.state == State::kReady && CheckBagFit(obj, found.bag) == BagFit::kFull) {
 			found.state = State::kFull;
 		}

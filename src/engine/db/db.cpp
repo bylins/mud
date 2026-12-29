@@ -672,8 +672,8 @@ void LoadMobsUnified(world_loader::IWorldDataSource *ds_ptr) {
 		mob_proto[rnum].set_rnum(rnum);
 		delete lm.mob;
 
-		// CalculateFirstAndLastMobs() is a no-op stub (unlike rooms' real
-		// post-pass) -- this is the only place RnumMobsLocation gets set.
+		// Boot fills RnumMobsLocation here; OLC inserts and zone reloads
+		// recompute it for the whole table via CalculateFirstAndLastMobs().
 		const int zone_rn = GetZoneRnum(lm.vnum / 100);
 		if (zone_rn >= 0) {
 			if (zone_table[zone_rn].RnumMobsLocation.first == -1) {
@@ -1830,7 +1830,7 @@ int GameLoader::ResaveWorld(const std::string &target_dir, const std::string &ta
 	saver->EndBulkWrite();
 
 	// Let the backend finalize after the full resave: legacy rebuilds its
-	// boot indexes here (YAML/SQLite already maintain them inside Save*).
+	// boot indexes here, YAML writes zones/index.yaml.
 	try {
 		saver->FinalizeResave();
 	} catch (const std::exception &e) {
@@ -1983,7 +1983,26 @@ void RestoreRoomExitData(RoomRnum rrn) {
 	}
 }
 
+// Границы мобов каждой зоны в mob_index -- одним проходом по всей таблице. Таблица отсортирована
+// по внуму, поэтому мобы зоны лежат одним куском. Звать после любой вставки/сдвига в mob_index:
+// поправить границы одной зоны мало -- у всех зон за ней они тоже уехали, а данжи копируют
+// мобов в свой слот именно по RnumMobsLocation.
 void CalculateFirstAndLastMobs() {
+	for (auto &zone : zone_table) {
+		zone.RnumMobsLocation.first = -1;
+		zone.RnumMobsLocation.second = -1;
+	}
+	for (MobRnum rnum = 0; rnum <= top_of_mobt; ++rnum) {
+		const ZoneRnum zrn = GetZoneRnum(mob_index[rnum].vnum / 100);
+		if (zrn < 0) {
+			continue;
+		}
+		auto &location = zone_table[zrn].RnumMobsLocation;
+		if (location.first == -1) {
+			location.first = rnum;
+		}
+		location.second = rnum;
+	}
 }
 
 void CalculateFirstAndLastRooms() {

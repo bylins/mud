@@ -14,7 +14,7 @@ namespace experience_remort_rework_test {
 
 const char *kCfgSrc = "experience_remort_rework_src.xml";
 
-// Множители перевоплощений как в lib/cfg: 1/1 ... 1/0.05, всего 16.
+// Множители перевоплощений как в lib.template/cfg: 1/1 ... 1/0.05, всего 16.
 const char *kCoefficients =
 	R"(<remort_coefficients>)"
 	R"(<coefficient remort="0" numerator="1.0" denominator="1"/>)"

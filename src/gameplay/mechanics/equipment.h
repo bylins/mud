@@ -18,6 +18,7 @@ void DamageObj(ObjData *obj, int dam, int chance);
 bool HaveIncompatibleAlign(CharData *ch, ObjData *obj);
 int IsEquipInMetall(CharData *ch);
 // issue.handler-cleaning: equip/unequip core (moved out of handler.h).
+bool CheckEquipmentUse(CharData *ch, ObjData *obj);
 void EquipObj(CharData *ch, ObjData *obj, int pos, const CharEquipFlags& equip_flags);
 ObjData *UnequipChar(CharData *ch, int pos, const CharEquipFlags& equip_flags);
 

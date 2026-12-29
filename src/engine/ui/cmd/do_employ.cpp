@@ -1,3 +1,5 @@
+#include "gameplay/mechanics/auto_bag.h"
+#include "engine/db/world_objects.h"
 #include "do_employ.h"
 
 #include <fmt/format.h>
@@ -17,7 +19,11 @@ void do_employ(CharData *ch, char *argument, int cmd, int subcmd) {
 	int do_hold = 0;
 	char name[kMaxInputLength];
 	char rest[kMaxInputLength];
-	two_arguments(argument, name, rest);
+	auto_bag::BagArgument source;
+	if (!source.Parse(ch, argument, auto_bag::Direction::kFrom, subcmd == SCMD_QUAFF ? 1 : 2)) {
+		return;
+	}
+	two_arguments(source.args.c_str(), name, rest);
 	if (!*name) {
 		SendMsgToChar(fmt::format("Что вы хотите {}?\r\n", cmd_info[cmd].command), ch);
 		return;
@@ -29,8 +35,17 @@ void do_employ(CharData *ch, char *argument, int cmd, int subcmd) {
 	}
 
 	mag_item = GET_EQ(ch, kHold);
-	if (!mag_item
-		|| !isname(name, mag_item->get_aliases())) {
+	if (source.bag) {
+		mag_item = get_obj_in_list_vis(ch, name, source.bag->get_contains());
+		if (!mag_item) {
+			SendMsgToChar("В этой сумке нет такого предмета.\r\n", ch);
+			return;
+		}
+		if (subcmd == SCMD_USE && mag_item->get_type() != EObjType::kEnchant) {
+			SendMsgToChar("Жезл или посох нужно взять в руку.\r\n", ch);
+			return;
+		}
+	} else if (!mag_item || !isname(name, mag_item->get_aliases())) {
 		switch (subcmd) {
 			case SCMD_RECITE:
 			case SCMD_QUAFF:
@@ -90,6 +105,17 @@ void do_employ(CharData *ch, char *argument, int cmd, int subcmd) {
 				}
 			}
 			break;
+	}
+	if (source.bag) {
+		// Одноразовый предмет расходуется на месте. При отказе он остаётся в сумке.
+		const auto ref = world_objects.get_by_raw_ptr(mag_item);
+		if (ref && CheckEquipmentUse(ch, mag_item)) {
+			if (!ch->IsNpc()) {
+				ch->SetFlag(EPlrFlag::kCrashSave);
+			}
+			EmployMagicItem(ch, mag_item, rest);
+		}
+		return;
 	}
 	if (do_hold && GET_EQ(ch, EEquipPos::kHold) != mag_item) {
 		if (GET_EQ(ch, EEquipPos::kBoths))
@@ -153,6 +179,9 @@ void apply_enchant(CharData *ch, ObjData *obj, std::string text) {
 		SendMsgToChar(ch, "Вы успешно зачаровали %s.\r\n", target->get_PName(grammar::ECase::kAcc).c_str());
 		ObjectEnchant::enchant ench(obj);
 		ench.apply_to_obj(target);
+		if (obj->get_in_obj() && !ch->IsNpc()) {
+			ch->SetFlag(EPlrFlag::kCrashSave);
+		}
 		ExtractObjFromWorld(obj);
 	} else {
 		int slots = obj->get_wear_flags();
