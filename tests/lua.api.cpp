@@ -223,6 +223,54 @@ TEST_F(LuaApiTest, UidPassesThroughExecArguments) {
 		"return started and out.ok == 1 and out.kind == 'char' and 1 or 0"), 1);
 }
 
+TEST_F(LuaApiTest, ObjectContextPersistsBetweenTriggers) {
+	auto *item = MakeObject();
+	auto *setter = AddPrototype(7620, 0, 0,
+		"if ctx.owner.context == nil then return 0 end\n"
+		"ctx.owner.context.stage = 3\n"
+		"return 1", TriggerScriptLanguage::Lua, OBJ_TRIGGER);
+	auto *getter = AddPrototype(7621, 0, 0,
+		"local context = ctx.owner.context\n"
+		"if context == nil or context.stage ~= '3' then return 0 end\n"
+		"if mud.dg.get(0, 'stage', ctx.owner) ~= '3' then return 2 end\n"
+		"if context:get('missing', 'default') ~= 'default' then return 3 end\n"
+		"context:delete('stage')\n"
+		"return context.stage == nil and 1 or 0", TriggerScriptLanguage::Lua, OBJ_TRIGGER);
+
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = setter;
+	context.owner_obj = item;
+	context.trigger_type = OBJ_TRIGGER;
+	EXPECT_EQ(lua_scripting::LuaScriptEngine::RunTrigger(setter, context), 1);
+	context.trigger = getter;
+	EXPECT_EQ(lua_scripting::LuaScriptEngine::RunTrigger(getter, context), 1);
+	EXPECT_EQ(RunScript("return mud.objById(" + std::to_string(item->get_uid())
+		+ ").context.stage == nil and 1 or 0"), 1);
+}
+
+TEST_F(LuaApiTest, RoomContextPersistsBetweenTriggers) {
+	auto *room = MakeRoom();
+	auto *setter = AddPrototype(7630, 0, 0,
+		"if ctx.owner.context == nil then return 0 end\n"
+		"ctx.owner.context.visits = 2\n"
+		"return 1", TriggerScriptLanguage::Lua, WLD_TRIGGER);
+	auto *getter = AddPrototype(7631, 0, 0,
+		"local context = ctx.owner.context\n"
+		"if context == nil or context.visits ~= '2' then return 0 end\n"
+		"if mud.dg.get(0, 'visits', ctx.owner) ~= '2' then return 2 end\n"
+		"context:delete('visits')\n"
+		"return mud.room(931001).context.visits == nil and 1 or 0",
+		TriggerScriptLanguage::Lua, WLD_TRIGGER);
+
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = setter;
+	context.owner_room = room;
+	context.trigger_type = WLD_TRIGGER;
+	EXPECT_EQ(lua_scripting::LuaScriptEngine::RunTrigger(setter, context), 1);
+	context.trigger = getter;
+	EXPECT_EQ(lua_scripting::LuaScriptEngine::RunTrigger(getter, context), 1);
+}
+
 // DG otransform: предмет меняет форму из собственного триггера, триггер продолжает работу.
 TEST_F(LuaApiTest, ObjectTransformKeepsIdAndRunningTrigger) {
 	auto *item = MakeObject();
