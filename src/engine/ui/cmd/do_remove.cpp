@@ -9,6 +9,7 @@
 
 #include "engine/entities/char_data.h"
 #include "engine/core/char_equip_flags.h"
+#include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"

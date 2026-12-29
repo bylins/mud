@@ -1,4 +1,5 @@
 #include "metrics.h"
+#include "provider.h"
 
 #ifdef WITH_OTEL
 #include "helpers.h"
