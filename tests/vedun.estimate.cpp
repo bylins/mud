@@ -17,10 +17,13 @@
 
 namespace vedun_estimate_test {
 
+// The XML as a loaded node. The file is only needed while it loads, so it is removed at once.
 parser_wrapper::DataNode Doc(const std::string &xml) {
-	const char *path = "vedun_estimate_test.xml";
+	const auto path = std::filesystem::temp_directory_path() / "vedun_estimate_test.xml";
 	std::ofstream(path) << xml;
-	return parser_wrapper::DataNode(std::filesystem::path(path));
+	parser_wrapper::DataNode node(path);
+	std::filesystem::remove(path);
+	return node;
 }
 
 // A spell shaped like kChillTouch: damage scaled by competence, then a heal fed by that damage.
@@ -119,6 +122,59 @@ TEST(VedunEstimate, AreaRangeContainsEveryRoll) {
 			EXPECT_LE(n, hi);
 		}
 	}
+}
+
+// Without a skill CalcExtraHits gives the extra hits only by prob, so prob 0 means a single hit.
+TEST(VedunEstimate, HitsWithoutSkillFollowProb) {
+	const std::string out = action_estimate::Estimate(Doc(R"(<spell id="kChillTouch">
+		<talent_actions><action><damage saving="kReflex"><amount min="1" beta="1"/>
+			<hits skill_divisor="10" max="3" prob="0"/></damage></action></talent_actions>
+	</spell>)"), TwoCasters());
+	EXPECT_FALSE(Has(out, "1..4")) << out;
+	EXPECT_TRUE(Has(out, "hits")) << out;
+}
+
+// An affect runs its actions with no spell: without <duration skill=> the duration is flat.
+TEST(VedunEstimate, AffectDurationIgnoresTheSameNamedSpell) {
+	const std::string out = action_estimate::Estimate(Doc(R"(<affect id="kBlind"><actions><action>
+		<affects><duration base="4" skill_divisor="10" min="0" max="20"/><affect id="kHaste"/></affects>
+	</action></actions></affect>)"), TwoCasters());
+	EXPECT_TRUE(Has(out, "4 h")) << out;
+	EXPECT_FALSE(Has(out, "11 h")) << out;
+}
+
+// The NPC multiplier is the caster's, and the engine reads it on <heal> only.
+TEST(VedunEstimate, NamesTheNpcCasterMultiplier) {
+	const std::string out = action_estimate::Estimate(Doc(R"(<spell id="kChillTouch">
+		<talent_actions><action><points><heal min="10" beta="1"/><moves min="5" beta="1"/></points>
+		</action></talent_actions>
+	</spell>)"), TwoCasters());
+	EXPECT_TRUE(Has(out, "cast by an NPC: heal x2.00\r\n")) << out;
+}
+
+// Several random affects: one of them, with the action's own applies.
+TEST(VedunEstimate, RandomAffectsShowTheActionsApplies) {
+	const std::string out = action_estimate::Estimate(Doc(R"(<spell id="kChillTouch">
+		<talent_actions><action><affects saving="kReflex">
+			<duration base="2" skill_divisor="0" min="0" max="0"/>
+			<apply id="kBlind" location="kHitroll" random="Y"><modifier min="-3" beta="0" factor="1"/></apply>
+			<apply id="kSilence" location="kNone" random="Y"/>
+		</affects></action></talent_actions>
+	</spell>)"), TwoCasters());
+	EXPECT_TRUE(Has(out, "one of the random picks")) << out;
+	EXPECT_TRUE(Has(out, "kBlind kHitroll (random pick)")) << out;
+	EXPECT_TRUE(Has(out, "kSilence (random pick): a flag")) << out;
+}
+
+// Load errors of an unsaved edit are shown in the estimate, not written to the log.
+TEST(VedunEstimate, ShowsLoadErrorsInsteadOfLoggingThem) {
+	const std::string out = action_estimate::Estimate(Doc(R"(<spell id="kChillTouch">
+		<talent_actions><action><affects><duration base="2" skill_divisor="0" min="0" max="0"/>
+			<affect id="kNoSuchAffect"/></affects></action></talent_actions>
+	</spell>)"), TwoCasters());
+	EXPECT_TRUE(Has(out, "Load error")) << out;
+	EXPECT_TRUE(Has(out, "kNoSuchAffect")) << out;
+	EXPECT_EQ(ErrLogCapture::Current(), nullptr);
 }
 
 TEST(VedunEstimate, DispelThresholdIsTheContestFormula) {

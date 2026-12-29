@@ -237,8 +237,8 @@ another language gets its own copy of the file in `messages/<lang>/`.
 ### Vedun estimate (`e) estimate`)
 The editor estimates what a spell's or an affect's actions do for the casters listed in
 `cfg/vedun_editor.xml` (`src/gameplay/magic/action_estimate.cpp`). It has no formulas of its own: it
-calls the same functions the cast stages call — `DamageAmount`, `PointsAmount`, `MaxExtraHits`
-(`magic_utils.h`), `ComputeApplyModifier`, `CalcDurationForSkill` (`affect_data.h`),
+calls the same functions the cast stages call — `DamageAmount`, `PointsAmount`, `MaxExtraHits`,
+`ComputeApplyModifier` (`magic_utils.h`), `CalcDurationForSkill` (`affect_data.h`),
 `DispelThreshold` (`magic.h`), `Area::DiceCount`/`TargetsForDice`, `affects::ParseAffectApply`.
 When you change how a cast computes an amount, change it **inside** these functions, not around
 their call in the stage — otherwise the estimate silently shows the old numbers. A new kind of

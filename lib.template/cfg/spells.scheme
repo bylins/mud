@@ -325,7 +325,7 @@
 	</tag>
 
 	<tag name="duration" desc="Affect duration formula">
-		<attr name="base" type="int" min="-1" desc="Base duration in game hours (for an NPC target, or with battleflag kAfBattledec: in combat rounds); -1 on a room affect = until its charges run out"/>
+		<attr name="base" type="int" min="-1" desc="Base duration: on a character in game hours (an NPC target, or battleflag kAfBattledec: in combat rounds); on a room affect in 2-second ticks, -1 = until dispelled or out of charges"/>
 		<attr name="skill_divisor" type="int" min="0" desc="Skill points per extra tick (0 = flat)"/>
 		<attr name="min" type="int" min="0" desc="Minimum duration (0 = no clamp)"/>
 		<attr name="max" type="int" min="0" desc="Maximum duration (0 = no clamp)"/>

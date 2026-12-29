@@ -245,6 +245,16 @@ void RegisterEditorEnums() {
 			}
 		}
 		registry.RegisterNames("EAffectOrRoomAffect", names);
+		// The same other spellings EAffect accepts, each standing for its listed name.
+		std::map<std::string, long> aliases;
+		for (const auto &[alias, value] : {std::pair{"kUndefined", EAffect::kUndefined},
+										   std::pair{"kWirchery", EAffect::kWitchery}}) {
+			const std::string *listed = registry.NameOf("EAffect", to_underlying(value));
+			if (const auto index = listed ? registry.ValueOf("EAffectOrRoomAffect", *listed) : std::nullopt) {
+				aliases[alias] = *index;
+			}
+		}
+		registry.AddAliases("EAffectOrRoomAffect", aliases);
 	}
 	// Registered city text ids (dynamic), for references from pc_races.xml and regions.xml.
 	{

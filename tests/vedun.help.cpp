@@ -30,15 +30,14 @@ vedun::SchemeSet TestSchemes() {
 	return set;
 }
 
-// Every .scheme of the repo, by stem (the data file's stem).
+// Every .scheme of the repo, by stem (the data file's stem). The repo's configs are in lib.template:
+// lib/cfg belongs to the world repository and is not there on a fresh checkout.
 vedun::SchemeSet RepoSchemes() {
 	vedun::SchemeSet set;
-	for (const char *dir : {"lib/cfg", "lib.template/cfg"}) {
-		const auto root = std::filesystem::path(BYLINS_SOURCE_ROOT) / dir;
-		for (const auto &entry : std::filesystem::recursive_directory_iterator(root)) {
-			if (entry.path().extension() == ".scheme") {
-				set[entry.path().stem().string()].push_back(vedun::LoadScheme(entry.path()));
-			}
+	const auto root = std::filesystem::path(BYLINS_SOURCE_ROOT) / "lib.template" / "cfg";
+	for (const auto &entry : std::filesystem::recursive_directory_iterator(root)) {
+		if (entry.path().extension() == ".scheme") {
+			set[entry.path().stem().string()].push_back(vedun::LoadScheme(entry.path()));
 		}
 	}
 	return set;
@@ -134,7 +133,8 @@ TEST(VedunHelp, CheckReportsTagsAndAttrsTheSchemeLacks) {
 // The shipped file must name only real lists and members: when a flag is renamed or removed, its
 // description has to go with it (CLAUDE.md, "Vedun value help").
 TEST(VedunHelp, ShippedHelpMatchesTheEditorLists) {
-	const auto path = std::filesystem::path(BYLINS_SOURCE_ROOT) / "lib" / "cfg" / "messages" / "ru" / "vedun_help.xml";
+	const auto path = std::filesystem::path(BYLINS_SOURCE_ROOT) / "lib.template" / "cfg" / "messages" / "ru"
+		/ "vedun_help.xml";
 	parser_wrapper::DataNode doc(path);
 	ASSERT_FALSE(doc.IsEmpty()) << path;
 	for (const auto &problem : vedun::CheckHelp(doc, RepoSchemes())) {

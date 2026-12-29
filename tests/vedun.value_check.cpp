@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 
 #include "engine/olc/vedun/enum_registry.h"
+#include "gameplay/abilities/talents_actions.h"
 #include "engine/olc/vedun/scheme.h"
 #include "engine/olc/vedun/value_check.h"
 #include "utils/parser_wrapper.h"
@@ -13,6 +14,7 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <string>
 #include <vector>
@@ -139,6 +141,38 @@ TEST(VedunCheckValue, EnumAndFlagsetAcceptOnlyListMembers) {
 	const auto list = Listed(vedun::FieldType::kList, "ETestColour");
 	EXPECT_EQ(Accepted(list, "*"), "*");
 	EXPECT_TRUE(Refused(many, "*"));
+	// "*" already means every one; the game would drop the names next to it.
+	EXPECT_TRUE(Refused(list, "*|kRed"));
+	EXPECT_TRUE(Refused(list, "kRed | *"));
+}
+
+// The combined affect list takes the other spellings EAffect takes.
+TEST(VedunCheckValue, AffectOrRoomAffectTakesTheAffectSpellings) {
+	vedun::RegisterEditorEnums();
+	const auto def = Listed(vedun::FieldType::kEnum, "EAffectOrRoomAffect");
+	EXPECT_EQ(Accepted(def, "kWirchery"), "kWirchery");
+	EXPECT_EQ(Accepted(def, "kUndefined"), "kUndefined");
+	EXPECT_EQ(Accepted(def, "kBlind"), "kBlind");
+}
+
+// Every yes/no spelling the editor accepts must mean the same to the game.
+TEST(VedunCheckValue, BoolSpellingsReadTheSameInTheActionLoader) {
+	const auto path = std::filesystem::temp_directory_path() / "vedun_bool_test.xml";
+	for (const auto &[spelling, expected] : {std::pair{"true", true}, std::pair{"Y", true}, std::pair{"y", true},
+			std::pair{"1", true}, std::pair{"false", false}, std::pair{"N", false}, std::pair{"n", false},
+			std::pair{"0", false}}) {
+		EXPECT_EQ(Accepted(Def(vedun::FieldType::kBool), spelling), spelling);
+		std::ofstream(path) << "<talent_actions><action reset=\"" << spelling
+			<< "\"><alter_obj handler=\"AlterWeaveRestore\" bypass_noalter=\"" << spelling
+			<< "\"/></action></talent_actions>";
+		parser_wrapper::DataNode doc(path);
+		talents_actions::Actions actions;
+		ASSERT_EQ(actions.TryBuild(doc), "") << spelling;
+		ASSERT_EQ(actions.list().size(), 1u);
+		EXPECT_EQ(actions.list().front().GetReset(), expected) << spelling;
+		EXPECT_EQ(actions.list().front().GetAlterObj().bypass_noalter, expected) << spelling;
+	}
+	std::filesystem::remove(path);
 }
 
 TEST(VedunCheckValue, UnregisteredListIsNotEditable) {
@@ -165,6 +199,7 @@ TEST(VedunCheckValue, IdsAreLatinIdentifiers) {
 TEST(VedunCheckValue, IntListChecksEveryNumber) {
 	const auto def = Ranged(vedun::FieldType::kIntList, 0, 99999);
 	EXPECT_EQ(Accepted(def, "4008|5008"), "4008|5008");
+	EXPECT_EQ(Accepted(def, "04008|4008|5008"), "4008|5008");
 	EXPECT_TRUE(Refused(def, "4008|-1"));
 	EXPECT_TRUE(Refused(def, "4008|x"));
 	EXPECT_TRUE(Refused(def, "4008||5008"));
@@ -190,16 +225,15 @@ namespace {
 
 const std::set<std::string> kRuntimeLists = {"ECityId", "ECurrencyId", "ShopItemSetId"};
 
+// The repository's scheme for DATA_FILE, a file under CFG_ROOT: the same relative directory or one
+// above it, in lib.template/cfg (lib/cfg is the world repository's, not this one's).
 std::filesystem::path SchemeFor(const std::filesystem::path &cfg_root, const std::filesystem::path &data_file) {
-	const auto repo_cfg = std::filesystem::path(BYLINS_SOURCE_ROOT) / "lib" / "cfg";
+	const auto repo_cfg = std::filesystem::path(BYLINS_SOURCE_ROOT) / "lib.template" / "cfg";
 	auto dir = repo_cfg / std::filesystem::relative(data_file.parent_path(), cfg_root);
 	const std::string name = data_file.stem().string() + ".scheme";
 	for (int depth = 0; depth < 4; ++depth) {
-		for (const auto &base : {dir, std::filesystem::path(BYLINS_SOURCE_ROOT) / "lib.template" / "cfg"
-				/ std::filesystem::relative(dir, repo_cfg)}) {
-			if (std::filesystem::exists(base / name)) {
-				return base / name;
-			}
+		if (std::filesystem::exists(dir / name)) {
+			return dir / name;
 		}
 		if (dir == repo_cfg) {
 			break;
@@ -237,7 +271,7 @@ TEST(VedunCheckValue, ShippedDataPassesItsSchemes) {
 	const char *env = std::getenv("VEDUN_CHECK_CFG_DIR");
 	const std::filesystem::path cfg_root = env && *env
 		? std::filesystem::path(env)
-		: std::filesystem::path(BYLINS_SOURCE_ROOT) / "lib" / "cfg";
+		: std::filesystem::path(BYLINS_SOURCE_ROOT) / "lib.template" / "cfg";
 	std::vector<std::string> problems;
 	int checked_files = 0;
 	for (const auto &entry : std::filesystem::recursive_directory_iterator(cfg_root)) {

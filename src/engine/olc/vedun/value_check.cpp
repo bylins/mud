@@ -10,6 +10,7 @@
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <charconv>
 #include <climits>
 #include <cmath>
@@ -182,8 +183,9 @@ CheckedValue CheckDouble(const AttrDef &ad, std::string_view s) {
 	return Accept(fmt::format("{}", v));   // shortest form that reads back as the same number
 }
 
-// The tokens of a '|'-separated value, each checked by `check_token` (an error text or ""), with
-// repeats dropped. An empty token is refused: "a||b" or a trailing '|' is a typo.
+// The tokens of a '|'-separated value, each checked by `check_token`, which refuses it or gives the
+// token as it is stored ("007" -> "7"); repeats are dropped. An empty token is refused: "a||b" or a
+// trailing '|' is a typo.
 template<typename CheckToken>
 CheckedValue CheckTokens(std::string_view s, CheckToken check_token) {
 	std::string joined;
@@ -192,12 +194,12 @@ CheckedValue CheckTokens(std::string_view s, CheckToken check_token) {
 		if (token.empty()) {
 			return Refuse("empty item in the list (two '|' in a row, or one at the end)");
 		}
-		const std::string error = check_token(token);
-		if (!error.empty()) {
-			return Refuse(error);
+		const CheckedValue checked = check_token(token);
+		if (!checked.Ok()) {
+			return checked;
 		}
-		if (seen.insert(std::string(token)).second) {
-			joined += (joined.empty() ? "" : "|") + std::string(token);
+		if (seen.insert(checked.value).second) {
+			joined += (joined.empty() ? "" : "|") + checked.value;
 		}
 	}
 	return Accept(joined);
@@ -212,9 +214,9 @@ CheckedValue CheckValue(const AttrDef *ad, std::string_view raw) {
 	if (utf8::remove_unsafe(raw).size() != raw.size()) {
 		return Refuse("the text contains control or invisible characters");
 	}
-	// Text is kept as typed (a message may start with spaces on purpose, and a lone space is how
-	// some message files spell "say nothing"); every other type is a token, and spaces around it
-	// mean nothing.
+	// Text is kept as is: a message in a file may start with spaces on purpose, and a lone space is
+	// how some message files spell "say nothing". (At the editor's prompt the game input has already
+	// dropped the leading spaces.) Every other type is a token, and spaces around it mean nothing.
 	if (ad == nullptr || ad->type == FieldType::kString || ad->type == FieldType::kMultiline) {
 		if (raw.empty()) {
 			return Refuse("the value is empty");
@@ -257,19 +259,24 @@ CheckedValue CheckValue(const AttrDef *ad, std::string_view raw) {
 				return Refuse(unknown_list);
 			}
 			const bool wildcard = ad->type == FieldType::kList;
-			return CheckTokens(s, [&reg, ad, wildcard](std::string_view token) -> std::string {
+			// "*" means every eligible one, so it stands alone: the game reads "*|kCurse" as "*".
+			const auto tokens = SplitPipe(s);
+			if (wildcard && tokens.size() > 1 && std::find(tokens.begin(), tokens.end(), "*") != tokens.end()) {
+				return Refuse("'*' stands alone: it already means every one");
+			}
+			return CheckTokens(s, [&reg, ad, wildcard](std::string_view token) -> CheckedValue {
 				if (wildcard && token == "*") {
-					return "";   // the "any eligible" wildcard
+					return Accept("*");   // the "any eligible" wildcard
 				}
 				if (!reg.ValueOf(ad->enum_type, std::string(token)).has_value()) {
-					return fmt::format("'{}' is not a {} value", token, ad->enum_type);
+					return Refuse(fmt::format("'{}' is not a {} value", token, ad->enum_type));
 				}
-				return "";
+				return Accept(std::string(token));
 			});
 		}
 		case FieldType::kIntList:
-			return CheckTokens(s, [ad](std::string_view token) -> std::string {
-				return CheckInt(*ad, token).error;
+			return CheckTokens(s, [ad](std::string_view token) -> CheckedValue {
+				return CheckInt(*ad, token);
 			});
 		case FieldType::kId:
 			if (!IsIdText(s)) {
@@ -278,12 +285,12 @@ CheckedValue CheckValue(const AttrDef *ad, std::string_view raw) {
 			}
 			return Accept(std::string(s));
 		case FieldType::kIdList:
-			return CheckTokens(s, [](std::string_view token) -> std::string {
+			return CheckTokens(s, [](std::string_view token) -> CheckedValue {
 				if (!IsIdText(token)) {
-					return fmt::format("'{}' is not an id: Latin letters, digits and '_', "
-						"starting with a letter, at most {} characters", token, kMaxIdLength);
+					return Refuse(fmt::format("'{}' is not an id: Latin letters, digits and '_', "
+						"starting with a letter, at most {} characters", token, kMaxIdLength));
 				}
-				return "";
+				return Accept(std::string(token));
 			});
 		case FieldType::kString:
 		case FieldType::kMultiline:

@@ -12,6 +12,7 @@
 #include "gameplay/mechanics/saving.h"
 #include "magic.h"
 #include "magic_utils.h"
+#include "utils/logger.h"
 
 #include <fmt/format.h>
 
@@ -30,6 +31,14 @@ using talents_actions::Roll;
 
 constexpr std::size_t kLabelWidth = 34;
 constexpr std::size_t kCellWidth = 20;
+
+// The skills the cast stages take from the spell itself: its potency roll's skill (extra hits, and the
+// duration when <duration> names no skill) and its success roll's skill (the area's target count).
+// An affect runs its actions with no spell, so for it both stay kUndefined.
+struct SpellSkills {
+	ESkill potency{ESkill::kUndefined};
+	ESkill success{ESkill::kUndefined};
+};
 
 // One column of the table: what the formulas get for one caster.
 struct Column {
@@ -103,7 +112,7 @@ std::vector<Column> ActionColumns(const Action &action, bool entry, const std::v
 }
 
 void DamageRows(std::string &out, const Action &action, const Roll &roll, const std::vector<Column> &cols,
-				const Inputs &in) {
+				const SpellSkills &skills, const Inputs &in) {
 	const auto &dmg = action.GetDmg();
 	if (dmg.GetSource() == talents_actions::EDamageSource::kPoison) {
 		out += Row("damage", Cells(cols, [](const Column &) { return std::string("victim's poison"); }));
@@ -117,30 +126,35 @@ void DamageRows(std::string &out, const Action &action, const Roll &roll, const 
 		out += Row("damage fires", Cells(cols, [&](const Column &) { return Percent(dmg.GetProb()); }));
 	}
 	if (dmg.HasHits()) {
+		// As CalcExtraHits: without a skill prob% gives all `max` extra hits; with one, prob 0 spreads
+		// them evenly over 0..extra.
 		out += Row("hits", Cells(cols, [&](const Column &c) {
-			const int extra = MaxExtraHits(roll.GetBaseSkill(), c.skill, dmg.GetHitsSkillDivisor(), dmg.GetHitsMax());
-			if (extra <= 0) {
+			const int prob = dmg.GetHitsProb();
+			const int extra = MaxExtraHits(skills.potency, c.skill, dmg.GetHitsSkillDivisor(), dmg.GetHitsMax());
+			if (extra <= 0 || (skills.potency == ESkill::kUndefined && prob <= 0)) {
 				return std::string("1");
 			}
-			if (dmg.GetHitsProb() >= 100) {
+			if (prob >= 100) {
 				return std::to_string(1 + extra);
 			}
-			if (dmg.GetHitsProb() == 0) {
+			if (prob == 0) {
 				return fmt::format("1..{}", 1 + extra);
 			}
-			return fmt::format("{} in {}%, else 1", 1 + extra, dmg.GetHitsProb());
+			return fmt::format("{} in {}%, else 1", 1 + extra, prob);
 		}));
 	}
 }
 
-void AreaRows(std::string &out, const Action &action, const Roll &roll, const std::vector<Column> &cols) {
+void AreaRows(std::string &out, const Action &action, const Roll &roll, const std::vector<Column> &cols,
+			  const SpellSkills &skills) {
 	const auto &area = action.GetArea();
 	out += Row("targets", Cells(cols, [&](const Column &c) {
 		if (area.max_targets <= 0) {
 			return std::string("all");
 		}
 		const double stat_coeff = roll.CalcBaseStatCoeffForValue(c.stat);
-		const int dice = area.DiceCount(c.skill);
+		// The dice count goes by the success roll's skill; without one it is 0.
+		const int dice = area.DiceCount(skills.success == ESkill::kUndefined ? 0 : c.skill);
 		const int lo = area.TargetsForDice((dice > 0 && area.dice_size > 0) ? dice : 0, stat_coeff);
 		const int hi = area.TargetsForDice(dice * std::max(0, area.dice_size), stat_coeff);
 		return lo == hi ? std::to_string(lo) : fmt::format("{}..{}", lo, hi);
@@ -150,6 +164,7 @@ void AreaRows(std::string &out, const Action &action, const Roll &roll, const st
 void PointsRows(std::string &out, const Action &action, const Roll &roll, const std::vector<Column> &cols,
 				const Inputs &in) {
 	const auto &points = action.GetPoints();
+	std::string npc_notes;
 	auto amount_row = [&](std::string label, const talents_actions::Points::Amount &a) {
 		if (!a.present) {
 			return;
@@ -160,6 +175,9 @@ void PointsRows(std::string &out, const Action &action, const Roll &roll, const 
 		out += Row(label, Cells(cols, [&](const Column &c) {
 			return Spread([&](double dev) { return PointsAmount(a, c.competence, dev); }, roll, in.spread);
 		}));
+		if (a.npc_coeff != 0.0) {
+			npc_notes += fmt::format("{}{} x{:.2f}", npc_notes.empty() ? "" : ", ", label, 1.0 + a.npc_coeff);
+		}
 	};
 	amount_row(points.GetExtraPercent() > 0 ? fmt::format("heal (overheal +{}%)", points.GetExtraPercent())
 											: std::string("heal"), points.GetHeal());
@@ -169,8 +187,8 @@ void PointsRows(std::string &out, const Action &action, const Roll &roll, const 
 	for (const auto &r : points.GetResources()) {
 		amount_row(NAME_BY_ITEM<EResource>(r.id), r.amount);
 	}
-	if (points.GetHeal().present && points.GetHeal().npc_coeff != 0.0) {
-		out += fmt::format("  (an NPC target gets x{:.2f} of the heal)\r\n", 1.0 + points.GetHeal().npc_coeff);
+	if (!npc_notes.empty()) {
+		out += fmt::format("  cast by an NPC: {}\r\n", npc_notes);
 	}
 	if (points.GetProb() < 100) {
 		out += Row("points fire", Cells(cols, [&](const Column &) { return Percent(points.GetProb()); }));
@@ -192,7 +210,7 @@ void ApplyRow(std::string &out, const std::string &label, const ApplyT &apply, c
 }
 
 void AffectRows(std::string &out, const Action &action, const Roll &roll, const std::vector<Column> &cols,
-				const Inputs &in) {
+				const SpellSkills &skills, const Inputs &in) {
 	const auto &talent = action.GetAffect();
 	if (talent.GetProb() < 100) {
 		out += Row("affect fires", Cells(cols, [&](const Column &) { return Percent(talent.GetProb()); }));
@@ -203,7 +221,7 @@ void AffectRows(std::string &out, const Action &action, const Roll &roll, const 
 	}
 	ESkill duration_skill = talent.GetDurationSkill();
 	if (duration_skill == ESkill::kUndefined) {
-		duration_skill = roll.GetBaseSkill();
+		duration_skill = skills.potency;
 	}
 	const bool raw = talent.GetBattleflags().get(EAffFlag::kAfBattledec);
 	out += Row("duration", Cells(cols, [&](const Column &c) {
@@ -214,6 +232,30 @@ void AffectRows(std::string &out, const Action &action, const Roll &roll, const 
 	out += Row("stored potency", Cells(cols, [&](const Column &c) {
 		return fmt::format("{:.1f}", c.competence * talent.GetPotencyWeight());
 	}));
+	// Several affects marked random: the cast picks one of them and uses the action's own applies,
+	// not the affects' registry entries (as CastAffect does).
+	std::vector<EAffect> random_ids;
+	for (const auto &a : talent.GetApplies()) {
+		if (a.random && a.id != EAffect::kUndefined
+				&& std::find(random_ids.begin(), random_ids.end(), a.id) == random_ids.end()) {
+			random_ids.push_back(a.id);
+		}
+	}
+	if (random_ids.size() > 1) {
+		out += "  one of the random picks below is imposed per cast\r\n";
+		for (const auto &ap : talent.GetApplies()) {
+			if (ap.id == EAffect::kUndefined) {
+				continue;
+			}
+			const std::string name = NAME_BY_ITEM<EAffect>(ap.id);
+			if (ap.location != EApply::kNone) {
+				ApplyRow(out, name + " " + NAME_BY_ITEM<EApply>(ap.location), ap, roll, cols, in);
+			} else {
+				out += fmt::format("  {}{}: a flag, no stat change\r\n", name, ap.random ? " (random pick)" : "");
+			}
+		}
+		return;
+	}
 	std::vector<EAffect> ids;
 	for (const auto &a : talent.GetApplies()) {
 		if (a.id != EAffect::kUndefined && std::find(ids.begin(), ids.end(), a.id) == ids.end()) {
@@ -265,7 +307,7 @@ void UnaffectRows(std::string &out, const Action &action, const std::vector<Colu
 }
 
 void ActionRows(std::string &out, const Action &action, std::size_t index, const Roll &roll,
-				const std::vector<Column> &casters, const Inputs &in) {
+				const SpellSkills &skills, const std::vector<Column> &casters, const Inputs &in) {
 	std::string head = fmt::format("&WAction {}&n", index + 1);
 	if (!action.GetId().empty()) {
 		head += " " + action.GetId();
@@ -286,11 +328,11 @@ void ActionRows(std::string &out, const Action &action, std::size_t index, const
 	}
 	bool any = false;
 	if (action.Contains(EAction::kDamage)) {
-		DamageRows(out, action, roll, cols, in);
+		DamageRows(out, action, roll, cols, skills, in);
 		any = true;
 	}
 	if (action.Contains(EAction::kArea)) {
-		AreaRows(out, action, roll, cols);
+		AreaRows(out, action, roll, cols, skills);
 		any = true;
 	}
 	if (action.Contains(EAction::kPoints)) {
@@ -298,7 +340,7 @@ void ActionRows(std::string &out, const Action &action, std::size_t index, const
 		any = true;
 	}
 	if (action.Contains(EAction::kAffect)) {
-		AffectRows(out, action, roll, cols, in);
+		AffectRows(out, action, roll, cols, skills, in);
 		any = true;
 	}
 	if (action.Contains(EAction::kUnaffect)) {
@@ -380,6 +422,16 @@ std::string Estimate(parser_wrapper::DataNode element, const Inputs &in) {
 		out += fmt::format(", skill {}", NAME_BY_ITEM<ESkill>(roll.GetBaseSkill()));
 	}
 	out += ".\r\n";
+	SpellSkills skills;
+	if (std::string(element.GetName()) == "spell") {
+		skills.potency = roll.GetBaseSkill();
+		if (auto node = element; node.GoToChild("success_roll")) {
+			try {
+				skills.success = Roll(node).GetBaseSkill();
+			} catch (const std::exception &) {
+			}
+		}
+	}
 	std::vector<Column> casters;
 	for (const auto &c : in.casters) {
 		casters.push_back({fmt::format("{}/{}", c.stat, c.skill), Competence(roll, c), c.skill, c.stat});
@@ -408,19 +460,29 @@ std::string Estimate(parser_wrapper::DataNode element, const Inputs &in) {
 			continue;
 		}
 		talents_actions::Actions actions;
-		if (const std::string error = actions.TryBuild(node); !error.empty()) {
+		std::string error;
+		{
+			// The element may be an unsaved edit: its load errors belong in the estimate, not in the log.
+			ErrLogCapture capture;
+			error = actions.TryBuild(node);
+			for (const auto &message : capture.Messages()) {
+				out += fmt::format("&RLoad error: {}&n\r\n", message);
+			}
+		}
+		if (!error.empty()) {
 			out += fmt::format("&RThe actions do not load ({}): the game drops every action of this element.&n\r\n",
 				error);
 			continue;
 		}
 		const auto &list = actions.list();
 		for (std::size_t i = 0; i < list.size(); ++i) {
-			ActionRows(out, list[i], i, roll, casters, in);
+			ActionRows(out, list[i], i, roll, skills, casters, in);
 		}
 	}
-	out += "h = game hours: on a player 1 h is 1 minute out of combat (1 combat round if the affect has "
-		"kAfBattledec); raw = not converted from hours (battleflag kAfBattledec on the spell): on a player "
-		"it ends in one combat round, or 2 s per point out of combat.\r\n";
+	out += "h = game hours: on a player 1 h becomes 30 ticks of 2 s (1 minute); if the affect itself has "
+		"kAfBattledec, a tick in combat lasts a combat round. On an NPC the number is used as is. "
+		"raw = not converted from hours (battleflag kAfBattledec on the action): one point per combat round, "
+		"or per 2 s out of combat.\r\n";
 	return out;
 }
 

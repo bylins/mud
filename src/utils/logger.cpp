@@ -372,7 +372,27 @@ void err_log(const char *format, ...) {
 	vsnprintf(buf_ + cnt, sizeof(buf_) - cnt, format, args);
 	va_end(args);
 
+	if (ErrLogCapture *capture = ErrLogCapture::Current()) {
+		capture->Add(buf_ + cnt);
+		return;
+	}
 	mudlog(buf_, LGH, kLvlImmortal, SYSLOG, true);
+}
+
+namespace {
+ErrLogCapture *current_err_log_capture = nullptr;
+}
+
+ErrLogCapture::ErrLogCapture() : previous_(current_err_log_capture) {
+	current_err_log_capture = this;
+}
+
+ErrLogCapture::~ErrLogCapture() {
+	current_err_log_capture = previous_;
+}
+
+ErrLogCapture *ErrLogCapture::Current() {
+	return current_err_log_capture;
 }
 
 

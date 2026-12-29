@@ -116,6 +116,16 @@
 		<child tag="apply" multiple="Y"/>
 		<child tag="duration"/>
 	</tag>
+	<tag name="affect" parent="affects" desc="An affect to impose (its stat changes are its own registry entry's)">
+		<attr name="id" type="enum" enum="EAffectOrRoomAffect" desc="The affect (a room affect for an action on a room)"/>
+		<attr name="random" type="bool" desc="One of the block's random affects: one of them is imposed"/>
+	</tag>
+	<tag name="apply" parent="affects" desc="A stat change carried by the imposed affect, set here instead of in its registry entry">
+		<attr name="id" type="enum" enum="EAffect" desc="Affect bit set on the target (kUndefinded = none)"/>
+		<attr name="location" type="enum" enum="EApply" desc="Stat location modified"/>
+		<attr name="random" type="bool" desc="Pick one apply at random per imposition"/>
+		<child tag="modifier"/>
+	</tag>
 	<tag name="unaffect" desc="Remove an affect from the target">
 		<attr name="id" type="enum" enum="EAffect" desc="Affect bit to clear"/>
 	</tag>

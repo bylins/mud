@@ -344,6 +344,8 @@ double Roll::CalcBaseStatCoeffForValue(int stat) const {
 // kUndefined) rather than throwing "incorrect value ''" on save.
 namespace {
 int RollIntOr(const char *v, int def) { return (v && *v) ? parse::ReadAsInt(v) : def; }
+// A yes/no attribute: every spelling the editor accepts (true/Y/y/1, false/N/n/0) reads as typed.
+bool BoolOr(const char *v, bool def) { return (v && *v) ? parse::ReadAsBool(v) : def; }
 double RollDoubleOr(const char *v, double def) { return (v && *v) ? parse::ReadAsDouble(v) : def; }
 }  // namespace
 
@@ -1307,8 +1309,7 @@ void Actions::ParseAction(Action &out, parser_wrapper::DataNode node) {
 		}
 		else { err_log("Actions: unknown <action base='%s'>.", bs); }
 	}
-	const char *rs = node.GetValue("reset");
-	out.reset_ = (rs && (strcmp(rs, "true") == 0 || strcmp(rs, "Y") == 0 || strcmp(rs, "1") == 0));
+	out.reset_ = BoolOr(node.GetValue("reset"), false);
 	// issue.perk-action-patching: optional <action id="Name"> -- the block's stable id for perk patches.
 	if (const char *idv = node.GetValue("id"); idv && *idv) { out.id_ = idv; }
 	// issue #2689: optional <action choice="word|word"> -- the words that select this action.
@@ -1629,8 +1630,7 @@ void Actions::ParseAlterObj(Action &out, parser_wrapper::DataNode &node) {
 	ptr->find_suppressed = (col && strcmp(col, "first_suppressed") == 0);
 	ptr->dispel_bonus = RollIntOr(node.GetValue("dispel_bonus"), 50);
 	ptr->decay = RollIntOr(node.GetValue("decay"), 0);
-	const char *bn = node.GetValue("bypass_noalter");
-	ptr->bypass_noalter = (bn && (strcmp(bn, "Y") == 0 || strcmp(bn, "1") == 0));
+	ptr->bypass_noalter = BoolOr(node.GetValue("bypass_noalter"), false);
 	auto it = out.manifestations_.insert({EAction::kAlterObj, std::move(ptr)});
 	if (const char *idv = node.GetValue("id"); idv && *idv) { it->second->id = idv; }
 }

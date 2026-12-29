@@ -73,7 +73,8 @@ class EnumRegistry {
 	std::map<std::string, std::map<std::string, long>> aliases_;
 };
 
-// Register the enums the editor schemes reference (idempotent). Call once before using the registry.
+// Register the enums the editor schemes reference. Idempotent; calling it again refreshes the lists
+// built from configs (cities, currencies, shop item sets).
 void RegisterEditorEnums();
 
 } // namespace vedun

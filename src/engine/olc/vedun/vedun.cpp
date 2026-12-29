@@ -363,8 +363,9 @@ std::string TagHelpBlock(const Session &s, const std::string &tag, const std::st
 	return out;
 }
 
-// Handle a value-prompt line that starts with '?': "?" tells what the field does and pages its value
-// list with descriptions, "? X" explains one value. Returns false when the line is not a help request.
+// Handle a help request at the value prompt: "?" tells what the field does and pages its value list
+// with descriptions, "? X" explains one value. In a field without a list only a bare "?" asks for
+// help, so a text may start with '?'. Returns false when the line is not a help request.
 bool HandleHelpRequest(DescriptorData *d, const std::string &line) {
 	if (line.empty() || line.front() != '?') {
 		return false;
@@ -374,6 +375,9 @@ bool HandleHelpRequest(DescriptorData *d, const std::string &line) {
 	const TagDef *td = CurrentTagDef(s);
 	const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
 	const std::string list = FieldList(ad);
+	if (list.empty() && line != "?") {
+		return false;
+	}
 	std::string token = line.substr(1);
 	token.erase(0, token.find_first_not_of(" \t"));
 	if (token.empty() || list.empty()) {
@@ -823,13 +827,17 @@ void RemoveEditedAttr(Session &s, CharData *ch) {
 void ParseEditAttr(DescriptorData *d, char *arg) {
 	auto &s = *d->vedun_session;
 	auto *ch = d->character.get();
-	std::string value = TrimmedToken(arg);
+	const TagDef *td = CurrentTagDef(s);
+	const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
+	// Text is taken as typed (its trailing spaces too); any other value is one token.
+	const bool text = ad == nullptr || ad->type == FieldType::kString || ad->type == FieldType::kMultiline;
+	std::string value = text ? std::string(arg) : TrimmedToken(arg);
 	// Control and invisible characters (direction marks, zero-width spaces...) are dropped before
 	// anything else, and the person is told: a value that looks right but is stored with hidden
 	// characters is worse than a refused one.
 	if (const std::string cleaned = utf8::remove_unsafe(value); cleaned != value) {
 		SendMsgToChar("&YRemoved control or invisible characters from the value.&n\r\n", ch);
-		value = TrimmedToken(cleaned.c_str());
+		value = text ? cleaned : TrimmedToken(cleaned.c_str());
 	}
 	if (HandleHelpRequest(d, value)) {
 		return;
@@ -850,8 +858,6 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 		}
 		// Enforce the scheme: refuse a value of the wrong type, out of range or not in the field's list,
 		// and re-prompt, keeping the edit open (mode/edit_attr/edit_enum preserved) so the user can retry.
-		const TagDef *td = CurrentTagDef(s);
-		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
 		const CheckedValue checked = CheckValue(ad, value);
 		if (!checked.Ok()) {
 			SendMsgToChar(fmt::format("&RRejected:&n {}. Try again ('.' or blank cancels; '~' removes):\r\n",
@@ -1249,8 +1255,9 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	if (!d) {
 		return;
 	}
-	static const bool kEnumsReady = [] { RegisterEditorEnums(); return true; }();  // once
-	(void) kEnumsReady;
+	// Rebuilt on every open: the city, currency and shop item-set lists come from configs that
+	// change while the game runs (reload, another editor's save).
+	RegisterEditorEnums();
 	// issue.vedun-hotfix #2: take the FIRST word as <what>, then the WHOLE remaining line as the
 	// element selector -- so multi-word names like `vedun spell ледяной ветер` resolve by full name
 	// (the element resolver below matches id/label and falls back to substring, as do_cast does).
