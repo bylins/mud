@@ -89,7 +89,19 @@ class ObjVal {
 		kLockDifficulty = 39,  // container: lock difficulty, 0..1000 (was val[3])
 		kCorpse = 40,          // corpse: 1 (was val[3] == 1, which a lock difficulty of 1 also matched)
 		kCorpseMobVnum = 41,   // corpse: vnum of the mob, -1 for a player (was val[2])
-		kPurseOwner = 42       // purse: uid of the owner (was val[3])
+		kPurseOwner = 42,      // purse: uid of the owner (was val[3])
+		kIngredientDelay = 43, // magic ingredient: seconds between uses (was bits 0-7 of val[0])
+		kIngredientLevel = 44, // magic ingredient: min level + remort to use it (was bits 8-13 of val[0])
+		kIngredientProto = 45, // magic ingredient, craft material: the prototype it counts as in recipes (was val[1])
+		kIngredientUses = 46,  // magic ingredient: uses left (was val[2])
+		kIngredientLastUse = 47, // magic ingredient: time of the last use, unix seconds (was val[3])
+		kComponentPower = 48,  // magic component: power (was val[1])
+		kComponentType = 49,   // magic component: ingredient type id from im.lst (was val[2])
+		kComponentClass = 50,  // magic component prototype: EIngredientClass (was val[3])
+		kComponentMobVnum = 51, // magic component instance: vnum of the source mob, -1 none (was val[3])
+		kCraftLevel = 52,      // craft material: level + 2 * remort required (was val[0])
+		kCraftStrength = 53,   // craft material: chance in % to pass its affects on (was val[2])
+		kCraftGrade = 54       // craft material: conditional level, the grade of a skin (was val[3])
 	};
 
 	// issue.potion-hotfix: fixed-point scale for kPotionBrewRoll. The stored int is
@@ -269,8 +281,8 @@ class CObjectPrototype {
 	bool redirects_val(size_t index) const {
 		return slot_key(index).has_value();
 	}
-	// A container's val2/val3 meant a key and a lock, a corpse's mob and corpse mark, a purse's owner:
-	// the keys the object already carries say which.
+	// A container's val2/val3 meant a key and a lock, a corpse's mob and corpse mark, a purse's owner;
+	// a magic component's val3 its class or its source mob: the keys the object already carries say which.
 	std::optional<ObjVal::EValueKey> slot_key(size_t index) const {
 		if (m_type == EObjType::kContainer && index >= 2) {
 			if (m_values.Has(ObjVal::EValueKey::kCorpse)) {
@@ -279,6 +291,11 @@ class CObjectPrototype {
 			if (index == 3 && m_values.Has(ObjVal::EValueKey::kPurseOwner)) {
 				return ObjVal::EValueKey::kPurseOwner;
 			}
+		}
+		// A magic component's val3 was its class on the prototype and its source mob on an instance.
+		if (m_type == EObjType::kMagicComponent && index == 3
+			&& m_values.Has(ObjVal::EValueKey::kComponentMobVnum)) {
+			return ObjVal::EValueKey::kComponentMobVnum;
 		}
 		return obj_values::SlotKey(m_type, index);
 	}

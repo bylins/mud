@@ -101,6 +101,18 @@ void InitObjVals() {
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCorpse), "CORPSE");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCorpseMobVnum), "CORPSE_MOB_VNUM");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kPurseOwner), "PURSE_OWNER");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientDelay), "INGREDIENT_DELAY");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientLevel), "INGREDIENT_LEVEL");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientProto), "INGREDIENT_PROTO");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientUses), "INGREDIENT_USES");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientLastUse), "INGREDIENT_LAST_USE");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kComponentPower), "COMPONENT_POWER");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kComponentType), "COMPONENT_TYPE");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kComponentClass), "COMPONENT_CLASS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kComponentMobVnum), "COMPONENT_MOB_VNUM");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCraftLevel), "CRAFT_LEVEL");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCraftStrength), "CRAFT_STRENGTH");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCraftGrade), "CRAFT_GRADE");
 }
 
 ///

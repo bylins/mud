@@ -1061,24 +1061,24 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			line = fmt::format("ingr bits {}", sprintbit(j->get_spec_param(), ingradient_bits));
 
 			if (IS_SET(j->get_spec_param(), kItemCheckUses)) {
-				line += fmt::format("\r\nможно применить {} раз", GET_OBJ_VAL(j, 2));
+				line += fmt::format("\r\nможно применить {} раз", j->GetValue(ObjVal::EValueKey::kIngredientUses));
 			}
 
 			if (IS_SET(j->get_spec_param(), kItemCheckLag)) {
-				line += fmt::format("\r\nможно применить 1 раз в {} сек", (i = GET_OBJ_VAL(j, 0) & 0xFF));
-				if (GET_OBJ_VAL(j, 3) == 0 || GET_OBJ_VAL(j, 3) + i < time(nullptr)) {
+				line += fmt::format("\r\nможно применить 1 раз в {} сек", (i = j->GetValue(ObjVal::EValueKey::kIngredientDelay)));
+				if (j->GetValue(ObjVal::EValueKey::kIngredientLastUse) == 0 || j->GetValue(ObjVal::EValueKey::kIngredientLastUse) + i < time(nullptr)) {
 					line += fmt::format("(можно применять).");
 				} else {
-					li = GET_OBJ_VAL(j, 3) + i - time(nullptr);
+					li = j->GetValue(ObjVal::EValueKey::kIngredientLastUse) + i - time(nullptr);
 					line += fmt::format("(осталось {} сек).", li);
 				}
 			}
 
 			if (IS_SET(j->get_spec_param(), kItemCheckLevel)) {
-				line += fmt::format("\r\nможно применить с {} уровня.", (GET_OBJ_VAL(j, 0) >> 8) & 0x1F);
+				line += fmt::format("\r\nможно применить с {} уровня.", j->GetValue(ObjVal::EValueKey::kIngredientLevel));
 			}
 
-			if ((i = GetObjRnum(GET_OBJ_VAL(j, 1))) >= 0) {
+			if ((i = GetObjRnum(j->GetValue(ObjVal::EValueKey::kIngredientProto))) >= 0) {
 				line += fmt::format("\r\nпрототип {}{}{}.", kColorBoldCyn, obj_proto[i]->get_PName(grammar::ECase::kNom), kColorNrm);
 			}
 			break;

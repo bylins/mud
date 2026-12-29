@@ -17,7 +17,7 @@
 static inline bool IsMaterialFor(const ObjData *o, int vnum) {
 	return o != nullptr
 		&& o->get_type() == EObjType::kMagicIngredient
-		&& o->get_val(1) == vnum;
+		&& o->GetValue(ObjVal::EValueKey::kIngredientProto) == vnum;
 }
 
 static ObjData *FindMatInEquip(CharData *caster, int vnum) {
@@ -81,8 +81,8 @@ static void ConsumeMatComponent(CharData *caster, ObjData *obj, int cost,
 	if (cost == talents_actions::Material::kCostConsumeWhole) {
 		destroy = true;
 	} else {
-		obj->set_val(2, GET_OBJ_VAL(obj, 2) - cost);
-		if (GET_OBJ_VAL(obj, 2) < 1) {
+		obj->SetValue(ObjVal::EValueKey::kIngredientUses, obj->GetValue(ObjVal::EValueKey::kIngredientUses) - cost);
+		if (obj->GetValue(ObjVal::EValueKey::kIngredientUses) < 1) {
 			destroy = true;
 		}
 	}

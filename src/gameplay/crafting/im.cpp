@@ -307,9 +307,10 @@ int im_assign_power(ObjData *obj)
 
    В случае успеха возвращает 0, иначе ошибка
 
-   GET_OBJ_VAL(obj,IM_INDEX_SLOT) =        - уровень ингредиента или VNUM моба
-   GET_OBJ_VAL(obj,IM_TYPE_SLOT)  = index  - номер ТИПА ингредиента (из im.lst)
-   GET_OBJ_VAL(obj,IM_POWER_SLOT) = lev    - уровень ингредиента
+   COMPONENT_MOB_VNUM         - VNUM моба-источника (-1 нет)
+   COMPONENT_TYPE     = index - номер ТИПА ингредиента (из im.lst)
+   COMPONENT_POWER    = lev   - уровень ингредиента
+   Класс ингредиента (COMPONENT_CLASS) берётся из прототипа типа.
 */
 {
 	int rind, onum;
@@ -318,7 +319,7 @@ int im_assign_power(ObjData *obj)
 	int j;
 
 	// Перевод номера index в rnum
-	rind = im_type_rnum(GET_OBJ_VAL(obj, IM_TYPE_SLOT));
+	rind = im_type_rnum(obj->GetValue(ObjVal::EValueKey::kComponentType));
 	if (rind == -1)
 		return 1;    // неверный номер ТИПА ингредиента
 
@@ -327,17 +328,18 @@ int im_assign_power(ObjData *obj)
 	onum = GetObjRnum(imtypes[rind].proto_vnum);
 	if (onum < 0)
 		return 4;
-	if (GET_OBJ_VAL(obj_proto[onum], 3) == static_cast<int>(EIngredientClass::kJiv)) {
-		if (GET_OBJ_VAL(obj, IM_INDEX_SLOT) == -1)
+	if (obj_proto[onum]->GetValue(ObjVal::EValueKey::kComponentClass) == static_cast<int>(EIngredientClass::kJiv)) {
+		const int mob_vnum = obj->GetValue(ObjVal::EValueKey::kComponentMobVnum, -1);
+		if (mob_vnum == -1)
 			return 3;
-		rnum = GetMobRnum(GET_OBJ_VAL(obj, IM_INDEX_SLOT));
+		rnum = GetMobRnum(mob_vnum);
 		if (rnum < 0) {
 			return 4;    // неверный VNUM базового моба
 		}
-		obj->set_val(IM_POWER_SLOT, (GetRealLevel(mob_proto + rnum) + 3) * 3 / 4);
+		obj->SetValue(ObjVal::EValueKey::kComponentPower, (GetRealLevel(mob_proto + rnum) + 3) * 3 / 4);
 	}
 	// Попробовать найти описатель ВИДА
-	for (p = imtypes[rind].head, sample = nullptr; p && p->power <= GET_OBJ_VAL(obj, IM_POWER_SLOT);
+	for (p = imtypes[rind].head, sample = nullptr; p && p->power <= obj->GetValue(ObjVal::EValueKey::kComponentPower);
 		 sample = p, p = p->next);
 
 	if (sample) {
@@ -390,9 +392,9 @@ ObjData *load_ingredient(int index, int power, int rnum)
 			break;
 		}
 
-		ing->set_val(IM_INDEX_SLOT, rnum);
-		ing->set_val(IM_POWER_SLOT, power);
-		ing->set_val(IM_TYPE_SLOT, imtypes[index].id);
+		ing->SetValue(ObjVal::EValueKey::kComponentMobVnum, rnum);
+		ing->SetValue(ObjVal::EValueKey::kComponentPower, power);
+		ing->SetValue(ObjVal::EValueKey::kComponentType, imtypes[index].id);
 
 		err = im_assign_power(ing.get());
 		if (err != 0) {
@@ -1157,7 +1159,7 @@ ObjData **im_obtain_ingredients(CharData *ch, char *argument, int *count) {
 			error = "Вы должны использовать только магические ингредиенты.\r\n";
 			break;
 		}
-		if (im_type_rnum(GET_OBJ_VAL(o, IM_TYPE_SLOT)) < 0) {
+		if (im_type_rnum(o->GetValue(ObjVal::EValueKey::kComponentType)) < 0) {
 			error = fmt::format("Магическая сила {} утеряна, похоже, безвозвратно.\r\n",
 								o->get_PName(grammar::ECase::kGen));
 			break;
@@ -1251,8 +1253,8 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	size_t name_len = strlen(name);
 	for (i = 0; i < num; ++i) {
 		name_len += snprintf(name + name_len, sizeof(name) - name_len, "%s:%d ",
-				imtypes[im_type_rnum(GET_OBJ_VAL(objs[i], IM_TYPE_SLOT))].
-					name, GET_OBJ_VAL(objs[i], IM_POWER_SLOT));
+				imtypes[im_type_rnum(objs[i]->GetValue(ObjVal::EValueKey::kComponentType))].
+					name, objs[i]->GetValue(ObjVal::EValueKey::kComponentPower));
 	}
 	imlog(NRM, name);
 
@@ -1277,7 +1279,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		osr += osk;
 		snprintf(name, sizeof(name), "Запрошенный ингредиент: type=%d,osk=%d", ktype, osk);
 		imlog(CMP, name);
-		itype = im_type_rnum(GET_OBJ_VAL(objs[i], IM_TYPE_SLOT));
+		itype = im_type_rnum(objs[i]->GetValue(ObjVal::EValueKey::kComponentType));
 		// ktype - требуемый тип, itype - подставляемый тип
 		if (!TypeListCheck(&imtypes[itype].tlst, ktype)) {
 			imlog(NRM, "Ингредиенты перепутаны");
@@ -1285,7 +1287,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			free(objs);
 			return;
 		}
-		itype = GET_OBJ_VAL(objs[i], IM_POWER_SLOT);
+		itype = objs[i]->GetValue(ObjVal::EValueKey::kComponentPower);
 		if (itype > osk)
 			W1 += (itype - osk) * osk;
 		else
@@ -1367,7 +1369,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	for (addon = imrecipes[rs->rid].addon; addon; addon = addon->link)
 		addon->obj = nullptr;
 	for (i = add_start; i < num; ++i) {
-		int itype = im_type_rnum(GET_OBJ_VAL(objs[i], IM_TYPE_SLOT));
+		int itype = im_type_rnum(objs[i]->GetValue(ObjVal::EValueKey::kComponentType));
 		for (addon = imrecipes[rs->rid].addon; addon; addon = addon->link)
 			if (addon->obj == nullptr && TypeListCheck(&imtypes[itype].tlst, addon->id))
 				break;
@@ -1375,12 +1377,12 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			// "белый" список
 			int s = addon->k0 + addon->k1 + addon->k2;
 			addon->obj = objs[i];
-			param[0] += (float) GET_OBJ_VAL(objs[i], IM_POWER_SLOT) * addon->k0 / s;
-			param[1] += (float) GET_OBJ_VAL(objs[i], IM_POWER_SLOT) * addon->k1 / s;
-			param[2] += (float) GET_OBJ_VAL(objs[i], IM_POWER_SLOT) * addon->k2 / s;
+			param[0] += (float) objs[i]->GetValue(ObjVal::EValueKey::kComponentPower) * addon->k0 / s;
+			param[1] += (float) objs[i]->GetValue(ObjVal::EValueKey::kComponentPower) * addon->k1 / s;
+			param[2] += (float) objs[i]->GetValue(ObjVal::EValueKey::kComponentPower) * addon->k2 / s;
 		} else {
 			// "черный" список
-			W1 -= GET_OBJ_VAL(objs[i], IM_POWER_SLOT);
+			W1 -= objs[i]->GetValue(ObjVal::EValueKey::kComponentPower);
 		}
 	}
 

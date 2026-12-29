@@ -1613,11 +1613,11 @@ void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 	if (obj->get_type() == EObjType::kMagicComponent
 		&& (CanUseFeat(ch, EFeat::kHerbalist)
 			|| ch->IsFlagged(EPrf::kHolylight))) {
-		for (j = 0; imtypes[j].id != GET_OBJ_VAL(obj, IM_TYPE_SLOT) && j <= top_imtypes;) {
+		for (j = 0; imtypes[j].id != obj->GetValue(ObjVal::EValueKey::kComponentType) && j <= top_imtypes;) {
 			j++;
 		}
 		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Это ингредиент вида '%s'.\r\n", imtypes[j].name);
-		const int imquality = GET_OBJ_VAL(obj, IM_POWER_SLOT);
+		const int imquality = obj->GetValue(ObjVal::EValueKey::kComponentPower);
 		if (GetRealLevel(ch) >= imquality) {
 			buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Качество ингредиента ");
 			if (imquality > 25)
@@ -2152,13 +2152,13 @@ char *diag_uses_to_char(ObjData *obj, CharData *ch) {
 		&& IS_SET(obj->get_spec_param(), kItemCheckUses)
 		&& IS_MANA_CASTER(ch)) {
 		int i = -1;
-		if ((i = GetObjRnum(GET_OBJ_VAL(obj, 1))) >= 0) {
+		if ((i = GetObjRnum(obj->GetValue(ObjVal::EValueKey::kIngredientProto))) >= 0) {
 			snprintf(out_str, sizeof(out_str), "Прототип: %s%s%s.\r\n",
 					kColorBoldCyn, obj_proto[i]->get_PName(grammar::ECase::kNom).c_str(), kColorNrm);
 		}
 		size_t str_len = strlen(out_str);
 		snprintf(out_str + str_len, sizeof(out_str) - str_len, "Осталось применений: %s%d&n.\r\n",
-				GET_OBJ_VAL(obj, 2) > 100 ? "&G" : "&R", GET_OBJ_VAL(obj, 2));
+				obj->GetValue(ObjVal::EValueKey::kIngredientUses) > 100 ? "&G" : "&R", obj->GetValue(ObjVal::EValueKey::kIngredientUses));
 	}
 	return (out_str);
 }

@@ -258,9 +258,9 @@ ObjData *create_skin(CharData *mob, CharData *ch) {
 		return nullptr;
 	}
 
-	skin->set_val(3, int(GetRealLevel(mob) / 11)); // установим уровень шкуры, топовая 44+
+	skin->SetValue(ObjVal::EValueKey::kCraftGrade, int(GetRealLevel(mob) / 11)); // установим уровень шкуры, топовая 44+
 	dead_load::ResolveTagsInObjName(skin.get(), mob); // переносим падежи
-	for (i = 1; i <= GET_OBJ_VAL(skin, 3); i++) // топовая шкура до 4х афектов
+	for (i = 1; i <= skin->GetValue(ObjVal::EValueKey::kCraftGrade); i++) // топовая шкура до 4х афектов
 	{
 		if ((k == 1) && (number(1, 100) >= 35)) {
 			continue;
@@ -275,18 +275,18 @@ ObjData *create_skin(CharData *mob, CharData *ch) {
 		{
 			concidence = true;
 			while (concidence) {
-				num = number(1, effects_l[GET_OBJ_VAL(skin, 3)][0][1]);
+				num = number(1, effects_l[skin->GetValue(ObjVal::EValueKey::kCraftGrade)][0][1]);
 				concidence = false;
 				for (int n = 0; n <= k && i > 1; n++) {
-					if (effects_l[GET_OBJ_VAL(skin, 3)][num][0] == (skin)->get_affected(n).location) {
+					if (effects_l[skin->GetValue(ObjVal::EValueKey::kCraftGrade)][num][0] == (skin)->get_affected(n).location) {
 						concidence = true;
 					}
 				}
 			}
-			auto location = effects_l[GET_OBJ_VAL(skin, 3)][num][0];
-			effect = effects_l[GET_OBJ_VAL(skin, 3)][num][1];
+			auto location = effects_l[skin->GetValue(ObjVal::EValueKey::kCraftGrade)][num][0];
+			effect = effects_l[skin->GetValue(ObjVal::EValueKey::kCraftGrade)][num][1];
 			if (number(0, 1000)
-				<= (250 / (GET_OBJ_VAL(skin, 3) + 1))) //  чем круче шкура тем реже  отрицательный аффект
+				<= (250 / (skin->GetValue(ObjVal::EValueKey::kCraftGrade) + 1))) //  чем круче шкура тем реже  отрицательный аффект
 			{
 				effect *= -1;
 			}
@@ -296,7 +296,7 @@ ObjData *create_skin(CharData *mob, CharData *ch) {
 	}
 
 	skin->set_cost(GetRealLevel(mob) * number(2, std::max(3, 3 * k)));
-	skin->set_val(2, 95); //оставил 5% фейла переноса аффектов на создаваемую шмотку
+	skin->SetValue(ObjVal::EValueKey::kCraftStrength, 95); //оставил 5% фейла переноса аффектов на создаваемую шмотку
 
 	act("$n умело срезал$g $o3.", false, ch, skin.get(), nullptr, kToRoom | kToArenaListen);
 	act("Вы умело срезали $o3.", false, ch, skin.get(), nullptr, kToChar);

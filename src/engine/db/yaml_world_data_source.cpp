@@ -336,6 +336,10 @@ std::string GetExtraValueComment(const std::string &key, int value) {
 	if (key == "CONTAINER_FLAGS") {
 		return sprintbit(static_cast<Bitvector>(value), container_bits);
 	}
+	if (key == "COMPONENT_CLASS") {
+		const char *n = GetIngredientClassName(static_cast<EIngredientClass>(value));
+		return (n && *n) ? std::string("класс ингредиента: ") + n : "класс ингредиента";
+	}
 	if (key == "BOOK_KIND") {
 		const char *n = GetBookTypeName(static_cast<EBook>(value));
 		return (n && *n) ? n : "тип книги";
@@ -364,6 +368,17 @@ std::string GetExtraValueComment(const std::string &key, int value) {
 		{"CORPSE", "труп"},
 		{"CORPSE_MOB_VNUM", "vnum моба (-1 игрок)"},
 		{"PURSE_OWNER", "uid владельца кошелька"},
+		{"INGREDIENT_DELAY", "лаг применения, сек"},
+		{"INGREDIENT_LEVEL", "мин. уровень + морт"},
+		{"INGREDIENT_PROTO", "vnum прототипа, за который идёт в рецептах"},
+		{"INGREDIENT_USES", "число использований"},
+		{"INGREDIENT_LAST_USE", "время последнего применения"},
+		{"COMPONENT_POWER", "сила ингредиента"},
+		{"COMPONENT_TYPE", "номер типа ингредиента (im.lst)"},
+		{"COMPONENT_MOB_VNUM", "vnum моба-источника (-1 нет)"},
+		{"CRAFT_LEVEL", "уровень игрока + морт*2"},
+		{"CRAFT_STRENGTH", "сила ингредиента"},
+		{"CRAFT_GRADE", "условный уровень"},
 		{"BOOK_SKILL_CAP", "предел умения (0 и меньше: предел перевоплощения)"},
 	};
 	if (const auto it = kSimpleComments.find(key); it != kSimpleComments.end()) {

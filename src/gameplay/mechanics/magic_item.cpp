@@ -74,22 +74,6 @@ extern int top_imtypes;
 // vnum -> times-used, for the rune-usage reporting below.
 static std::map<int /* vnum */, int /* count */> rune_list;
 
-// magic-item lag/level requirement flags (used only by mag_item_ok).
-constexpr Bitvector kMiLag1S = 1 << 0;
-constexpr Bitvector kMiLag2S = 1 << 1;
-constexpr Bitvector kMiLag4S = 1 << 2;
-constexpr Bitvector kMiLag8S = 1 << 3;
-constexpr Bitvector kMiLag16S = 1 << 4;
-constexpr Bitvector kMiLag32S = 1 << 5;
-constexpr Bitvector kMiLag64S = 1 << 6;
-constexpr Bitvector kMiLag128S = 1 << 7;
-constexpr Bitvector kMiLevel1 = 1 << 8;
-constexpr Bitvector kMiLevel2 = 1 << 9;
-constexpr Bitvector kMiLevel4 = 1 << 10;
-constexpr Bitvector kMiLevel8 = 1 << 11;
-constexpr Bitvector kMiLevel16 = 1 << 12;
-constexpr Bitvector kMiLevel32 = 1 << 13;
-
 static void AddRuneStats(CharData *ch, int vnum, int spelltype) {
 	if (ch->IsNpc() || ESpellType::kRunes != spelltype) {
 		return;
@@ -109,16 +93,16 @@ static void extract_item(CharData *ch, ObjData *obj, int spelltype) {
 		return;
 	}
 
-	obj->set_val(3, time(nullptr));
+	obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr));
 
 	if (IS_SET(obj->get_spec_param(), kItemCheckUses)) {
-		obj->dec_val(2);
-		if (GET_OBJ_VAL(obj, 2) <= 0
+		obj->SetValue(ObjVal::EValueKey::kIngredientUses, obj->GetValue(ObjVal::EValueKey::kIngredientUses) - 1);
+		if (obj->GetValue(ObjVal::EValueKey::kIngredientUses) <= 0
 			&& IS_SET(obj->get_spec_param(), kItemDecayEmpty)) {
 			extract = true;
 		} else if (spelltype == ESpellType::kRunes
-			&& GET_OBJ_VAL(obj, 2) > 0
-			&& GET_OBJ_VAL(obj, 2) < kRuneCrackCharge) {
+			&& obj->GetValue(ObjVal::EValueKey::kIngredientUses) > 0
+			&& obj->GetValue(ObjVal::EValueKey::kIngredientUses) < kRuneCrackCharge) {
 			// issue #3422: руна на исходе -- предупреждаем волхва
 			act(fmt::format("$o{} покрыл$U трещинами и скоро рассыплется в тлен.",
 							char_get_custom_label(obj, ch)).c_str(),
@@ -200,8 +184,6 @@ int CheckRecipeValues(CharData *ch, ESpell spell_id, ESpellType spell_type, int 
 }
 
 static bool mag_item_ok(CharData *ch, ObjData *obj, int spelltype) {
-	int num = 0;
-
 	if (spelltype == ESpellType::kRunes
 		&& obj->get_type() != EObjType::kMagicIngredient) {
 		return false;
@@ -215,47 +197,18 @@ static bool mag_item_ok(CharData *ch, ObjData *obj, int spelltype) {
 	}
 
 	if (IS_SET(obj->get_spec_param(), kItemCheckUses)
-		&& GET_OBJ_VAL(obj, 2) <= 0) {
+		&& obj->GetValue(ObjVal::EValueKey::kIngredientUses) <= 0) {
 		return false;
 	}
 
 	if (IS_SET(obj->get_spec_param(), kItemCheckLag)) {
-		num = 0;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLag1S))
-			num += 1;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLag2S))
-			num += 2;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLag4S))
-			num += 4;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLag8S))
-			num += 8;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLag16S))
-			num += 16;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLag32S))
-			num += 32;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLag64S))
-			num += 64;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLag128S))
-			num += 128;
-		if (GET_OBJ_VAL(obj, 3) + num - 5 * remort::GetRealRemort(ch) >= time(nullptr))
+		const int delay = obj->GetValue(ObjVal::EValueKey::kIngredientDelay);
+		if (obj->GetValue(ObjVal::EValueKey::kIngredientLastUse) + delay - 5 * remort::GetRealRemort(ch) >= time(nullptr))
 			return false;
 	}
 
 	if (IS_SET(obj->get_spec_param(), kItemCheckLevel)) {
-		num = 0;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLevel1))
-			num += 1;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLevel2))
-			num += 2;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLevel4))
-			num += 4;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLevel8))
-			num += 8;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLevel16))
-			num += 16;
-		if (IS_SET(GET_OBJ_VAL(obj, 0), kMiLevel32))
-			num += 32;
-		if (GetRealLevel(ch) + remort::GetRealRemort(ch) < num)
+		if (GetRealLevel(ch) + remort::GetRealRemort(ch) < obj->GetValue(ObjVal::EValueKey::kIngredientLevel))
 			return false;
 	}
 
@@ -304,33 +257,33 @@ int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int e
 
 	for (auto obj = ch->carrying; obj; obj = obj->get_next_content()) {
 		if (item0 >= 0 && item0_rnum >= 0
-			&& GET_OBJ_VAL(obj, 1) == GET_OBJ_VAL(obj_proto[item0_rnum], 1)
+			&& obj->GetValue(ObjVal::EValueKey::kIngredientProto) == obj_proto[item0_rnum]->GetValue(ObjVal::EValueKey::kIngredientProto)
 			&& mag_item_ok(ch, obj, spell_type)) {
-			obj->set_val(3, time(nullptr)); //в вал3 сохраним время когда мы заюзали руну
+			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr)); // запомним время, когда мы заюзали руну
 			obj0 = obj;
 			item0 = -2;
 			objo = obj0;
 			num++;
 		} else if (item1 >= 0 && item1_rnum >= 0
-			&& GET_OBJ_VAL(obj, 1) == GET_OBJ_VAL(obj_proto[item1_rnum], 1)
+			&& obj->GetValue(ObjVal::EValueKey::kIngredientProto) == obj_proto[item1_rnum]->GetValue(ObjVal::EValueKey::kIngredientProto)
 			&& mag_item_ok(ch, obj, spell_type)) {
-			obj->set_val(3, time(nullptr));
+			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr));
 			obj1 = obj;
 			item1 = -2;
 			objo = obj1;
 			num++;
 		} else if (item2 >= 0 && item2_rnum >= 0
-			&& GET_OBJ_VAL(obj, 1) == GET_OBJ_VAL(obj_proto[item2_rnum], 1)
+			&& obj->GetValue(ObjVal::EValueKey::kIngredientProto) == obj_proto[item2_rnum]->GetValue(ObjVal::EValueKey::kIngredientProto)
 			&& mag_item_ok(ch, obj, spell_type)) {
-			obj->set_val(3, time(nullptr));
+			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr));
 			obj2 = obj;
 			item2 = -2;
 			objo = obj2;
 			num++;
 		} else if (item3 >= 0 && item3_rnum >= 0
-			&& GET_OBJ_VAL(obj, 1) == GET_OBJ_VAL(obj_proto[item3_rnum], 1)
+			&& obj->GetValue(ObjVal::EValueKey::kIngredientProto) == obj_proto[item3_rnum]->GetValue(ObjVal::EValueKey::kIngredientProto)
 			&& mag_item_ok(ch, obj, spell_type)) {
-			obj->set_val(3, time(nullptr));
+			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr));
 			obj3 = obj;
 			item3 = -2;
 			objo = obj3;
@@ -365,22 +318,22 @@ int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int e
 
 		if (item0 == -2) {
 			used += fmt::format("&W{}&n, ", obj0->get_PName(grammar::ECase::kAcc));
-			AddRuneStats(ch, GET_OBJ_VAL(obj0, 1), spell_type);
+			AddRuneStats(ch, obj0->GetValue(ObjVal::EValueKey::kIngredientProto), spell_type);
 		}
 
 		if (item1 == -2) {
 			used += fmt::format("&W{}&n, ", obj1->get_PName(grammar::ECase::kAcc));
-			AddRuneStats(ch, GET_OBJ_VAL(obj1, 1), spell_type);
+			AddRuneStats(ch, obj1->GetValue(ObjVal::EValueKey::kIngredientProto), spell_type);
 		}
 
 		if (item2 == -2) {
 			used += fmt::format("&W{}&n, ", obj2->get_PName(grammar::ECase::kAcc));
-			AddRuneStats(ch, GET_OBJ_VAL(obj2, 1), spell_type);
+			AddRuneStats(ch, obj2->GetValue(ObjVal::EValueKey::kIngredientProto), spell_type);
 		}
 
 		if (item3 == -2) {
 			used += fmt::format("&W{}&n, ", obj3->get_PName(grammar::ECase::kAcc));
-			AddRuneStats(ch, GET_OBJ_VAL(obj3, 1), spell_type);
+			AddRuneStats(ch, obj3->GetValue(ObjVal::EValueKey::kIngredientProto), spell_type);
 		}
 
 

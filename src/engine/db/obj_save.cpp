@@ -694,6 +694,11 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		}
 	}
 	*error = 0;
+	// issue #4489: магкомпонент из файла писал в Val3 моба-источника, а у прототипа там класс.
+	if (object->get_type() == EObjType::kMagicComponent && vals_read[3]) {
+		object->SetValue(ObjVal::EValueKey::kComponentMobVnum, *vals_read[3]);
+		vals_read[3].reset();
+	}
 	for (size_t i = 0; i < vals_read.size(); ++i) {
 		if (vals_read[i]) {
 			object->set_val(i, *vals_read[i]);
@@ -779,9 +784,8 @@ void WriteMagicComponentItem(std::stringstream &out, ObjData *object, int locati
 	}
 	out << "Ouid: " << object->get_unique_id() << "~\n";
 	out << "Tmer: " << object->CObjectPrototype::get_timer() << "~\n";
-	out << "Val1: " << GET_OBJ_VAL(object, 1) << "~\n";
-	out << "Val2: " << GET_OBJ_VAL(object, 2) << "~\n";
-	out << "Val3: " << GET_OBJ_VAL(object, 3) << "~\n";
+	// Все ключи целиком: блок Vals при чтении заменяет набор ключей прототипа (issue #4489).
+	out << object->serialize_values();
 	// Имя магкомпонента заполнено моба-источником (im_assign_power ставит is_rename), а короткий
 	// формат его раньше не сохранял -- после ребута флаг терялся, и правка прототипа в olc
 	// затирала имя шаблоном "@p1". Пишем флаг, чтобы olc_update_object восстановил имя.

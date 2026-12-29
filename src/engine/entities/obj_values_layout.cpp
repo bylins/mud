@@ -90,6 +90,20 @@ std::vector<TypeLayout> BuildLayouts() {
 		{EKey::kCarryWeight, EKey::kContainerFlags, EKey::kKeyVnum, EKey::kLockDifficulty});
 	const std::vector<EKey> book_keys = {EKey::kBookKind, EKey::kBookContent, EKey::kBookLevel, EKey::kBookSkillCap};
 	add(EObjType::kBook, book_keys, {EKey::kBookKind, EKey::kBookContent, EKey::kBookLevel, EKey::kBookSkillCap});
+	// The rune and its kin. val0 packed two values, the use delay and the minimum level: ConvertSlots
+	// splits it (SplitIngredientDelayAndLevel), so the slot itself maps to no key.
+	add(EObjType::kMagicIngredient,
+		{EKey::kIngredientDelay, EKey::kIngredientLevel, EKey::kIngredientProto, EKey::kIngredientUses,
+		 EKey::kIngredientLastUse},
+		{std::nullopt, EKey::kIngredientProto, EKey::kIngredientUses, EKey::kIngredientLastUse});
+	// The im ingredient. val3 is the class on a prototype; an instance keeps the class and gets its
+	// source mob in a key of its own (load_ingredient, and obj_save for old item files).
+	add(EObjType::kMagicComponent,
+		{EKey::kComponentPower, EKey::kComponentType, EKey::kComponentClass, EKey::kComponentMobVnum},
+		{std::nullopt, EKey::kComponentPower, EKey::kComponentType, EKey::kComponentClass});
+	add(EObjType::kCraftMaterial,
+		{EKey::kCraftLevel, EKey::kIngredientProto, EKey::kCraftStrength, EKey::kCraftGrade},
+		{EKey::kCraftLevel, EKey::kIngredientProto, EKey::kCraftStrength, EKey::kCraftGrade});
 	return layouts;
 }
 
@@ -141,10 +155,42 @@ bool SlotsRetired(const EObjType type) {
 	return layout && layout->slots_retired;
 }
 
+namespace {
+
+// A magic ingredient's val0: bits 0-7 the delay between uses in seconds, bits 8-13 the minimum level.
+// Bits above meant nothing to its use; they are reported like any other leftover.
+constexpr int kIngredientDelayMask = 0xFF;
+constexpr int kIngredientLevelShift = 8;
+constexpr int kIngredientLevelMask = 0x3F;
+
+void SplitIngredientDelayAndLevel(CObjectPrototype &obj, SlotConversion &result) {
+	const int packed = obj.GetRawVal(0);
+	if (packed == 0) {
+		return;
+	}
+	if (const int delay = packed & kIngredientDelayMask) {
+		obj.SetValue(ObjVal::EValueKey::kIngredientDelay, delay);
+	}
+	if (const int level = (packed >> kIngredientLevelShift) & kIngredientLevelMask) {
+		obj.SetValue(ObjVal::EValueKey::kIngredientLevel, level);
+	}
+	const int used_bits = kIngredientDelayMask | (kIngredientLevelMask << kIngredientLevelShift);
+	if (const int rest = packed & ~used_bits) {
+		result.dropped.push_back({0, rest});
+	}
+	obj.SetRawVal(0, 0);
+	result.changed = true;
+}
+
+}  // namespace
+
 SlotConversion ConvertSlots(CObjectPrototype &obj, const TypeLayout &layout) {
 	SlotConversion result;
 	if (layout.converted_by_hand) {
 		return result;
+	}
+	if (layout.type == EObjType::kMagicIngredient) {
+		SplitIngredientDelayAndLevel(obj, result);
 	}
 	for (size_t slot = 0; slot < layout.slots.size(); ++slot) {
 		const int value = obj.GetRawVal(slot);

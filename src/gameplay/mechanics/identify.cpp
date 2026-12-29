@@ -264,35 +264,35 @@ switch (obj->get_type()) {
 		SendMsgToChar(sprintbit(obj->get_spec_param(), ingradient_bits) + "\r\n", ch);
 
 		if (IS_SET(obj->get_spec_param(), kItemCheckUses)) {
-			SendMsgToChar(fmt::format("можно применить {} раз\r\n", GET_OBJ_VAL(obj, 2)), ch);
+			SendMsgToChar(fmt::format("можно применить {} раз\r\n", obj->GetValue(ObjVal::EValueKey::kIngredientUses)), ch);
 		}
 
 		if (IS_SET(obj->get_spec_param(), kItemCheckLag)) {
-			line = fmt::format("можно применить 1 раз в {} сек", (i = GET_OBJ_VAL(obj, 0) & 0xFF));
-			if (GET_OBJ_VAL(obj, 3) == 0 || GET_OBJ_VAL(obj, 3) + i < time(nullptr)) {
+			line = fmt::format("можно применить 1 раз в {} сек", (i = obj->GetValue(ObjVal::EValueKey::kIngredientDelay)));
+			if (obj->GetValue(ObjVal::EValueKey::kIngredientLastUse) == 0 || obj->GetValue(ObjVal::EValueKey::kIngredientLastUse) + i < time(nullptr)) {
 				line += "(можно применять).\r\n";
 			} else {
-				li = GET_OBJ_VAL(obj, 3) + i - time(nullptr);
+				li = obj->GetValue(ObjVal::EValueKey::kIngredientLastUse) + i - time(nullptr);
 				line += fmt::format("(осталось {} сек).\r\n", li);
 			}
 			SendMsgToChar(line, ch);
 		}
 
 		if (IS_SET(obj->get_spec_param(), kItemCheckLevel)) {
-			SendMsgToChar(fmt::format("можно применить с {} уровня.\r\n", (GET_OBJ_VAL(obj, 0) >> 8) & 0x1F), ch);
+			SendMsgToChar(fmt::format("можно применить с {} уровня.\r\n", obj->GetValue(ObjVal::EValueKey::kIngredientLevel)), ch);
 		}
 
-		if ((i = GetObjRnum(GET_OBJ_VAL(obj, 1))) >= 0) {
+		if ((i = GetObjRnum(obj->GetValue(ObjVal::EValueKey::kIngredientProto))) >= 0) {
 			SendMsgToChar(fmt::format("прототип {}{}{}.\r\n", kColorBoldCyn, obj_proto[i]->get_PName(grammar::ECase::kNom), kColorNrm), ch);
 		}
 		break;
 
 	case EObjType::kMagicComponent:
-		for (j = 0; imtypes[j].id != GET_OBJ_VAL(obj, IM_TYPE_SLOT) && j <= top_imtypes;) {
+		for (j = 0; imtypes[j].id != obj->GetValue(ObjVal::EValueKey::kComponentType) && j <= top_imtypes;) {
 			j++;
 		}
 		SendMsgToChar(fmt::format("Это ингредиент вида '{}{}{}'\r\n", kColorCyn, imtypes[j].name, kColorNrm), ch);
-		i = GET_OBJ_VAL(obj, IM_POWER_SLOT);
+		i = obj->GetValue(ObjVal::EValueKey::kComponentPower);
 		if (i > 45) { // тут явно опечатка была, кроме того у нас мобы и выше 40лвл
 			SendMsgToChar("Вы не в состоянии определить качество этого ингредиента.\r\n", ch);
 		} else {

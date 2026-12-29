@@ -118,7 +118,7 @@ TEST(ObjValuesLayout, PotionAndDrinksShareTheirKeys) {
 		EXPECT_TRUE(obj_values::SlotsRetired(type));
 	}
 	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kFood)) << "food's fullness is a key now";
-	EXPECT_FALSE(obj_values::SlotsRetired(EObjType::kMagicIngredient)) << "ingredients come in step 7";
+	EXPECT_FALSE(obj_values::SlotsRetired(EObjType::kOther)) << "a type with no layout keeps its slots";
 }
 
 // issue #4489, step 2: the simple types. Each old slot and the key it became.
@@ -151,7 +151,7 @@ TEST(ObjValuesLayout, SimpleTypesMapTheirSlots) {
 	}
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kLightSource, 0).has_value());
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kFood, 3).has_value()) << "food's val3 has its own converter";
-	EXPECT_FALSE(obj_values::SlotKey(EObjType::kMagicIngredient, 0).has_value()) << "ingredients come in step 7";
+	EXPECT_FALSE(obj_values::SlotKey(EObjType::kOther, 0).has_value()) << "a type with no layout maps no slot";
 	for (const auto type : {EObjType::kNote, EObjType::kTrap}) {
 		ASSERT_NE(nullptr, obj_values::FindLayout(type));
 		EXPECT_TRUE(obj_values::FindLayout(type)->keys.empty()) << "type " << type << " used none of its slots";
@@ -412,6 +412,93 @@ TEST_F(ObjValuesItemFile, AnOldPurseKeepsItsOwner) {
 	ASSERT_TRUE(again);
 	EXPECT_EQ(4242, again->GetValue(EKey::kPurseOwner));
 	EXPECT_FALSE(again->HasValue(EKey::kLockDifficulty));
+}
+
+// An im component saved before the migration wrote its source mob in Val3, where its prototype keeps
+// the class. The class stays, the mob gets a key of its own, and the new file carries both.
+TEST_F(ObjValuesItemFile, AnOldComponentKeepsItsClassAndItsMob) {
+	SetProto(EObjType::kMagicComponent, 3, static_cast<int>(EIngredientClass::kJiv));
+	const auto read = [this](std::string text) {
+		text += "$\n";
+		char *data = text.data();
+		int error = 0;
+		auto obj = read_one_object_new(&data, &error);
+		EXPECT_TRUE(error == 0 || error > 100) << "im types are not loaded here, so only their check may fail";
+		if (obj) {
+			loaded_.push_back(obj);
+		}
+		return obj;
+	};
+	const auto component = read("#100711\nVal1: 20~\nVal2: 5~\nVal3: 4242~\n");
+	ASSERT_TRUE(component);
+	EXPECT_EQ(20, component->GetValue(EKey::kComponentPower));
+	EXPECT_EQ(5, component->GetValue(EKey::kComponentType));
+	EXPECT_EQ(static_cast<int>(EIngredientClass::kJiv), component->GetValue(EKey::kComponentClass));
+	EXPECT_EQ(4242, component->GetValue(EKey::kComponentMobVnum));
+	EXPECT_EQ(4242, component->get_val(3)) << "an instance's val3 is its mob, as before";
+
+	std::stringstream out;
+	write_one_object(out, component.get(), 0);
+	EXPECT_EQ(std::string::npos, out.str().find("Val3"));
+	const auto again = read(out.str());
+	ASSERT_TRUE(again);
+	EXPECT_EQ(20, again->GetValue(EKey::kComponentPower));
+	EXPECT_EQ(static_cast<int>(EIngredientClass::kJiv), again->GetValue(EKey::kComponentClass));
+	EXPECT_EQ(4242, again->GetValue(EKey::kComponentMobVnum));
+}
+
+TEST(ObjValuesLayout, IngredientsAndCraftMaterialsMapTheirSlots) {
+	const auto rune = MakeObj(EObjType::kMagicIngredient);
+	for (size_t slot = 1; slot < 4; ++slot) {
+		rune->set_val(slot, 100 + static_cast<int>(slot));
+	}
+	EXPECT_EQ(101, rune->GetValue(EKey::kIngredientProto));
+	EXPECT_EQ(102, rune->GetValue(EKey::kIngredientUses));
+	EXPECT_EQ(103, rune->GetValue(EKey::kIngredientLastUse));
+
+	const auto skin = MakeObj(EObjType::kCraftMaterial);
+	for (size_t slot = 0; slot < 4; ++slot) {
+		skin->set_val(slot, 200 + static_cast<int>(slot));
+	}
+	EXPECT_EQ(200, skin->GetValue(EKey::kCraftLevel));
+	EXPECT_EQ(201, skin->GetValue(EKey::kIngredientProto)) << "the same key as a rune's: what it counts as";
+	EXPECT_EQ(202, skin->GetValue(EKey::kCraftStrength));
+	EXPECT_EQ(203, skin->GetValue(EKey::kCraftGrade));
+
+	const auto component = MakeObj(EObjType::kMagicComponent);
+	component->set_val(3, static_cast<int>(EIngredientClass::kTverd));
+	EXPECT_EQ(static_cast<int>(EIngredientClass::kTverd), component->GetValue(EKey::kComponentClass));
+	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kMagicComponent));
+	EXPECT_FALSE(obj_values::SlotKey(EObjType::kMagicComponent, 0).has_value());
+}
+
+// A rune's val0 packed the delay between uses (bits 0-7) and the minimum level (bits 8-13).
+TEST(ObjValuesLayout, ARuneSplitsItsDelayAndLevel) {
+	const auto rune = MakeObj(EObjType::kMagicIngredient);
+	rune->SetRawVal(0, 15 | (8 << 8));
+	auto result = obj_values::ConvertSlots(*rune);
+	EXPECT_TRUE(result.changed);
+	EXPECT_TRUE(result.dropped.empty());
+	EXPECT_EQ(15, rune->GetValue(EKey::kIngredientDelay));
+	EXPECT_EQ(8, rune->GetValue(EKey::kIngredientLevel));
+	EXPECT_EQ(0, rune->GetRawVal(0));
+	EXPECT_FALSE(obj_values::ConvertSlots(*rune).changed) << "converted once";
+
+	// Three world runes hold 17932: delay 12, level bits 6, and bit 14 that their use never read.
+	const auto odd = MakeObj(EObjType::kMagicIngredient);
+	odd->SetRawVal(0, 17932);
+	result = obj_values::ConvertSlots(*odd);
+	EXPECT_EQ(12, odd->GetValue(EKey::kIngredientDelay));
+	EXPECT_EQ(6, odd->GetValue(EKey::kIngredientLevel));
+	ASSERT_EQ(1u, result.dropped.size());
+	EXPECT_EQ(0u, result.dropped[0].slot);
+	EXPECT_EQ(1 << 14, result.dropped[0].value);
+
+	const auto no_level = MakeObj(EObjType::kMagicIngredient);
+	no_level->SetRawVal(0, 60);
+	obj_values::ConvertSlots(*no_level);
+	EXPECT_EQ(60, no_level->GetValue(EKey::kIngredientDelay));
+	EXPECT_FALSE(no_level->HasValue(EKey::kIngredientLevel));
 }
 
 TEST(ObjValuesLayout, AContainerMapsItsSlotsByWhatItIs) {

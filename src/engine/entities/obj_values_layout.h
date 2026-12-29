@@ -59,6 +59,8 @@ struct SlotConversion {
 // there is overwritten -- an instance's own old slot beats the key it got from its prototype.
 // Zero slots set no key: a missing key reads as 0. A retired type's slots with no key are cleared.
 // Run it after the hand-written converters: food's val3 (poison) is split by ConvertDrinkPoisonField.
+// A magic ingredient's val0 is split here into INGREDIENT_DELAY and INGREDIENT_LEVEL; bits above the
+// level are reported as dropped.
 SlotConversion ConvertSlots(CObjectPrototype &obj);
 // The same for an explicit layout (tests).
 SlotConversion ConvertSlots(CObjectPrototype &obj, const TypeLayout &layout);
