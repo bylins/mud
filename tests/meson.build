@@ -81,6 +81,7 @@ test_sources = files(
     'dg_affect_flags.cpp',
     'shop.sale_price.cpp',
     'inventory.auto_bag.cpp',
+    'inventory.drop.cpp',
     'slight_defence.damage.cpp',
     'damage_percent.cpp',
     'utils.editor.cpp',

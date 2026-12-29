@@ -1,3 +1,4 @@
+#include "gameplay/mechanics/auto_bag.h"
 #include <fmt/format.h>
 
 #include "do_eat.h"
@@ -126,7 +127,11 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		return;
 	}
 
-	if (!(food = get_obj_in_list_vis(ch, name, ch->carrying))) {
+	auto_bag::BagArgument source;
+	if (!source.Parse(ch, argument, auto_bag::Direction::kFrom)) {
+		return;
+	}
+	if (!(food = get_obj_in_list_vis(ch, name, source.bag ? source.bag->get_contains() : ch->carrying))) {
 		SendMsgToChar(fmt::format("У вас нет '{}'.\r\n", name), ch);
 		return;
 	}
@@ -154,6 +159,9 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	{
 		SendMsgToChar("Вы слишком сыты для этого!\r\n", ch);
 		return;
+	}
+	if (source.bag) {
+		ch->SetFlag(EPlrFlag::kCrashSave);
 	}
 	if (subcmd == kScmdEat
 		|| (subcmd == kScmdTaste

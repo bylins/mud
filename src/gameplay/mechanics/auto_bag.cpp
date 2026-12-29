@@ -1,3 +1,4 @@
+#include "utils/mud_string.h"
 #include "gameplay/mechanics/auto_bag.h"
 
 #include <algorithm>
@@ -148,6 +149,11 @@ void SetMode(CharData *ch, std::string label) {
 		found.state == State::kReady ? "" : " Добыча пойдет в инвентарь, если там есть место."), ch);
 }
 
+bool IsOpenBagOf(CharData *ch, ObjData *bag) {
+	return bag && !bag->get_extracted_list() && !bag->get_in_obj() && IsBag(bag) && !Closed(bag)
+		&& (bag->get_carried_by() == ch || bag->get_worn_by() == ch);
+}
+
 ObjData *FindOpenBag(CharData *ch, const std::string &name) {
 	const auto found = Find(ch, Key(name));
 	if (found.state != State::kReady) {
@@ -155,6 +161,51 @@ ObjData *FindOpenBag(CharData *ch, const std::string &name) {
 		return nullptr;
 	}
 	return found.bag;
+}
+
+bool BagArgument::Parse(CharData *ch, const char *argument, Direction direction, size_t max_words) {
+	bag.reset();
+	args = argument;
+	std::vector<std::string> words;
+	SplitArgument(argument, words);
+	for (size_t i = 1; i < words.size(); ++i) {
+		const bool from = words[i] == "из" || words[i] == "from";
+		const bool into = words[i] == "в" || words[i] == "into" || words[i] == "to";
+		if (!from && !into) {
+			continue;
+		}
+		if (i > max_words || words.size() != i + 2 || from != (direction == Direction::kFrom)) {
+			SendMsgToChar(direction == Direction::kFrom
+				? "В конце команды укажите «из сумки».\r\n"
+				: "В конце команды укажите «в сумку».\r\n", ch);
+			return false;
+		}
+		bag = world_objects.get_by_raw_ptr(FindOpenBag(ch, words.back()));
+		if (!bag) {
+			return false;
+		}
+		args = words.front();
+		for (size_t j = 1; j < i; ++j) {
+			args += " " + words[j];
+		}
+		break;
+	}
+	return true;
+}
+
+void ReportBatch(CharData *ch, const char *action, std::size_t selected, int done, int full) {
+	const int total = static_cast<int>(selected);
+	if (ch->purged() || ch->IsNpc() || total < 2) {
+		return;
+	}
+	auto message = fmt::format("{} {} из {}.", action, done, total);
+	if (full) {
+		message += fmt::format(" Не поместилось {}.", full);
+	}
+	if (total > done + full) {
+		message += fmt::format(" Пропущено {}.", total - done - full);
+	}
+	SendMsgToChar(message + "\r\n", ch);
 }
 
 Pickup TryPickup(CharData *ch, ObjData *obj, ObjData *corpse, const char *target) {
