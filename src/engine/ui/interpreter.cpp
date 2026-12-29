@@ -16,15 +16,12 @@
 #include "interpreter.h"
 #include "gameplay/mechanics/hide.h"
 #include "gameplay/mechanics/condition.h"
-#include "utils/utils_encoding.h"
 
 #include "engine/core/char_movement.h"
 #include "administration/ban.h"
 #include "administration/karma.h"
 #include "gameplay/communication/boards/boards.h"
 #include "engine/entities/char_data.h"
-#include "engine/entities/char_player.h"
-#include "engine/db/world_characters.h"
 #include "gameplay/communication/insult.h"
 #include "gameplay/communication/offtop.h"
 #include "engine/ui/cmd_god/do_advance.h"
@@ -190,7 +187,6 @@
 #include "gameplay/crafting/item_creation.h"
 #include "utils/logger.h"
 #include "gameplay/communication/mail.h"
-#include "modify.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "administration/names.h"
 #include "engine/entities/obj_data.h"
@@ -246,7 +242,6 @@
 #include "engine/core/sysdep.h"
 #include "gameplay/mechanics/bonus.h"
 #include "engine/db/global_objects.h"
-#include "administration/accounts.h"
 #include "gameplay/skills/slay.h"
 #include "gameplay/skills/charge.h"
 #include "gameplay/skills/dazzle.h"
@@ -259,9 +254,6 @@
 #include "engine/db/player_index.h"
 
 #ifndef WIN32
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
 #endif
 
 extern RoomRnum r_frozen_start_room;

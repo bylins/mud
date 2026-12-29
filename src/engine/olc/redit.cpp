@@ -24,7 +24,6 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/deathtrap.h"
 #include "engine/entities/char_data.h"
-#include "engine/entities/char_player.h"
 #include "engine/entities/room_data.h"
 #include "gameplay/clans/house.h"
 #include "engine/db/world_characters.h"
@@ -32,12 +31,9 @@
 #include "utils/logger.h"
 #include "utils/utils.h"
 #include "engine/structs/structs.h"
-#include "engine/core/sysdep.h"
-#include "engine/core/conf.h"
 #include "gameplay/mechanics/dungeons.h"
 #include <fmt/format.h>
 
-#include <sys/stat.h>
 
 #include <vector>
 

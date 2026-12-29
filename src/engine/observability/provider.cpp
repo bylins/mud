@@ -1,15 +1,8 @@
 #include "provider.h"
-#include "helpers.h"
-#include "utils/timestamp.h"
-#include "engine/core/config.h"
 #include "utils/logging/log_manager.h"
 #include "utils/logging/file_log_sender.h"
-#include "utils/tracing/trace_manager.h"
 
-#include <iostream>
-#include <chrono>
 #include <ctime>
-#include <cstdio>
 
 #ifdef WITH_OTEL
 #include "log_sender.h"

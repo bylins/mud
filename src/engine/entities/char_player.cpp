@@ -2,7 +2,6 @@
 // Copyright (c) 2008 Krodo
 // Part of Bylins http://www.mud.ru
 
-#include "utils/native_text.h"
 #include "char_player.h"
 #include "gameplay/core/experience.h"
 #include "administration/privilege.h"
@@ -10,14 +9,11 @@
 #include "gameplay/quests/daily_quest.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/condition.h"
-#include "utils/grammar/declensions.h"
 
-#include <sys/stat.h>
 
 #include "utils/file_crc.h"
 #include "utils/utils_time.h"
 #include "utils/buffered_file_writer.h"
-#include "utils/backtrace.h"
 
 #include "gameplay/communication/ignores_loader.h"
 #include "engine/olc/olc.h"
@@ -28,11 +24,9 @@
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/affects/affect_handler.h"
 #include "gameplay/mechanics/player_races.h"
 #include "gameplay/magic/magic_temp_spells.h"
 #include "administration/accounts.h"
-#include "gameplay/mechanics/liquid.h"
 #include "gameplay/mechanics/cities.h"
 #include "gameplay/core/base_stats.h"
 #include "gameplay/mechanics/dungeons.h"
@@ -43,9 +37,6 @@
 
 #ifdef _WIN32
 #else
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
 #endif
 
 

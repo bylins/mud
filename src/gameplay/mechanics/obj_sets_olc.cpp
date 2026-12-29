@@ -14,18 +14,13 @@
 #include <algorithm>
 
 #include "engine/db/obj_prototypes.h"
-#include "engine/core/conf.h"
 #include "obj_sets_stuff.h"
 #include "engine/structs/structs.h"
 #include "engine/entities/obj_data.h"
 #include "engine/db/db.h"
-#include "gameplay/core/constants.h"
 #include "engine/entities/char_data.h"
-#include "engine/entities/char_player.h"
 #include "gameplay/skills/skills.h"
 #include "engine/ui/color.h"
-#include "engine/ui/modify.h"
-#include "gameplay/magic/spells.h"
 #include "utils/utils.h"
 #include "gameplay/classes/classes_constants.h"
 #include "gameplay/skills/skills_info.h"
