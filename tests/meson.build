@@ -40,6 +40,7 @@ test_sources = files(
     'mobact.great_helper.cpp',
     'dg.field_call_statement.cpp',
     'dispellable.affects.cpp',
+    'unaffect.cast.cpp',
     'affect.flag.planes.cpp',
     'affect.duration.cpp',
     'appear.equipment.stealth.cpp',

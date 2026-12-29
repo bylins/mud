@@ -637,9 +637,8 @@ int ObjData::get_timer() const {
 	return static_cast<int>(deadline - now);
 }
 
-// issue.equipment-affects-improve (Phase 3): a dispel suppresses an item-materialized equipment affect
-// on the source item; the item counts the suppression down here and re-materializes the affect on its
-// wearer when it expires (auto-return).
+// Аффект вещи, который вытеснила другая вещь, на время гаснет. Здесь идёт отсчёт, а когда срок
+// выйдет, аффект снова вешается на владельца.
 void MaterializeEquipmentAffect(CharData *ch, ObjData *obj, EAffect affect_type, bool announce);
 void EmitAffectImpose(CharData *affected, CharData *other, EAffect affect_type, bool failed);
 void affect_total(CharData *ch);   // set-affect auto-return recompute
