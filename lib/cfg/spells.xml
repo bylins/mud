@@ -6850,10 +6850,14 @@
 		<mana max="0" min="0" change="0" />
 		<targets val="kTarCharRoom|kTarSelfOnly" />
 		<flags val="kMagAffects" />
+		<potency_roll>
+			<base_skill id="kDarkMagic" low_skill_bonus="1" hi_skill_bonus="7" />
+			<base_stat id="kCha" threshold="16" weight="18" />
+		</potency_roll>
 		<talent_actions>
 			<action>
-				<affects saving="kNone" resist="kImmunity" battleflag="kAfBattledec">
-					<duration base="3" skill_divisor="0" min="0" max="0" />
+				<affects saving="kNone" resist="kImmunity">
+					<duration base="5" skill_divisor="0" min="0" max="0" />
 					<affect id="kNavVeil" />
 				</affects>
 			</action>
@@ -6874,7 +6878,7 @@
 		<flags val="kMagAffects" />
 		<talent_actions>
 			<action>
-				<affects saving="kNone" resist="kDark" battleflag="kAfBattledec">
+				<affects saving="kNone" resist="kDark">
 					<duration base="5" skill_divisor="60" skill="kJinx" min="5" max="10" />
 					<affect id="kJinxed" />
 				</affects>
