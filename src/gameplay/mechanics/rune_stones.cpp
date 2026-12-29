@@ -25,7 +25,6 @@
 #include <fmt/format.h>
 #include <algorithm>
 #include <filesystem>
-#include <system_error>
 
 // ============================================ MESSAGES =======================================================
 

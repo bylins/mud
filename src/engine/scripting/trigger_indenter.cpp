@@ -4,7 +4,6 @@
 #include "trigger_indenter.h"
 
 #include "utils/utils.h"
-#include "engine/core/sysdep.h"
 #include <cstring>
 #include <algorithm>
 

@@ -5,7 +5,6 @@
 #include <fmt/format.h>
 
 #include "engine/core/obj_handler.h"
-#include "engine/core/utils_char_obj.inl"
 #include "engine/db/global_objects.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"

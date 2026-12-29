@@ -2,7 +2,6 @@
 // Created by Sventovit on 07.09.2024.
 //
 
-#include "utils/native_text.h"
 #include "engine/entities/char_data.h"
 #include "engine/ui/table_wrapper.h"
 #include "gameplay/clans/house.h"

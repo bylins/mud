@@ -9,7 +9,6 @@
 
 #include "gameplay/fight/pk.h"
 #include "gameplay/fight/common.h"
-#include "gameplay/fight/fight_hit.h"
 #include "engine/core/char_equip_flags.h"
 #include "engine/core/obj_handler.h"
 #include "engine/entities/char_data.h"

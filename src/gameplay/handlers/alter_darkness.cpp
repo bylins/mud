@@ -6,9 +6,6 @@
 #include "gameplay/handlers/spell_handlers.h"
 #include "gameplay/affects/obj_affects.h"
 #include "engine/entities/obj_data.h"
-#include "engine/core/comm.h"
-#include "engine/db/global_objects.h"
-#include "gameplay/magic/spell_messages.h"
 
 namespace handlers {
 

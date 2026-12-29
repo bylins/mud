@@ -21,8 +21,6 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/core/remort.h"
 
-const double kManaCostModifier = 0.5;
-
 //	Коэффициент изменения мема относительно скилла магии.
 int koef_skill_magic(int percent_skill) {
 //	Выделяем процент на который меняется мем
@@ -400,4 +398,3 @@ void forget_all_spells(CharData *ch) {
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
-

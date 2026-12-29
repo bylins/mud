@@ -4,7 +4,6 @@
 #include "gameplay/magic/magic.h"   // issue.obj-affects: RunObjAffectTrigger
 
 #include "engine/entities/char_data.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/economics/currencies.h"
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"

@@ -5,7 +5,6 @@
 
 #include "engine/entities/zone.h"
 #include "gameplay/mechanics/dungeons.h"
-#include "utils/logger.h"
 
 #include <algorithm>
 

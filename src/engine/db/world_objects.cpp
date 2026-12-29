@@ -1,6 +1,5 @@
 #include "world_objects.h"
 #include "engine/core/obj_handler.h"
-#include "engine/entities/char_data.h"
 #include "obj_prototypes.h"
 #include "db.h"
 #include "gameplay/mechanics/liquid.h"
@@ -8,7 +7,6 @@
 #include "engine/scripting/lua/lua_script_engine.h"
 #include "utils/utils.h"
 #include "global_objects.h"
-#include "utils/backtrace.h"
 #include "gameplay/mechanics/dungeons.h"
 
 #include <algorithm>

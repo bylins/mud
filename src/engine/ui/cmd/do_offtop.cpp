@@ -12,7 +12,6 @@
 #include "administration/privilege.h"
 #include "gameplay/communication/offtop.h"
 #include "gameplay/communication/spam.h"
-#include "engine/ui/color.h"
 #include "gameplay/communication/remember.h"
 #include "gameplay/core/remort.h"
 

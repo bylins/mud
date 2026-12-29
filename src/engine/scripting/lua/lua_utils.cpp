@@ -3,7 +3,6 @@
 
 #if defined(WITH_LUA_SCRIPTING)
 
-#include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "utils/logger.h"

@@ -7,7 +7,6 @@
 #include "gameplay/mechanics/inventory.h"       // CAN_CARRY_W
 #include "utils/utils.h"                        // GET_* accessors, MIN/MAX
 #include "utils/random.h"                       // number()
-#include "utils/logger.h"                       // log()
 
 #include <algorithm>
 

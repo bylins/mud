@@ -17,7 +17,6 @@
 #include "engine/entities/char_data.h"
 #include "engine/network/descriptor_data.h"
 #include "engine/core/char_movement.h"
-#include "engine/ui/color.h"
 #include "gameplay/economics/auction.h"
 #include "gameplay/communication/remember.h"
 #include "gameplay/core/remort.h"

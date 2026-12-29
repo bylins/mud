@@ -1,5 +1,4 @@
 #include <sstream>
-#include <fstream>
 // malloc.h и malloc_trim есть только у glibc: на macOS заголовок называется иначе
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -9,14 +8,12 @@
 #include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/affects/affect_messages.h"
 #include "gameplay/abilities/feats.h"   // issue.perk-action-patching: BuildTalentPatchIndex
-#include "utils/utils_encoding.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/follow.h"
 #include "gameplay/mechanics/portal.h"
 
 #include <pugixml.hpp>
 
-#include "administration/accounts.h"
 #include "administration/ban.h"
 #include "administration/karma.h"
 #include "gameplay/communication/boards/boards.h"
@@ -26,7 +23,6 @@
 #include "gameplay/communication/social.h"
 #include "gameplay/crafting/jewelry.h"
 #include "gameplay/crafting/mining.h"
-#include "gameplay/mechanics/player_races.h"
 #include "gameplay/mechanics/corpse.h"
 #include "gameplay/mechanics/celebrates.h"
 #include "gameplay/mechanics/deathtrap.h"
@@ -51,11 +47,9 @@
 #include "engine/core/target_resolver.h"
 #include "help.h"
 #include "gameplay/clans/house.h"
-#include "gameplay/crafting/item_creation.h"
 #include "gameplay/mechanics/liquid.h"
 #include "gameplay/communication/mail.h"
 #include "gameplay/statistics/mob_stat.h"
-#include "engine/ui/modify.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "administration/names.h"
 #include "gameplay/mechanics/noob.h"
@@ -73,8 +67,6 @@
 #include "gameplay/economics/shop_ext.h"
 #include "gameplay/mechanics/stuff.h"
 #include "gameplay/mechanics/title.h"
-#include "gameplay/statistics/top.h"
-#include "utils/backtrace.h"
 #include "engine/scripting/dg_db_scripts.h"
 #include "gameplay/mechanics/mob_races.h"
 #include "gameplay/mechanics/treasure_cases.h"
@@ -105,7 +97,6 @@
 #include <fmt/format.h>
 #include <sys/stat.h>
 #ifndef _WIN32
-#include <unistd.h>
 #endif
 
 #include <memory>

@@ -7,7 +7,6 @@
 */
 
 #include "damage.h"
-#include "gameplay/classes/mob_classes_info.h"
 #include "gameplay/core/experience.h"
 #include "utils/logger.h"
 #include "administration/privilege.h"
@@ -17,7 +16,6 @@
 #include "gameplay/mechanics/resist.h"
 #include "gameplay/mechanics/bonus.h"
 #include "engine/entities/char_data.h"
-#include "utils/utils_time.h"
 #include "engine/db/global_objects.h"
 // \TODO Используемые функции из fight.h нужно вынести в механики. Помереть, скажем, можно не только в бою.
 #include "gameplay/fight/fight.h"
@@ -29,7 +27,6 @@
 #include "engine/ui/color.h"
 #include "gameplay/core/game_limits.h"
 #include "engine/core/utils_char_obj.inl"
-#include "gameplay/affects/affect_handler.h"
 #include "gameplay/magic/magic_utils.h"
 #include "gameplay/magic/magic.h"   // issue.character-affect-triggers: RunCharEventTriggers / EventContext (kKill)
 #include "gameplay/affects/affect_messages.h"   // issue.damage-change: affects::AffectActions

@@ -5,8 +5,6 @@
 #include "engine/entities/char_data.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/economics/currencies.h"
-#include "utils/grammar/declensions.h"
-#include "engine/entities/char_player.h"
 #include "engine/ui/modify.h"
 #include "gameplay/statistics/mob_stat.h"
 #include "gameplay/communication/talk.h"

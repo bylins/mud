@@ -11,12 +11,8 @@
 #include "gameplay/mechanics/minions.h"
 
 #include "engine/entities/char_data.h"
-#include "engine/entities/entities_constants.h"
-#include "engine/ui/color.h"
-#include "gameplay/abilities/feats.h"
 #include "gameplay/magic/spells_info.h"   // MUD::Spell(...).GetSuccessRoll().GetBaseSkill()
 #include "engine/db/global_objects.h"
-#include "gameplay/magic/spells.h"
 #include "utils/grammar/cases.h"
 #include "utils/random.h"
 

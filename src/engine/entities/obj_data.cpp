@@ -12,7 +12,6 @@
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
 #include "engine/entities/char_data.h"
-#include "engine/ui/color.h"
 #include "gameplay/mechanics/celebrates.h"
 #include "gameplay/fight/pk.h"
 #include "utils/cache.h"

@@ -9,7 +9,6 @@
 #include "gameplay/affects/affect_data.h"
 #include "gameplay/affects/affect_contants.h"
 #include "gameplay/classes/pc_classes_info.h"
-#include "gameplay/magic/spells.h"
 #include "gameplay/mechanics/groups.h"
 
 namespace simulator {

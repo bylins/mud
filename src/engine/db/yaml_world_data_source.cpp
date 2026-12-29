@@ -34,7 +34,6 @@
 #include "gameplay/mechanics/liquid.h"          // issue #3593: drinks[]/NUM_LIQ_TYPES
 #include "gameplay/economics/currencies.h"       // issue #3593: MUD::Currency().GetName()
 #include "gameplay/fight/fight_messages.h"        // issue #3593: GetAttackTypeDescription
-#include "engine/scripting/dg_olc.h"
 #include "gameplay/affects/affect_contants.h"
 #include "gameplay/skills/skills.h"
 #include "utils/thread_pool.h"
@@ -47,7 +46,6 @@
 #include <iomanip>
 #include <utility>
 #include <vector>
-#include <regex>
 #include <filesystem>
 #include <fstream>
 #include <sstream>

@@ -337,7 +337,7 @@ has_lua_formatter = false
 emmylua_status = 'unused'
 
 if has_lua and get_option('lua_formatter')
-    emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']
+    emmylua_opts = ['default_library=static', 'warning_level=0', 'optimization=2']
     emmylua_opt = get_option('emmylua')
     emmylua_status = emmylua_opt
     if emmylua_opt == 'builtin'
@@ -369,7 +369,7 @@ if sqlite_opt != 'disabled'
 endif
 
 yaml_opt = get_option('yaml')
-yaml_opts = ['default_library=static', 'tests=disabled', 'optimization=2']
+yaml_opts = ['default_library=static', 'tests=disabled', 'tools=false', 'optimization=2']
 if yaml_opt != 'disabled'
     if yaml_opt == 'builtin'
         yaml_sub = subproject('yaml-cpp', default_options: yaml_opts)

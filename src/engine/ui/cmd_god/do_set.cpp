@@ -14,7 +14,6 @@
 #include "engine/entities/char_data.h"
 #include "engine/core/char_handler.h"
 #include "engine/core/target_resolver.h"
-#include "gameplay/mechanics/liquid.h"
 #include "engine/olc/olc.h"
 #include "engine/entities/char_player.h"
 #include "gameplay/mechanics/glory_const.h"

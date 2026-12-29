@@ -38,13 +38,11 @@
 #include "gameplay/magic/spells.h"
 #include "gameplay/skills/skills.h"
 #include "utils/grammar/gender.h"
-#include "utils/random.h"
 #include "utils/utils.h"
 #include "utils/utils_string.h"
 
 #include <algorithm>
 #include <array>
-#include <new>
 #include <optional>
 #include <sstream>
 #include <tuple>

@@ -1,6 +1,5 @@
 #include "id_converter.h"
 
-#include "engine/db/world_objects.h"
 #include "engine/entities/zone.h"
 
 ZoneRnum get_zone_rnum_by_vnumum(RoomVnum vnum) {
