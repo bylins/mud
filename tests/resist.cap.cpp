@@ -17,7 +17,7 @@
 
 namespace {
 
-CharData::shared_ptr MakeMob()
+CharData::shared_ptr MakeResistMob()
 {
 	auto mob = std::make_shared<CharData>();
 	mob->SetNpcAttribute(true);
@@ -36,7 +36,7 @@ CharData::shared_ptr MakePlayer()
 
 TEST(ResistCap, MobKeepsFullRange)
 {
-	const auto mob = MakeMob();
+	const auto mob = MakeResistMob();
 	EXPECT_EQ(CapResist(mob.get(), 100), 100);   // иммунитет
 	EXPECT_EQ(CapResist(mob.get(), 95), 95);
 	EXPECT_EQ(CapResist(mob.get(), 150), mob_limits::kResistance.max);
