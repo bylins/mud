@@ -17,6 +17,8 @@ Types that are not in the table carry no keys.
 
 #include <array>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace obj_values {
@@ -48,6 +50,12 @@ struct SlotConversion {
 };
 
 // SlotKey (the key a slot moved to) is declared in obj_data.h: get_val/set_val use it.
+
+// The key named NAME as it is written in files, zones and scripts ("DICE_COUNT"); the case of the
+// letters does not matter. nullopt -- no such key.
+[[nodiscard]] std::optional<ObjVal::EValueKey> KeyFromName(std::string_view name);
+// The name of KEY as it is written in files, zones and scripts.
+[[nodiscard]] std::string KeyName(ObjVal::EValueKey key);
 
 // nullptr -- the type carries no keys.
 [[nodiscard]] const TypeLayout *FindLayout(EObjType type);

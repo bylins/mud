@@ -778,8 +778,8 @@ Obj - Lua-view объекта. Все поля read-only.
 | --- | --- | --- |
 | `obj:isValid()` | bool | Проверяет, что объект еще существует и не extracted. |
 | `obj:purge()` | bool | Удаляет объект из мира. Самопурж владельца триггера (если `ctx.owner` — объект) разрешён. |
-| `obj:val(index)` | number | Читает старый object value по индексу 0..3, как DG `%obj.val0%`..`%obj.val3%`. |
-| `obj:val(index, value)` | number | Устанавливает старый object value по индексу 0..3 и возвращает итоговое значение, как DG `%obj.valN(value)%`. |
+| `obj:value(KEY)` | number или nil | Значение предмета по имени ключа, как DG `%obj.value(KEY)%`. Незаданный ключ — `0`; `nil`, если ключ неизвестен или у типа предмета его нет. Ключи по типам — в [OBJ_VALUES_RU.md](OBJ_VALUES_RU.md). |
+| `obj:setValue(KEY, value)` | bool | Ставит значение, `0` убирает ключ. `false`, если ключ неизвестен или у типа предмета его нет. |
 | `obj:movetoRoom(room)` | bool | Перемещает объект в комнату. |
 | `obj:giveTo(char)` | bool | Тихо кладет объект в инвентарь персонажа. Не показывает `give`-сообщения. |
 | `obj:putInto(container)` | bool | Перекладывает предмет в контейнер, как DG `%obj.put(контейнер)%`. Возвращает `false`, если `container` не контейнер, если это сам предмет или контейнер лежит внутри предмета. |
@@ -791,13 +791,13 @@ Obj - Lua-view объекта. Все поля read-only.
 
 Важно: `obj:giveTo(char)` не равен игровой команде `give`. Если нужны обычные сообщения и give/receive-триггеры, загрузите объект в инвентарь моба и используйте `mud.force(mob, "give ...")`.
 
-DG-паттерн `%LoadedUid.valN(...)%` после `oload` переносится через объект, который вернул `loadObj`:
+DG-паттерн `%LoadedUid.setvalue(...)%` после `oload` переносится через объект, который вернул `loadObj`:
 
 ```lua
-local scroll = ctx.room:loadObj(11026)
-if scroll then
-  scroll:val(0, skill_id)
-  scroll:val(1, 1)
+local book = ctx.room:loadObj(11026)
+if book then
+  book:setValue("BOOK_KIND", 1)
+  book:setValue("BOOK_CONTENT", skill_id)
 end
 ```
 

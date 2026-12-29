@@ -13,6 +13,7 @@
 #include "../../../engine/entities/room_data.h"
 #include "../../../engine/scripting/dg_scripts.h"
 #include "../../../gameplay/core/constants.h"
+#include "../../../engine/entities/obj_values_layout.h"
 
 namespace admin_api::serializers {
 
@@ -257,13 +258,26 @@ json SerializeObject(const CObjectPrototype& obj, int vnum)
 	durability["maximum"] = obj.get_maximum_durability();
 	obj_data["durability"] = durability;
 
-	// Type-specific values (value0-3)
-	json type_specific;
-	type_specific["value0"] = obj.get_val(0);
-	type_specific["value1"] = obj.get_val(1);
-	type_specific["value2"] = obj.get_val(2);
-	type_specific["value3"] = obj.get_val(3);
-	obj_data["type_specific"] = type_specific;
+	// issue #4489: named values {KEY: n}, and the keys this type may carry (for editors).
+	json values = json::object();
+	for (const auto &[key, value] : obj.get_all_values())
+	{
+		const auto name = obj_values::KeyName(key);
+		if (!name.empty())
+		{
+			values[name] = value;
+		}
+	}
+	obj_data["values"] = values;
+	json value_keys = json::array();
+	if (const auto *layout = obj_values::FindLayout(obj.get_type()))
+	{
+		for (const auto key : layout->keys)
+		{
+			value_keys.push_back(obj_values::KeyName(key));
+		}
+	}
+	obj_data["value_keys"] = value_keys;
 
 	// Affects (stat modifiers)
 	json affects = json::array();

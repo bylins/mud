@@ -16,6 +16,7 @@
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/entities/room_data.h"
 #include "engine/scripting/dg_scripts.h"
 #include "engine/structs/flag_data.h"
@@ -1791,25 +1792,46 @@ int GetObjTimer(const LuaEntityHandle &handle)
 	return obj ? obj->get_timer() : 0;
 }
 
-int ObjVal(const LuaEntityHandle &handle, const sol::object &index, const sol::object &value)
+// issue #4489: obj:value(KEY) -- a named value; nil when the object's type does not carry the key.
+// A key the type carries and the object lacks reads as 0, as the engine reads it.
+std::optional<int> GetObjValue(const LuaEntityHandle &handle, const sol::object &key_name)
 {
 	auto *obj = ResolveObj(handle);
-	if (!obj || !index.is<int>())
+	if (!obj || !key_name.is<std::string>())
 	{
-		return 0;
+		return std::nullopt;
 	}
+	const auto key = obj_values::KeyFromName(key_name.as<std::string>());
+	if (!key || !obj_values::IsAllowedKey(obj->get_type(), *key))
+	{
+		return std::nullopt;
+	}
+	return obj->GetValue(*key);
+}
 
-	const auto val_index = index.as<int>();
-	if (val_index < 0 || val_index > 3)
+// issue #4489: obj:setValue(KEY, n) -- false for an unknown key or one the type does not carry.
+// 0 removes the key.
+bool SetObjValue(const LuaEntityHandle &handle, const sol::object &key_name, const sol::object &value)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !key_name.is<std::string>() || !value.is<int>())
 	{
-		return 0;
+		return false;
 	}
-
-	if (value.is<int>())
+	const auto key = obj_values::KeyFromName(key_name.as<std::string>());
+	if (!key || !obj_values::IsAllowedKey(obj->get_type(), *key))
 	{
-		obj->set_val(static_cast<size_t>(val_index), value.as<int>());
+		return false;
 	}
-	return GET_OBJ_VAL(obj, static_cast<size_t>(val_index));
+	if (const int number = value.as<int>(); number != 0)
+	{
+		obj->SetValue(*key, number);
+	}
+	else
+	{
+		obj->RemoveValue(*key);
+	}
+	return true;
 }
 
 ObjData *ObjContains(const LuaEntityHandle &handle, const sol::object &target)
@@ -2761,16 +2783,17 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return PutObjIntoContainer(handle, container);
 			}));
 		}
-		if (key == "val")
+		if (key == "value")
 		{
-			return sol::make_object(lua, sol::as_function([&lua, handle](
-				sol::object,
-				sol::object index,
-				sol::variadic_args args) {
-				const sol::object value = args.size() > 0
-					? static_cast<sol::object>(args[0])
-					: sol::make_object(lua, sol::lua_nil);
-				return ObjVal(handle, index, value);
+			return sol::make_object(lua, sol::as_function([&lua, handle](sol::object, sol::object key_name) {
+				const auto value = GetObjValue(handle, key_name);
+				return value ? sol::make_object(lua, *value) : sol::make_object(lua, sol::lua_nil);
+			}));
+		}
+		if (key == "setValue")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object key_name, sol::object value) {
+				return SetObjValue(handle, key_name, value);
 			}));
 		}
 		if (key == "isValid")

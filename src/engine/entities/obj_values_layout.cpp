@@ -5,7 +5,10 @@
 
 #include "engine/entities/obj_values_layout.h"
 
+#include "utils/utils_parse.h"
+
 #include <algorithm>
+#include <cctype>
 
 namespace obj_values {
 
@@ -143,6 +146,21 @@ const TypeLayout *FindLayout(const EObjType type) {
 		}
 	}
 	return nullptr;
+}
+
+std::optional<ObjVal::EValueKey> KeyFromName(std::string_view name) {
+	std::string upper(name);
+	std::transform(upper.begin(), upper.end(), upper.begin(),
+		[](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+	const int key = text_id::ToNum(text_id::kObjVals, upper);
+	if (key < 0) {
+		return std::nullopt;
+	}
+	return static_cast<ObjVal::EValueKey>(key);
+}
+
+std::string KeyName(const ObjVal::EValueKey key) {
+	return text_id::ToStr(text_id::kObjVals, to_underlying(key));
 }
 
 bool IsAllowedKey(const EObjType type, const ObjVal::EValueKey key) {

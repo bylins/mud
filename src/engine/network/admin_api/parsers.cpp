@@ -11,6 +11,7 @@
 #include "../../../engine/entities/mob_limits.h"
 #include "../../../gameplay/mechanics/dead_load.h"
 #include "../../../gameplay/core/constants.h"
+#include "../../../engine/entities/obj_values_layout.h"
 
 namespace admin_api::parsers {
 
@@ -522,34 +523,39 @@ void ParseObjectUpdate(CObjectPrototype* obj, const nlohmann::json& data)
 		obj->set_timer(data["timer"].get<int>());
 	}
 
-	// Values (support both "values" array and "type_specific" object)
-	if (data.contains("type_specific") && data["type_specific"].is_object())
+	// issue #4489: named values {KEY: n}. A listed key is set; 0 or null removes it; keys not listed
+	// stay. A key the object's type does not carry is an error. Keys the type no longer carries
+	// (the type changed) are dropped.
+	if (data.contains("values"))
 	{
-		auto &ts = data["type_specific"];
-		if (ts.contains("value0"))
+		const auto &values = data["values"];
+		if (!values.is_object())
 		{
-			obj->set_val(0, ts["value0"].get<int>());
+			throw std::invalid_argument("values must be an object {KEY: number}");
 		}
-		if (ts.contains("value1"))
+		for (const auto &[name, value] : values.items())
 		{
-			obj->set_val(1, ts["value1"].get<int>());
-		}
-		if (ts.contains("value2"))
-		{
-			obj->set_val(2, ts["value2"].get<int>());
-		}
-		if (ts.contains("value3"))
-		{
-			obj->set_val(3, ts["value3"].get<int>());
+			const auto key = obj_values::KeyFromName(name);
+			if (!key)
+			{
+				throw std::invalid_argument("unknown value key: " + name);
+			}
+			if (!obj_values::IsAllowedKey(obj->get_type(), *key))
+			{
+				throw std::invalid_argument("value key " + name + " is not carried by this object type");
+			}
+			const int number = value.is_null() ? 0 : value.get<int>();
+			if (number != 0)
+			{
+				obj->SetValue(*key, number);
+			}
+			else
+			{
+				obj->RemoveValue(*key);
+			}
 		}
 	}
-	else if (data.contains("values") && data["values"].is_array())
-	{
-		for (size_t i = 0; i < 4 && i < data["values"].size(); ++i)
-		{
-			obj->set_val(i, data["values"][i].get<int>());
-		}
-	}
+	obj->remove_incorrect_values_keys(obj->get_type());
 
 	// Extra flags (array of 4 plane values)
 	if (data.contains("extra_flags") && data["extra_flags"].is_array())

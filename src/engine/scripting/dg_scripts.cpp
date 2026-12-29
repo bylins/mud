@@ -34,6 +34,7 @@
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/inventory.h"
 #include "utils/utils_parse.h"
+#include "engine/entities/obj_values_layout.h"
 #include "utils/native_text.h"
 #include "dg_event.h"
 #include "engine/ui/color.h"
@@ -3525,33 +3526,33 @@ void find_replacement(void *go,
 			} else {
 				snprintf(str, str_size, "%d", obj->get_cost());
 			}
-		} else if (!str_cmp(field, "val0")) {
-			if (*subfield) {
-				skip_spaces(&subfield);
-				obj->set_val(0, atoi(subfield));
-			} else {
-				snprintf(str, str_size, "%d", GET_OBJ_VAL(obj, 0));
+		} else if (!str_cmp(field, "value")) {
+			// issue #4489: %obj.value(KEY)% -- a named value of the object. A key its type carries reads as
+			// its value, 0 when the object has none (as the engine reads it); a key the type does not carry
+			// reads as empty.
+			skip_spaces(&subfield);
+			const auto key = obj_values::KeyFromName(subfield);
+			if (!key) {
+				trig_log(trig, fmt::format("value: неизвестный ключ '{}'", subfield));
+			} else if (obj_values::IsAllowedKey(obj->get_type(), *key)) {
+				snprintf(str, str_size, "%d", obj->GetValue(*key));
 			}
-		} else if (!str_cmp(field, "val1")) {
-			if (*subfield) {
-				skip_spaces(&subfield);
-				obj->set_val(1, atoi(subfield));
+		} else if (!str_cmp(field, "setvalue")) {
+			// issue #4489: %obj.setvalue(KEY n)% -- sets a named value. 0 removes it (a missing key reads 0).
+			char key_name[kMaxInputLength];
+			char number[kMaxInputLength];
+			two_arguments(subfield, key_name, number);
+			const auto key = obj_values::KeyFromName(key_name);
+			const char *digits = number + (*number == '-' ? 1 : 0);    // values may be negative (-1: none)
+			if (!key || !*digits || !is_number(digits)) {
+				trig_log(trig, fmt::format("setvalue: нужно 'КЛЮЧ число', сейчас '{}'", subfield));
+			} else if (!obj_values::IsAllowedKey(obj->get_type(), *key)) {
+				trig_log(trig, fmt::format("setvalue: у предмета типа {} нет ключа {}",
+					NAME_BY_ITEM<EObjType>(obj->get_type()), obj_values::KeyName(*key)));
+			} else if (const int value = atoi(number); value != 0) {
+				obj->SetValue(*key, value);
 			} else {
-				snprintf(str, str_size, "%d", GET_OBJ_VAL(obj, 1));
-			}
-		} else if (!str_cmp(field, "val2")) {
-			if (*subfield) {
-				skip_spaces(&subfield);
-				obj->set_val(2, atoi(subfield));
-			} else {
-				snprintf(str, str_size, "%d", GET_OBJ_VAL(obj, 2));
-			}
-		} else if (!str_cmp(field, "val3")) {
-			if (*subfield) {
-				skip_spaces(&subfield);
-				obj->set_val(3, atoi(subfield));
-			} else {
-				snprintf(str, str_size, "%d", GET_OBJ_VAL(obj, 3));
+				obj->RemoveValue(*key);
 			}
 		} else if (!str_cmp(field, "SavedInfo")) {
 			if (*subfield) {
