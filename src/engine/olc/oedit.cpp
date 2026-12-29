@@ -119,9 +119,7 @@ void oedit_setup(DescriptorData *d, int real_num)
 		obj->clone_olc_object_from_prototype(vnum);
 		obj->set_rnum(real_num);
 		if (obj->get_type() == EObjType::kLiquidContainer) {
-//			if (obj->get_val(1) > 0) {
-				name_from_drinkcon(obj);
-//			}
+			name_from_drinkcon(obj);
 		}
 	}
 
@@ -389,9 +387,8 @@ void oedit_save_to_disk(ZoneRnum zone_num, const LegacyFiles &files) {
 					obj->get_spec_param(), obj->get_maximum_durability(), obj->get_current_durability(),
 					obj->get_material(), to_underlying(GET_OBJ_SEX(obj)),
 					obj->get_timer(), to_underlying(obj->get_spell()),
-					obj->get_level(), flags, GET_OBJ_VAL(obj, 0),
-					GET_OBJ_VAL(obj, 1), GET_OBJ_VAL(obj, 2),
-					GET_OBJ_VAL(obj, 3), obj->get_weight(),
+					// issue #4489: the old val0..val3 line stays in the format; the values are in V lines.
+					obj->get_level(), flags, 0, 0, 0, 0, obj->get_weight(),
 					obj->get_cost(), obj->get_rent_off(), obj->get_rent_on());
 
 			script_save_to_disk(fp, obj.get(), OBJ_TRIGGER);
@@ -1759,9 +1756,6 @@ void oedit_parse(DescriptorData *d, char *arg) {
 				// issue #4489: values of the old type mean nothing for the new one. Left behind, they were
 				// the leftovers the boot conversion found on a hundred objects.
 				OLC_OBJ(d)->remove_incorrect_values_keys(OLC_OBJ(d)->get_type());
-				for (size_t slot = 0; slot < ObjData::VALS_COUNT; ++slot) {
-					OLC_OBJ(d)->SetRawVal(slot, 0);
-				}
 								mudlog(fmt::format("{}  меняет тип предмета для {}!!!", GET_NAME(d->character), OLC_NUM(d)),
 					   BRF, kLvlGod, SYSLOG, true);
 				if (number != EObjType::kWeapon && number != EObjType::kMagicIngredient) {

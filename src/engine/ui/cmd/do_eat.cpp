@@ -192,7 +192,7 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 
 	}
 
-	// Отрава лежит в kLiquidPoison: старое val[3] переносится туда при загрузке (ConvertDrinkPoisonField).
+	// Отрава лежит в kLiquidPoison: старое val[3] переносится туда при загрузке (obj_values::ConvertOldSlots).
 	if (food->get_type() == EObjType::kFood
 			&& food->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison) > 0
 			&& !privilege::IsImmortal(ch))    // The shit was poisoned !

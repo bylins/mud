@@ -1090,10 +1090,12 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			break;
 
 		default:
-			line = fmt::format("Values 0-3: [{}] [{}] [{}] [{}]", GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1), GET_OBJ_VAL(j, 2), GET_OBJ_VAL(j, 3));
+			// issue #4489: a type with no layout carries no values.
 			break;
 	}
-	SendMsgToChar(line + "\r\n", ch);
+	if (!line.empty()) {
+		SendMsgToChar(line + "\r\n", ch);
+	}
 
 	// * I deleted the "equipment status" code from here because it seemed
 	// * more or less useless and just takes up valuable screen space.

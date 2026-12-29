@@ -11,6 +11,7 @@
 #include "engine/scripting/dg_db_scripts.h"
 #include "engine/db/global_objects.h"
 #include "engine/entities/mob_limits.h"
+#include "engine/entities/obj_values_layout.h"
 
 #include <fmt/format.h>
 
@@ -583,8 +584,7 @@ class ObjectFile : public DiscreteFile {
 	*/
 	bool check_object(ObjData *obj);
 
-	bool check_object_level(ObjData *obj, int val);
-	bool check_object_spell_number(ObjData *obj, unsigned val);
+	bool check_object_spell_number(ObjData *obj, ObjVal::EValueKey key);
 
 	char m_buffer[kMaxStringLength];
 };
@@ -714,12 +714,10 @@ void ObjectFile::parse_object(const int nr) {
 		fatal_log("SYSERR: Format error in *5th* numeric line (expecting 4 args, got %d), %s", parsed_entries, m_buffer);
 	}
 
+	// issue #4489: old values val0..val3; moved into keys at the end of the object, after its V lines.
 	int first_value = 0;
 	asciiflag_conv(f0, &first_value);
-	tobj->set_val(0, first_value);
-	tobj->set_val(1, t[1]);
-	tobj->set_val(2, t[2]);
-	tobj->set_val(3, t[3]);
+	const auto old_slots = obj_values::PrototypeSlots(first_value, t[1], t[2], t[3]);
 
 	if (!get_line(file(), m_line)) {
 		fatal_log("SYSERR: Expecting *6th* numeric line of %s, but file ended!", m_buffer);
@@ -815,7 +813,9 @@ void ObjectFile::parse_object(const int nr) {
 				break;
 
 			case '$':
-			case '#': check_object(tobj);        // Anton Gorev (2015/12/29): do we need the result of this check?
+			case '#':
+				obj_values::NoteLoadedConversion(nr, obj_values::ConvertOldSlots(*tobj, old_slots, nullptr));
+				check_object(tobj);        // Anton Gorev (2015/12/29): do we need the result of this check?
 				if (tobj->has_flag(EObjFlag::kZonedecay)
 					|| tobj->has_flag(EObjFlag::kRepopDecay))
 					tobj->set_max_in_world(-1);
@@ -866,33 +866,37 @@ bool ObjectFile::check_object(ObjData *obj) {
 			obj->get_short_description().c_str());
 	}
 
+	using EKey = ObjVal::EValueKey;
 	switch (obj->get_type()) {
 		case EObjType::kLiquidContainer:
 		case EObjType::kFountain:
-			if (GET_OBJ_VAL(obj, 1) > GET_OBJ_VAL(obj, 0)) {
+			if (obj->GetValue(EKey::kLiquidCurrent) > obj->GetValue(EKey::kLiquidCapacity)) {
 				error = true;
 				log("SYSERR: Object #%d (%s) contains (%d) more than maximum (%d).",
-					GET_OBJ_VNUM(obj), obj->get_short_description().c_str(), GET_OBJ_VAL(obj, 1), GET_OBJ_VAL(obj, 0));
+					GET_OBJ_VNUM(obj), obj->get_short_description().c_str(),
+					obj->GetValue(EKey::kLiquidCurrent), obj->GetValue(EKey::kLiquidCapacity));
 			}
 			break;
 
 		case EObjType::kScroll:
-		case EObjType::kPotion: error = error || check_object_level(obj, 0);
-			error = error || check_object_spell_number(obj, 1);
-			error = error || check_object_spell_number(obj, 2);
-			error = error || check_object_spell_number(obj, 3);
+		case EObjType::kPotion: error = error || check_object_spell_number(obj, EKey::kSpell1Num);
+			error = error || check_object_spell_number(obj, EKey::kSpell2Num);
+			error = error || check_object_spell_number(obj, EKey::kSpell3Num);
 			break;
 
-		case EObjType::kBook: error = error || check_object_spell_number(obj, 1);
+		case EObjType::kBook:
+			if (obj->GetValue(EKey::kBookKind) == EBook::kSpell) {
+				error = error || check_object_spell_number(obj, EKey::kBookContent);
+			}
 			break;
 
 		case EObjType::kWand:
-		case EObjType::kStaff: error = error || check_object_level(obj, 0);
-			error = error || check_object_spell_number(obj, 3);
-			if (GET_OBJ_VAL(obj, 2) > GET_OBJ_VAL(obj, 1)) {
+		case EObjType::kStaff: error = error || check_object_spell_number(obj, EKey::kSpell1Num);
+			if (obj->GetValue(EKey::kCurCharges) > obj->GetValue(EKey::kMaxCharges)) {
 				error = true;
 				log("SYSERR: Object #%d (%s) has more charges (%d) than maximum (%d).",
-					GET_OBJ_VNUM(obj), obj->get_short_description().c_str(), GET_OBJ_VAL(obj, 2), GET_OBJ_VAL(obj, 1));
+					GET_OBJ_VNUM(obj), obj->get_short_description().c_str(),
+					obj->GetValue(EKey::kCurCharges), obj->GetValue(EKey::kMaxCharges));
 			}
 			break;
 
@@ -902,41 +906,24 @@ bool ObjectFile::check_object(ObjData *obj) {
 	return error;
 }
 
-bool ObjectFile::check_object_level(ObjData *obj, int val) {
-	bool error = false;
-
-	if (GET_OBJ_VAL(obj, val) < 0 || GET_OBJ_VAL(obj, val) > kLvlImplementator) {
-		error = true;
-		log("SYSERR: Object #%d (%s) has out of range level #%d.",
-			GET_OBJ_VNUM(obj),
-			obj->get_short_description().c_str(),
-			GET_OBJ_VAL(obj, val));
-	}
-	return error;
-}
-
-bool ObjectFile::check_object_spell_number(ObjData *obj, unsigned val) {
-	if (val >= ObjData::VALS_COUNT) {
-		log("SYSERROR : val=%d (%s:%d)", val, __FILE__, __LINE__);
-		return true;
-	}
-
+bool ObjectFile::check_object_spell_number(ObjData *obj, const ObjVal::EValueKey key) {
 	auto error{false};
-	if (GET_OBJ_VAL(obj, val) == -1)    // i.e.: no spell
+	const int spell_number = obj->GetValue(key, -1);
+	if (spell_number == -1)    // i.e.: no spell
 		return error;
 
 	/*
 	* Check for negative spells, spells beyond the top define, and any
 	* spell which is actually a skill.
 	*/
-	auto spell_id = static_cast<ESpell>(GET_OBJ_VAL(obj, val));
+	auto spell_id = static_cast<ESpell>(spell_number);
 	if (MUD::Spell(spell_id).IsInvalid()) {
 		error = true;
 	}
 
 	if (error) {
 		log("SYSERR: Object #%d (%s) has out of range spell #%d.",
-			GET_OBJ_VNUM(obj), obj->get_short_description().c_str(), GET_OBJ_VAL(obj, val));
+			GET_OBJ_VNUM(obj), obj->get_short_description().c_str(), spell_number);
 	}
 
 	// Spell names don't exist in syntax check mode.
@@ -947,7 +934,7 @@ bool ObjectFile::check_object_spell_number(ObjData *obj, unsigned val) {
 	// Now check for unnamed spells.
 	if (error) {
 		log("SYSERR: Object #%d (%s) uses '%s' spell #%d.", GET_OBJ_VNUM(obj),
-			obj->get_short_description().c_str(), MUD::Spell(spell_id).GetCName(), GET_OBJ_VAL(obj, val));
+			obj->get_short_description().c_str(), MUD::Spell(spell_id).GetCName(), spell_number);
 	}
 
 	return error;

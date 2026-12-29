@@ -14,6 +14,7 @@
 #include <fmt/format.h>
 
 #include "engine/db/world_objects.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/core/char_equip_flags.h"
 #include "engine/core/obj_handler.h"
@@ -62,10 +63,14 @@ void LoadRandomObj(ObjData *obj) {
 			obj->set_weight(number(robj.min_weight, robj.max_weight));
 			obj->set_cost(number(robj.min_price, robj.max_price));
 			obj->set_maximum_durability(number(robj.min_stability, robj.max_stability));
-			obj->set_val(0, number(robj.value0_min, robj.value0_max));
-			obj->set_val(1, number(robj.value1_min, robj.value1_max));
-			obj->set_val(2, number(robj.value2_min, robj.value2_max));
-			obj->set_val(3, number(robj.value3_min, robj.value3_max));
+			// issue #4489: the ranges are given as the old val0..val3 of the object's type.
+			const obj_values::OldSlots slots = {number(robj.value0_min, robj.value0_max),
+				number(robj.value1_min, robj.value1_max), number(robj.value2_min, robj.value2_max),
+				number(robj.value3_min, robj.value3_max)};
+			for (const auto &dropped : obj_values::ConvertOldSlots(*obj, slots, nullptr).dropped) {
+				log("SYSERR: random object #%d: val%zu=%d means nothing for its type and is dropped.",
+					GET_OBJ_VNUM(obj), dropped.slot, dropped.value);
+			}
 			for (auto nw : robj.not_wear) {
 				if (nw.second < number(0, 1000)) {
 					int numb = planebit(nw.first.c_str(), &plane, &bit);

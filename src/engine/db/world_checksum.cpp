@@ -486,13 +486,7 @@ std::string SerializeObject(const CObjectPrototype::shared_ptr &obj)
 	oss << waff.get_plane(0) << "," << waff.get_plane(1) << ","
 	    << waff.get_plane(2) << "," << waff.get_plane(3) << "|";
 
-	// Values
-	for (int i = 0; i < CObjectPrototype::VALS_COUNT; ++i)
-	{
-		oss << obj->get_val(i) << ",";
-	}
-	oss << "|";
-
+	// issue #4489: the old val0..val3 are gone; the values are the extra values below.
 	// Extra values (V-lines: potion spells/levels, refilled-potion proto vnum,
 	// etc.). Without this the round-trip fix for issue #3218 would not be
 	// observable in checksums and a converter regression could slip through

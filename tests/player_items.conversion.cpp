@@ -118,13 +118,13 @@ TEST_F(PlayerItemsConversion, AnUnreadableRecordIsKept) {
 	EXPECT_NE(std::string::npos, converted.find("#100712\n"));
 }
 
-// A type with no keys yet keeps its slots.
-TEST_F(PlayerItemsConversion, ATypeWithoutKeysKeepsItsSlots) {
+// A type with no layout carries no values: its old slots are dropped, and the record has no ValN left.
+TEST_F(PlayerItemsConversion, ATypeWithoutKeysDropsItsSlots) {
 	const auto text = File("#100713\nVal2: 7~\n");
 	player_items::RecordsConversion result;
 	const auto converted = player_items::ConvertItemRecords(text, result);
 	EXPECT_EQ(1, result.rewritten);
-	EXPECT_NE(std::string::npos, converted.find("Val2: 7~")) << converted;
+	EXPECT_EQ(std::string::npos, converted.find("Val2")) << converted;
 }
 
 TEST_F(PlayerItemsConversion, ConvertingTwiceChangesNothing) {

@@ -222,16 +222,6 @@ void CObjectPrototype::toggle_skill(const uint32_t skill) {
 	TOGGLE_BIT(m_sparam, skill);
 }
 
-void CObjectPrototype::toggle_val_bit(const size_t index, const Bitvector bit) {
-	if (redirects_val(index)) {
-		auto value = static_cast<Bitvector>(get_val(index));
-		TOGGLE_BIT(value, bit);
-		set_val(index, static_cast<int>(value));
-		return;
-	}
-	TOGGLE_BIT(m_vals[index], bit);
-}
-
 void CObjectPrototype::toggle_wear_flag(const Bitvector flag) {
 	m_wear_flags.toggle(static_cast<EWearFlag>(flag));
 }
@@ -336,7 +326,6 @@ void CObjectPrototype::MakeShallowCopy(const CObjectPrototype &from) {
 		*m_proto_script = *from.m_proto_script;
 		m_pnames = from.m_pnames;
 		m_max_in_world = from.m_max_in_world;
-		m_vals = from.m_vals;
 		m_values = from.m_values;
 		m_in_extracted_list = from.m_in_extracted_list;
 		m_destroyer = from.m_destroyer;

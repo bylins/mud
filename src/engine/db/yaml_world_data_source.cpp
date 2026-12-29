@@ -43,6 +43,7 @@
 
 #include <yaml-cpp/yaml.h>
 #include <algorithm>
+#include <optional>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -148,156 +149,6 @@ std::string GetSpellNameComment(ESpell spell_id) {
 // Get feat name by ID (for feat comments)
 std::string GetFeatNameComment(int feat_id) {
 	return MUD::Feat(static_cast<EFeat>(feat_id)).GetName();
-}
-
-// issue #3593 (расширяет #3583): подпись values-слота по типу предмета -- смысл
-// слота и, где уместно, расшифровка enum-значения (заклинание/тип атаки/жидкость/
-// валюта/книга/класс компонента). Смысл слотов взят из OLC-меню
-// (oedit_disp_val1..4_menu). slot 0-индексный (= val[0..3]); "" -- нет осмысленной
-// подписи для данного типа/слота.
-std::string GetObjValueComment(EObjType type, int slot, int value) {
-	// заклинание по номеру (для спелл-слотов свитков/палочек/посохов/зелий)
-	auto spell = [](int v) -> std::string {
-		return (v > 0 && v <= to_underlying(ESpell::kLast)) ? GetSpellNameComment(static_cast<ESpell>(v)) : "";
-	};
-	switch (type) {
-		case EObjType::kLightSource:
-			return slot == 2 ? "длительность горения (0=погасла, -1=вечный)" : "";
-
-		case EObjType::kScroll:
-			return slot == 0 ? "уровень заклинания" : spell(value);   // val[1..3] -- заклинания
-
-		case EObjType::kPotion:
-			if (slot == 0) return "уровень заклинания";
-			if (slot == 3) return "сила зелья (potency)";
-			return spell(value);   // val[1..2] -- заклинания
-
-		case EObjType::kWand:
-		case EObjType::kStaff:
-			switch (slot) {
-				case 0: return "уровень заклинания";
-				case 1: return "всего зарядов";
-				case 2: return "осталось зарядов";
-				case 3: return spell(value);
-			}
-			return "";
-
-		case EObjType::kWeapon:
-			switch (slot) {
-				case 0: return "не используется";
-				case 1: return "число бросков кубика";
-				case 2: return "граней кубика";
-				case 3: {
-					// тип удара -- из кода (fight-сообщения); в oedit save all они загружены
-					const std::string &n = fight::GetAttackTypeDescription(value);
-					return n.empty() ? "тип атаки" : "тип атаки: " + n;
-				}
-			}
-			return "";
-
-		case EObjType::kArmor:
-		case EObjType::kLightArmor:
-		case EObjType::kMediumArmor:
-		case EObjType::kHeavyArmor:
-			if (slot == 0) return "изменяет AC";
-			if (slot == 1) return "изменяет броню";
-			return "";
-
-		case EObjType::kContainer:
-			switch (slot) {
-				case 0: return "макс. вместимый вес";
-				case 1: return "флаги контейнера";
-				case 2: return "vnum ключа (-1 нет)";
-				case 3: return "сложность замка (0-1000)";
-			}
-			return "";
-
-		case EObjType::kLiquidContainer:
-		case EObjType::kFountain:
-			switch (slot) {
-				case 0: return "объём, глотков";
-				case 1: return "налито, глотков";
-				case 2:
-					return (value >= 0 && value < NUM_LIQ_TYPES)
-						? "тип жидкости: " + std::string(drinks[value]) : "тип жидкости";
-				case 3: return "отравлено (0 нет, 1 да, >1 таймер)";
-			}
-			return "";
-
-		case EObjType::kFood:
-			if (slot == 0) return "насыщает, часов";
-			if (slot == 3) return "отравлено (0 нет, 1 да, >1 таймер)";
-			return "";
-
-		case EObjType::kMoney:
-			if (slot == 0) return "сумма";
-			if (slot == 1) {
-				// валюта -- из кода: money val[1] == vnum валюты (kGoldVnum=0 и т.д.).
-				const std::string &n = MUD::Currency(value).GetName();
-				return (n.empty() || n == "!undefined!") ? "тип валюты" : n;
-			}
-			return "";
-
-		case EObjType::kBook:
-			// название типа книги -- из единого источника GetBookTypeName (enum EBook).
-			if (slot == 0) {
-				const char *n = GetBookTypeName(static_cast<EBook>(value));
-				return (n && *n) ? n : "тип книги";
-			}
-			return "";
-
-		case EObjType::kMagicIngredient:
-			switch (slot) {
-				case 0: return "лаг применения, сек + уровень (6 бит)";
-				case 1: return "vnum прототипа";
-				case 2: return "число использований";
-			}
-			return "";
-
-		case EObjType::kMagicComponent:
-			// Единственное авторское значение -- класс ингредиента; OLC пишет его в
-			// val[3] (set_val(3) через меню класса), im.cpp читает GET_OBJ_VAL(...,3).
-			// val[0..2] заполняются при загрузке из lib/misc/im.lst -- их не подписываем.
-			if (slot == 3) {
-				const char *n = GetIngredientClassName(static_cast<EIngredientClass>(value));
-				return (n && *n) ? std::string("класс ингредиента: ") + n : "класс ингредиента";
-			}
-			return "";
-
-		case EObjType::kCraftMaterial:
-			switch (slot) {
-				case 0: return "уровень игрока + морт*2";
-				case 1: return "vnum прототипа";
-				case 2: return "сила ингредиента";
-				case 3: return "условный уровень";
-			}
-			return "";
-
-		case EObjType::kBandage:
-			return slot == 0 ? "хитов в секунду" : "";
-
-		case EObjType::kEnchant:
-			return slot == 0 ? "изменяет вес" : "";
-
-		case EObjType::kMagicContaner:
-			switch (slot) {
-				case 0: return spell(value);
-				case 1: return "объём колчана";
-				case 2: return "количество стрел";
-			}
-			return "";
-
-		case EObjType::kMagicArrow:
-			switch (slot) {
-				case 0: return spell(value);
-				case 1: return "размер пучка";
-				case 2: return "количество стрел";
-			}
-			return "";
-
-		default:
-			return "";
-	}
 }
 
 // issue #3583: имя спелла для потионных ключей extra_values вида POTION_SPELL<n>_NUM
@@ -2426,20 +2277,16 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 			// Material
 			obj_ptr->set_material(static_cast<EObjMaterial>(GetInt(root, "material", 0)));
 
-			// Values
+			// issue #4489: old values: list, val0..val3. They are moved into keys below, after
+			// extra_values, and the zone is saved without them.
+			std::optional<obj_values::OldSlots> old_slots;
 			YAML::Node values = root["values"];
 			if (values && values.IsSequence() && values.size() >= 4)
 			{
-			// Match Legacy: negative val[0] becomes 0
-			long val0 = values[0].as<long>(0);
-			if (val0 < 0)
-			{
-				val0 = 0;
-			}
-			obj_ptr->set_val(0, val0);
-				obj_ptr->set_val(1, values[1].as<long>(0));
-				obj_ptr->set_val(2, values[2].as<long>(0));
-				obj_ptr->set_val(3, values[3].as<long>(0));
+				// Match Legacy: negative val[0] becomes 0
+				const int val0 = std::max(0, values[0].as<int>(0));
+				old_slots = obj_values::PrototypeSlots(val0, values[1].as<int>(0), values[2].as<int>(0),
+					values[3].as<int>(0));
 			}
 
 			// Physical properties
@@ -2651,6 +2498,13 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 					std::string line = key + " " + std::to_string(value);
 					obj_ptr->init_values_from_zone(line.c_str());
 				}
+			}
+			if (old_slots)
+			{
+				auto conversion = obj_values::ConvertOldSlots(*obj_ptr, *old_slots, nullptr);
+				// Even a list of zeros is gone from the zone once it is saved.
+				conversion.changed = true;
+				obj_values::NoteLoadedConversion(vnum, conversion);
 			}
 
 			// Extra descriptions
@@ -4567,19 +4421,7 @@ void YamlWorldDataSource::EmitObjectBody(YamlScalarSafeEmitter &yaml, std::ostre
 	yaml.Key("material");
 	yaml.Value(material_id, GetMaterialNameComment(material_id));
 
-	// Types whose data moved to extra_values (obj_values::SlotsRetired) no longer write val[0..3]: the
-	// slots would just duplicate the keys. issue.magic-items-hotfix, issue #4489.
-	const auto obj_type = obj->get_type();
-	if (!obj_values::SlotsRetired(obj_type)) {
-		yaml.Key("values");
-		yaml.BeginSequence();
-		yaml.IncreaseIndent();
-		yaml.SequenceItem(obj->get_val(0), GetObjValueComment(obj_type, 0, obj->get_val(0)));
-		yaml.SequenceItem(obj->get_val(1), GetObjValueComment(obj_type, 1, obj->get_val(1)));
-		yaml.SequenceItem(obj->get_val(2), GetObjValueComment(obj_type, 2, obj->get_val(2)));
-		yaml.SequenceItem(obj->get_val(3), GetObjValueComment(obj_type, 3, obj->get_val(3)));
-		yaml.DecreaseIndent();
-	}
+	// issue #4489: values live in extra_values; the old values: list (val0..val3) is not written.
 
 	// Weight, cost, rent
 	yaml.Key("weight");

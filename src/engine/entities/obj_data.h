@@ -30,9 +30,9 @@ void print_obj_affects(CharData *ch, const obj_affected_type &affect);
 void set_obj_eff(ObjData *itemobj, EApply type, int mod);
 void set_obj_aff(ObjData *itemobj, EAffect bitv);
 
-/// Чуть более гибкий, но не менее упоротый аналог GET_OBJ_VAL полей
-/// Если поле нужно сохранять в обж-файл - вписываем в TextId::init_obj_vals()
-/// Соответствие полей и типов предметов смотреть/обновлять в remove_incorrect_keys()
+/// Именованные значения предмета, зависящие от его типа (issue #4489: прежние слоты val0..val3).
+/// Имя ключа для файлов, зон и скриптов -- в text_id::InitObjVals(); какие ключи у какого типа
+/// законны -- в таблице obj_values::FindLayout (obj_values_layout.h).
 class ObjVal {
  public:
 	enum class EValueKey : uint32_t {
@@ -164,12 +164,6 @@ class ObjVal {
 	values_t m_values;
 };
 
-namespace obj_values {
-// issue #4489: the key old slot val[slot] of this type moved to; nullopt -- the slot is still raw.
-// The table is in obj_values_layout.cpp.
-[[nodiscard]] std::optional<ObjVal::EValueKey> SlotKey(EObjType type, size_t slot);
-}  // namespace obj_values
-
 class CObjectPrototype;
 
 class VNumChangeObserver {
@@ -234,11 +228,9 @@ class CObjectPrototype {
 
 	constexpr static int DEFAULT_DESTROYER = 60;
 	constexpr static int DEFAULT_RNUM = kNothing;
-	constexpr static int VALS_COUNT = 4;
 	constexpr static int CORPSE_INDICATOR = 1; // a container whose CORPSE key holds it is a corpse
 
 	using skills_t = std::map<ESkill, int>;
-	using vals_t = std::array<int, VALS_COUNT>;
 	using wear_flags_t = std::underlying_type<EWearFlag>::type;
 	using pnames_t = std::array<std::string, grammar::ECase::kLastCase + 1>;
 	using triggers_list_t = std::list<ObjVnum>;
@@ -251,7 +243,6 @@ class CObjectPrototype {
 										   m_parent_proto(-1),
 										   m_proto_script(new triggers_list_t()),
 										   m_max_in_world(DEFAULT_MAX_IN_WORLD),
-										   m_vals({0, 0, 0, 0}),
 										   m_destroyer(DEFAULT_DESTROYER),
 										   m_spell(ESpell::kUndefined),
 										   m_level(DEFAULT_LEVEL),
@@ -274,35 +265,6 @@ class CObjectPrototype {
 	ObjVnum get_parent_vnum();
 	void set_parent_rnum(ObjRnum _) {m_parent_proto = _;}
 	auto &get_skills() const { return m_skills; }
-	// issue #4489: a slot of a type already moved to keys (obj_values::SlotKey) reads and writes its
-	// key, so code that still goes by slot index -- triggers, Lua, OLC, item files -- keeps working
-	// until it is rewritten. Removed together with val[]. (Drinks and fountains had a redirect of their
-	// own since issue.magic-items-hotfix; it is this one now.)
-	bool redirects_val(size_t index) const {
-		return slot_key(index).has_value();
-	}
-	// A container's val2/val3 meant a key and a lock, a corpse's mob and corpse mark, a purse's owner;
-	// a magic component's val3 its class or its source mob: the keys the object already carries say which.
-	std::optional<ObjVal::EValueKey> slot_key(size_t index) const {
-		if (m_type == EObjType::kContainer && index >= 2) {
-			if (m_values.Has(ObjVal::EValueKey::kCorpse)) {
-				return index == 2 ? ObjVal::EValueKey::kCorpseMobVnum : ObjVal::EValueKey::kCorpse;
-			}
-			if (index == 3 && m_values.Has(ObjVal::EValueKey::kPurseOwner)) {
-				return ObjVal::EValueKey::kPurseOwner;
-			}
-		}
-		// A magic component's val3 was its class on the prototype and its source mob on an instance.
-		if (m_type == EObjType::kMagicComponent && index == 3
-			&& m_values.Has(ObjVal::EValueKey::kComponentMobVnum)) {
-			return ObjVal::EValueKey::kComponentMobVnum;
-		}
-		return obj_values::SlotKey(m_type, index);
-	}
-	int dec_val(size_t index) {
-		if (redirects_val(index)) { const int v = get_val(index) - 1; set_val(index, v); return v; }
-		return --m_vals[index];
-	}
 	auto get_current_durability() const { return m_current_durability; }
 	auto get_destroyer() const { return m_destroyer; }
 	auto get_level() const { return m_level; }
@@ -313,12 +275,6 @@ class CObjectPrototype {
 	auto get_spec_param() const { return m_sparam; }
 	auto get_spell() const { return m_spell; }
 	auto get_type() const { return m_type; }
-	int get_val(size_t index) const {
-		if (const auto key = slot_key(index)) {
-			if (const auto v = m_values.Find(*key)) { return *v; }
-		}
-		return m_vals[index];
-	}
 	auto GetPotionValueKey(const ObjVal::EValueKey key) const { return m_values.get(key); }
 	// issue #4489: именованные значения предмета (см. ObjVal::Find/Set). missing -- что вернуть, если
 	// ключа нет.
@@ -329,10 +285,6 @@ class CObjectPrototype {
 	}
 	void SetValue(const ObjVal::EValueKey key, const int value) { m_values.Set(key, value); }
 	void RemoveValue(const ObjVal::EValueKey key) { m_values.Remove(key); }
-	// Сырое значение слота в обход перенаправления сосудов в ключи -- только для переноса старых
-	// данных в ключи (obj_values::ConvertSlots).
-	[[nodiscard]] int GetRawVal(const size_t index) const { return m_vals[index]; }
-	void SetRawVal(const size_t index, const int value) { m_vals[index] = value; }
 	wear_flags_t get_wear_flags() const { return m_wear_flags.get_plane(0); }
 	// issue.magic-items: номер заклинания в позиции 1..3. У свитков, зелий, посохов и жезлов
 	// заклинания живут в extra_values, сырые val[] у них нулевые.
@@ -380,10 +332,6 @@ class CObjectPrototype {
 	void add_maximum(const int amount) { m_maximum_durability += amount; }
 	void add_no_flags(const BitsetFlags<ENoFlag> &flags) { m_no_flags += flags; }
 	void add_proto_script(const ObjVnum vnum) { m_proto_script->push_back(vnum); }
-	void add_val(const size_t index, const int amount) {
-		if (redirects_val(index)) { set_val(index, get_val(index) + amount); return; }
-		m_vals[index] += amount;
-	}
 	void add_weight(const int _) { m_weight += _; }
 	void clear_action_description() { m_action_description.clear(); }
 	void clear_affected(const size_t index) { m_affected[index].location = EApply::kNone; }
@@ -397,10 +345,6 @@ class CObjectPrototype {
 	}
 	void gm_extra_flag(const char *subfield, const char **list, char *res) {
 		m_extra_flags.gm_flag(subfield, list, res);
-	}
-	void inc_val(const size_t index) {
-		if (redirects_val(index)) { set_val(index, get_val(index) + 1); return; }
-		++m_vals[index];
 	}
 	void init_values_from_zone(const char *str) { m_values.init_from_zone(str); }
 	void load_affect_flags(const char *string) { m_waffect_flags.from_string(string); }
@@ -447,24 +391,7 @@ class CObjectPrototype {
 	void set_wear_flag(const EWearFlag flag);
 	void set_wear_flags(const wear_flags_t _) { m_wear_flags.clear(); m_wear_flags.set_plane(0, _); }
 	void set_weight(const int _) { m_weight = _; }
-	void set_val(size_t index, int value) {
-		if (const auto key = slot_key(index)) {
-			// A missing key reads as 0, so 0 is stored as no key (ConvertSlots does the same).
-			if (value == 0) {
-				m_values.Remove(*key);
-			} else {
-				m_values.Set(*key, value);
-			}
-			m_vals[index] = 0;   // the key holds it now; a stale slot would be converted over it again
-			return;
-		}
-		m_vals[index] = value;
-	}
 	void sub_current(const int _) { m_current_durability -= _; }
-	void sub_val(const size_t index, const int amount) {
-		if (redirects_val(index)) { set_val(index, get_val(index) - amount); return; }
-		m_vals[index] -= amount;
-	}
 	void sub_weight(const int _) { m_weight -= _; }
 	void swap_proto_script(triggers_list_t &_) { m_proto_script->swap(_); }
 	void toggle_affect_flag(const size_t plane, const Bitvector flag) { m_waffect_flags.toggle_flag(plane, flag); }
@@ -472,7 +399,6 @@ class CObjectPrototype {
 	void toggle_extra_flag(const size_t plane, const Bitvector flag) { m_extra_flags.toggle_flag(plane, flag); }
 	void toggle_no_flag(const size_t plane, const Bitvector flag) { m_no_flags.toggle_flag(plane, flag); }
 	void toggle_skill(const uint32_t skill);
-	void toggle_val_bit(const size_t index, const Bitvector bit);
 	void toggle_wear_flag(const Bitvector flag);
 	void unset_extraflag(const EObjFlag packed_flag) { m_extra_flags.unset(packed_flag); }
 	void set_skill(ESkill skill_num, int percent);
@@ -550,8 +476,7 @@ class CObjectPrototype {
 	pnames_t m_pnames;
 	int m_max_in_world;    ///< Maximum in the world
 
-	vals_t m_vals;        // old values
-	ObjVal m_values;    // new values
+	ObjVal m_values;    // the type's named values (obj_values_layout.h)
 	int m_destroyer;
 	ESpell m_spell;
 	int m_level;
@@ -588,15 +513,6 @@ class CObjectPrototype {
 
 	void MakeShallowCopy(const CObjectPrototype &from);
 };
-
-inline auto GET_OBJ_VAL(const CObjectPrototype *obj, size_t index) {
-	if (nullptr == obj) {
-		return 0;
-	}
-
-	return obj->get_val(index);
-}
-inline auto GET_OBJ_VAL(const CObjectPrototype::shared_ptr &obj, size_t index) { return GET_OBJ_VAL(obj.get(), index); }
 
 class activation {
 	std::string actmsg, deactmsg, room_actmsg, room_deactmsg;

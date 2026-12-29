@@ -143,7 +143,7 @@ EStageResult ProcessMatComponents(CharData *caster, CharData *victim, ESpell spe
 		}
 
 		// Items to consume once every check has passed. Built up before any
-		// dec_val so a partial match doesn't half-spend the requirement.
+		// use is spent so a partial match doesn't half-spend the requirement.
 		std::vector<ObjData *> consume;
 
 		for (int vnum : mat.all_of) {

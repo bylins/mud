@@ -956,10 +956,7 @@ void ObjDataFree(ZoneRnum zrn) {
 			obj->set_wear_flags(to_underlying(EWearFlag::kTake));
 			obj->set_parent_rnum(-1);
 			obj->clear_proto_script();
-			obj->set_val(0, 0);
-			obj->set_val(1, 0);
-			obj->set_val(2, 0);
-			obj->set_val(3, 0);
+			obj->SetPotionValues(ObjVal());
 		}
 	}
 }

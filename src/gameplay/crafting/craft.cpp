@@ -10,6 +10,7 @@
 #include "gameplay/mechanics/magic_item.h"
 
 #include "engine/db/obj_prototypes.h"
+#include "engine/entities/obj_values_layout.h"
 #include "craft_logger.h"
 #include "craft_static.h"
 #include "utils/xml_loading_helper.h"
@@ -475,21 +476,21 @@ bool CObject::load_from_node(const pugi::xml_node *node) {
 	// loading of object skills
 	load_skills(node);
 
-	// load object vals
-	for (size_t i = 0; i < VALS_COUNT; ++i) {
+	// issue #4489: old object vals val0..val3; moved into keys after the extended values are read.
+	std::array<int, obj_values::kOldSlotCount> vals = {0, 0, 0, 0};
+	for (size_t i = 0; i < vals.size(); ++i) {
 		std::stringstream val_name;
 		val_name << "val" << i;
 
 		const auto val_node = node->child(val_name.str().c_str());
 		if (val_node) {
 			CHelper::load_integer(val_node.child_value(),
-								  [&](const auto value) { this->set_val(i, value); },
+								  [&](const auto value) { vals[i] = value; },
 								  [&]() {
 									  logger(
-										  "WARNING: \"%s\" tag of object with VNUM %d has wrong integer value. Leaving default value %d.\n",
+										  "WARNING: \"%s\" tag of object with VNUM %d has wrong integer value. Leaving it 0.\n",
 										  val_name.str().c_str(),
-										  this->get_vnum(),
-										  this->get_val(i));
+										  this->get_vnum());
 								  });
 		}
 	}
@@ -508,6 +509,11 @@ bool CObject::load_from_node(const pugi::xml_node *node) {
 	}
 
 	load_extended_values(node);
+	const auto slots = obj_values::ConvertOldSlots(*this, obj_values::PrototypeSlots(vals[0], vals[1], vals[2], vals[3]), nullptr);
+	for (const auto &dropped : slots.dropped) {
+		logger("WARNING: val%zu=%d of object with VNUM %d means nothing for its type and is dropped.\n",
+			   dropped.slot, dropped.value, get_vnum());
+	}
 	load_applies(node);
 
 	if (!check_object_consistency()) {
@@ -693,14 +699,7 @@ bool CObject::save_to_node(pugi::xml_node *node) const {
 								 [&](const auto &value) -> auto { return std::to_string(value.modifier); },
 								 [&]() { throw std::runtime_error("WARNING: Could not save applies"); });
 
-		for (size_t i = 0; i < VALS_COUNT; ++i) {
-			const auto node_name = "val" + std::to_string(i);
-			CHelper::save_string(*node, node_name.c_str(), std::to_string(get_val(i)).c_str(),
-								 [&]() {
-									 throw std::runtime_error("WARNING: Failed to save " + node_name + " value");
-								 });
-		}
-
+		// issue #4489: the values are the extended values; the old val0..val3 are only read.
 		CHelper::save_pairs_list(*node, "extended_values", "entry", "key", "value", get_all_values(),
 								 [&](const auto &value) -> auto {
 									 return text_id::ToStr(text_id::kObjVals,

@@ -296,9 +296,9 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 			return nullptr;
 		}
 	}
-	// ValN применяются после всей записи: блок Vals заменяет весь набор ключей, а слоты типов,
-	// переехавших в ключи, пишут в ключ (issue #4489). Прочитанные до Vals, они бы им затёрлись.
-	std::array<std::optional<int>, CObjectPrototype::VALS_COUNT> vals_read;
+	// issue #4489: старые ValN переводятся в ключи после всей записи: блок Vals заменяет весь набор
+	// ключей, и прочитанные до него они бы им затёрлись.
+	obj_values::OldSlots vals_read;
 	bool vals_block_read = false;
 	// Далее найденные параметры присваиваем к прототипу
 	while (get_buf_lines(data, buffer)) {
@@ -713,14 +713,14 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		&& (any_val_read || !vals_block_read)) {
 		for (size_t i = 0; i < vals_read.size(); ++i) {
 			if (!vals_read[i]) {
-				vals_read[i] = obj_proto[rnum]->get_val(i);
+				vals_read[i] = obj_values::OldSlotsOf(*obj_proto[rnum])[i];
 			}
 		}
 	}
-	for (size_t i = 0; i < vals_read.size(); ++i) {
-		if (vals_read[i]) {
-			object->set_val(i, *vals_read[i]);
-		}
+	const auto slots = obj_values::ConvertOldSlots(*object, vals_read, rnum >= 0 ? obj_proto[rnum].get() : nullptr);
+	for (const auto &drop : slots.dropped) {
+		log("Item #%d (uid %ld): val%zu=%d means nothing for its type and is dropped",
+			object->get_vnum(), object->get_unique_id(), drop.slot, drop.value);
 	}
 
 	// Проверить вес фляг и т.п.
@@ -749,14 +749,6 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		object->cleanup_script();
 	}
 	ConvertDrinkconSkillField(object.get(), false);
-	ConvertDrinkPoisonField(object.get(), false);   // issue.potion-hotfix: migrate player-held drink val[3]
-	ConvertPotionToEValueKey(object.get(), false);
-	ConvertSpellItemToEValueKey(object.get(), false);   // issue.magic-items: migrate held scroll/wand/staff
-	// issue #4489: old val slots of types already moved to keys
-	for (const auto &drop : obj_values::ConvertSlots(*object).dropped) {
-		log("Item #%d (uid %ld): val%zu=%d means nothing for its type and is dropped",
-			object->get_vnum(), object->get_unique_id(), drop.slot, drop.value);
-	}
 	RestoreDrinkCapacity(object.get());   // issue #3691: a held drink from an old save gets its capacity back
 	RestorePurseOwner(object.get());   // issue #4489: an old purse's owner was read as a lock difficulty
 	RestoreCorpse(object.get(), rnum >= 0 ? obj_proto[rnum].get() : nullptr);   // and a corpse's mark
@@ -951,14 +943,7 @@ void write_one_object(std::stringstream &out, ObjData *object, int location) {
 		if (object->get_type() != p->get_type()) {
 			out << "Type: " << object->get_type() << "~\n";
 		}
-		// issue #4489: a type moved to keys keeps its values in Vals below; its slots are not written.
-		if (!obj_values::SlotsRetired(object->get_type())) {
-			for (int i = 0; i < 4; ++i) {
-				if (GET_OBJ_VAL(object, i) != GET_OBJ_VAL(p, i)) {
-					out << "Val" << i << ": " << GET_OBJ_VAL(object, i) << "~\n";
-				}
-			}
-		}
+		// issue #4489: the values are in the Vals block below; the old ValN are only read.
 		if (object->get_weight() != p->get_weight()) {
 			out << "Weig: " << object->get_weight() << "~\n";
 		}

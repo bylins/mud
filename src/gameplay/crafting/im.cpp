@@ -1465,9 +1465,7 @@ void do_cook(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 					}
 					break;
 				case EObjType::kPotion:
-					if (val[0] > 0) {
-						result->set_val(0, val[0]);
-					}
+					// val[0] (the recipe's level) went to the potion's val0, which no potion code read.
 					if (val[2] > 0) {
 						result->set_timer(val[2]);
 					}

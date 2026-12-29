@@ -28,6 +28,11 @@ ObjData::shared_ptr MakeObj(EObjType type) {
 	return obj;
 }
 
+// Old val0..val3 of a prototype read from a zone: a 0 there is no value.
+obj_values::SlotConversion Convert(const ObjData::shared_ptr &obj, int v0, int v1, int v2, int v3) {
+	return obj_values::ConvertOldSlots(*obj, obj_values::PrototypeSlots(v0, v1, v2, v3), nullptr);
+}
+
 TEST(ObjValues, SetStoresNegativesAndFindTellsMissingApart) {
 	ObjVal values;
 	EXPECT_FALSE(values.Find(EKey::kCurCharges).has_value());
@@ -115,10 +120,8 @@ TEST(ObjValuesLayout, PotionAndDrinksShareTheirKeys) {
 		EXPECT_TRUE(obj_values::IsAllowedKey(type, EKey::kLiquidType));
 		EXPECT_TRUE(obj_values::IsAllowedKey(type, EKey::kMakerSkill));
 		EXPECT_FALSE(obj_values::IsAllowedKey(type, EKey::kCurCharges));
-		EXPECT_TRUE(obj_values::SlotsRetired(type));
 	}
-	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kFood)) << "food's fullness is a key now";
-	EXPECT_FALSE(obj_values::SlotsRetired(EObjType::kOther)) << "a type with no layout keeps its slots";
+	EXPECT_EQ(nullptr, obj_values::FindLayout(EObjType::kOther)) << "a type with no layout carries no values";
 }
 
 // issue #4489, step 2: the simple types. Each old slot and the key it became.
@@ -147,10 +150,9 @@ TEST(ObjValuesLayout, SimpleTypesMapTheirSlots) {
 	for (const auto &c : cases) {
 		ASSERT_TRUE(obj_values::SlotKey(c.type, c.slot).has_value()) << "type " << c.type << " slot " << c.slot;
 		EXPECT_EQ(c.key, *obj_values::SlotKey(c.type, c.slot)) << "type " << c.type << " slot " << c.slot;
-		EXPECT_TRUE(obj_values::SlotsRetired(c.type));
 	}
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kLightSource, 0).has_value());
-	EXPECT_FALSE(obj_values::SlotKey(EObjType::kFood, 3).has_value()) << "food's val3 has its own converter";
+	EXPECT_FALSE(obj_values::SlotKey(EObjType::kFood, 3).has_value()) << "food's val3 is split by hand";
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kOther, 0).has_value()) << "a type with no layout maps no slot";
 	for (const auto type : {EObjType::kNote, EObjType::kTrap}) {
 		ASSERT_NE(nullptr, obj_values::FindLayout(type));
@@ -164,44 +166,30 @@ TEST(ObjValuesLayout, WeaponAndArmourMapTheirSlots) {
 	EXPECT_EQ(EKey::kDiceCount, obj_values::SlotKey(EObjType::kWeapon, 1));
 	EXPECT_EQ(EKey::kDiceSides, obj_values::SlotKey(EObjType::kWeapon, 2));
 	EXPECT_EQ(EKey::kAttackType, obj_values::SlotKey(EObjType::kWeapon, 3));
-	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kWeapon));
 	for (const auto type : {EObjType::kArmor, EObjType::kLightArmor, EObjType::kMediumArmor, EObjType::kHeavyArmor}) {
 		EXPECT_EQ(EKey::kArmorClass, obj_values::SlotKey(type, 0)) << "type " << type;
 		EXPECT_EQ(EKey::kArmour, obj_values::SlotKey(type, 1)) << "type " << type;
 		EXPECT_FALSE(obj_values::SlotKey(type, 2).has_value()) << "type " << type;
 		EXPECT_FALSE(obj_values::SlotKey(type, 3).has_value()) << "type " << type;
-		EXPECT_TRUE(obj_values::SlotsRetired(type));
 		EXPECT_FALSE(obj_values::IsAllowedKey(type, EKey::kDiceCount)) << "type " << type;
 	}
 }
 
 TEST(ObjValuesLayout, AWeaponFromTheWorldKeepsItsDiceAndLosesVal0) {
 	// As 50504 in the world: val0 = 4 was left from an earlier type.
-	const auto axe = std::make_shared<ObjData>(CObjectPrototype(42));
-	axe->set_val(0, 4);
-	axe->set_val(1, 7);
-	axe->set_val(2, 4);
-	axe->set_val(3, 3);
-	axe->set_type(EObjType::kWeapon);
-
-	const auto result = obj_values::ConvertSlots(*axe);
+	const auto axe = MakeObj(EObjType::kWeapon);
+	const auto result = Convert(axe, 4, 7, 4, 3);
 	EXPECT_EQ(7, axe->GetValue(EKey::kDiceCount));
 	EXPECT_EQ(4, axe->GetValue(EKey::kDiceSides));
 	EXPECT_EQ(3, axe->GetValue(EKey::kAttackType));
 	ASSERT_EQ(1u, result.dropped.size());
 	EXPECT_EQ(0u, result.dropped[0].slot);
 	EXPECT_EQ(4, result.dropped[0].value);
-	EXPECT_EQ(7, axe->get_val(1)) << "slot code reads the key until step 8";
 }
 
 TEST(ObjValuesLayout, ArmourKeepsNegativeArmour) {
-	const auto shirt = std::make_shared<ObjData>(CObjectPrototype(42));
-	shirt->set_val(0, 3);
-	shirt->set_val(1, -2);
-	shirt->set_val(2, 4);
-	shirt->set_type(EObjType::kArmor);
-
-	const auto result = obj_values::ConvertSlots(*shirt);
+	const auto shirt = MakeObj(EObjType::kArmor);
+	const auto result = Convert(shirt, 3, -2, 4, 0);
 	EXPECT_EQ(3, shirt->GetValue(EKey::kArmorClass));
 	EXPECT_EQ(-2, shirt->GetValue(EKey::kArmour));
 	ASSERT_EQ(1u, result.dropped.size());
@@ -211,25 +199,18 @@ TEST(ObjValuesLayout, ArmourKeepsNegativeArmour) {
 // issue #4489, step 4: books.
 TEST(ObjValuesLayout, ABookMovesAllFourSlotsIntoKeys) {
 	// As 27266 in the world: an upgrade book with the remort cap (-1).
-	const auto book = std::make_shared<ObjData>(CObjectPrototype(42));
-	book->set_val(0, EBook::kSkillUpgrade);
-	book->set_val(1, 181);
-	book->set_val(2, 5);
-	book->set_val(3, -1);
-	book->set_type(EObjType::kBook);
-
-	const auto result = obj_values::ConvertSlots(*book);
+	const auto book = MakeObj(EObjType::kBook);
+	const auto result = Convert(book, EBook::kSkillUpgrade, 181, 5, -1);
 	EXPECT_TRUE(result.changed);
 	EXPECT_TRUE(result.dropped.empty());
 	EXPECT_EQ(EBook::kSkillUpgrade, book->GetValue(EKey::kBookKind));
 	EXPECT_EQ(181, book->GetValue(EKey::kBookContent));
 	EXPECT_EQ(5, book->GetValue(EKey::kBookLevel));
 	EXPECT_EQ(-1, book->GetValue(EKey::kBookSkillCap));
-	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kBook));
 
 	// A spell book's kind is 0: no key, and a missing key reads as a spell book.
 	const auto spell_book = MakeObj(EObjType::kBook);
-	spell_book->set_val(0, EBook::kSpell);
+	Convert(spell_book, EBook::kSpell, 0, 0, 0);
 	EXPECT_FALSE(spell_book->HasValue(EKey::kBookKind));
 	EXPECT_EQ(EBook::kSpell, spell_book->GetValue(EKey::kBookKind));
 }
@@ -240,8 +221,7 @@ TEST(ObjValuesLayout, DrinksMapTheirLiquidCore) {
 		EXPECT_EQ(EKey::kLiquidCapacity, obj_values::SlotKey(type, 0)) << "type " << type;
 		EXPECT_EQ(EKey::kLiquidCurrent, obj_values::SlotKey(type, 1)) << "type " << type;
 		EXPECT_EQ(EKey::kLiquidType, obj_values::SlotKey(type, 2)) << "type " << type;
-		EXPECT_FALSE(obj_values::SlotKey(type, 3).has_value()) << "val3 has its own converter";
-		EXPECT_FALSE(obj_values::FindLayout(type)->converted_by_hand);
+		EXPECT_FALSE(obj_values::SlotKey(type, 3).has_value()) << "val3 is split by hand";
 		EXPECT_TRUE(obj_values::IsAllowedKey(type, EKey::kSpell1Num)) << "a potion can be poured in";
 	}
 }
@@ -266,46 +246,17 @@ TEST(ObjValuesLayout, EnchantDiceTouchOnlyWeapons) {
 	EXPECT_FALSE(lamp->HasValue(EKey::kDiceCount));
 }
 
-TEST(ObjValuesLayout, AMappedSlotReadsAndWritesItsKey) {
+TEST(ObjValuesLayout, AMappedSlotBecomesItsKey) {
 	const auto light = MakeObj(EObjType::kLightSource);
-	light->set_val(2, -1);
+	Convert(light, 0, 0, -1, 0);
 	EXPECT_EQ(-1, *light->FindValue(EKey::kBurnHours)) << "eternal light keeps its -1";
-	EXPECT_EQ(-1, light->get_val(2));
-	EXPECT_EQ(0, light->GetRawVal(2));
-
-	light->SetValue(EKey::kBurnHours, 24);
-	EXPECT_EQ(24, light->get_val(2));
-	light->dec_val(2);
-	light->add_val(2, 3);
-	EXPECT_EQ(26, light->GetValue(EKey::kBurnHours));
-
-	light->set_val(2, 0);
-	EXPECT_FALSE(light->HasValue(EKey::kBurnHours)) << "0 is stored as no key";
-	EXPECT_EQ(0, light->get_val(2));
-
-	light->set_val(1, 999);   // not mapped: stays a raw slot
-	EXPECT_EQ(999, light->GetRawVal(1));
-	EXPECT_EQ(999, light->get_val(1));
 }
 
-TEST(ObjValuesLayout, ASlotSetBeforeTheTypeIsConvertedLater) {
-	const auto money = std::make_shared<ObjData>(CObjectPrototype(42));
-	money->set_val(0, 500);   // no type yet: a raw slot, as some loaders do it
-	money->set_val(1, 9);
-	money->set_type(EObjType::kMoney);
-	EXPECT_EQ(500, money->get_val(0)) << "until converted, the slot is read";
-	EXPECT_TRUE(obj_values::ConvertSlots(*money).changed);
-	EXPECT_EQ(500, money->GetValue(EKey::kMoneyAmount));
-	EXPECT_EQ(9, money->GetValue(EKey::kCurrency));
-	EXPECT_EQ(0, money->GetRawVal(0));
-}
-
-TEST(ObjValuesLayout, ZoneKeysOverrideSlotsReadBeforeThem) {
+TEST(ObjValuesLayout, ZoneKeysAfterTheSlotsOverrideThem) {
 	text_id::Init();
 	const auto light = MakeObj(EObjType::kLightSource);
-	light->set_val(2, 48);                       // the values: list
-	light->init_values_from_zone("BURN_HOURS -1");  // extra_values, read after it
-	EXPECT_EQ(-1, light->get_val(2));
+	light->init_values_from_zone("BURN_HOURS -1");  // extra_values; the loaders convert the slots after them
+	EXPECT_EQ(-1, light->GetValue(EKey::kBurnHours));
 }
 
 // Item files (rent, depot, mail...) store an item as a diff against its prototype.
@@ -337,7 +288,9 @@ class ObjValuesItemFile : public ::testing::Test {
 		const auto &proto = obj_proto[rnum_];
 		proto->set_type(type);
 		proto->SetPotionValues(ObjVal());
-		proto->set_val(slot, value);
+		obj_values::OldSlots slots;
+		slots[slot] = value;
+		obj_values::ConvertOldSlots(*proto, slots, nullptr);
 	}
 
 	ObjData::shared_ptr Read(std::string text) {
@@ -385,7 +338,7 @@ TEST_F(ObjValuesItemFile, AnInstanceValueRoundTripsAgainstItsPrototype) {
 // The container gets its prototype's capacity back, but not its contents.
 TEST_F(ObjValuesItemFile, AnOldDrinkSaveGetsItsCapacityFromThePrototype) {
 	SetProto(EObjType::kLiquidContainer, 0, 24);
-	obj_proto[rnum_]->set_val(1, 24);
+	obj_proto[rnum_]->SetValue(EKey::kLiquidCurrent, 24);
 	const auto flask = Read("#100711\nVals:\nLIQUID_TIMER 100\n~\n");
 	ASSERT_TRUE(flask);
 	EXPECT_EQ(24, flask->GetValue(EKey::kLiquidCapacity));
@@ -396,7 +349,7 @@ TEST_F(ObjValuesItemFile, AnOldDrinkSaveGetsItsCapacityFromThePrototype) {
 // A purse saved before the migration kept its owner in val3, which a plain container reads as its lock.
 TEST_F(ObjValuesItemFile, AnOldPurseKeepsItsOwner) {
 	SetProto(EObjType::kContainer, 1, 5);
-	obj_proto[rnum_]->set_val(2, -1);
+	obj_proto[rnum_]->SetValue(EKey::kKeyVnum, -1);
 	const auto saved_purse_rnum = system_obj::PURSE_RNUM;
 	system_obj::PURSE_RNUM = rnum_;
 	const auto purse = Read("#100711\nVal3: 4242~\n");
@@ -435,7 +388,6 @@ TEST_F(ObjValuesItemFile, AnOldComponentKeepsItsClassAndItsMob) {
 	EXPECT_EQ(5, component->GetValue(EKey::kComponentType));
 	EXPECT_EQ(static_cast<int>(EIngredientClass::kJiv), component->GetValue(EKey::kComponentClass));
 	EXPECT_EQ(4242, component->GetValue(EKey::kComponentMobVnum));
-	EXPECT_EQ(4242, component->get_val(3)) << "an instance's val3 is its mob, as before";
 
 	std::stringstream out;
 	write_one_object(out, component.get(), 0);
@@ -449,45 +401,36 @@ TEST_F(ObjValuesItemFile, AnOldComponentKeepsItsClassAndItsMob) {
 
 TEST(ObjValuesLayout, IngredientsAndCraftMaterialsMapTheirSlots) {
 	const auto rune = MakeObj(EObjType::kMagicIngredient);
-	for (size_t slot = 1; slot < 4; ++slot) {
-		rune->set_val(slot, 100 + static_cast<int>(slot));
-	}
+	Convert(rune, 0, 101, 102, 103);
 	EXPECT_EQ(101, rune->GetValue(EKey::kIngredientProto));
 	EXPECT_EQ(102, rune->GetValue(EKey::kIngredientUses));
 	EXPECT_EQ(103, rune->GetValue(EKey::kIngredientLastUse));
 
 	const auto skin = MakeObj(EObjType::kCraftMaterial);
-	for (size_t slot = 0; slot < 4; ++slot) {
-		skin->set_val(slot, 200 + static_cast<int>(slot));
-	}
+	Convert(skin, 200, 201, 202, 203);
 	EXPECT_EQ(200, skin->GetValue(EKey::kCraftLevel));
 	EXPECT_EQ(201, skin->GetValue(EKey::kIngredientProto)) << "the same key as a rune's: what it counts as";
 	EXPECT_EQ(202, skin->GetValue(EKey::kCraftStrength));
 	EXPECT_EQ(203, skin->GetValue(EKey::kCraftGrade));
 
 	const auto component = MakeObj(EObjType::kMagicComponent);
-	component->set_val(3, static_cast<int>(EIngredientClass::kTverd));
+	Convert(component, 0, 0, 0, static_cast<int>(EIngredientClass::kTverd));
 	EXPECT_EQ(static_cast<int>(EIngredientClass::kTverd), component->GetValue(EKey::kComponentClass));
-	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kMagicComponent));
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kMagicComponent, 0).has_value());
 }
 
 // A rune's val0 packed the delay between uses (bits 0-7) and the minimum level (bits 8-13).
 TEST(ObjValuesLayout, ARuneSplitsItsDelayAndLevel) {
 	const auto rune = MakeObj(EObjType::kMagicIngredient);
-	rune->SetRawVal(0, 15 | (8 << 8));
-	auto result = obj_values::ConvertSlots(*rune);
+	auto result = Convert(rune, 15 | (8 << 8), 0, 0, 0);
 	EXPECT_TRUE(result.changed);
 	EXPECT_TRUE(result.dropped.empty());
 	EXPECT_EQ(15, rune->GetValue(EKey::kIngredientDelay));
 	EXPECT_EQ(8, rune->GetValue(EKey::kIngredientLevel));
-	EXPECT_EQ(0, rune->GetRawVal(0));
-	EXPECT_FALSE(obj_values::ConvertSlots(*rune).changed) << "converted once";
 
 	// Three world runes hold 17932: delay 12, level bits 6, and bit 14 that their use never read.
 	const auto odd = MakeObj(EObjType::kMagicIngredient);
-	odd->SetRawVal(0, 17932);
-	result = obj_values::ConvertSlots(*odd);
+	result = Convert(odd, 17932, 0, 0, 0);
 	EXPECT_EQ(12, odd->GetValue(EKey::kIngredientDelay));
 	EXPECT_EQ(6, odd->GetValue(EKey::kIngredientLevel));
 	ASSERT_EQ(1u, result.dropped.size());
@@ -495,18 +438,14 @@ TEST(ObjValuesLayout, ARuneSplitsItsDelayAndLevel) {
 	EXPECT_EQ(1 << 14, result.dropped[0].value);
 
 	const auto no_level = MakeObj(EObjType::kMagicIngredient);
-	no_level->SetRawVal(0, 60);
-	obj_values::ConvertSlots(*no_level);
+	Convert(no_level, 60, 0, 0, 0);
 	EXPECT_EQ(60, no_level->GetValue(EKey::kIngredientDelay));
 	EXPECT_FALSE(no_level->HasValue(EKey::kIngredientLevel));
 }
 
 TEST(ObjValuesLayout, AContainerMapsItsSlotsByWhatItIs) {
 	const auto chest = MakeObj(EObjType::kContainer);
-	chest->set_val(0, 100);
-	chest->set_val(1, 13);
-	chest->set_val(2, 9501);
-	chest->set_val(3, 1);
+	Convert(chest, 100, 13, 9501, 1);
 	EXPECT_EQ(100, chest->GetValue(EKey::kCarryWeight));
 	EXPECT_EQ(13, chest->GetValue(EKey::kContainerFlags));
 	EXPECT_EQ(9501, chest->GetValue(EKey::kKeyVnum));
@@ -518,16 +457,12 @@ TEST(ObjValuesLayout, AContainerMapsItsSlotsByWhatItIs) {
 	corpse->SetValue(EKey::kCorpseMobVnum, -1);
 	EXPECT_TRUE(IS_CORPSE(corpse));
 	EXPECT_FALSE(IS_MOB_CORPSE(corpse));
-	EXPECT_EQ(-1, corpse->get_val(2));
-	EXPECT_EQ(1, corpse->get_val(3));
-	corpse->set_val(2, 9001);    // a trigger's old setval lands on the corpse key
-	EXPECT_EQ(9001, corpse->GetValue(EKey::kCorpseMobVnum));
+	corpse->SetValue(EKey::kCorpseMobVnum, 9001);
 	EXPECT_TRUE(IS_MOB_CORPSE(corpse));
 	EXPECT_FALSE(corpse->HasValue(EKey::kKeyVnum));
 
 	const auto purse = MakeObj(EObjType::kContainer);
 	purse->SetValue(EKey::kPurseOwner, 77);
-	EXPECT_EQ(77, purse->get_val(3));
 	EXPECT_FALSE(IS_CORPSE(purse));
 }
 
@@ -549,52 +484,30 @@ TEST(ObjValuesLayout, EverySlotKeyIsAKeyOfItsType) {
 	}
 }
 
-TEST(ObjValuesLayout, ConvertSlotsMovesNonZeroSlotsIntoKeys) {
-	obj_values::TypeLayout layout;
-	layout.type = EObjType::kOther;
-	layout.keys = {EKey::kMaxCharges, EKey::kCurCharges};
-	layout.slots[1] = EKey::kMaxCharges;
-	layout.slots[2] = EKey::kCurCharges;
-
-	const auto obj = MakeObj(EObjType::kOther);
-	obj->set_val(0, 9);    // not mapped: stays a slot
-	obj->set_val(1, 5);
-	obj->set_val(2, -1);   // negatives move too
-	obj->set_val(3, 0);
-
-	EXPECT_TRUE(obj_values::ConvertSlots(*obj, layout).changed);
-	EXPECT_EQ(5, obj->GetValue(EKey::kMaxCharges));
-	EXPECT_EQ(-1, *obj->FindValue(EKey::kCurCharges));
-	EXPECT_EQ(9, obj->get_val(0));
-	EXPECT_EQ(0, obj->get_val(1));
-	EXPECT_EQ(0, obj->get_val(2));
-
-	EXPECT_FALSE(obj_values::ConvertSlots(*obj, layout).changed) << "converted slots are zero: nothing moves twice";
-	EXPECT_EQ(5, obj->GetValue(EKey::kMaxCharges));
+TEST(ObjValuesLayout, ZoneSlotsMoveNonZeroValuesIntoKeys) {
+	const auto quiver = MakeObj(EObjType::kMagicContaner);
+	EXPECT_TRUE(Convert(quiver, 0, 5, -1, 0).changed);
+	EXPECT_EQ(5, quiver->GetValue(EKey::kArrowCapacity));
+	EXPECT_EQ(-1, *quiver->FindValue(EKey::kArrowCount)) << "negatives move too";
+	EXPECT_FALSE(quiver->HasValue(EKey::kSpell1Num));
+	EXPECT_FALSE(quiver->HasValue(EKey::kArrowCharges));
 }
 
+// An item file's own old slot, even a 0, is the item's value; the prototype's key is only what it started with.
 TEST(ObjValuesLayout, AnInstanceOldSlotBeatsTheKeyFromItsPrototype) {
-	obj_values::TypeLayout layout;
-	layout.type = EObjType::kOther;
-	layout.keys = {EKey::kCurCharges};
-	layout.slots[2] = EKey::kCurCharges;
+	const auto light = MakeObj(EObjType::kLightSource);
+	light->SetValue(EKey::kBurnHours, 10);   // inherited from the prototype
+	EXPECT_TRUE(obj_values::ConvertOldSlots(*light, {std::nullopt, std::nullopt, 4, std::nullopt}, nullptr).changed);
+	EXPECT_EQ(4, light->GetValue(EKey::kBurnHours));
 
-	const auto obj = MakeObj(EObjType::kOther);
-	obj->SetValue(EKey::kCurCharges, 10);   // inherited from the converted prototype
-	obj->set_val(2, 4);                      // the item file's own old Val2
-	EXPECT_TRUE(obj_values::ConvertSlots(*obj, layout).changed);
-	EXPECT_EQ(4, obj->GetValue(EKey::kCurCharges));
+	EXPECT_TRUE(obj_values::ConvertOldSlots(*light, {std::nullopt, std::nullopt, 0, std::nullopt}, nullptr).changed);
+	EXPECT_FALSE(light->HasValue(EKey::kBurnHours)) << "a burnt out light";
 }
 
-TEST(ObjValuesLayout, ARetiredTypeDropsSlotsWithNoKey) {
+TEST(ObjValuesLayout, SlotsMeaningNothingForTheTypeAreDropped) {
 	// A light that was once something else: OLC changed the type and left val0/val1 behind.
-	const auto light = std::make_shared<ObjData>(CObjectPrototype(42));
-	light->set_val(0, 60);
-	light->set_val(1, 999);
-	light->set_val(2, 48);
-	light->set_type(EObjType::kLightSource);
-
-	const auto result = obj_values::ConvertSlots(*light);
+	const auto light = MakeObj(EObjType::kLightSource);
+	const auto result = Convert(light, 60, 999, 48, 0);
 	EXPECT_TRUE(result.changed);
 	EXPECT_EQ(48, light->GetValue(EKey::kBurnHours));
 	ASSERT_EQ(2u, result.dropped.size());
@@ -602,30 +515,28 @@ TEST(ObjValuesLayout, ARetiredTypeDropsSlotsWithNoKey) {
 	EXPECT_EQ(60, result.dropped[0].value);
 	EXPECT_EQ(1u, result.dropped[1].slot);
 	EXPECT_EQ(999, result.dropped[1].value);
-	for (size_t i = 0; i < CObjectPrototype::VALS_COUNT; ++i) {
-		EXPECT_EQ(0, light->GetRawVal(i)) << "slot " << i;
-	}
-	EXPECT_FALSE(obj_values::ConvertSlots(*light).changed);
-}
 
-TEST(ObjValuesLayout, HandConvertedTypesAreLeftAlone) {
-	// Potions still fall back on the raw slots when a spell key is missing.
-	const auto potion = std::make_shared<ObjData>(CObjectPrototype(42));
-	potion->SetRawVal(3, 7);
-	potion->set_type(EObjType::kPotion);
-	EXPECT_FALSE(obj_values::ConvertSlots(*potion).changed);
-	EXPECT_EQ(7, potion->GetRawVal(3));
+	// A type with no layout keeps nothing.
+	const auto other = MakeObj(EObjType::kOther);
+	EXPECT_EQ(2u, Convert(other, 0, 3, 0, 7).dropped.size());
+	EXPECT_TRUE(other->get_all_values().empty());
 }
 
 TEST(ObjValuesLayout, ZeroSlotsSetNoKey) {
-	obj_values::TypeLayout layout;
-	layout.type = EObjType::kOther;
-	layout.keys = {EKey::kCurCharges};
-	layout.slots[2] = EKey::kCurCharges;
+	const auto light = MakeObj(EObjType::kLightSource);
+	EXPECT_FALSE(Convert(light, 0, 0, 0, 0).changed);
+	EXPECT_FALSE(light->HasValue(EKey::kBurnHours));
+}
 
-	const auto obj = MakeObj(EObjType::kOther);
-	EXPECT_FALSE(obj_values::ConvertSlots(*obj, layout).changed);
-	EXPECT_FALSE(obj->HasValue(EKey::kCurCharges));
+// The item reader fills an old record's missing slots from its prototype, as the old reader did.
+TEST(ObjValuesLayout, OldSlotsOfAPrototypeComeBackFromItsKeys) {
+	const auto axe = MakeObj(EObjType::kWeapon);
+	Convert(axe, 0, 7, 4, 3);
+	const auto slots = obj_values::OldSlotsOf(*axe);
+	EXPECT_EQ(0, slots[0].value_or(-100));
+	EXPECT_EQ(7, slots[1].value_or(-100));
+	EXPECT_EQ(4, slots[2].value_or(-100));
+	EXPECT_EQ(3, slots[3].value_or(-100));
 }
 
 }  // namespace obj_values_layout_test

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <mutex>
 
 namespace obj_values {
 
@@ -35,7 +36,7 @@ const std::vector<EKey> kSpellItemKeys = {
 	EKey::kMaxCharges, EKey::kCurCharges,
 };
 
-using Slots = std::array<std::optional<EKey>, CObjectPrototype::VALS_COUNT>;
+using Slots = std::array<std::optional<EKey>, kOldSlotCount>;
 
 std::vector<TypeLayout> BuildLayouts() {
 	std::vector<TypeLayout> layouts;
@@ -44,21 +45,15 @@ std::vector<TypeLayout> BuildLayouts() {
 		layout.type = type;
 		layout.keys = keys;
 		layout.slots = slots;
-		layout.slots_retired = true;
 		layouts.push_back(std::move(layout));
 	};
-	// Potions and spell items convert their old slots by hand (db.cpp), so their slots aren't mapped.
-	auto add_by_hand = [&add, &layouts](EObjType type, const std::vector<EKey> &keys) {
-		add(type, keys, {});
-		layouts.back().converted_by_hand = true;
-	};
-	add_by_hand(EObjType::kPotion, kDrinkKeys);
-	add_by_hand(EObjType::kScroll, kSpellItemKeys);
-	add_by_hand(EObjType::kWand, kSpellItemKeys);
-	add_by_hand(EObjType::kStaff, kSpellItemKeys);
+	// Potions and spell items have their old slots split by hand (ConvertOldSlots), so none is mapped.
+	add(EObjType::kPotion, kDrinkKeys, {});
+	add(EObjType::kScroll, kSpellItemKeys, {});
+	add(EObjType::kWand, kSpellItemKeys, {});
+	add(EObjType::kStaff, kSpellItemKeys, {});
 
-	// A drink container and a fountain: the liquid core. val3 (poison, freshness) is split by
-	// ConvertDrinkPoisonField (db.cpp) before ConvertSlots, as for food.
+	// A drink container and a fountain: the liquid core. val3 (poison, freshness) is split by hand.
 	for (const auto type : {EObjType::kLiquidContainer, EObjType::kFountain}) {
 		add(type, kDrinkKeys, {EKey::kLiquidCapacity, EKey::kLiquidCurrent, EKey::kLiquidType});
 	}
@@ -71,7 +66,7 @@ std::vector<TypeLayout> BuildLayouts() {
 	// A note's val0 (language) and a trap's val0/val1 (spell, hit points) were never used.
 	add(EObjType::kNote, {}, {});
 	add(EObjType::kTrap, {}, {});
-	// Food's val3 (poison, freshness) is split by ConvertDrinkPoisonField (db.cpp) before ConvertSlots.
+	// Food's val3 (poison, freshness) is split by hand.
 	add(EObjType::kFood, {EKey::kFoodFullness, EKey::kLiquidTimer, EKey::kLiquidPoison}, {EKey::kFoodFullness});
 	const std::vector<EKey> arrow_keys = {EKey::kSpell1Num, EKey::kArrowCapacity, EKey::kArrowCount, EKey::kArrowCharges};
 	const Slots arrow_slots = {EKey::kSpell1Num, EKey::kArrowCapacity, EKey::kArrowCount, EKey::kArrowCharges};
@@ -93,8 +88,8 @@ std::vector<TypeLayout> BuildLayouts() {
 		{EKey::kCarryWeight, EKey::kContainerFlags, EKey::kKeyVnum, EKey::kLockDifficulty});
 	const std::vector<EKey> book_keys = {EKey::kBookKind, EKey::kBookContent, EKey::kBookLevel, EKey::kBookSkillCap};
 	add(EObjType::kBook, book_keys, {EKey::kBookKind, EKey::kBookContent, EKey::kBookLevel, EKey::kBookSkillCap});
-	// The rune and its kin. val0 packed two values, the use delay and the minimum level: ConvertSlots
-	// splits it (SplitIngredientDelayAndLevel), so the slot itself maps to no key.
+	// The rune and its kin. val0 packed two values, the use delay and the minimum level: it is split by
+	// hand, so the slot itself maps to no key.
 	add(EObjType::kMagicIngredient,
 		{EKey::kIngredientDelay, EKey::kIngredientLevel, EKey::kIngredientProto, EKey::kIngredientUses,
 		 EKey::kIngredientLastUse},
@@ -115,7 +110,7 @@ const std::vector<TypeLayout> &Layouts() {
 	return layouts;
 }
 
-// get_val/set_val ask this on every call, so it is an array indexed by type.
+// An array indexed by type.
 constexpr size_t kTypeCount = EObjType::kCraftMaterial2 + 1;
 
 const std::array<Slots, kTypeCount> &SlotKeys() {
@@ -133,7 +128,7 @@ const std::array<Slots, kTypeCount> &SlotKeys() {
 
 std::optional<ObjVal::EValueKey> SlotKey(const EObjType type, const size_t slot) {
 	const auto index = static_cast<size_t>(type);
-	if (index >= kTypeCount || slot >= CObjectPrototype::VALS_COUNT) {
+	if (index >= kTypeCount || slot >= kOldSlotCount) {
 		return std::nullopt;
 	}
 	return SlotKeys()[index][slot];
@@ -168,9 +163,15 @@ bool IsAllowedKey(const EObjType type, const ObjVal::EValueKey key) {
 	return layout && std::find(layout->keys.begin(), layout->keys.end(), key) != layout->keys.end();
 }
 
-bool SlotsRetired(const EObjType type) {
-	const auto *layout = FindLayout(type);
-	return layout && layout->slots_retired;
+OldSlots PrototypeSlots(const int val0, const int val1, const int val2, const int val3) {
+	OldSlots slots;
+	const std::array<int, kOldSlotCount> given = {val0, val1, val2, val3};
+	for (size_t slot = 0; slot < kOldSlotCount; ++slot) {
+		if (given[slot] != 0) {
+			slots[slot] = given[slot];
+		}
+	}
+	return slots;
 }
 
 namespace {
@@ -181,56 +182,222 @@ constexpr int kIngredientDelayMask = 0xFF;
 constexpr int kIngredientLevelShift = 8;
 constexpr int kIngredientLevelMask = 0x3F;
 
-void SplitIngredientDelayAndLevel(CObjectPrototype &obj, SlotConversion &result) {
-	const int packed = obj.GetRawVal(0);
-	if (packed == 0) {
+// Sets KEY to VALUE, or removes it for a 0: a missing key reads as 0.
+void SetOrRemove(CObjectPrototype &obj, const EKey key, const int value) {
+	if (value == 0) {
+		obj.RemoveValue(key);
+	} else {
+		obj.SetValue(key, value);
+	}
+}
+
+// Takes slot SLOT out of SLOTS: what is left there at the end is dropped.
+std::optional<int> Take(OldSlots &slots, const size_t slot) {
+	const auto value = slots[slot];
+	slots[slot].reset();
+	return value;
+}
+
+void SplitIngredientDelayAndLevel(CObjectPrototype &obj, OldSlots &slots, SlotConversion &result) {
+	const auto packed = Take(slots, 0);
+	if (!packed) {
 		return;
 	}
-	if (const int delay = packed & kIngredientDelayMask) {
-		obj.SetValue(ObjVal::EValueKey::kIngredientDelay, delay);
-	}
-	if (const int level = (packed >> kIngredientLevelShift) & kIngredientLevelMask) {
-		obj.SetValue(ObjVal::EValueKey::kIngredientLevel, level);
-	}
+	SetOrRemove(obj, EKey::kIngredientDelay, *packed & kIngredientDelayMask);
+	SetOrRemove(obj, EKey::kIngredientLevel, (*packed >> kIngredientLevelShift) & kIngredientLevelMask);
 	const int used_bits = kIngredientDelayMask | (kIngredientLevelMask << kIngredientLevelShift);
-	if (const int rest = packed & ~used_bits) {
+	if (const int rest = *packed & ~used_bits) {
 		result.dropped.push_back({0, rest});
 	}
-	obj.SetRawVal(0, 0);
 	result.changed = true;
+}
+
+// Food's and a drink's val3: 1 was poison, more a freshness countdown.
+void SplitPoison(CObjectPrototype &obj, OldSlots &slots, SlotConversion &result) {
+	if (!slots[3] || *slots[3] < 0) {
+		return;
+	}
+	const int value = *Take(slots, 3);
+	if (value == 1) {
+		obj.SetValue(EKey::kLiquidPoison, 1);
+	} else if (value > 1) {
+		obj.SetValue(EKey::kLiquidTimer, value);
+	} else {
+		// An item's own 0 against its prototype's poison: it is not poisoned.
+		obj.RemoveValue(EKey::kLiquidPoison);
+		obj.RemoveValue(EKey::kLiquidTimer);
+	}
+	result.changed = true;
+}
+
+// A spell number or a charge count is any positive value; -1 and 0 meant none. The spell registry is not
+// filled yet when the world loads, so a spell is not checked: an unknown one is ignored at cast.
+void SetPositive(CObjectPrototype &obj, const EKey key, const std::optional<int> value, SlotConversion &result) {
+	if (value && *value > 0) {
+		obj.SetValue(key, *value);
+		result.changed = true;
+	}
+}
+
+bool HasAnyKey(const CObjectPrototype &obj, const std::vector<EKey> &keys) {
+	return std::any_of(keys.begin(), keys.end(), [&obj](const EKey key) { return obj.HasValue(key); });
+}
+
+// val1..val3 were the three spells. Before brewing kept its potency in a key, it overwrote val3, so an
+// item whose val3 differs from its prototype's 3rd spell was brewed (its 3rd spell was lost then).
+// Val0 of a potion, scroll, wand and staff was the item's level, which no code read: it is taken without a
+// report, as a field the type had, not a leftover of another type.
+void TakeLevel(OldSlots &slots, SlotConversion &result) {
+	if (Take(slots, 0).value_or(0) != 0) {
+		result.changed = true;
+	}
+}
+
+// An item whose keys are already there (a zone saved by a build that wrote both) keeps them; its slots
+// repeat them and are taken without a report.
+void TakeAll(OldSlots &slots, SlotConversion &result) {
+	for (size_t slot = 0; slot < kOldSlotCount; ++slot) {
+		if (Take(slots, slot).value_or(0) != 0) {
+			result.changed = true;
+		}
+	}
+}
+
+void SplitPotion(CObjectPrototype &obj, OldSlots &slots, const CObjectPrototype *proto, SlotConversion &result) {
+	TakeLevel(slots, result);
+	if (HasAnyKey(obj, {EKey::kSpell1Num, EKey::kSpell2Num, EKey::kSpell3Num, EKey::kPotionPotency})) {
+		TakeAll(slots, result);
+		return;
+	}
+	SetPositive(obj, EKey::kSpell1Num, Take(slots, 1), result);
+	SetPositive(obj, EKey::kSpell2Num, Take(slots, 2), result);
+	const auto third = Take(slots, 3);
+	if (third && *third > 0 && proto && *third != proto->GetValue(EKey::kSpell3Num)) {
+		obj.SetValue(EKey::kPotionPotency, *third);
+		result.changed = true;
+	} else {
+		SetPositive(obj, EKey::kSpell3Num, third, result);
+	}
+}
+
+// A scroll: val1..val3 the spells. A wand or staff: val1 the most charges, val2 the charges left, val3
+// the spell.
+void SplitSpellItem(CObjectPrototype &obj, OldSlots &slots, SlotConversion &result) {
+	TakeLevel(slots, result);
+	if (HasAnyKey(obj, {EKey::kSpell1Num, EKey::kSpell2Num, EKey::kSpell3Num, EKey::kMaxCharges,
+						EKey::kMakerSkill})) {
+		TakeAll(slots, result);
+		return;
+	}
+	if (obj.get_type() == EObjType::kScroll) {
+		SetPositive(obj, EKey::kSpell1Num, Take(slots, 1), result);
+		SetPositive(obj, EKey::kSpell2Num, Take(slots, 2), result);
+		SetPositive(obj, EKey::kSpell3Num, Take(slots, 3), result);
+	} else {
+		SetPositive(obj, EKey::kMaxCharges, Take(slots, 1), result);
+		SetPositive(obj, EKey::kCurCharges, Take(slots, 2), result);
+		SetPositive(obj, EKey::kSpell1Num, Take(slots, 3), result);
+	}
+}
+
+std::mutex &LoadedConversionsMutex() {
+	static std::mutex mutex;
+	return mutex;
+}
+
+std::vector<std::pair<ObjVnum, SlotConversion>> &LoadedConversions() {
+	static std::vector<std::pair<ObjVnum, SlotConversion>> conversions;
+	return conversions;
 }
 
 }  // namespace
 
-SlotConversion ConvertSlots(CObjectPrototype &obj, const TypeLayout &layout) {
+SlotConversion ConvertOldSlots(CObjectPrototype &obj, const OldSlots &slots, const CObjectPrototype *proto) {
 	SlotConversion result;
-	if (layout.converted_by_hand) {
-		return result;
+	OldSlots rest = slots;
+	switch (obj.get_type()) {
+		case EObjType::kPotion:
+			SplitPotion(obj, rest, proto, result);
+			break;
+		case EObjType::kScroll:
+		case EObjType::kWand:
+		case EObjType::kStaff:
+			SplitSpellItem(obj, rest, result);
+			break;
+		case EObjType::kFood:
+		case EObjType::kLiquidContainer:
+		case EObjType::kFountain:
+			SplitPoison(obj, rest, result);
+			break;
+		case EObjType::kMagicIngredient:
+			SplitIngredientDelayAndLevel(obj, rest, result);
+			break;
+		default:
+			break;
 	}
-	if (layout.type == EObjType::kMagicIngredient) {
-		SplitIngredientDelayAndLevel(obj, result);
-	}
-	for (size_t slot = 0; slot < layout.slots.size(); ++slot) {
-		const int value = obj.GetRawVal(slot);
-		if (value == 0) {
+	const auto *layout = FindLayout(obj.get_type());
+	for (size_t slot = 0; slot < kOldSlotCount; ++slot) {
+		if (!rest[slot]) {
 			continue;
 		}
-		if (layout.slots[slot]) {
-			obj.SetValue(*layout.slots[slot], value);
-		} else if (layout.slots_retired) {
+		const int value = *rest[slot];
+		if (layout && layout->slots[slot]) {
+			SetOrRemove(obj, *layout->slots[slot], value);
+			result.changed = true;
+		} else if (value != 0) {
 			result.dropped.push_back({slot, value});
-		} else {
-			continue;
+			result.changed = true;
 		}
-		obj.SetRawVal(slot, 0);
-		result.changed = true;
 	}
 	return result;
 }
 
-SlotConversion ConvertSlots(CObjectPrototype &obj) {
-	const auto *layout = FindLayout(obj.get_type());
-	return layout ? ConvertSlots(obj, *layout) : SlotConversion{};
+OldSlots OldSlotsOf(const CObjectPrototype &proto) {
+	OldSlots slots = {0, 0, 0, 0};
+	const auto value = [&proto](const EKey key) { return proto.GetValue(key); };
+	switch (proto.get_type()) {
+		case EObjType::kPotion:
+		case EObjType::kScroll:
+			slots = {0, value(EKey::kSpell1Num), value(EKey::kSpell2Num), value(EKey::kSpell3Num)};
+			break;
+		case EObjType::kWand:
+		case EObjType::kStaff:
+			slots = {0, value(EKey::kMaxCharges), value(EKey::kCurCharges), value(EKey::kSpell1Num)};
+			break;
+		case EObjType::kFood:
+		case EObjType::kLiquidContainer:
+		case EObjType::kFountain:
+			slots[3] = value(EKey::kLiquidPoison) ? 1 : value(EKey::kLiquidTimer);
+			break;
+		case EObjType::kMagicIngredient:
+			slots[0] = value(EKey::kIngredientDelay) | (value(EKey::kIngredientLevel) << kIngredientLevelShift);
+			break;
+		default:
+			break;
+	}
+	if (const auto *layout = FindLayout(proto.get_type())) {
+		for (size_t slot = 0; slot < kOldSlotCount; ++slot) {
+			if (layout->slots[slot]) {
+				slots[slot] = value(*layout->slots[slot]);
+			}
+		}
+	}
+	return slots;
+}
+
+void NoteLoadedConversion(const ObjVnum vnum, SlotConversion conversion) {
+	if (!conversion.changed) {
+		return;
+	}
+	const std::lock_guard<std::mutex> lock(LoadedConversionsMutex());
+	LoadedConversions().emplace_back(vnum, std::move(conversion));
+}
+
+std::vector<std::pair<ObjVnum, SlotConversion>> TakeLoadedConversions() {
+	const std::lock_guard<std::mutex> lock(LoadedConversionsMutex());
+	std::vector<std::pair<ObjVnum, SlotConversion>> taken;
+	taken.swap(LoadedConversions());
+	return taken;
 }
 
 }  // namespace obj_values

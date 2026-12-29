@@ -1,7 +1,7 @@
 // Отрава в еде и питье хранится в ключе kLiquidPoison (issue #4489, подготовка миграции obj val).
 //
-// Старое val[3] == 1 ("отравлено") при загрузке переносится в kLiquidPoison и обнуляется
-// (ConvertDrinkPoisonField). Но "съесть" проверяло сырое val[3], поэтому отравленная еда из мира
+// Старое val[3] == 1 ("отравлено") при загрузке переносится в kLiquidPoison
+// (obj_values::ConvertOldSlots). Но "съесть" проверяло сырое val[3], поэтому отравленная еда из мира
 // не травила, а заклинание "отравить" писало val[3] = 1, и питьё становилось ядовитым лишь после
 // перезагрузки предмета.
 
@@ -65,7 +65,6 @@ TEST(ObjPoisonKey, PoisonSpellStoresTheKeyOnFoodAndDrink) {
 
 		EXPECT_EQ(EStageResult::kSuccess, CastPoisonOn(obj));
 		EXPECT_GT(Poison(obj), 0) << "type " << static_cast<int>(type);
-		EXPECT_EQ(0, obj->get_val(3)) << "the raw slot is no longer written";
 	}
 }
 
@@ -96,7 +95,7 @@ class ObjPoisonKeyEat : public ::testing::Test {
 		food_->set_type(EObjType::kFood);
 		food_->set_aliases("хлеб");
 		food_->set_short_description("хлеб");
-		food_->set_val(0, 5);
+		food_->SetValue(ObjVal::EValueKey::kFoodFullness, 5);
 		PlaceObjToInventory(food_.get(), ch_.get());
 	}
 

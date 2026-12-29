@@ -1,6 +1,6 @@
-// issue.magic-items: unit tests for ConvertSpellItemToEValueKey -- the load-time migration of a
-// scroll/wand/staff prototype's legacy val[] payload into the kSpellItem* ObjVal keys. Mirrors the
-// mapping used by tools/convert_magic_items.py.
+// issue.magic-items, issue #4489: the load-time migration of a scroll/wand/staff/potion's old val0..val3
+// into the named keys (obj_values::ConvertOldSlots). Mirrors the mapping used by
+// tools/convert_magic_items.py.
 
 #include <gtest/gtest.h>
 
@@ -14,13 +14,20 @@
 
 namespace {
 
-std::shared_ptr<CObjectPrototype> make_proto(EObjType type, int v0, int v1, int v2, int v3) {
+// Converts old slots of a prototype read from a zone; true when the zone has to be saved.
+bool convert(const std::shared_ptr<CObjectPrototype> &p, int v0, int v1, int v2, int v3) {
+	return obj_values::ConvertOldSlots(*p, obj_values::PrototypeSlots(v0, v1, v2, v3), nullptr).changed;
+}
+
+std::shared_ptr<CObjectPrototype> empty_proto(EObjType type) {
 	auto p = std::make_shared<CObjectPrototype>(100600);
 	p->set_type(type);
-	p->set_val(0, v0);
-	p->set_val(1, v1);
-	p->set_val(2, v2);
-	p->set_val(3, v3);
+	return p;
+}
+
+std::shared_ptr<CObjectPrototype> make_proto(EObjType type, int v0, int v1, int v2, int v3) {
+	auto p = empty_proto(type);
+	convert(p, v0, v1, v2, v3);
 	return p;
 }
 
@@ -32,19 +39,27 @@ int key(const std::shared_ptr<CObjectPrototype> &p, ObjVal::EValueKey k) {
 
 // A scroll's val[1..3] become its three spell keys; absent (-1/0) spells stay unset.
 TEST(SpellItemConvert, ScrollSpellsToKeys) {
-	auto p = make_proto(EObjType::kScroll, 30, 28, 84, 175);
-	EXPECT_EQ(1, ConvertSpellItemToEValueKey(p.get(), true));
+	auto p = empty_proto(EObjType::kScroll);
+	const auto conversion = obj_values::ConvertOldSlots(*p, obj_values::PrototypeSlots(30, 28, 84, 175), nullptr);
+	EXPECT_TRUE(conversion.changed);
+	EXPECT_TRUE(conversion.dropped.empty()) << "val0 was the scroll's level, not a leftover";
 	EXPECT_EQ(28, key(p, ObjVal::EValueKey::kSpell1Num));
 	EXPECT_EQ(84, key(p, ObjVal::EValueKey::kSpell2Num));
 	EXPECT_EQ(175, key(p, ObjVal::EValueKey::kSpell3Num));
-	// idempotent: a second run finds the keys already present and does nothing.
-	EXPECT_EQ(0, ConvertSpellItemToEValueKey(p.get(), true));
+}
+
+// A zone saved with both the keys and the old slots keeps the keys; the slots repeat them.
+TEST(SpellItemConvert, SlotsNextToTheKeysAreTakenQuietly) {
+	auto p = make_proto(EObjType::kScroll, 30, 28, 84, 175);
+	p->SetValue(ObjVal::EValueKey::kSpell1Num, 29);
+	const auto conversion = obj_values::ConvertOldSlots(*p, obj_values::PrototypeSlots(30, 28, 84, 175), nullptr);
+	EXPECT_TRUE(conversion.dropped.empty());
+	EXPECT_EQ(29, key(p, ObjVal::EValueKey::kSpell1Num));
 }
 
 // A one-spell scroll leaves the empty slots absent.
 TEST(SpellItemConvert, ScrollSingleSpell) {
 	auto p = make_proto(EObjType::kScroll, 30, 28, -1, -1);
-	EXPECT_EQ(1, ConvertSpellItemToEValueKey(p.get(), true));
 	EXPECT_EQ(28, key(p, ObjVal::EValueKey::kSpell1Num));
 	EXPECT_LT(key(p, ObjVal::EValueKey::kSpell2Num), 0);
 	EXPECT_LT(key(p, ObjVal::EValueKey::kSpell3Num), 0);
@@ -53,7 +68,6 @@ TEST(SpellItemConvert, ScrollSingleSpell) {
 // Wand: val3 -> spell, val1 -> max charges, val2 -> current charges.
 TEST(SpellItemConvert, WandChargesAndSpellToKeys) {
 	auto p = make_proto(EObjType::kWand, 30, 20, 15, 53);
-	EXPECT_EQ(1, ConvertSpellItemToEValueKey(p.get(), true));
 	EXPECT_EQ(53, key(p, ObjVal::EValueKey::kSpell1Num));
 	EXPECT_EQ(20, key(p, ObjVal::EValueKey::kMaxCharges));
 	EXPECT_EQ(15, key(p, ObjVal::EValueKey::kCurCharges));
@@ -62,16 +76,14 @@ TEST(SpellItemConvert, WandChargesAndSpellToKeys) {
 // Staff uses the same layout as a wand.
 TEST(SpellItemConvert, StaffLikeWand) {
 	auto p = make_proto(EObjType::kStaff, 30, 10, 10, 42);
-	EXPECT_EQ(1, ConvertSpellItemToEValueKey(p.get(), true));
 	EXPECT_EQ(42, key(p, ObjVal::EValueKey::kSpell1Num));
 	EXPECT_EQ(10, key(p, ObjVal::EValueKey::kMaxCharges));
 	EXPECT_EQ(10, key(p, ObjVal::EValueKey::kCurCharges));
 }
 
-// A non-magic-item type is never touched.
-TEST(SpellItemConvert, NonSpellItemUntouched) {
+// Another type's slots never become spell keys.
+TEST(SpellItemConvert, NonSpellItemGetsNoSpells) {
 	auto p = make_proto(EObjType::kArmor, 1, 2, 3, 4);
-	EXPECT_EQ(0, ConvertSpellItemToEValueKey(p.get(), true));
 	EXPECT_LT(key(p, ObjVal::EValueKey::kSpell1Num), 0);
 }
 
@@ -104,50 +116,29 @@ TEST(SpellItemConvert, UnifiedKeyReadAliases) {
 }
 
 
-// issue.magic-items-hotfix: a drink-container/fountain liquid core lives in the kLiquid* keys; the val
-// mutators (get/set/dec/inc/add/sub_val) redirect indices 0..2 to them, so val[] is not the store.
-TEST(DrinkconLiquidCore, ValMutatorsRedirectToKeys) {
-	auto p = make_proto(EObjType::kLiquidContainer, 24, 18, 5, 0);  // set_val -> keys
+// issue.magic-items-hotfix, issue #4489: a drink container's or fountain's old val0..val2 become the
+// kLiquid* keys.
+TEST(DrinkconLiquidCore, OldSlotsBecomeKeys) {
+	auto p = make_proto(EObjType::kLiquidContainer, 24, 18, 5, 0);
 	EXPECT_EQ(24, key(p, ObjVal::EValueKey::kLiquidCapacity));
 	EXPECT_EQ(18, key(p, ObjVal::EValueKey::kLiquidCurrent));
 	EXPECT_EQ(5,  key(p, ObjVal::EValueKey::kLiquidType));
-	EXPECT_EQ(24, p->get_val(0));  // get_val reads the key
-	EXPECT_EQ(18, p->get_val(1));
-	EXPECT_EQ(5,  p->get_val(2));
 }
 
-TEST(DrinkconLiquidCore, DrinkingUpdatesTheKey) {
-	auto p = make_proto(EObjType::kFountain, 50, 50, 2, 0);
-	p->sub_val(1, 20);  // drink 20
-	EXPECT_EQ(30, p->get_val(1));
-	EXPECT_EQ(30, key(p, ObjVal::EValueKey::kLiquidCurrent));  // key is the store, kept in sync
-	p->dec_val(1);
-	EXPECT_EQ(29, key(p, ObjVal::EValueKey::kLiquidCurrent));
-}
-
-// issue #4489: a slot set to 0 stores no key, and a missing key reads as 0 (water, empty).
+// issue #4489: a slot of 0 stores no key, and a missing key reads as 0 (water, empty).
 TEST(DrinkconLiquidCore, ZeroReadsAsZero) {
 	auto p = make_proto(EObjType::kLiquidContainer, 24, 0, 0, 0);  // empty container of water
 	EXPECT_FALSE(p->HasValue(ObjVal::EValueKey::kLiquidCurrent));
 	EXPECT_FALSE(p->HasValue(ObjVal::EValueKey::kLiquidType));
 	EXPECT_EQ(0, p->GetValue(ObjVal::EValueKey::kLiquidCurrent));
-	EXPECT_EQ(0, p->get_val(1));
-	EXPECT_EQ(0, p->get_val(2));
 }
 
-TEST(DrinkconLiquidCore, NonDrinkTypeUsesValArray) {
+TEST(DrinkconLiquidCore, NonDrinkTypeGetsNoLiquidKeys) {
 	auto p = make_proto(EObjType::kArmor, 1, 2, 3, 4);
-	EXPECT_LT(key(p, ObjVal::EValueKey::kLiquidCapacity), 0);  // no liquid key created
-	EXPECT_EQ(1, p->get_val(0));                               // reads m_vals
+	EXPECT_LT(key(p, ObjVal::EValueKey::kLiquidCapacity), 0);
 }
 
-TEST(DrinkconLiquidCore, ConvertIsNoOpWhenKeysPresent) {
-	auto p = make_proto(EObjType::kLiquidContainer, 24, 18, 5, 0);  // set_val already populated the keys
-	EXPECT_FALSE(obj_values::ConvertSlots(*p).changed);
-}
-
-// issue.magic-items: a world already saved in the new format carries the payload ONLY in
-// extra_values -- the yaml serializer skips the values block for these types, so val[] stays zero.
+// issue.magic-items: a world saved in the new format carries the payload ONLY in extra_values.
 // Consumers must read the keys; reading raw val[] made every staff look discharged and every scroll
 // spell-less (mob scavengers threw such items on the floor, shops refused them, stat printed zeros).
 TEST(SpellItemAccessor, StaffLoadedFromExtraValuesOnly) {
@@ -158,7 +149,6 @@ TEST(SpellItemAccessor, StaffLoadedFromExtraValuesOnly) {
 	p->init_values_from_zone("MAX_CHARGES 1");
 	p->init_values_from_zone("CUR_CHARGES 1");
 
-	EXPECT_EQ(0, p->get_val(2)) << "raw val[] is empty for a new-format world";
 	EXPECT_EQ(28, p->GetSpellItemSpellNum(1));
 	EXPECT_EQ(1, key(p, ObjVal::EValueKey::kCurCharges));
 	EXPECT_EQ(1, key(p, ObjVal::EValueKey::kMaxCharges));
@@ -208,50 +198,32 @@ TEST(PotencyFromProto, LegacyStoredPotencyIsNotProto) {
 
 // ------------------------------------------------------------- issue #3749: пометка зон
 //
-// Возврат конвертера -- это ответ на вопрос «надо ли сохранять зону». Раньше он был
+// changed конвертера -- это ответ на вопрос «надо ли сохранять зону». Раньше он был
 // безусловной единицей, и предмет, которому мигрировать нечего, помечал свою зону на
-// каждом буте: ключей у него не появляется, guard «уже мигрировано» снова ложен, зона
-// снова в очереди. На боевом так вечно переписывались зоны 1, 40, 498, 735 и 830.
+// каждом буте. На боевом так вечно переписывались зоны 1, 40, 498, 735 и 830.
 
 TEST(MigrationMarksZone, ScrollWithNothingToMigrateDoesNotMarkZone) {
-	auto p = make_proto(EObjType::kScroll, 0, 0, 0, 0);
-	EXPECT_EQ(0, ConvertSpellItemToEValueKey(p.get(), true)) << "сохранять нечего -- метить зону незачем";
+	auto p = empty_proto(EObjType::kScroll);
+	EXPECT_FALSE(convert(p, 0, 0, 0, 0)) << "сохранять нечего -- метить зону незачем";
 	EXPECT_LT(key(p, ObjVal::EValueKey::kSpell1Num), 0) << "ключей и правда не появилось";
-	// И на следующем буте ответ тот же, иначе зона метилась бы вечно.
-	EXPECT_EQ(0, ConvertSpellItemToEValueKey(p.get(), true));
 }
 
 TEST(MigrationMarksZone, PotionWithNothingToMigrateDoesNotMarkZone) {
-	auto p = make_proto(EObjType::kPotion, 0, 0, 0, 0);
-	EXPECT_EQ(0, ConvertPotionToEValueKey(p.get(), true));
-	EXPECT_EQ(0, ConvertPotionToEValueKey(p.get(), true));
+	auto p = empty_proto(EObjType::kPotion);
+	EXPECT_FALSE(convert(p, 0, 0, 0, 0));
 }
 
-TEST(MigrationMarksZone, RealMigrationStillMarksZoneOnce) {
-	auto p = make_proto(EObjType::kPotion, 30, 28, -1, -1);
-	EXPECT_EQ(1, ConvertPotionToEValueKey(p.get(), true)) << "ключ появился -- зону сохранить надо";
+TEST(MigrationMarksZone, RealMigrationMarksZone) {
+	auto p = empty_proto(EObjType::kPotion);
+	EXPECT_TRUE(convert(p, 30, 28, -1, -1)) << "ключ появился -- зону сохранить надо";
 	EXPECT_EQ(28, key(p, ObjVal::EValueKey::kSpell1Num));
-	EXPECT_EQ(0, ConvertPotionToEValueKey(p.get(), true)) << "но ровно один раз";
 }
 
-TEST(MigrationMarksZone, LiquidCoreSeedingMarksZoneOnce) {
-	// issue #4489: засев ядра сосуда из сырого val[] делает ConvertSlots. Ключи уходят на диск, а
-	// сырые слоты обнуляются, поэтому зону метят один раз, а не на каждой загрузке (issue #3749).
-	//
-	// Воспроизводим именно загрузку мимо set_val: значения кладём, пока тип ещё не жидкостный,
-	// так они попадают в сырой val[], а ключей не появляется.
-	auto p = std::make_shared<CObjectPrototype>(100601);
-	p->set_type(EObjType::kOther);
-	p->set_val(0, 6);
-	p->set_val(1, 6);
-	p->set_val(2, 0);
-	p->set_type(EObjType::kLiquidContainer);
-	ASSERT_LT(key(p, ObjVal::EValueKey::kLiquidCapacity), 0) << "ключей до засева быть не должно";
-
-	EXPECT_TRUE(obj_values::ConvertSlots(*p).changed) << "засев есть -- зону сохранить надо";
+TEST(MigrationMarksZone, LiquidCoreSeedingMarksZone) {
+	auto p = empty_proto(EObjType::kLiquidContainer);
+	EXPECT_TRUE(convert(p, 6, 6, 0, 0)) << "засев есть -- зону сохранить надо";
 	EXPECT_EQ(6, key(p, ObjVal::EValueKey::kLiquidCapacity));
 	EXPECT_EQ(6, key(p, ObjVal::EValueKey::kLiquidCurrent));
-	EXPECT_FALSE(obj_values::ConvertSlots(*p).changed) << "но ровно один раз";
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

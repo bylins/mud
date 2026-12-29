@@ -15,6 +15,7 @@
 #include "engine/entities/room_data.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/entities_constants.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/entities/mob_limits.h"
 #include "engine/scripting/dg_scripts.h"
 #include "engine/db/description.h"
@@ -898,6 +899,7 @@ void SqliteWorldDataSource::FinalizeZoneEntities()
 	LoadObjectApplies();
 	LoadObjectSkills();
 	LoadObjectExtraValues();
+	ConvertObjectOldSlots();
 	LoadObjectTriggers();
 	LoadObjectExtraDescriptions();
 }
@@ -2164,12 +2166,13 @@ LoadedObject SqliteWorldDataSource::LoadObjectRow(sqlite3_stmt *stmt)
 	std::string val2 = GetText(stmt, 14);
 	std::string val3 = GetText(stmt, 15);
 
-	// Parse values - try as numbers
-
-	obj->set_val(0, SafeStol(val0));
-	obj->set_val(1, SafeStol(val1));
-	obj->set_val(2, SafeStol(val2));
-	obj->set_val(3, SafeStol(val3));
+	// issue #4489: old values; ConvertObjectOldSlots moves them into keys once the key sets are read.
+	const std::array<int, 4> old_slots = {static_cast<int>(SafeStol(val0)), static_cast<int>(SafeStol(val1)),
+		static_cast<int>(SafeStol(val2)), static_cast<int>(SafeStol(val3))};
+	if (old_slots != std::array<int, 4>{0, 0, 0, 0})
+	{
+		m_old_object_slots[vnum] = old_slots;
+	}
 
 	// Physical properties
 	obj->set_weight(sqlite3_column_int(stmt, 16));
@@ -2486,6 +2489,21 @@ void SqliteWorldDataSource::LoadObjectExtraValues()
 	sqlite3_finalize(stmt);
 
 	log("   Loaded %d object extra-value sets.", loaded);
+}
+
+void SqliteWorldDataSource::ConvertObjectOldSlots()
+{
+	for (const auto &[vnum, slots] : m_old_object_slots)
+	{
+		const int rnum = obj_proto.get_rnum(vnum);
+		if (rnum < 0)
+		{
+			continue;
+		}
+		const auto old_slots = obj_values::PrototypeSlots(slots[0], slots[1], slots[2], slots[3]);
+		obj_values::NoteLoadedConversion(vnum, obj_values::ConvertOldSlots(*obj_proto[rnum], old_slots, nullptr));
+	}
+	m_old_object_slots.clear();
 }
 
 void SqliteWorldDataSource::LoadObjectTriggers()
@@ -3798,15 +3816,12 @@ void SqliteWorldDataSource::SaveObjectRecord(int obj_vnum, CObjectPrototype *obj
 	sqlite3_bind_int(stmt, col++, to_underlying(obj->get_type()));
 	sqlite3_bind_int(stmt, col++, to_underlying(obj->get_material()));
 	
-	// Values (store as strings)
-	std::string val0 = std::to_string(obj->get_val(0));
-	std::string val1 = std::to_string(obj->get_val(1));
-	std::string val2 = std::to_string(obj->get_val(2));
-	std::string val3 = std::to_string(obj->get_val(3));
-	BindTextKoi(stmt, col++, val0.c_str());
-	BindTextKoi(stmt, col++, val1.c_str());
-	BindTextKoi(stmt, col++, val2.c_str());
-	BindTextKoi(stmt, col++, val3.c_str());
+	// issue #4489: value0..value3 are old data, read for conversion only; the values are in
+	// obj_extra_values.
+	for (int i = 0; i < 4; ++i)
+	{
+		BindTextKoi(stmt, col++, "0");
+	}
 	
 	// Physical properties
 	sqlite3_bind_int(stmt, col++, obj->get_weight());

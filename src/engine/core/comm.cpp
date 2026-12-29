@@ -827,7 +827,10 @@ int main_function(int argc, char **argv) {
 		int errors = GameLoader::ResaveWorld(save_target,
 			save_format ? std::string(save_format) : std::string());
 		printf("Resave finished, errors=%d\n", errors);
-		return errors == 0 ? 0 : 2;
+		// As after -P: the static destructors of a booted world run in the wrong order and crash.
+		GlobalObjects::stop_output_thread();
+		fflush(nullptr);
+		std::_Exit(errors == 0 ? 0 : 2);
 	} else if (scheck) {
 		GameLoader::BootWorld();
 		printf("Done.");

@@ -3,11 +3,11 @@
 \brief issue #4489: which named values (ObjVal keys) each object type carries.
 
 Objects used to keep their type-specific data in four raw slots val0..val3, whose meaning depended on
-the type. They are moving to named keys (ObjVal). This table is the one place that knows, per type:
+the type. They keep it in named keys (ObjVal) now. This table is the one place that knows, per type:
 - which keys an object of that type may carry -- anything else is pruned (remove_incorrect_keys);
 - which old slot became which key -- used only to convert old data (worlds, player items) into keys.
 
-Types that are not in the table carry no keys.
+Types that are not in the table carry no keys; whatever their old slots held is dropped.
 */
 
 #ifndef BYLINS_OBJ_VALUES_LAYOUT_H
@@ -19,24 +19,26 @@ Types that are not in the table carry no keys.
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace obj_values {
+
+// The number of old slots, val0..val3.
+constexpr size_t kOldSlotCount = 4;
 
 struct TypeLayout {
 	EObjType type{EObjType::kItemUndefined};
 	// Every key an object of this type may carry.
 	std::vector<ObjVal::EValueKey> keys;
 	// slots[i]: the key old slot val_i became; nullopt -- the slot meant nothing for this type, or its
-	// old data is converted by hand (the potion, spell-item and liquid converters in db.cpp).
-	std::array<std::optional<ObjVal::EValueKey>, CObjectPrototype::VALS_COUNT> slots{};
-	// The type no longer keeps anything in val0..val3: savers stop writing them, and ConvertSlots clears
-	// a slot with no key (data left from an earlier type the object had before OLC changed it).
-	bool slots_retired{false};
-	// Old slots are converted by the hand-written converters in db.cpp, which still fall back on the
-	// raw slots: ConvertSlots leaves such a type alone.
-	bool converted_by_hand{false};
+	// old data is split by hand in ConvertOldSlots (potions, spell items, poison, a rune's val0).
+	std::array<std::optional<ObjVal::EValueKey>, kOldSlotCount> slots{};
 };
+
+// Old slots val0..val3 as an old world or item file gives them. nullopt -- the file did not give the
+// slot, and the keys the object already has stay as they are.
+using OldSlots = std::array<std::optional<int>, kOldSlotCount>;
 
 struct DroppedSlot {
 	size_t slot;
@@ -45,11 +47,12 @@ struct DroppedSlot {
 
 struct SlotConversion {
 	bool changed{false};
-	// Slots of a retired type that had no key and still held something; they are cleared.
+	// Slots that meant nothing for the object's type and still held something; they are dropped.
 	std::vector<DroppedSlot> dropped;
 };
 
-// SlotKey (the key a slot moved to) is declared in obj_data.h: get_val/set_val use it.
+// The key old slot SLOT of TYPE became; nullopt -- the slot meant nothing, or it is split by hand.
+[[nodiscard]] std::optional<ObjVal::EValueKey> SlotKey(EObjType type, size_t slot);
 
 // The key named NAME as it is written in files, zones and scripts ("DICE_COUNT"); the case of the
 // letters does not matter. nullopt -- no such key.
@@ -60,18 +63,32 @@ struct SlotConversion {
 // nullptr -- the type carries no keys.
 [[nodiscard]] const TypeLayout *FindLayout(EObjType type);
 [[nodiscard]] bool IsAllowedKey(EObjType type, ObjVal::EValueKey key);
-[[nodiscard]] bool SlotsRetired(EObjType type);
 
-// Moves old slot values into their keys, for the slots the object's type maps. A non-zero raw slot
-// always means old data: once converted, the slots of such a type are zero. A key that is already
-// there is overwritten -- an instance's own old slot beats the key it got from its prototype.
-// Zero slots set no key: a missing key reads as 0. A retired type's slots with no key are cleared.
-// Run it after the hand-written converters: food's val3 (poison) is split by ConvertDrinkPoisonField.
-// A magic ingredient's val0 is split here into INGREDIENT_DELAY and INGREDIENT_LEVEL; bits above the
-// level are reported as dropped.
-SlotConversion ConvertSlots(CObjectPrototype &obj);
-// The same for an explicit layout (tests).
-SlotConversion ConvertSlots(CObjectPrototype &obj, const TypeLayout &layout);
+// The slot list of a world prototype (YAML values:, SQLite value0..3, the legacy fifth line): its zeros
+// give nothing, so keys set by extra_values or V lines stay.
+[[nodiscard]] OldSlots PrototypeSlots(int val0, int val1, int val2, int val3);
+
+// Moves old slot values into keys by the object's type, so set its type first. A given slot overwrites
+// the key it maps to -- an item's own old slot beats the key it got from its prototype -- and a given 0
+// removes it: an item file wrote a slot only when it differed from the prototype's. Split by hand:
+// - a potion's spells (val1..val3; an item whose val3 differs from PROTO's 3rd spell was brewed and
+//   val3 is its potency) and a scroll's, wand's or staff's spells and charges. Their val0 was the
+//   item's level, which nothing read: it is taken unreported. An object that already has such keys
+//   was converted before; its slots repeat them and are taken unreported too;
+// - val3 of food and drinks: 1 poison, more a freshness timer;
+// - a magic ingredient's val0: bits 0-7 the delay, bits 8-13 the minimum level; bits above are dropped.
+// A slot that means nothing for the type, or a type with no layout, is dropped if it held anything.
+// PROTO -- the item's prototype, nullptr for a prototype.
+SlotConversion ConvertOldSlots(CObjectPrototype &obj, const OldSlots &slots, const CObjectPrototype *proto);
+// The old slots PROTO had, made back from its keys (0 for a slot with no key): an old item record of
+// another type than its prototype's left out the slots equal to the prototype's.
+[[nodiscard]] OldSlots OldSlotsOf(const CObjectPrototype &proto);
+
+// The world loaders parse in parallel, and the conversions they did are logged and their zones queued
+// for saving later, at boot (ConvertObjValues). Safe to call from any thread.
+void NoteLoadedConversion(ObjVnum vnum, SlotConversion conversion);
+// The conversions noted since the last call, in no particular order.
+[[nodiscard]] std::vector<std::pair<ObjVnum, SlotConversion>> TakeLoadedConversions();
 
 }  // namespace obj_values
 

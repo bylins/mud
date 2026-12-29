@@ -89,12 +89,12 @@ TEST_F(OeditValues, ContainerFlagsAreToggled) {
 // The leftovers the boot conversion found came from type changes that kept the old values.
 TEST_F(OeditValues, ATypeChangeDropsTheValuesOfTheOldType) {
 	Obj()->SetValue(EKey::kDiceCount, 3);
-	Obj()->SetRawVal(0, 12);
+	Obj()->SetValue(EKey::kAttackType, 12);
 	d_.olc->mode = OEDIT_TYPE;
 	Type(std::to_string(static_cast<int>(EObjType::kArmor)));
 	EXPECT_EQ(EObjType::kArmor, Obj()->get_type());
 	EXPECT_FALSE(Obj()->HasValue(EKey::kDiceCount));
-	EXPECT_EQ(0, Obj()->GetRawVal(0));
+	EXPECT_FALSE(Obj()->HasValue(EKey::kAttackType));
 }
 
 TEST_F(OeditValues, ATypeWithoutValuesHasNoMenu) {
