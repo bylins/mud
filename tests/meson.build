@@ -63,6 +63,7 @@ test_sources = files(
     'obj.poison_key.cpp',
     'obj.values_layout.cpp',
     'olc.obj_values.cpp',
+    'player_items.conversion.cpp',
     'liquid.name_roundtrip.cpp',
     'spell_item_convert.cpp',
     'password.encoding.cpp',

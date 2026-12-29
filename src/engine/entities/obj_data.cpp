@@ -1173,14 +1173,21 @@ void ObjVal::inc(const ObjVal::EValueKey key, int val) {
 std::string ObjVal::print_to_file() const {
 	if (m_values.empty()) return "";
 
+	// issue #4489: sorted by name, as in zones -- the same values always give the same text (the hash
+	// map's order depends on insertion, and the crash save tells a changed file by its text).
+	std::vector<std::pair<std::string, int>> sorted;
+	for (const auto &[key, value] : m_values) {
+		std::string key_str = text_id::ToStr(text_id::kObjVals, to_underlying(key));
+		if (!key_str.empty()) {
+			sorted.emplace_back(std::move(key_str), value);
+		}
+	}
+	std::sort(sorted.begin(), sorted.end());
+
 	std::stringstream out;
 	out << "Vals:\n";
-
-	for (auto m_value : m_values) {
-		std::string key_str = text_id::ToStr(text_id::kObjVals, to_underlying(m_value.first));
-		if (!key_str.empty()) {
-			out << key_str << " " << m_value.second << "\n";
-		}
+	for (const auto &[key_str, value] : sorted) {
+		out << key_str << " " << value << "\n";
 	}
 	out << "~\n";
 

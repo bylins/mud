@@ -42,6 +42,7 @@ enum class EStateFile {
 	kUniqueMobs,       // unique_mobs.xml               : unique-mob registry (regenerable cache)
 	kDropTable,        // sets_drop_generated_table.lst : generated set-drop table (timer-reset cache)
 	kWorldEdits,       // world_edits.lst               : zones written to disk since the world's revision
+	kObjValuesConverted, // obj_values_converted        : player items converted to named values (#4489)
 	kLast_
 };
 

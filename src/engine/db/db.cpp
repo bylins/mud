@@ -469,6 +469,23 @@ void RestorePurseOwner(CObjectPrototype *obj) {
 	}
 }
 
+// issue #4489: a corpse a player carried was saved as a container on the stand-in prototype (or on
+// none) with its mob in val2 and the corpse mark 1 in val3. ConvertSlots reads those as a key and a
+// lock difficulty, so the corpse would become a locked chest. A real chest keeps its own container
+// prototype, so a container without one and with lock difficulty 1 is a corpse. Runs after ConvertSlots.
+void RestoreCorpse(CObjectPrototype *obj, const CObjectPrototype *proto) {
+	if (obj->get_type() != EObjType::kContainer
+		|| (proto && proto->get_type() == EObjType::kContainer)
+		|| obj->HasValue(ObjVal::EValueKey::kCorpse)
+		|| obj->GetValue(ObjVal::EValueKey::kLockDifficulty) != ObjData::CORPSE_INDICATOR) {
+		return;
+	}
+	obj->SetValue(ObjVal::EValueKey::kCorpse, ObjData::CORPSE_INDICATOR);
+	obj->SetValue(ObjVal::EValueKey::kCorpseMobVnum, obj->GetValue(ObjVal::EValueKey::kKeyVnum, -1));
+	obj->RemoveValue(ObjVal::EValueKey::kKeyVnum);
+	obj->RemoveValue(ObjVal::EValueKey::kLockDifficulty);
+}
+
 void ConvertObjValues() {
 	int save = 0;
 	std::set<int> marked;

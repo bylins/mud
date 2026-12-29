@@ -47,6 +47,7 @@
 #include "engine/observability/metrics.h"
 #include "utils/tracing/trace_manager.h"
 
+#include <algorithm>
 #include <unordered_map>
 
 // #3440: кэш хешей содержимого файла объектов по uid игрока. Для периодического
@@ -298,6 +299,7 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	// ValN применяются после всей записи: блок Vals заменяет весь набор ключей, а слоты типов,
 	// переехавших в ключи, пишут в ключ (issue #4489). Прочитанные до Vals, они бы им затёрлись.
 	std::array<std::optional<int>, CObjectPrototype::VALS_COUNT> vals_read;
+	bool vals_block_read = false;
 	// Далее найденные параметры присваиваем к прототипу
 	while (get_buf_lines(data, buffer)) {
 		ExtractTagFromArgument(buffer, read_line);
@@ -673,6 +675,7 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 				object->get_custom_label()->clan_abbrev = buffer;
 			} else if (!strcmp(read_line, "Vals")) {
 				*error = 63;
+				vals_block_read = true;
 				if (!object->init_values_from_file(buffer)) {
 					return object;
 				}
@@ -698,6 +701,21 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	if (object->get_type() == EObjType::kMagicComponent && vals_read[3]) {
 		object->SetValue(ObjVal::EValueKey::kComponentMobVnum, *vals_read[3]);
 		vals_read[3].reset();
+	}
+	// issue #4489: an item of another type than its prototype's (the stand-in #100 of corpses, money and
+	// old crafted armour and weapons) was written with only the slots that differed from the prototype's;
+	// the old reader took the rest from the prototype. Those slots now sit in the prototype's keys of
+	// another type and are pruned below, so an old record takes them from the prototype here. A new
+	// record carries all its keys in Vals and no ValN.
+	const bool any_val_read = std::any_of(vals_read.begin(), vals_read.end(),
+		[](const auto &v) { return v.has_value(); });
+	if (rnum >= 0 && object->get_type() != obj_proto[rnum]->get_type()
+		&& (any_val_read || !vals_block_read)) {
+		for (size_t i = 0; i < vals_read.size(); ++i) {
+			if (!vals_read[i]) {
+				vals_read[i] = obj_proto[rnum]->get_val(i);
+			}
+		}
 	}
 	for (size_t i = 0; i < vals_read.size(); ++i) {
 		if (vals_read[i]) {
@@ -734,9 +752,14 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	ConvertDrinkPoisonField(object.get(), false);   // issue.potion-hotfix: migrate player-held drink val[3]
 	ConvertPotionToEValueKey(object.get(), false);
 	ConvertSpellItemToEValueKey(object.get(), false);   // issue.magic-items: migrate held scroll/wand/staff
-	obj_values::ConvertSlots(*object);   // issue #4489: old val slots of types already moved to keys
+	// issue #4489: old val slots of types already moved to keys
+	for (const auto &drop : obj_values::ConvertSlots(*object).dropped) {
+		log("Item #%d (uid %ld): val%zu=%d means nothing for its type and is dropped",
+			object->get_vnum(), object->get_unique_id(), drop.slot, drop.value);
+	}
 	RestoreDrinkCapacity(object.get());   // issue #3691: a held drink from an old save gets its capacity back
 	RestorePurseOwner(object.get());   // issue #4489: an old purse's owner was read as a lock difficulty
+	RestoreCorpse(object.get(), rnum >= 0 ? obj_proto[rnum].get() : nullptr);   // and a corpse's mark
 	object->remove_incorrect_values_keys(object->get_type());
 	object->set_extra_flag(EObjFlag::kTicktimer);
 	// ВРЕМЕННЫЙ КОСТЫЛЬ (2026-06-19, issue #3459/#3490): краш-баг крафта (#3486) вешал
@@ -928,9 +951,12 @@ void write_one_object(std::stringstream &out, ObjData *object, int location) {
 		if (object->get_type() != p->get_type()) {
 			out << "Type: " << object->get_type() << "~\n";
 		}
-		for (int i = 0; i < 4; ++i) {
-			if (GET_OBJ_VAL(object, i) != GET_OBJ_VAL(p, i)) {
-				out << "Val" << i << ": " << GET_OBJ_VAL(object, i) << "~\n";
+		// issue #4489: a type moved to keys keeps its values in Vals below; its slots are not written.
+		if (!obj_values::SlotsRetired(object->get_type())) {
+			for (int i = 0; i < 4; ++i) {
+				if (GET_OBJ_VAL(object, i) != GET_OBJ_VAL(p, i)) {
+					out << "Val" << i << ": " << GET_OBJ_VAL(object, i) << "~\n";
+				}
 			}
 		}
 		if (object->get_weight() != p->get_weight()) {
