@@ -2303,7 +2303,7 @@ sol::object BuildScriptContextView(sol::state &lua, Script *script, long context
 		sol::object value) {
 		if (!SetScriptContextValue(script, context, key, value))
 		{
-			return luaL_error(state, "ctx.owner.context supports only string, number and boolean values");
+			return luaL_error(state, "context supports only string, number and boolean values");
 		}
 		return 0;
 	};
@@ -2803,6 +2803,12 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return BuildObjView(lua, ObjContains(handle, target), runtime);
 			}));
 		}
+		if (key == "context")
+		{
+			auto *obj = ResolveObj(handle);
+			const auto context = runtime.trigger ? runtime.trigger->context : 0;
+			return BuildScriptContextView(lua, obj ? obj->get_script().get() : nullptr, context);
+		}
 		if (key == "attachTrigger")
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object vnum) {
@@ -2940,6 +2946,13 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 					? BuildCharView(lua, LoadMobToRoom(vnum.as<int>(), ResolveLuaRoomRnum(room)), runtime)
 					: sol::make_object(lua, sol::lua_nil);
 			}));
+		}
+		if (key == "context")
+		{
+			const auto room_rnum = ResolveLuaRoomRnum(room);
+			auto *script = room_rnum != kNowhere ? world[room_rnum]->script.get() : nullptr;
+			const auto context = runtime.trigger ? runtime.trigger->context : 0;
+			return BuildScriptContextView(lua, script, context);
 		}
 		if (key == "attachTrigger")
 		{
