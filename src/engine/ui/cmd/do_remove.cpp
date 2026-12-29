@@ -1,3 +1,7 @@
+#include "gameplay/mechanics/auto_bag.h"
+#include "engine/db/world_objects.h"
+#include "gameplay/fight/pk.h"
+#include "administration/privilege.h"
 #include <fmt/format.h>
 
 #include "engine/ui/cmd/do_remove.h"
@@ -43,6 +47,122 @@ void RemoveEquipment(CharData *ch, int pos, bool skip_total) {
 	}
 }
 
+namespace {
+void RemoveToBag(CharData *ch, const char *name, ObjData *target) {
+	ItemSelection request;
+	std::string rest;
+	if (!request.Parse(ch, name, rest)) {
+		return;
+	}
+	if (!rest.empty()) {
+		SendMsgToChar("Формат: снять [количество] предмет в сумку.\r\n", ch);
+		return;
+	}
+	std::vector<std::pair<int, ObjData::shared_ptr>> selected;
+	auto add = [&](int pos) {
+		if (auto item = world_objects.get_by_raw_ptr(GET_EQ(ch, pos))) {
+			selected.emplace_back(pos, item);
+		}
+	};
+	if (request.amount) {
+		// Порядок совпадает с «снять 2.кольцо».
+		int ordinal = get_number(request.name);
+		if (ordinal <= 0 || request.name.empty()) {
+			SendMsgToChar("Укажите название предмета.\r\n", ch);
+			return;
+		}
+		for (int pos = 0; pos < EEquipPos::kNumEquipPos && static_cast<int>(selected.size()) < request.amount; ++pos) {
+			auto *obj = GET_EQ(ch, pos);
+			if (obj && obj != target && sight::CanSeeObj(ch, obj)
+				&& (isname(request.name, obj->get_aliases()) || CHECK_CUSTOM_LABEL(request.name, obj, ch))
+				&& --ordinal <= 0) {
+				add(pos);
+			}
+		}
+	} else if (request.mode == kFindIndiv) {
+		int pos;
+		if (get_object_in_equip_vis(ch, request.name, ch->equipment, &pos)) {
+			add(pos);
+		} else if (request.name == "правая") {
+			add(EEquipPos::kWield);
+		} else if (request.name == "левая") {
+			add(EEquipPos::kHold);
+		}
+	} else {
+		// Колчан снимается до лука. Саму надетую сумку оставляем на месте.
+		for (int i = EEquipPos::kNumEquipPos - 1; i >= 0; --i) {
+			auto *obj = GET_EQ(ch, i);
+			if (obj && obj != target && sight::CanSeeObj(ch, obj)
+				&& (request.mode == kFindAll || isname(request.name, obj->get_aliases())
+					|| CHECK_CUSTOM_LABEL(request.name, obj, ch))) {
+				add(i);
+			}
+		}
+	}
+	if (selected.empty()) {
+		SendMsgToChar("На вас нет подходящих вещей.\r\n", ch);
+		return;
+	}
+
+	int done = 0, full = 0;
+	const auto room = ch->in_room;
+	for (const auto &[pos, ref] : selected) {
+		if (ch->purged() || ch->in_room != room || !auto_bag::IsOpenBagOf(ch, target)) {
+			break;
+		}
+		auto *obj = ref.get();
+		if (obj == target) {
+			SendMsgToChar("Нельзя положить сумку в саму себя.\r\n", ch);
+			continue;
+		}
+		if (pos == EEquipPos::kBoths && GET_EQ(ch, EEquipPos::kQuiver)) {
+			SendMsgToChar("Сначала снимите колчан.\r\n", ch);
+			continue;
+		}
+		auto valid = [&]() {
+			if (ch->purged() || ch->in_room != room || obj->get_extracted_list() || GET_EQ(ch, pos) != obj
+				|| !auto_bag::IsOpenBagOf(ch, target)) {
+				return false;
+			}
+			const auto fit = CheckBagFit(obj, target);
+			if (fit != BagFit::kFits) {
+				if (fit == BagFit::kFull) {
+					++full;
+				}
+				act("Вы не можете положить $o3 в $O3.", false, ch, obj, target, kToChar);
+				return false;
+			}
+			if (target->get_carried_by() == ch && !privilege::IsImmortal(ch)
+				&& ch->GetCarryingWeight() + obj->get_weight() > CAN_CARRY_W(ch)) {
+				SendMsgToChar("Вы не можете нести такой вес.\r\n", ch);
+				return false;
+			}
+			return true;
+		};
+		if (!valid() || !remove_otrigger(obj, ch) || !valid()
+			|| !bloody::handle_transfer(ch, nullptr, obj, target) || !valid()
+			|| !drop_otrigger(obj, ch, kOtrigPutContainer) || !valid()
+			|| !put_otrigger(obj, ch, target) || !valid()) {
+			continue;
+		}
+		if (ch->GetEnemy() && (obj->get_type() == EObjType::kWeapon || pos == EEquipPos::kShield)) {
+			ch->setSkillCooldown(ESkill::kGlobalCooldown, 2);
+		}
+		if (UnequipChar(ch, pos, CharEquipFlags{CharEquipFlag::show_msg}) != obj) {
+			continue;
+		}
+		PlaceObjIntoObj(obj, target);
+		if (!ch->IsNpc()) {
+			ch->SetFlag(EPlrFlag::kCrashSave);
+		}
+		act("Вы сняли $o3 и положили в $O3.", false, ch, obj, target, kToChar);
+		act("$n снял$g $o3 и положил$g в $O3.", true, ch, obj, target, kToRoom | kToArenaListen);
+		++done;
+	}
+	auto_bag::ReportBatch(ch, "Снято", selected.size(), done, full);
+}
+}  // namespace
+
 void do_remove(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	int i, dotmode, found;
 	ObjData *obj;
@@ -52,6 +172,14 @@ void do_remove(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 	if (!*name) {
 		SendMsgToChar("Снять что?\r\n", ch);
+		return;
+	}
+	auto_bag::BagArgument target;
+	if (!target.Parse(ch, argument, auto_bag::Direction::kInto, 2)) {
+		return;
+	}
+	if (target.bag) {
+		RemoveToBag(ch, target.args.c_str(), target.bag.get());
 		return;
 	}
 	dotmode = ParseAllPrefix(name);

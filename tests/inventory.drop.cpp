@@ -12,6 +12,10 @@
 #include "engine/entities/room_data.h"
 #include "engine/ui/cmd/do_drop.h"
 #include "engine/ui/cmd/do_give.h"
+#include "engine/ui/cmd/do_employ.h"
+#include "engine/ui/cmd/do_equip.h"
+#include "engine/ui/cmd/do_remove.h"
+#include "gameplay/mechanics/auto_bag.h"
 #include "engine/ui/cmd/do_put.h"
 #include "utils/utils.h"
 
@@ -321,5 +325,121 @@ TEST_F(BagTransferTest, FullRecipientAndNoDropItemLeaveContentsIntact) {
 	EXPECT_EQ(item, bag->get_contains());
 	EXPECT_EQ(nullptr, recipient.carrying);
 	EXPECT_TRUE(world.back()->contents.empty());
+}
+
+class BagActionsTest : public BagTransferTest {
+ protected:
+	void SetUp() override {
+		BagTransferTest::SetUp();
+		player.set_hit(100);
+		player.SetPosition(EPosition::kStand);
+		player.set_level(kLvlImmortal);
+	}
+	ObjData *Helmet() {
+		auto *obj = Pack("шлем");
+		obj->set_type(EObjType::kArmor);
+		obj->set_wear_flag(EWearFlag::kTake);
+		obj->set_wear_flag(EWearFlag::kHead);
+		return obj;
+	}
+	void Wear(std::string args) { do_wear(&player, args.data(), 0, 0); }
+	void Remove(std::string args) { do_remove(&player, args.data(), 0, 0); }
+	void Quaff(std::string args) { do_employ(&player, args.data(), 0, SCMD_QUAFF); }
+};
+
+TEST_F(BagActionsTest, SuffixPreservesQuantityNumberAndOptionalTarget) {
+	auto_bag::BagArgument arg;
+	ASSERT_TRUE(arg.Parse(&player, "10 2 в заПас", auto_bag::Direction::kInto, 2));
+	EXPECT_EQ("10 2", arg.args);
+	EXPECT_EQ(target, arg.bag.get());
+	ASSERT_TRUE(arg.Parse(&player, "свиток Иван из кожаный", auto_bag::Direction::kFrom, 2));
+	EXPECT_EQ("свиток иван", arg.args);
+	EXPECT_EQ(bag, arg.bag.get());
+	ASSERT_TRUE(arg.Parse(&player, "2 шлем", auto_bag::Direction::kInto, 2));
+	EXPECT_EQ("2 шлем", arg.args);
+	EXPECT_FALSE(arg.bag);
+}
+
+TEST_F(BagActionsTest, InvalidBagSuffixHasNoInventoryFallback) {
+	auto_bag::BagArgument arg;
+	for (const auto *cmd : {"хлеб в", "хлеб в неизвестная", "хлеб из мешок", "хлеб в запас ещё", "хлеб в мешок в запас"}) {
+		EXPECT_FALSE(arg.Parse(&player, cmd, auto_bag::Direction::kInto, 2)) << cmd;
+	}
+	target->set_val(1, EContainerFlag::kShutted);
+	EXPECT_FALSE(arg.Parse(&player, "2 хлеб в запас", auto_bag::Direction::kInto, 2));
+}
+
+TEST_F(BagActionsTest, EquipAndRemoveDoNotUseAnInventorySlot) {
+	auto *helmet = Helmet();
+	IS_CARRYING_N(&player) = 100;
+	Wear("шлем из кожаный");
+	ASSERT_EQ(helmet, GET_EQ(&player, EEquipPos::kHead));
+	EXPECT_EQ(nullptr, helmet->get_in_obj());
+	EXPECT_EQ(2, bag->get_weight());
+	EXPECT_EQ(4, player.GetCarryingWeight());
+	Remove("шлем в запас");
+	EXPECT_EQ(nullptr, GET_EQ(&player, EEquipPos::kHead));
+	EXPECT_EQ(target, helmet->get_in_obj());
+	EXPECT_EQ(4, target->get_weight());
+	EXPECT_EQ(6, player.GetCarryingWeight());
+	EXPECT_EQ(100, player.GetCarryingQuantity());
+}
+
+TEST_F(BagActionsTest, FullOrClosedDestinationLeavesItemEquipped) {
+	auto *helmet = Helmet();
+	Wear("шлем из дорожный.сундук");
+	ASSERT_EQ(helmet, GET_EQ(&player, EEquipPos::kHead));
+	target->set_val(0, 3);
+	Remove("шлем в мешок");
+	EXPECT_EQ(helmet, GET_EQ(&player, EEquipPos::kHead));
+	target->set_val(0, 100);
+	target->set_val(1, EContainerFlag::kShutted);
+	Remove("все в запас");
+	EXPECT_EQ(helmet, GET_EQ(&player, EEquipPos::kHead));
+	Remove("все в сундук");
+	EXPECT_EQ(bag, helmet->get_in_obj());
+}
+
+TEST_F(BagActionsTest, OccupiedSlotLeavesSecondItemInSource) {
+	Helmet();
+	Helmet();
+	Wear("все.шлем из сундук");
+	ASSERT_NE(nullptr, GET_EQ(&player, EEquipPos::kHead));
+	ASSERT_NE(nullptr, bag->get_contains());
+	EXPECT_NE(GET_EQ(&player, EEquipPos::kHead), bag->get_contains());
+	EXPECT_EQ(4, bag->get_weight());
+	Remove("все в сундук");
+	EXPECT_EQ(6, bag->get_weight());
+}
+
+TEST_F(BagActionsTest, CountedRingsRoundTrip) {
+	for (int i = 0; i < 2; ++i) {
+		auto *ring = Pack("кольцо");
+		ring->set_type(EObjType::kArmor);
+		ring->set_wear_flag(EWearFlag::kTake);
+		ring->set_wear_flag(EWearFlag::kFinger);
+	}
+	Wear("2 кольцо из сундук");
+	EXPECT_GT(player.GetPosition(), EPosition::kSleep);
+	EXPECT_NE(nullptr, GET_EQ(&player, EEquipPos::kFingerR));
+	EXPECT_NE(nullptr, GET_EQ(&player, EEquipPos::kFingerL));
+	EXPECT_EQ(nullptr, bag->get_contains());
+	Remove("2 кольцо в запас");
+	EXPECT_EQ(6, target->get_weight());
+	EXPECT_EQ(nullptr, GET_EQ(&player, EEquipPos::kFingerR));
+	EXPECT_EQ(nullptr, GET_EQ(&player, EEquipPos::kFingerL));
+}
+
+TEST_F(BagActionsTest, WrongTypeOrMissingBagCannotConsumeLoosePotion) {
+	auto *wrong = Pack("зелье");
+	auto *loose = Make("зелье", EObjType::kPotion);
+	loose->set_carried_by(&player);
+	target->set_next_content(loose);
+	Quaff("зелье из сундук");
+	Quaff("зелье из запас");
+	Quaff("зелье из нет");
+	EXPECT_EQ(wrong, bag->get_contains());
+	EXPECT_EQ(&player, loose->get_carried_by());
+	EXPECT_EQ(nullptr, GET_EQ(&player, EEquipPos::kHold));
 }
 }  // namespace

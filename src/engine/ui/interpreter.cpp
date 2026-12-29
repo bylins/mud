@@ -414,6 +414,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"выбросить", EPosition::kRest, DoDrop, 0, 0 /*SCMD_DONATE */ , 300},
 		{"выследить", EPosition::kStand, do_track, 0, 0, 500},
 		{"вылить", EPosition::kStand, do_pour, 0, kScmdPour, 500},
+		{"выпить", EPosition::kRest, do_employ, 0, SCMD_QUAFF, 300},
 		{"выходы", EPosition::kRest, DoExits, 0, 0, 0},
 		{"вышвырнуть", EPosition::kFight, DoThrowout, 0, 0, 0},
 
