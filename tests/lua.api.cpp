@@ -248,6 +248,20 @@ TEST_F(LuaApiTest, ObjectContextPersistsBetweenTriggers) {
 		+ ").context.stage == nil and 1 or 0"), 1);
 }
 
+// Сохранённый context не держит Script владельца: после purge предмета он пуст, а запись -- ошибка.
+TEST_F(LuaApiTest, SavedObjectContextForgetsPurgedOwner) {
+	MakeObject();
+	auto *item = MakeExtraObject();
+	const auto id = std::to_string(item->get_uid());
+	EXPECT_EQ(RunScript("local context = mud.objById(" + id + ").context\n"
+		"context.mark = 1\n"
+		"if context.mark ~= '1' then return 4 end\n"
+		"mud.objById(" + id + "):purge()\n"
+		"if context.mark ~= nil then return 2 end\n"
+		"if context:get('mark', 'gone') ~= 'gone' then return 3 end\n"
+		"return pcall(function() context.mark = 2 end) and 5 or 1"), 1);
+}
+
 TEST_F(LuaApiTest, RoomContextPersistsBetweenTriggers) {
 	auto *room = MakeRoom();
 	auto *setter = AddPrototype(7630, 0, 0,
