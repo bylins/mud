@@ -337,7 +337,7 @@ has_lua_formatter = false
 emmylua_status = 'unused'
 
 if has_lua and get_option('lua_formatter')
-    emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']
+    emmylua_opts = ['default_library=static', 'warning_level=0', 'optimization=2']
     emmylua_opt = get_option('emmylua')
     emmylua_status = emmylua_opt
     if emmylua_opt == 'builtin'
