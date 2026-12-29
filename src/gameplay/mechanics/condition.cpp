@@ -7,8 +7,6 @@
 
 #include "engine/entities/char_data.h"
 #include "utils/utils.h"   // GET_COND
-#include "gameplay/affects/affect_data.h"   // CalcDuration, ImposeAffect
-#include "gameplay/abilities/feats.h"        // CanUseFeat, EFeat
 
 #include <algorithm>
 

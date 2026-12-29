@@ -15,14 +15,12 @@
 #include "gameplay/affects/mobile_affect_update_profiler.h"
 #include "gameplay/affects/player_affect_update_profiler.h"
 #include "engine/entities/char_player.h"
-#include "engine/db/world_characters.h"
 #include "engine/db/db.h"          // world, top_of_world (zone-wake materialization)
 #include "engine/entities/zone.h"  // zone_table
 #include "gameplay/fight/fight_hit.h"
 #include "gameplay/classes/pc_classes.h"
 #include "gameplay/mechanics/deathtrap.h"
 #include "gameplay/magic/magic.h"
-#include "gameplay/mechanics/poison.h"
 #include "gameplay/skills/death_rage.h"
 #include "engine/db/global_objects.h"
 #include "engine/core/char_equip_flags.h"

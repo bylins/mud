@@ -10,7 +10,6 @@
 #include "administration/privilege.h"
 
 #include "engine/network/descriptor_data.h"
-#include "engine/boot/boot_constants.h"
 #include "engine/db/global_objects.h"
 #include "engine/core/comm.h"
 #include "engine/entities/char_data.h"
@@ -18,7 +17,6 @@
 #include "utils/native_text.h"
 
 #include <sstream>
-#include "utils/logger.h"
 
 const int kMaxProxyConnect{50};
 

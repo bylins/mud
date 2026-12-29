@@ -5,7 +5,6 @@
 #include "administration/privilege.h"
 #include "gameplay/mechanics/minions.h"
 #include "engine/entities/char_data.h"
-#include "utils/utils_encoding.h"
 #include "utils/native_text.h"
 #include "utils/utils_string.h"
 #include "engine/ui/color.h"
@@ -17,7 +16,6 @@
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
-#include <fmt/chrono.h>
 #include <fmt/format.h>
 
 #include <ctime>

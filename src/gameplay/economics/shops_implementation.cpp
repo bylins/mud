@@ -5,7 +5,6 @@
 #include "administration/karma.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/sight.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/mechanics/identify.h"
 
 #include "engine/db/obj_prototypes.h"
@@ -14,7 +13,6 @@
 #include "utils/utils_string.h"
 #include "gameplay/mechanics/liquid.h"
 #include "engine/entities/char_data.h"
-#include "gameplay/mechanics/glory.h"
 #include "gameplay/mechanics/glory_const.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/quests/daily_quest.h"

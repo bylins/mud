@@ -4,9 +4,7 @@
 #include "engine/entities/char_data.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/clans/house.h"
-#include "gameplay/mechanics/liquid.h"
 #include "gameplay/fight/pk.h"
-#include "engine/core/utils_char_obj.inl"
 #include "utils/native_text.h"
 #include "gameplay/mechanics/auto_bag.h"
 

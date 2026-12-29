@@ -28,14 +28,12 @@
 #include "gameplay/magic/magic_utils.h"
 #include "gameplay/magic/spells.h"
 #include "utils/utils.h"
-#include "utils/logger.h"
 
 #include <fmt/format.h>
 
 #include <chrono>
 #include <climits>
 #include <map>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
