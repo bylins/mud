@@ -193,16 +193,17 @@ bool BagArgument::Parse(CharData *ch, const char *argument, Direction direction,
 	return true;
 }
 
-void ReportBatch(CharData *ch, const char *action, int selected, int done, int full) {
-	if (ch->purged() || ch->IsNpc() || selected < 2) {
+void ReportBatch(CharData *ch, const char *action, std::size_t selected, int done, int full) {
+	const int total = static_cast<int>(selected);
+	if (ch->purged() || ch->IsNpc() || total < 2) {
 		return;
 	}
-	auto message = fmt::format("{} {} из {}.", action, done, selected);
+	auto message = fmt::format("{} {} из {}.", action, done, total);
 	if (full) {
 		message += fmt::format(" Не поместилось {}.", full);
 	}
-	if (selected > done + full) {
-		message += fmt::format(" Пропущено {}.", selected - done - full);
+	if (total > done + full) {
+		message += fmt::format(" Пропущено {}.", total - done - full);
 	}
 	SendMsgToChar(message + "\r\n", ch);
 }

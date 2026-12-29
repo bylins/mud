@@ -22,7 +22,7 @@ struct BagArgument {
 	bool Parse(CharData *ch, const char *argument, Direction direction, size_t max_words = 1);
 };
 
-void ReportBatch(CharData *ch, const char *action, int selected, int done, int full = 0);
+void ReportBatch(CharData *ch, const char *action, std::size_t selected, int done, int full = 0);
 
 // target == nullptr: настройка игрока, "": принудительно в инвентарь.
 // Для явно указанной сумки нет подмены назначения при неудаче.
