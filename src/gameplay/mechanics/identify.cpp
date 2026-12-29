@@ -71,9 +71,9 @@ std::string GetBookContents(const CObjectPrototype *obj, CharData *ch) {
 	if (!obj || obj->get_type() != EObjType::kBook) {
 		return "";
 	}
-	switch (GET_OBJ_VAL(obj, 0)) {
+	switch (obj->GetValue(ObjVal::EValueKey::kBookKind)) {
 		case EBook::kSpell: {
-			const auto spell_id = static_cast<ESpell>(GET_OBJ_VAL(obj, 1));
+			const auto spell_id = static_cast<ESpell>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast) {
 				return "";
 			}
@@ -82,7 +82,7 @@ std::string GetBookContents(const CObjectPrototype *obj, CharData *ch) {
 							   MUD::Spell(spell_id).GetName(), UnavailableTail(unavailable));
 		}
 		case EBook::kSkill: {
-			const auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(obj, 1));
+			const auto skill_id = static_cast<ESkill>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (MUD::Skills().IsInvalid(skill_id)) {
 				return "";
 			}
@@ -91,21 +91,21 @@ std::string GetBookContents(const CObjectPrototype *obj, CharData *ch) {
 							   MUD::Skill(skill_id).GetName(), UnavailableTail(unavailable));
 		}
 		case EBook::kSkillUpgrade: {
-			const auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(obj, 1));
+			const auto skill_id = static_cast<ESkill>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (MUD::Skills().IsInvalid(skill_id)) {
 				return "";
 			}
 			const bool unavailable = ch && MUD::Class(ch->GetClass()).skills.IsUnavailable(skill_id);
-			if (GET_OBJ_VAL(obj, 3) > 0) {
+			if (obj->GetValue(ObjVal::EValueKey::kBookSkillCap) > 0) {
 				return fmt::format("повышает умение            : \"{}\" (максимум {}){}",
-								   MUD::Skill(skill_id).GetName(), GET_OBJ_VAL(obj, 3),
+								   MUD::Skill(skill_id).GetName(), obj->GetValue(ObjVal::EValueKey::kBookSkillCap),
 								   UnavailableTail(unavailable));
 			}
 			return fmt::format("повышает умение            : \"{}\" (не больше максимума текущего перевоплощения){}",
 							   MUD::Skill(skill_id).GetName(), UnavailableTail(unavailable));
 		}
 		case EBook::kReceipt: {
-			const int recipe = im_get_recipe(GET_OBJ_VAL(obj, 1));
+			const int recipe = im_get_recipe(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (recipe < 0) {
 				return "";
 			}
@@ -115,7 +115,7 @@ std::string GetBookContents(const CObjectPrototype *obj, CharData *ch) {
 							   imrecipes[recipe].name, UnavailableTail(unavailable));
 		}
 		case EBook::kFeat: {
-			const auto feat_id = static_cast<EFeat>(GET_OBJ_VAL(obj, 1));
+			const auto feat_id = static_cast<EFeat>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (!MUD::Feat(feat_id).IsValid()) {
 				return "";
 			}
@@ -138,9 +138,9 @@ std::string GetBookLearnLevel(const CObjectPrototype *obj, CharData *ch) {
 		return "";
 	}
 	static const char *kNever = "--";
-	switch (GET_OBJ_VAL(obj, 0)) {
+	switch (obj->GetValue(ObjVal::EValueKey::kBookKind)) {
 		case EBook::kSpell: {
-			const auto spell_id = static_cast<ESpell>(GET_OBJ_VAL(obj, 1));
+			const auto spell_id = static_cast<ESpell>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast) {
 				return "";
 			}
@@ -148,11 +148,11 @@ std::string GetBookLearnLevel(const CObjectPrototype *obj, CharData *ch) {
 				return fmt::format("уровень изучения (для вас) : {}", kNever);
 			}
 			return fmt::format("уровень изучения (для вас) : {}",
-							   CalcMinSpellLvl(ch, spell_id, GET_OBJ_VAL(obj, 2)));
+							   CalcMinSpellLvl(ch, spell_id, obj->GetValue(ObjVal::EValueKey::kBookLevel)));
 		}
 		case EBook::kSkill:
 		case EBook::kSkillUpgrade: {
-			const auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(obj, 1));
+			const auto skill_id = static_cast<ESkill>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (MUD::Skills().IsInvalid(skill_id)) {
 				return "";
 			}
@@ -160,10 +160,10 @@ std::string GetBookLearnLevel(const CObjectPrototype *obj, CharData *ch) {
 				return fmt::format("уровень изучения (для вас) : {}", kNever);
 			}
 			return fmt::format("уровень изучения (для вас) : {}",
-							   GetSkillMinLevel(ch, skill_id, GET_OBJ_VAL(obj, 2)));
+							   GetSkillMinLevel(ch, skill_id, obj->GetValue(ObjVal::EValueKey::kBookLevel)));
 		}
 		case EBook::kReceipt: {
-			const int recipe = im_get_recipe(GET_OBJ_VAL(obj, 1));
+			const int recipe = im_get_recipe(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (recipe < 0) {
 				return "";
 			}
@@ -173,10 +173,10 @@ std::string GetBookLearnLevel(const CObjectPrototype *obj, CharData *ch) {
 				return fmt::format("уровень изучения (количество ремортов) : {} (--)", kNever);
 			}
 			return fmt::format("уровень изучения (количество ремортов) : {} ({})",
-							   std::max(GET_OBJ_VAL(obj, 2), req->level), req->remort);
+							   std::max(obj->GetValue(ObjVal::EValueKey::kBookLevel), req->level), req->remort);
 		}
 		case EBook::kFeat: {
-			const auto feat_id = static_cast<EFeat>(GET_OBJ_VAL(obj, 1));
+			const auto feat_id = static_cast<EFeat>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (!MUD::Feat(feat_id).IsValid()) {
 				return "";
 			}
@@ -242,9 +242,10 @@ switch (obj->get_type()) {
 			// Пустая строка значит одно из двух: тип книги вне списка либо содержимое битое
 			// (заклинание с номером 0, рецепт, которого нет в таблице). Раньше про первое
 			// говорили игроку, а про второе молча писали в syslog -- и то, и другое нужно.
-			const int book_type = GET_OBJ_VAL(obj, 0);
+			const int book_type = obj->GetValue(ObjVal::EValueKey::kBookKind);
 			const bool known_type = book_type >= EBook::kSpell && book_type <= EBook::kFeat;
-			log("SYSERR: broken book #%d: type=%d val1=%d", GET_OBJ_VNUM(obj), book_type, GET_OBJ_VAL(obj, 1));
+			log("SYSERR: broken book #%d: type=%d content=%d", GET_OBJ_VNUM(obj), book_type,
+				obj->GetValue(ObjVal::EValueKey::kBookContent));
 			SendMsgToChar(kColorBoldRed, ch);
 			SendMsgToChar(known_type ? "СОДЕРЖИМОЕ КНИГИ НЕ ОПРЕДЕЛЕНО - сообщите Богам\r\n"
 									 : "НЕВЕРНО УКАЗАН ТИП КНИГИ - сообщите Богам\r\n", ch);

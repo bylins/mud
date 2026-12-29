@@ -913,9 +913,9 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 	switch (j->get_type()) {
 		case EObjType::kBook:
 
-			switch (GET_OBJ_VAL(j, 0)) {
+			switch (j->GetValue(ObjVal::EValueKey::kBookKind)) {
 				case EBook::kSpell: {
-					auto spell_id = static_cast<ESpell>(GET_OBJ_VAL(j, 1));
+					auto spell_id = static_cast<ESpell>(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (spell_id >= ESpell::kFirst && spell_id <= ESpell::kLast) {
 						line = fmt::format("содержит заклинание        : \"{}\"", MUD::Spell(spell_id).GetCName());
 					} else
@@ -923,7 +923,7 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 					break;
 				}
 				case EBook::kSkill: {
-					auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(j, 1));
+					auto skill_id = static_cast<ESkill>(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (MUD::Skill(skill_id).IsValid()) {
 						line = fmt::format("содержит секрет умения     : \"{}\"", MUD::Skill(skill_id).GetName());
 					} else
@@ -931,10 +931,10 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 					break;
 				}
 				case EBook::kSkillUpgrade: {
-					auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(j, 1));
+					auto skill_id = static_cast<ESkill>(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (MUD::Skills().IsValid(skill_id)) {
-						if (GET_OBJ_VAL(j, 3) > 0) {
-							line = fmt::format("повышает умение \"{}\" (максимум {})", MUD::Skill(skill_id).GetName(), GET_OBJ_VAL(j, 3));
+						if (j->GetValue(ObjVal::EValueKey::kBookSkillCap) > 0) {
+							line = fmt::format("повышает умение \"{}\" (максимум {})", MUD::Skill(skill_id).GetName(), j->GetValue(ObjVal::EValueKey::kBookSkillCap));
 						} else {
 							line = fmt::format("повышает умение \"{}\" (не больше максимума текущего перевоплощения)", MUD::Skill(skill_id).GetName());
 						}
@@ -944,7 +944,7 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 				}
 					break;
 				case EBook::kFeat: {
-					const auto feat_id = static_cast<EFeat>(GET_OBJ_VAL(j, 1));
+					const auto feat_id = static_cast<EFeat>(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (MUD::Feat(feat_id).IsValid()) {
 						line = fmt::format("содержит секрет способности : \"{}\"", MUD::Feat(feat_id).GetCName());
 					} else {
@@ -953,13 +953,13 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 				}
 					break;
 				case EBook::kReceipt: {
-					const auto recipe = im_get_recipe(GET_OBJ_VAL(j, 1));
+					const auto recipe = im_get_recipe(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (recipe >= 0) {
 						// issue.class-recipes: требования теперь per-class; класса тут нет, поэтому
 						// показываем минимальные уровень/реморт среди владеющих классов.
 						const auto [minlevel, minremort] = classes::GetRecipeMinRequirements(imrecipes[recipe].str_id);
 						if ((minlevel >= 0) && (minremort >= 0)) {
-							const auto recipelevel = std::max(GET_OBJ_VAL(j, 2), minlevel);
+							const auto recipelevel = std::max(j->GetValue(ObjVal::EValueKey::kBookLevel), minlevel);
 							line = fmt::format("содержит рецепт отвара     : \"{}\", мин. уровень изучения: {}, мин. количество ремортов: {}", imrecipes[recipe].name, recipelevel, minremort);
 						} else {
 							line = fmt::format("содержит рецепт отвара     : \"{}\" (не доступен ни одному классу)", imrecipes[recipe].name);

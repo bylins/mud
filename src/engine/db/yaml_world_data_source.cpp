@@ -332,6 +332,10 @@ std::string GetExtraValueComment(const std::string &key, int value) {
 		const std::string &n = MUD::Currency(value).GetName();
 		return (n.empty() || n == "!undefined!") ? "тип валюты" : n;
 	}
+	if (key == "BOOK_KIND") {
+		const char *n = GetBookTypeName(static_cast<EBook>(value));
+		return (n && *n) ? n : "тип книги";
+	}
 	if (key == "ATTACK_TYPE") {
 		const std::string &n = fight::GetAttackTypeDescription(value);
 		return n.empty() ? "тип атаки" : "тип атаки: " + n;
@@ -348,6 +352,9 @@ std::string GetExtraValueComment(const std::string &key, int value) {
 		{"DICE_SIDES", "граней кубика"},
 		{"ARMOR_CLASS", "изменяет AC"},
 		{"ARMOUR", "изменяет броню"},
+		{"BOOK_CONTENT", "номер заклинания, умения, рецепта или способности"},
+		{"BOOK_LEVEL", "уровень изучения (улучшение умения: и прибавка)"},
+		{"BOOK_SKILL_CAP", "предел умения (0 и меньше: предел перевоплощения)"},
 	};
 	if (const auto it = kSimpleComments.find(key); it != kSimpleComments.end()) {
 		return it->second;

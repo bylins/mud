@@ -112,7 +112,7 @@ bool IsObjsStackable(ObjData *obj_one, ObjData *obj_two) {
 			&& (obj_one->get_contains() || obj_two->get_contains()))
 		|| GET_OBJ_VNUM(obj_two) == -1
 		|| (obj_one->get_type() == EObjType::kBook
-			&& GET_OBJ_VAL(obj_one, 1) != GET_OBJ_VAL(obj_two, 1))
+			&& obj_one->GetValue(ObjVal::EValueKey::kBookContent) != obj_two->GetValue(ObjVal::EValueKey::kBookContent))
 		|| !IsLabelledObjsStackable(obj_one, obj_two)) {
 		return false;
 	}

@@ -78,7 +78,11 @@ class ObjVal {
 		kDiceSides = 28,       // weapon: sides of each damage die (was val[2])
 		kAttackType = 29,      // weapon: attack type, fight message and damage source (was val[3])
 		kArmorClass = 30,      // armour: AC change (was val[0])
-		kArmour = 31           // armour: armour (damage absorption) (was val[1])
+		kArmour = 31,          // armour: armour (damage absorption) (was val[1])
+		kBookKind = 32,        // book: EBook kind (was val[0])
+		kBookContent = 33,     // book: spell, skill, recipe or feat number, by kind (was val[1])
+		kBookLevel = 34,       // book: level to learn; an upgrade book also adds this much skill (was val[2])
+		kBookSkillCap = 35     // upgrade book: skill cap, 0 or less means the remort cap (was val[3])
 	};
 
 	// issue.potion-hotfix: fixed-point scale for kPotionBrewRoll. The stored int is

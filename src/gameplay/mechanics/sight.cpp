@@ -1287,7 +1287,7 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 		} else if (object->get_type() == EObjType::kBook && !GetBookContents(object, ch).empty()) {
 			// issue #3877: осмотр книги не говорил о ней ничего -- что внутри, знало только
 			// опознание. Заголовок берём из общего справочника типов книг.
-			out = fmt::format("{}.\r\n{}", GetBookTypeName(static_cast<EBook>(GET_OBJ_VAL(object, 0))),
+			out = fmt::format("{}.\r\n{}", GetBookTypeName(static_cast<EBook>(object->GetValue(ObjVal::EValueKey::kBookKind))),
 							  GetBookContents(object, ch));
 		} else if (object->get_type() != EObjType::kLiquidContainer) {
 			out = "Вы не видите ничего необычного.";

@@ -207,6 +207,32 @@ TEST(ObjValuesLayout, ArmourKeepsNegativeArmour) {
 	EXPECT_EQ(2u, result.dropped[0].slot);
 }
 
+// issue #4489, step 4: books.
+TEST(ObjValuesLayout, ABookMovesAllFourSlotsIntoKeys) {
+	// As 27266 in the world: an upgrade book with the remort cap (-1).
+	const auto book = std::make_shared<ObjData>(CObjectPrototype(42));
+	book->set_val(0, EBook::kSkillUpgrade);
+	book->set_val(1, 181);
+	book->set_val(2, 5);
+	book->set_val(3, -1);
+	book->set_type(EObjType::kBook);
+
+	const auto result = obj_values::ConvertSlots(*book);
+	EXPECT_TRUE(result.changed);
+	EXPECT_TRUE(result.dropped.empty());
+	EXPECT_EQ(EBook::kSkillUpgrade, book->GetValue(EKey::kBookKind));
+	EXPECT_EQ(181, book->GetValue(EKey::kBookContent));
+	EXPECT_EQ(5, book->GetValue(EKey::kBookLevel));
+	EXPECT_EQ(-1, book->GetValue(EKey::kBookSkillCap));
+	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kBook));
+
+	// A spell book's kind is 0: no key, and a missing key reads as a spell book.
+	const auto spell_book = MakeObj(EObjType::kBook);
+	spell_book->set_val(0, EBook::kSpell);
+	EXPECT_FALSE(spell_book->HasValue(EKey::kBookKind));
+	EXPECT_EQ(EBook::kSpell, spell_book->GetValue(EKey::kBookKind));
+}
+
 TEST(ObjValuesLayout, EnchantDiceTouchOnlyWeapons) {
 	ObjectEnchant::enchant ench;
 	ench.ndice_ = 1;

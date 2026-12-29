@@ -78,6 +78,8 @@ std::vector<TypeLayout> BuildLayouts() {
 	for (const auto type : {EObjType::kArmor, EObjType::kLightArmor, EObjType::kMediumArmor, EObjType::kHeavyArmor}) {
 		add(type, {EKey::kArmorClass, EKey::kArmour}, {EKey::kArmorClass, EKey::kArmour});
 	}
+	const std::vector<EKey> book_keys = {EKey::kBookKind, EKey::kBookContent, EKey::kBookLevel, EKey::kBookSkillCap};
+	add(EObjType::kBook, book_keys, {EKey::kBookKind, EKey::kBookContent, EKey::kBookLevel, EKey::kBookSkillCap});
 	return layouts;
 }
 

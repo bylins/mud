@@ -231,7 +231,7 @@ void generate_book_upgrd(ObjData *obj) {
 	auto skill_id = skill_list[number(0, static_cast<int>(skill_list.size()) - 1)];
 	std::string book_name = MUD::Skill(skill_id).name;
 
-	obj->set_val(1, to_underlying(skill_id));
+	obj->SetValue(ObjVal::EValueKey::kBookContent, to_underlying(skill_id));
 	obj->set_aliases("книга секретов умения: " + book_name);
 	obj->set_short_description("книга секретов умения: " + book_name);
 	obj->set_description("Книга секретов умения: " + book_name + " лежит здесь.");

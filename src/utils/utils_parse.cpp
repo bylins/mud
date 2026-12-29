@@ -90,6 +90,10 @@ void InitObjVals() {
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kAttackType), "ATTACK_TYPE");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArmorClass), "ARMOR_CLASS");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArmour), "ARMOUR");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookKind), "BOOK_KIND");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookContent), "BOOK_CONTENT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookLevel), "BOOK_LEVEL");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookSkillCap), "BOOK_SKILL_CAP");
 }
 
 ///
