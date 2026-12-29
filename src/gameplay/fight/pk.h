@@ -14,6 +14,7 @@
 #ifndef _PVP_H_
 #define _PVP_H_
 
+#include <map>
 #include <memory>
 
 #include <string>
