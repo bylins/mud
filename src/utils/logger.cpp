@@ -16,6 +16,7 @@
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <fmt/chrono.h>
 #include <fmt/format.h>
 
 #include <ctime>
