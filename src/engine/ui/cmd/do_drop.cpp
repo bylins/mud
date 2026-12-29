@@ -1,9 +1,6 @@
 #include "engine/ui/cmd/do_drop.h"
 #include "engine/db/world_objects.h"
 #include "gameplay/mechanics/auto_bag.h"
-#include "gameplay/mechanics/sight.h"
-#include "gameplay/clans/house.h"
-#include "utils/utils_parse.h"
 #include "gameplay/magic/magic.h"   // issue.obj-affects: RunObjAffectTrigger
 
 #include "engine/entities/char_data.h"
@@ -16,8 +13,6 @@
 #include "engine/db/global_objects.h"
 #include "utils/utils_string.h"
 
-#include <charconv>
-#include <vector>
 #include <fmt/format.h>
 
 extern ObjData::shared_ptr CreateCurrencyObj(long quantity);
@@ -132,10 +127,7 @@ void PerformDrop(CharData *ch, ObjData *obj, ObjData *source) {
 		if (!source) {
 			return obj->get_carried_by() == ch && !obj->get_in_obj();
 		}
-		return !source->get_extracted_list() && obj->get_in_obj() == source
-			&& (source->get_carried_by() == ch || source->get_worn_by() == ch)
-			&& source->get_type() == EObjType::kContainer
-			&& !IS_SET(GET_OBJ_VAL(source, 1), EContainerFlag::kShutted)
+		return obj->get_in_obj() == source && auto_bag::IsOpenBagOf(ch, source)
 			&& !ROOM_FLAGGED(room, ERoomFlag::kNoItem);
 	};
 	if (!valid() || !drop_otrigger(obj, ch, kOtrigDropInroom) || !valid()
@@ -165,57 +157,14 @@ void PerformDrop(CharData *ch, ObjData *obj, ObjData *source) {
 	}
 }
 
-namespace {
-std::vector<ObjData::shared_ptr> SelectDropItems(CharData *ch, ObjData *first, std::string what, int mode, int amount) {
-	// Сохраняем выбор до первого триггера: он может изменить и следующий элемент списка.
-	std::vector<ObjData::shared_ptr> selected;
-	int ordinal = mode == kFindIndiv ? get_number(what) : 1;
-	if (ordinal < 1 || what.empty()) {
-		return selected;
-	}
-	for (auto *obj = first; obj; obj = obj->get_next_content()) {
-		if (obj->get_extracted_list() || !sight::CanSeeObj(ch, obj)) {
-			continue;
-		}
-		if (mode != kFindAll && !isname(what, obj->get_aliases()) && !CHECK_CUSTOM_LABEL(what, obj, ch)) {
-			continue;
-		}
-		if (ordinal > 1) {
-			--ordinal;
-			continue;
-		}
-		if (auto ref = world_objects.get_by_raw_ptr(obj)) {
-			selected.push_back(ref);
-			if (mode == kFindIndiv && --amount == 0) {
-				break;
-			}
-		}
-	}
-	return selected;
-}
-}  // namespace
-
 void DoDrop(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	std::string remains;
-	auto what = utils::ExtractFirstArgumentLower(argument, remains);
-	if (what.empty()) {
-		SendMsgToChar("Что вы хотите бросить?\r\n", ch);
+	ItemSelection request;
+	if (!request.Parse(ch, argument, remains)) {
 		return;
 	}
-
-	int amount = 1;
-	const bool counted = is_number(what);
-	if (counted) {
-		if (std::from_chars(what.data(), what.data() + what.size(), amount).ec != std::errc{} || amount < 1) {
-			SendMsgToChar("Укажите положительное количество предметов.\r\n", ch);
-			return;
-		}
-		what = utils::ExtractFirstArgumentLower(remains, remains);
-		if (what.empty()) {
-			SendMsgToChar(fmt::format("Бросить {} чего?\r\n", amount), ch);
-			return;
-		}
-	}
+	const auto &what = request.name;
+	const int amount = request.amount;
 
 	// Сначала разбираем всю команду. Ошибка в «все из ...» не должна опустошить инвентарь.
 	ObjData::shared_ptr source;
@@ -240,7 +189,7 @@ void DoDrop(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 		}
 	}
 
-	if (counted && !source) {
+	if (amount && !source) {
 		if (!str_cmp("coins", what) || !str_cmp("coin", what) || !str_cmp("кун", what) || !str_cmp("денег", what)) {
 			if (MUD::Currency(currencies::kGoldVnum).IsObjectable()) {
 				PerformDropGold(ch, amount);
@@ -255,24 +204,14 @@ void DoDrop(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 		}
 	}
 
-	const auto mode = ParseAllPrefix(what);
-	if (counted && mode != kFindIndiv) {
-		SendMsgToChar("Укажите количество или «все».\r\n", ch);
-		return;
-	}
-	if (mode == kFindAlldot && what.empty()) {
-		SendMsgToChar("Укажите тип предметов после «все.».\r\n", ch);
-		return;
-	}
-
 	auto *items = source ? source->get_contains() : ch->carrying;
-	const auto selected = SelectDropItems(ch, items, what, mode, amount);
+	const auto selected = request.Collect(ch, items);
 	if (selected.empty()) {
 		if (source) {
 			SendMsgToChar("В этой сумке нет подходящих вещей.\r\n", ch);
-		} else if (mode == kFindAll) {
+		} else if (request.mode == kFindAll) {
 			SendMsgToChar("А у вас ничего и нет.\r\n", ch);
-		} else if (counted && currencies::FindBySearch(what)) {
+		} else if (amount && currencies::FindBySearch(what)) {
 			SendMsgToChar("Эту валюту нельзя бросить на землю.\r\n", ch);
 		} else {
 			SendMsgToChar(fmt::format("У вас нет '{}'.\r\n", what), ch);

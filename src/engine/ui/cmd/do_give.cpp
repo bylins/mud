@@ -2,7 +2,11 @@
 
 #include "engine/entities/char_data.h"
 #include "administration/privilege.h"
-#include "gameplay/mechanics/sight.h"
+#include "engine/core/obj_handler.h"
+#include "engine/db/world_characters.h"
+#include "gameplay/mechanics/auto_bag.h"
+#include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/named_stuff.h"
 #include "utils/grammar/declensions.h"
 #include "gameplay/mechanics/minions.h"
 #include "engine/db/world_objects.h"
@@ -39,7 +43,19 @@ void LogGiveCurrency(CharData *ch, CharData *vict, const currencies::CurrencyInf
 
 } // namespace
 
-void perform_give(CharData *ch, CharData *vict, ObjData *obj) {
+void perform_give(CharData *ch, CharData *vict, ObjData *obj, ObjData *source) {
+	const auto room = ch->in_room;
+	auto valid = [&]() {
+		if (ch->purged() || vict->purged() || ch->in_room != room || vict->in_room != room
+			|| obj->get_extracted_list()) {
+			return false;
+		}
+		return source ? obj->get_in_obj() == source && auto_bag::IsOpenBagOf(ch, source)
+					  : obj->get_carried_by() == ch && !obj->get_in_obj();
+	};
+	if (!valid()) {
+		return;
+	}
 	if (!bloody::handle_transfer(ch, vict, obj))
 		return;
 	if (ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoItem) && !privilege::IsGod(ch)) {
@@ -60,25 +76,36 @@ void perform_give(CharData *ch, CharData *vict, ObjData *obj) {
 			   CMP, kLvlGod, SYSLOG, true);
 		return;
 	}
-	if (obj->has_flag(EObjFlag::kNodrop)) {
-		act("Вы не можете передать $o3!", false, ch, obj, nullptr, kToChar);
+	auto can_receive = [&]() {
+		if (obj->has_flag(EObjFlag::kNodrop)) {
+			act("Вы не можете передать $o3!", false, ch, obj, nullptr, kToChar);
+			return false;
+		}
+		if (IsInventoryFull(vict)) {
+			act("У $N1 заняты руки.", false, ch, nullptr, vict, kToChar);
+			return false;
+		}
+		if (!privilege::IsImmortal(vict) && obj->get_weight() + vict->GetCarryingWeight() > CAN_CARRY_W(vict)) {
+			act("$E не может нести такой вес.", false, ch, nullptr, vict, kToChar);
+			return false;
+		}
+		// PlaceObjToInventory сбрасывает неподходящую вещь на пол. При выдаче из сумки оставляем её внутри.
+		if (source && (invalid_anti_class(vict, obj) || NamedStuff::check_named(vict, obj, false))) {
+			act("$E не может принять $o3.", false, ch, obj, vict, kToChar);
+			return false;
+		}
+		return true;
+	};
+	if (!can_receive()) {
 		return;
 	}
-	if (vict->GetCarryingQuantity() >= CAN_CARRY_N(vict) && !privilege::IsImmortal(vict)) {
-		act("У $N1 заняты руки.", false, ch, nullptr, vict, kToChar);
+	if (!give_otrigger(obj, ch, vict) || !valid() || !receive_mtrigger(vict, ch, obj)) {
+		if (valid()) {
+			act("$E не хочет иметь дело с этой вещью.", false, ch, nullptr, vict, kToChar);
+		}
 		return;
 	}
-	if (obj->get_weight() + vict->GetCarryingWeight() > CAN_CARRY_W(vict) && !privilege::IsImmortal(vict)) {
-		act("$E не может нести такой вес.", false, ch, nullptr, vict, kToChar);
-		return;
-	}
-	if (!give_otrigger(obj, ch, vict)) {
-		act("$E не хочет иметь дело с этой вещью.", false, ch, nullptr, vict, kToChar);
-		return;
-	}
-
-	if (!receive_mtrigger(vict, ch, obj)) {
-		act("$E не хочет иметь дело с этой вещью.", false, ch, nullptr, vict, kToChar);
+	if (!valid() || !can_receive()) {
 		return;
 	}
 
@@ -86,11 +113,14 @@ void perform_give(CharData *ch, CharData *vict, ObjData *obj) {
 	act("$n дал$g вам $o3.", false, ch, obj, vict, kToVict);
 	act("$n дал$g $o3 $N2.", true, ch, obj, vict, kToNotVict | kToArenaListen);
 
-	if (!world_objects.get_by_raw_ptr(obj)) {
-		return;    // object has been removed from world during script execution.
+	if (source) {
+		RemoveObjFromObj(obj);
+		if (!ch->IsNpc()) {
+			ch->SetFlag(EPlrFlag::kCrashSave);
+		}
+	} else {
+		RemoveObjFromChar(obj);
 	}
-
-	RemoveObjFromChar(obj);
 	PlaceObjToInventory(obj, vict);
 
 	// передача объектов-денег и кошельков
@@ -179,93 +209,76 @@ void perform_give_currency(CharData *ch, CharData *vict, const currencies::Curre
 }
 
 void PerformGiveCommand(CharData *ch, char *argument, const GiveVictFinder &find_vict) {
-	CharData *vict;
-	ObjData *obj, *next_obj;
-
-	std::string remains;
-	std::string what = utils::ExtractFirstArgumentLower(argument, remains);
-
-	if (what.empty()) {
-		SendMsgToChar("Дать что и кому?\r\n", ch);
+	ItemSelection request;
+	std::string rest;
+	if (!request.Parse(ch, argument, rest)) {
+		return;
+	}
+	const auto first = utils::ExtractFirstArgumentLower(rest, rest);
+	const auto second = utils::ExtractFirstArgumentLower(rest, rest);
+	const auto third = utils::ExtractFirstArgumentLower(rest, rest);
+	auto from = [](const std::string &s) { return s == "из" || s == "from"; };
+	std::string recipient = first;
+	ObjData::shared_ptr source;
+	if (from(first) || !second.empty()) {
+		// «дать нож из сумка Иван» и «дать нож Иван из сумка».
+		if (third.empty() || !rest.empty() || from(first) == from(second)) {
+			SendMsgToChar("Формат: дать [количество] предмет персонаж [из сумки].\r\n", ch);
+			return;
+		}
+		recipient = from(first) ? third : first;
+		source = world_objects.get_by_raw_ptr(auto_bag::FindOpenBag(ch, from(first) ? second : third));
+		if (!source) {
+			return;
+		}
+	}
+	auto *vict = find_vict(ch, recipient);
+	if (!vict || vict == ch || vict->in_room != ch->in_room) {
 		return;
 	}
 
-	if (is_number(what.c_str())) {
-		auto amount = std::stoi(what);
-		what = utils::ExtractFirstArgumentLower(remains, remains);
+	const auto &what = request.name;
+	if (request.amount && !source) {
 		if (utils::IsAbbr("coin", what.c_str()) || utils::IsAbbr("кун", what.c_str()) || !str_cmp("денег", what)) {
-			// Куны слушаются конфига, как и прочие валюты.
-			if (!MUD::Currency(currencies::kGoldVnum).IsGiveable()) {
+			if (MUD::Currency(currencies::kGoldVnum).IsGiveable()) {
+				perform_give_gold(ch, vict, request.amount);
+			} else {
 				SendMsgToChar("Эту валюту нельзя передать другому.\r\n", ch);
-			} else if ((vict = find_vict(ch, utils::ExtractFirstArgumentLower(remains))) != nullptr) {
-				perform_give_gold(ch, vict, amount);
 			}
 			return;
 		}
 		if (const auto *cur = currencies::FindBySearch(what); cur && cur->IsGiveable()) {
-			if ((vict = find_vict(ch, utils::ExtractFirstArgumentLower(remains))) != nullptr) {
-				perform_give_currency(ch, vict, *cur, amount);
-			}
+			perform_give_currency(ch, vict, *cur, request.amount);
 			return;
 		}
-		if (what.empty()) {
-			SendMsgToChar(fmt::format("Чего {} вы хотите дать?\r\n", amount), ch);
-		} else if (!(vict = find_vict(ch, remains))) {
-			return;
-		} else if (!(obj = get_obj_in_list_vis(ch, what, ch->carrying))) {
-			if (const auto *cur = currencies::FindBySearch(what); cur && !cur->IsGiveable()) {
-				SendMsgToChar("Эту валюту нельзя передать другому.\r\n", ch);
-			} else {
-				SendMsgToChar(fmt::format("У вас нет '{}'.\r\n", what), ch);
-			}
-		} else {
-			while (obj && amount--) {
-				next_obj = get_obj_in_list_vis(ch, what, obj->get_next_content());
-				perform_give(ch, vict, obj);
-				obj = next_obj;
-			}
-		}
-		return;
 	}
 
-	if (!(vict = find_vict(ch, utils::ExtractFirstArgumentLower(remains)))) {
-		return;
-	}
-	auto dotmode = ParseAllPrefix(what);
-	if (dotmode == kFindIndiv) {
-		if (!(obj = get_obj_in_list_vis(ch, what, ch->carrying))) {
+	const auto selected = request.Collect(ch, source ? source->get_contains() : ch->carrying);
+	if (selected.empty()) {
+		if (source) {
+			SendMsgToChar("В этой сумке нет подходящих вещей.\r\n", ch);
+		} else if (request.amount && currencies::FindBySearch(what)) {
+			SendMsgToChar("Эту валюту нельзя передать другому.\r\n", ch);
+		} else if (request.mode == kFindAll) {
+			SendMsgToChar("У вас ведь ничего нет.\r\n", ch);
+		} else {
 			SendMsgToChar(fmt::format("У вас нет '{}'.\r\n", what), ch);
-		} else {
-			perform_give(ch, vict, obj);
 		}
 		return;
 	}
 
-	if (dotmode == kFindAlldot && what.empty()) {
-		SendMsgToChar("Дать \"все\" какого типа предметов?\r\n", ch);
-		return;
-	}
-	if (!ch->carrying) {
-		SendMsgToChar("У вас ведь ничего нет.\r\n", ch);
-		return;
-	}
-
-	bool has_items = false;
-	for (obj = ch->carrying; obj; obj = next_obj) {
-		next_obj = obj->get_next_content();
-		if (obj->get_extracted_list()) {
+	// Скрипт получения может удалить адресата или переместить его в другую комнату.
+	const auto keep_vict = character_list.get_character_by_address(vict);
+	const auto room = ch->in_room;
+	for (const auto &item : selected) {
+		if (ch->purged() || vict->purged() || ch->in_room != room || vict->in_room != room) {
+			break;
+		}
+		if (source && item->get_type() == EObjType::kMoney) {
+			SendMsgToChar("Передавайте деньги отдельно, указав сумму и получателя.\r\n", ch);
 			continue;
 		}
-		if (sight::CanSeeObj(ch, obj)
-			&& (dotmode == kFindAll
-				|| isname(what, obj->get_aliases())
-				|| CHECK_CUSTOM_LABEL(what.c_str(), obj, ch))) {
-			perform_give(ch, vict, obj);
-			has_items = true;
-		}
-	}
-	if (!has_items) {
-		SendMsgToChar(fmt::format("У вас нет '{}'.\r\n", what), ch);
+		perform_give(ch, vict, item.get(), source.get());
 	}
 }
 

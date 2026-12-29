@@ -148,6 +148,11 @@ void SetMode(CharData *ch, std::string label) {
 		found.state == State::kReady ? "" : " Добыча пойдет в инвентарь, если там есть место."), ch);
 }
 
+bool IsOpenBagOf(CharData *ch, ObjData *bag) {
+	return bag && !bag->get_extracted_list() && !bag->get_in_obj() && IsBag(bag) && !Closed(bag)
+		&& (bag->get_carried_by() == ch || bag->get_worn_by() == ch);
+}
+
 ObjData *FindOpenBag(CharData *ch, const std::string &name) {
 	const auto found = Find(ch, Key(name));
 	if (found.state != State::kReady) {

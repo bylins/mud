@@ -1,5 +1,11 @@
 #include <fmt/format.h>
 
+#include "engine/ui/cmd/do_put.h"
+#include "engine/core/obj_handler.h"
+#include "administration/privilege.h"
+#include "gameplay/mechanics/auto_bag.h"
+#include "utils/utils_string.h"
+
 #include "gameplay/mechanics/depot.h"
 #include "gameplay/mechanics/inventory.h"
 #include "engine/core/target_resolver.h"
@@ -25,7 +31,24 @@ ObjData::shared_ptr MakeMoneyObj(long amount, int vnum) {
 // чтобы словить невозможность положить в клан-сундук,
 // иначе при пол все сун будет спам на каждый предмет, мол низя
 // 0 - все ок, 1 - нельзя положить и дальше не обрабатывать (для кланов), 2 - нельзя положить и идти дальше
-int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
+int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont, ObjData *source = nullptr) {
+	const auto room = ch->in_room;
+	auto can_repack = [&]() {
+		if (ch->purged() || ch->in_room != room || obj->get_extracted_list() || obj->get_in_obj() != source
+			|| !auto_bag::IsOpenBagOf(ch, source) || !auto_bag::IsOpenBagOf(ch, cont) || source == cont) {
+			return false;
+		}
+		// Вес инвентаря растёт только при переносе из надетой сумки в переносимую.
+		if (source->get_worn_by() == ch && cont->get_carried_by() == ch && !privilege::IsImmortal(ch)
+			&& ch->GetCarryingWeight() + obj->get_weight() > CAN_CARRY_W(ch)) {
+			SendMsgToChar("Вы не можете нести такой вес.\r\n", ch);
+			return false;
+		}
+		return true;
+	};
+	if (source && !can_repack()) {
+		return 2;
+	}
 	if (!bloody::handle_transfer(ch, nullptr, obj.get(), cont)) {
 		return 2;
 	}
@@ -85,11 +108,21 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 	else {
 		ObjData *temp = nullptr;
 
-		if (!drop_otrigger(obj.get(), ch, kOtrigPutContainer)) {
+		if (!drop_otrigger(obj.get(), ch, kOtrigPutContainer)
+			|| (source && (!can_repack() || CheckBagFit(obj.get(), cont) != BagFit::kFits))
+			|| !put_otrigger(obj.get(), ch, cont)
+			|| (source && (!can_repack() || CheckBagFit(obj.get(), cont) != BagFit::kFits))) {
 			return 2;
 		}
-		if (!put_otrigger(obj.get(), ch, cont)) {
-			return 2;
+		if (source) {
+			RemoveObjFromObj(obj.get());
+			PlaceObjIntoObj(obj.get(), cont);
+			if (!ch->IsNpc()) {
+				ch->SetFlag(EPlrFlag::kCrashSave);
+			}
+			act("Вы переложили $o3 в $O3.", false, ch, obj.get(), cont, kToChar);
+			act("$n переложил$g $o3 в $O3.", true, ch, obj.get(), cont, kToRoom | kToArenaListen);
+			return 0;
 		}
 		RemoveObjFromChar(obj.get());
 		// чтобы там по 1 куне гор не было, чару тож возвращается на счет, а не в инвентарь кучкой
@@ -132,6 +165,50 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 		return 0;
 	}
 	return 2;
+}
+
+void DoRepack(CharData *ch, char *argument, int, int) {
+	std::string rest;
+	ItemSelection request;
+	if (!request.Parse(ch, argument, rest)) {
+		return;
+	}
+	const auto from = utils::ExtractFirstArgumentLower(rest, rest);
+	const auto source_name = utils::ExtractFirstArgumentLower(rest, rest);
+	const auto into = utils::ExtractFirstArgumentLower(rest, rest);
+	const auto target_name = utils::ExtractFirstArgumentLower(rest, rest);
+	if ((from != "из" && from != "from") || source_name.empty() || target_name.empty()
+		|| (into != "в" && into != "into" && into != "to") || !rest.empty()) {
+		SendMsgToChar("Формат: переложить [количество] предмет из сумки в другую. Например: переложить нож из сундук в мешок.\r\n", ch);
+		return;
+	}
+
+	const auto source = world_objects.get_by_raw_ptr(auto_bag::FindOpenBag(ch, source_name));
+	if (!source) {
+		return;
+	}
+	const auto target = world_objects.get_by_raw_ptr(auto_bag::FindOpenBag(ch, target_name));
+	if (!target) {
+		return;
+	}
+	if (source == target) {
+		SendMsgToChar("Вы указали одну и ту же сумку.\r\n", ch);
+		return;
+	}
+
+	const auto selected = request.Collect(ch, source->get_contains());
+	if (selected.empty()) {
+		SendMsgToChar("В этой сумке нет подходящих вещей.\r\n", ch);
+		return;
+	}
+	const auto room = ch->in_room;
+	for (const auto &item : selected) {
+		if (ch->purged() || ch->in_room != room || !auto_bag::IsOpenBagOf(ch, source.get())
+			|| !auto_bag::IsOpenBagOf(ch, target.get())) {
+			break;
+		}
+		perform_put(ch, item, target.get(), source.get());
+	}
 }
 
 void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {

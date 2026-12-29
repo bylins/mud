@@ -11,6 +11,8 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
 #include "engine/ui/cmd/do_drop.h"
+#include "engine/ui/cmd/do_give.h"
+#include "engine/ui/cmd/do_put.h"
 #include "utils/utils.h"
 
 namespace {
@@ -184,5 +186,140 @@ TEST_F(DropFromBagTest, PlainDropStillUsesInventory) {
 	EXPECT_EQ(player.in_room, loose->get_in_room());
 	EXPECT_EQ(packed, bag->get_contains());
 	EXPECT_EQ(1, player.GetCarryingQuantity());
+}
+class BagTransferTest : public DropFromBagTest {
+ protected:
+	CharData recipient;
+	ObjData *target = nullptr;
+
+	void SetUp() override {
+		DropFromBagTest::SetUp();
+		bag->set_aliases("кожаный дорожный сундук");
+		bag->set_val(0, 100);
+		target = Make("холщовый мешок котомка", EObjType::kContainer);
+		target->set_val(0, 100);
+		target->set_val(1, 0);
+		target->set_carried_by(&player);
+		bag->set_next_content(target);
+		IS_CARRYING_N(&player) = 2;
+		IS_CARRYING_W(&player) += target->get_weight();
+		auto label = std::make_shared<custom_label>();
+		label->author = player.get_uid();
+		label->text_label = "Запас";
+		target->set_custom_label(label);
+		recipient.player_specials = std::make_shared<player_special_data>();
+		recipient.set_level(kLvlImmortal);
+		recipient.in_room = player.in_room;
+	}
+
+	void TearDown() override {
+		recipient.carrying = nullptr;
+		recipient.in_room = kNowhere;
+		DropFromBagTest::TearDown();
+	}
+
+	void Repack(std::string args) {
+		DoRepack(&player, args.data(), 0, 0);
+	}
+
+	void Give(std::string args) {
+		PerformGiveCommand(&player, args.data(), [&](CharData *, const std::string &name) {
+			return name == "иван" ? &recipient : nullptr;
+		});
+	}
+};
+
+TEST_F(BagTransferTest, RepackByAliasAndPersonalLabelWithFullHands) {
+	auto *knife = Pack();
+	IS_CARRYING_N(&player) = 100;
+	Repack("нож из кожаный в запас");
+	EXPECT_EQ(target, knife->get_in_obj());
+	EXPECT_EQ(nullptr, bag->get_contains());
+	EXPECT_EQ(2, bag->get_weight());
+	EXPECT_EQ(4, target->get_weight());
+	EXPECT_EQ(6, player.GetCarryingWeight());
+	EXPECT_EQ(100, player.GetCarryingQuantity());
+	EXPECT_TRUE(player.IsFlagged(EPlrFlag::kCrashSave));
+	Repack("все из котомка в дорожный.сундук");
+	EXPECT_EQ(bag, knife->get_in_obj());
+	EXPECT_EQ(nullptr, target->get_contains());
+	EXPECT_TRUE(world.back()->contents.empty());
+}
+
+TEST_F(BagTransferTest, RepackLeavesOverflowAndRestrictedItemsInSource) {
+	Pack();
+	Pack();
+	auto *bound = Pack("кольцо");
+	bound->set_extra_flag(EObjFlag::kNodrop);
+	target->set_val(0, 4);
+	Repack("все из сундук в мешок");
+	ASSERT_NE(nullptr, target->get_contains());
+	EXPECT_EQ(nullptr, target->get_contains()->get_next_content());
+	EXPECT_EQ(bag, bound->get_in_obj());
+	EXPECT_EQ(6, bag->get_weight());
+	EXPECT_EQ(4, target->get_weight());
+	EXPECT_EQ(10, player.GetCarryingWeight());
+}
+
+TEST_F(BagTransferTest, InvalidRepackLeavesBothBagsUnchanged) {
+	auto *item = Pack();
+	for (const auto *args : {"все из сундук в кожаный", "все из сундук в нету", "все из сундук",
+							"все в мешок", "0 нож из сундук в запас", "все из сундук в мешок ещё"}) {
+		Repack(args);
+		EXPECT_EQ(item, bag->get_contains()) << args;
+		EXPECT_EQ(nullptr, target->get_contains()) << args;
+	}
+	target->set_val(1, EContainerFlag::kShutted);
+	Repack("нож из сундук в запас");
+	EXPECT_EQ(item, bag->get_contains());
+}
+
+TEST_F(BagTransferTest, GiveFromBagSupportsBothOrdersAndItemFilters) {
+	Pack();
+	Pack();
+	Pack();
+	auto *apple = Pack("яблоко");
+	IS_CARRYING_N(&player) = 100;
+	Give("2 нож Иван из кожаный");
+	EXPECT_EQ(2, recipient.GetCarryingQuantity());
+	Give("все.нож из дорожный.сундук Иван");
+	EXPECT_EQ(3, recipient.GetCarryingQuantity());
+	EXPECT_EQ(apple, bag->get_contains());
+	Give("все из сундук Иван");
+	EXPECT_EQ(4, recipient.GetCarryingQuantity());
+	EXPECT_EQ(&recipient, apple->get_carried_by());
+	EXPECT_EQ(nullptr, apple->get_in_obj());
+	EXPECT_EQ(100, player.GetCarryingQuantity());
+	EXPECT_EQ(4, player.GetCarryingWeight());
+	EXPECT_TRUE(player.IsFlagged(EPlrFlag::kCrashSave));
+}
+
+TEST_F(BagTransferTest, InvalidGiveDoesNotTouchInventoryOrOtherBags) {
+	auto *knife = Pack();
+	auto *loose = Make("нож");
+	target->set_next_content(loose);
+	loose->set_carried_by(&player);
+	for (const auto *args : {"все Иван из", "все из сундук", "все Иван из сумка", "все из сундук Пётр",
+							"все Иван из сундук ещё", "нож Иван из запас", "0 нож Иван из сундук"}) {
+		Give(args);
+		EXPECT_EQ(knife, bag->get_contains()) << args;
+		EXPECT_EQ(loose, target->get_next_content()) << args;
+		EXPECT_EQ(nullptr, recipient.carrying) << args;
+	}
+}
+
+TEST_F(BagTransferTest, FullRecipientAndNoDropItemLeaveContentsIntact) {
+	auto *item = Pack();
+	recipient.set_level(1);
+	IS_CARRYING_N(&recipient) = 100;
+	Give("нож из сундук Иван");
+	EXPECT_EQ(item, bag->get_contains());
+	IS_CARRYING_N(&recipient) = 0;
+	recipient.set_level(kLvlImmortal);
+	item->set_extra_flag(EObjFlag::kNodrop);
+	Give("все Иван из сундук");
+	EXPECT_EQ(item, bag->get_contains());
+	EXPECT_EQ(nullptr, recipient.carrying);
+	EXPECT_TRUE(world.back()->contents.empty());
 }
 }  // namespace

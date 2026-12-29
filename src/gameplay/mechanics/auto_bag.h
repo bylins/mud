@@ -8,6 +8,7 @@ class ObjData;
 namespace auto_bag {
 void SetMode(CharData *ch, std::string label);
 void Refresh(CharData *ch);
+bool IsOpenBagOf(CharData *ch, ObjData *bag);
 ObjData *FindOpenBag(CharData *ch, const std::string &name);
 
 // target == nullptr: настройка игрока, "": принудительно в инвентарь.

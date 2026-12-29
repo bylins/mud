@@ -3,6 +3,7 @@
 
 class CharData;
 
+void DoRepack(CharData *ch, char *argument, int cmd, int subcmd);
 void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/);
 
 #endif //BYLINS_SRC_CMD_PUT_H_
