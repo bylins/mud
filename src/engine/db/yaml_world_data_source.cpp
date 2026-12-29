@@ -3269,11 +3269,17 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 	{
 		return;
 	}
+	log("Saved zone %d to YAML file", zone.vnum);
+}
 
-	// Top-level zones/index.yaml snapshot. Skip dungeon zones (vnum >=
-	// kZoneStartDungeons) -- they are generated in-memory by
-	// CreateBlankZoneDungeon and never persisted, matching the legacy
-	// medit_save_to_disk guard at olc/medit.cpp:532.
+// Top-level zones/index.yaml is written only after a whole-world write (resave
+// or resync), never from a single-zone SaveZone: OLC cannot add or remove
+// zones, and a snapshot of zone_table taken mid-run would roll back zones that
+// reached the disk after boot (e.g. a git pull of the world). Skip dungeon
+// zones (vnum >= kZoneStartDungeons) -- they are generated in-memory by
+// CreateBlankZoneDungeon and never persisted.
+void YamlWorldDataSource::FinalizeResave()
+{
 	std::vector<int> zone_vnums;
 	zone_vnums.reserve(zone_table.size());
 	for (const auto &z : zone_table)
@@ -3288,7 +3294,7 @@ void YamlWorldDataSource::SaveZone(int zone_rnum)
 	{
 		return;
 	}
-	log("Saved zone %d to YAML file", zone.vnum);
+	log("Saved zones/index.yaml: %zu zones", zone_vnums.size());
 }
 
 // Remove the artifacts of the layout we did NOT just write, so a save migrates
