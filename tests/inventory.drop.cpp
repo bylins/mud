@@ -1,0 +1,188 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "engine/core/obj_handler.h"
+#include "engine/db/db.h"
+#include "engine/db/obj_prototypes.h"
+#include "engine/db/world_objects.h"
+#include "engine/entities/char_data.h"
+#include "engine/entities/room_data.h"
+#include "engine/ui/cmd/do_drop.h"
+#include "utils/utils.h"
+
+namespace {
+class DropFromBagTest : public ::testing::Test {
+ protected:
+	CharData player;
+	std::vector<ObjData::shared_ptr> objects;
+	ObjData *bag = nullptr;
+	const size_t old_size = world.size();
+	const RoomRnum old_top = top_of_world;
+
+	ObjData *Make(const char *name, EObjType type = EObjType::kWeapon) {
+		constexpr ObjVnum vnum = 921054;
+		auto rnum = obj_proto.get_rnum(vnum);
+		if (rnum == kNothing) {
+			rnum = static_cast<ObjRnum>(obj_proto.add(std::make_shared<CObjectPrototype>(vnum), vnum));
+		}
+		objects.push_back(world_objects.create_raw_from_prototype_by_rnum(rnum));
+		auto *obj = objects.back().get();
+		obj->set_aliases(name);
+		obj->set_type(type);
+		obj->set_weight(2);
+		return obj;
+	}
+
+	ObjData *Pack(const char *name = "нож") {
+		auto *item = Make(name);
+		PlaceObjIntoObj(item, bag);
+		return item;
+	}
+
+	void SetUp() override {
+		if (world.empty()) {
+			world.push_back(new RoomData());
+		}
+		auto *room = new RoomData();
+		room->vnum = 921001;
+		room->sector_type = ESector::kCity;
+		room->script = std::make_shared<Script>();
+		world.push_back(room);
+		top_of_world = static_cast<RoomRnum>(world.size() - 1);
+		player.in_room = top_of_world;
+		player.player_specials = std::make_shared<player_special_data>();
+		bag = Make("дорожный сундук", EObjType::kContainer);
+		bag->set_val(1, 0);
+		bag->set_carried_by(&player);
+		player.carrying = bag;
+		IS_CARRYING_W(&player) = bag->get_weight();
+		IS_CARRYING_N(&player) = 1;
+	}
+
+	void TearDown() override {
+		player.carrying = nullptr;
+		player.in_room = kNowhere;
+		for (auto &obj : objects) {
+			if (obj->get_in_room() != kNowhere) {
+				RemoveObjFromRoom(obj.get(), false);
+			}
+			obj->set_carried_by(nullptr);
+			obj->set_in_obj(nullptr);
+			obj->set_contains(nullptr);
+			obj->set_next_content(nullptr);
+			world_objects.remove(obj);
+		}
+		while (world.size() > old_size) {
+			delete world.back();
+			world.pop_back();
+		}
+		top_of_world = old_top;
+	}
+
+	void Drop(std::string args) {
+		DoDrop(&player, args.data(), 0, 0);
+	}
+};
+
+TEST_F(DropFromBagTest, DirectTransferKeepsInventoryAndUpdatesWeight) {
+	auto *item = Pack();
+	auto *loose = Make("нож");
+	loose->set_carried_by(&player);
+	bag->set_next_content(loose);
+	IS_CARRYING_W(&player) += loose->get_weight();
+	IS_CARRYING_N(&player) = 100;
+	Drop("нож из дорожный.сундук");
+	EXPECT_EQ(player.in_room, item->get_in_room());
+	EXPECT_EQ(nullptr, item->get_in_obj());
+	EXPECT_EQ(nullptr, item->get_carried_by());
+	EXPECT_EQ(nullptr, bag->get_contains());
+	EXPECT_EQ(2, bag->get_weight());
+	EXPECT_EQ(4, player.GetCarryingWeight());
+	EXPECT_EQ(100, player.GetCarryingQuantity());
+	EXPECT_EQ(loose, bag->get_next_content());
+	EXPECT_EQ(&player, loose->get_carried_by());
+	EXPECT_TRUE(player.IsFlagged(EPlrFlag::kCrashSave));
+}
+
+TEST_F(DropFromBagTest, QuantityAndAllOnlySelectTheRequestedContents) {
+	Pack();
+	Pack();
+	Pack();
+	auto *apple = Pack("яблоко");
+	Drop("2 нож из сундук");
+	EXPECT_EQ(2u, world.back()->contents.size());
+	Drop("все.нож из сундук");
+	EXPECT_EQ(3u, world.back()->contents.size());
+	EXPECT_EQ(apple, bag->get_contains());
+	Drop("все из сундук");
+	EXPECT_EQ(4u, world.back()->contents.size());
+	EXPECT_EQ(nullptr, bag->get_contains());
+	EXPECT_EQ(bag, player.carrying);
+}
+
+TEST_F(DropFromBagTest, InvalidRequestsNeverFallBackToInventory) {
+	auto *item = Pack();
+	for (const auto *args : {"все из", "все из мешок", "все сундук", "все из сундук еще", "0 нож из сундук",
+							 "9999999999999999999999 нож из сундук", "все. из сундук", "3 все из сундук"}) {
+		Drop(args);
+		EXPECT_EQ(bag, player.carrying) << args;
+		EXPECT_EQ(item, bag->get_contains()) << args;
+		EXPECT_TRUE(world.back()->contents.empty()) << args;
+	}
+}
+
+TEST_F(DropFromBagTest, ClosedBagAndNoDropItemsStayPut) {
+	auto *item = Pack();
+	auto *bound = Pack("яблоко");
+	bound->set_extra_flag(EObjFlag::kNodrop);
+	bag->set_val(1, EContainerFlag::kShutted);
+	Drop("все из сундук");
+	EXPECT_TRUE(world.back()->contents.empty());
+	bag->set_val(1, 0);
+	Drop("all from сундук");
+	EXPECT_EQ(bound, bag->get_contains());
+	EXPECT_EQ(bag, bound->get_in_obj());
+	EXPECT_EQ(player.in_room, item->get_in_room());
+}
+
+TEST_F(DropFromBagTest, AmbiguousSourceAndForbiddenRoomDoNotRemoveAnything) {
+	auto *item = Pack();
+	auto *other = Make("старый сундук", EObjType::kContainer);
+	other->set_val(1, 0);
+	other->set_carried_by(&player);
+	bag->set_next_content(other);
+	Drop("все из сундук");
+	EXPECT_EQ(item, bag->get_contains());
+	world.back()->set_flag(ERoomFlag::kNoItem);
+	Drop("все из дорожный.сундук");
+	EXPECT_EQ(item, bag->get_contains());
+	EXPECT_TRUE(world.back()->contents.empty());
+}
+
+TEST_F(DropFromBagTest, ItemMovedByAnotherDropIsSkipped) {
+	auto *item = Pack();
+	RemoveObjFromObj(item, false);
+	auto *other = Make("мешок", EObjType::kContainer);
+	PlaceObjIntoObj(item, other);
+	PerformDrop(&player, item, bag);
+	EXPECT_EQ(item, other->get_contains());
+	EXPECT_EQ(other, item->get_in_obj());
+	EXPECT_TRUE(world.back()->contents.empty());
+}
+
+TEST_F(DropFromBagTest, PlainDropStillUsesInventory) {
+	auto *packed = Pack();
+	auto *loose = Make("нож");
+	bag->set_next_content(loose);
+	loose->set_carried_by(&player);
+	IS_CARRYING_W(&player) += loose->get_weight();
+	IS_CARRYING_N(&player) = 2;
+	Drop("нож");
+	EXPECT_EQ(player.in_room, loose->get_in_room());
+	EXPECT_EQ(packed, bag->get_contains());
+	EXPECT_EQ(1, player.GetCarryingQuantity());
+}
+}  // namespace

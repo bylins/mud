@@ -1,4 +1,9 @@
-//#include "drop.h"
+#include "engine/ui/cmd/do_drop.h"
+#include "engine/db/world_objects.h"
+#include "gameplay/mechanics/auto_bag.h"
+#include "gameplay/mechanics/sight.h"
+#include "gameplay/clans/house.h"
+#include "utils/utils_parse.h"
 #include "gameplay/magic/magic.h"   // issue.obj-affects: RunObjAffectTrigger
 
 #include "engine/entities/char_data.h"
@@ -11,6 +16,8 @@
 #include "engine/db/global_objects.h"
 #include "utils/utils_string.h"
 
+#include <charconv>
+#include <vector>
 #include <fmt/format.h>
 
 extern ObjData::shared_ptr CreateCurrencyObj(long quantity);
@@ -114,111 +121,171 @@ void PerformDropCurrency(CharData *ch, const currencies::CurrencyInfo &cur, int 
 	currencies::RemoveHand(*ch, currency_vnum, amount);
 }
 
-const char *drop_op[3] =
-	{
-		"бросить", "бросили", "бросил"
+void PerformDrop(CharData *ch, ObjData *obj, ObjData *source) {
+	const auto room = ch->in_room;
+	// Триггер может уничтожить вещь, переложить её, закрыть сумку или переместить персонажа.
+	auto valid = [&]() {
+		if (ch->purged() || ch->in_room != room || room < kFirstRoom || room > top_of_world
+			|| obj->get_extracted_list()) {
+			return false;
+		}
+		if (!source) {
+			return obj->get_carried_by() == ch && !obj->get_in_obj();
+		}
+		return !source->get_extracted_list() && obj->get_in_obj() == source
+			&& (source->get_carried_by() == ch || source->get_worn_by() == ch)
+			&& source->get_type() == EObjType::kContainer
+			&& !IS_SET(GET_OBJ_VAL(source, 1), EContainerFlag::kShutted)
+			&& !ROOM_FLAGGED(room, ERoomFlag::kNoItem);
 	};
-
-void PerformDrop(CharData *ch, ObjData *obj) {
-	if (!drop_otrigger(obj, ch, kOtrigDropInroom))
-		return;
-	if (!bloody::handle_transfer(ch, nullptr, obj))
-		return;
-	if (!drop_wtrigger(obj, ch))
-		return;
-
-	if (obj->has_flag(EObjFlag::kNodrop)) {
-		act(fmt::format("Вы не можете {} $o3!", drop_op[0]), false, ch, obj, nullptr, kToChar);
+	if (!valid() || !drop_otrigger(obj, ch, kOtrigDropInroom) || !valid()
+		|| !bloody::handle_transfer(ch, nullptr, obj) || !drop_wtrigger(obj, ch) || !valid()) {
 		return;
 	}
-	act(fmt::format("Вы {} $o3.", drop_op[1]), false, ch, obj, nullptr, kToChar);
-	act(fmt::format("$n {}$g $o3.", drop_op[2]), true, ch, obj, nullptr, kToRoom | kToArenaListen);
-	RemoveObjFromChar(obj);
-	PlaceObjToRoom(obj, ch->in_room);
-	RunObjAffectTrigger(obj, ch, talents_actions::EActionTrigger::kDrop);   // issue.obj-affects
-	CheckObjDecay(obj);
+	if (obj->has_flag(EObjFlag::kNodrop)) {
+		act("Вы не можете бросить $o3!", false, ch, obj, nullptr, kToChar);
+		return;
+	}
+	if (source) {
+		act("Вы бросили $o3 из $O1.", false, ch, obj, source, kToChar);
+		act("$n бросил$g $o3 из $O1.", true, ch, obj, source, kToRoom | kToArenaListen);
+		RemoveObjFromObj(obj);
+		if (!ch->IsNpc()) {
+			ch->SetFlag(EPlrFlag::kCrashSave);
+		}
+	} else {
+		act("Вы бросили $o3.", false, ch, obj, nullptr, kToChar);
+		act("$n бросил$g $o3.", true, ch, obj, nullptr, kToRoom | kToArenaListen);
+		RemoveObjFromChar(obj);
+	}
+	PlaceObjToRoom(obj, room);
+	RunObjAffectTrigger(obj, ch, talents_actions::EActionTrigger::kDrop);
+	if (!obj->get_extracted_list() && obj->get_in_room() == room) {
+		CheckObjDecay(obj);
+	}
 }
 
+namespace {
+std::vector<ObjData::shared_ptr> SelectDropItems(CharData *ch, ObjData *first, std::string what, int mode, int amount) {
+	// Сохраняем выбор до первого триггера: он может изменить и следующий элемент списка.
+	std::vector<ObjData::shared_ptr> selected;
+	int ordinal = mode == kFindIndiv ? get_number(what) : 1;
+	if (ordinal < 1 || what.empty()) {
+		return selected;
+	}
+	for (auto *obj = first; obj; obj = obj->get_next_content()) {
+		if (obj->get_extracted_list() || !sight::CanSeeObj(ch, obj)) {
+			continue;
+		}
+		if (mode != kFindAll && !isname(what, obj->get_aliases()) && !CHECK_CUSTOM_LABEL(what, obj, ch)) {
+			continue;
+		}
+		if (ordinal > 1) {
+			--ordinal;
+			continue;
+		}
+		if (auto ref = world_objects.get_by_raw_ptr(obj)) {
+			selected.push_back(ref);
+			if (mode == kFindIndiv && --amount == 0) {
+				break;
+			}
+		}
+	}
+	return selected;
+}
+}  // namespace
+
 void DoDrop(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
-	ObjData *obj, *next_obj;
-
 	std::string remains;
-	std::string what = utils::ExtractFirstArgumentLower(argument, remains);
-
+	auto what = utils::ExtractFirstArgumentLower(argument, remains);
 	if (what.empty()) {
-		SendMsgToChar(fmt::format("Что вы хотите {}?\r\n", drop_op[0]), ch);
+		SendMsgToChar("Что вы хотите бросить?\r\n", ch);
 		return;
 	}
 
-	if (is_number(what.c_str())) {
-		auto multi = std::stoi(what);
+	int amount = 1;
+	const bool counted = is_number(what);
+	if (counted) {
+		if (std::from_chars(what.data(), what.data() + what.size(), amount).ec != std::errc{} || amount < 1) {
+			SendMsgToChar("Укажите положительное количество предметов.\r\n", ch);
+			return;
+		}
 		what = utils::ExtractFirstArgumentLower(remains, remains);
-		if (!str_cmp("coins", what) || !str_cmp("coin", what) || !str_cmp("кун", what) || !str_cmp("денег", what)) {
-			// Куны слушаются конфига, как и прочие валюты.
-			if (MUD::Currency(currencies::kGoldVnum).IsObjectable()) {
-				PerformDropGold(ch, multi);
-			} else {
-				SendMsgToChar("Эту валюту нельзя бросить на землю.\r\n", ch);
-			}
-		} else if (const auto *cur = currencies::FindBySearch(what); cur && cur->IsObjectable()) {
-			PerformDropCurrency(ch, *cur, multi);
-		} else if (multi <= 0) {
-			SendMsgToChar("Не имеет смысла.\r\n", ch);
-		} else if (what.empty()) {
-			SendMsgToChar(fmt::format("{} {} чего?\r\n", drop_op[0], multi), ch);
-		} else if (!(obj = get_obj_in_list_vis(ch, what, ch->carrying))) {
-			if (const auto *cur = currencies::FindBySearch(what); cur && !cur->IsObjectable()) {
-				SendMsgToChar("Эту валюту нельзя бросить на землю.\r\n", ch);
-			} else {
-				SendMsgToChar(fmt::format("У вас нет ничего похожего на {}.\r\n", what), ch);
-			}
-		} else {
-			do {
-				next_obj = get_obj_in_list_vis(ch, what, obj->get_next_content());
-				PerformDrop(ch, obj);
-				obj = next_obj;
-			} while (obj && --multi);
-		}
-		return;
-	}
-
-	const auto dotmode = ParseAllPrefix(what);
-	// Can't junk or donate all
-	if (dotmode == kFindAll) {
-		if (!ch->carrying) {
-			SendMsgToChar("А у вас ничего и нет.\r\n", ch);
-			return;
-		}
-		for (obj = ch->carrying; obj; obj = next_obj) {
-			next_obj = obj->get_next_content();
-			if (obj->get_extracted_list()) {
-				continue;
-			}
-			PerformDrop(ch, obj);
-		}
-		return;
-	}
-
-	if (dotmode == kFindAlldot) {
 		if (what.empty()) {
-			SendMsgToChar(fmt::format("{} \"все\" какого типа предметов?\r\n", drop_op[0]), ch);
+			SendMsgToChar(fmt::format("Бросить {} чего?\r\n", amount), ch);
 			return;
 		}
-		if (!(obj = get_obj_in_list_vis(ch, what, ch->carrying))) {
-			SendMsgToChar(fmt::format("У вас нет ничего похожего на '{}'.\r\n", what), ch);
+	}
+
+	// Сначала разбираем всю команду. Ошибка в «все из ...» не должна опустошить инвентарь.
+	ObjData::shared_ptr source;
+	if (!remains.empty()) {
+		const auto from = utils::ExtractFirstArgumentLower(remains, remains);
+		const auto name = utils::ExtractFirstArgumentLower(remains, remains);
+		if ((from != "из" && from != "from") || name.empty() || !remains.empty()) {
+			SendMsgToChar("Формат: бросить [количество] предмет [из сумки].\r\n", ch);
+			return;
 		}
-		while (obj) {
-			next_obj = get_obj_in_list_vis(ch, what, obj->get_next_content());
-			PerformDrop(ch, obj);
-			obj = next_obj;
+		auto *bag = auto_bag::FindOpenBag(ch, name);
+		if (!bag) {
+			return;
+		}
+		source = world_objects.get_by_raw_ptr(bag);
+		if (!source) {
+			return;
+		}
+		if (ch->in_room < kFirstRoom || ch->in_room > top_of_world || ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoItem)) {
+			SendMsgToChar("Неведомая сила помешала вам сделать это!\r\n", ch);
+			return;
+		}
+	}
+
+	if (counted && !source) {
+		if (!str_cmp("coins", what) || !str_cmp("coin", what) || !str_cmp("кун", what) || !str_cmp("денег", what)) {
+			if (MUD::Currency(currencies::kGoldVnum).IsObjectable()) {
+				PerformDropGold(ch, amount);
+			} else {
+				SendMsgToChar("Эту валюту нельзя бросить на землю.\r\n", ch);
+			}
+			return;
+		}
+		if (const auto *cur = currencies::FindBySearch(what); cur && cur->IsObjectable()) {
+			PerformDropCurrency(ch, *cur, amount);
+			return;
+		}
+	}
+
+	const auto mode = ParseAllPrefix(what);
+	if (counted && mode != kFindIndiv) {
+		SendMsgToChar("Укажите количество или «все».\r\n", ch);
+		return;
+	}
+	if (mode == kFindAlldot && what.empty()) {
+		SendMsgToChar("Укажите тип предметов после «все.».\r\n", ch);
+		return;
+	}
+
+	auto *items = source ? source->get_contains() : ch->carrying;
+	const auto selected = SelectDropItems(ch, items, what, mode, amount);
+	if (selected.empty()) {
+		if (source) {
+			SendMsgToChar("В этой сумке нет подходящих вещей.\r\n", ch);
+		} else if (mode == kFindAll) {
+			SendMsgToChar("А у вас ничего и нет.\r\n", ch);
+		} else if (counted && currencies::FindBySearch(what)) {
+			SendMsgToChar("Эту валюту нельзя бросить на землю.\r\n", ch);
+		} else {
+			SendMsgToChar(fmt::format("У вас нет '{}'.\r\n", what), ch);
 		}
 		return;
 	}
 
-	if (!(obj = get_obj_in_list_vis(ch, what, ch->carrying))) {
-		SendMsgToChar(fmt::format("У вас нет '{}'.\r\n", what), ch);
-	} else {
-		PerformDrop(ch, obj);
+	const auto room = ch->in_room;
+	for (const auto &obj : selected) {
+		if (ch->purged() || ch->in_room != room) {
+			break;
+		}
+		PerformDrop(ch, obj.get(), source.get());
 	}
 }
 
