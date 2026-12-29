@@ -40,7 +40,6 @@ static const std::vector<std::pair<std::string, std::string>> var_name_mob_list 
 	{"bulls", "bulls_rooms"},
 	{"snakes", "snakes_rooms"}
 };
-static const std::string var_name_round = "round";
 static const std::string var_name_counter = "mobs_count";
 static const std::string var_name_debug = "debug_messages";
 static const short expected_round_count = 9;

@@ -100,8 +100,8 @@ struct fnv_params<8> {
 };
 template <>
 struct fnv_params<4> {
-	static constexpr std::uint32_t offset_basis = 2166136261U;
-	static constexpr std::uint32_t prime        = 16777619U;
+	[[maybe_unused]] static constexpr std::uint32_t offset_basis = 2166136261U;
+	[[maybe_unused]] static constexpr std::uint32_t prime        = 16777619U;
 };
 }  // namespace
 std::size_t PlayersIndex::hasher::operator()(const std::string &value) const {
