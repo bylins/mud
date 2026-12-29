@@ -9,7 +9,6 @@
 #include <fmt/format.h>
 
 #include "engine/ui/color.h"
-#include "glory_const.h"
 #include "gameplay/magic/magic_utils.h"
 #include "gameplay/magic/magic_temp_spells.h"
 #include "engine/db/global_objects.h"

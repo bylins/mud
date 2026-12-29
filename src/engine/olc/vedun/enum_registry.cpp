@@ -10,7 +10,6 @@
 #include "gameplay/magic/spell_messages.h"     // ESpellMsg + NAMES_OF
 #include "gameplay/skills/skill_messages.h"    // ESkillMsg + NAMES_OF
 #include "gameplay/abilities/feat_messages.h"   // EFeat + EFeatMsg + NAMES_OF
-#include "gameplay/mechanics/guild_messages.h"   // guilds::EMsg + NAMES_OF
 #include "gameplay/ai/special_messages.h"          // specials::ESpecialMsg/EBankMsg + NAMES_OF
 #include "gameplay/communication/social.h"        // ESocialMsg + NAMES_OF
 #include "gameplay/fight/fight_messages.h"     // EFightMsg/EDamageSource + NAMES_OF

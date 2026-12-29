@@ -20,7 +20,6 @@
 #include "engine/core/comm.h"
 #include "engine/network/descriptor_data.h"
 #include "utils/grammar/gender.h"
-#include "utils/grammar/declensions.h"
 #include "utils/utils_string.h"
 #include "gameplay/mechanics/follow.h"
 #include "gameplay/ai/special_messages.h"
@@ -46,13 +45,13 @@
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/doors.h"
 #include "gameplay/mechanics/sight.h"
+#include "gameplay/ai/graph.h"
 
 extern CharData *get_player_of_name(const char *name);
 
 // extern functions
 void DoDrop(CharData *ch, char *argument, int, int);
 void do_say(CharData *ch, char *argument, int cmd, int subcmd);
-int find_first_step(RoomRnum src, RoomRnum target, CharData *ch, bool complain = false);
 
 // local functions
 int mayor(CharData *ch, void *me, int cmd, char *argument);

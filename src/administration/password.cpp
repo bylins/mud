@@ -3,12 +3,10 @@
 // Part of Bylins http://www.mud.ru
 
 #if defined(__APPLE__) || defined(__MACH__)
-#include <unistd.h>
 #endif
 #include "password.h"
 #include "engine/ui/interpreter.h"
 #include "engine/entities/char_data.h"
-#include "engine/entities/char_player.h"
 #include "utils/native_text.h"
 #include "utils/run_script.h"
 // для ручного отключения крипования (на локалке лучше собирайте через make test и не парьтесь)

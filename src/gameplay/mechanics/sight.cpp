@@ -1364,8 +1364,8 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 	if (how > 1) {
 		out += fmt::format(" [{}]", how);
 	}
-	// issue.obj-suppressor-affect: brief marker when a worn item's conferred magic is currently
-	// suppressed (dispelled + auto-returning); the full list with timers shows on examine/identify.
+	// Короткая пометка: аффект вещи погасила другая вещь. Полный список со сроками видно при осмотре
+	// и опознании.
 	if (mode != 3 && how <= 1 && object->has_suppressed_affects()) {
 		out += " <магия подавлена>";
 	}

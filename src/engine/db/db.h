@@ -43,6 +43,8 @@ RoomRnum GetRoomRnum(RoomVnum vnum);
 ZoneRnum GetZoneRnum(ZoneVnum zvn);
 MobRnum GetMobRnum(MobVnum vnum);
 ObjRnum GetObjRnum(ObjVnum vnum);
+void CalculateFirstAndLastRooms();
+void CalculateFirstAndLastMobs();
 void ExtractTagFromArgument(char *argument, char *tag);
 void BootMudDataBase();
 void ZoneUpdate();

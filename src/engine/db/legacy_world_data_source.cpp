@@ -3,10 +3,8 @@
 
 #include "legacy_world_data_source.h"
 #include "db.h"
-#include "obj_prototypes.h"
 #include "engine/olc/olc.h"
 #include "engine/scripting/dg_olc.h"
-#include "utils/logger.h"
 
 #include <utility>
 

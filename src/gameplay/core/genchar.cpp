@@ -15,16 +15,11 @@
 #include "genchar.h"
 #include "utils/russian_keys.h"
 
-#include "engine/core/conf.h"
-#include "engine/core/sysdep.h"
 #include "engine/structs/structs.h"
 #include "engine/core/comm.h"
-#include "utils/logger.h"
 #include "utils/utils.h"
 #include "utils/native_text.h"
-#include "gameplay/magic/spells.h"
 #include "engine/entities/char_data.h"
-#include "engine/entities/char_player.h"
 #include "engine/db/db.h"
 #include "engine/db/global_objects.h"
 

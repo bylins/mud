@@ -14,7 +14,6 @@
 #include "gameplay/skills/skills.h"
 #include "utils/utils.h"
 
-#include <algorithm>
 #include <array>
 
 namespace antisaving {

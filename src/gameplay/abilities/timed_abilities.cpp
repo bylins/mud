@@ -17,9 +17,7 @@
 #include "gameplay/skills/skills.h"
 #include "gameplay/magic/spells.h"        // kHoursPerWarcry, kHoursPerTurnUndead
 #include "utils/utils.h"
-#include "utils/backtrace.h"
 
-#include <fmt/format.h>
 #include <ctime>
 
 template <class TalentId>

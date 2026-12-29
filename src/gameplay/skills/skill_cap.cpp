@@ -6,7 +6,6 @@
 #include "gameplay/skills/skill_cap.h"
 
 #include "engine/structs/structs.h"   // kLvlImmortal
-#include "gameplay/core/remort.h"     // kMaxRemort
 #include "utils/logger.h"
 #include "utils/utils_parse.h"
 

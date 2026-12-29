@@ -15,7 +15,6 @@
 #include "engine/core/obj_handler.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
-#include "gameplay/clans/house.h"
 #include "utils/utils_parse.h"
 #include "utils/parser_wrapper.h"
 #include "utils/random.h"

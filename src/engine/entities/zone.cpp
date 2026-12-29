@@ -2,7 +2,6 @@
 
 #include "engine/db/global_objects.h"
 #include "engine/entities/mob_limits.h"
-#include "utils/logger.h"
 
 #include <algorithm>
 

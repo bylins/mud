@@ -11,7 +11,6 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/economics/currencies.h"
 #include "engine/db/global_objects.h"
-#include "utils/grammar/declensions.h"
 
 void do_gold(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
 	const long amount = currencies::GetHand(*ch, currencies::kGold);

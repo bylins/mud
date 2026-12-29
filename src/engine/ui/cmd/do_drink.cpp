@@ -6,6 +6,7 @@
 \detail Detail description.
 */
 
+#include "gameplay/mechanics/auto_bag.h"
 #include <fmt/format.h>
 
 #include "engine/core/target_resolver.h"
@@ -44,7 +45,17 @@ void DoDrink(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		return;
 	}
 
-	if (!(jar = GetDrinkingJar(ch, name))) {
+	auto_bag::BagArgument source;
+	if (!source.Parse(ch, argument, auto_bag::Direction::kFrom)) {
+		return;
+	}
+	if (source.bag) {
+		jar = get_obj_in_list_vis(ch, name, source.bag->get_contains());
+		if (!jar) {
+			SendMsgToChar("В этой сумке нет такого предмета.\r\n", ch);
+			return;
+		}
+	} else if (!(jar = GetDrinkingJar(ch, name))) {
 		return;
 	}
 
@@ -52,6 +63,9 @@ void DoDrink(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		return;
 	}
 
+	if (source.bag) {
+		ch->SetFlag(EPlrFlag::kCrashSave);
+	}
 	if (TryCastSpellsFromLiquid(ch, jar)) {
 		return;
 	}

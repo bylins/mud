@@ -14,7 +14,6 @@
 #include "administration/privilege.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/economics/currencies.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/ai/special_messages.h"
 
 #include <fmt/format.h>
@@ -25,7 +24,6 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/inventory.h"
 #include "parcel.h"
-#include "engine/entities/char_player.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "engine/ui/color.h"
 #include "engine/ui/modify.h"

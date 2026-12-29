@@ -9,7 +9,6 @@
 #include "engine/db/obj_prototypes.h"
 #include "engine/olc/olc.h"
 #include "engine/db/global_objects.h"
-#include "utils/logger.h"
 #include "utils/utils_string.h"
 #include "utils/utils_time.h"
 

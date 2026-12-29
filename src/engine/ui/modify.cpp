@@ -39,8 +39,6 @@
 #include "utils/logger.h"
 #include "utils/utils.h"
 #include "engine/structs/structs.h"
-#include "engine/core/sysdep.h"
-#include "engine/core/conf.h"
 #include "gameplay/skills/skills_info.h"
 #include "gameplay/magic/spells_info.h"
 #include "gameplay/magic/magic_temp_spells.h"

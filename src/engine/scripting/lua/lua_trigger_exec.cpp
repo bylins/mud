@@ -2,7 +2,6 @@
 
 #if defined(WITH_LUA_SCRIPTING)
 
-#include "engine/entities/room_data.h"
 #include "engine/scripting/dg_scripts.h"
 
 #include <cmath>

@@ -21,7 +21,6 @@
 
 #include <algorithm>
 #include <string>
-#include <vector>
 
 // =====================================================================================
 // First Aid (issue.first-aid): affect removal uses the same potency-roll contest as the

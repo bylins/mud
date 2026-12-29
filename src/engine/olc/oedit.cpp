@@ -13,11 +13,8 @@
 #include "utils/native_text.h"
 #include "gameplay/fight/fight_messages.h"
 #include "engine/db/obj_prototypes.h"
-#include "engine/core/conf.h"
-#include "engine/core/sysdep.h"
 #include "engine/structs/structs.h"
 #include "engine/core/comm.h"
-#include "gameplay/magic/spells.h"
 #include "utils/logger.h"
 #include "utils/utils.h"
 #include "utils/id_converter.h"
@@ -31,14 +28,10 @@
 #include "gameplay/crafting/im.h"
 #include "gameplay/mechanics/depot.h"
 #include "engine/entities/char_data.h"
-#include "gameplay/clans/house.h"
 #include "gameplay/skills/skills.h"
 #include "gameplay/communication/parcel.h"
 #include "gameplay/mechanics/liquid.h"
-#include "gameplay/mechanics/corpse.h"
-#include "gameplay/economics/shop_ext.h"
 #include "gameplay/core/constants.h"
-#include "gameplay/mechanics/sets_drop.h"
 #include "engine/entities/obj_data.h"
 #include "engine/entities/obj_values_layout.h"
 #include "engine/entities/zone.h"
@@ -46,12 +39,10 @@
 #include "gameplay/magic/spells_info.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/dungeons.h"
-#include <sys/stat.h>
 #include <fmt/format.h>
 
 #include <array>
 #include <vector>
-#include <stack>
 
 // * External variable declarations.
 /*extern const char *item_types[];

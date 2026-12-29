@@ -17,7 +17,6 @@
 #include "gameplay/economics/currencies.h"
 #include "gameplay/mechanics/sight.h"
 #include "utils/grammar/gender.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/mechanics/identify.h"
 
 #include "engine/entities/obj_data.h"

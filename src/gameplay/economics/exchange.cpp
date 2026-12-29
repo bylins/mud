@@ -18,7 +18,6 @@
 #include "gameplay/economics/currencies.h"
 #include "gameplay/mechanics/sight.h"
 #include "utils/grammar/gender.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/ai/spec_procs.h"
 #include "gameplay/mechanics/identify.h"
 
@@ -53,12 +52,10 @@
 #include "engine/ui/objects_filter.h"
 #include "utils/utils.h"
 #include "engine/structs/structs.h"
-#include "engine/core/sysdep.h"
 #include "gameplay/mechanics/stable_objs.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/economics/trade_log.h"
 
-#include <stdexcept>
 #include <sstream>
 #include "engine/db/player_index.h"
 

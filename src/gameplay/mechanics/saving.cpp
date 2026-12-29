@@ -6,7 +6,6 @@
 
 #include "gameplay/mechanics/saving.h"
 #include <fmt/format.h>
-#include "utils/logger.h"
 #include "gameplay/mechanics/mount.h"
 
 #include "engine/entities/char_data.h"
@@ -17,7 +16,6 @@
 #include "utils/random.h"                            // number
 
 #include <cmath>
-#include <cstdio>
 
 // Defined in pc_classes.cpp (no header); the class/level base saving table.
 int GetExtendSavingThrows(ECharClass class_id, ESaving save, int level);

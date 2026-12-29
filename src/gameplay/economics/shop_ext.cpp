@@ -7,7 +7,6 @@
 #include "engine/olc/vedun/enum_registry.h"   // vedun::RegisterEditorEnums (refresh ShopItemSetId)
 #include <cstdlib>
 #include "gameplay/economics/currencies.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/ai/subcmd_resolver.h"
 #include "gameplay/ai/special_messages.h"
 #include "gameplay/mechanics/identify.h"

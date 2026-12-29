@@ -12,7 +12,6 @@
 #include "gameplay/mechanics/sight.h"
 #include "utils/grammar/gender.h"
 #include "gameplay/communication/remember.h"
-#include "gameplay/core/constants.h"
 #include "gameplay/communication/talk.h"
 #include "gameplay/communication/ignores.h"
 

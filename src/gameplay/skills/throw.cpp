@@ -7,7 +7,6 @@
 #include "engine/core/target_resolver.h"
 #include "gameplay/abilities/abilities_rollsystem.h"
 #include "gameplay/fight/pk.h"
-#include "gameplay/fight/fight_hit.h"
 #include "engine/core/char_equip_flags.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/abilities/timed_abilities.h"

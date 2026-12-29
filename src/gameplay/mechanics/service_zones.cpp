@@ -6,7 +6,6 @@
 #include "service_zones.h"
 #include "service_zones_loaders.h"
 
-#include "utils/logger.h"
 #include "utils/utils_parse.h"
 
 #include <set>

@@ -3,7 +3,6 @@
 
 #include "quest.h"
 
-#include <vector>
 #include <string>
 
 Quest::Quest(int id, int time_start, int time_end, std::string text_quest, std::string tquest, int var_quest) {

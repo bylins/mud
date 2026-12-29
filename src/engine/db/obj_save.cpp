@@ -41,9 +41,7 @@
 #include "utils/utils_time.h"
 #include "player_index.h"
 
-#include <sys/stat.h>
 #include <fmt/format.h>
-#include "engine/observability/helpers.h"
 #include "engine/observability/metrics.h"
 #include "utils/tracing/trace_manager.h"
 

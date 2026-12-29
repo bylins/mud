@@ -8,7 +8,6 @@
 #include "engine/entities/mob_limits.h"
 #include "utils/russian_keys.h"
 #include "utils/native_text.h"
-#include "engine/entities/obj_data.h"
 #include "engine/core/comm.h"
 #include "engine/db/db.h"
 #include "olc.h"
@@ -24,10 +23,7 @@
 #include "utils/logger.h"
 #include "utils/utils.h"
 #include "engine/structs/structs.h"
-#include "engine/core/sysdep.h"
-#include "engine/core/conf.h"
 #include "gameplay/classes/mob_autobalance.h"
-#include <sys/stat.h>
 #include <fmt/format.h>
 
 #include <vector>

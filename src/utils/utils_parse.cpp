@@ -7,7 +7,6 @@
 #include "utils/parser_wrapper.h"
 #include "utils/native_text.h"   // issue.xml-parse-cleaning: AttrInt/AttrStr over DataNode
 
-#include "engine/db/obj_prototypes.h"
 #include "engine/db/db.h"
 #include "utils/utils.h"   // a_isdigit
 #include "utils/utils_string.h"   // str_cmp/IsAbbr (search_block)

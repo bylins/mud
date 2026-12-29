@@ -8,7 +8,6 @@
 #include "gameplay/mechanics/minions.h"
 
 #include "utils/utils_parse.h"
-#include "engine/core/utils_char_obj.inl"
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
 #include "engine/core/comm.h"

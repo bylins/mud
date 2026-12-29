@@ -4,8 +4,8 @@
 #include "engine/entities/char_data.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/economics/currencies.h"
-#include "utils/grammar/declensions.h"
 #include "do_mode.h"
+#include "gameplay/mechanics/auto_bag.h"
 #include "engine/network/descriptor_data.h"
 #include "do_toggle.h"
 #include "gameplay/clans/house.h"
@@ -109,7 +109,8 @@ enum EScmd {
   kScmdMapper,
   kScmdTester,
   kScmdIpcontrol,
-  kScmdLineWrap
+  kScmdLineWrap,
+  kScmdAutoBag
 };
 
 const char *gen_tog_type[] = {"автовыходы", "autoexits",
@@ -139,6 +140,7 @@ const char *gen_tog_type[] = {"автовыходы", "autoexits",
 							  "без двойников", "noclones",
 							  "автопомощь", "autoassist",
 							  "автограбеж", "autoloot",
+							  "автосумка", "autobag",
 							  "автодележ", "autosplit",
 							  "брать куны", "automoney",
 							  "арена", "arena",
@@ -205,6 +207,7 @@ struct gen_tog_param_type {
 			0, kScmdNoclones, false}, {
 			0, kScmdAutoassist, false}, {
 			0, kScmdAutoloot, false}, {
+			0, kScmdAutoBag, false}, {
 			0, kScmdAutosplit, false}, {
 			0, kScmdAutomoney, false}, {
 			0, kScmdNoarena, false}, {
@@ -487,6 +490,8 @@ void do_gen_tog(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			break;
 		case kScmdAutoassist: result = TogglePrfFlag(ch, EPrf::kAutoassist);
 			break;
+		case kScmdAutoBag: auto_bag::SetMode(ch, argument);
+			return;
 		case kScmdAutoloot: SetAutolootMode(ch, argument);
 			return;
 		case kScmdAutosplit: result = TogglePrfFlag(ch, EPrf::kAutosplit);

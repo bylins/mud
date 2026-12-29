@@ -35,7 +35,7 @@ enum class EAutoFlag : unsigned {
 
 template<>
 struct flag_traits<ETestFlag> {
-	static constexpr std::size_t count = 120;
+	[[maybe_unused]] static constexpr std::size_t count = 120;
 };
 
 namespace {

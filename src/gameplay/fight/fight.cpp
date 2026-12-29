@@ -816,8 +816,7 @@ bool HasDispellableBuff(const CharData *vict) {
 		// issue #3971: пакет призванного существа (kAfCharmBond) снять нельзя, и целиться в него
 		// мобу незачем -- каст уйдёт впустую.
 		if (aff && affects::AffectBuffKind(*aff) == affects::EBuff::kYes
-				&& IS_SET(aff->battleflag, kAfDispellable)
-				&& !IS_SET(aff->battleflag, kAfCharmBond)) {
+				&& SpellUnaffectCanTarget(*aff, AffectFlags{kAfDispellable})) {
 			return true;
 		}
 	}

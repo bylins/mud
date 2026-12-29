@@ -10,6 +10,7 @@
 #include "engine/entities/obj_data.h"
 #include "engine/scripting/dg_scripts.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -149,7 +150,7 @@ void LogLuaReturnDiagnostic(LuaRuntimeContext runtime, const sol::object &value)
 void HardenLuaState(sol::state &lua);
 void ConfigureLuaGc(sol::state &lua);
 sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runtime, RoomRnum required_room = kNowhere);
-sol::object BuildScriptContextView(sol::state &lua, Script *script, long context);
+sol::object BuildScriptContextView(sol::state &lua, std::function<Script *()> resolve_script, long context);
 sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext runtime);

@@ -19,7 +19,6 @@
 #include "engine/db/world_data_source_manager.h"
 #include "engine/scripting/dg_olc.h"
 #include "engine/ui/color.h"
-#include "gameplay/crafting/item_creation.h"
 #include "gameplay/crafting/im.h"
 #include "gameplay/mechanics/dungeons.h"   // kZoneStartDungeons: эти зоны на диск не пишутся
 #include "administration/privilege.h"
@@ -29,8 +28,6 @@
 #include "utils/utils.h"
 #include "utils/id_converter.h"
 #include "engine/structs/structs.h"
-#include "engine/core/sysdep.h"
-#include "engine/core/conf.h"
 #include "engine/entities/zone.h"
 
 #include <vector>

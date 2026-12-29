@@ -128,13 +128,13 @@ void SpendCharge(ObjData *obj, EObjAffect type);
 [[nodiscard]] ESpell PoisonSpell(const ObjData *obj);
 
 // --- equipment-affect suppression (issue.obj-suppressor-affect) ------------------------------------
-// A dispel that lands on an equipment-conferred affect drops it on the source item for a time, then it
-// auto-returns. Modelled as one kSuppressed obj-affect per suppressed EAffect (modifier = the EAffect,
-// duration = game-hours), so it serializes/ticks with every other obj-affect. Multi-instance is keyed by
-// modifier -- kept separate from the one-per-type Impose/Find used by the flag affects.
-// Add/refresh a suppression of `aff` for `hours` game-hours (no-op for hours <= 0). `potency` is the
-// suppressing dispel's competence (skill+stat, no additive bonus) -- the resistance a later un-suppress
-// spell (weave restoration) contests against; refreshing an existing suppression keeps the MAX potency.
+// Другая надетая вещь может вытеснить аффект этой вещи. Тогда он на время гаснет, потом
+// возвращается сам. Заклинания аффекты вещей не гасят (issue.4492).
+// На каждый погашенный аффект -- своя запись kSuppressed: modifier = какой аффект,
+// duration = сколько игровых часов осталось. Таких записей на вещи может быть несколько.
+
+// Погасить аффект вещи на hours игровых часов (при hours <= 0 ничего не делает). potency -- сила
+// вытеснившего аффекта: с ней состязается "восстановить плетение". При повторе берём большую.
 void SuppressEquipAffect(ObjData *obj, EAffect aff, int hours, float potency = 0.0f);
 // Whether `aff` is currently suppressed on this item.
 [[nodiscard]] bool IsEquipAffectSuppressed(const ObjData *obj, EAffect aff);

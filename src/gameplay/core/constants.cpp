@@ -14,7 +14,6 @@
 
 #include "constants.h"
 #include <algorithm>
-#include "gameplay/magic/spells.h"
 
 const char *circlemud_version = "CircleMUD, version 3.00 beta patchlevel 16";
 

@@ -18,10 +18,7 @@
 
 #include <algorithm>
 #include <iostream>
-#include <fmt/format.h>
 
-#include "engine/core/sysdep.h"
-#include "engine/core/conf.h"
 #include "backtrace.h"
 
 
@@ -29,11 +26,8 @@
 #include <iconv.h>
 #endif
 
-#include <vector>
 #include <string>
-#include <fstream>
 #include <cmath>
-#include <iomanip>
 #include <algorithm>
 #include <sstream>
 #include <sstream>

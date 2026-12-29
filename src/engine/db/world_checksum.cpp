@@ -12,9 +12,7 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
 #include "gameplay/mechanics/dead_load.h"
-#include "utils/logger.h"
 #include "utils/utils.h"
-#include "utils/utils_string.h"
 #include "engine/structs/extra_description.h"
 
 #include <algorithm>
@@ -23,7 +21,6 @@
 #include <vector>
 #include <filesystem>
 
-#include <iomanip>
 
 namespace WorldChecksum
 {

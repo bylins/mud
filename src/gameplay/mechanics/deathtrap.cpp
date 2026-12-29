@@ -14,7 +14,6 @@
 #include "engine/core/char_movement.h"
 #include "engine/core/obj_handler.h"
 #include "engine/entities/char_data.h"
-#include "gameplay/clans/house.h"
 #include "corpse.h"
 #include "gameplay/fight/fight.h"
 #include "gameplay/fight/fight_stuff.h"

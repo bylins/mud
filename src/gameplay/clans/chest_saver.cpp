@@ -1,6 +1,5 @@
 // Part of Bylins http://www.mud.ru
 
-#include "utils/native_text.h"
 #include "chest_saver.h"
 
 #include "house.h"
@@ -9,7 +8,6 @@
 #include "engine/db/db.h"
 #include "engine/db/obj_save.h"
 #include "engine/entities/room_data.h"
-#include "utils/logger.h"
 #include "utils/thread_pool.h"
 #include "utils/utils.h"
 #include "utils/utils_time.h"
