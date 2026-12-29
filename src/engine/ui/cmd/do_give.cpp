@@ -43,7 +43,7 @@ void LogGiveCurrency(CharData *ch, CharData *vict, const currencies::CurrencyInf
 
 } // namespace
 
-void perform_give(CharData *ch, CharData *vict, ObjData *obj, ObjData *source) {
+bool perform_give(CharData *ch, CharData *vict, ObjData *obj, ObjData *source) {
 	const auto room = ch->in_room;
 	auto valid = [&]() {
 		if (ch->purged() || vict->purged() || ch->in_room != room || vict->in_room != room
@@ -54,19 +54,19 @@ void perform_give(CharData *ch, CharData *vict, ObjData *obj, ObjData *source) {
 					  : obj->get_carried_by() == ch && !obj->get_in_obj();
 	};
 	if (!valid()) {
-		return;
+		return false;
 	}
 	if (!bloody::handle_transfer(ch, vict, obj))
-		return;
+		return false;
 	if (ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoItem) && !privilege::IsGod(ch)) {
 		act("Неведомая сила помешала вам сделать это!",
 			false, ch, nullptr, nullptr, kToChar);
-		return;
+		return false;
 	}
 	if (vict->IsNpc() && NPC_FLAGGED(vict, ENpcFlag::kNoTakeItems)) {
 		act("$N не нуждается в ваших подачках, своего барахла навалом.",
 			false, ch, nullptr, vict, kToChar);
-		return;
+		return false;
 	}
 	if (vict->IsNpc() && mob_index[vict->get_rnum()].func && mob_index[vict->get_rnum()].func != guilds::GuildInfo::DoGuildLearn) {
 		act("$N не нуждается в ваших подачках, своего барахла навалом.",
@@ -74,7 +74,7 @@ void perform_give(CharData *ch, CharData *vict, ObjData *obj, ObjData *source) {
 		mudlog(fmt::format("Попытка мобу с спецпроцедурой дать предмет: Моб {} #{} в комнате #{}, игрок: {}",
 						   GET_NAME(vict), GET_MOB_VNUM(vict), GET_ROOM_VNUM(vict->in_room), GET_NAME(ch)),
 			   CMP, kLvlGod, SYSLOG, true);
-		return;
+		return false;
 	}
 	auto can_receive = [&]() {
 		if (obj->has_flag(EObjFlag::kNodrop)) {
@@ -97,16 +97,16 @@ void perform_give(CharData *ch, CharData *vict, ObjData *obj, ObjData *source) {
 		return true;
 	};
 	if (!can_receive()) {
-		return;
+		return false;
 	}
 	if (!give_otrigger(obj, ch, vict) || !valid() || !receive_mtrigger(vict, ch, obj)) {
 		if (valid()) {
 			act("$E не хочет иметь дело с этой вещью.", false, ch, nullptr, vict, kToChar);
 		}
-		return;
+		return false;
 	}
 	if (!valid() || !can_receive()) {
-		return;
+		return false;
 	}
 
 	act("Вы дали $o3 $N2.", false, ch, obj, vict, kToChar);
@@ -129,6 +129,7 @@ void perform_give(CharData *ch, CharData *vict, ObjData *obj, ObjData *source) {
 	if (!ch->IsNpc() && !vict->IsNpc()) {
 		ObjSaveSync::add(ch->get_uid(), vict->get_uid(), ObjSaveSync::CHAR_SAVE);
 	}
+	return true;
 }
 
 // utility function for give
@@ -270,6 +271,7 @@ void PerformGiveCommand(CharData *ch, char *argument, const GiveVictFinder &find
 	// Скрипт получения может удалить адресата или переместить его в другую комнату.
 	const auto keep_vict = character_list.get_character_by_address(vict);
 	const auto room = ch->in_room;
+	int done = 0;
 	for (const auto &item : selected) {
 		if (ch->purged() || vict->purged() || ch->in_room != room || vict->in_room != room) {
 			break;
@@ -278,7 +280,12 @@ void PerformGiveCommand(CharData *ch, char *argument, const GiveVictFinder &find
 			SendMsgToChar("Передавайте деньги отдельно, указав сумму и получателя.\r\n", ch);
 			continue;
 		}
-		perform_give(ch, vict, item.get(), source.get());
+		if (perform_give(ch, vict, item.get(), source.get())) {
+			++done;
+		}
+	}
+	if (source) {
+		auto_bag::ReportBatch(ch, "Передано", selected.size(), done);
 	}
 }
 

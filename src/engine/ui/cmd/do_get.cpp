@@ -164,6 +164,17 @@ static void GetFromContainerTo(CharData *ch, ObjData *cont, char *local_arg, int
 
 	ObjData *obj, *next_obj;
 	int obj_dotmode, found = 0;
+	int selected = 0, taken = 0;
+	auto take = [&](ObjData *item) {
+		const auto ref = world_objects.get_by_raw_ptr(item);
+		++selected;
+		const bool proceed = perform_get_from_container(ch, item, cont, mode, target);
+		// Возвращаемое значение управляет продолжением цикла, а не успехом подбора.
+		if (proceed && ref && ref->get_in_obj() != cont) {
+			++taken;
+		}
+		return proceed;
+	};
 
 	obj_dotmode = ParseAllPrefix(local_arg);
 	if (IS_SET(GET_OBJ_VAL((cont), 1), (EContainerFlag::kShutted)))
@@ -175,7 +186,7 @@ static void GetFromContainerTo(CharData *ch, ObjData *cont, char *local_arg, int
 			ObjData *obj_next;
 			while (obj && amount--) {
 				obj_next = obj->get_next_content();
-				if (!perform_get_from_container(ch, obj, cont, mode, target))
+				if (!take(obj))
 					return;
 				obj = get_obj_in_list_vis(ch, local_arg, obj_next);
 			}
@@ -198,7 +209,7 @@ static void GetFromContainerTo(CharData *ch, ObjData *cont, char *local_arg, int
 					continue;
 				}
 				found = 1;
-				if (!perform_get_from_container(ch, obj, cont, mode, target)) {
+				if (!take(obj)) {
 					return;
 				}
 			}
@@ -211,6 +222,7 @@ static void GetFromContainerTo(CharData *ch, ObjData *cont, char *local_arg, int
 			}
 		}
 	}
+	auto_bag::ReportBatch(ch, "Взято", selected, taken);
 }
 
 void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, int amount, bool autoloot) {
@@ -252,6 +264,7 @@ void get_from_room(CharData *ch, char *local_arg, int howmany, const char *targe
 	ObjData *obj;
 	int dotmode;
 	bool found = false;
+	int selected = 0, taken = 0;
 
 	// Are they trying to take something in a room extra description?
 	if (sight::find_exdesc(local_arg, world[ch->in_room]->ex_description) != nullptr) {
@@ -268,8 +281,13 @@ void get_from_room(CharData *ch, char *local_arg, int howmany, const char *targe
 			// Предметы на полу хранятся в списке комнаты. После срабатывания
 			// триггера нельзя продолжать подбор уже в другой комнате.
 			const auto room = ch->in_room;
+			selected = howmany;
 			while (obj && howmany-- > 0) {
-				if (!perform_get_from_room(ch, obj, target) || howmany == 0 || ch->purged() || room != ch->in_room) {
+				if (!perform_get_from_room(ch, obj, target)) {
+					break;
+				}
+				++taken;
+				if (howmany == 0 || ch->purged() || room != ch->in_room) {
 					break;
 				}
 				obj = get_obj_in_list_vis(ch, local_arg, world[ch->in_room]->contents);
@@ -288,7 +306,8 @@ void get_from_room(CharData *ch, char *local_arg, int howmany, const char *targe
 					|| isname(local_arg, obj->get_aliases())
 					|| CHECK_CUSTOM_LABEL(local_arg, obj, ch))) {
 				found = true;
-				perform_get_from_room(ch, obj, target);
+				++selected;
+				taken += perform_get_from_room(ch, obj, target);
 				if (ch->purged() || ch->in_room != room) {
 					return;
 				}
@@ -302,6 +321,7 @@ void get_from_room(CharData *ch, char *local_arg, int howmany, const char *targe
 			}
 		}
 	}
+	auto_bag::ReportBatch(ch, "Поднято", selected, taken);
 }
 
 void do_get(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {

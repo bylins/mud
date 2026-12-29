@@ -202,13 +202,23 @@ void DoRepack(CharData *ch, char *argument, int, int) {
 		return;
 	}
 	const auto room = ch->in_room;
+	int moved = 0, full = 0;
 	for (const auto &item : selected) {
 		if (ch->purged() || ch->in_room != room || !auto_bag::IsOpenBagOf(ch, source.get())
 			|| !auto_bag::IsOpenBagOf(ch, target.get())) {
 			break;
 		}
-		perform_put(ch, item, target.get(), source.get());
+		if (item->get_in_obj() != source.get() || item->get_extracted_list()) {
+			continue;
+		}
+		if (perform_put(ch, item, target.get(), source.get()) == 0) {
+			++moved;
+		} else if (!ch->purged() && item->get_in_obj() == source.get()
+				   && auto_bag::IsOpenBagOf(ch, target.get()) && CheckBagFit(item.get(), target.get()) == BagFit::kFull) {
+			++full;
+		}
 	}
+	auto_bag::ReportBatch(ch, "Переложено", selected.size(), moved, full);
 }
 
 void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
@@ -219,6 +229,7 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	ObjData *next_obj, *cont;
 	CharData *tmp_char;
 	int obj_dotmode, cont_dotmode, found = 0, howmany = 1, money_mode = false;
+	int selected = 0, stored = 0;
 	char *theobj, *thecont, *theplace;
 	int where_bits = EFind::kObjInventory | EFind::kObjEquip | EFind::kObjRoom;
 
@@ -323,7 +334,10 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 						while (obj && howmany--) {
 							auto next_item = obj->get_next_content();
 							const auto object_ptr = world_objects.get_by_raw_ptr(obj);
-							if (perform_put(ch, object_ptr, cont) == 1) {
+							++selected;
+							const auto result = perform_put(ch, object_ptr, cont);
+							stored += (result == 0);
+							if (result == 1) {
 								return;
 							}
 							obj = get_obj_in_list_vis(ch, theobj, next_item);
@@ -340,7 +354,10 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 							|| CHECK_CUSTOM_LABEL(theobj, obj, ch))) {
 						found = 1;
 						const auto object_ptr = world_objects.get_by_raw_ptr(obj);
-						if (perform_put(ch, object_ptr, cont) == 1) {
+						++selected;
+						const auto result = perform_put(ch, object_ptr, cont);
+						stored += (result == 0);
+						if (result == 1) {
 							return;
 						}
 					}
@@ -356,6 +373,7 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			}
 		}
 	}
+	auto_bag::ReportBatch(ch, "Положено", selected, stored);
 }
 
 // issue.currency-storage: build a money object for an arbitrary currency (val[1] = its vnum, so

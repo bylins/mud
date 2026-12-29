@@ -116,7 +116,7 @@ void PerformDropCurrency(CharData *ch, const currencies::CurrencyInfo &cur, int 
 	currencies::RemoveHand(*ch, currency_vnum, amount);
 }
 
-void PerformDrop(CharData *ch, ObjData *obj, ObjData *source) {
+bool PerformDrop(CharData *ch, ObjData *obj, ObjData *source) {
 	const auto room = ch->in_room;
 	// Триггер может уничтожить вещь, переложить её, закрыть сумку или переместить персонажа.
 	auto valid = [&]() {
@@ -132,11 +132,11 @@ void PerformDrop(CharData *ch, ObjData *obj, ObjData *source) {
 	};
 	if (!valid() || !drop_otrigger(obj, ch, kOtrigDropInroom) || !valid()
 		|| !bloody::handle_transfer(ch, nullptr, obj) || !drop_wtrigger(obj, ch) || !valid()) {
-		return;
+		return false;
 	}
 	if (obj->has_flag(EObjFlag::kNodrop)) {
 		act("Вы не можете бросить $o3!", false, ch, obj, nullptr, kToChar);
-		return;
+		return false;
 	}
 	if (source) {
 		act("Вы бросили $o3 из $O1.", false, ch, obj, source, kToChar);
@@ -155,6 +155,7 @@ void PerformDrop(CharData *ch, ObjData *obj, ObjData *source) {
 	if (!obj->get_extracted_list() && obj->get_in_room() == room) {
 		CheckObjDecay(obj);
 	}
+	return true;
 }
 
 void DoDrop(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
@@ -220,11 +221,17 @@ void DoDrop(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	}
 
 	const auto room = ch->in_room;
+	int done = 0;
 	for (const auto &obj : selected) {
 		if (ch->purged() || ch->in_room != room) {
 			break;
 		}
-		PerformDrop(ch, obj.get(), source.get());
+		if (PerformDrop(ch, obj.get(), source.get())) {
+			++done;
+		}
+	}
+	if (source) {
+		auto_bag::ReportBatch(ch, "Брошено", selected.size(), done);
 	}
 }
 
