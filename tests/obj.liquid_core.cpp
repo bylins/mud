@@ -25,18 +25,17 @@ TEST(ObjLiquidCore, ValuesRoundTripThroughObjVal) {
 	EXPECT_EQ(144, GET_OBJ_VAL(jar, 1));
 }
 
-// issue #3727: ObjVal::set удаляет запись при отрицательном значении, а get_val на
-// пропавшем ключе молча откатывается на сырой val[]. Значит уход объема в минус НЕ
-// сохраняется, и прочитать оттуда недостачу нельзя -- на этом и погорел перелив,
-// который заливал приемник под горлышко и правил недолив отрицательным остатком.
-// Любой код, считающий объем жидкости, обязан клампить сам.
-TEST(ObjLiquidCore, SubtractingBelowZeroDoesNotStoreTheDeficit) {
+// issue #3727: раньше ObjVal::set удалял запись при отрицательном значении, а get_val на
+// пропавшем ключе откатывался на сырой val[] -- недостача читалась как 0, на этом погорел
+// перелив. С issue #4489 ключ хранит любое число, и уход в минус виден как есть. Код,
+// считающий объем жидкости, по-прежнему клампит сам (перелив считает через min()).
+TEST(ObjLiquidCore, SubtractingBelowZeroStoresTheDeficit) {
 	const auto jar = MakeDrinkContainer(500, 144);
 
 	jar->sub_val(1, 500);
 
-	EXPECT_GE(GET_OBJ_VAL(jar, 1), 0);
-	EXPECT_NE(GET_OBJ_VAL(jar, 1), -356);
+	EXPECT_EQ(-356, GET_OBJ_VAL(jar, 1));
+	EXPECT_EQ(-356, jar->GetValue(ObjVal::EValueKey::kLiquidCurrent));
 }
 
 // Перелив теперь считает объем через min() и в минус не уходит -- проверяем ту самую

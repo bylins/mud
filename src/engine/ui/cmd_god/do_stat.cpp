@@ -1031,10 +1031,10 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 				std::string spells = drinkcon::print_spells(j);
 				utils::Trim(spells);
 				line = fmt::format("Объем: {}, Содержит: {}, Свежесть: {}, Отрава: {}, Жидкость: {}\r\n{}",
-								   GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1),
+								   j->GetValue(ObjVal::EValueKey::kLiquidCapacity), j->GetValue(ObjVal::EValueKey::kLiquidCurrent),
 								   j->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer),
 								   j->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison),
-								   GetTypeName(GET_OBJ_VAL(j, 2), drinks), spells);
+								   GetTypeName(j->GetValue(ObjVal::EValueKey::kLiquidType), drinks), spells);
 			}
 			break;
 

@@ -737,8 +737,8 @@ void ObjectFile::parse_object(const int nr) {
 	// check to make sure that weight of containers exceeds curr. quantity
 	if (tobj->get_type() == EObjType::kLiquidContainer
 		|| tobj->get_type() == EObjType::kFountain) {
-		if (tobj->get_weight() < tobj->get_val(1)) {
-			tobj->set_weight(tobj->get_val(1) + 5);
+		if (tobj->get_weight() < tobj->GetValue(ObjVal::EValueKey::kLiquidCurrent)) {
+			tobj->set_weight(tobj->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 5);
 		}
 	}
 	tobj->unset_extraflag(EObjFlag::kTransformed); //от шаловливых ручек

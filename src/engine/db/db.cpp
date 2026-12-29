@@ -430,40 +430,27 @@ int ConvertSpellItemToEValueKey(CObjectPrototype *obj, bool /*proto*/) {
 	return migrated ? 1 : 0;
 }
 
-// issue.magic-items-hotfix: the liquid core is stored in the kLiquid* keys (get_val/set_val redirect
-// val[0..2] to them for drink containers/fountains). Safety net for a load path that filled the raw
-// val[] array without going through set_val: seed the keys from it. Idempotent -- keys present -> skip.
-int ConvertDrinkconLiquidCore(CObjectPrototype *obj, bool proto) {
+// issue.magic-items-hotfix, issue #4489: the liquid core lives in the kLiquid* keys; ConvertSlots moves
+// any old raw val[0..2] into them. Left here is one case of a held item. A player file written before
+// issue #3691 carries a Vals block without the liquid keys (the core lived in val[] then), and the
+// block replaces the whole key set, so the item has no capacity. It takes its prototype's: without it
+// nothing could ever be poured in. The contents and the liquid are not taken: a full prototype would
+// fill the player's container for free. Runs after ConvertSlots.
+void RestoreDrinkCapacity(CObjectPrototype *obj) {
 	const auto type = obj->get_type();
 	if (type != EObjType::kLiquidContainer && type != EObjType::kFountain) {
-		return 0;
+		return;
 	}
-	if (obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidCapacity) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidCurrent) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidType) >= 0) {
-		return 0;
+	if (obj->GetValue(ObjVal::EValueKey::kLiquidCapacity) > 0) {
+		return;
 	}
-	int capacity = obj->get_val(0);
-	// issue #3691: у прототипа, чье жидкостное ядро переехало в extra_values, сырой val[] нулевой.
-	// Пфайл, записанный до того переезда, несет блок Vals без жидкостных ключей (тогда объем жил
-	// в val[]), init_values_from_file заменяет им весь набор ключей -- и ядро у экземпляра
-	// пропадает. Засев из пустого val[] давал объем 0, а guard выше делал это необратимым: ни
-	// налить, ни перелить в такую емкость больше нельзя. Берем объем у прототипа.
-	// Текущее содержимое и тип жидкости при этом НЕ подтягиваем: непустой прототип налил бы
-	// игроку полную емкость даром.
-	if (!proto && capacity <= 0) {
-		const auto rnum = obj->get_rnum();
-		if (rnum >= 0 && static_cast<size_t>(rnum) < obj_proto.size()) {
-			capacity = obj_proto[rnum]->get_val(0);
+	const auto rnum = obj->get_rnum();
+	if (rnum >= 0 && static_cast<size_t>(rnum) < obj_proto.size()) {
+		const int capacity = obj_proto[rnum]->GetValue(ObjVal::EValueKey::kLiquidCapacity);
+		if (capacity > 0) {
+			obj->SetValue(ObjVal::EValueKey::kLiquidCapacity, capacity);
 		}
 	}
-	obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidCapacity, capacity);
-	obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidCurrent, obj->get_val(1));
-	obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidType, obj->get_val(2));
-	// Зону не помечаем. Жидкостное ядро уходит на диск как обычные values (get_val/set_val
-	// перенаправлены в эти же ключи), нового на диске не появляется, а сам засев по замыслу
-	// повторяется на каждой загрузке -- иначе зона переписывалась бы вечно (issue #3749).
-	return 0;
 }
 
 void ConvertObjValues() {
@@ -474,7 +461,6 @@ void ConvertObjValues() {
 		save = std::max(save, ConvertDrinkPoisonField(i.get(), true));
 		save = std::max(save, ConvertPotionToEValueKey(i.get(), true));
 		save = std::max(save, ConvertSpellItemToEValueKey(i.get(), true));
-		save = std::max(save, ConvertDrinkconLiquidCore(i.get(), true));
 		// issue #4489: old val slots of types already moved to keys, then drop keys the type doesn't
 		// carry. The YAML and SQLite loaders never pruned, so leftovers (potion keys on wands etc.) are
 		// dropped here once and the zone is saved without them.

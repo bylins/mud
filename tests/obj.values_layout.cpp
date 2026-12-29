@@ -233,6 +233,18 @@ TEST(ObjValuesLayout, ABookMovesAllFourSlotsIntoKeys) {
 	EXPECT_EQ(EBook::kSpell, spell_book->GetValue(EKey::kBookKind));
 }
 
+// issue #4489, step 5: drink containers and fountains are in the table like any other type.
+TEST(ObjValuesLayout, DrinksMapTheirLiquidCore) {
+	for (const auto type : {EObjType::kLiquidContainer, EObjType::kFountain}) {
+		EXPECT_EQ(EKey::kLiquidCapacity, obj_values::SlotKey(type, 0)) << "type " << type;
+		EXPECT_EQ(EKey::kLiquidCurrent, obj_values::SlotKey(type, 1)) << "type " << type;
+		EXPECT_EQ(EKey::kLiquidType, obj_values::SlotKey(type, 2)) << "type " << type;
+		EXPECT_FALSE(obj_values::SlotKey(type, 3).has_value()) << "val3 has its own converter";
+		EXPECT_FALSE(obj_values::FindLayout(type)->converted_by_hand);
+		EXPECT_TRUE(obj_values::IsAllowedKey(type, EKey::kSpell1Num)) << "a potion can be poured in";
+	}
+}
+
 TEST(ObjValuesLayout, EnchantDiceTouchOnlyWeapons) {
 	ObjectEnchant::enchant ench;
 	ench.ndice_ = 1;
@@ -368,6 +380,18 @@ TEST_F(ObjValuesItemFile, AnInstanceValueRoundTripsAgainstItsPrototype) {
 	EXPECT_EQ(-1, again->GetValue(EKey::kBurnHours));
 }
 
+// A save from before issue #3691: a Vals block without the liquid keys replaces the whole key set.
+// The container gets its prototype's capacity back, but not its contents.
+TEST_F(ObjValuesItemFile, AnOldDrinkSaveGetsItsCapacityFromThePrototype) {
+	SetProto(EObjType::kLiquidContainer, 0, 24);
+	obj_proto[rnum_]->set_val(1, 24);
+	const auto flask = Read("#100711\nVals:\nLIQUID_TIMER 100\n~\n");
+	ASSERT_TRUE(flask);
+	EXPECT_EQ(24, flask->GetValue(EKey::kLiquidCapacity));
+	EXPECT_EQ(0, flask->GetValue(EKey::kLiquidCurrent));
+	EXPECT_EQ(100, flask->GetValue(EKey::kLiquidTimer));
+}
+
 TEST(ObjValuesLayout, EverySlotKeyIsAKeyOfItsType) {
 	std::set<int> seen;
 	for (int t = EObjType::kItemUndefined; t <= EObjType::kCraftMaterial2; ++t) {
@@ -446,12 +470,12 @@ TEST(ObjValuesLayout, ARetiredTypeDropsSlotsWithNoKey) {
 }
 
 TEST(ObjValuesLayout, HandConvertedTypesAreLeftAlone) {
-	// Drinks still fall back on the raw slots when a liquid key is missing.
-	const auto drink = std::make_shared<ObjData>(CObjectPrototype(42));
-	drink->SetRawVal(3, 7);
-	drink->set_type(EObjType::kLiquidContainer);
-	EXPECT_FALSE(obj_values::ConvertSlots(*drink).changed);
-	EXPECT_EQ(7, drink->GetRawVal(3));
+	// Potions still fall back on the raw slots when a spell key is missing.
+	const auto potion = std::make_shared<ObjData>(CObjectPrototype(42));
+	potion->SetRawVal(3, 7);
+	potion->set_type(EObjType::kPotion);
+	EXPECT_FALSE(obj_values::ConvertSlots(*potion).changed);
+	EXPECT_EQ(7, potion->GetRawVal(3));
 }
 
 TEST(ObjValuesLayout, ZeroSlotsSetNoKey) {

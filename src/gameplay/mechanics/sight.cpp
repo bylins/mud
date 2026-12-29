@@ -1321,7 +1321,7 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 					// фраза ("наполнена меньше, чем на четверть черной вязкой жидкостью") удлиняла
 					// строку вдвое, а посмотреть её можно, осмотрев ёмкость.
 					if (object->get_type() == EObjType::kLiquidContainer
-						&& GET_OBJ_VAL(object, 1) <= 0) {
+						&& object->GetValue(ObjVal::EValueKey::kLiquidCurrent) <= 0) {
 						std::string tmp = drinkcon::daig_filling_drink(object, ch);
 						native_text::copy_lower_char(tmp.data(), tmp.data());
 						state += fmt::format(" ({})", tmp);
@@ -1668,7 +1668,7 @@ void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 	}
 
 	if (((obj->get_type() == EObjType::kLiquidContainer)
-		&& (GET_OBJ_VAL(obj, 1) > 0))
+		&& (obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) > 0))
 		|| (obj->get_type() == EObjType::kFood)) {
 		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Качество: %s\r\n", drinkcon::diag_liquid_timer(obj));
 	}

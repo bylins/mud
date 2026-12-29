@@ -62,12 +62,12 @@ void DoDrink(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	}
 
 	if (subcmd == kScmdDrink) {
-		act(fmt::format("$n выпил$g {} из $o1.", drinks[GET_OBJ_VAL(jar, 2)]), true, ch, jar, nullptr, kToRoom);
+		act(fmt::format("$n выпил$g {} из $o1.", drinks[jar->GetValue(ObjVal::EValueKey::kLiquidType)]), true, ch, jar, nullptr, kToRoom);
 		SendMsgToChar(fmt::format("Вы выпили {} из {}.\r\n",
-								  drinks[GET_OBJ_VAL(jar, 2)], OBJN(jar, ch, grammar::ECase::kGen)), ch);
+								  drinks[jar->GetValue(ObjVal::EValueKey::kLiquidType)], OBJN(jar, ch, grammar::ECase::kGen)), ch);
 	} else {
 		act("$n отхлебнул$g из $o1.", true, ch, jar, nullptr, kToRoom);
-		SendMsgToChar(fmt::format("Вы узнали вкус {}.\r\n", drinks[GET_OBJ_VAL(jar, 2)]), ch);
+		SendMsgToChar(fmt::format("Вы узнали вкус {}.\r\n", drinks[jar->GetValue(ObjVal::EValueKey::kLiquidType)]), ch);
 	}
 
 	if (jar->get_type() != EObjType::kFountain) {
@@ -75,7 +75,7 @@ void DoDrink(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	}
 
 	if (
-		(drink_aff[GET_OBJ_VAL(jar, 2)][condition::kDrunk] > 0) && //Если жидкость с градусом
+		(drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kDrunk] > 0) && //Если жидкость с градусом
 			(
 				// Чар все еще не смертельно пьян и не начал трезветь
 				(GET_DRUNK_STATE(ch) < kMortallyDrunked && GET_DRUNK_STATE(ch) == GET_COND(ch, condition::kDrunk)) ||
@@ -84,19 +84,19 @@ void DoDrink(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			)
 		) {
 		// Не понимаю зачем делить на 4, но оставим для пьянки 2
-		gain_condition(ch, condition::kDrunk, (int) ((int) drink_aff[GET_OBJ_VAL(jar, 2)][condition::kDrunk] * amount) / 2);
+		gain_condition(ch, condition::kDrunk, (int) ((int) drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kDrunk] * amount) / 2);
 		GET_DRUNK_STATE(ch) = std::max(GET_DRUNK_STATE(ch), GET_COND(ch, condition::kDrunk));
 	}
 
-	if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kFull] != 0) {
-		gain_condition(ch, condition::kFull, drink_aff[GET_OBJ_VAL(jar, 2)][condition::kFull] * amount);
-		if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kFull] < 0 && GET_COND(ch, condition::kFull) <= kNormCondition)
+	if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kFull] != 0) {
+		gain_condition(ch, condition::kFull, drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kFull] * amount);
+		if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kFull] < 0 && GET_COND(ch, condition::kFull) <= kNormCondition)
 			SendMsgToChar("Вы чувствуете приятную тяжесть в желудке.\r\n", ch);
 	}
 
-	if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kThirst] != 0) {
-		gain_condition(ch, condition::kThirst, drink_aff[GET_OBJ_VAL(jar, 2)][condition::kThirst] * amount);
-		if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kThirst] < 0 && GET_COND(ch, condition::kThirst) <= kNormCondition)
+	if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kThirst] != 0) {
+		gain_condition(ch, condition::kThirst, drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kThirst] * amount);
+		if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kThirst] < 0 && GET_COND(ch, condition::kThirst) <= kNormCondition)
 			SendMsgToChar("Вы не чувствуете жажды.\r\n", ch);
 	}
 
@@ -104,14 +104,16 @@ void DoDrink(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	TryDrinkPoison(ch, jar, amount);
 
 	// empty the container, and no longer poison. 999 - whole fountain //
-	if (jar->get_type() != EObjType::kFountain || GET_OBJ_VAL(jar, 1) != 999) {
-		jar->sub_val(1, amount);
+	if (jar->get_type() != EObjType::kFountain || jar->GetValue(ObjVal::EValueKey::kLiquidCurrent) != 999) {
+		jar->SetValue(ObjVal::EValueKey::kLiquidCurrent, jar->GetValue(ObjVal::EValueKey::kLiquidCurrent) - amount);
 	}
-	if (!GET_OBJ_VAL(jar, 1))    // The last bit //
+	if (!jar->GetValue(ObjVal::EValueKey::kLiquidCurrent))    // The last bit //
 	{
-		jar->set_val(2, 0);
-		jar->set_val(3, 0);
+		jar->SetValue(ObjVal::EValueKey::kLiquidType, 0);
 		name_from_drinkcon(jar);
+		// Отрава и свежесть живут в ключах; раньше их снимало обнуление val3. Как и при выливании,
+		// опустевший сосуд забывает их, иначе вода из колодца в нём оставалась бы отравленной.
+		drinkcon::reset_potion_values(jar);
 	}
 }
 
@@ -153,7 +155,7 @@ int CanDrink(CharData *ch, ObjData *jar) {
 		return 0;
 	}
 
-	if (GET_OBJ_VAL(jar, 1) == 0) {
+	if (jar->GetValue(ObjVal::EValueKey::kLiquidCurrent) == 0) {
 		SendMsgToChar("Пусто.\r\n", ch);
 		return 0;
 	}
@@ -165,12 +167,12 @@ int CalcDrinkAmount(CharData *ch, ObjData *jar, int subcmd) {
 	int amount = 1;
 	float V = 1.0;
 
-	if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kDrunk] > 0) {
+	if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kDrunk] > 0) {
 		if (GET_COND(ch, condition::kDrunk) >= kMortallyDrunked) {
 			amount = -1;
 		} else {
 			//Тут магия из-за /4
-			amount = (2 * kMortallyDrunked - GET_COND(ch, condition::kDrunk)) / drink_aff[GET_OBJ_VAL(jar, 2)][condition::kDrunk];
+			amount = (2 * kMortallyDrunked - GET_COND(ch, condition::kDrunk)) / drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kDrunk];
 			amount = std::max(1, amount); // ну еще чуть-чуть
 		}
 	} else {
@@ -178,11 +180,11 @@ int CalcDrinkAmount(CharData *ch, ObjData *jar, int subcmd) {
 	}
 
 	// Если жидкость утоляет жаду
-	if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kThirst] < 0) {
-		V = (float) -GET_COND(ch, condition::kThirst) / drink_aff[GET_OBJ_VAL(jar, 2)][condition::kThirst];
-	} else if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kThirst] > 0) {
+	if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kThirst] < 0) {
+		V = (float) -GET_COND(ch, condition::kThirst) / drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kThirst];
+	} else if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kThirst] > 0) {
 		// Если жидоксть вызывает сушняк
-		V = (float) (kMaxCondition - GET_COND(ch, condition::kThirst)) / drink_aff[GET_OBJ_VAL(jar, 2)][condition::kThirst];
+		V = (float) (kMaxCondition - GET_COND(ch, condition::kThirst)) / drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kThirst];
 	} else {
 		V = 999.0;
 	}
@@ -194,18 +196,18 @@ int CalcDrinkAmount(CharData *ch, ObjData *jar, int subcmd) {
 	}
 
 	//обрезаем до объема контейнера
-	amount = std::min(amount, GET_OBJ_VAL(jar, 1));
+	amount = std::min(amount, jar->GetValue(ObjVal::EValueKey::kLiquidCurrent));
 	return amount;
 }
 
 int IsAbleToDrink(CharData *ch, ObjData *jar, int amount) {
 	//Сушняк, если у чара жажда - а напиток сушит (ВОДКА и САМОГОН!!!), заодно спасаем пьяниц от штрафов
-	if ( drink_aff[GET_OBJ_VAL(jar, 2)][condition::kThirst] > 0 && condition::GetCondAboveNorm(ch, condition::kThirst) > 5) {
+	if ( drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kThirst] > 0 && condition::GetCondAboveNorm(ch, condition::kThirst) > 5) {
 		SendMsgToChar("У вас пересохло в горле, нужно что-то попить.\r\n", ch);
 		return 0;
 	}
 
-	if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kDrunk] > 0) {
+	if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kDrunk] > 0) {
 		if (AFF_FLAGGED(ch, EAffect::kAbstinent)) {
 			if (GetSkill(ch, ESkill::kHangovering) > 0) {//если опохмел есть
 				SendMsgToChar(
@@ -239,7 +241,7 @@ int IsAbleToDrink(CharData *ch, ObjData *jar, int amount) {
 void TryDrinkAlcohol(CharData *ch, ObjData *jar, int amount) {
 	int duration;
 
-	if (drink_aff[GET_OBJ_VAL(jar, 2)][condition::kDrunk] <= 0)
+	if (drink_aff[jar->GetValue(ObjVal::EValueKey::kLiquidType)][condition::kDrunk] <= 0)
 		return;
 
 	if (amount == 0)

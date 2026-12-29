@@ -1743,7 +1743,7 @@ int MakeRecept::make(CharData *ch) {
 			break;
 		case EObjType::kLiquidContainer:
 			// Считаем объем контейнера.
-			obj->set_val(0, stat_modify(ch, GET_OBJ_VAL(obj, 0), 1));
+			obj->SetValue(ObjVal::EValueKey::kLiquidCapacity, stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kLiquidCapacity), 1));
 			break;
 		case EObjType::kMagicIngredient:
 			// Для ингров ничего не трогаем ... ибо опасно. :)

@@ -107,7 +107,7 @@ bool IsObjsStackable(ObjData *obj_one, ObjData *obj_two) {
 	if (GET_OBJ_VNUM(obj_one) != GET_OBJ_VNUM(obj_two)
 		|| strcmp(obj_one->get_short_description().c_str(), obj_two->get_short_description().c_str())
 		|| (obj_one->get_type() == EObjType::kLiquidContainer
-			&& GET_OBJ_VAL(obj_one, 2) != GET_OBJ_VAL(obj_two, 2))
+			&& obj_one->GetValue(ObjVal::EValueKey::kLiquidType) != obj_two->GetValue(ObjVal::EValueKey::kLiquidType))
 		|| (obj_one->get_type() == EObjType::kContainer
 			&& (obj_one->get_contains() || obj_two->get_contains()))
 		|| GET_OBJ_VNUM(obj_two) == -1

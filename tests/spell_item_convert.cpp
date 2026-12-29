@@ -6,6 +6,7 @@
 
 #include "engine/entities/obj_data.h"
 #include "engine/db/db.h"
+#include "engine/entities/obj_values_layout.h"
 #include "utils/utils_parse.h"
 #include "gameplay/magic/magic_utils.h"
 
@@ -124,10 +125,12 @@ TEST(DrinkconLiquidCore, DrinkingUpdatesTheKey) {
 	EXPECT_EQ(29, key(p, ObjVal::EValueKey::kLiquidCurrent));
 }
 
-TEST(DrinkconLiquidCore, ZeroIsStoredNotAbsent) {
+// issue #4489: a slot set to 0 stores no key, and a missing key reads as 0 (water, empty).
+TEST(DrinkconLiquidCore, ZeroReadsAsZero) {
 	auto p = make_proto(EObjType::kLiquidContainer, 24, 0, 0, 0);  // empty container of water
-	EXPECT_EQ(0, key(p, ObjVal::EValueKey::kLiquidCurrent));
-	EXPECT_EQ(0, key(p, ObjVal::EValueKey::kLiquidType));
+	EXPECT_FALSE(p->HasValue(ObjVal::EValueKey::kLiquidCurrent));
+	EXPECT_FALSE(p->HasValue(ObjVal::EValueKey::kLiquidType));
+	EXPECT_EQ(0, p->GetValue(ObjVal::EValueKey::kLiquidCurrent));
 	EXPECT_EQ(0, p->get_val(1));
 	EXPECT_EQ(0, p->get_val(2));
 }
@@ -140,7 +143,7 @@ TEST(DrinkconLiquidCore, NonDrinkTypeUsesValArray) {
 
 TEST(DrinkconLiquidCore, ConvertIsNoOpWhenKeysPresent) {
 	auto p = make_proto(EObjType::kLiquidContainer, 24, 18, 5, 0);  // set_val already populated the keys
-	EXPECT_EQ(0, ConvertDrinkconLiquidCore(p.get(), true));
+	EXPECT_FALSE(obj_values::ConvertSlots(*p).changed);
 }
 
 // issue.magic-items: a world already saved in the new format carries the payload ONLY in
@@ -231,15 +234,12 @@ TEST(MigrationMarksZone, RealMigrationStillMarksZoneOnce) {
 	EXPECT_EQ(0, ConvertPotionToEValueKey(p.get(), true)) << "но ровно один раз";
 }
 
-TEST(MigrationMarksZone, LiquidCoreSeedingNeverMarksZone) {
-	// Ядро сосуда уходит на диск как обычные values (get_val/set_val перенаправлены в эти же
-	// ключи), а засев по замыслу повторяется на каждой загрузке -- значит помечать зону нельзя
-	// никогда, иначе она переписывается вечно.
+TEST(MigrationMarksZone, LiquidCoreSeedingMarksZoneOnce) {
+	// issue #4489: засев ядра сосуда из сырого val[] делает ConvertSlots. Ключи уходят на диск, а
+	// сырые слоты обнуляются, поэтому зону метят один раз, а не на каждой загрузке (issue #3749).
 	//
 	// Воспроизводим именно загрузку мимо set_val: значения кладём, пока тип ещё не жидкостный,
-	// так они попадают в сырой val[], а ключей не появляется. Если задать их сразу сосуду,
-	// set_val запишет ключи сам, guard сработает, и до засева дело не дойдёт -- тест окажется
-	// пустым.
+	// так они попадают в сырой val[], а ключей не появляется.
 	auto p = std::make_shared<CObjectPrototype>(100601);
 	p->set_type(EObjType::kOther);
 	p->set_val(0, 6);
@@ -248,8 +248,10 @@ TEST(MigrationMarksZone, LiquidCoreSeedingNeverMarksZone) {
 	p->set_type(EObjType::kLiquidContainer);
 	ASSERT_LT(key(p, ObjVal::EValueKey::kLiquidCapacity), 0) << "ключей до засева быть не должно";
 
-	EXPECT_EQ(0, ConvertDrinkconLiquidCore(p.get(), true)) << "засев есть, а метить зону нельзя";
-	EXPECT_EQ(6, key(p, ObjVal::EValueKey::kLiquidCapacity)) << "но ключи при этом засеяны";
+	EXPECT_TRUE(obj_values::ConvertSlots(*p).changed) << "засев есть -- зону сохранить надо";
+	EXPECT_EQ(6, key(p, ObjVal::EValueKey::kLiquidCapacity));
+	EXPECT_EQ(6, key(p, ObjVal::EValueKey::kLiquidCurrent));
+	EXPECT_FALSE(obj_values::ConvertSlots(*p).changed) << "но ровно один раз";
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

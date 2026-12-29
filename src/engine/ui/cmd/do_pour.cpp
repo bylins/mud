@@ -73,7 +73,7 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	// issue.magic-items: у зелья заклинание переехало в extra_values, сырой val[1] теперь 0, поэтому
 	// им нельзя мерить "пустоту" -- зелье это одна единица, полная пока существует. Пустоту проверяем
 	// только для сосудов/колодцев.
-	if (from_obj->get_type() != EObjType::kPotion && GET_OBJ_VAL(from_obj, 1) == 0) {
+	if (from_obj->get_type() != EObjType::kPotion && from_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) == 0) {
 		act("Пусто.", false, ch, from_obj, 0, kToChar);
 		return;
 	}
@@ -94,11 +94,10 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 				return;
 			}
 
-			weight_change_object(from_obj, -GET_OBJ_VAL(from_obj, 1));    // Empty //
+			weight_change_object(from_obj, -from_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent));    // Empty //
 
-			from_obj->set_val(1, 0);
-			from_obj->set_val(2, 0);
-			from_obj->set_val(3, 0);
+			from_obj->SetValue(ObjVal::EValueKey::kLiquidCurrent, 0);
+			from_obj->SetValue(ObjVal::EValueKey::kLiquidType, 0);
 			from_obj->set_spec_param(0);
 			name_from_drinkcon(from_obj);
 			drinkcon::reset_potion_values(from_obj);
@@ -120,13 +119,13 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		return;
 	}
 
-	if (GET_OBJ_VAL(to_obj, 1) != 0
+	if (to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) != 0
 		&& from_obj->get_type() != EObjType::kPotion
-		&& GET_OBJ_VAL(to_obj, 2) != GET_OBJ_VAL(from_obj, 2)) {
+		&& to_obj->GetValue(ObjVal::EValueKey::kLiquidType) != from_obj->GetValue(ObjVal::EValueKey::kLiquidType)) {
 		SendMsgToChar("Вы станете неплохим Химиком, но не в нашей игре.\r\n", ch);
 		return;
 	}
-	if (GET_OBJ_VAL(to_obj, 1) >= GET_OBJ_VAL(to_obj, 0)) {
+	if (to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) >= to_obj->GetValue(ObjVal::EValueKey::kLiquidCapacity)) {
 		SendMsgToChar("Там нет места.\r\n", ch);
 		return;
 	}
@@ -139,13 +138,13 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	//Переливает из бутылки с зельем в емкость
 	if (from_obj->get_type() == EObjType::kPotion) {
 		int result = drinkcon::check_equal_potions(from_obj, to_obj);
-		if (GET_OBJ_VAL(to_obj, 1) == 0 || result > 0) {
+		if (to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) == 0 || result > 0) {
 			SendMsgToChar(ch, "Вы занялись переливанием зелья в %s.\r\n", OBJN(to_obj, ch, grammar::ECase::kAcc));
 			// issue.potion-hotfix: a potion bottle is ONE unit, and its spoilage timer is its own
 			// object timer (get_timer). The container's CONTENTS freshness lives in kLiquidTimer (never
 			// val[3], which is now purely the poison slot). Blend the freshness weighted by quantity.
 			int n1 = 1;
-			int n2 = GET_OBJ_VAL(to_obj, 1);
+			int n2 = to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent);
 			int t1 = from_obj->get_timer();
 			int t2 = std::max(0, to_obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer));
 			const int blended_timer = (n1 * t1 + n2 * t2) / (n1 + n2);
@@ -155,7 +154,7 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 //				mudlog(buf, CMP, kLvlImmortal, SYSLOG, true);
 //				sprintf(buf, "кол1 == %d, кол2 == %d, time1 == %d, time2== %d, результат %d\r\n", n1, n2, t1, t2, GET_OBJ_VAL(to_obj, 3));
 //				mudlog(buf, CMP, kLvlImmortal, SYSLOG, true);
-			if (GET_OBJ_VAL(to_obj, 1) == 0) {
+			if (to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) == 0) {
 				drinkcon::copy_potion_values(from_obj, to_obj);
 				// определение названия зелья по содержащемуся заклинанию //
 				drinkcon::generate_drinkcon_name(to_obj, static_cast<ESpell>(from_obj->GetSpellItemSpellNum(1)));
@@ -167,7 +166,7 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			// set AFTER copy_potion_values (which resets the potion/liquid keys) so freshness survives.
 			to_obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidTimer, blended_timer);
 			weight_change_object(to_obj, 1);
-			to_obj->inc_val(1);
+			to_obj->SetValue(ObjVal::EValueKey::kLiquidCurrent, to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 1);
 			// issue.potion-hotfix: the container now holds spoiling potion -- track its contents' freshness.
 			world_objects.decay_manager().register_perishable(to_obj);
 			ExtractObjFromWorld(from_obj);
@@ -186,7 +185,7 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	if ((from_obj->get_type() == EObjType::kLiquidContainer
 		|| from_obj->get_type() == EObjType::kFountain)
 		&& is_potion(from_obj)) {
-		if (GET_OBJ_VAL(to_obj, 1) == 0) {
+		if (to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) == 0) {
 			drinkcon::spells_to_drinkcon(from_obj, to_obj);
 		} else {
 			const int result = drinkcon::check_equal_drinkcon(from_obj, to_obj);
@@ -203,7 +202,7 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 
 	if (subcmd == kScmdPour) {
 		SendMsgToChar(ch, "Вы занялись переливанием %s в %s.\r\n",
-					  drinks[GET_OBJ_VAL(from_obj, 2)], OBJN(to_obj, ch, grammar::ECase::kAcc));
+					  drinks[from_obj->GetValue(ObjVal::EValueKey::kLiquidType)], OBJN(to_obj, ch, grammar::ECase::kAcc));
 	}
 	if (subcmd == kScmdFill) {
 		act("Вы наполнили $o3 из $O1.", false, ch, to_obj, from_obj, kToChar);
@@ -211,7 +210,7 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	}
 
 	// копируем тип жидкости //
-	to_obj->set_val(2, GET_OBJ_VAL(from_obj, 2));
+	to_obj->SetValue(ObjVal::EValueKey::kLiquidType, from_obj->GetValue(ObjVal::EValueKey::kLiquidType));
 
 	// issue #3727: сколько переливаем -- не больше свободного места в приемнике и не больше того,
 	// что реально есть в источнике. Раньше приемник заливали "под горлышко", а недолив правили тем,
@@ -221,12 +220,12 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	// недостачи -- приемник оставался полным, а жидкость бралась из воздуха: 144 глотка самогона
 	// превращались в 500. Бездонный фонтан (val[1] == 999) по-прежнему наливает сколько влезет.
 	const bool endless_source = (from_obj->get_type() == EObjType::kFountain
-			&& GET_OBJ_VAL(from_obj, 1) == 999);
-	const int free_space = GET_OBJ_VAL(to_obj, 0) - GET_OBJ_VAL(to_obj, 1);
-	amount = endless_source ? free_space : std::min(free_space, GET_OBJ_VAL(from_obj, 1));
+			&& from_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) == 999);
+	const int free_space = to_obj->GetValue(ObjVal::EValueKey::kLiquidCapacity) - to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent);
+	amount = endless_source ? free_space : std::min(free_space, from_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent));
 
 	const int n1 = amount;                      // сколько долили
-	const int n2 = GET_OBJ_VAL(to_obj, 1);      // сколько уже было
+	const int n2 = to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent);      // сколько уже было
 	const int t1 = std::max(0, from_obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer));
 	const int t2 = std::max(0, to_obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer));
 	// issue.potion-hotfix: blend the two containers' CONTENTS freshness (kLiquidTimer) by fill amount.
@@ -241,8 +240,8 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 //	mudlog(buf, CMP, kLvlImmortal, SYSLOG, true);
 
 	// New alias //
-	if (GET_OBJ_VAL(to_obj, 1) == 0) {
-		name_to_drinkcon(to_obj, GET_OBJ_VAL(from_obj, 2));
+	if (to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) == 0) {
+		name_to_drinkcon(to_obj, from_obj->GetValue(ObjVal::EValueKey::kLiquidType));
 	}
 	// issue.potion-hotfix: mixing a potion into a non-empty container blends the maker skill/stat by
 	// quantity -- the n2 units already there plus the `amount` poured in. Spells match (checked above).
@@ -250,20 +249,19 @@ void do_pour(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		drinkcon::mix_potion_values(to_obj, from_obj, n2, amount);
 	}
 	if (!endless_source) {
-		from_obj->sub_val(1, amount);
+		from_obj->SetValue(ObjVal::EValueKey::kLiquidCurrent, from_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) - amount);
 	}
-	to_obj->add_val(1, amount);
+	to_obj->SetValue(ObjVal::EValueKey::kLiquidCurrent, to_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) + amount);
 	// issue.potion-hotfix: a freshly filled liquid container's contents spoil over time -- track it.
 	world_objects.decay_manager().register_perishable(to_obj);
 
 	// Then the poison boogie //
 
 
-	if (!endless_source && GET_OBJ_VAL(from_obj, 1) <= 0)    // Источник опустел //
+	if (!endless_source && from_obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) <= 0)    // Источник опустел //
 	{
-		from_obj->set_val(1, 0);
-		from_obj->set_val(2, 0);
-		from_obj->set_val(3, 0);
+		from_obj->SetValue(ObjVal::EValueKey::kLiquidCurrent, 0);
+		from_obj->SetValue(ObjVal::EValueKey::kLiquidType, 0);
 		name_from_drinkcon(from_obj);
 		drinkcon::reset_potion_values(from_obj);
 	}

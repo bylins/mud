@@ -44,17 +44,21 @@ std::vector<TypeLayout> BuildLayouts() {
 		layout.slots_retired = true;
 		layouts.push_back(std::move(layout));
 	};
-	// Drinks and spell items convert their old slots by hand (db.cpp), so their slots aren't mapped.
+	// Potions and spell items convert their old slots by hand (db.cpp), so their slots aren't mapped.
 	auto add_by_hand = [&add, &layouts](EObjType type, const std::vector<EKey> &keys) {
 		add(type, keys, {});
 		layouts.back().converted_by_hand = true;
 	};
 	add_by_hand(EObjType::kPotion, kDrinkKeys);
-	add_by_hand(EObjType::kLiquidContainer, kDrinkKeys);
-	add_by_hand(EObjType::kFountain, kDrinkKeys);
 	add_by_hand(EObjType::kScroll, kSpellItemKeys);
 	add_by_hand(EObjType::kWand, kSpellItemKeys);
 	add_by_hand(EObjType::kStaff, kSpellItemKeys);
+
+	// A drink container and a fountain: the liquid core. val3 (poison, freshness) is split by
+	// ConvertDrinkPoisonField (db.cpp) before ConvertSlots, as for food.
+	for (const auto type : {EObjType::kLiquidContainer, EObjType::kFountain}) {
+		add(type, kDrinkKeys, {EKey::kLiquidCapacity, EKey::kLiquidCurrent, EKey::kLiquidType});
+	}
 
 	// The simple types. A slot not named here meant nothing for its type.
 	add(EObjType::kLightSource, {EKey::kBurnHours}, {std::nullopt, std::nullopt, EKey::kBurnHours});

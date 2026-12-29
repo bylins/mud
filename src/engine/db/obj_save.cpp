@@ -703,15 +703,15 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	// Проверить вес фляг и т.п.
 	if (object->get_type() == EObjType::kLiquidContainer
 		|| object->get_type() == EObjType::kFountain) {
-		if (object->get_weight() < GET_OBJ_VAL(object, 1)) {
-			object->set_weight(GET_OBJ_VAL(object, 1) + 5);
+		if (object->get_weight() < object->GetValue(ObjVal::EValueKey::kLiquidCurrent)) {
+			object->set_weight(object->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 5);
 		}
 	}
 	// проставляем имя жидкости
 	if (object->get_type() == EObjType::kLiquidContainer) {
 		name_from_drinkcon(object.get());
-		if (GET_OBJ_VAL(object, 1) && GET_OBJ_VAL(object, 2)) {
-			name_to_drinkcon(object.get(), GET_OBJ_VAL(object, 2));
+		if (object->GetValue(ObjVal::EValueKey::kLiquidCurrent) && object->GetValue(ObjVal::EValueKey::kLiquidType)) {
+			name_to_drinkcon(object.get(), object->GetValue(ObjVal::EValueKey::kLiquidType));
 		}
 	}
 	// Проверка на ингры
@@ -729,8 +729,8 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	ConvertDrinkPoisonField(object.get(), false);   // issue.potion-hotfix: migrate player-held drink val[3]
 	ConvertPotionToEValueKey(object.get(), false);
 	ConvertSpellItemToEValueKey(object.get(), false);   // issue.magic-items: migrate held scroll/wand/staff
-	ConvertDrinkconLiquidCore(object.get(), false);   // issue.magic-items-hotfix: reconcile held drink liquid core
 	obj_values::ConvertSlots(*object);   // issue #4489: old val slots of types already moved to keys
+	RestoreDrinkCapacity(object.get());   // issue #3691: a held drink from an old save gets its capacity back
 	object->remove_incorrect_values_keys(object->get_type());
 	object->set_extra_flag(EObjFlag::kTicktimer);
 	// ВРЕМЕННЫЙ КОСТЫЛЬ (2026-06-19, issue #3459/#3490): краш-баг крафта (#3486) вешал

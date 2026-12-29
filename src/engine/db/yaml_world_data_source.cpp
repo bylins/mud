@@ -2421,9 +2421,9 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 			obj_ptr->set_weight(GetInt(root, "weight", 0));
 			if (obj_ptr->get_type() == EObjType::kLiquidContainer || obj_ptr->get_type() == EObjType::kFountain)
 			{
-				if (obj_ptr->get_weight() < obj_ptr->get_val(1))
+				if (obj_ptr->get_weight() < obj_ptr->GetValue(ObjVal::EValueKey::kLiquidCurrent))
 				{
-					obj_ptr->set_weight(obj_ptr->get_val(1) + 5);
+					obj_ptr->set_weight(obj_ptr->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 5);
 				}
 			}
 			obj_ptr->set_cost(GetInt(root, "cost", 0));

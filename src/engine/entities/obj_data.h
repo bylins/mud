@@ -255,24 +255,12 @@ class CObjectPrototype {
 	ObjVnum get_parent_vnum();
 	void set_parent_rnum(ObjRnum _) {m_parent_proto = _;}
 	auto &get_skills() const { return m_skills; }
-	// issue.magic-items-hotfix: a drink container's / fountain's liquid core (capacity=0, current=1,
-	// liquid-type=2) is the source of truth in the ObjVal keys, NOT val[0..2]. The val mutators below
-	// transparently redirect those indices for those types to the keys, so every existing consumer uses
-	// the extended store and val[] stops being authoritative. (YAML save skips val[]; old worlds
-	// auto-migrate because the loader's set_val() writes the key.)
-	static constexpr ObjVal::EValueKey liquid_core_key(size_t index) {
-		return index == 0 ? ObjVal::EValueKey::kLiquidCapacity
-			 : index == 1 ? ObjVal::EValueKey::kLiquidCurrent
-						  : ObjVal::EValueKey::kLiquidType;
-	}
-	bool uses_liquid_core(size_t index) const {
-		return index <= 2 && (m_type == EObjType::kLiquidContainer || m_type == EObjType::kFountain);
-	}
-	// issue #4489: the same redirect for the types already moved to keys (obj_values::SlotKey): the
-	// slot reads and writes its key, so code that still goes by slot index -- triggers, Lua, OLC,
-	// item files -- keeps working until it is rewritten. Removed together with val[].
+	// issue #4489: a slot of a type already moved to keys (obj_values::SlotKey) reads and writes its
+	// key, so code that still goes by slot index -- triggers, Lua, OLC, item files -- keeps working
+	// until it is rewritten. Removed together with val[]. (Drinks and fountains had a redirect of their
+	// own since issue.magic-items-hotfix; it is this one now.)
 	bool redirects_val(size_t index) const {
-		return uses_liquid_core(index) || obj_values::SlotKey(m_type, index).has_value();
+		return obj_values::SlotKey(m_type, index).has_value();
 	}
 	int dec_val(size_t index) {
 		if (redirects_val(index)) { const int v = get_val(index) - 1; set_val(index, v); return v; }
@@ -289,10 +277,7 @@ class CObjectPrototype {
 	auto get_spell() const { return m_spell; }
 	auto get_type() const { return m_type; }
 	int get_val(size_t index) const {
-		if (uses_liquid_core(index)) {
-			const int v = m_values.get(liquid_core_key(index));
-			if (v >= 0) { return v; }
-		} else if (const auto key = obj_values::SlotKey(m_type, index)) {
+		if (const auto key = obj_values::SlotKey(m_type, index)) {
 			if (const auto v = m_values.Find(*key)) { return *v; }
 		}
 		return m_vals[index];
@@ -426,7 +411,6 @@ class CObjectPrototype {
 	void set_wear_flags(const wear_flags_t _) { m_wear_flags.clear(); m_wear_flags.set_plane(0, _); }
 	void set_weight(const int _) { m_weight = _; }
 	void set_val(size_t index, int value) {
-		if (uses_liquid_core(index)) { m_values.set(liquid_core_key(index), value); return; }
 		if (const auto key = obj_values::SlotKey(m_type, index)) {
 			// A missing key reads as 0, so 0 is stored as no key (ConvertSlots does the same).
 			if (value == 0) {

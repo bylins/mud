@@ -2176,9 +2176,9 @@ LoadedObject SqliteWorldDataSource::LoadObjectRow(sqlite3_stmt *stmt)
 	// Match Legacy: weight of containers must exceed current quantity
 	if (obj->get_type() == EObjType::kLiquidContainer || obj->get_type() == EObjType::kFountain)
 	{
-		if (obj->get_weight() < obj->get_val(1))
+		if (obj->get_weight() < obj->GetValue(ObjVal::EValueKey::kLiquidCurrent))
 		{
-			obj->set_weight(obj->get_val(1) + 5);
+			obj->set_weight(obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 5);
 		}
 	}
 	obj->set_cost(sqlite3_column_int(stmt, 17));

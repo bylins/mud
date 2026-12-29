@@ -171,7 +171,7 @@ const int drink_aff[][3] = {
 * уже будут идти не подряд по номерам.
 */
 bool is_potion(const ObjData *obj) {
-	switch (GET_OBJ_VAL(obj, 2)) {
+	switch (obj->GetValue(ObjVal::EValueKey::kLiquidType)) {
 		case LIQ_POTION:
 		case LIQ_POTION_RED:
 		case LIQ_POTION_BLUE:
@@ -220,7 +220,7 @@ void reset_potion_values(CObjectPrototype *obj) {
 	obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidPoison, -1);
 }
 
-/// уровень в зельях (GET_OBJ_VAL(from_obj, 0)) пока один на все заклы
+/// уровень в зельях (бывший val0 зелья) пока один на все заклы
 bool copy_value(const CObjectPrototype *from_obj, CObjectPrototype *to_obj, int num) {
 	// issue.magic-items: заклинание зелья лежит в extra_values (kSpell<num>Num), сырой val[num]
 	// после миграции обнулён. Читали val -> при переливе в сосуд заклинание терялось ("у зелья
@@ -301,9 +301,9 @@ int TryCastSpellsFromLiquid(CharData *ch, ObjData *jar) {
 		TryDrinkPoison(ch, jar, 0);
 		jar->dec_weight();
 		// все выпито
-		jar->dec_val(1);
+		jar->SetValue(ObjVal::EValueKey::kLiquidCurrent, jar->GetValue(ObjVal::EValueKey::kLiquidCurrent) - 1);
 
-		if (GET_OBJ_VAL(jar, 1) <= 0
+		if (jar->GetValue(ObjVal::EValueKey::kLiquidCurrent) <= 0
 			&& jar->get_type() != EObjType::kFountain) {
 			name_from_drinkcon(jar);
 			jar->set_spec_param(0);
@@ -318,12 +318,12 @@ void drinkcon::generate_drinkcon_name(ObjData *to_obj, ESpell spell_id) {
 	switch (spell_id) {
 		// восстановление (красное) //
 		case ESpell::kResfresh:
-		case ESpell::kGroupRefresh: to_obj->set_val(2, LIQ_POTION_RED);
+		case ESpell::kGroupRefresh: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION_RED);
 			name_to_drinkcon(to_obj, LIQ_POTION_RED);
 			break;
 			// насыщение (синее) //
 		case ESpell::kFullFeed:
-		case ESpell::kCommonMeal: to_obj->set_val(2, LIQ_POTION_BLUE);
+		case ESpell::kCommonMeal: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION_BLUE);
 			name_to_drinkcon(to_obj, LIQ_POTION_BLUE);
 			break;
 			// детекты (белое) //
@@ -338,13 +338,13 @@ void drinkcon::generate_drinkcon_name(ObjData *to_obj, ESpell spell_id) {
 		case ESpell::kSenseLife:
 		case ESpell::kEyeOfGods:
 		case ESpell::kInfravision:
-		case ESpell::kSightOfDarkness: to_obj->set_val(2, LIQ_POTION_WHITE);
+		case ESpell::kSightOfDarkness: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION_WHITE);
 			name_to_drinkcon(to_obj, LIQ_POTION_WHITE);
 			break;
 			// защитные (золотистое) //
 		case ESpell::kArmor:
 		case ESpell::kGroupArmor:
-		case ESpell::kCloudly: to_obj->set_val(2, LIQ_POTION_GOLD);
+		case ESpell::kCloudly: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION_GOLD);
 			name_to_drinkcon(to_obj, LIQ_POTION_GOLD);
 			break;
 			// восстанавливающие здоровье (черное) //
@@ -352,7 +352,7 @@ void drinkcon::generate_drinkcon_name(ObjData *to_obj, ESpell spell_id) {
 		case ESpell::kCureLight:
 		case ESpell::kHeal:
 		case ESpell::kGroupHeal:
-		case ESpell::kCureSerious: to_obj->set_val(2, LIQ_POTION_BLACK);
+		case ESpell::kCureSerious: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION_BLACK);
 			name_to_drinkcon(to_obj, LIQ_POTION_BLACK);
 			break;
 			// снимающее вредные аффекты (серое) //
@@ -362,7 +362,7 @@ void drinkcon::generate_drinkcon_name(ObjData *to_obj, ESpell spell_id) {
 		case ESpell::kRemoveSilence:
 		case ESpell::kCureFever:
 		case ESpell::kRemoveDeafness:
-		case ESpell::kRemovePoison: to_obj->set_val(2, LIQ_POTION_GREY);
+		case ESpell::kRemovePoison: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION_GREY);
 			name_to_drinkcon(to_obj, LIQ_POTION_GREY);
 			break;
 			// прочие полезности (фиолетовое) //
@@ -380,7 +380,7 @@ void drinkcon::generate_drinkcon_name(ObjData *to_obj, ESpell spell_id) {
 		case ESpell::kStoneWall:
 		case ESpell::kBlink:
 		case ESpell::kExtraHits:
-		case ESpell::kWaterbreath: to_obj->set_val(2, LIQ_POTION_FUCHSIA);
+		case ESpell::kWaterbreath: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION_FUCHSIA);
 			name_to_drinkcon(to_obj, LIQ_POTION_FUCHSIA);
 			break;
 		case ESpell::kPrismaticAura:
@@ -388,10 +388,10 @@ void drinkcon::generate_drinkcon_name(ObjData *to_obj, ESpell spell_id) {
 		case ESpell::kAirAura:
 		case ESpell::kEarthAura:
 		case ESpell::kFireAura:
-		case ESpell::kIceAura: to_obj->set_val(2, LIQ_POTION_PINK);
+		case ESpell::kIceAura: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION_PINK);
 			name_to_drinkcon(to_obj, LIQ_POTION_PINK);
 			break;
-		default: to_obj->set_val(2, LIQ_POTION);
+		default: to_obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_POTION);
 			name_to_drinkcon(to_obj, LIQ_POTION);    // добавляем новый синоним //
 	}
 }
@@ -671,8 +671,8 @@ std::string print_spells(const ObjData *obj) {
 void identify(CharData *ch, const ObjData *obj) {
 	std::string out;
 	char buf_[kMaxInputLength];
-	int volume = GET_OBJ_VAL(obj, 0);
-	int amount = GET_OBJ_VAL(obj, 1);
+	int volume = obj->GetValue(ObjVal::EValueKey::kLiquidCapacity);
+	int amount = obj->GetValue(ObjVal::EValueKey::kLiquidCurrent);
 
 	snprintf(buf_, sizeof(buf_), "Может вместить зелья: %s%d %s%s\r\n",
 			 kColorCyn,
@@ -688,20 +688,20 @@ void identify(CharData *ch, const ObjData *obj) {
 				snprintf(buf_, sizeof(buf_), "Содержит %d %s %s (VNUM: %d).\r\n",
 						 amount,
 						 grammar::GetDeclensionInNumber(amount, grammar::EWhat::kGulp),
-						 drinks[GET_OBJ_VAL(obj, 2)],
+						 drinks[obj->GetValue(ObjVal::EValueKey::kLiquidType)],
 						 obj->GetPotionValueKey(ObjVal::EValueKey::kPotionProtoVnum));
 			} else {
 				snprintf(buf_, sizeof(buf_), "Содержит %d %s %s.\r\n",
 						 amount,
 						 grammar::GetDeclensionInNumber(amount, grammar::EWhat::kGulp),
-						 drinks[GET_OBJ_VAL(obj, 2)]);
+						 drinks[obj->GetValue(ObjVal::EValueKey::kLiquidType)]);
 			}
 			out += buf_;
 			out += print_spells(obj);
 		} else {
 			snprintf(buf_, sizeof(buf_), "Заполнен%s %s на %d%%\r\n",
 					 grammar::ObjSexEnding((obj)->get_sex(), 6),
-					 drinknames[GET_OBJ_VAL(obj, 2)],
+					 drinknames[obj->GetValue(ObjVal::EValueKey::kLiquidType)],
 					 amount * 100 / (volume ? volume : 1));
 			out += buf_;
 			// чтобы выдать варнинг на тему зелья без заклов
@@ -721,18 +721,18 @@ void identify(CharData *ch, const ObjData *obj) {
 // а вызывающий в sight.cpp ещё и правил эту память на месте (#3814).
 std::string daig_filling_drink(const ObjData *obj, const CharData *ch) {
 	char tmp[256];
-	if (GET_OBJ_VAL(obj, 1) <= 0) {
+	if (obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) <= 0) {
 		return "Пусто";
 	}
 	else {
-		if (GET_OBJ_VAL(obj, 0) <= 0 || GET_OBJ_VAL(obj, 1) > GET_OBJ_VAL(obj, 0)) {
+		if (obj->GetValue(ObjVal::EValueKey::kLiquidCapacity) <= 0 || obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) > obj->GetValue(ObjVal::EValueKey::kLiquidCapacity)) {
 			return fmt::format("Заполнен{} вакуумом?!", grammar::ObjSexEnding((obj)->get_sex(), 6));    // BUG
 		}
 		else {
 			const char *msg = AFF_FLAGGED(ch, EAffect::kDetectPoison)
 				&& obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison) > 0 ? " *отравленной*" : "";
-			int amt = (GET_OBJ_VAL(obj, 1) * 5) / GET_OBJ_VAL(obj, 0);
-			sprinttype(GET_OBJ_VAL(obj, 2), color_liquid, tmp);
+			int amt = (obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) * 5) / obj->GetValue(ObjVal::EValueKey::kLiquidCapacity);
+			sprinttype(obj->GetValue(ObjVal::EValueKey::kLiquidType), color_liquid, tmp);
 			return fmt::format("Наполнен{} {}{}{} жидкостью",
 							   grammar::ObjSexEnding((obj)->get_sex(), 6), fullness[amt], tmp, msg);
 		}
