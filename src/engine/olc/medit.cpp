@@ -449,7 +449,8 @@ void medit_save_internally(DescriptorData *d) {
 		mob_index = new_index;
 		mob_proto = new_proto;
 		top_of_mobt++;
-		zone_table[OLC_ZNUM(d)].RnumMobsLocation.second++;
+		// Мобы за вставленным сдвинулись: границы уехали у всех зон после этой, у данжей тоже.
+		CalculateFirstAndLastMobs();
 
 #if defined(DEBUG)
 		fprintf(stderr, "Free ok.\n");
