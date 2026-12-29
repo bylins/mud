@@ -15,7 +15,6 @@
 
 #include <sstream>
 #include <vector>
-#include <iostream>
 
 void DoUnfreeze(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
 	/*Формат файл unfreeze.lst

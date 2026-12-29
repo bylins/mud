@@ -51,7 +51,6 @@
 #include "gameplay/mechanics/city_guards.h"
 #include "gameplay/fight/pk.h"
 #include "utils/random.h"
-#include "gameplay/clans/house.h"
 #include "gameplay/fight/common.h"
 #include "gameplay/fight/fight.h"
 #include "gameplay/fight/fight_hit.h"

@@ -9,7 +9,6 @@
 #include "utils/native_text.h"
 #include "gameplay/mechanics/groups.h"
 #include "utils/grammar/gender.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/follow.h"
 #include "gameplay/mechanics/mount.h"

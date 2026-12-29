@@ -8,7 +8,6 @@
 #include "gameplay/core/experience.h"
 #include "engine/ui/color.h"
 #include "engine/ui/modify.h"
-#include "gameplay/classes/pc_classes.h"
 #include "gameplay/core/remort.h"
 
 void do_levels(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {

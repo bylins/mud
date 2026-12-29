@@ -771,6 +771,7 @@ Obj - Lua-view объекта. Все поля read-only.
 | `obj.container` | Obj или nil | Контейнер, в котором лежит объект. |
 | `obj.timer` | number | Таймер объекта. |
 | `obj.type` | number | Тип предмета числом (`EObjType`), как DG `%obj.type%`. |
+| `obj.context` | Context или nil | Переменные скрипта этого объекта в контексте текущего триггера. Те же DG global-переменные, что доступны объектным триггерам. |
 
 ### Методы
 
@@ -813,6 +814,7 @@ Room - Lua-view комнаты. Все поля read-only.
 | --- | --- | --- |
 | `room.vnum` | number | VNUM комнаты. |
 | `room.name` | string | Название комнаты. |
+| `room.context` | Context или nil | Переменные скрипта этой комнаты в контексте текущего триггера. Те же DG global-переменные, что доступны комнатным триггерам. |
 
 ### Методы
 
@@ -833,9 +835,12 @@ Room - Lua-view комнаты. Все поля read-only.
 
 ## Context
 
-`context` есть у любого Char: `ctx.owner.context`, `ctx.actor.context`, `mud.charByUid(uid).context`.
-Это переменные скрипта этого персонажа в контексте текущего триггера, поэтому через него
-переносится и DG `remote <var> <uid>` — запись переменной другому персонажу.
+`context` есть у Char, Obj и Room: `ctx.owner.context`, `ctx.actor.context`, `ctx.object.context`,
+`mud.charByUid(uid).context`, `mud.objById(id).context`, `mud.room(vnum).context`.
+Это переменные скрипта этой сущности в контексте текущего триггера — те же DG global-переменные,
+которые видят DG-триггеры этой сущности. Через `ctx.actor.context` переносится и DG
+`remote <var> <uid>` — запись переменной другому персонажу. Для объектного и комнатного
+владельца триггера доступен тот же `ctx.owner.context`.
 
 ```lua
 -- DG: remote quest_step %actor%

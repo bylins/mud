@@ -188,6 +188,71 @@ void DisplayWearMsg(CharData *ch, ObjData *obj, int position) {
 
 
 
+// У предмета в сумке отказ не меняет владельца и местоположение.
+bool CheckEquipmentUse(CharData *ch, ObjData *obj) {
+	if (invalid_anti_class(ch, obj) || invalid_unique(ch, obj)) {
+		act("Вас обожгло при попытке использовать $o3.", false, ch, obj, nullptr, kToChar);
+		act("$n попытал$u использовать $o3 - и чудом не обгорел$g.", false, ch, obj, nullptr, kToRoom);
+		if (obj->get_in_obj()) {
+			return false;
+		}
+		if (obj->get_carried_by()) {
+			RemoveObjFromChar(obj);
+		}
+		PlaceObjToRoom(obj, ch->in_room);
+		CheckObjDecay(obj);
+		return false;
+	} else if ((!ch->IsNpc() || IsCharmice(ch)) && obj->has_flag(EObjFlag::kNamed)
+		&& NamedStuff::check_named(ch, obj, true)) {
+		if (!NamedStuff::wear_msg(ch, obj))
+			SendMsgToChar("Просьба не трогать! Частная собственность!\r\n", ch);
+		if (!obj->get_carried_by() && !obj->get_in_obj()) {
+			PlaceObjToInventory(obj, ch);
+		}
+		return false;
+	}
+
+	if ((!ch->IsNpc() && HaveIncompatibleAlign(ch, obj)) || invalid_no_class(ch, obj) ||
+		(AFF_FLAGGED(ch, EAffect::kCharmed) && (obj->has_flag(EObjFlag::kSharpen) ||
+		obj->has_flag(EObjFlag::kArmored)))) {
+		act("$o0 явно не предназначен$A для вас.", false, ch, obj, nullptr, kToChar);
+		act("$n попытал$u использовать $o3, но у н$s ничего не получилось.", false, ch, obj, nullptr, kToRoom);
+		if (!obj->get_carried_by() && !obj->get_in_obj()) {
+			PlaceObjToInventory(obj, ch);
+		}
+		return false;
+	}
+
+	if (!ch->IsNpc() || IsCharmice(ch)) {
+		CharData *master = IsCharmice(ch) && ch->has_master() ? ch->get_master() : ch;
+		if ((obj->get_auto_mort_req() >= 0) && (obj->get_auto_mort_req() > remort::GetRealRemort(master))
+			&& !privilege::IsImmortal(master)) {
+			SendMsgToChar(master, "Для использования %s требуется %d %s.\r\n",
+						  obj->get_PName(grammar::ECase::kGen).c_str(),
+						  obj->get_auto_mort_req(),
+						  grammar::GetDeclensionInNumber(obj->get_auto_mort_req(), grammar::EWhat::kRemort));
+			act("$n попытал$u использовать $o3, но у н$s ничего не получилось.", false, ch, obj, nullptr, kToRoom);
+			if (!obj->get_carried_by() && !obj->get_in_obj()) {
+				PlaceObjToInventory(obj, ch);
+			}
+			return false;
+		} else if ((obj->get_auto_mort_req() < -1) && (abs(obj->get_auto_mort_req()) < remort::GetRealRemort(master))
+			&& !privilege::IsImmortal(master)) {
+			SendMsgToChar(master, "Максимально количество перевоплощений для использования %s равно %d.\r\n",
+						  obj->get_PName(grammar::ECase::kGen).c_str(),
+						  abs(obj->get_auto_mort_req()));
+			act("$n попытал$u использовать $o3, но у н$s ничего не получилось.",
+				false, ch, obj, nullptr, kToRoom);
+			if (!obj->get_carried_by() && !obj->get_in_obj()) {
+				PlaceObjToInventory(obj, ch);
+			}
+			return false;
+		}
+
+	}
+	return true;
+}
+
 void EquipObj(CharData *ch, ObjData *obj, int pos, const CharEquipFlags& equip_flags) {
 	int was_lgt = AFF_FLAGGED(ch, EAffect::kSingleLight) ? kLightYes : kLightNo,
 		was_hlgt = AFF_FLAGGED(ch, EAffect::kHolyLight) ? kLightYes : kLightNo,
@@ -222,65 +287,15 @@ void EquipObj(CharData *ch, ObjData *obj, int pos, const CharEquipFlags& equip_f
 		return;
 	}
 
-	if (invalid_anti_class(ch, obj) || invalid_unique(ch, obj)) {
-		act("Вас обожгло при попытке использовать $o3.", false, ch, obj, nullptr, kToChar);
-		act("$n попытал$u использовать $o3 - и чудом не обгорел$g.", false, ch, obj, nullptr, kToRoom);
-		if (obj->get_carried_by()) {
-			RemoveObjFromChar(obj);
-		}
-		PlaceObjToRoom(obj, ch->in_room);
-		CheckObjDecay(obj);
-		return;
-	} else if ((!ch->IsNpc() || IsCharmice(ch)) && obj->has_flag(EObjFlag::kNamed)
-		&& NamedStuff::check_named(ch, obj, true)) {
-		if (!NamedStuff::wear_msg(ch, obj))
-			SendMsgToChar("Просьба не трогать! Частная собственность!\r\n", ch);
-		if (!obj->get_carried_by()) {
-			PlaceObjToInventory(obj, ch);
-		}
+	if (!CheckEquipmentUse(ch, obj)) {
 		return;
 	}
-
-	if ((!ch->IsNpc() && HaveIncompatibleAlign(ch, obj)) || invalid_no_class(ch, obj) ||
-		(AFF_FLAGGED(ch, EAffect::kCharmed) && (obj->has_flag(EObjFlag::kSharpen) ||
-		obj->has_flag(EObjFlag::kArmored)))) {
-		act("$o0 явно не предназначен$A для вас.", false, ch, obj, nullptr, kToChar);
-		act("$n попытал$u использовать $o3, но у н$s ничего не получилось.", false, ch, obj, nullptr, kToRoom);
-		if (!obj->get_carried_by()) {
-			PlaceObjToInventory(obj, ch);
+	if (obj->get_in_obj()) {
+		RemoveObjFromObj(obj);
+		if (!ch->IsNpc()) {
+			ch->SetFlag(EPlrFlag::kCrashSave);
 		}
-		return;
-	}
-
-	if (!ch->IsNpc() || IsCharmice(ch)) {
-		CharData *master = IsCharmice(ch) && ch->has_master() ? ch->get_master() : ch;
-		if ((obj->get_auto_mort_req() >= 0) && (obj->get_auto_mort_req() > remort::GetRealRemort(master))
-			&& !privilege::IsImmortal(master)) {
-			SendMsgToChar(master, "Для использования %s требуется %d %s.\r\n",
-						  obj->get_PName(grammar::ECase::kGen).c_str(),
-						  obj->get_auto_mort_req(),
-						  grammar::GetDeclensionInNumber(obj->get_auto_mort_req(), grammar::EWhat::kRemort));
-			act("$n попытал$u использовать $o3, но у н$s ничего не получилось.", false, ch, obj, nullptr, kToRoom);
-			if (!obj->get_carried_by()) {
-				PlaceObjToInventory(obj, ch);
-			}
-			return;
-		} else if ((obj->get_auto_mort_req() < -1) && (abs(obj->get_auto_mort_req()) < remort::GetRealRemort(master))
-			&& !privilege::IsImmortal(master)) {
-			SendMsgToChar(master, "Максимально количество перевоплощений для использования %s равно %d.\r\n",
-						  obj->get_PName(grammar::ECase::kGen).c_str(),
-						  abs(obj->get_auto_mort_req()));
-			act("$n попытал$u использовать $o3, но у н$s ничего не получилось.",
-				false, ch, obj, nullptr, kToRoom);
-			if (!obj->get_carried_by()) {
-				PlaceObjToInventory(obj, ch);
-			}
-			return;
-		}
-
-	}
-
-	if (obj->get_carried_by()) {
+	} else if (obj->get_carried_by()) {
 		RemoveObjFromChar(obj);
 	}
 

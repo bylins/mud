@@ -5,7 +5,6 @@
 */
 
 #include "feat_messages.h"
-#include "utils/utils_string.h"   // str_cmp
 
 #include <map>
 #include <vector>

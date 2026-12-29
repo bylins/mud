@@ -41,7 +41,6 @@
 
 //const int kNoviceSkillThreshold = 75;
 const int kNoviceSkillThreshold = 0;
-const short kSkillDiceSize = 100;
 const short kSkillCriticalFailure = 6;
 const short kSkillCriticalSuccess = 95;
 const short kSkillDegreeDivider = 5;
@@ -52,7 +51,6 @@ const double kNoviceSkillWeight = 0.75;
 //const double kParameterWeight = 3.0;
 const double kParameterWeight = 1.0;
 const double kBonusWeight = 1.0;
-const double kSaveWeight = 1.0;
 
 const short kDummyKnight = 390;
 const short kDummyShield = 391;

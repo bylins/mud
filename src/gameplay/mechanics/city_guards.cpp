@@ -5,11 +5,9 @@
 
 #include "utils/parser_wrapper.h"   // issue.guards: ParserWrapper вместо прямого pugixml
 #include "utils/utils_parse.h"
-#include "engine/boot/boot_constants.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/entities_constants.h"
 #include "gameplay/clans/house.h"
-#include "utils/logger.h"
 
 
 namespace city_guards {

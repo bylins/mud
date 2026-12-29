@@ -21,7 +21,6 @@
 #include "engine/ui/color.h"
 #include "engine/db/global_objects.h"
 #include "engine/db/obj_prototypes.h"
-#include "gameplay/economics/shops_implementation.h"
 #include "engine/core/comm.h"
 #include "utils/utils_string.h"
 #include "engine/db/db.h"

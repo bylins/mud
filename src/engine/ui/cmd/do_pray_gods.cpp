@@ -15,7 +15,6 @@
 #include "gameplay/communication/remember.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/fight/common.h"
-#include "utils/utils_string.h"
 
 void do_pray_gods(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	char arg1[kMaxInputLength];

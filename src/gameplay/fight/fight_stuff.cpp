@@ -29,16 +29,13 @@
 #include "utils/grammar/gender.h"             // NumberForm
 #include "gameplay/clans/house_exp.h"        // change_rep
 #include "fight_penalties.h"
-#include "fight_hit.h"
 #include "engine/core/char_handler.h"
 #include "engine/core/target_resolver.h"
-#include "utils/utils_parse.h"
 #include "gameplay/mechanics/corpse.h"
 #include "gameplay/clans/house.h"
 #include "pk.h"
 #include "gameplay/mechanics/stuff.h"
 #include "engine/ui/color.h"
-#include "gameplay/statistics/mob_stat.h"
 #include "gameplay/mechanics/bonus.h"
 #include "utils/backtrace.h"
 #include "gameplay/magic/magic_utils.h"
@@ -46,11 +43,9 @@
 #include "engine/core/utils_char_obj.inl"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/ai/mob_memory.h"
-#include "engine/entities/zone.h"
 #include "engine/observability/metrics.h"
 #include "gameplay/core/game_limits.h"
 #include "gameplay/mechanics/illumination.h"
-#include "utils/utils_time.h"
 #include "gameplay/skills/leadership.h"
 #include "gameplay/core/remort.h"
 

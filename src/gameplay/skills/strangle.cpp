@@ -4,7 +4,6 @@
 #include "gameplay/mechanics/mount.h"
 #include "skill_messages.h"
 #include "engine/db/global_objects.h"
-#include "chopoff.h"
 
 #include "gameplay/fight/pk.h"
 #include "gameplay/fight/common.h"

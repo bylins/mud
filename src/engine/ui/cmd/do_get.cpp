@@ -1,12 +1,16 @@
+#include <charconv>
+
 #include "gameplay/mechanics/depot.h"
 #include "gameplay/magic/magic.h"   // issue.obj-affects: RunObjAffectTrigger
 #include "gameplay/mechanics/sight.h"
-#include "utils/grammar/declensions.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/fight/pk.h"
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/auto_bag.h"
+#include "engine/ui/cmd/do_get.h"
+
 #include "gameplay/clans/house.h"
 #include "engine/core/utils_char_obj.inl"
 #include "gameplay/economics/currencies.h"
@@ -106,7 +110,11 @@ void get_check_money(CharData *ch, ObjData *obj, ObjData *cont) {
 
 // return 0 - чтобы словить невозможность взять из клан-сундука,
 // иначе при вз все сун будет спам на каждый предмет, мол низя
-bool perform_get_from_container(CharData *ch, ObjData *obj, ObjData *cont, int mode) {
+bool perform_get_from_container(CharData *ch, ObjData *obj, ObjData *cont, int mode, const char *target) {
+	if (IS_CORPSE(cont) && cont->get_in_room() == ch->in_room
+		&& auto_bag::TryPickup(ch, obj, cont, target) != auto_bag::Pickup::kInventory) {
+		return true;
+	}
 	if (!bloody::handle_transfer(nullptr, ch, obj))
 		return false;
 	if ((mode == EFind::kObjInventory || mode == EFind::kObjRoom || mode == EFind::kObjEquip) && CanTakeObj(ch, obj)
@@ -142,7 +150,12 @@ bool perform_get_from_container(CharData *ch, ObjData *obj, ObjData *cont, int m
 }
 
 // *\param autoloot - true только при взятии шмоток из трупа в режиме автограбежа
-void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, int amount, bool autoloot) {
+static void GetFromContainerTo(CharData *ch, ObjData *cont, char *local_arg, int mode, int amount, bool autoloot,
+								const char *target) {
+	if (target && *target && (!IS_CORPSE(cont) || cont->get_in_room() != ch->in_room)) {
+		SendMsgToChar("Напрямую в сумку можно брать только с земли или из трупа.\r\n", ch);
+		return;
+	}
 	if (Depot::is_depot(cont)) {
 		Depot::take_depot(ch, local_arg, amount);
 		return;
@@ -150,6 +163,17 @@ void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, 
 
 	ObjData *obj, *next_obj;
 	int obj_dotmode, found = 0;
+	int selected = 0, taken = 0;
+	auto take = [&](ObjData *item) {
+		const auto ref = world_objects.get_by_raw_ptr(item);
+		++selected;
+		const bool proceed = perform_get_from_container(ch, item, cont, mode, target);
+		// Возвращаемое значение управляет продолжением цикла, а не успехом подбора.
+		if (proceed && ref && ref->get_in_obj() != cont) {
+			++taken;
+		}
+		return proceed;
+	};
 
 	obj_dotmode = ParseAllPrefix(local_arg);
 	if (IS_SET(GET_OBJ_VAL((cont), 1), (EContainerFlag::kShutted)))
@@ -161,7 +185,7 @@ void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, 
 			ObjData *obj_next;
 			while (obj && amount--) {
 				obj_next = obj->get_next_content();
-				if (!perform_get_from_container(ch, obj, cont, mode))
+				if (!take(obj))
 					return;
 				obj = get_obj_in_list_vis(ch, local_arg, obj_next);
 			}
@@ -184,7 +208,7 @@ void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, 
 					continue;
 				}
 				found = 1;
-				if (!perform_get_from_container(ch, obj, cont, mode)) {
+				if (!take(obj)) {
 					return;
 				}
 			}
@@ -197,9 +221,18 @@ void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, 
 			}
 		}
 	}
+	auto_bag::ReportBatch(ch, "Взято", selected, taken);
 }
 
-int perform_get_from_room(CharData *ch, ObjData *obj) {
+void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, int amount, bool autoloot) {
+	GetFromContainerTo(ch, cont, local_arg, mode, amount, autoloot, nullptr);
+}
+
+int perform_get_from_room(CharData *ch, ObjData *obj, const char *target) {
+	const auto pickup = auto_bag::TryPickup(ch, obj, nullptr, target);
+	if (pickup != auto_bag::Pickup::kInventory) {
+		return pickup == auto_bag::Pickup::kStored;
+	}
 	if (CanTakeObj(ch, obj) && get_otrigger(obj, ch) && bloody::handle_transfer(nullptr, ch, obj)) {
 		RemoveObjFromRoom(obj);
 		if (ch->IsNpc() && !obj->has_flag(EObjFlag::kTicktimer)) { 
@@ -226,10 +259,11 @@ int perform_get_from_room(CharData *ch, ObjData *obj) {
 	return (0);
 }
 
-void get_from_room(CharData *ch, char *local_arg, int howmany) {
+void get_from_room(CharData *ch, char *local_arg, int howmany, const char *target) {
 	ObjData *obj;
 	int dotmode;
 	bool found = false;
+	int selected = 0, taken = 0;
 
 	// Are they trying to take something in a room extra description?
 	if (sight::find_exdesc(local_arg, world[ch->in_room]->ex_description) != nullptr) {
@@ -243,11 +277,19 @@ void get_from_room(CharData *ch, char *local_arg, int howmany) {
 		if (!(obj = get_obj_in_list_vis(ch, local_arg, world[ch->in_room]->contents))) {
 			SendMsgToChar(fmt::format("Вы не видите здесь '{}'.\r\n", local_arg), ch);
 		} else {
-			ObjData *obj_next;
-			while (obj && howmany--) {
-				obj_next = obj->get_next_content();
-				perform_get_from_room(ch, obj);
-				obj = get_obj_in_list_vis(ch, local_arg, obj_next);
+			// Предметы на полу хранятся в списке комнаты. После срабатывания
+			// триггера нельзя продолжать подбор уже в другой комнате.
+			const auto room = ch->in_room;
+			selected = howmany;
+			while (obj && howmany-- > 0) {
+				if (!perform_get_from_room(ch, obj, target)) {
+					break;
+				}
+				++taken;
+				if (howmany == 0 || ch->purged() || room != ch->in_room) {
+					break;
+				}
+				obj = get_obj_in_list_vis(ch, local_arg, world[ch->in_room]->contents);
 			}
 		}
 	} else {
@@ -255,14 +297,18 @@ void get_from_room(CharData *ch, char *local_arg, int howmany) {
 			SendMsgToChar("Взять что \"все\"?\r\n", ch);
 			return;
 		}
-		for (auto it = world[ch->in_room]->contents.begin(); it != world[ch->in_room]->contents.end(); ) {
+		const auto room = ch->in_room;
+		for (auto it = world[room]->contents.begin(); it != world[room]->contents.end(); ) {
 			auto obj = *it; ++it;
 			if (sight::CanSeeObj(ch, obj)
 				&& (dotmode == kFindAll
 					|| isname(local_arg, obj->get_aliases())
 					|| CHECK_CUSTOM_LABEL(local_arg, obj, ch))) {
-				if (perform_get_from_room(ch, obj) == 1) {
-					found = true;
+				found = true;
+				++selected;
+				taken += perform_get_from_room(ch, obj, target);
+				if (ch->purged() || ch->in_room != room) {
+					return;
 				}
 			}
 		}
@@ -274,46 +320,62 @@ void get_from_room(CharData *ch, char *local_arg, int howmany) {
 			}
 		}
 	}
+	auto_bag::ReportBatch(ch, "Поднято", selected, taken);
 }
 
 void do_get(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
-	char arg1[kMaxInputLength];
-	char arg2[kMaxInputLength];
-	char arg3[kMaxInputLength];
-	char arg4[kMaxInputLength];
-	char *theobj, *thecont, *theplace;
+	char arg1[kMaxInputLength], arg2[kMaxInputLength], arg3[kMaxInputLength];
+	char arg4[kMaxInputLength], arg5[kMaxInputLength];
 	int where_bits = EFind::kObjInventory | EFind::kObjEquip | EFind::kObjRoom;
-
 	int cont_dotmode, found = 0, mode, amount = 1;
 	ObjData *cont;
 	CharData *tmp_char;
 
 	argument = two_arguments(argument, arg1, arg2);
 	argument = two_arguments(argument, arg3, arg4);
-
-	if (IsInventoryFull(ch))
-		SendMsgToChar("У вас заняты руки!\r\n", ch);
-	else if (!*arg1)
+	argument = one_argument(argument, arg5);
+	const bool counted = is_number(arg1) && *arg2;
+	char *theobj = counted ? arg2 : arg1;
+	char *thecont = counted ? arg3 : arg2;
+	char *theplace = counted ? arg4 : arg3;
+	if (!*theobj) {
 		SendMsgToChar("Что вы хотите взять?\r\n", ch);
-	else if (!*arg2 || isname(arg2, "земля комната ground room"))
-		get_from_room(ch, arg1, 1);
-	else if (is_number(arg1) && (!*arg3 || isname(arg3, "земля комната ground room")))
-		get_from_room(ch, arg2, atoi(arg1));
-	else if ((!*arg3 && isname(arg2, "инвентарь экипировка inventory equipment")) ||
-		(is_number(arg1) && !*arg4 && isname(arg3, "инвентарь экипировка inventory equipment")))
-		SendMsgToChar("Вы уже подобрали этот предмет!\r\n", ch);
-	else {
-		if (is_number(arg1)) {
-			amount = std::stoi(arg1);
-			theobj = arg2;
-			thecont = arg3;
-			theplace = arg4;
-		} else {
-			theobj = arg1;
-			thecont = arg2;
-			theplace = arg3;
+		return;
+	}
+	if (counted && (std::from_chars(arg1, arg1 + strlen(arg1), amount).ec != std::errc{} || amount < 1)) {
+		SendMsgToChar("Укажите положительное количество предметов.\r\n", ch);
+		return;
+	}
+	// Без «в» действует настройка автосумки. «в руки» обходит ее на один раз.
+	auto into = [](const char *word) { return !strcmp(word, "в") || !strcmp(word, "into"); };
+	const char *target = nullptr;
+	if (into(thecont) || into(theplace)) {
+		const bool room = into(thecont);
+		target = room ? theplace : (counted ? arg5 : arg4);
+		if (!*target || *argument || (!counted && *arg5) || (room && *(counted ? arg5 : arg4))) {
+			SendMsgToChar("Формат: взять [количество] предмет [труп] в сумку|руки.\r\n", ch);
+			return;
 		}
+		if (!strcmp(target, "руки") || !strcmp(target, "inventory")) {
+			target = "";
+		} else if (ch->IsNpc() || !auto_bag::FindOpenBag(ch, target)) {
+			return;
+		}
+		if (room) {
+			*thecont = '\0';
+		} else {
+			*theplace = '\0';
+		}
+	}
 
+	if (IsInventoryFull(ch)
+		&& (target ? !*target : (ch->IsNpc() || ch->player_specials->auto_bag_label.empty()))) {
+		SendMsgToChar("У вас заняты руки!\r\n", ch);
+	} else if (!*thecont || isname(thecont, "земля комната ground room")) {
+		get_from_room(ch, theobj, amount, target);
+	} else if (!*theplace && isname(thecont, "инвентарь экипировка inventory equipment")) {
+		SendMsgToChar("Вы уже подобрали этот предмет!\r\n", ch);
+	} else {
 		if (isname(theplace, "земля комната room ground"))
 			where_bits = EFind::kObjRoom;
 		else if (isname(theplace, "инвентарь inventory"))
@@ -325,11 +387,11 @@ void do_get(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		if (cont_dotmode == kFindIndiv) {
 			mode = generic_find(thecont, where_bits, ch, &tmp_char, &cont);
 			if (!cont) {
-				SendMsgToChar(fmt::format("Вы не видите '{}'.\r\n", arg2), ch);
+				SendMsgToChar(fmt::format("Вы не видите '{}'.\r\n", thecont), ch);
 			} else if (cont->get_type() != EObjType::kContainer) {
 				act("$o - не контейнер.", false, ch, cont, nullptr, kToChar);
 			} else {
-				get_from_container(ch, cont, theobj, mode, amount, false);
+				GetFromContainerTo(ch, cont, theobj, mode, amount, false, target);
 			}
 		} else {
 			if (cont_dotmode == kFindAlldot
@@ -344,7 +406,7 @@ void do_get(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 						|| CHECK_CUSTOM_LABEL(thecont, cont, ch))) {
 					if (cont->get_type() == EObjType::kContainer) {
 						found = 1;
-						get_from_container(ch, cont, theobj, EFind::kObjInventory, amount, false);
+						GetFromContainerTo(ch, cont, theobj, EFind::kObjInventory, amount, false, target);
 					} else if (cont_dotmode == kFindAlldot) {
 						found = 1;
 						act("$o - не контейнер.", false, ch, cont, nullptr, kToChar);
@@ -357,7 +419,7 @@ void do_get(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 						|| isname(thecont, cont->get_aliases())
 						|| CHECK_CUSTOM_LABEL(thecont, cont, ch))) {
 					if (cont->get_type() == EObjType::kContainer) {
-						get_from_container(ch, cont, theobj, EFind::kObjRoom, amount, false);
+						GetFromContainerTo(ch, cont, theobj, EFind::kObjRoom, amount, false, target);
 						found = 1;
 					} else if (cont_dotmode == kFindAlldot) {
 						act("$o - не контейнер.", false, ch, cont, nullptr, kToChar);

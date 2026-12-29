@@ -32,7 +32,6 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
-#include <system_error>
 #include <map>
 #include <sstream>
 

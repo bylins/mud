@@ -9,7 +9,6 @@
 #include <fmt/format.h>
 #include "spell_usage.h"
 
-#include "engine/boot/boot_data_files.h"
 #include "engine/db/global_objects.h"
 
 namespace SpellUsage {

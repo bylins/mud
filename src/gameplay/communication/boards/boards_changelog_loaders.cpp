@@ -1,9 +1,7 @@
 #include "boards_changelog_loaders.h"
 #include "utils/native_text.h"
 
-#include "utils/logger.h"
 #include "boards_constants.h"
-#include "boards_formatters.h"   // CutSubject: предел темы один для всех досок
 
 #include <sstream>
 

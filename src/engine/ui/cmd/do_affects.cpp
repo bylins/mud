@@ -7,7 +7,6 @@
 #include "gameplay/affects/affect_messages.h"
 #include "administration/privilege.h"
 #include "utils/grammar/declensions.h"
-#include "engine/ui/color.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/weather.h"
 #include "gameplay/mechanics/groups.h"

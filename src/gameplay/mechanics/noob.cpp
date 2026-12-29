@@ -11,7 +11,6 @@
 #include "utils/parser_wrapper.h"
 #include "utils/utils_parse.h"
 #include "engine/core/char_equip_flags.h"
-#include "engine/core/char_handler.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/communication/talk.h"

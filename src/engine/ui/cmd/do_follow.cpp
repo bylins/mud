@@ -3,11 +3,9 @@
 #include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/follow.h"
 
-#include "gameplay/fight/fight.h"
 #include "engine/entities/char_data.h"
 #include "engine/core/target_resolver.h"
 #include "engine/db/global_objects.h"
-#include "utils/backtrace.h"
 
 void PerformDropGold(CharData *ch, int amount);
 

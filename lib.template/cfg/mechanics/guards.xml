@@ -1,17 +1,162 @@
-<?xml version="1.0" encoding="koi8-r"?>
-<!-- файл описания стражников (city_guards)
-     <guards wars="N"> - глобальный максимум войн, которые клан может вести без агра стражников (0 = не агрить)
-     <guard/> - описание стражника:
-       vnum="VNUM"            - VNUM моба-стражника (обязательно)
-       wars="N"               - макс. число войн, перекрывает глобальное значение
-       killer="yes|no"        - агрить ли на душегубов (по умолчанию yes)
-       agressor="yes|no|list" - агрить всех агрессоров / не агрить / агрить агрессоров из зон списка (по умолчанию no)
-       <zone vnum="VNUM"/>    - VNUM зоны для режима agressor="list"
-     В репозитории - только пример; полный боевой файл живёт отдельно.
--->
+<?xml version="1.0" encoding="utf-8"?>
 <guards wars="2">
     <guard vnum="4054" wars="3" killer="yes" agressor="list">
         <zone vnum="41"/>
         <zone vnum="42"/>
+        <zone vnum="43"/>
+        <zone vnum="45"/>
+        <zone vnum="48"/>
+        <zone vnum="59"/>
+    </guard>
+    <guard vnum="5026" wars="3" killer="yes" agressor="list">
+        <zone vnum="50"/>
+        <zone vnum="51"/>
+        <zone vnum="52"/>
+        <zone vnum="53"/>
+        <zone vnum="56"/>
+        <zone vnum="59"/>
+    </guard>
+    <guard vnum="6006" wars="3" killer="yes" agressor="list">
+        <zone vnum="60"/>
+        <zone vnum="62"/>
+        <zone vnum="63"/>
+        <zone vnum="64"/>
+        <zone vnum="66"/>
+        <zone vnum="67"/>
+    </guard>
+    <guard vnum="6027" wars="3" killer="yes" agressor="list">
+        <zone vnum="60"/>
+        <zone vnum="62"/>
+        <zone vnum="63"/>
+        <zone vnum="64"/>
+        <zone vnum="66"/>
+        <zone vnum="67"/>
+    </guard>
+       <!-- 70
+        <guards>
+            <wars>2</wars>
+            <guard vnum="" wars="3" killer="yes" agressor="list">
+                <zone vnum="70"/>
+                <zone vnum="71"/>
+                <zone vnum="72"/>
+                <zone vnum="76"/>
+            </guard>
+        </guards>
+        -->
+    <guard vnum="8027" wars="3" killer="yes" agressor="list">
+        <zone vnum="80"/>
+        <zone vnum="81"/>
+        <zone vnum="71"/>
+    </guard>
+    <guard vnum="9027" wars="3" killer="yes" agressor="list">
+        <zone vnum="90"/>
+        <zone vnum="92"/>
+        <zone vnum="95"/>
+    </guard>
+    <guard vnum="13502" wars="3" killer="yes" agressor="list">
+        <zone vnum="135"/>
+    </guard>
+    <guard vnum="18213" wars="3" killer="yes" agressor="list">
+        <zone vnum="182"/>
+    </guard>
+    <guard vnum="18209" wars="3" killer="yes" agressor="list">
+        <zone vnum="182"/>
+    </guard>
+    <guard vnum="24001" wars="3" killer="yes" agressor="list">
+        <zone vnum="240"/>
+    </guard>
+    <guard vnum="25018" wars="3" killer="yes" agressor="list">
+        <zone vnum="250"/>
+    </guard>
+    <guard vnum="27008" wars="3" killer="yes" agressor="list">
+        <zone vnum="270"/>
+        <zone vnum="271"/>
+    </guard>
+    <guard vnum="27025" wars="3" killer="yes" agressor="list">
+        <zone vnum="270"/>
+        <zone vnum="271"/>
+    </guard>
+    <guard vnum="30218" wars="3" killer="yes" agressor="list">
+        <zone vnum="302"/>
+        <zone vnum="303"/>
+    </guard>
+    <guard vnum="30247" wars="3" killer="yes" agressor="list">
+        <zone vnum="302"/>
+        <zone vnum="303"/>
+    </guard>
+    <guard vnum="30249" wars="3" killer="yes" agressor="list">
+        <zone vnum="302"/>
+        <zone vnum="303"/>
+    </guard>
+    <guard vnum="32411" wars="3" killer="yes" agressor="list">
+        <zone vnum="324"/>
+    </guard>
+    <guard vnum="34424" wars="3" killer="yes" agressor="list">
+        <zone vnum="324"/>
+    </guard>
+    <guard vnum="49910" wars="3" killer="yes" agressor="yes"/>
+    <guard vnum="49912" wars="3" killer="yes" agressor="list">
+        <zone vnum="499"/>
+    </guard>
+    <guard vnum="49941" wars="3" killer="yes" agressor="list">
+        <zone vnum="499"/>
+    </guard>
+    <guard vnum="49954" wars="3" killer="yes" agressor="list">
+        <zone vnum="499"/>
+    </guard>
+    <guard vnum="60003" wars="3" killer="yes" agressor="list">
+        <zone vnum="600"/>
+    </guard>
+    <guard vnum="60007" wars="3" killer="yes" agressor="list">
+        <zone vnum="600"/>
+    </guard>
+    <guard vnum="60013" wars="3" killer="yes" agressor="list">
+        <zone vnum="600"/>
+    </guard>
+    <guard vnum="60206" wars="3" killer="yes" agressor="list">
+        <zone vnum="602"/>
+    </guard>
+    <guard vnum="60207" wars="3" killer="yes" agressor="list">
+        <zone vnum="602"/>
+    </guard>
+    <guard vnum="60209" wars="3" killer="yes" agressor="list">
+        <zone vnum="602"/>
+    </guard>
+    <guard vnum="62022" wars="3" killer="yes" agressor="list">
+        <zone vnum="620"/>
+    </guard>
+    <guard vnum="63007" wars="3" killer="yes" agressor="list">
+        <zone vnum="6300"/>
+    </guard>
+    <guard vnum="4021" wars="3" killer="yes" agressor="list">
+        <zone vnum="40"/>
+    </guard>
+    <guard vnum="64036" wars="3" killer="yes" agressor="list">
+        <zone vnum="640"/>
+    </guard>
+    <guard vnum="66018" wars="3" killer="yes" agressor="list">
+        <zone vnum="660"/>
+    </guard>
+    <guard vnum="68007" wars="3" killer="yes" agressor="list">
+        <zone vnum="680"/>
+    </guard>
+    <guard vnum="69009" wars="3" killer="yes" agressor="list">
+        <zone vnum="690"/>
+    </guard>
+    <guard vnum="73004" wars="3" killer="yes" agressor="list">
+        <zone vnum="7300"/>
+    </guard>
+    <guard vnum="75015" wars="3" killer="yes" agressor="list">
+        <zone vnum="750"/>
+        <zone vnum="751"/>
+    </guard>
+    <guard vnum="76002" wars="3" killer="yes" agressor="list">
+        <zone vnum="760"/>
+    </guard>
+    <guard vnum="77019" wars="3" killer="yes" agressor="list">
+        <zone vnum="7700"/>
+    </guard>
+    <guard vnum="85142" wars="3" killer="yes" agressor="list">
+        <zone vnum="851"/>
     </guard>
 </guards>

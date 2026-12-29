@@ -9,8 +9,23 @@
 #ifndef BYLINS_SRC_GAMEPLAY_MECHANICS_INVENTORY_H_
 #define BYLINS_SRC_GAMEPLAY_MECHANICS_INVENTORY_H_
 
+#include <memory>
+#include <string>
+#include <vector>
+
 class CharData;
 class ObjData;
+
+// Общий выбор вещей для «бросить», «переложить» и «дать».
+// Нулевое amount означает, что количество в команде не задано.
+struct ItemSelection {
+	std::string name;
+	int amount = 0;
+	int mode = 0;
+
+	bool Parse(CharData *ch, const char *argument, std::string &remains);
+	std::vector<std::shared_ptr<ObjData>> Collect(CharData *ch, ObjData *first) const;
+};
 
 // Carrying capacity (count and weight).
 int CAN_CARRY_N(const CharData *ch);
@@ -20,6 +35,11 @@ bool IsInventoryFull(const CharData *ch);
 
 // Whether ch may pick up obj (capacity, wear flag, class/named restrictions) -- emits the reason.
 bool CanTakeObj(CharData *ch, ObjData *obj);
+bool CanTakeIntoBag(CharData *ch, ObjData *obj);
+void PreparePlayerPickup(CharData *ch, ObjData *object);
+
+enum class BagFit { kFits, kFull, kNotEmpty, kForbidden };
+BagFit CheckBagFit(ObjData *obj, ObjData *bag);
 
 // Put an object into a character's inventory (capacity checks + stacking).
 void PlaceObjToInventory(ObjData *object, CharData *ch);

@@ -1,6 +1,5 @@
 #include "legacy_files.h"
 
-#include "utils/logger.h"
 #include "utils/utils.h"
 
 #include <algorithm>

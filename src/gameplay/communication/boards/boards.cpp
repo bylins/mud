@@ -13,7 +13,6 @@
 #include "engine/entities/char_data.h"
 #include "engine/ui/modify.h"
 #include "engine/entities/zone.h"
-#include "engine/core/utils_char_obj.inl"
 #include "gameplay/ai/special_messages.h"
 #include "gameplay/core/remort.h"
 

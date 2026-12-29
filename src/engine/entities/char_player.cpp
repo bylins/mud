@@ -2,7 +2,6 @@
 // Copyright (c) 2008 Krodo
 // Part of Bylins http://www.mud.ru
 
-#include "utils/native_text.h"
 #include "char_player.h"
 #include "gameplay/core/experience.h"
 #include "administration/privilege.h"
@@ -10,14 +9,11 @@
 #include "gameplay/quests/daily_quest.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/condition.h"
-#include "utils/grammar/declensions.h"
 
-#include <sys/stat.h>
 
 #include "utils/file_crc.h"
 #include "utils/utils_time.h"
 #include "utils/buffered_file_writer.h"
-#include "utils/backtrace.h"
 
 #include "gameplay/communication/ignores_loader.h"
 #include "engine/olc/olc.h"
@@ -28,11 +24,9 @@
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/affects/affect_handler.h"
 #include "gameplay/mechanics/player_races.h"
 #include "gameplay/magic/magic_temp_spells.h"
 #include "administration/accounts.h"
-#include "gameplay/mechanics/liquid.h"
 #include "gameplay/mechanics/cities.h"
 #include "gameplay/core/base_stats.h"
 #include "gameplay/mechanics/dungeons.h"
@@ -43,9 +37,6 @@
 
 #ifdef _WIN32
 #else
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
 #endif
 
 
@@ -685,6 +676,9 @@ void Player::save_char(bool update_save_time) {
 	saved.printf("NaID: %ld\n", (this)->player_specials->saved.NameIDGod);
 	saved.printf("StrL: %d\n", (this)->player_specials->saved.stringLength);
 	saved.printf("StrW: %d\n", (this)->player_specials->saved.stringWidth);
+	if (!player_specials->auto_bag_label.empty()) {
+		saved.printf("ABag: %s\n", player_specials->auto_bag_label.c_str());
+	}
 	saved.printf("NtfE: %ld\n", (this)->player_specials->saved.ntfyExchangePrice);
 
 	if (this->remember_get_num() != Remember::DEF_REMEMBER_NUM) {
@@ -1209,6 +1203,8 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 	EXCHANGE_FILTER(this) = nullptr;
 	clear_ignores();
 	CREATE(GET_LOGS(this), 1 + LAST_LOG);
+	player_specials->auto_bag_label.clear();
+	player_specials->auto_bag_state = player_special_data::EBagState::kReady;
 	(this)->player_specials->saved.ntfyExchangePrice = 0;
 	this->player_specials->saved.HiredCost = 0;
 	this->player_specials->saved.brief_shields_mode = EBriefShieldsMode::kBrief;
@@ -1232,7 +1228,9 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 		}
 		switch (*tag) {
 			case 'A':
-				if (!strcmp(tag, "Ac  ")) {
+				if (!strcmp(tag, "ABag")) {
+					player_specials->auto_bag_label = line;
+				} else if (!strcmp(tag, "Ac  ")) {
 					GET_AC(this) = num;
 				} else if (!strcmp(tag, "Aff ")) {
 					AFF_FLAGS(this).from_string(line);

@@ -24,7 +24,6 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/deathtrap.h"
 #include "engine/entities/char_data.h"
-#include "engine/entities/char_player.h"
 #include "engine/entities/room_data.h"
 #include "gameplay/clans/house.h"
 #include "engine/db/world_characters.h"
@@ -32,12 +31,9 @@
 #include "utils/logger.h"
 #include "utils/utils.h"
 #include "engine/structs/structs.h"
-#include "engine/core/sysdep.h"
-#include "engine/core/conf.h"
 #include "gameplay/mechanics/dungeons.h"
 #include <fmt/format.h>
 
-#include <sys/stat.h>
 
 #include <vector>
 
@@ -154,7 +150,8 @@ void redit_save_internally(DescriptorData *d) {
 		} else {
 			world.push_back(new_room);
 		}
-		zone_table[OLC_ZNUM(d)].RnumRoomsLocation.second++;
+		// Комнаты за вставленной сдвинулись: границы уехали у всех зон после этой, у данжей тоже.
+		CalculateFirstAndLastRooms();
 		fix_ingr_chest_rnum(rrn);//Фиксим позиции сундуков с инграми
 
 		// Copy world table over to new one.

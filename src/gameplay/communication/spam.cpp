@@ -4,7 +4,6 @@
 
 #include "spam.h"
 
-#include "utils/logger.h"
 #include "engine/entities/char_data.h"
 
 using namespace antispam;

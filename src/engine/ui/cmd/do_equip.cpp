@@ -6,6 +6,9 @@
 \detail Отсюда нужно вынести в механику собственно механику надевания, поиск слотов, требования к силе и все такие.
 */
 
+#include "gameplay/mechanics/auto_bag.h"
+#include "gameplay/mechanics/inventory.h"
+#include "engine/db/world_objects.h"
 #include "engine/ui/cmd/do_equip.h"
 
 #include <fmt/format.h>
@@ -278,7 +281,10 @@ void perform_wear(CharData *ch, ObjData *obj, int equip_pos, bool skip_total = f
 		return;
 	}
 	// нельзя надеть щит, если недостаточно силы
-	if (!privilege::IsImmortal(ch) && (equip_pos == EEquipPos::kShield) && !CanBeWearedAsShield(ch, obj)) {
+	if (obj->get_in_obj() && !privilege::IsImmortal(ch) && equip_pos == EEquipPos::kShield
+		&& !CanBeWearedAsShield(ch, obj)) {
+		message_str_need(ch, obj, STR_SHIELD_W);
+		return;
 	}
 
 	if ((equip_pos == EEquipPos::kFingerR) || (equip_pos == EEquipPos::kNeck) || (equip_pos == EEquipPos::kWristR))
@@ -289,10 +295,17 @@ void perform_wear(CharData *ch, ObjData *obj, int equip_pos, bool skip_total = f
 		SendMsgToChar(already_wearing[equip_pos], ch);
 		return;
 	}
-	if (!wear_otrigger(obj, ch, equip_pos))
+	const auto room = ch->in_room;
+	const auto source = world_objects.get_by_raw_ptr(obj->get_in_obj());
+	const auto item = source ? world_objects.get_by_raw_ptr(obj) : nullptr;
+	if (!wear_otrigger(obj, ch, equip_pos)) {
 		return;
+	}
+	if (source && (!item || ch->purged() || ch->in_room != room || item->get_extracted_list()
+		|| item->get_in_obj() != source.get() || !auto_bag::IsOpenBagOf(ch, source.get()) || GET_EQ(ch, equip_pos))) {
+		return;
+	}
 
-	//obj_from_char(obj);
 	CharEquipFlags equip_flags{CharEquipFlag::show_msg};
 	if (skip_total) {
 		equip_flags.set(CharEquipFlag::skip_total);
@@ -306,8 +319,6 @@ void do_wear(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	ObjData *obj, *next_obj;
 	int equip_pos, dotmode, items_worn = 0;
 
-	two_arguments(argument, arg1, arg2);
-
 	if (ch->IsNpc()
 		&& AFF_FLAGGED(ch, EAffect::kCharmed)
 		&& (!NPC_FLAGGED(ch, ENpcFlag::kArmoring)
@@ -315,6 +326,49 @@ void do_wear(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
+	auto_bag::BagArgument source;
+	if (!source.Parse(ch, argument, auto_bag::Direction::kFrom, 2)) {
+		return;
+	}
+	if (source.bag) {
+		ItemSelection request;
+		std::string slot;
+		if (!request.Parse(ch, source.args.c_str(), slot)) {
+			return;
+		}
+		if (!slot.empty() && request.mode != kFindIndiv) {
+			SendMsgToChar("Часть тела можно указать только для одной вещи.\r\n", ch);
+			return;
+		}
+		const auto selected = request.Collect(ch, source.bag->get_contains());
+		if (selected.empty()) {
+			SendMsgToChar("В этой сумке нет подходящих вещей.\r\n", ch);
+			return;
+		}
+		int worn = 0;
+		const auto room = ch->in_room;
+		for (const auto &item : selected) {
+			if (ch->purged() || ch->in_room != room || AFF_FLAGGED(ch, EAffect::kHold)
+				|| ch->GetPosition() <= EPosition::kSleep || !auto_bag::IsOpenBagOf(ch, source.bag.get())) {
+				break;
+			}
+			if (item->get_extracted_list() || item->get_in_obj() != source.bag.get()) {
+				continue;
+			}
+			const int pos = find_eq_pos(ch, item.get(), slot.data());
+			if (pos >= 0) {
+				perform_wear(ch, item.get(), pos);
+				if (item->get_worn_by() == ch) {
+					++worn;
+				}
+			} else if (slot.empty()) {
+				act("Вы не можете надеть $o3.", false, ch, item.get(), nullptr, kToChar);
+			}
+		}
+		auto_bag::ReportBatch(ch, "Надето", selected.size(), worn);
+		return;
+	}
+	two_arguments(argument, arg1, arg2);
 	if (!*arg1) {
 		SendMsgToChar("Что вы собрались надеть?\r\n", ch);
 		return;
@@ -385,11 +439,15 @@ void do_wield(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		&& (!NPC_FLAGGED(ch, ENpcFlag::kWielding) || ch->Temporary.get(ECharExtraFlag::kResurrected))))
 		return;
 
-	argument = one_argument(argument, name);
+	auto_bag::BagArgument source;
+	if (!source.Parse(ch, argument, auto_bag::Direction::kFrom, 2)) {
+		return;
+	}
+	argument = one_argument(source.args.data(), name);
 
 	if (!*name)
 		SendMsgToChar("Вооружиться чем?\r\n", ch);
-	else if (!(obj = get_obj_in_list_vis(ch, name, ch->carrying))) {
+	else if (!(obj = get_obj_in_list_vis(ch, name, source.bag ? source.bag->get_contains() : ch->carrying))) {
 		SendMsgToChar(fmt::format("Вы не видите ничего похожего на '{}'.\r\n", name), ch);
 	} else {
 		if (!CAN_WEAR(obj, EWearFlag::kWield)
@@ -450,14 +508,18 @@ void do_grab(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	auto equip_pos{EEquipPos::kHold};
 	ObjData *obj;
 	char name[kMaxInputLength];
-	one_argument(argument, name);
+	auto_bag::BagArgument source;
+	if (!source.Parse(ch, argument, auto_bag::Direction::kFrom)) {
+		return;
+	}
+	one_argument(source.args.c_str(), name);
 
 	if (ch->IsNpc() && !NPC_FLAGGED(ch, ENpcFlag::kWielding))
 		return;
 
 	if (!*name)
 		SendMsgToChar("Вы заорали : 'Держи его!!! Хватай его!!!'\r\n", ch);
-	else if (!(obj = get_obj_in_list_vis(ch, name, ch->carrying))) {
+	else if (!(obj = get_obj_in_list_vis(ch, name, source.bag ? source.bag->get_contains() : ch->carrying))) {
 		SendMsgToChar(fmt::format("У вас нет ничего похожего на '{}'.\r\n", name), ch);
 	} else {
 		if (obj->get_type() == EObjType::kLightSource) {

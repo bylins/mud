@@ -16,15 +16,12 @@
 #include "interpreter.h"
 #include "gameplay/mechanics/hide.h"
 #include "gameplay/mechanics/condition.h"
-#include "utils/utils_encoding.h"
 
 #include "engine/core/char_movement.h"
 #include "administration/ban.h"
 #include "administration/karma.h"
 #include "gameplay/communication/boards/boards.h"
 #include "engine/entities/char_data.h"
-#include "engine/entities/char_player.h"
-#include "engine/db/world_characters.h"
 #include "gameplay/communication/insult.h"
 #include "gameplay/communication/offtop.h"
 #include "engine/ui/cmd_god/do_advance.h"
@@ -190,7 +187,6 @@
 #include "gameplay/crafting/item_creation.h"
 #include "utils/logger.h"
 #include "gameplay/communication/mail.h"
-#include "modify.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "administration/names.h"
 #include "engine/entities/obj_data.h"
@@ -246,7 +242,6 @@
 #include "engine/core/sysdep.h"
 #include "gameplay/mechanics/bonus.h"
 #include "engine/db/global_objects.h"
-#include "administration/accounts.h"
 #include "gameplay/skills/slay.h"
 #include "gameplay/skills/charge.h"
 #include "gameplay/skills/dazzle.h"
@@ -259,9 +254,6 @@
 #include "engine/db/player_index.h"
 
 #ifndef WIN32
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
 #endif
 
 extern RoomRnum r_frozen_start_room;
@@ -414,6 +406,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"выбросить", EPosition::kRest, DoDrop, 0, 0 /*SCMD_DONATE */ , 300},
 		{"выследить", EPosition::kStand, do_track, 0, 0, 500},
 		{"вылить", EPosition::kStand, do_pour, 0, kScmdPour, 500},
+		{"выпить", EPosition::kRest, do_employ, 0, SCMD_QUAFF, 300},
 		{"выходы", EPosition::kRest, DoExits, 0, 0, 0},
 		{"вышвырнуть", EPosition::kFight, DoThrowout, 0, 0, 0},
 
@@ -579,6 +572,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"перевоплотитьс", EPosition::kStand, DoRemort, 0, 0, -1},
 		{"перевоплотиться", EPosition::kStand, DoRemort, 0, 1, -1},
 		{"перелить", EPosition::kStand, do_pour, 0, kScmdPour, 500},
+		{"переложить", EPosition::kRest, DoRepack, 0, 0, 500},
 		{"пересчитатьзону", EPosition::kDead, do_recalc_zone, kLvlImmortal, 0, 0},
 		{"перебалансировать", EPosition::kDead, do_rebalance_zone, kLvlImmortal, 0, 0},
 		{"перешить", EPosition::kRest, DoFit, 0, kScmdMakeOver, 500},
@@ -882,6 +876,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"reload", EPosition::kDead, DoReload, kLvlImplementator, 0, 0},
 		{"remove", EPosition::kRest, do_remove, 0, 0, 500},
 		{"rent", EPosition::kStand, do_specword, 1, static_cast<int>(specials::ESpecial::kRent), -1},
+		{"repack", EPosition::kRest, DoRepack, 0, 0, 500},
 		{"reply", EPosition::kRest, do_reply, 0, 0, -1},
 		{"report", EPosition::kRest, do_report, 0, 0, -1},
 		{"reroll", EPosition::kDead, DoWizutil, kLvlGreatGod, kScmdReroll, 0},

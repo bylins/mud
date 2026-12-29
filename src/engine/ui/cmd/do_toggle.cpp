@@ -2,7 +2,6 @@
 // Created by Sventovit on 07.09.2024.
 //
 
-#include "utils/native_text.h"
 #include "engine/entities/char_data.h"
 #include "engine/ui/table_wrapper.h"
 #include "gameplay/clans/house.h"
@@ -51,6 +50,7 @@ void AddModes(CharData *ch, std::vector<ModeRow> &rows) {
 	rows.emplace_back("Без двойников", BoolToOnOffStr(ch->IsFlagged(EPrf::kNoClones)));
 	rows.emplace_back("Автопомощь", BoolToOnOffStr(ch->IsFlagged(EPrf::kAutoassist)));
 	rows.emplace_back("Автодележ", BoolToOnOffStr(ch->IsFlagged(EPrf::kAutosplit)));
+	rows.emplace_back("Автосумка", ch->player_specials->auto_bag_label.empty() ? "OFF" : ch->player_specials->auto_bag_label);
 	rows.emplace_back("Автограбеж", ch->IsFlagged(EPrf::kAutoloot)
 									? (ch->IsFlagged(EPrf::kNoIngrLoot) ? "NO-INGR" : "ALL")
 									: "OFF");

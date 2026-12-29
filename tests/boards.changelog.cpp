@@ -11,7 +11,7 @@ constexpr int EXPECTED_NUMBER_OF_COMMITS = 7;
 
 constexpr int EXPECTED_NUMBER_OF_THE_FIRST_COMMIT = 0;
 const char* EXPECTED_AUTHOR_OF_THE_LAST_COMMIT = "First";
-constexpr time_t EXPECTED_DATE_OF_THE_FIRST_COMMIT = 1113343283ll;	// Tue Apr 12 17:01:23 2005
+[[maybe_unused]] constexpr time_t EXPECTED_DATE_OF_THE_FIRST_COMMIT = 1113343283ll;	// Tue Apr 12 17:01:23 2005
 
 class Boards_Changelog : public ::testing::Test
 {

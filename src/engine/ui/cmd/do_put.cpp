@@ -1,6 +1,13 @@
 #include <fmt/format.h>
 
+#include "engine/ui/cmd/do_put.h"
+#include "engine/core/obj_handler.h"
+#include "administration/privilege.h"
+#include "gameplay/mechanics/auto_bag.h"
+#include "utils/utils_string.h"
+
 #include "gameplay/mechanics/depot.h"
+#include "gameplay/mechanics/inventory.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/mechanics/sight.h"
 #include "engine/entities/char_data.h"
@@ -24,7 +31,24 @@ ObjData::shared_ptr MakeMoneyObj(long amount, int vnum) {
 // чтобы словить невозможность положить в клан-сундук,
 // иначе при пол все сун будет спам на каждый предмет, мол низя
 // 0 - все ок, 1 - нельзя положить и дальше не обрабатывать (для кланов), 2 - нельзя положить и идти дальше
-int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
+int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont, ObjData *source = nullptr) {
+	const auto room = ch->in_room;
+	auto can_repack = [&]() {
+		if (ch->purged() || ch->in_room != room || obj->get_extracted_list() || obj->get_in_obj() != source
+			|| !auto_bag::IsOpenBagOf(ch, source) || !auto_bag::IsOpenBagOf(ch, cont) || source == cont) {
+			return false;
+		}
+		// Вес инвентаря растёт только при переносе из надетой сумки в переносимую.
+		if (source->get_worn_by() == ch && cont->get_carried_by() == ch && !privilege::IsImmortal(ch)
+			&& ch->GetCarryingWeight() + obj->get_weight() > CAN_CARRY_W(ch)) {
+			SendMsgToChar("Вы не можете нести такой вес.\r\n", ch);
+			return false;
+		}
+		return true;
+	};
+	if (source && !can_repack()) {
+		return 2;
+	}
 	if (!bloody::handle_transfer(ch, nullptr, obj.get(), cont)) {
 		return 2;
 	}
@@ -71,34 +95,34 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 		return 0;
 	}
 
-	if (cont->get_weight() + obj->get_weight() > GET_OBJ_VAL(cont, 0)) {
+	const auto fit = CheckBagFit(obj.get(), cont);
+	if (fit == BagFit::kFull) {
 		act("$O : $o не помещается туда.", false, ch, obj.get(), cont, kToChar);
 	}
-	else if (obj->get_type() == EObjType::kContainer && obj->get_contains()) {
+	else if (fit == BagFit::kNotEmpty) {
 		SendMsgToChar(ch, "В %s что-то лежит.\r\n", obj->get_PName(grammar::ECase::kPre).c_str());
 	}
-	else if (obj->has_flag(EObjFlag::kNodrop)) {
-		act("Неведомая сила помешала положить $o3 в $O3.", false, ch, obj.get(), cont, kToChar);
-	}
-	// Обычный контейнер в комнате -- не постоянное хранилище, поэтому
-	// нерентуемость предмета (kRepopDecay/kNorent/rent_off<0 -> is_unrentable())
-	// не должна мешать положить его внутрь. Постоянные хранилища (рент/depot/
-	// сундук клана) обработаны выше и сами применяют is_unrentable(). Здесь
-	// возвращаем прежнюю узкую проверку: блокируем только zone-decay и ключи
-	// (анти-стеш). См. issue #3371: в квесте зоны 65 гнездо (obj 6505,
-	// kRepopDecay) нужно положить в молодое дерево (obj 6504) -- расширенная
-	// проверка is_unrentable() это сломала.
-	else if (obj->has_flag(EObjFlag::kZonedecay) || obj->get_type() == EObjType::kKey) {
+	else if (fit == BagFit::kForbidden) {
 		act("Неведомая сила помешала положить $o3 в $O3.", false, ch, obj.get(), cont, kToChar);
 	}
 	else {
 		ObjData *temp = nullptr;
 
-		if (!drop_otrigger(obj.get(), ch, kOtrigPutContainer)) {
+		if (!drop_otrigger(obj.get(), ch, kOtrigPutContainer)
+			|| (source && (!can_repack() || CheckBagFit(obj.get(), cont) != BagFit::kFits))
+			|| !put_otrigger(obj.get(), ch, cont)
+			|| (source && (!can_repack() || CheckBagFit(obj.get(), cont) != BagFit::kFits))) {
 			return 2;
 		}
-		if (!put_otrigger(obj.get(), ch, cont)) {
-			return 2;
+		if (source) {
+			RemoveObjFromObj(obj.get());
+			PlaceObjIntoObj(obj.get(), cont);
+			if (!ch->IsNpc()) {
+				ch->SetFlag(EPlrFlag::kCrashSave);
+			}
+			act("Вы переложили $o3 в $O3.", false, ch, obj.get(), cont, kToChar);
+			act("$n переложил$g $o3 в $O3.", true, ch, obj.get(), cont, kToRoom | kToArenaListen);
+			return 0;
 		}
 		RemoveObjFromChar(obj.get());
 		// чтобы там по 1 куне гор не было, чару тож возвращается на счет, а не в инвентарь кучкой
@@ -143,6 +167,60 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont) {
 	return 2;
 }
 
+void DoRepack(CharData *ch, char *argument, int, int) {
+	std::string rest;
+	ItemSelection request;
+	if (!request.Parse(ch, argument, rest)) {
+		return;
+	}
+	const auto from = utils::ExtractFirstArgumentLower(rest, rest);
+	const auto source_name = utils::ExtractFirstArgumentLower(rest, rest);
+	const auto into = utils::ExtractFirstArgumentLower(rest, rest);
+	const auto target_name = utils::ExtractFirstArgumentLower(rest, rest);
+	if ((from != "из" && from != "from") || source_name.empty() || target_name.empty()
+		|| (into != "в" && into != "into" && into != "to") || !rest.empty()) {
+		SendMsgToChar("Формат: переложить [количество] предмет из сумки в другую. Например: переложить нож из сундук в мешок.\r\n", ch);
+		return;
+	}
+
+	const auto source = world_objects.get_by_raw_ptr(auto_bag::FindOpenBag(ch, source_name));
+	if (!source) {
+		return;
+	}
+	const auto target = world_objects.get_by_raw_ptr(auto_bag::FindOpenBag(ch, target_name));
+	if (!target) {
+		return;
+	}
+	if (source == target) {
+		SendMsgToChar("Вы указали одну и ту же сумку.\r\n", ch);
+		return;
+	}
+
+	const auto selected = request.Collect(ch, source->get_contains());
+	if (selected.empty()) {
+		SendMsgToChar("В этой сумке нет подходящих вещей.\r\n", ch);
+		return;
+	}
+	const auto room = ch->in_room;
+	int moved = 0, full = 0;
+	for (const auto &item : selected) {
+		if (ch->purged() || ch->in_room != room || !auto_bag::IsOpenBagOf(ch, source.get())
+			|| !auto_bag::IsOpenBagOf(ch, target.get())) {
+			break;
+		}
+		if (item->get_in_obj() != source.get() || item->get_extracted_list()) {
+			continue;
+		}
+		if (perform_put(ch, item, target.get(), source.get()) == 0) {
+			++moved;
+		} else if (!ch->purged() && item->get_in_obj() == source.get()
+				   && auto_bag::IsOpenBagOf(ch, target.get()) && CheckBagFit(item.get(), target.get()) == BagFit::kFull) {
+			++full;
+		}
+	}
+	auto_bag::ReportBatch(ch, "Переложено", selected.size(), moved, full);
+}
+
 void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	char arg1[kMaxInputLength];
 	char arg2[kMaxInputLength];
@@ -151,6 +229,7 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	ObjData *next_obj, *cont;
 	CharData *tmp_char;
 	int obj_dotmode, cont_dotmode, found = 0, howmany = 1, money_mode = false;
+	int selected = 0, stored = 0;
 	char *theobj, *thecont, *theplace;
 	int where_bits = EFind::kObjInventory | EFind::kObjEquip | EFind::kObjRoom;
 
@@ -255,7 +334,10 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 						while (obj && howmany--) {
 							auto next_item = obj->get_next_content();
 							const auto object_ptr = world_objects.get_by_raw_ptr(obj);
-							if (perform_put(ch, object_ptr, cont) == 1) {
+							++selected;
+							const auto result = perform_put(ch, object_ptr, cont);
+							stored += (result == 0);
+							if (result == 1) {
 								return;
 							}
 							obj = get_obj_in_list_vis(ch, theobj, next_item);
@@ -272,7 +354,10 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 							|| CHECK_CUSTOM_LABEL(theobj, obj, ch))) {
 						found = 1;
 						const auto object_ptr = world_objects.get_by_raw_ptr(obj);
-						if (perform_put(ch, object_ptr, cont) == 1) {
+						++selected;
+						const auto result = perform_put(ch, object_ptr, cont);
+						stored += (result == 0);
+						if (result == 1) {
 							return;
 						}
 					}
@@ -288,6 +373,7 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			}
 		}
 	}
+	auto_bag::ReportBatch(ch, "Положено", selected, stored);
 }
 
 // issue.currency-storage: build a money object for an arbitrary currency (val[1] = its vnum, so

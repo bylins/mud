@@ -1,0 +1,71 @@
+diff --git a/CodeFormatCore/src/Config/LuaDiagnosticStyle.cpp b/CodeFormatCore/src/Config/LuaDiagnosticStyle.cpp
+--- a/CodeFormatCore/src/Config/LuaDiagnosticStyle.cpp
++++ b/CodeFormatCore/src/Config/LuaDiagnosticStyle.cpp
+@@ -1,6 +1,7 @@
+ #include "CodeFormatCore/Config/LuaDiagnosticStyle.h"
+ #include "Util/StringUtil.h"
+ 
++#undef BOOL_OPTION
+ #define BOOL_OPTION(op)                            \
+     if (auto n = root.GetValue(#op); n.IsBool()) { \
+         op = n.AsBool();                           \
+diff --git a/CodeFormatCore/src/Format/Analyzer/FormatDocAnalyze.cpp b/CodeFormatCore/src/Format/Analyzer/FormatDocAnalyze.cpp
+--- a/CodeFormatCore/src/Format/Analyzer/FormatDocAnalyze.cpp
++++ b/CodeFormatCore/src/Format/Analyzer/FormatDocAnalyze.cpp
+@@ -34,7 +34,7 @@
+     resolve.SetOriginRange(it->second);
+ }
+ 
+-static bool IsWhiteSpaces(int c) {
++static bool IsDocWhiteSpaces(int c) {
+     return c > 0 && std::isspace(c);
+ }
+ 
+@@ -60,8 +60,8 @@
+     while (!textReader.IsEof()) {
+         textReader.ResetBuffer();
+ 
+-        if (IsWhiteSpaces(textReader.GetCurrentChar())) {
+-            textReader.EatWhile(IsWhiteSpaces);
++        if (IsDocWhiteSpaces(textReader.GetCurrentChar())) {
++            textReader.EatWhile(IsDocWhiteSpaces);
+             continue;
+         }
+ 
+diff --git a/CodeFormatCore/src/Diagnostic/Spell/Util.cpp b/CodeFormatCore/src/Diagnostic/Spell/Util.cpp
+--- a/CodeFormatCore/src/Diagnostic/Spell/Util.cpp
++++ b/CodeFormatCore/src/Diagnostic/Spell/Util.cpp
+@@ -2,7 +2,7 @@
+ #include "Util/StringUtil.h"
+ 
+ using namespace spell;
+-const int EOZ = -1;
++const int kSpellEoz = -1;
+ 
+ std::vector<Word> identify::ParseToWords(std::string_view identify) {
+     TextReader reader(identify);
+@@ -39,7 +39,7 @@
+     do {
+         auto ch = reader.GetCurrentChar();
+ 
+-        if (ch == EOZ) {
++        if (ch == kSpellEoz) {
+             return IdentifyType::End;
+         } else if (ch == '_') {
+             reader.NextChar();
+@@ -112,7 +112,7 @@
+     do {
+         auto ch = reader.GetCurrentChar();
+ 
+-        if (ch == EOZ) {
++        if (ch == kSpellEoz) {
+             return TextType::End;
+         } else if (ch == '\\') {
+             reader.NextChar();
+@@ -128,4 +128,4 @@
+         });
+         return TextType::Identify;
+     } while (true);
+-}
+\ No newline at end of file
++}

@@ -399,8 +399,6 @@ parser_wrapper::DataNode RoomAffectMessagesLoader::CreateElementNode(parser_wrap
 	return node;
 }
 
-const int kRuneLabelDuration = 300;
-
 std::list<RoomData *> affected_rooms;
 
 // issue.room-affect-trigger-improve (door affects): registry of enchanted exits so the affect pulse

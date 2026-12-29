@@ -3,7 +3,6 @@
 
 #include "gameplay/fight/fight.h"
 #include "gameplay/fight/pk.h"
-#include "gameplay/fight/fight_hit.h"
 #include "gameplay/skills/protect.h"
 #include "gameplay/fight/common.h"
 

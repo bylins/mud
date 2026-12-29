@@ -111,6 +111,10 @@ struct obj_affected_type {
 //     баф, и следующее снятие уносило то, с чем существо пришло (освящение небесной защитницы).
 [[nodiscard]] bool IsStandaloneAffectInstance(const Affect<EApply>::shared_ptr &affect);
 
+// issue.4492: можно ли снять этот аффект заклинанием. Аффекты с вещей и наборов и то, что даётся
+// при призыве, снимать нельзя. Врождённый баф моба можно, если у него есть флаг снятия.
+[[nodiscard]] bool SpellUnaffectCanTarget(const Affect<EApply> &affect, const AffectFlags &flags);
+
 // issue.affect-migration: "same affect" by IDENTITY (affect_type) rather than by casting spell -- for
 // callers that dedup or look up affects (do_affects display, remove_random_affects).
 [[nodiscard]] bool SameAffectIdentity(const Affect<EApply>::shared_ptr &a, const Affect<EApply>::shared_ptr &b);

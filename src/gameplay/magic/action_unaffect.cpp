@@ -8,7 +8,6 @@
 #include "spell_trace.h"
 #include "gameplay/affects/room_affect_messages.h"
 #include "gameplay/affects/affect_messages.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/affects/affect_handler.h"
 #include "engine/db/global_objects.h"
 #include "utils/accum_profiler.h"
@@ -29,16 +28,6 @@ bool AffectMatchesFlags(const Affect<EApply>::shared_ptr &affect, const AffectFl
 		return false;
 	}
 	return affect->battleflag.intersects(flags);
-}
-
-// True if the victim carries a removable affect of the given type (one matching `flags`).
-bool HasDispellableAffect(CharData *victim, EAffect affect_type, const AffectFlags &flags) {
-	for (const auto &aff : victim->affected) {
-		if (aff && aff->affect_type == affect_type && AffectMatchesFlags(aff, flags)) {
-			return true;
-		}
-	}
-	return false;
 }
 
 // Evaluate a <blocking>/<breaking> condition set by affect identity:
@@ -79,7 +68,31 @@ bool NotABuff(const Affect<EApply> &affect) {
 	return affects::AffectBuffKind(affect) != affects::EBuff::kYes;
 }
 
-// Первый экземпляр типа, который снятие тронет; nullptr -- такого нет.
+// Аффект без этих флагов снять нельзя.
+static const AffectFlags kDispellableInstance{kAfCurable, kAfDispellable};
+
+// issue.4492: заклинания не снимают аффекты с вещей. Иначе "развеять магию" почти всегда
+// попадает в вещь, а наколдованное остаётся.
+bool SpellInstance(const Affect<EApply> &affect) {
+	return SpellUnaffectCanTarget(affect, kDispellableInstance);
+}
+
+bool SpellDebuffInstance(const Affect<EApply> &affect) {
+	return SpellInstance(affect) && NotABuff(affect);
+}
+
+// Есть ли на цели аффект этого типа, который можно снять.
+bool HasDispellableAffect(CharData *victim, EAffect affect_type, const AffectFlags &flags,
+						  InstanceFilter instances) {
+	for (const auto &aff : victim->affected) {
+		if (aff && aff->affect_type == affect_type && instances(*aff) && aff->battleflag.intersects(flags)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Первый подходящий аффект этого типа. Если такого нет, nullptr.
 const Affect<EApply> *FirstInstance(CharData *victim, EAffect affect_type, InstanceFilter instances) {
 	for (const auto &aff : victim->affected) {
 		if (aff && aff->affect_type == affect_type && instances(*aff)) {
@@ -106,9 +119,9 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 					 std::vector<RemovalCandidate> &out, const AffectFlags &flags, bool debuff_only = false) {
 	// debuff_only skips clear buffs (EBuff::kYes), so a friendly wildcard cleanse ("unweave")
 	// removes debuffs/ambiguous affects without stripping real buffs.
-	const InstanceFilter instances = debuff_only ? NotABuff : AnyInstance;
+	const InstanceFilter instances = debuff_only ? SpellDebuffInstance : SpellInstance;
 	const auto eligible = [&](const Affect<EApply>::shared_ptr &aff) {
-		return AffectMatchesFlags(aff, flags) && instances(*aff);
+		return aff && instances(*aff) && aff->battleflag.intersects(flags);
 	};
 	if (set.wildcard_any) {
 		EAffect pick_at = EAffect::kUndefined;
@@ -124,8 +137,9 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 		}
 	} else {
 		for (const auto affect_type : set.any_of.chars) {
-			if (HasDispellableAffect(victim, affect_type, flags)) {
-				out.push_back({.break_on_fail = set.breaking_by_failure, .affect_type = affect_type});
+			if (HasDispellableAffect(victim, affect_type, flags, instances)) {
+				out.push_back({.break_on_fail = set.breaking_by_failure, .instances = instances,
+							   .affect_type = affect_type});
 				break;
 			}
 		}
@@ -139,8 +153,9 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 		}
 	} else {
 		for (const auto affect_type : set.all_of.chars) {
-			if (HasDispellableAffect(victim, affect_type, flags)) {
-				out.push_back({.break_on_fail = set.breaking_by_failure, .affect_type = affect_type});
+			if (HasDispellableAffect(victim, affect_type, flags, instances)) {
+				out.push_back({.break_on_fail = set.breaking_by_failure, .instances = instances,
+							   .affect_type = affect_type});
 			}
 		}
 	}
@@ -148,12 +163,8 @@ void CollectRemovals(CharData *victim, const talents_actions::TalentUnaffect::Se
 
 // A successful dispel peels one stack: every removable affect of the type with stacks > 1 loses a
 // stack and ~modifier/stacks; if none has more than one stack, the removable instances go entirely.
-// Снимаются только экземпляры, прошедшие фильтр снятия: решение «снимать» принимается по одному
-// подходящему экземпляру (HasDispellableAffect), и без фильтра вместе с накастованным бафом улетали
-// бы врождённый аффект моба (battleflag пуст) и пакет призванного (kAfCharmBond). Вещевой экземпляр
-// снимается: он подавляется на предмете (SuppressSourceEquipmentAffect) и вернётся сам.
-static const AffectFlags kDispellableInstance{kAfCurable, kAfDispellable};
-
+// Врождённые аффекты без флага снятия и то, что даётся при призыве, не трогаем.
+// Аффект с вещи снимается, только если его вытеснила другая надетая вещь.
 void ReduceStackOrRemove(CharData *victim, EAffect affect_type, InstanceFilter instances = AnyInstance) {
 	const auto removable = [affect_type, instances](const Affect<EApply>::shared_ptr &aff) {
 		return aff && aff->affect_type == affect_type && AffectMatchesFlags(aff, kDispellableInstance)
@@ -205,16 +216,13 @@ void ReduceStackOrRemove(CharData *victim, EAffect affect_type, InstanceFilter i
 	affect_total(victim);
 }
 
-// A dispelled affect that a worn item materialized (kAfFromEquipment) is suppressed on the source
-// item for this long and re-materializes afterwards. Decremented once per MUD hour
-// (obj_point_update), so the unit is GAME HOURS. TODO: scale by f(affect_potency - dispel).
+// На сколько игровых часов вещь теряет свой аффект, если его вытеснила другая вещь.
+// TODO: срок должен зависеть от разницы в силе аффектов.
 constexpr int kEquipmentAffectSuppressHours = 10;
 
-// displaced -- аффект не развеяли, а вытеснили надетой вещью с несовместимым волшебством. Срок
-// возврата обещать нельзя: аффект вернётся лишь когда вытеснившие чары уйдут, поэтому сообщение
-// называет причину, а не время.
-void SuppressSourceEquipmentAffect(CharData *victim, EAffect affect_type, double competence,
-								   bool displaced = false) {
+// Аффект вещи вытеснила другая надетая вещь. Когда он вернётся, заранее неизвестно,
+// поэтому срок игроку не пишем.
+void SuppressSourceEquipmentAffect(CharData *victim, EAffect affect_type, double competence) {
 	// A set-conferred affect (kAfFromSet) has no single owning item, so the suppression goes to every
 	// worn set piece (one shared timer, survives anchor swaps).
 	long src_id = -1;
@@ -231,7 +239,6 @@ void SuppressSourceEquipmentAffect(CharData *victim, EAffect affect_type, double
 	if (!found) {
 		return;
 	}
-	char msg[kMaxStringLength];
 	if (is_set) {
 		// No extra line: the affect's own dispel narration already told the wearer.
 		for (int i = EEquipPos::kFirstEquipPos; i < EEquipPos::kNumEquipPos; ++i) {
@@ -246,14 +253,7 @@ void SuppressSourceEquipmentAffect(CharData *victim, EAffect affect_type, double
 		ObjData *obj = GET_EQ(victim, i);
 		if (obj && obj->get_uid() == src_id) {
 			obj_affects::SuppressEquipAffect(obj, affect_type, kEquipmentAffectSuppressHours, static_cast<float>(competence));
-			if (displaced) {
-				snprintf(msg, sizeof(msg), "Волшебство $o2 уступило несовместимым чарам.");
-			} else {
-				snprintf(msg, sizeof(msg), "Волшебство $o2 рассеяно и восстановится через %d %s.",
-						 kEquipmentAffectSuppressHours,
-						 grammar::GetDeclensionInNumber(kEquipmentAffectSuppressHours, grammar::EWhat::kHour));
-			}
-			act(msg, false, victim, obj, nullptr, kToChar);
+			act("Волшебство $o2 уступило несовместимым чарам.", false, victim, obj, nullptr, kToChar);
 			return;
 		}
 	}
@@ -265,11 +265,13 @@ void RemoveAffectAndAnnounce(CharData *ch, CharData *victim, EAffect affect_type
 	// actor: the retaliation is self-inflicted (no pk-aggro, no revenge rights, the bearer is never
 	// dragged into PvP). Only on the announced-dispel path (dispel magic / unaffect).
 	RunCharAffectTrigger(ch, affect_type, talents_actions::EActionTrigger::kDispell, ch);
-	// An item-conferred affect is suppressed on the item (auto-returns) instead of being lost.
-	SuppressSourceEquipmentAffect(victim, affect_type, competence, displaced);
+	// Аффект на самой вещи гасим, только если его вытеснила другая вещь. Заклинания вещи не трогают.
+	if (displaced) {
+		SuppressSourceEquipmentAffect(victim, affect_type, competence);
+	}
 	ReduceStackOrRemove(victim, affect_type, instances);
-	// Остался экземпляр этого аффекта (врождённый, пакет призванного) -- эффект никуда не делся,
-	// рассказывать про «угасло» нельзя. Истечение по таймеру проверяет то же (NoLiveTwinLeft).
+	// Мы не снимаем врождённые аффекты без флага снятия, то, что даётся при призыве, и аффекты с вещей.
+	// Если такой остался, "угасло" не пишем.
 	if (IsAffected(victim, affect_type)) {
 		return;
 	}
@@ -544,28 +546,6 @@ EStageResult RunCastUnaffects(CharData *ch, TTarget *target, ESpell spell_id,
 			if (!dup) { deduped.push_back(c); }
 		}
 		to_remove.swap(deduped);
-	}
-
-	// A non-violent unaffect (ally cleanse or self-cast) must not touch item-conferred affects --
-	// cleansing a friend's debuffs must not strip the buffs their gear grants. Char target only.
-	if constexpr (std::is_same_v<TTarget, CharData>) {
-		if (!MUD::Spell(spell_id).IsViolentAgainst(ch, target)) {
-			std::vector<RemovalCandidate> kept;
-			for (const auto &c : to_remove) {
-				bool from_equipment = false;
-				for (const auto &aff : target->affected) {
-					if (aff && aff->affect_type == c.affect_type
-							&& IS_SET(aff->battleflag, EAffFlag::kAfFromEquipment)) {
-						from_equipment = true;
-						break;
-					}
-				}
-				if (!from_equipment) {
-					kept.push_back(c);
-				}
-			}
-			to_remove.swap(kept);
-		}
 	}
 
 	if (!to_remove.empty()) {

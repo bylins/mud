@@ -6,7 +6,6 @@
 #include "global_objects.h"
 #include "gameplay/ai/mob_memory.h"
 
-#include <fmt/format.h>
 
 extern std::list<combat_list_element> combat_list;
 

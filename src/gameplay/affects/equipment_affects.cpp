@@ -7,7 +7,6 @@
 #include "gameplay/affects/equipment_affects.h"
 
 #include "gameplay/affects/affect_contants.h"   // EAffect (for the equipment_affect table)
-#include "utils/utils.h"                         // to_underlying
 #include "gameplay/affects/equipment_affects_loader.h"
 #include "utils/utils_parse.h"
 

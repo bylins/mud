@@ -15,7 +15,6 @@
 
 #include "engine/core/config.h"
 #include "engine/db/db.h"
-#include "engine/db/global_objects.h"
 #include "engine/observability/event_sink.h"
 #include "simulator/scenario.h"
 #include "simulator/scenario_loader.h"
@@ -24,11 +23,9 @@
 #include "utils/random.h"
 
 #include <chrono>
-#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <stdexcept>
 #include <string>
 #ifdef _WIN32
 #include <direct.h>

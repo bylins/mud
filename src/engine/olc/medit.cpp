@@ -19,7 +19,6 @@
 #include "engine/db/world_data_source_manager.h"
 #include "olc.h"
 #include "engine/boot/legacy_files.h"
-#include "utils/utils_parse.h"
 #include "engine/scripting/dg_olc.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/crafting/im.h"
@@ -28,29 +27,22 @@
 #include "gameplay/skills/skills.h"
 #include "gameplay/skills/track.h"
 #include "engine/entities/room_data.h"
-#include "gameplay/mechanics/corpse.h"
 #include "gameplay/mechanics/dead_load.h"
 #include "gameplay/mechanics/dungeons.h"
 #include "gameplay/mechanics/sets_drop.h"
-#include "gameplay/fight/fight.h"
 #include "engine/entities/zone.h"
 #include "utils/logger.h"
 #include "utils/utils.h"
 #include "utils/id_converter.h"
 #include "engine/structs/structs.h"
-#include "engine/core/sysdep.h"
-#include "engine/core/conf.h"
 #include "gameplay/skills/skills_info.h"
 #include "gameplay/magic/spells_info.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/mem_queue.h"
 #include "gameplay/ai/spec_procs.h"
 #include "gameplay/classes/mob_autobalance.h"
-#include <sys/stat.h>
 
 //#include <fmt/format.h>
-#include <stack>
-#include <sstream>
 
 // * Set this to 1 for debugging logs in medit_save_internally.
 #if 0
@@ -449,7 +441,8 @@ void medit_save_internally(DescriptorData *d) {
 		mob_index = new_index;
 		mob_proto = new_proto;
 		top_of_mobt++;
-		zone_table[OLC_ZNUM(d)].RnumMobsLocation.second++;
+		// Мобы за вставленным сдвинулись: границы уехали у всех зон после этой, у данжей тоже.
+		CalculateFirstAndLastMobs();
 
 #if defined(DEBUG)
 		fprintf(stderr, "Free ok.\n");

@@ -11,12 +11,7 @@
 #include "spells.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/ai/mobact.h"
-#include "gameplay/clans/house.h"
-#include "gameplay/mechanics/liquid.h"
-#include "engine/core/utils_char_obj.inl"
-#include "gameplay/mechanics/stable_objs.h"
 #include "gameplay/mechanics/weather.h"
-#include "gameplay/fight/fight.h"
 #include "gameplay/core/remort.h"
 
 int what_sky = kSkyCloudless;

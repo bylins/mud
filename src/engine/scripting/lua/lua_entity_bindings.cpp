@@ -38,13 +38,11 @@
 #include "gameplay/magic/spells.h"
 #include "gameplay/skills/skills.h"
 #include "utils/grammar/gender.h"
-#include "utils/random.h"
 #include "utils/utils.h"
 #include "utils/utils_string.h"
 
 #include <algorithm>
 #include <array>
-#include <new>
 #include <optional>
 #include <sstream>
 #include <tuple>
@@ -2261,9 +2259,11 @@ bool MudDamage(
 	return damage.Process(attacker, victim) != 0;
 }
 
-sol::object BuildScriptContextView(sol::state &lua, Script *script, long context)
+// Script владельца ищем заново при каждом обращении: вид могут сохранить в переменную, а за
+// mud.wait владелец исчезнет вместе со своим Script.
+sol::object BuildScriptContextView(sol::state &lua, std::function<Script *()> resolve_script, long context)
 {
-	if (!script)
+	if (!resolve_script())
 	{
 		return sol::make_object(lua, sol::lua_nil);
 	}
@@ -2274,36 +2274,41 @@ sol::object BuildScriptContextView(sol::state &lua, Script *script, long context
 	// are DG-style case-insensitive; values keep the Lua-written string case.
 	sol::table view = lua.create_table();
 	sol::table metatable = lua.create_table();
-	metatable[sol::meta_function::index] = [&lua, script, context](sol::object, const std::string &key) -> sol::object {
+	metatable[sol::meta_function::index] = [&lua, resolve_script, context](sol::object, const std::string &key) -> sol::object {
 		if (key == "get")
 		{
-			return sol::make_object(lua, sol::as_function([&lua, script, context](
+			return sol::make_object(lua, sol::as_function([&lua, resolve_script, context](
 				sol::object,
 				const std::string &name,
 				sol::variadic_args args) {
 				const sol::object default_value = args.size() > 0
 					? static_cast<sol::object>(args[0])
 					: sol::make_object(lua, sol::lua_nil);
-				return GetScriptContextValue(lua, script, context, name, default_value);
+				return GetScriptContextValue(lua, resolve_script(), context, name, default_value);
 			}));
 		}
 		if (key == "delete")
 		{
-			return sol::make_object(lua, sol::as_function([script, context](sol::object, const std::string &name) {
-				return DeleteScriptContextValue(script, context, name);
+			return sol::make_object(lua, sol::as_function([resolve_script, context](sol::object, const std::string &name) {
+				return DeleteScriptContextValue(resolve_script(), context, name);
 			}));
 		}
 
-		return GetScriptContextValue(lua, script, context, key, sol::make_object(lua, sol::lua_nil));
+		return GetScriptContextValue(lua, resolve_script(), context, key, sol::make_object(lua, sol::lua_nil));
 	};
-	metatable[sol::meta_function::new_index] = [script, context](
+	metatable[sol::meta_function::new_index] = [resolve_script, context](
 		sol::this_state state,
 		sol::object,
 		const std::string &key,
 		sol::object value) {
+		Script *script = resolve_script();
+		if (!script)
+		{
+			return luaL_error(state, "context owner no longer exists");
+		}
 		if (!SetScriptContextValue(script, context, key, value))
 		{
-			return luaL_error(state, "ctx.owner.context supports only string, number and boolean values");
+			return luaL_error(state, "context supports only string, number and boolean values");
 		}
 		return 0;
 	};
@@ -2593,9 +2598,16 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		}
 		if (key == "context")
 		{
-			auto *ch = ResolveChar(handle);
+			if (!ResolveChar(handle))
+			{
+				return sol::make_object(lua, sol::lua_nil);
+			}
 			const auto context = runtime.trigger ? runtime.trigger->context : 0;
-			return BuildScriptContextView(lua, ch ? SCRIPT(ch).get() : nullptr, context);
+			const long uid = handle.char_uid;
+			return BuildScriptContextView(lua, [uid]() -> Script * {
+				auto *ch = ResolveCharacterByUid(uid);
+				return ch ? SCRIPT(ch).get() : nullptr;
+			}, context);
 		}
 		if (key == "isValid")
 		{
@@ -2803,6 +2815,14 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return BuildObjView(lua, ObjContains(handle, target), runtime);
 			}));
 		}
+		if (key == "context")
+		{
+			const auto context = runtime.trigger ? runtime.trigger->context : 0;
+			return BuildScriptContextView(lua, [handle]() -> Script * {
+				auto *obj = ResolveObj(handle);
+				return obj ? obj->get_script().get() : nullptr;
+			}, context);
+		}
 		if (key == "attachTrigger")
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object vnum) {
@@ -2940,6 +2960,14 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 					? BuildCharView(lua, LoadMobToRoom(vnum.as<int>(), ResolveLuaRoomRnum(room)), runtime)
 					: sol::make_object(lua, sol::lua_nil);
 			}));
+		}
+		if (key == "context")
+		{
+			const auto context = runtime.trigger ? runtime.trigger->context : 0;
+			return BuildScriptContextView(lua, [room]() -> Script * {
+				const auto room_rnum = ResolveLuaRoomRnum(room);
+				return room_rnum != kNowhere ? world[room_rnum]->script.get() : nullptr;
+			}, context);
 		}
 		if (key == "attachTrigger")
 		{

@@ -14,7 +14,6 @@
 #include "engine/ui/cmd_god/do_date.h"
 #include "gameplay/core/remort.h"
 
-#include <map>
 
 void PrintPair(std::ostringstream &out, int column_width, int val1, int val2);
 void PrintValue(std::ostringstream &out, int column_width, int val);

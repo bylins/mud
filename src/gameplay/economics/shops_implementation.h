@@ -172,7 +172,7 @@ class shop_node : public DictionaryItem {
 	unsigned get_item_num(std::string &item_name, int keeper_vnum) const;
 	int can_sell_count(const int item_index) const;
 	void put_item_to_shop(ObjData *obj);
-	void do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::string cmd);
+	void do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::string cmd, ObjData *source = nullptr);
 
 	ItemsList m_items_list;
 	mob_vnums_t m_mob_vnums;
