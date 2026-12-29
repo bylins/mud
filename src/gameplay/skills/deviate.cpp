@@ -65,7 +65,8 @@ void ProcessDeviate(CharData *ch, CharData *victim, HitData &hit_data) {
 		prob = 0;
 	}
 	prob = prob * 100 / range;
-	if (IsAffectedWithFlag(victim, kAfEntanglement)) {
+	// Как и в подножке: штраф только за паутину, а не за "не сбежать" с вещей.
+	if (IsAffected(victim, EAffect::kWebbed)) {
 		prob /= 3;
 	}
 	TrainSkill(victim, ESkill::kDodge, prob < 100, ch);

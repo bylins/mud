@@ -61,7 +61,10 @@ void go_chopoff(CharData *ch, CharData *vict) {
 	int percent = number(1, MUD::Skill(ESkill::kChopoff).difficulty);
 	int prob = CalcCurrentSkill(ch, ESkill::kChopoff, vict);
 
-	if (IsAffectedWithFlag(ch, kAfEntanglement)) {
+	// Штраф только за паутину. Вся категория kAfEntanglement сюда не годится: в нее входит и
+	// "не сбежать", а его дают сотни вещей, и с надетой такой вещью подножка резалась втрое
+	// постоянно.
+	if (IsAffected(ch, EAffect::kWebbed)) {
 		prob /= 3;
 	}
 	if (GET_GOD_FLAG(ch, EGf::kGodsLike)
