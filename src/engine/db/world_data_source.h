@@ -163,11 +163,12 @@ public:
 	// Whether this source can be written to right now. Default: true.
 	virtual bool IsWritable() const { return true; }
 
-	// Called once after a full-world resave (GameLoader::ResaveWorld) so a
-	// backend can finalize global structures that aren't maintained
-	// incrementally by per-zone Save*. YAML/SQLite rebuild their indexes
-	// inside Save* and need nothing here; the legacy backend regenerates its
-	// per-subdir boot "index" files. Default: no-op.
+	// Called once after a whole-world write (GameLoader::ResaveWorld and the
+	// boot resync) so a backend can finalize global structures that aren't
+	// maintained incrementally by per-zone Save*. YAML writes its top-level
+	// zones/index.yaml here (OLC's per-zone SaveZone must not touch zone
+	// membership); the legacy backend regenerates its per-subdir boot "index"
+	// files. Default: no-op.
 	virtual void FinalizeResave() {}
 
 	// Bracket a run of per-zone Save* calls (resync after boot, or a full

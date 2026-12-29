@@ -1839,7 +1839,7 @@ int GameLoader::ResaveWorld(const std::string &target_dir, const std::string &ta
 	saver->EndBulkWrite();
 
 	// Let the backend finalize after the full resave: legacy rebuilds its
-	// boot indexes here (YAML/SQLite already maintain them inside Save*).
+	// boot indexes here, YAML writes zones/index.yaml.
 	try {
 		saver->FinalizeResave();
 	} catch (const std::exception &e) {
