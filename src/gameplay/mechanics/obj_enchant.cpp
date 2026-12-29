@@ -101,10 +101,20 @@ std::string enchant::print_to_file() const {
 	return out.str();
 }
 
+// Дайсы есть только у оружия. Раньше здесь обрезались val1/val2 любого предмета, и зачарованный
+// вечный свет (val2 = -1) гас, а у контейнера без ключа появлялся ключ 0.
+static void AddWeaponDice(ObjData *obj, const int dice_count, const int dice_sides) {
+	if (obj->get_type() != EObjType::kWeapon) {
+		return;
+	}
+	obj->SetValue(ObjVal::EValueKey::kDiceCount,
+		std::max(0, obj->GetValue(ObjVal::EValueKey::kDiceCount) + dice_count));
+	obj->SetValue(ObjVal::EValueKey::kDiceSides,
+		std::max(0, obj->GetValue(ObjVal::EValueKey::kDiceSides) + dice_sides));
+}
+
 void correct_values(ObjData *obj) {
 	obj->set_weight(std::max(1, obj->get_weight()));
-	obj->set_val(1, std::max(0, GET_OBJ_VAL(obj, 1)));
-	obj->set_val(2, std::max(0, GET_OBJ_VAL(obj, 2)));
 }
 
 void enchant::apply_to_obj(ObjData *obj) const {
@@ -125,11 +135,7 @@ void enchant::apply_to_obj(ObjData *obj) const {
 	obj->add_no_flags(no_flags_);
 	obj->add_weight(weight_);
 
-	if (obj->get_type() == EObjType::kWeapon) {
-		obj->add_val(1, ndice_);
-		obj->add_val(2, sdice_);
-	}
-
+	AddWeaponDice(obj, ndice_, sdice_);
 	correct_values(obj);
 	obj->add_enchant(*this);
 	// issue #3618: вещь обросла аффектами, флагами и весом поверх прототипа -- помечаем, иначе
@@ -189,10 +195,7 @@ void Enchants::update_set_bonus(ObjData *obj, const obj_sets::ench_type &set_enc
 				// вес
 				obj->add_weight(set_ench.weight - i->weight_);
 				// дайсы пушек
-				if (obj->get_type() == EObjType::kWeapon) {
-					obj->add_val(1, set_ench.ndice - i->ndice_);
-					obj->add_val(2, set_ench.sdice - i->sdice_);
-				}
+				AddWeaponDice(obj, set_ench.ndice - i->ndice_, set_ench.sdice - i->sdice_);
 				correct_values(obj);
 				i->weight_ = set_ench.weight;
 				i->ndice_ = set_ench.ndice;
@@ -215,8 +218,7 @@ void Enchants::remove_set_bonus(ObjData *obj) {
 	for (auto i = list_.begin(); i != list_.end(); ++i) {
 		if (i->type_ == ENCHANT_FROM_SET) {
 			obj->sub_weight(i->weight_);
-			obj->sub_val(1, i->ndice_);
-			obj->sub_val(2, i->sdice_);
+			AddWeaponDice(obj, -i->ndice_, -i->sdice_);
 			correct_values(obj);
 			list_.erase(i);
 			return;

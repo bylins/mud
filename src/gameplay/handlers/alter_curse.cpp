@@ -16,17 +16,18 @@ EStageResult AlterCurse(ActionContext &ctx) {
 	ObjData *obj = ctx.ovict;
 	if (!obj->has_flag(EObjFlag::kNodrop)) {
 		obj_affects::Impose(obj, obj_affects::EObjAffect::kCurse, -1);
+		// Проклятие убавляет по единице, но не ниже нуля.
+		const auto weaken = [obj](const ObjVal::EValueKey key) {
+			const int value = obj->GetValue(key);
+			if (value > 0) {
+				obj->SetValue(key, value - 1);
+			}
+		};
 		if (obj->get_type() == EObjType::kWeapon) {
-			if (GET_OBJ_VAL(obj, 2) > 0) {
-				obj->dec_val(2);
-			}
+			weaken(ObjVal::EValueKey::kDiceSides);
 		} else if (ObjSystem::is_armor_type(obj)) {
-			if (GET_OBJ_VAL(obj, 0) > 0) {
-				obj->dec_val(0);
-			}
-			if (GET_OBJ_VAL(obj, 1) > 0) {
-				obj->dec_val(1);
-			}
+			weaken(ObjVal::EValueKey::kArmorClass);
+			weaken(ObjVal::EValueKey::kArmour);
 		}
 		// issue #3618: испорченные характеристики обратно не поднимаются -- вещь больше не прототип.
 		obj->set_extra_flag(EObjFlag::kTransformed);

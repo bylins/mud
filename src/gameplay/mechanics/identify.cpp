@@ -217,8 +217,8 @@ switch (obj->get_type()) {
 		SendMsgToChar(line, ch);
 		break;
 
-	case EObjType::kWeapon: drndice = GET_OBJ_VAL(obj, 1);
-		drsdice = GET_OBJ_VAL(obj, 2);
+	case EObjType::kWeapon: drndice = obj->GetValue(ObjVal::EValueKey::kDiceCount);
+		drsdice = obj->GetValue(ObjVal::EValueKey::kDiceSides);
 		line = fmt::format("Наносимые повреждения '{}D{}'", drndice, drsdice);
 		line += fmt::format(" среднее {:.1f}.\r\n", ((drsdice + 1) * drndice / 2.0));
 		SendMsgToChar(line, ch);
@@ -227,8 +227,8 @@ switch (obj->get_type()) {
 	case EObjType::kArmor:
 	case EObjType::kLightArmor:
 	case EObjType::kMediumArmor:
-	case EObjType::kHeavyArmor: drndice = GET_OBJ_VAL(obj, 0);
-		drsdice = GET_OBJ_VAL(obj, 1);
+	case EObjType::kHeavyArmor: drndice = obj->GetValue(ObjVal::EValueKey::kArmorClass);
+		drsdice = obj->GetValue(ObjVal::EValueKey::kArmour);
 		SendMsgToChar(fmt::format("защита (AC) : {}\r\n", drndice), ch);
 		SendMsgToChar(fmt::format("броня       : {}\r\n", drsdice), ch);
 		break;

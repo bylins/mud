@@ -70,6 +70,14 @@ std::vector<TypeLayout> BuildLayouts() {
 	const Slots arrow_slots = {EKey::kSpell1Num, EKey::kArrowCapacity, EKey::kArrowCount, EKey::kArrowCharges};
 	add(EObjType::kMagicContaner, arrow_keys, arrow_slots);
 	add(EObjType::kMagicArrow, arrow_keys, arrow_slots);
+
+	// A weapon's val0 was never used.
+	add(EObjType::kWeapon, {EKey::kDiceCount, EKey::kDiceSides, EKey::kAttackType},
+		{std::nullopt, EKey::kDiceCount, EKey::kDiceSides, EKey::kAttackType});
+	// Armour's val2/val3 were never used (random charmice armour wrote val2 by mistake).
+	for (const auto type : {EObjType::kArmor, EObjType::kLightArmor, EObjType::kMediumArmor, EObjType::kHeavyArmor}) {
+		add(type, {EKey::kArmorClass, EKey::kArmour}, {EKey::kArmorClass, EKey::kArmour});
+	}
 	return layouts;
 }
 

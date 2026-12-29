@@ -1002,13 +1002,16 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			break;
 
 		case EObjType::kWeapon:
-			line = fmt::format("Повреждения: {}d{}, Тип повреждения: {}", GET_OBJ_VAL(j, 1), GET_OBJ_VAL(j, 2), GET_OBJ_VAL(j, 3));
+			line = fmt::format("Повреждения: {}d{}, Тип повреждения: {}",
+				j->GetValue(ObjVal::EValueKey::kDiceCount), j->GetValue(ObjVal::EValueKey::kDiceSides),
+				j->GetValue(ObjVal::EValueKey::kAttackType));
 			break;
 
 		case EObjType::kArmor:
 		case EObjType::kLightArmor:
 		case EObjType::kMediumArmor:
-		case EObjType::kHeavyArmor:line = fmt::format("AC: [{}]  Броня: [{}]", GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1));
+		case EObjType::kHeavyArmor:line = fmt::format("AC: [{}]  Броня: [{}]",
+				j->GetValue(ObjVal::EValueKey::kArmorClass), j->GetValue(ObjVal::EValueKey::kArmour));
 			break;
 
 

@@ -129,8 +129,8 @@ const std::string ObjData::activate_obj(const activation &__act) {
 			__act.get_dices(ndices, nsides);
 			// Типа такая проверка на то, устанавливались ли эти параметры.
 			if (ndices > 0 && nsides > 0) {
-				set_val(1, ndices);
-				set_val(2, nsides);
+				SetValue(ObjVal::EValueKey::kDiceCount, ndices);
+				SetValue(ObjVal::EValueKey::kDiceSides, nsides);
 			}
 		}
 
@@ -161,8 +161,9 @@ const std::string ObjData::deactivate_obj(const activation &__act) {
 		set_weight(obj_proto[get_rnum()]->get_weight());
 
 		if (get_type() == kWeapon) {
-			set_val(1, obj_proto[get_rnum()]->get_val(1));
-			set_val(2, obj_proto[get_rnum()]->get_val(2));
+			const auto &proto = obj_proto[get_rnum()];
+			SetValue(ObjVal::EValueKey::kDiceCount, proto->GetValue(ObjVal::EValueKey::kDiceCount));
+			SetValue(ObjVal::EValueKey::kDiceSides, proto->GetValue(ObjVal::EValueKey::kDiceSides));
 		}
 
 		// Деактивируем умения.

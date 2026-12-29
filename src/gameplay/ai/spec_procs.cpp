@@ -511,7 +511,7 @@ int calculate_weapon_class(CharData *ch, ObjData *weapon) {
 	}
 
 	hits = CalcCurrentSkill(ch, static_cast<ESkill>(weapon->get_spec_param()), 0);
-	damage = (GET_OBJ_VAL(weapon, 1) + 1) * (GET_OBJ_VAL(weapon, 2)) / 2;
+	damage = (weapon->GetValue(ObjVal::EValueKey::kDiceCount) + 1) * weapon->GetValue(ObjVal::EValueKey::kDiceSides) / 2;
 	for (i = 0; i < kMaxObjAffect; i++) {
 		auto &affected = weapon->get_affected(i);
 		if (affected.location == EApply::kDamroll) {
@@ -735,8 +735,11 @@ void npc_armor(CharData *ch) {
 				continue;
 			}
 
-			if (GET_OBJ_VAL(obj, 0) + GET_OBJ_VAL(obj, 1) * 3
-				<= GET_OBJ_VAL(GET_EQ(ch, where), 0) + GET_OBJ_VAL(GET_EQ(ch, where), 1) * 3
+			// Надетое в этом месте может быть и не броней: тогда у него нет ни AC, ни брони.
+			const auto protection = [](const ObjData *armour) {
+				return armour->GetValue(ObjVal::EValueKey::kArmorClass) + armour->GetValue(ObjVal::EValueKey::kArmour) * 3;
+			};
+			if (protection(obj) <= protection(GET_EQ(ch, where))
 				|| has_curse(obj)) {
 				continue;
 			}

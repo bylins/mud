@@ -167,7 +167,7 @@ int apply_ac(CharData *ch, int eq_pos) {
 	if (ch->IsNpc() && !AFF_FLAGGED(ch, EAffect::kCharmed))
 		factor *= kMobAcMult;
 
-	return (factor * GET_OBJ_VAL(GET_EQ(ch, eq_pos), 0));
+	return (factor * GET_EQ(ch, eq_pos)->GetValue(ObjVal::EValueKey::kArmorClass));
 }
 
 int apply_armour(CharData *ch, int eq_pos) {
@@ -198,7 +198,7 @@ int apply_armour(CharData *ch, int eq_pos) {
 
 	// чтобы не плюсовать левую броню на стафе с текущей прочностью выше максимальной
 	int cur_dur = MIN(obj->get_maximum_durability(), obj->get_current_durability());
-	return (factor * GET_OBJ_VAL(obj, 1) * cur_dur / MAX(1, obj->get_maximum_durability()));
+	return (factor * obj->GetValue(ObjVal::EValueKey::kArmour) * cur_dur / MAX(1, obj->get_maximum_durability()));
 }
 
 ///
@@ -1417,18 +1417,22 @@ void affect_total(CharData *ch) {
 	// calculate DAMAGE value
 	// походу для выбора цели переключения в бою
 	ch->damage_level = (str_bonus(GetRealStr(ch), STR_TO_DAM) + GetRealDamroll(ch)) * 2;
+	// правильный расчет среднего у оружия
+	const auto weapon_damage = [](const ObjData *weapon) {
+		const int dice_count = weapon->GetValue(ObjVal::EValueKey::kDiceCount);
+		return (dice_count * (weapon->GetValue(ObjVal::EValueKey::kDiceSides) + dice_count)) >> 1;
+	};
 	if ((obj = GET_EQ(ch, EEquipPos::kBoths))
 		&& obj->get_type() == EObjType::kWeapon) {
-		ch->damage_level += (GET_OBJ_VAL(obj, 1) * (GET_OBJ_VAL(obj, 2) + GET_OBJ_VAL(obj, 1)))
-			>> 1; // правильный расчет среднего у оружия
+		ch->damage_level += weapon_damage(obj);
 	} else {
 		if ((obj = GET_EQ(ch, EEquipPos::kWield))
 			&& obj->get_type() == EObjType::kWeapon) {
-			ch->damage_level += (GET_OBJ_VAL(obj, 1) * (GET_OBJ_VAL(obj, 2) + GET_OBJ_VAL(obj, 1))) >> 1;
+			ch->damage_level += weapon_damage(obj);
 		}
 		if ((obj = GET_EQ(ch, EEquipPos::kHold))
 			&& obj->get_type() == EObjType::kWeapon) {
-			ch->damage_level += (GET_OBJ_VAL(obj, 1) * (GET_OBJ_VAL(obj, 2) + GET_OBJ_VAL(obj, 1))) >> 1;
+			ch->damage_level += weapon_damage(obj);
 		}
 	}
 

@@ -116,8 +116,8 @@ std::string print_obj_affects(const CObjectPrototype *const obj) {
 	}
 
 	if (obj->get_type() == EObjType::kWeapon) {
-		const int drndice = GET_OBJ_VAL(obj, 1);
-		const int drsdice = GET_OBJ_VAL(obj, 2);
+		const int drndice = obj->GetValue(ObjVal::EValueKey::kDiceCount);
+		const int drsdice = obj->GetValue(ObjVal::EValueKey::kDiceSides);
 		out << fmt::format("Наносимые повреждения '{}D{}' среднее {:.1}\r\n",
 			drndice, drsdice, (drsdice + 1) * drndice / 2.0);
 	}

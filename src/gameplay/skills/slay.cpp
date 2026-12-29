@@ -36,7 +36,8 @@ void go_slay(CharData *ch, CharData *vict) {
 
 	ObjData *GetUsedWeapon(CharData *ch, fight::AttackType AttackType);
 	ObjData *obj = GetUsedWeapon(ch, fight::AttackType::kMainHand);
-	int weapon_dmg = (GET_OBJ_VAL(obj, 1) * GET_OBJ_VAL(obj, 2) + GET_OBJ_VAL(obj, 1)) / 2;
+	const int dice_count = obj->GetValue(ObjVal::EValueKey::kDiceCount);
+	int weapon_dmg = (dice_count * obj->GetValue(ObjVal::EValueKey::kDiceSides) + dice_count) / 2;
 	int lag;
 	int dam;
 

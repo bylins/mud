@@ -25,7 +25,7 @@ EStageResult AlterBless(ActionContext &ctx) {
 		if (obj->has_flag(EObjFlag::kNodrop)) {
 			obj->unset_extraflag(EObjFlag::kNodrop);
 			if (obj->get_type() == EObjType::kWeapon) {
-				obj->inc_val(2);
+				obj->SetValue(ObjVal::EValueKey::kDiceSides, obj->GetValue(ObjVal::EValueKey::kDiceSides) + 1);
 			}
 		}
 		obj->add_maximum(std::max(obj->get_maximum_durability() >> 2, 1));

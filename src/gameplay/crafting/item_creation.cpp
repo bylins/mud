@@ -525,8 +525,8 @@ void go_create_weapon(CharData *ch, ObjData *obj, int obj_type, ESkill skill) {
 					prob = CalcCurrentSkill(ch, skill, nullptr);
 					sdice = MAX(2, MIN(5, prob / percent));
 					sdice += tobj->get_weight() / 10;
-					tobj->set_val(1, ndice);
-					tobj->set_val(2, sdice);
+					tobj->SetValue(ObjVal::EValueKey::kDiceCount, ndice);
+					tobj->SetValue(ObjVal::EValueKey::kDiceSides, sdice);
 					//			tobj->set_wear_flags(created_item[obj_type].wear); пусть wear флаги будут из прототипа
 					if (skill != ESkill::kCreateBow) {
 						if (tobj->get_weight() < 14 && percent * 4 > prob) {
@@ -556,8 +556,8 @@ void go_create_weapon(CharData *ch, ObjData *obj, int obj_type, ESkill skill) {
 					ndice += (tobj->get_weight() / 10);
 					sdice = MAX(2, MIN(5, GetRealLevel(ch) / number(4, 5)));
 					sdice += (tobj->get_weight() / 10);
-					tobj->set_val(1, ndice);
-					tobj->set_val(2, sdice);
+					tobj->SetValue(ObjVal::EValueKey::kDiceCount, ndice);
+					tobj->SetValue(ObjVal::EValueKey::kDiceSides, sdice);
 					tobj->set_extra_flag(EObjFlag::kNorent);
 					tobj->set_extra_flag(EObjFlag::kDecay);
 					tobj->set_extra_flag(EObjFlag::kNosell);
@@ -593,8 +593,8 @@ void go_create_weapon(CharData *ch, ObjData *obj, int obj_type, ESkill skill) {
 					percent = number(1, MUD::Skill(skill).difficulty);
 					prob = CalcCurrentSkill(ch, skill, nullptr);
 					sdice = MAX(1, MIN((105 - material_value[tobj->get_material()]) / 15, prob / percent));
-					tobj->set_val(0, ndice);
-					tobj->set_val(1, sdice);
+					tobj->SetValue(ObjVal::EValueKey::kArmorClass, ndice);
+					tobj->SetValue(ObjVal::EValueKey::kArmour, sdice);
 					tobj->set_wear_flags(created_item[obj_type].wear);
 					to_room = "$n выковал$g $o3.";
 					to_char = "Вы выковали $o3.";
@@ -1047,7 +1047,7 @@ void MakeRecept::make_value_wear(CharData *ch, ObjData *obj, ObjData *ingrs[MAX_
 	{
 		wearkoeff = 45;
 	}
-	obj->set_val(0,
+	obj->SetValue(ObjVal::EValueKey::kArmorClass,
 				 ((GetRealInt(ch) * GetRealInt(ch) / 10 + GetSkill(ch, ESkill::kMakeWear)) / 100
 					 + (GET_OBJ_VAL(ingrs[0], 3) + 1)) * wearkoeff
 					 / 100); //АС=((инта*инта/10+умелка)/100+левл.шкуры)*коэф.части тела
@@ -1079,7 +1079,7 @@ void MakeRecept::make_value_wear(CharData *ch, ObjData *obj, ObjData *ingrs[MAX_
 	{
 		wearkoeff = 31;
 	}
-	obj->set_val(1,
+	obj->SetValue(ObjVal::EValueKey::kArmour,
 				 (GetSkill(ch, ESkill::kMakeWear) / 25 + (GET_OBJ_VAL(ingrs[0], 3) + 1)) * wearkoeff
 					 / 100); //броня=(%умелки/25+левл.шкуры)*коэф.части тела
 }
@@ -1720,10 +1720,12 @@ int MakeRecept::make(CharData *ch) {
 		case EObjType::kWeapon:
 			// Считаем число xdy
 			// модифицируем XdY
-			if (GET_OBJ_VAL(obj, 1) > GET_OBJ_VAL(obj, 2)) {
-				obj->set_val(1, stat_modify(ch, GET_OBJ_VAL(obj, 1), 1));
+			if (const int dice_count = obj->GetValue(ObjVal::EValueKey::kDiceCount),
+					dice_sides = obj->GetValue(ObjVal::EValueKey::kDiceSides);
+				dice_count > dice_sides) {
+				obj->SetValue(ObjVal::EValueKey::kDiceCount, stat_modify(ch, dice_count, 1));
 			} else {
-				obj->set_val(2, stat_modify(ch, GET_OBJ_VAL(obj, 2) - 1, 1) + 1);
+				obj->SetValue(ObjVal::EValueKey::kDiceSides, stat_modify(ch, dice_sides - 1, 1) + 1);
 			}
 			break;
 		case EObjType::kArmor:
@@ -1731,9 +1733,9 @@ int MakeRecept::make(CharData *ch) {
 		case EObjType::kMediumArmor:
 		case EObjType::kHeavyArmor:
 			// Считаем + АС
-			obj->set_val(0, stat_modify(ch, GET_OBJ_VAL(obj, 0), 1));
+			obj->SetValue(ObjVal::EValueKey::kArmorClass, stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kArmorClass), 1));
 			// Считаем поглощение.
-			obj->set_val(1, stat_modify(ch, GET_OBJ_VAL(obj, 1), 1));
+			obj->SetValue(ObjVal::EValueKey::kArmour, stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kArmour), 1));
 			break;
 		case EObjType::kContainer:
 			// Считаем объем контейнера.

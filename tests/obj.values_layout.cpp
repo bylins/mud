@@ -8,6 +8,7 @@
 #include "engine/db/obj_save.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/zone.h"
+#include "gameplay/mechanics/obj_enchant.h"
 
 #include <gtest/gtest.h>
 
@@ -116,7 +117,7 @@ TEST(ObjValuesLayout, PotionAndDrinksShareTheirKeys) {
 		EXPECT_TRUE(obj_values::SlotsRetired(type));
 	}
 	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kFood)) << "food's fullness is a key now";
-	EXPECT_FALSE(obj_values::SlotsRetired(EObjType::kWeapon));
+	EXPECT_FALSE(obj_values::SlotsRetired(EObjType::kContainer));
 }
 
 // issue #4489, step 2: the simple types. Each old slot and the key it became.
@@ -149,11 +150,81 @@ TEST(ObjValuesLayout, SimpleTypesMapTheirSlots) {
 	}
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kLightSource, 0).has_value());
 	EXPECT_FALSE(obj_values::SlotKey(EObjType::kFood, 3).has_value()) << "food's val3 has its own converter";
-	EXPECT_FALSE(obj_values::SlotKey(EObjType::kWeapon, 1).has_value()) << "weapons come in step 3";
+	EXPECT_FALSE(obj_values::SlotKey(EObjType::kContainer, 0).has_value()) << "containers come in step 6";
 	for (const auto type : {EObjType::kNote, EObjType::kTrap}) {
 		ASSERT_NE(nullptr, obj_values::FindLayout(type));
 		EXPECT_TRUE(obj_values::FindLayout(type)->keys.empty()) << "type " << type << " used none of its slots";
 	}
+}
+
+// issue #4489, step 3: weapons and the four armour types.
+TEST(ObjValuesLayout, WeaponAndArmourMapTheirSlots) {
+	EXPECT_FALSE(obj_values::SlotKey(EObjType::kWeapon, 0).has_value()) << "a weapon's val0 was never used";
+	EXPECT_EQ(EKey::kDiceCount, obj_values::SlotKey(EObjType::kWeapon, 1));
+	EXPECT_EQ(EKey::kDiceSides, obj_values::SlotKey(EObjType::kWeapon, 2));
+	EXPECT_EQ(EKey::kAttackType, obj_values::SlotKey(EObjType::kWeapon, 3));
+	EXPECT_TRUE(obj_values::SlotsRetired(EObjType::kWeapon));
+	for (const auto type : {EObjType::kArmor, EObjType::kLightArmor, EObjType::kMediumArmor, EObjType::kHeavyArmor}) {
+		EXPECT_EQ(EKey::kArmorClass, obj_values::SlotKey(type, 0)) << "type " << type;
+		EXPECT_EQ(EKey::kArmour, obj_values::SlotKey(type, 1)) << "type " << type;
+		EXPECT_FALSE(obj_values::SlotKey(type, 2).has_value()) << "type " << type;
+		EXPECT_FALSE(obj_values::SlotKey(type, 3).has_value()) << "type " << type;
+		EXPECT_TRUE(obj_values::SlotsRetired(type));
+		EXPECT_FALSE(obj_values::IsAllowedKey(type, EKey::kDiceCount)) << "type " << type;
+	}
+}
+
+TEST(ObjValuesLayout, AWeaponFromTheWorldKeepsItsDiceAndLosesVal0) {
+	// As 50504 in the world: val0 = 4 was left from an earlier type.
+	const auto axe = std::make_shared<ObjData>(CObjectPrototype(42));
+	axe->set_val(0, 4);
+	axe->set_val(1, 7);
+	axe->set_val(2, 4);
+	axe->set_val(3, 3);
+	axe->set_type(EObjType::kWeapon);
+
+	const auto result = obj_values::ConvertSlots(*axe);
+	EXPECT_EQ(7, axe->GetValue(EKey::kDiceCount));
+	EXPECT_EQ(4, axe->GetValue(EKey::kDiceSides));
+	EXPECT_EQ(3, axe->GetValue(EKey::kAttackType));
+	ASSERT_EQ(1u, result.dropped.size());
+	EXPECT_EQ(0u, result.dropped[0].slot);
+	EXPECT_EQ(4, result.dropped[0].value);
+	EXPECT_EQ(7, axe->get_val(1)) << "slot code reads the key until step 8";
+}
+
+TEST(ObjValuesLayout, ArmourKeepsNegativeArmour) {
+	const auto shirt = std::make_shared<ObjData>(CObjectPrototype(42));
+	shirt->set_val(0, 3);
+	shirt->set_val(1, -2);
+	shirt->set_val(2, 4);
+	shirt->set_type(EObjType::kArmor);
+
+	const auto result = obj_values::ConvertSlots(*shirt);
+	EXPECT_EQ(3, shirt->GetValue(EKey::kArmorClass));
+	EXPECT_EQ(-2, shirt->GetValue(EKey::kArmour));
+	ASSERT_EQ(1u, result.dropped.size());
+	EXPECT_EQ(2u, result.dropped[0].slot);
+}
+
+TEST(ObjValuesLayout, EnchantDiceTouchOnlyWeapons) {
+	ObjectEnchant::enchant ench;
+	ench.ndice_ = 1;
+	ench.sdice_ = -10;
+
+	const auto sword = MakeObj(EObjType::kWeapon);
+	sword->SetValue(EKey::kDiceCount, 2);
+	sword->SetValue(EKey::kDiceSides, 3);
+	ench.apply_to_obj(sword.get());
+	EXPECT_EQ(3, sword->GetValue(EKey::kDiceCount));
+	EXPECT_EQ(0, sword->GetValue(EKey::kDiceSides)) << "dice never go below zero";
+
+	// An enchanted eternal light used to go out: val2 was clamped to zero for every type.
+	const auto lamp = MakeObj(EObjType::kLightSource);
+	lamp->SetValue(EKey::kBurnHours, -1);
+	ench.apply_to_obj(lamp.get());
+	EXPECT_EQ(-1, lamp->GetValue(EKey::kBurnHours));
+	EXPECT_FALSE(lamp->HasValue(EKey::kDiceCount));
 }
 
 TEST(ObjValuesLayout, AMappedSlotReadsAndWritesItsKey) {

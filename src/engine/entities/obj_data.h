@@ -73,7 +73,12 @@ class ObjVal {
 		kFoodFullness = 23,    // food: fullness hours / bites left (was val[0])
 		kArrowCapacity = 24,   // quiver: capacity; arrow bundle: bundle size (was val[1])
 		kArrowCount = 25,      // quiver / arrow bundle: arrows left (was val[2])
-		kArrowCharges = 26     // quiver / arrow bundle: charges (was val[3])
+		kArrowCharges = 26,    // quiver / arrow bundle: charges (was val[3])
+		kDiceCount = 27,       // weapon: number of damage dice (was val[1])
+		kDiceSides = 28,       // weapon: sides of each damage die (was val[2])
+		kAttackType = 29,      // weapon: attack type, fight message and damage source (was val[3])
+		kArmorClass = 30,      // armour: AC change (was val[0])
+		kArmour = 31           // armour: armour (damage absorption) (was val[1])
 	};
 
 	// issue.potion-hotfix: fixed-point scale for kPotionBrewRoll. The stored int is

@@ -85,6 +85,11 @@ void InitObjVals() {
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCapacity), "ARROW_CAPACITY");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCount), "ARROW_COUNT");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCharges), "ARROW_CHARGES");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kDiceCount), "DICE_COUNT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kDiceSides), "DICE_SIDES");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kAttackType), "ATTACK_TYPE");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArmorClass), "ARMOR_CLASS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArmour), "ARMOUR");
 }
 
 ///

@@ -332,6 +332,10 @@ std::string GetExtraValueComment(const std::string &key, int value) {
 		const std::string &n = MUD::Currency(value).GetName();
 		return (n.empty() || n == "!undefined!") ? "тип валюты" : n;
 	}
+	if (key == "ATTACK_TYPE") {
+		const std::string &n = fight::GetAttackTypeDescription(value);
+		return n.empty() ? "тип атаки" : "тип атаки: " + n;
+	}
 	static const std::unordered_map<std::string, std::string> kSimpleComments = {
 		{"MONEY_AMOUNT", "сумма"},
 		{"BANDAGE_HEAL", "хитов в секунду"},
@@ -340,6 +344,10 @@ std::string GetExtraValueComment(const std::string &key, int value) {
 		{"ARROW_CAPACITY", "объём колчана / размер пучка"},
 		{"ARROW_COUNT", "количество стрел"},
 		{"ARROW_CHARGES", "заряды"},
+		{"DICE_COUNT", "число бросков кубика"},
+		{"DICE_SIDES", "граней кубика"},
+		{"ARMOR_CLASS", "изменяет AC"},
+		{"ARMOUR", "изменяет броню"},
 	};
 	if (const auto it = kSimpleComments.find(key); it != kSimpleComments.end()) {
 		return it->second;
