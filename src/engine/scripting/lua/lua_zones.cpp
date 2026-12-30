@@ -8,6 +8,7 @@
 #include "engine/entities/obj_data.h"
 #include "engine/entities/room_data.h"
 #include "engine/entities/zone.h"
+#include "engine/network/descriptor_data.h"
 #include "gameplay/mechanics/dungeons.h"
 #include "gameplay/classes/recalc_mob_params_by_vnum.h"
 #include "gameplay/mechanics/minions.h"
@@ -83,7 +84,9 @@ bool ZonesOwnerInZone(LuaRuntimeContext runtime, ZoneRnum zone_rnum)
 	return ZonesRoomInZone(runtime.owner_room, zone_rnum);
 }
 
-sol::object ZoneChars(sol::state &lua, LuaRuntimeContext runtime, ZoneVnum zone_vnum)
+enum class ZoneCharListMode { kChars, kPlayers, kMobs, kAll };
+
+sol::object ZoneCharList(sol::state &lua, LuaRuntimeContext runtime, ZoneVnum zone_vnum, ZoneCharListMode mode)
 {
 	sol::table result = lua.create_table();
 	const auto rnum = ZonesFindRnum(zone_vnum);
@@ -99,12 +102,39 @@ sol::object ZoneChars(sol::state &lua, LuaRuntimeContext runtime, ZoneVnum zone_
 		return sol::make_object(lua, result);
 	}
 	int index = 1;
+	if (mode == ZoneCharListMode::kPlayers)
+	{
+		for (auto *d = descriptor_list; d; d = d->next)
+		{
+			if (d->state != EConState::kPlaying || !d->character || GET_INVIS_LEV(d->character) > 0)
+			{
+				continue;
+			}
+			if (d->character->in_room >= from && d->character->in_room <= to)
+			{
+				result[index++] = BuildCharView(lua, d->character.get(), runtime);
+			}
+		}
+		return sol::make_object(lua, result);
+	}
 	for (RoomRnum room = from; room <= to; ++room)
 	{
 		for (auto *ch : world[room]->people)
 		{
-			// Как DG %world.zonechar%: игроки и чармисы, иммы в инвизе не видны.
-			if ((ch->IsNpc() && !IsCharmice(ch)) || GET_INVIS_LEV(ch) > 0)
+			bool include = false;
+			if (mode == ZoneCharListMode::kAll)
+			{
+				include = true;
+			}
+			else if (mode == ZoneCharListMode::kMobs)
+			{
+				include = ch->IsNpc() && !IsCharmice(ch);
+			}
+			else
+			{
+				include = (!ch->IsNpc() || IsCharmice(ch)) && GET_INVIS_LEV(ch) <= 0;
+			}
+			if (!include)
 			{
 				continue;
 			}
@@ -112,6 +142,11 @@ sol::object ZoneChars(sol::state &lua, LuaRuntimeContext runtime, ZoneVnum zone_
 		}
 	}
 	return sol::make_object(lua, result);
+}
+
+sol::object ZoneChars(sol::state &lua, LuaRuntimeContext runtime, ZoneVnum zone_vnum)
+{
+	return ZoneCharList(lua, runtime, zone_vnum, ZoneCharListMode::kChars);
 }
 
 bool ZoneRecalc(LuaRuntimeContext runtime, ZoneVnum zone_vnum, const sol::object &remort,
@@ -203,6 +238,15 @@ void AddZoneDungeonMembers(sol::state &lua, LuaRuntimeContext runtime, sol::tabl
 	zone[sol::metatable_key] = metatable;
 	zone["chars"] = [&lua, runtime, zone_vnum](sol::object) {
 		return ZoneChars(lua, runtime, zone_vnum);
+	};
+	zone["players"] = [&lua, runtime, zone_vnum](sol::object) {
+		return ZoneCharList(lua, runtime, zone_vnum, ZoneCharListMode::kPlayers);
+	};
+	zone["mobs"] = [&lua, runtime, zone_vnum](sol::object) {
+		return ZoneCharList(lua, runtime, zone_vnum, ZoneCharListMode::kMobs);
+	};
+	zone["all"] = [&lua, runtime, zone_vnum](sol::object) {
+		return ZoneCharList(lua, runtime, zone_vnum, ZoneCharListMode::kAll);
 	};
 	zone["recalc"] = [runtime, zone_vnum](sol::object, const sol::object &remort, const sol::object &level,
 		const sol::object &difficulty) {
