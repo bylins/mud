@@ -21,6 +21,7 @@
 #include "engine/structs/flag_data.h"
 #include "engine/ui/cmd/do_follow.h"
 #include "engine/ui/cmd/do_get.h"
+#include "engine/ui/cmd_god/do_restore.h"
 #include "engine/ui/interpreter.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/abilities/feats.h"
@@ -725,6 +726,30 @@ bool CharHasAffect(const LuaEntityHandle &handle, const sol::object &affect)
 	auto *ch = ResolveChar(handle);
 	EAffect affect_id = EAffect::kUndefined;
 	return ch && GetLuaAffectId(affect, affect_id) && AFF_FLAGGED(ch, affect_id);
+}
+
+bool CharSetAffect(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &affect,
+	const sol::object &enabled)
+{
+	auto *ch = ResolveChar(handle);
+	EAffect affect_id = EAffect::kUndefined;
+	if (!ch || !GetLuaAffectId(affect, affect_id))
+	{
+		return LogLuaApiError(runtime, "ch:setAffect: unknown affect");
+	}
+	if (!enabled.is<bool>())
+	{
+		return LogLuaApiError(runtime, "ch:setAffect: value must be a boolean");
+	}
+	if (enabled.as<bool>())
+	{
+		AFF_FLAGS(ch).set(affect_id);
+	}
+	else
+	{
+		AFF_FLAGS(ch).unset(affect_id);
+	}
+	return true;
 }
 
 bool CharCanSee(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &target)
@@ -2662,6 +2687,13 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return CharHasAffect(handle, affect);
 			}));
 		}
+		if (key == "setAffect")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object affect,
+				sol::object enabled) {
+				return CharSetAffect(runtime, handle, affect, enabled);
+			}));
+		}
 		if (key == "addAffect")
 		{
 			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object spec) {
@@ -2944,6 +2976,19 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		{
 			return sol::make_object(lua, sol::as_function([handle, runtime](sol::object) {
 				return PurgeCharEntity(handle, runtime);
+			}));
+		}
+		if (key == "restore")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object) {
+				auto *ch = ResolveChar(handle);
+				if (!ch)
+				{
+					return false;
+				}
+				auto name = ch->get_name();
+				DoRestore(ch, name.data(), 0, kScmdRestoreTrigger);
+				return true;
 			}));
 		}
 
