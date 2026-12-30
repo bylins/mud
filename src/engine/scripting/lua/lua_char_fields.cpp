@@ -18,6 +18,7 @@
 #include "gameplay/mechanics/armor.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/minions.h"
+#include "gameplay/mechanics/mount.h"
 #include "gameplay/mechanics/saving.h"
 #include "gameplay/mechanics/weather.h"
 #include "gameplay/skills/skills.h"
@@ -432,7 +433,7 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "hpAdd", "maxMana", "maxMove",
 		"moveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait", "age", "castSuccess",
 		"will", "reflex", "stability", "critical", "ac", "acAdd", "sizeAdd", "realSize", "weight",
-		"carryWeight", "canCarryWeight",
+		"carryWeight", "canCarryWeight", "riding", "riddenby",
 	};
 	const bool is_field = std::find_if(std::begin(kFieldNames), std::end(kFieldNames),
 		[&key](const char *name) { return key == name; }) != std::end(kFieldNames);
@@ -580,6 +581,23 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		if (key == "canCarryWeight")
 		{
 			return sol::make_object(lua, CAN_CARRY_W(ch));
+		}
+		if (key == "riding")
+		{
+			return mount::HasHorse(ch, false) ? BuildCharView(lua, mount::GetHorse(ch), runtime) : FieldsNil(lua);
+		}
+		if (key == "riddenby")
+		{
+			if (!mount::IsHorse(ch) || !ch->has_master())
+			{
+				return FieldsNil(lua);
+			}
+			auto *rider = ch->get_master();
+			if (!mount::IsOnHorse(rider) || mount::GetHorse(rider)->get_uid() != ch->get_uid())
+			{
+				return FieldsNil(lua);
+			}
+			return BuildCharView(lua, rider, runtime);
 		}
 		if (key == "maxRemortSkill")
 		{
