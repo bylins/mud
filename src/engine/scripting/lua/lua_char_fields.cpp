@@ -15,6 +15,8 @@
 #include "gameplay/magic/magic_temp_spells.h"
 #include "gameplay/magic/spells.h"
 #include "gameplay/mechanics/alignment.h"
+#include "gameplay/mechanics/armor.h"
+#include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/saving.h"
 #include "gameplay/mechanics/weather.h"
@@ -426,10 +428,11 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 	}
 
 	static const char *const kFieldNames[] = {
-		"remort", "clan", "clanRank", "religion", "race", "align", "rentable", "agressor",
+		"remort", "level", "clan", "clanRank", "religion", "race", "align", "rentable", "agressor",
 		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "hpAdd", "maxMana", "maxMove",
 		"moveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait", "age", "castSuccess",
-		"will", "reflex", "stability", "critical",
+		"will", "reflex", "stability", "critical", "ac", "acAdd", "sizeAdd", "realSize", "weight",
+		"carryWeight", "canCarryWeight",
 	};
 	const bool is_field = std::find_if(std::begin(kFieldNames), std::end(kFieldNames),
 		[&key](const char *name) { return key == name; }) != std::end(kFieldNames);
@@ -443,6 +446,10 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		if (key == "remort")
 		{
 			return sol::make_object(lua, remort::GetRealRemort(ch));
+		}
+		if (key == "level")
+		{
+			return sol::make_object(lua, GetRealLevel(ch));
 		}
 		if (key == "clan")
 		{
@@ -545,6 +552,34 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		if (key == "critical")
 		{
 			return sol::make_object(lua, CalcSaving(ch, ch, ESaving::kCritical, false));
+		}
+		if (key == "ac")
+		{
+			return sol::make_object(lua, GetRealAc(ch));
+		}
+		if (key == "acAdd")
+		{
+			return sol::make_object(lua, GET_AC_ADD(ch));
+		}
+		if (key == "sizeAdd")
+		{
+			return sol::make_object(lua, GET_SIZE_ADD(ch));
+		}
+		if (key == "realSize")
+		{
+			return sol::make_object(lua, GET_REAL_SIZE(ch));
+		}
+		if (key == "weight")
+		{
+			return sol::make_object(lua, GET_WEIGHT(ch));
+		}
+		if (key == "carryWeight")
+		{
+			return sol::make_object(lua, ch->GetCarryingWeight());
+		}
+		if (key == "canCarryWeight")
+		{
+			return sol::make_object(lua, CAN_CARRY_W(ch));
 		}
 		if (key == "maxRemortSkill")
 		{

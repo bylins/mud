@@ -480,12 +480,6 @@ bool IsCharImmortal(const LuaEntityHandle &handle)
 	return ch && privilege::IsImmortal(ch);
 }
 
-int GetCharLevel(const LuaEntityHandle &handle)
-{
-	auto *ch = ResolveChar(handle);
-	return ch ? GetRealLevel(ch) : 0;
-}
-
 int GetCharClass(const LuaEntityHandle &handle)
 {
 	auto *ch = ResolveChar(handle);
@@ -2608,12 +2602,6 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object) {
 				return IsCharImmortal(handle);
-			}));
-		}
-		if (key == "level")
-		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object) {
-				return GetCharLevel(handle);
 			}));
 		}
 		if (key == "position")
