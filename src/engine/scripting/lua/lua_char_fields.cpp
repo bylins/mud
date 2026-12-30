@@ -3,6 +3,7 @@
 #if defined(WITH_LUA_SCRIPTING)
 
 #include "engine/scripting/lua/lua_char_affects.h"
+#include "engine/db/db.h"
 #include "engine/db/global_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
@@ -306,7 +307,7 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 
 	static const char *const kFieldNames[] = {
 		"remort", "clan", "clanRank", "religion", "race", "align", "rentable", "agressor",
-		"isCharmice", "isKiller", "isThief", "linkdrop", "hpAdd", "maxRemortSkill", "size",
+		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "hpAdd", "maxRemortSkill", "size",
 	};
 	const bool is_field = std::find_if(std::begin(kFieldNames), std::end(kFieldNames),
 		[&key](const char *name) { return key == name; }) != std::end(kFieldNames);
@@ -367,6 +368,10 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		{
 			return sol::make_object(lua, !ch->IsNpc() && !ch->desc);
 		}
+		if (key == "loadRoom")
+		{
+			return sol::make_object(lua, ch->IsNpc() ? 0 : static_cast<int>(GET_LOADROOM(ch)));
+		}
 		if (key == "hpAdd")
 		{
 			return sol::make_object(lua, ch->get_hit_add());
@@ -417,6 +422,24 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 	{
 		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &name, const sol::object &) {
 			return CharHasRole(lua, runtime, ch, name);
+		});
+	}
+	if (key == "setLoadRoom")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &vnum, const sol::object &) {
+			if (ch->IsNpc())
+			{
+				FieldsApiError(runtime, "ch:setLoadRoom: character is an NPC");
+				return FieldsNil(lua);
+			}
+			if (!vnum.is<int>() || GetRoomRnum(vnum.as<int>()) == kNowhere)
+			{
+				FieldsApiError(runtime, "ch:setLoadRoom: invalid room vnum");
+				return FieldsNil(lua);
+			}
+			GET_LOADROOM(ch) = vnum.as<int>();
+			ch->save_char();
+			return sol::make_object(lua, true);
 		});
 	}
 	if (key == "maxSkill")

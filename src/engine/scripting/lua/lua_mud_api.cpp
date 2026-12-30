@@ -427,36 +427,6 @@ CharData *FindMobByVnum(const sol::object &vnum)
 	return nullptr;
 }
 
-ObjData *LoadObjToRoom(const sol::object &vnum, const sol::object &room)
-{
-	const auto room_rnum = GetRoomFromLua(room);
-	if (!vnum.is<int>() || !IsValidRoom(MakeLuaRoomView(room_rnum)))
-	{
-		return nullptr;
-	}
-
-	const auto obj_rnum = GetObjRnum(vnum.as<int>());
-	if (obj_rnum < 0)
-	{
-		return nullptr;
-	}
-
-	const auto obj = world_objects.create_from_prototype_by_rnum(obj_rnum);
-	if (!obj)
-	{
-		return nullptr;
-	}
-
-	obj->set_vnum_zone_from(zone_table[world[room_rnum]->zone_rn].vnum);
-	PlaceObjToRoom(obj.get(), room_rnum);
-	load_otrigger(obj.get());
-	if (CheckObjDecay(obj.get()))
-	{
-		return nullptr;
-	}
-	return obj.get();
-}
-
 CharData *GetCharArgument(const sol::object &character)
 {
 	if (!character.is<sol::table>())
@@ -702,62 +672,6 @@ bool MudCastSpell(LuaRuntimeContext runtime, const sol::object &spell_name, cons
 		ExtractCharFromWorld(caster, false);
 	}
 	return CastTookEffect(result);
-}
-
-ObjData *LoadObjToChar(const sol::object &vnum, const sol::object &character)
-{
-	auto *ch = GetCharArgument(character);
-	if (!vnum.is<int>() || !ch || !IsValidRoom(MakeLuaRoomView(ch->in_room)))
-	{
-		return nullptr;
-	}
-
-	const auto obj_rnum = GetObjRnum(vnum.as<int>());
-	if (obj_rnum < 0)
-	{
-		return nullptr;
-	}
-
-	const auto obj = world_objects.create_from_prototype_by_rnum(obj_rnum);
-	if (!obj)
-	{
-		return nullptr;
-	}
-
-	obj->set_vnum_zone_from(zone_table[world[ch->in_room]->zone_rn].vnum);
-	PlaceObjToInventory(obj.get(), ch);
-	load_otrigger(obj.get());
-	if (CheckObjDecay(obj.get()))
-	{
-		return nullptr;
-	}
-	return obj.get();
-}
-
-CharData *LoadMobToRoom(const sol::object &vnum, const sol::object &room)
-{
-	const auto room_rnum = GetRoomFromLua(room);
-	if (!vnum.is<int>() || !IsValidRoom(MakeLuaRoomView(room_rnum)))
-	{
-		return nullptr;
-	}
-
-	const auto mob_rnum = GetMobRnum(vnum.as<int>());
-	if (mob_rnum < 0)
-	{
-		return nullptr;
-	}
-
-	auto *mob = ReadMobile(mob_rnum, kReal);
-	if (!mob)
-	{
-		return nullptr;
-	}
-
-	PlaceCharToRoom(mob, room_rnum);
-	load_mtrigger(mob);
-
-	return mob;
 }
 
 bool MudPurge(const sol::object &lua_entity)
@@ -1340,6 +1254,251 @@ LuaRuntimeContext CurrentRuntime(LuaRuntimeContext *runtime)
 
 } // namespace
 
+namespace {
+
+struct LuaLoadOptions
+{
+	int chance = 1000;
+	std::optional<int> max_in_world;
+};
+
+bool ParseLuaLoadOptions(const sol::object &raw, LuaLoadOptions &out)
+{
+	if (raw.get_type() == sol::type::none || raw == sol::lua_nil)
+	{
+		return true;
+	}
+	if (!raw.is<sol::table>())
+	{
+		return false;
+	}
+	sol::table table = raw;
+	const sol::object chance = table["chance"];
+	if (chance.valid() && chance.get_type() != sol::type::lua_nil)
+	{
+		if (!chance.is<int>() || chance.as<int>() < 1 || chance.as<int>() > 1000)
+		{
+			return false;
+		}
+		out.chance = chance.as<int>();
+	}
+	const sol::object max_in_world = table["maxInWorld"];
+	if (max_in_world.valid() && max_in_world.get_type() != sol::type::lua_nil)
+	{
+		if (!max_in_world.is<int>())
+		{
+			return false;
+		}
+		out.max_in_world = max_in_world.as<int>();
+	}
+	return true;
+}
+
+RoomRnum LoadObjectRoom(const ObjData *obj)
+{
+	for (int depth = 0; obj && depth < 64; ++depth)
+	{
+		if (obj->get_in_room() != kNowhere)
+		{
+			return obj->get_in_room();
+		}
+		if (obj->get_carried_by())
+		{
+			return obj->get_carried_by()->in_room;
+		}
+		if (obj->get_worn_by())
+		{
+			return obj->get_worn_by()->in_room;
+		}
+		obj = obj->get_in_obj();
+	}
+	return kNowhere;
+}
+
+struct LuaLoadTarget
+{
+	RoomRnum room = kNowhere;
+	CharData *character = nullptr;
+	ObjData *container = nullptr;
+};
+
+bool ResolveLuaLoadTarget(const LuaEntityHandle &target, LuaLoadTarget &out)
+{
+	switch (target.type)
+	{
+		case LuaEntityHandle::LuaEntityType::Char:
+			out.character = ResolveChar(target);
+			if (!out.character)
+			{
+				return false;
+			}
+			out.room = out.character->in_room;
+			break;
+		case LuaEntityHandle::LuaEntityType::Obj:
+		{
+			auto *obj = ResolveObj(target);
+			if (!obj)
+			{
+				return false;
+			}
+			out.container = obj;
+			out.room = LoadObjectRoom(obj);
+			break;
+		}
+		case LuaEntityHandle::LuaEntityType::Room:
+			out.room = GetRoomRnum(target.room_vnum);
+			break;
+	}
+	return IsValidRoom(MakeLuaRoomView(out.room));
+}
+
+std::optional<LuaEntityHandle> ResolveLuaLoadTargetHandle(const sol::object &target)
+{
+	if (target.is<int>())
+	{
+		LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Room);
+		handle.room_vnum = target.as<int>();
+		return handle;
+	}
+	return GetLuaEntityHandle(target);
+}
+
+} // namespace
+
+sol::object LoadObjForTarget(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &target,
+	const sol::object &vnum, const sol::object &options)
+{
+	const auto nil = sol::make_object(lua, sol::lua_nil);
+	if (!vnum.is<int>())
+	{
+		LogLuaApiError(runtime, "loadObj: vnum must be an integer");
+		return nil;
+	}
+	LuaLoadOptions load_options;
+	if (!ParseLuaLoadOptions(options, load_options))
+	{
+		LogLuaApiError(runtime, "loadObj: invalid options");
+		return nil;
+	}
+	LuaLoadTarget load_target;
+	if (!ResolveLuaLoadTarget(target, load_target))
+	{
+		LogLuaApiError(runtime, "loadObj: invalid target");
+		return nil;
+	}
+	if (load_target.character && AFF_FLAGGED(load_target.character, EAffect::kCharmed))
+	{
+		return nil;
+	}
+
+	const int obj_vnum = vnum.as<int>();
+	const auto obj_rnum = GetObjRnum(obj_vnum);
+	if (obj_rnum == 0)
+	{
+		LogLuaApiError(runtime, ("loadObj: #" + std::to_string(obj_vnum) + " is a service prototype").c_str());
+		return nil;
+	}
+	if (obj_rnum < 0)
+	{
+		LogLuaApiError(runtime, ("loadObj: no object #" + std::to_string(obj_vnum)).c_str());
+		return nil;
+	}
+	const auto obj_count = obj_proto.actual_count(obj_rnum);
+	if (load_options.max_in_world)
+	{
+		if (*load_options.max_in_world >= 0 && obj_count >= *load_options.max_in_world)
+		{
+			return nil;
+		}
+	}
+	else if (GetObjMIW(obj_rnum) >= 0 && !stable_objs::IsTimerUnlimited(obj_proto[obj_rnum].get())
+		&& obj_count >= GetObjMIW(obj_rnum))
+	{
+		return nil;
+	}
+	if (number(1, 1000) > load_options.chance)
+	{
+		return nil;
+	}
+
+	const auto obj = world_objects.create_from_prototype_by_rnum(obj_rnum);
+	if (!obj)
+	{
+		return nil;
+	}
+	obj->set_vnum_zone_from(zone_table[world[load_target.room]->zone_rn].vnum);
+	if (load_target.character && CAN_WEAR(obj.get(), EWearFlag::kTake))
+	{
+		PlaceObjToInventory(obj.get(), load_target.character);
+	}
+	else if (load_target.container && load_target.container->get_type() == EObjType::kContainer
+		&& CheckBagFit(obj.get(), load_target.container) == BagFit::kFits)
+	{
+		PlaceObjIntoObj(obj.get(), load_target.container);
+	}
+	else
+	{
+		PlaceObjToRoom(obj.get(), load_target.room);
+	}
+	load_otrigger(obj.get());
+	if (CheckObjDecay(obj.get()))
+	{
+		return nil;
+	}
+	return BuildObjView(lua, obj.get(), runtime);
+}
+
+sol::object LoadMobForTarget(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &target,
+	const sol::object &vnum, const sol::object &options)
+{
+	const auto nil = sol::make_object(lua, sol::lua_nil);
+	if (!vnum.is<int>())
+	{
+		LogLuaApiError(runtime, "loadMob: vnum must be an integer");
+		return nil;
+	}
+	LuaLoadOptions load_options;
+	if (!ParseLuaLoadOptions(options, load_options))
+	{
+		LogLuaApiError(runtime, "loadMob: invalid options");
+		return nil;
+	}
+	LuaLoadTarget load_target;
+	if (!ResolveLuaLoadTarget(target, load_target))
+	{
+		LogLuaApiError(runtime, "loadMob: invalid target");
+		return nil;
+	}
+	if (load_target.character && AFF_FLAGGED(load_target.character, EAffect::kCharmed))
+	{
+		return nil;
+	}
+
+	const auto mob_rnum = GetMobRnum(vnum.as<int>());
+	if (mob_rnum < 0)
+	{
+		LogLuaApiError(runtime, ("loadMob: no mob #" + std::to_string(vnum.as<int>())).c_str());
+		return nil;
+	}
+	if (load_options.max_in_world && *load_options.max_in_world >= 0
+		&& mob_index[mob_rnum].total_online >= *load_options.max_in_world)
+	{
+		return nil;
+	}
+	if (number(1, 1000) > load_options.chance)
+	{
+		return nil;
+	}
+	auto *mob = ReadMobile(mob_rnum, kReal);
+	if (!mob)
+	{
+		return nil;
+	}
+	PlaceCharToRoom(mob, load_target.room);
+	load_mtrigger(mob);
+	return BuildCharView(lua, mob, runtime);
+}
+
 int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args args)
 {
 	long time = 0;
@@ -1459,14 +1618,31 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 		sol::object ts = (args.size() > 1 ? args[1].get<sol::object>() : sol::lua_nil);
 		return BuildRealDate(lua, fmt, ts);
 	};
-	mud["loadObj"] = [&lua, runtime](const sol::object &vnum, const sol::object &room) {
-		return BuildObjView(lua, LoadObjToRoom(vnum, room), CurrentRuntime(runtime));
+	mud["loadObj"] = [&lua, runtime](const sol::object &vnum, const sol::object &target,
+		sol::variadic_args args) -> sol::object {
+		const auto handle = ResolveLuaLoadTargetHandle(target);
+		if (!handle)
+		{
+			LogLuaApiError(CurrentRuntime(runtime), "loadObj: invalid target");
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		const sol::object options = args.size() > 0
+			? static_cast<sol::object>(args[0])
+			: sol::make_object(lua, sol::lua_nil);
+		return LoadObjForTarget(lua, CurrentRuntime(runtime), *handle, vnum, options);
 	};
-	mud["loadObjToChar"] = [&lua, runtime](const sol::object &vnum, const sol::object &character) {
-		return BuildObjView(lua, LoadObjToChar(vnum, character), CurrentRuntime(runtime));
-	};
-	mud["loadMob"] = [&lua, runtime](const sol::object &vnum, const sol::object &room) {
-		return BuildCharView(lua, LoadMobToRoom(vnum, room), CurrentRuntime(runtime));
+	mud["loadMob"] = [&lua, runtime](const sol::object &vnum, const sol::object &target,
+		sol::variadic_args args) -> sol::object {
+		const auto handle = ResolveLuaLoadTargetHandle(target);
+		if (!handle)
+		{
+			LogLuaApiError(CurrentRuntime(runtime), "loadMob: invalid target");
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		const sol::object options = args.size() > 0
+			? static_cast<sol::object>(args[0])
+			: sol::make_object(lua, sol::lua_nil);
+		return LoadMobForTarget(lua, CurrentRuntime(runtime), *handle, vnum, options);
 	};
 	mud["purge"] = [](const sol::object &entity) {
 		return MudPurge(entity);

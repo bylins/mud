@@ -20,6 +20,7 @@
 #include "engine/scripting/dg_scripts.h"
 #include "engine/structs/flag_data.h"
 #include "engine/ui/cmd/do_follow.h"
+#include "engine/ui/cmd/do_get.h"
 #include "engine/ui/interpreter.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/abilities/feats.h"
@@ -41,6 +42,7 @@
 #include "gameplay/magic/spells.h"
 #include "gameplay/skills/protect.h"
 #include "gameplay/skills/skills.h"
+#include "gameplay/statistics/money_drop.h"
 #include "utils/grammar/gender.h"
 #include "utils/utils.h"
 #include "utils/utils_string.h"
@@ -338,59 +340,6 @@ bool DetachLuaTrigger(Script *script, int vnum)
 		return true;
 	}
 	return script->remove_trigger(vnum);
-}
-
-ObjData *LoadObjToRoom(ObjVnum vnum, RoomRnum room)
-{
-	if (!IsValidRoom(MakeLuaRoomView(room)))
-	{
-		return nullptr;
-	}
-
-	const auto obj_rnum = GetObjRnum(vnum);
-	if (obj_rnum < 0)
-	{
-		return nullptr;
-	}
-
-	const auto obj = world_objects.create_from_prototype_by_rnum(obj_rnum);
-	if (!obj)
-	{
-		return nullptr;
-	}
-
-	obj->set_vnum_zone_from(zone_table[world[room]->zone_rn].vnum);
-	PlaceObjToRoom(obj.get(), room);
-	load_otrigger(obj.get());
-	if (CheckObjDecay(obj.get()))
-	{
-		return nullptr;
-	}
-	return obj.get();
-}
-
-CharData *LoadMobToRoom(MobVnum vnum, RoomRnum room)
-{
-	if (!IsValidRoom(MakeLuaRoomView(room)))
-	{
-		return nullptr;
-	}
-
-	const auto mob_rnum = GetMobRnum(vnum);
-	if (mob_rnum < 0)
-	{
-		return nullptr;
-	}
-
-	auto *mob = ReadMobile(mob_rnum, kReal);
-	if (!mob)
-	{
-		return nullptr;
-	}
-
-	PlaceCharToRoom(mob, room);
-	load_mtrigger(mob);
-	return mob;
 }
 
 std::string GetCharName(const LuaEntityHandle &handle)
@@ -781,6 +730,37 @@ long CharGold(const LuaEntityHandle &handle, const sol::object &delta)
 	}
 
 	return currencies::GetHand(*ch, currencies::kGold);
+}
+
+long CharBank(const LuaEntityHandle &handle, const sol::object &delta)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return 0;
+	}
+
+	const long before = currencies::GetBank(*ch, currencies::kGold);
+	const long amount = delta.is<long>() ? delta.as<long>() : delta.is<int>() ? delta.as<int>() : 0;
+	if (amount > 0)
+	{
+		currencies::AddBank(*ch, currencies::kGold, amount);
+	}
+	else if (amount < 0)
+	{
+		currencies::RemoveBank(*ch, currencies::kGold, -amount);
+	}
+	const long after = currencies::GetBank(*ch, currencies::kGold);
+	const long diff = after - before;
+	if (diff != 0)
+	{
+		split_or_clan_tax(ch, diff);
+		if (!ch->IsNpc() && ch->in_room > 0)
+		{
+			MoneyDropStat::add(zone_table[world[ch->in_room]->zone_rn].vnum, diff);
+		}
+	}
+	return after;
 }
 
 // Без delta -- сколько валюты id на руках. С ненулевой delta -- как DG %actor.AddCurrency(id, N)%:
@@ -2551,6 +2531,26 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return CharAttack(runtime, handle, target);
 			}));
 		}
+		if (key == "loadObj")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object vnum,
+				sol::variadic_args args) -> sol::object {
+				const sol::object options = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return LoadObjForTarget(lua, runtime, handle, vnum, options);
+			}));
+		}
+		if (key == "loadMob")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object vnum,
+				sol::variadic_args args) -> sol::object {
+				const sol::object options = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return LoadMobForTarget(lua, runtime, handle, vnum, options);
+			}));
+		}
 		if (key == "enemy")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
@@ -2564,6 +2564,15 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 					? static_cast<sol::object>(args[0])
 					: sol::make_object(lua, sol::lua_nil);
 				return CharGold(handle, delta);
+			}));
+		}
+		if (key == "bank")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, handle](sol::object, sol::variadic_args args) {
+				const sol::object delta = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return CharBank(handle, delta);
 			}));
 		}
 		if (key == "teleport")
@@ -2863,6 +2872,26 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return MoveObjToRoom(handle, room);
 			}));
 		}
+		if (key == "loadObj")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object vnum,
+				sol::variadic_args args) -> sol::object {
+				const sol::object options = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return LoadObjForTarget(lua, runtime, handle, vnum, options);
+			}));
+		}
+		if (key == "loadMob")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object vnum,
+				sol::variadic_args args) -> sol::object {
+				const sol::object options = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return LoadMobForTarget(lua, runtime, handle, vnum, options);
+			}));
+		}
 		if (key == "giveTo")
 		{
 			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object ch) {
@@ -2945,7 +2974,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 	handle.room_vnum = room.vnum;
 	RegisterViewHandle(view, handle);
 	sol::table metatable = lua.create_table();
-	metatable[sol::meta_function::index] = [&lua, room, runtime](sol::object, const std::string &key) -> sol::object {
+	metatable[sol::meta_function::index] = [&lua, room, runtime, handle](sol::object, const std::string &key) -> sol::object {
 		if (key == "vnum")
 		{
 			return sol::make_object(lua, GetRoomVnum(room));
@@ -3007,18 +3036,22 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		}
 		if (key == "loadObj")
 		{
-			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object, sol::object vnum) {
-				return vnum.is<int>()
-					? BuildObjView(lua, LoadObjToRoom(vnum.as<int>(), ResolveLuaRoomRnum(room)), runtime)
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object vnum,
+				sol::variadic_args args) -> sol::object {
+				const sol::object options = args.size() > 0
+					? static_cast<sol::object>(args[0])
 					: sol::make_object(lua, sol::lua_nil);
+				return LoadObjForTarget(lua, runtime, handle, vnum, options);
 			}));
 		}
 		if (key == "loadMob")
 		{
-			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object, sol::object vnum) {
-				return vnum.is<int>()
-					? BuildCharView(lua, LoadMobToRoom(vnum.as<int>(), ResolveLuaRoomRnum(room)), runtime)
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object vnum,
+				sol::variadic_args args) -> sol::object {
+				const sol::object options = args.size() > 0
+					? static_cast<sol::object>(args[0])
 					: sol::make_object(lua, sol::lua_nil);
+				return LoadMobForTarget(lua, runtime, handle, vnum, options);
 			}));
 		}
 		if (key == "context")
