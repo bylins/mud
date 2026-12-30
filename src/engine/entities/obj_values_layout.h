@@ -84,6 +84,13 @@ SlotConversion ConvertOldSlots(CObjectPrototype &obj, const OldSlots &slots, con
 // another type than its prototype's left out the slots equal to the prototype's.
 [[nodiscard]] OldSlots OldSlotsOf(const CObjectPrototype &proto);
 
+// The first key made from the old slots; the keys before it existed before #4489.
+constexpr ObjVal::EValueKey kFirstSlotKey = ObjVal::EValueKey::kBurnHours;
+// An item record from before #4489 kept its slots in ValN and only the older keys in its Vals block,
+// and reading the block cleared the rest. Gives OBJ back the keys from kFirstSlotKey on that its type
+// carries and PROTO has; the ValN of the record are converted after this and override them.
+void RestoreSlotKeys(CObjectPrototype &obj, const CObjectPrototype &proto);
+
 // The world loaders parse in parallel, and the conversions they did are logged and their zones queued
 // for saving later, at boot (ConvertObjValues). Safe to call from any thread.
 void NoteLoadedConversion(ObjVnum vnum, SlotConversion conversion);

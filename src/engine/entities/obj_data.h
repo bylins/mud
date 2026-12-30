@@ -141,8 +141,11 @@ class ObjVal {
 	// если key не найден, то ничего не сетится
 	// \param val допускается +-
 	void inc(const EValueKey key, int val = 1);
-	// save/load в файлы предметов
+	// Блок Vals: для SQLite; пустой набор -- пустая строка.
 	std::string print_to_file() const;
+	// issue #4489: блок Keys: записи предмета игрока -- весь набор ключей, даже пустой. Старый блок Vals:
+	// писался до #4489 и держал только ключи того времени.
+	std::string PrintItemKeys() const;
 	bool init_from_file(const char *str);
 	// тоже самое в файлы зон
 	std::string print_to_zone() const;
@@ -161,6 +164,9 @@ class ObjVal {
 	int remove_incorrect_keys(EObjType type);
 
  private:
+	// Пары "KEY значение" по строке, по имени ключа.
+	std::string PrintPairs() const;
+
 	values_t m_values;
 };
 
@@ -298,6 +304,7 @@ class CObjectPrototype {
 	}
 	auto get_weight() const { return m_weight; }
 	auto serialize_values() const { return m_values.print_to_file(); }
+	auto SerializeItemKeys() const { return m_values.PrintItemKeys(); }
 	bool can_wear_any() const { return m_wear_flags.any() && m_wear_flags.get_plane(0) != to_underlying(EWearFlag::kTake); }
 	bool GetEEquipmentAffect(const EEquipmentAffect equipment_affect) const { return m_waffect_flags.get(equipment_affect); }
 	bool GetEquipmentAffect(const Bitvector equipment_affect) const { return m_waffect_flags.get(static_cast<EEquipmentAffect>(equipment_affect)); }

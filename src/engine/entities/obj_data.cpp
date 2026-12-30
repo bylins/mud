@@ -1157,9 +1157,7 @@ void ObjVal::inc(const ObjVal::EValueKey key, int val) {
 	i->second += val;
 }
 
-std::string ObjVal::print_to_file() const {
-	if (m_values.empty()) return "";
-
+std::string ObjVal::PrintPairs() const {
 	// issue #4489: sorted by name, as in zones -- the same values always give the same text (the hash
 	// map's order depends on insertion, and the crash save tells a changed file by its text).
 	std::vector<std::pair<std::string, int>> sorted;
@@ -1172,13 +1170,19 @@ std::string ObjVal::print_to_file() const {
 	std::sort(sorted.begin(), sorted.end());
 
 	std::stringstream out;
-	out << "Vals:\n";
 	for (const auto &[key_str, value] : sorted) {
 		out << key_str << " " << value << "\n";
 	}
-	out << "~\n";
-
 	return out.str();
+}
+
+std::string ObjVal::print_to_file() const {
+	if (m_values.empty()) return "";
+	return "Vals:\n" + PrintPairs() + "~\n";
+}
+
+std::string ObjVal::PrintItemKeys() const {
+	return "Keys:\n" + PrintPairs() + "~\n";
 }
 
 bool ObjVal::init_from_file(const char *str) {

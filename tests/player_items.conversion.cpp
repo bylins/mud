@@ -149,10 +149,61 @@ TEST_F(PlayerItemsConversion, ASlotLeftOutComesFromThePrototypeOfAnotherType) {
 
 // A new record carries all its keys; the prototype's slots are not mixed in.
 TEST_F(PlayerItemsConversion, ANewRecordOfAnotherTypeTakesOnlyItsKeys) {
-	const auto hide = Read("#100714\nType: 9~\nVals:\nARMOUR 23\n~\n");
+	const auto hide = Read("#100714\nType: 9~\nKeys:\nARMOUR 23\n~\n");
 	ASSERT_TRUE(hide);
 	EXPECT_FALSE(hide->HasValue(EKey::kArmorClass));
 	EXPECT_EQ(23, hide->GetValue(EKey::kArmour));
+}
+
+// An item whose keys all went is written with an empty Keys block, or it would read back the
+// prototype's keys.
+TEST_F(PlayerItemsConversion, AnEmptyKeySetStaysEmpty) {
+	const auto text = File("#100712\nVal1: 0~\nVal2: 0~\n");
+	player_items::RecordsConversion result;
+	const auto converted = player_items::ConvertItemRecords(text, result);
+	EXPECT_NE(std::string::npos, converted.find("Keys:\n~\n")) << converted;
+	const auto record = converted.substr(converted.find('#'), converted.find("\n$") - converted.find('#'));
+	const auto sword = Read(record);
+	ASSERT_TRUE(sword);
+	EXPECT_FALSE(sword->HasValue(EKey::kDiceCount));
+	EXPECT_FALSE(sword->HasValue(EKey::kDiceSides));
+}
+
+// An old Vals block held only the keys from before #4489; the slot keys come from the prototype.
+TEST_F(PlayerItemsConversion, AnOldValsBlockKeepsThePrototypesSlotKeys) {
+	const auto bread = Read("#100714\nVals:\nLIQUID_TIMER 5\n~\n");
+	ASSERT_TRUE(bread);
+	EXPECT_EQ(8, bread->GetValue(EKey::kFoodFullness));
+	EXPECT_EQ(5, bread->GetValue(EKey::kLiquidTimer));
+}
+
+// An old record's own slot beats the prototype's key.
+TEST_F(PlayerItemsConversion, AnOldSlotBeatsThePrototypesKeyNextToAValsBlock) {
+	const auto bread = Read("#100714\nVal0: 3~\nVals:\nLIQUID_TIMER 5\n~\n");
+	ASSERT_TRUE(bread);
+	EXPECT_EQ(3, bread->GetValue(EKey::kFoodFullness));
+	EXPECT_EQ(5, bread->GetValue(EKey::kLiquidTimer));
+}
+
+// A new Keys block is the whole set: a key it lacks is not taken from the prototype.
+TEST_F(PlayerItemsConversion, AKeysBlockIsTheWholeSet) {
+	const auto bread = Read("#100714\nKeys:\nLIQUID_TIMER 5\n~\n");
+	ASSERT_TRUE(bread);
+	EXPECT_FALSE(bread->HasValue(EKey::kFoodFullness));
+	EXPECT_EQ(5, bread->GetValue(EKey::kLiquidTimer));
+}
+
+// An item of another type with the prototype's values still says so with a Keys block.
+TEST_F(PlayerItemsConversion, AnItemOfAnotherTypeAlwaysWritesItsKeys) {
+	const auto text = File("#100714\nType: 9~\nVal0: 8~\n");
+	player_items::RecordsConversion result;
+	const auto converted = player_items::ConvertItemRecords(text, result);
+	EXPECT_NE(std::string::npos, converted.find("Keys:")) << converted;
+	const auto record = converted.substr(converted.find('#'), converted.find("\n$") - converted.find('#'));
+	const auto hide = Read(record);
+	ASSERT_TRUE(hide);
+	EXPECT_EQ(8, hide->GetValue(EKey::kArmorClass));
+	EXPECT_FALSE(hide->HasValue(EKey::kFoodFullness));
 }
 
 // A carried corpse was saved on the stand-in with its mob in val2 and the mark 1 in val3.

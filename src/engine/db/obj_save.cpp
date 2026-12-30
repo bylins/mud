@@ -298,6 +298,8 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	// ключей, и прочитанные до него они бы им затёрлись.
 	obj_values::OldSlots vals_read;
 	bool vals_block_read = false;
+	// Блок Keys пишет только движок после #4489: в нём весь набор ключей, а ValN и Vals -- от старых.
+	bool keys_block_read = false;
 	// Далее найденные параметры присваиваем к прототипу
 	while (get_buf_lines(data, buffer)) {
 		ExtractTagFromArgument(buffer, read_line);
@@ -677,6 +679,12 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 				if (!object->init_values_from_file(buffer)) {
 					return object;
 				}
+			} else if (!strcmp(read_line, "Keys")) {
+				*error = 67;
+				keys_block_read = true;
+				if (!object->init_values_from_file(buffer)) {
+					return object;
+				}
 			} else if (!strcmp(read_line, "Rnme")) {
 				*error = 64;
 				int tmp_int = atoi(buffer);
@@ -700,19 +708,21 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		object->SetValue(ObjVal::EValueKey::kComponentMobVnum, *vals_read[3]);
 		vals_read[3].reset();
 	}
-	// issue #4489: an item of another type than its prototype's (the stand-in #100 of corpses, money and
-	// old crafted armour and weapons) was written with only the slots that differed from the prototype's;
-	// the old reader took the rest from the prototype. Those slots now sit in the prototype's keys of
-	// another type and are pruned below, so an old record takes them from the prototype here. A new
-	// record carries all its keys in Vals and no ValN.
-	const bool any_val_read = std::any_of(vals_read.begin(), vals_read.end(),
-		[](const auto &v) { return v.has_value(); });
-	if (rnum >= 0 && object->get_type() != obj_proto[rnum]->get_type()
-		&& (any_val_read || !vals_block_read)) {
-		for (size_t i = 0; i < vals_read.size(); ++i) {
-			if (!vals_read[i]) {
-				vals_read[i] = obj_values::OldSlotsOf(*obj_proto[rnum])[i];
+	// issue #4489: an old record wrote only the slots that differed from the prototype's, and the old
+	// reader took the rest from the prototype. A new record carries all its keys in Keys and no ValN.
+	if (rnum >= 0 && !keys_block_read) {
+		if (object->get_type() != obj_proto[rnum]->get_type()) {
+			// An item of another type (the stand-in #100 of corpses, money and old crafted armour and
+			// weapons): the prototype's slots sit in keys of another type and are pruned below.
+			const auto proto_slots = obj_values::OldSlotsOf(*obj_proto[rnum]);
+			for (size_t i = 0; i < vals_read.size(); ++i) {
+				if (!vals_read[i]) {
+					vals_read[i] = proto_slots[i];
+				}
 			}
+		} else if (vals_block_read) {
+			// The Vals block cleared the keys the item copied from its prototype, slot keys too.
+			obj_values::RestoreSlotKeys(*object, *obj_proto[rnum]);
 		}
 	}
 	const auto slots = obj_values::ConvertOldSlots(*object, vals_read, rnum >= 0 ? obj_proto[rnum].get() : nullptr);
@@ -797,8 +807,8 @@ void WriteMagicComponentItem(std::stringstream &out, ObjData *object, int locati
 	}
 	out << "Ouid: " << object->get_unique_id() << "~\n";
 	out << "Tmer: " << object->CObjectPrototype::get_timer() << "~\n";
-	// Все ключи целиком: блок Vals при чтении заменяет набор ключей прототипа (issue #4489).
-	out << object->serialize_values();
+	// Все ключи целиком: блок Keys при чтении заменяет набор ключей прототипа (issue #4489).
+	out << object->SerializeItemKeys();
 	// Имя магкомпонента заполнено моба-источником (im_assign_power ставит is_rename), а короткий
 	// формат его раньше не сохранял -- после ребута флаг терялся, и правка прототипа в olc
 	// затирала имя шаблоном "@p1". Пишем флаг, чтобы olc_update_object восстановил имя.
@@ -941,7 +951,7 @@ void write_one_object(std::stringstream &out, ObjData *object, int location) {
 		if (object->get_type() != p->get_type()) {
 			out << "Type: " << object->get_type() << "~\n";
 		}
-		// issue #4489: the values are in the Vals block below; the old ValN are only read.
+		// issue #4489: the values are in the Keys block below; the old ValN and Vals are only read.
 		if (object->get_weight() != p->get_weight()) {
 			out << "Weig: " << object->get_weight() << "~\n";
 		}
@@ -985,8 +995,10 @@ void write_one_object(std::stringstream &out, ObjData *object, int location) {
 		if (!object->get_dgscript_field().empty()) {
 			out << "DGsc: " << object->get_dgscript_field() << "~\n";
 		}
-		if (object->get_all_values() != p->get_all_values()) {
-			out << object->serialize_values();
+		// issue #4489: Keys is written even when empty, and for an item of another type always: with no
+		// Keys the reader takes the record for an old one and fills its values from the prototype.
+		if (object->get_all_values() != p->get_all_values() || object->get_type() != p->get_type()) {
+			out << object->SerializeItemKeys();
 		}
 	}
 	if (object->has_obj_affects()) {

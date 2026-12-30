@@ -385,6 +385,21 @@ OldSlots OldSlotsOf(const CObjectPrototype &proto) {
 	return slots;
 }
 
+void RestoreSlotKeys(CObjectPrototype &obj, const CObjectPrototype &proto) {
+	const auto *layout = FindLayout(obj.get_type());
+	if (!layout) {
+		return;
+	}
+	for (const auto key : layout->keys) {
+		if (to_underlying(key) < to_underlying(kFirstSlotKey) || obj.HasValue(key)) {
+			continue;
+		}
+		if (const auto value = proto.FindValue(key)) {
+			obj.SetValue(key, *value);
+		}
+	}
+}
+
 void NoteLoadedConversion(const ObjVnum vnum, SlotConversion conversion) {
 	if (!conversion.changed) {
 		return;
