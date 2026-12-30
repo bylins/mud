@@ -337,7 +337,7 @@ switch (obj->get_type()) {
 
 	case EObjType::kMagicArrow:
 	case EObjType::kMagicContaner: {
-		line = fmt::format("Может вместить стрел: {}.\r\n", obj->GetValue(ObjVal::EValueKey::kArrowCapacity));
+		SendMsgToChar(fmt::format("Может вместить стрел: {}.\r\n", obj->GetValue(ObjVal::EValueKey::kArrowCapacity)), ch);
 		const int arrows = obj->GetValue(ObjVal::EValueKey::kArrowCount);
 		SendMsgToChar(fmt::format("Осталось стрел: {}{}&n.\r\n", arrows > 3 ? "&G" : "&R", arrows), ch);
 		break;
