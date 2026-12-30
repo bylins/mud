@@ -9,7 +9,9 @@
 #include "gameplay/affects/affect_data.h"
 #include "gameplay/skills/firstaid.h"
 
-namespace {
+// Named, not anonymous: in a unity build anonymous namespaces of different files share one TU,
+// and RoomFixture collides with the one in resist.cap.cpp.
+namespace firstaid_cure_target_test {
 
 // Affect recalculation needs a real room: the zero one is kNowhere.
 class RoomFixture {
@@ -62,8 +64,6 @@ int CountOf(const CharData &ch, EAffect type) {
 	return n;
 }
 
-}  // namespace
-
 TEST(FirstAidCureTarget, SkipsWhatAWornItemGives) {
 	RoomFixture rooms;
 	test_utils::CharacterBuilder builder;
@@ -99,5 +99,7 @@ TEST(FirstAidCureTarget, CuringACastAffectLeavesTheItemsOne) {
 	ASSERT_EQ(CountOf(*ch, EAffect::kNoFlee), 1);
 	EXPECT_TRUE(IS_SET(ch->affected.front()->battleflag, kAfFromEquipment));
 }
+
+}  // namespace firstaid_cure_target_test
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
