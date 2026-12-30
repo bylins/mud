@@ -806,6 +806,29 @@ CharData *GetCharEnemy(const LuaEntityHandle &handle)
 	return ch ? ch->GetEnemy() : nullptr;
 }
 
+CharData *GetNextCharInRoom(const LuaEntityHandle &handle)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch || ch->in_room < 0 || ch->in_room > top_of_world)
+	{
+		return nullptr;
+	}
+	auto &people = world[ch->in_room]->people;
+	auto it = std::find(people.begin(), people.end(), ch);
+	if (it == people.end())
+	{
+		return nullptr;
+	}
+	for (++it; it != people.end(); ++it)
+	{
+		if (!GET_INVIS_LEV(*it))
+		{
+			return *it;
+		}
+	}
+	return nullptr;
+}
+
 long CurrencyRemovalAmount(long amount)
 {
 	return amount == std::numeric_limits<long>::min() ? std::numeric_limits<long>::max() : -amount;
@@ -2712,6 +2735,12 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		{
 			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
 				return BuildCharView(lua, GetCharEnemy(handle), runtime);
+			}));
+		}
+		if (key == "nextInRoom")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
+				return BuildCharView(lua, GetNextCharInRoom(handle), runtime);
 			}));
 		}
 		if (key == "gold")

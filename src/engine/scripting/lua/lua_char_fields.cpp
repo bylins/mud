@@ -388,7 +388,8 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 
 	static const char *const kFieldNames[] = {
 		"remort", "clan", "clanRank", "religion", "race", "align", "rentable", "agressor",
-		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "hpAdd", "maxRemortSkill", "size",
+		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "hpAdd", "maxMana", "maxMove",
+		"moveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait",
 	};
 	const bool is_field = std::find_if(std::begin(kFieldNames), std::end(kFieldNames),
 		[&key](const char *name) { return key == name; }) != std::end(kFieldNames);
@@ -456,6 +457,30 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		if (key == "hpAdd")
 		{
 			return sol::make_object(lua, ch->get_hit_add());
+		}
+		if (key == "maxMana")
+		{
+			return sol::make_object(lua, Mana(GetRealWis(ch)));
+		}
+		if (key == "maxMove")
+		{
+			return sol::make_object(lua, ch->get_max_move());
+		}
+		if (key == "moveAdd")
+		{
+			return sol::make_object(lua, ch->get_move_add());
+		}
+		if (key == "realMaxHp")
+		{
+			return sol::make_object(lua, ch->get_real_max_hit());
+		}
+		if (key == "realMaxMove")
+		{
+			return sol::make_object(lua, ch->get_real_max_move());
+		}
+		if (key == "wait")
+		{
+			return sol::make_object(lua, static_cast<int>(ch->get_wait()));
 		}
 		if (key == "maxRemortSkill")
 		{
