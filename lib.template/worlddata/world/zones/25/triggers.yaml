@@ -656,7 +656,8 @@
         %actor.setquest(2503 %debris%)%
         load obj 10670
         calcuid object 10670 obj
-        %object.val0(1)%
+        set new_ice 1
+        %object.savevar(new_ice)%
         %object.owner(%actor.uniq%)%
         give осколок .%actor.iname%
       else
@@ -671,7 +672,8 @@
         %actor.setquest(2504 %sphere%)%
         load obj 10671
         calcuid object 10671 obj
-        %object.val0(1)%
+        set new_ice 1
+        %object.savevar(new_ice)%
         %object.owner(%actor.uniq%)%
         give шар .%actor.iname%
       else
@@ -686,7 +688,8 @@
         %actor.setquest(2505 %cluster%)%
         load obj 10672
         calcuid object 10672 obj
-        %object.val0(1)%
+        set new_ice 1
+        %object.savevar(new_ice)%
         %object.owner(%actor.uniq%)%
         give гроздь .%actor.iname%
       else
@@ -1116,8 +1119,11 @@
     end
     echoaround %actor% встряхнуд%actor.g% стеклянный шар, и вокруг закружился снежный вихрь!
     osend %actor% Вы встряхнули стеклянный шар и вокруг закружился снежный вихрь!
-    set charmis %self.val0%
-    if ((%self.val0% == 0) || !%charmis.vnum%))
+    set charmis 0
+    if %self.SavedInfo%
+      %self.loadvar(charmis)%
+    end
+    if ((%charmis% == 0) || !%charmis.vnum%))
       wait 1s
       echo Вихрь быстро кружась сжался в смерч.
       wait 1s
@@ -1126,10 +1132,10 @@
       load mob 2510
       calcuid tornado 2510 mob
       oforce %tornado% г Не работает насяльника
-      %self.val0(%tornado%)%
+      set charmis %tornado%
+      %self.savevar(charmis)%
       halt
     end
-    set charmis %self.val0%
     if ((%charmis.realroom% == %charmis.realroom%) && !%charmis.leader%)
       wait 1s
       echo Снежный вихрь бешенно закружился, и рассыпался в воздухе.

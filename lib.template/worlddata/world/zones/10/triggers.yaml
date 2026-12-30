@@ -612,8 +612,8 @@
       %self.put(%actor%)%
       halt
     end
-    eval mindmg %self.val1%
-    eval maxdmg %self.val2%*%self.val1%
+    eval mindmg %self.value(DICE_COUNT)%
+    eval maxdmg %self.value(DICE_SIDES)%*%self.value(DICE_COUNT)%
     eval dmg %number.range(%mindmg%,%maxdmg%)%+%actor.dr%
     if %actor.RealStr% > 14
       eval bonus %actor.RealStr% -14

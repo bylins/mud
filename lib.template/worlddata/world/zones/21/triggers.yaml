@@ -24,7 +24,7 @@
     - kHitPercent
   script: |-2
     wait 1
-    if (%self.val2% == 0)
+    if (%self.value(BURN_HOURS)% == 0)
       otransform 2199
       detach 2101 %self%
     end

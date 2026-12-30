@@ -37,7 +37,9 @@
     - kAuto
   script: |-2
     calcuid gate 3101 obj
-    eval nzone %gate.val0%
-    eval maxroom %gate.val1%
+    * Врата -- предмет-оружие: прежний val0 у него ничего не значил и был 0, число комнат лежало в val1,
+    * теперь это DICE_COUNT.
+    set nzone 0
+    eval maxroom %gate.value(DICE_COUNT)%
     eval numberroom %nzone% + %random.num(%maxroom%)%
     wportal %numberroom% 2
