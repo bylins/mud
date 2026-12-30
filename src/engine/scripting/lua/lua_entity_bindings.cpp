@@ -53,6 +53,7 @@
 #include <sstream>
 #include <tuple>
 #include <type_traits>
+#include <limits>
 
 void ExtractTrigger(Trigger *trig);
 
@@ -696,6 +697,11 @@ CharData *GetCharEnemy(const LuaEntityHandle &handle)
 	return ch ? ch->GetEnemy() : nullptr;
 }
 
+long CurrencyRemovalAmount(long amount)
+{
+	return amount == std::numeric_limits<long>::min() ? std::numeric_limits<long>::max() : -amount;
+}
+
 long CharGold(const LuaEntityHandle &handle, const sol::object &delta)
 {
 	auto *ch = ResolveChar(handle);
@@ -713,7 +719,7 @@ long CharGold(const LuaEntityHandle &handle, const sol::object &delta)
 		}
 		else if (amount < 0)
 		{
-			currencies::RemoveHand(*ch, currencies::kGold, -amount);
+			currencies::RemoveHand(*ch, currencies::kGold, CurrencyRemovalAmount(amount));
 		}
 	}
 	else if (delta.is<int>())
@@ -725,7 +731,7 @@ long CharGold(const LuaEntityHandle &handle, const sol::object &delta)
 		}
 		else if (amount < 0)
 		{
-			currencies::RemoveHand(*ch, currencies::kGold, -amount);
+			currencies::RemoveHand(*ch, currencies::kGold, CurrencyRemovalAmount(amount));
 		}
 	}
 
@@ -748,17 +754,17 @@ long CharBank(const LuaEntityHandle &handle, const sol::object &delta)
 	}
 	else if (amount < 0)
 	{
-		currencies::RemoveBank(*ch, currencies::kGold, -amount);
+		currencies::RemoveBank(*ch, currencies::kGold, CurrencyRemovalAmount(amount));
 	}
 	const long after = currencies::GetBank(*ch, currencies::kGold);
 	const long diff = after - before;
-	if (diff != 0)
+	if (diff > 0)
 	{
 		split_or_clan_tax(ch, diff);
-		if (!ch->IsNpc() && ch->in_room > 0)
-		{
-			MoneyDropStat::add(zone_table[world[ch->in_room]->zone_rn].vnum, diff);
-		}
+	}
+	if (diff != 0 && !ch->IsNpc() && ch->in_room > 0)
+	{
+		MoneyDropStat::add(zone_table[world[ch->in_room]->zone_rn].vnum, diff);
 	}
 	return after;
 }
@@ -793,7 +799,7 @@ sol::object CharCurrency(sol::state &lua, LuaRuntimeContext runtime, const LuaEn
 		}
 		else
 		{
-			currencies::RemoveHand(*ch, text_id, -amount);
+			currencies::RemoveHand(*ch, text_id, CurrencyRemovalAmount(amount));
 		}
 		const long change = currencies::GetHand(*ch, text_id) - before;
 		if (change != 0 && !ch->IsNpc())

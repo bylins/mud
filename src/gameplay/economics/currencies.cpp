@@ -584,6 +584,7 @@ void SetAmount(CharData &ch, const std::string &id, long amount, EPurse purse = 
 long AddAmount(CharData &ch, const std::string &id, long amount, EPurse purse = EPurse::kHand, bool notify = false, bool with_log = true, bool immortal = false) {
 	amount = std::max(0L, amount);
 	const long before = GetAmount(ch, id, purse);
+	amount = std::min(amount, std::numeric_limits<long>::max() - before);
 	SetAmount(ch, id, before + amount, purse, with_log, immortal);
 	const long added = GetAmount(ch, id, purse) - before;
 	if (notify && added > 0 && ch.desc) {
