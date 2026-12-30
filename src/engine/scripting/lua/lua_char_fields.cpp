@@ -137,6 +137,43 @@ sol::object CharStatistic(sol::state &lua, LuaRuntimeContext runtime, CharData *
 	return sol::make_object(lua, static_cast<double>(value));
 }
 
+sol::object CharAddStatistic(sol::state &lua, LuaRuntimeContext runtime, CharData *ch,
+	const sol::object &category, const sol::object &increment)
+{
+	if (!category.is<int>() || category.as<int>() < 0 || category.as<int>() > CharStat::CategoryLast)
+	{
+		FieldsApiError(runtime, "ch:addStatistic: category must be an integer 0.."
+			+ std::to_string(CharStat::CategoryLast));
+		return FieldsNil(lua);
+	}
+	int count = 1;
+	if (increment.get_type() != sol::type::lua_nil && increment.get_type() != sol::type::none)
+	{
+		if (!increment.is<int>() || increment.as<int>() < 0)
+		{
+			FieldsApiError(runtime, "ch:addStatistic: count must be a non-negative integer");
+			return FieldsNil(lua);
+		}
+		count = increment.as<int>();
+	}
+	const auto stat = static_cast<CharStat::ECategory>(category.as<int>());
+	ch->IncreaseStatistic(stat, static_cast<ullong>(count));
+	return sol::make_object(lua, static_cast<double>(ch->GetStatistic(stat)));
+}
+
+sol::object CharClearStatistic(sol::state &lua, LuaRuntimeContext runtime, CharData *ch,
+	const sol::object &category)
+{
+	if (!category.is<int>() || category.as<int>() < 0 || category.as<int>() > CharStat::CategoryLast)
+	{
+		FieldsApiError(runtime, "ch:clearStatistic: category must be an integer 0.."
+			+ std::to_string(CharStat::CategoryLast));
+		return FieldsNil(lua);
+	}
+	ch->ClearStatisticElement(static_cast<CharStat::ECategory>(category.as<int>()));
+	return sol::make_object(lua, true);
+}
+
 template <typename Flag>
 bool ResolveCharFlagName(const std::string &name, Flag &flag, const char *const *flag_names)
 {
@@ -511,6 +548,20 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 	{
 		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &category, const sol::object &) {
 			return CharStatistic(lua, runtime, ch, category);
+		});
+	}
+	if (key == "addStatistic")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &category,
+			const sol::object &count) {
+			return CharAddStatistic(lua, runtime, ch, category, count);
+		});
+	}
+	if (key == "clearStatistic")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &category,
+			const sol::object &) {
+			return CharClearStatistic(lua, runtime, ch, category);
 		});
 	}
 	if (key == "hasMobFlag")
