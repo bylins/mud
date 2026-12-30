@@ -16,6 +16,8 @@
 #include "gameplay/magic/spells.h"
 #include "gameplay/mechanics/alignment.h"
 #include "gameplay/mechanics/minions.h"
+#include "gameplay/mechanics/saving.h"
+#include "gameplay/mechanics/weather.h"
 #include "gameplay/skills/skills.h"
 #include "gameplay/statistics/char_stat.h"
 #include "utils/utils.h"
@@ -426,7 +428,8 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 	static const char *const kFieldNames[] = {
 		"remort", "clan", "clanRank", "religion", "race", "align", "rentable", "agressor",
 		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "hpAdd", "maxMana", "maxMove",
-		"moveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait",
+		"moveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait", "age", "castSuccess",
+		"will", "reflex", "stability", "critical",
 	};
 	const bool is_field = std::find_if(std::begin(kFieldNames), std::end(kFieldNames),
 		[&key](const char *name) { return key == name; }) != std::end(kFieldNames);
@@ -518,6 +521,30 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		if (key == "wait")
 		{
 			return sol::make_object(lua, static_cast<int>(ch->get_wait()));
+		}
+		if (key == "age")
+		{
+			return sol::make_object(lua, ch->IsNpc() ? 0 : CalcCharAge(ch)->year + GET_AGE_ADD(ch));
+		}
+		if (key == "castSuccess")
+		{
+			return sol::make_object(lua, GET_CAST_SUCCESS(ch));
+		}
+		if (key == "will")
+		{
+			return sol::make_object(lua, CalcSaving(ch, ch, ESaving::kWill, false));
+		}
+		if (key == "reflex")
+		{
+			return sol::make_object(lua, CalcSaving(ch, ch, ESaving::kReflex, false));
+		}
+		if (key == "stability")
+		{
+			return sol::make_object(lua, CalcSaving(ch, ch, ESaving::kStability, false));
+		}
+		if (key == "critical")
+		{
+			return sol::make_object(lua, CalcSaving(ch, ch, ESaving::kCritical, false));
 		}
 		if (key == "maxRemortSkill")
 		{

@@ -51,6 +51,7 @@
 
 #include <algorithm>
 #include <array>
+#include <list>
 #include <optional>
 #include <sstream>
 #include <tuple>
@@ -58,6 +59,7 @@
 #include <limits>
 
 void ExtractTrigger(Trigger *trig);
+extern std::list<combat_list_element> combat_list;
 
 namespace lua_scripting {
 
@@ -827,6 +829,26 @@ CharData *GetNextCharInRoom(const LuaEntityHandle &handle)
 		}
 	}
 	return nullptr;
+}
+
+sol::object BuildCharAttackers(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &handle)
+{
+	sol::table result = lua.create_table();
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return sol::make_object(lua, result);
+	}
+	int index = 1;
+	for (const auto &entry : combat_list)
+	{
+		if (entry.deleted || !entry.ch || entry.ch->GetEnemy() != ch)
+		{
+			continue;
+		}
+		result[index++] = BuildCharView(lua, entry.ch, runtime);
+	}
+	return sol::make_object(lua, result);
 }
 
 long CurrencyRemovalAmount(long amount)
@@ -2741,6 +2763,12 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		{
 			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
 				return BuildCharView(lua, GetNextCharInRoom(handle), runtime);
+			}));
+		}
+		if (key == "attackers")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
+				return BuildCharAttackers(lua, runtime, handle);
 			}));
 		}
 		if (key == "gold")
