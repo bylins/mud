@@ -833,7 +833,8 @@ void CObject::load_extended_values(const pugi::xml_node *node) {
 												[&](const auto key, const auto value) {
 													CHelper::load_integer(value,
 																		  [&](const auto int_value) {
-																			  this->SetPotionValueKey(key, int_value);
+																			  // issue #4489: SetValue keeps a negative value (-1: an eternal light, no key).
+																			  this->SetValue(key, int_value);
 																			  logger(
 																				  "Adding extended values pair (%s, %d) to object with VNUM %d.\n",
 																				  text_id::ToStr(text_id::kObjVals,
