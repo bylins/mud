@@ -34,6 +34,7 @@
 #include "gameplay/mechanics/damage.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/follow.h"
+#include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/mount.h"
@@ -687,8 +688,70 @@ bool CharHasAffect(const LuaEntityHandle &handle, const sol::object &affect)
 bool CharCanSee(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &target)
 {
 	auto *ch = ResolveChar(handle);
-	auto *victim = GetLuaCharFromObject(target, runtime);
-	return ch && victim && sight::CanSee(ch, victim);
+	if (!ch)
+	{
+		return false;
+	}
+	if (auto *victim = GetLuaCharFromObject(target, runtime))
+	{
+		return sight::CanSee(ch, victim);
+	}
+	const auto target_handle = GetViewHandle(target);
+	const auto *obj = target_handle ? ResolveObj(*target_handle) : nullptr;
+	return obj && sight::CanSeeObj(ch, obj);
+}
+
+bool ObjectVisibleToChar(const CharData *viewer, const ObjData *obj)
+{
+	if (!viewer || !obj)
+	{
+		return false;
+	}
+	if (!viewer->IsNpc() && viewer->IsFlagged(EPrf::kHolylight))
+	{
+		return true;
+	}
+	return viewer->in_room != kNowhere
+		&& (!obj->has_flag(EObjFlag::kInvisible) || AFF_FLAGGED(viewer, EAffect::kDetectInvisible))
+		&& !AFF_FLAGGED(viewer, EAffect::kBlind)
+		&& (!is_dark(viewer->in_room)
+			|| obj->has_flag(EObjFlag::kGlow)
+			|| sight::CanSeeInDark(viewer)
+			|| CanUseFeat(viewer, EFeat::kDarkReading));
+}
+
+bool CharCanBeSeen(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &viewer_object)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return false;
+	}
+	if (viewer_object.valid() && viewer_object != sol::lua_nil)
+	{
+		auto *viewer = GetLuaCharFromObject(viewer_object, runtime);
+		return viewer && sight::CanSee(viewer, ch);
+	}
+	if (runtime.trigger && runtime.trigger->get_trigger_type() == MOB_TRIGGER && runtime.owner)
+	{
+		return sight::CanSee(runtime.owner, ch);
+	}
+	return true;
+}
+
+bool ObjCanBeSeen(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &viewer_object)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj)
+	{
+		return false;
+	}
+	if (!viewer_object.valid() || viewer_object == sol::lua_nil)
+	{
+		return true;
+	}
+	auto *viewer = GetLuaCharFromObject(viewer_object, runtime);
+	return viewer && ObjectVisibleToChar(viewer, obj);
 }
 
 CharData *GetCharEnemy(const LuaEntityHandle &handle)
@@ -2531,6 +2594,16 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return CharCanSee(runtime, handle, target);
 			}));
 		}
+		if (key == "canBeSeen")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object,
+				sol::variadic_args args) {
+				const sol::object viewer = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return CharCanBeSeen(runtime, handle, viewer);
+			}));
+		}
 		if (key == "attack")
 		{
 			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object target) {
@@ -2826,6 +2899,16 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		{
 			auto *obj = ResolveObj(handle);
 			return obj ? sol::make_object(lua, static_cast<int>(obj->get_type())) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "canBeSeen")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object,
+				sol::variadic_args args) {
+				const sol::object viewer = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return ObjCanBeSeen(runtime, handle, viewer);
+			}));
 		}
 		if (key == "owner")
 		{
