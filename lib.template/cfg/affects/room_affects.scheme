@@ -1,5 +1,5 @@
 <!--
-  issue.room-affect-trigger-improve: editor scheme for cfg/room_affects.xml (`vedun roomaffects`).
+  issue.room-affect-trigger-improve: editor scheme for cfg/room_affects.xml (`vedun roomaffect`).
   OPTIONAL sidecar describing field types/bounds/help so the Vedun editor offers enum pick-lists and
   numeric ranges instead of bare strings; RoomAffectsLoader::Validate rejects bad ids/flags on save.
   Intentionally incomplete - any tag/attribute not declared here degrades to a plain string field and
@@ -33,7 +33,7 @@
 
 	<tag name="seal_strength" desc="Per-cast block-strength formula. Doubles as an entry trigger's block chance (percent) and the strength shown by the sight stars.">
 		<attr name="min" type="double" desc="Floor strength"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Additive skill/stat coefficient"/>
 		<attr name="factor" type="int" desc="Sign/scale factor"/>
 		<attr name="cap" type="int" min="0" desc="Upper bound (e.g. 100 for a percent block chance)"/>
@@ -53,6 +53,24 @@
 		<child tag="manual_cast"/>
 		<child tag="affects"/>
 		<child tag="unaffect"/>
+		<child tag="area"/>
+	</tag>
+
+	<tag name="area" desc="Who in the room the action reaches">
+		<child tag="targets"/>
+		<child tag="distribution"/>
+	</tag>
+	<tag name="targets" desc="How many targets">
+		<attr name="skill_divisor" type="int" min="1" desc="Skill points per extra target"/>
+		<attr name="dice_size" type="int" min="1" desc="Die size for the roll"/>
+		<attr name="min" type="int" desc="Minimum count"/>
+		<attr name="max" type="int" desc="Maximum count (-1 = everyone)"/>
+		<attr name="stat_weight" type="double" desc="Stat-scaling weight"/>
+	</tag>
+	<tag name="distribution" desc="How the effect spreads across targets">
+		<attr name="type" type="enum" enum="EAreaDistribution" desc="kUniform (all equal), kLinear (falls off evenly) or kStepped (decay after free_targets)"/>
+		<attr name="decay" type="double" desc="Per-target decay (kStepped)"/>
+		<attr name="free_targets" type="int" desc="Targets hit at full strength before decay (kStepped)"/>
 	</tag>
 
 	<!-- issue.room-affect-trigger-improve: the room-specific tag. -->
@@ -79,10 +97,10 @@
 		<child tag="align"/>
 	</tag>
 	<tag name="room_flags" desc="Room-flag gate">
-		<attr name="val" type="flagset" enum="ERoomFlag" desc="ERoomFlag token(s), '|'-separated"/>
+		<attr name="val" type="flagset" enum="EBlockingRoomFlag" desc="Room flags of the caster's room, '|'-separated"/>
 	</tag>
 	<tag name="mob_flags" desc="Mob-flag gate (NPC actors; e.g. kIgnoreForbidden, kNoSleep)">
-		<attr name="val" type="flagset" enum="EMobFlag" desc="EMobFlag token(s), '|'-separated"/>
+		<attr name="val" type="flagset" enum="EBlockingMobFlag" desc="Mob flags, '|'-separated"/>
 	</tag>
 	<tag name="affect_flags" desc="AFF-bit gate (e.g. kBlind)">
 		<attr name="val" type="flagset" enum="EAffect" desc="EAffect token(s), '|'-separated"/>
@@ -99,7 +117,29 @@
 	</tag>
 
 	<tag name="affects" desc="Impose an affect on the target">
+		<attr name="saving" type="enum" enum="ESaving" desc="Saving throw that resists the affect"/>
+		<attr name="resist" type="enum" enum="EResist" desc="Resistance type that mitigates it"/>
+		<attr name="prob" type="int" min="0" max="100" desc="Chance to impose (percent)"/>
+		<attr name="potency_weight" type="double" min="0" desc="Caster potency multiplier"/>
+		<attr name="battleflag" type="flagset" enum="EAffFlag" desc="Flags added to the affect's own ones; kAfBattledec here = duration in raw combat rounds, also out of combat"/>
+		<child tag="affect" multiple="Y"/>
+		<child tag="duration"/>
+		<child tag="charges"/>
 		<child tag="apply" multiple="Y"/>
+	</tag>
+	<tag name="affect" parent="affects" desc="An affect to impose (its stat changes are set in affects.xml)">
+		<attr name="id" type="enum" enum="EAffectOrRoomAffect" desc="The affect"/>
+		<attr name="random" type="bool" desc="One of the action's random affects: a cast imposes one of them"/>
+	</tag>
+	<tag name="duration" desc="Affect duration formula">
+		<attr name="base" type="int" min="-1" desc="Base duration in game hours (for an NPC target, or with battleflag kAfBattledec: in combat rounds); -1 on a room affect = until its charges run out"/>
+		<attr name="skill_divisor" type="int" min="0" desc="Skill points per extra tick (0 = flat)"/>
+		<attr name="min" type="int" min="0" desc="Minimum duration (0 = no clamp)"/>
+		<attr name="max" type="int" min="0" desc="Maximum duration (0 = no clamp)"/>
+		<attr name="skill" type="enum" enum="ESkill" desc="Skill whose level adds to the duration"/>
+	</tag>
+	<tag name="charges" desc="Trigger charges: how many times a triggered affect fires before removal">
+		<attr name="max" type="int" min="-1" desc="Firings before the affect is removed; -1 = unlimited"/>
 	</tag>
 	<tag name="unaffect" desc="Remove an affect from the target">
 		<attr name="id" type="enum" enum="EAffect" desc="Affect bit to clear"/>
@@ -112,7 +152,7 @@
 	</tag>
 	<tag name="modifier" desc="Modifier magnitude formula">
 		<attr name="min" type="double" desc="Floor modifier"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 		<attr name="factor" type="int" desc="Sign/scale factor"/>
 		<attr name="cap" type="int" desc="Stacking cap"/>

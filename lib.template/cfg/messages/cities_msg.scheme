@@ -1,0 +1,16 @@
+<!--
+  Editor scheme for cities_msg.xml (city display names). Structure: <cities_msg> -> <msg_sheaf id=
+  "<city vnum>|kDefault"> -> <name val="text"/>. The sheaf id is the city vnum from cities.xml.
+-->
+<scheme>
+	<tag name="cities_msg" desc="City names">
+		<child tag="msg_sheaf" multiple="Y"/>
+	</tag>
+	<tag name="msg_sheaf" desc="Names for one city (kDefault = shared fallback)">
+		<attr name="id" type="string" readonly="Y" desc="City vnum from cities.xml, or kDefault; immutable"/>
+		<child tag="name"/>
+	</tag>
+	<tag name="name" desc="Display name">
+		<attr name="val" type="string" desc="City name in this file's language"/>
+	</tag>
+</scheme>

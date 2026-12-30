@@ -127,6 +127,19 @@ static const std::unordered_map<std::string, EObjNameDesc> kObjNameDescByName = 
 	{"kImmenseAmountDesc", EObjNameDesc::kImmenseAmountDesc}
 };
 
+std::vector<std::string> ObjNameDescNames() {
+	std::vector<std::pair<EObjNameDesc, std::string>> tiers;
+	for (const auto &[name, tier] : kObjNameDescByName) {
+		tiers.emplace_back(tier, name);
+	}
+	std::sort(tiers.begin(), tiers.end());
+	std::vector<std::string> names;
+	for (const auto &tier : tiers) {
+		names.push_back(tier.second);
+	}
+	return names;
+}
+
 // Read a node's <obj_names><obj_name id= from= val=/> rows into `out`, keyed by tier.
 static void ParseObjNames(DataNode node, ObjNameMap &out) {
 	out.clear();

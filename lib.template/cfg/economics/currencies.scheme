@@ -10,7 +10,7 @@
 	</tag>
 	<tag name="currency" desc="One currency, keyed by integer vnum">
 		<attr name="vnum" type="int" readonly="Y" desc="Unique currency vnum (identity; immutable)"/>
-		<attr name="text_id" type="string" desc="Text id for code/config references (e.g. kMagicIce)"/>
+		<attr name="text_id" type="id" desc="Text id for code/config references (e.g. kMagicIce)"/>
 		<attr name="mode" type="enum" enum="EItemMode" desc="kEnabled / kDisabled"/>
 		<child tag="permits"/>
 		<child tag="limits"/>

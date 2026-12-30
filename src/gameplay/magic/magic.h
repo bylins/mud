@@ -100,6 +100,8 @@ struct EventContext {
 		if (name == "bearer_max_hit") { return bearer_max_hit; }
 		return 0;
 	}
+	// The tag names GetTag knows, for the Vedun editor's pick-list. Keep the two in step.
+	[[nodiscard]] static std::vector<std::string> TagNames() { return {"amount", "bearer_max_hit"}; }
 };
 
 // The single object threaded through the whole cast handler chain (CallMagic -> CastSpell ->
@@ -327,6 +329,10 @@ void ShowAffExpiredMsg(EAffect affect_type, CharData *ch);
 // affected = the char the affect is on ($n); other = the externally-supplied target/opponent ($N,
 // nullptr for a pure self-affect). Perspectives: ToChar->affected, ToVict->other, ToRoom->others.
 void EmitAffectImpose(CharData *affected, CharData *other, EAffect affect_type, bool failed);
+// The d100 win threshold (5..95) of a dispel with strength `competence` against an affect cast with
+// `affect_potency`, plus `bonus` (the spell's dispel_bonus and the affect's dispel_mod). Every dispel
+// path and the Vedun estimate use it.
+int DispelThreshold(double competence, double affect_potency, int bonus);
 // The d100 dispel contest against a directly-supplied potency (for
 // obj-affect suppressions, which aren't on a char's ->affected). Always rolls; on failure decays
 // `target_potency` in place by `decay`% of the caster's dispel strength. Returns success.

@@ -41,9 +41,12 @@ enum class FieldType {
 	kList,       // a list of enum tokens (ordered) -- reserved for later phases
 	kIntList,    // a pipe-separated list of integers (e.g. object vnums)
 	kMultiline,  // multi-line text
+	kId,         // a text id defined by the data itself (kBegin, Bryansk): Latin letters, digits, '_'
+	kIdList,     // a pipe-separated list of such ids (e.g. spell tags)
 };
 
-[[nodiscard]] FieldType ParseFieldType(const std::string &name);
+// The type named in a scheme's type="..."; nullopt for a name that is not a type.
+[[nodiscard]] std::optional<FieldType> ParseFieldType(const std::string &name);
 [[nodiscard]] const char *FieldTypeName(FieldType type);
 
 struct AttrDef {

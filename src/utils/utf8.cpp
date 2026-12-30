@@ -285,6 +285,46 @@ std::string to_upper(std::string_view s) {
 	return fold_string(s, to_upper);
 }
 
+bool is_unsafe(char32_t cp) {
+	if (cp < 0x20 || (cp >= 0x7F && cp <= 0x9F)) {
+		return true;   // C0 controls, DEL, C1 controls
+	}
+	if (cp == 0x00AD || cp == 0x034F || cp == 0x061C || cp == 0x115F || cp == 0x1160
+			|| cp == 0x17B4 || cp == 0x17B5 || cp == 0x3164 || cp == 0xFEFF || cp == 0xFFA0) {
+		return true;   // soft hyphen, grapheme joiner, Arabic letter mark, fillers, BOM
+	}
+	if ((cp >= 0x180B && cp <= 0x180F)      // Mongolian selectors and vowel separator
+			|| (cp >= 0x200B && cp <= 0x200F)   // zero-width space/joiners, LRM, RLM
+			|| (cp >= 0x2028 && cp <= 0x202E)   // line/paragraph separators, embeddings, overrides
+			|| (cp >= 0x2060 && cp <= 0x206F)   // word joiner, invisible operators, isolates
+			|| (cp >= 0xFE00 && cp <= 0xFE0F)   // variation selectors
+			|| (cp >= 0xFFF9 && cp <= 0xFFFC)   // interlinear annotation, object replacement
+			|| (cp >= 0xE0000 && cp <= 0xE0FFF)) {   // tag characters, variation selectors supplement
+		return true;
+	}
+	if ((cp >= 0xFDD0 && cp <= 0xFDEF) || (cp & 0xFFFE) == 0xFFFE) {
+		return true;   // noncharacters
+	}
+	if ((cp >= 0xE000 && cp <= 0xF8FF) || cp >= 0xF0000) {
+		return true;   // private use
+	}
+	return false;
+}
+
+std::string remove_unsafe(std::string_view s) {
+	std::string out;
+	out.reserve(s.size());
+	std::size_t pos = 0;
+	while (pos < s.size()) {
+		const Decoded d = decode_core(s, pos);
+		if (d.valid && !is_unsafe(d.cp)) {
+			out.append(s.substr(pos, d.len));
+		}
+		pos += d.len;
+	}
+	return out;
+}
+
 }  // namespace utf8
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

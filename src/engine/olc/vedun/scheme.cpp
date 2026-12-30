@@ -12,7 +12,8 @@
 
 namespace vedun {
 
-FieldType ParseFieldType(const std::string &name) {
+std::optional<FieldType> ParseFieldType(const std::string &name) {
+	if (name.empty() || name == "string") { return FieldType::kString; }
 	if (name == "int") { return FieldType::kInt; }
 	if (name == "double") { return FieldType::kDouble; }
 	if (name == "bool") { return FieldType::kBool; }
@@ -21,7 +22,9 @@ FieldType ParseFieldType(const std::string &name) {
 	if (name == "list") { return FieldType::kList; }
 	if (name == "intlist") { return FieldType::kIntList; }
 	if (name == "multiline") { return FieldType::kMultiline; }
-	return FieldType::kString;
+	if (name == "id") { return FieldType::kId; }
+	if (name == "idlist") { return FieldType::kIdList; }
+	return std::nullopt;
 }
 
 const char *FieldTypeName(FieldType type) {
@@ -34,6 +37,8 @@ const char *FieldTypeName(FieldType type) {
 		case FieldType::kList: return "list";
 		case FieldType::kIntList: return "intlist";
 		case FieldType::kMultiline: return "multiline";
+		case FieldType::kId: return "id";
+		case FieldType::kIdList: return "idlist";
 		case FieldType::kString:
 		default: return "string";
 	}
@@ -100,10 +105,18 @@ bool ReadBool(const char *value) {
 		|| *value == 'T' || *value == 't');
 }
 
-AttrDef ParseAttr(parser_wrapper::DataNode &node) {
+AttrDef ParseAttr(parser_wrapper::DataNode &node, const std::filesystem::path &file) {
 	AttrDef attr;
 	attr.name = node.GetValue("name");
-	attr.type = ParseFieldType(node.GetValue("type"));
+	const std::string type_name = node.GetValue("type");
+	if (const auto type = ParseFieldType(type_name)) {
+		attr.type = *type;
+	} else {
+		// A misspelt type would quietly turn the field into free text; say so, and keep the field
+		// editable as text.
+		err_log("Vedun: scheme '%s': attribute '%s' has unknown type '%s', edited as plain text.",
+			file.string().c_str(), attr.name.c_str(), type_name.c_str());
+	}
 	attr.enum_type = node.GetValue("enum");
 	attr.readonly = ReadBool(node.GetValue("readonly"));
 	attr.min = ReadOptionalLong(node.GetValue("min"));
@@ -112,7 +125,7 @@ AttrDef ParseAttr(parser_wrapper::DataNode &node) {
 	return attr;
 }
 
-TagDef ParseTag(parser_wrapper::DataNode &node) {
+TagDef ParseTag(parser_wrapper::DataNode &node, const std::filesystem::path &file) {
 	TagDef tag;
 	tag.name = node.GetValue("name");
 	tag.parent = node.GetValue("parent");
@@ -120,7 +133,7 @@ TagDef ParseTag(parser_wrapper::DataNode &node) {
 	for (auto &child : node.Children()) {
 		const std::string kind = child.GetName();
 		if (kind == "attr") {
-			tag.attrs.push_back(ParseAttr(child));
+			tag.attrs.push_back(ParseAttr(child, file));
 		} else if (kind == "child") {
 			ChildDef cd;
 			cd.tag = child.GetValue("tag");
@@ -146,7 +159,7 @@ Scheme LoadScheme(const std::filesystem::path &file) {
 	for (auto &node : doc.Children()) {
 		const std::string kind = node.GetName();
 		if (kind == "tag") {
-			TagDef tag = ParseTag(node);
+			TagDef tag = ParseTag(node, file);
 			if (tag.name.empty()) {
 				err_log("Vedun: scheme '%s' has a <tag> with no name.", file.string().c_str());
 				continue;

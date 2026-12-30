@@ -9,6 +9,7 @@
 #include <map>
 #include <string>
 #include <thread>
+#include <vector>
 #include "utils/printf_format.h"
 
 extern FILE *logfile;
@@ -32,6 +33,25 @@ void olc_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT
 void vedun_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void imm_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void err_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
+
+// Пока такой объект жив, err_log не пишет в лог, а складывает строки в него. Нужен там, где данные
+// только пробуют (оценка в Ведуне читает несохранённую правку) и ошибки показывают сами.
+class ErrLogCapture {
+ public:
+	ErrLogCapture();
+	~ErrLogCapture();
+	ErrLogCapture(const ErrLogCapture &) = delete;
+	ErrLogCapture &operator=(const ErrLogCapture &) = delete;
+
+	[[nodiscard]] const std::vector<std::string> &Messages() const { return messages_; }
+	// Самый внутренний живой перехватчик, или nullptr.
+	[[nodiscard]] static ErrLogCapture *Current();
+	void Add(std::string message) { messages_.push_back(std::move(message)); }
+
+ private:
+	ErrLogCapture *previous_;
+	std::vector<std::string> messages_;
+};
 void admin_panel_access_log(const char *ip, const char *username);
 [[noreturn]] void fatal_log(const char *format, ...) __attribute__((format(BYLINS_PRINTF_FORMAT, 1, 2)));
 void ip_log(const char *ip);

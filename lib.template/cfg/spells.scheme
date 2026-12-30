@@ -28,6 +28,11 @@
 		<child tag="success_roll"/>
 		<child tag="talent_actions"/>
 		<child tag="caster_conditions"/>
+		<child tag="tags"/>
+	</tag>
+
+	<tag name="tags" desc="Free labels of the spell (e.g. curse) that other spells and code can refer to">
+		<attr name="val" type="idlist" desc="Labels, '|'-separated"/>
 	</tag>
 
 	<!-- issue.thing-names: the Russian display name moved to spell_msg.xml (<name val=...>); only the
@@ -130,6 +135,7 @@
 		<attr name="base" type="enum" enum="EActionBase" desc="Formula base (default kCompetence)"/>
 		<attr name="reset" type="bool" desc="Reset the roll for this action"/>
 		<attr name="choice" type="string" desc="Words that select this action (word|word); without it the action always runs"/>
+		<attr name="id" type="id" desc="Optional name a talent_patch uses to find this action"/>
 		<child tag="affects"/>
 		<child tag="unaffect"/>
 		<child tag="damage"/>
@@ -169,14 +175,18 @@
 	</tag>
 	<tag name="alter_obj" desc="Alter the target object via a handler">
 		<attr name="handler" type="enum" enum="AlterObjHandler" desc="Registered alter-object handler (e.g. AlterBless)"/>
-		<attr name="collateral" type="string" desc="On a char cast, splash onto a random carried item: on_damage (only if damage dealt, e.g. acid). Absent/none = never (cast directly on an object instead)."/>
+		<attr name="collateral" type="enum" enum="EAlterObjCollateral" desc="On a cast at a character, also hit one carried item: on_damage (only if damage was dealt, e.g. acid) or first_suppressed (the first item with a suppressed affect). Absent = never"/>
+		<attr name="dispel_bonus" type="int" min="0" max="100" desc="Base chance in percent to lift a suppression at competence parity (default 50)"/>
+		<attr name="decay" type="int" desc="On a failed lift, shift the suppression potency by this percent of the caster's (default 0)"/>
+		<attr name="bypass_noalter" type="bool" desc="Also works on items that cannot normally be altered"/>
+		<attr name="id" type="id" desc="Optional name a talent_patch uses to find this effect"/>
 	</tag>
 	<tag name="area" desc="Area/mass target selection + distribution">
 		<child tag="targets"/>
 		<child tag="distribution"/>
 	</tag>
 	<tag name="distribution" desc="How the area effect spreads across targets">
-		<attr name="type" type="string" desc="kUniform or kStepped"/>
+		<attr name="type" type="enum" enum="EAreaDistribution" desc="kUniform (all equal), kLinear (falls off evenly) or kStepped (decay after free_targets)"/>
 		<attr name="decay" type="double" desc="Per-target decay (kStepped)"/>
 		<attr name="free_targets" type="int" desc="Targets hit at full strength before decay (kStepped)"/>
 	</tag>
@@ -206,15 +216,19 @@
 		<attr name="val" type="enum" enum="EAlign" desc="kGood / kEvil / kNeutral"/>
 	</tag>
 	<tag name="room_flags" desc="Room-flag gate">
-		<attr name="val" type="flagset" enum="ERoomFlag" desc="ERoomFlag token(s), '|'-separated"/>
+		<attr name="val" type="flagset" enum="EBlockingRoomFlag" desc="Room flags of the caster's room, '|'-separated"/>
 	</tag>
 	<tag name="mob_flags" desc="Mob-flag gate (NPC targets)">
-		<attr name="val" type="flagset" enum="EMobFlag" desc="EMobFlag token(s), '|'-separated"/>
+		<attr name="val" type="flagset" enum="EBlockingMobFlag" desc="Mob flags, '|'-separated"/>
+	</tag>
+	<tag name="extra_flags" desc="Runtime character marks set by code (e.g. kResurrected)">
+		<attr name="val" type="flagset" enum="ECharExtraFlag" desc="Marks, '|'-separated"/>
 	</tag>
 
 	<tag name="damage" desc="Deal damage to the target">
 		<attr name="saving" type="enum" enum="ESaving" desc="Saving throw that mitigates the damage"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Chance to land (percent)"/>
+		<attr name="id" type="id" desc="Optional name a talent_patch uses to find this damage"/>
 		<child tag="amount"/>
 		<child tag="hits"/>
 		<child tag="instant_death"/>
@@ -226,9 +240,8 @@
 
 	<tag name="amount" desc="Magnitude: min + beta*C*(1 + weight*d), one shared draw per cast">
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
-		<attr name="sigma" type="double" min="0" desc="issue.random-noise-rework: >0 -> multiplicative truncated-normal spread; value is the coefficient of variation (e.g. 0.15)"/>
 	</tag>
 
 	<tag name="hits" desc="Multi-hit: 1 + extra hits scaled by skill">
@@ -251,7 +264,7 @@
 	<tag name="resource" desc="Change one ability resource of the target (a target without it is unaffected)" parent="points">
 		<attr name="id" type="enum" enum="EResource" desc="The resource (kMana = the magus mana pool)"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 	</tag>
@@ -267,28 +280,26 @@
 		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
-		<attr name="sigma" type="double" min="0" desc="issue.random-noise-rework: >0 -> multiplicative truncated-normal spread; value is the coefficient of variation (e.g. 0.15)"/>
 	</tag>
 	<tag name="moves" desc="Movement-point amount" parent="points">
 		<attr name="cap" type="double" min="0" desc="At most this percent of the target own maximum (max HP / max moves / the resource maximum); 0 = no cap"/>
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
-		<attr name="sigma" type="double" min="0" desc="issue.random-noise-rework: >0 -> multiplicative truncated-normal spread; value is the coefficient of variation (e.g. 0.15)"/>
 	</tag>
 	<tag name="thirst" desc="Thirst condition amount" parent="points">
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 	</tag>
 	<tag name="full" desc="Fullness condition amount" parent="points">
 		<attr name="npc_coeff" type="double" desc="Multiplier when the caster is an NPC"/>
 		<attr name="min" type="double" desc="Floor amount"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 	</tag>
 
@@ -299,8 +310,8 @@
 		<attr name="resist" type="enum" enum="EResist" desc="Resistance type that mitigates it"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Chance to impose (percent)"/>
 		<attr name="potency_weight" type="double" min="0" desc="Caster potency multiplier"/>
-		<attr name="tick_spell" type="enum" enum="ESpell" desc="Per-tick spell effect for a room affect (optional)"/>
-		<attr name="tick_handler" type="string" desc="Per-tick code handler name for a room affect (optional)"/>
+		<attr name="battleflag" type="flagset" enum="EAffFlag" desc="Flags added to the affect's own ones; kAfBattledec here = duration in raw combat rounds, also out of combat"/>
+		<child tag="affect" multiple="Y"/>
 		<child tag="duration"/>
 		<child tag="flags"/>
 		<child tag="apply" multiple="Y"/>
@@ -308,11 +319,17 @@
 		<child tag="reposition"/>
 	</tag>
 
+	<tag name="affect" parent="affects" desc="An affect to impose (its stat changes are set in affects.xml)">
+		<attr name="id" type="enum" enum="EAffectOrRoomAffect" desc="The affect (a room affect for a spell cast on a room)"/>
+		<attr name="random" type="bool" desc="One of the spell's random affects: a cast imposes one of them"/>
+	</tag>
+
 	<tag name="duration" desc="Affect duration formula">
-		<attr name="base" type="int" min="0" desc="Base duration (ticks)"/>
+		<attr name="base" type="int" min="-1" desc="Base duration: on a character in game hours (an NPC target, or battleflag kAfBattledec: in combat rounds); on a room affect in 2-second ticks, -1 = until dispelled or out of charges"/>
 		<attr name="skill_divisor" type="int" min="0" desc="Skill points per extra tick (0 = flat)"/>
 		<attr name="min" type="int" min="0" desc="Minimum duration (0 = no clamp)"/>
 		<attr name="max" type="int" min="0" desc="Maximum duration (0 = no clamp)"/>
+		<attr name="skill" type="enum" enum="ESkill" desc="Skill whose level adds to the duration (default: the spell's potency skill)"/>
 	</tag>
 
 	<tag name="flags" parent="affects" desc="Affect behaviour flags">
@@ -328,7 +345,7 @@
 
 	<tag name="modifier" desc="Modifier magnitude formula">
 		<attr name="min" type="double" desc="Floor modifier"/>
-		<attr name="weight" type="double" desc="issue.potency-noise: weight on the spell's shared noise draw (0 = deterministic)"/>
+		<attr name="weight" type="double" desc="Share of the spell's random spread (noise sigma) applied to this value; 0 = no randomness"/>
 		<attr name="beta" type="double" desc="Skill-scaling coefficient"/>
 		<attr name="factor" type="int" desc="Sign/scale factor (e.g. -1 to make it a penalty)"/>
 		<attr name="stack" type="int" min="2" desc="Number of stacks (must be >= 2)"/>
@@ -350,6 +367,7 @@
 		<attr name="dispel_bonus" type="int" min="0" max="100" desc="Base dispel win chance in percent at competence parity (default 50); the dispeller's competence gap shifts it up/down"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Chance to apply (percent)"/>
 		<attr name="decay" type="int" desc="On a FAILED removal, shift the surviving affect potency by this percent of the dispel potency (negative = strengthen, 0 = none); default 0"/>
+		<attr name="debuff_only" type="bool" desc="Remove only harmful affects"/>
 		<child tag="remove"/>
 		<child tag="remove_anyway"/>
 		<child tag="blocking"/>
@@ -357,43 +375,43 @@
 	</tag>
 
 	<tag name="remove" desc="Which spells to strip (* = any eligible)">
-		<attr name="any_of" type="list" enum="ESpell" desc="Strip any one of these spells"/>
-		<attr name="all_of" type="list" enum="ESpell" desc="Strip all of these spells"/>
+		<attr name="any_of" type="list" enum="EAffectOrRoomAffect" desc="Strip any one of these affects (* = any eligible)"/>
+		<attr name="all_of" type="list" enum="EAffectOrRoomAffect" desc="Strip all of these affects (* = all eligible)"/>
 		<attr name="breaking_by_failure" type="bool" desc="Also strip when the dispel contest fails"/>
 	</tag>
 
-	<tag name="remove_anyway" desc="Spells stripped regardless of the dispel contest">
-		<attr name="any_of" type="list" enum="ESpell" desc="Strip any one of these spells"/>
-		<attr name="all_of" type="list" enum="ESpell" desc="Strip all of these spells"/>
+	<tag name="remove_anyway" desc="Affects stripped regardless of the dispel contest">
+		<attr name="any_of" type="list" enum="EAffectOrRoomAffect" desc="Strip any one of these affects"/>
+		<attr name="all_of" type="list" enum="EAffectOrRoomAffect" desc="Strip all of these affects"/>
 	</tag>
 
 	<!-- blocking / required appear in two shapes: a spell-list form (any_of / all_of, under
 	     <unaffect>) and a target/caster-condition form (child flag-tags). A single def carries both;
 	     only the attrs/children actually present in a given node are shown. -->
 	<tag name="blocking" desc="Block the cast when the target carries these">
-		<attr name="any_of" type="list" enum="ESpell" desc="Blocked if any present (unaffect form)"/>
-		<attr name="all_of" type="list" enum="ESpell" desc="Blocked if all present (unaffect form)"/>
+		<attr name="any_of" type="list" enum="EAffectOrRoomAffect" desc="Inside unaffect: nothing is stripped if any of these affects is present"/>
+		<attr name="all_of" type="list" enum="EAffectOrRoomAffect" desc="Inside unaffect: nothing is stripped if all of these affects are present"/>
 		<child tag="room_flags"/>
 		<child tag="mob_flags"/>
+		<child tag="extra_flags"/>
 		<child tag="affect_flags"/>
 		<child tag="align"/>
 	</tag>
 
 	<tag name="breaking" desc="Affects this cast breaks before imposing its own">
-		<attr name="any_of" type="list" enum="ESpell" desc="Break any present"/>
-		<attr name="all_of" type="list" enum="ESpell" desc="Break all present"/>
+		<attr name="any_of" type="list" enum="EAffectOrRoomAffect" desc="Break any of these affects that is present"/>
+		<attr name="all_of" type="list" enum="EAffectOrRoomAffect" desc="Break all of these affects"/>
 	</tag>
 
 	<tag name="required" desc="Require the target to carry these">
-		<attr name="any_of" type="list" enum="ESpell" desc="Required: any present (unaffect form)"/>
-		<attr name="all_of" type="list" enum="ESpell" desc="Required: all present (unaffect form)"/>
+		<child tag="room_flags"/>
+		<child tag="mob_flags"/>
+		<child tag="extra_flags"/>
 		<child tag="align"/>
 		<child tag="affect_flags"/>
 	</tag>
 
-	<!-- Condition flag-tags (children of blocking / required). affect_flags is typed
-	     (EAffect is registered); room_flags / mob_flags / align stay untyped until ERoomFlag / EMobFlag /
-	     EAlign get value->name maps (a separate task; the boot lint tracks them). -->
+	<!-- Condition flag-tag (child of blocking / required). -->
 	<tag name="affect_flags" desc="AFF bits gating the cast">
 		<attr name="val" type="flagset" enum="EAffect" desc="EAffect (AFF) flag set"/>
 	</tag>

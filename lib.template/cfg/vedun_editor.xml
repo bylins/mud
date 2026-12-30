@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Vedun editor settings. Read at boot; "reload vedun" rereads them.
+
+  lists inline_limit: a value list longer than this is not printed at a value prompt;
+    "?" pages it instead.
+
+  estimate: what "e) estimate" in the editor shows for a spell or an affect.
+    spread: the typical range shown next to a mean is the mean -/+ this many standard deviations
+      of the cast noise (1 = about two casts in three fall inside).
+    profile: one column of casters, by the spell's key stat and key skill.
+    chain: inputs assumed for an action whose formula starts from an earlier action's result
+      (action base=...): amounts for base damage, points and tag; affect counts for base affects
+      and dispelled (each affect as strong as one cast by the column's caster).
+    affect_roll: the potency roll used for an affect that has no spell of the same name, and for
+      the strength of the affects a dispel is measured against. Same grammar as a spell's
+      potency_roll.
+-->
+<vedun_editor>
+	<lists inline_limit="100"/>
+	<estimate spread="1">
+		<profile stat="25" skill="80"/>
+		<profile stat="50" skill="200"/>
+		<profile stat="75" skill="400"/>
+		<chain amounts="200|500|1000" affects="1|3|5"/>
+		<affect_roll>
+			<base_skill low_skill_bonus="1" hi_skill_bonus="7"/>
+			<base_stat threshold="0" weight="18"/>
+		</affect_roll>
+	</estimate>
+</vedun_editor>
