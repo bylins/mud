@@ -159,7 +159,7 @@
 	</affect>
 	<affect id="kHorse" />
 	<affect id="kNoFlee">
-		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfEntanglement|kAfDebuff" />
+		<flags val="kAfBattledec|kAfPulsedec|kAfDispellable|kAfCurable|kAfDebuff" />
 	</affect>
 	<affect id="kSingleLight" />
 	<affect id="kHolyLight">
