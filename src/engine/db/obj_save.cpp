@@ -732,12 +732,7 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 	}
 
 	// Проверить вес фляг и т.п.
-	if (object->get_type() == EObjType::kLiquidContainer
-		|| object->get_type() == EObjType::kFountain) {
-		if (object->get_weight() < object->GetValue(ObjVal::EValueKey::kLiquidCurrent)) {
-			object->set_weight(object->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 5);
-		}
-	}
+	obj_values::FitLiquidWeight(*object);
 	// проставляем имя жидкости
 	if (object->get_type() == EObjType::kLiquidContainer) {
 		name_from_drinkcon(object.get());

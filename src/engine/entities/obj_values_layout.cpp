@@ -400,6 +400,16 @@ void RestoreSlotKeys(CObjectPrototype &obj, const CObjectPrototype &proto) {
 	}
 }
 
+void FitLiquidWeight(CObjectPrototype &obj) {
+	if (obj.get_type() != EObjType::kLiquidContainer && obj.get_type() != EObjType::kFountain) {
+		return;
+	}
+	const int current = obj.GetValue(EKey::kLiquidCurrent);
+	if (obj.get_weight() < current) {
+		obj.set_weight(current + 5);
+	}
+}
+
 void NoteLoadedConversion(const ObjVnum vnum, SlotConversion conversion) {
 	if (!conversion.changed) {
 		return;

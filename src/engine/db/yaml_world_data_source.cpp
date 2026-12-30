@@ -2289,13 +2289,6 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 
 			// Physical properties
 			obj_ptr->set_weight(GetInt(root, "weight", 0));
-			if (obj_ptr->get_type() == EObjType::kLiquidContainer || obj_ptr->get_type() == EObjType::kFountain)
-			{
-				if (obj_ptr->get_weight() < obj_ptr->GetValue(ObjVal::EValueKey::kLiquidCurrent))
-				{
-					obj_ptr->set_weight(obj_ptr->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 5);
-				}
-			}
 			obj_ptr->set_cost(GetInt(root, "cost", 0));
 			obj_ptr->set_rent_off(GetInt(root, "rent_off", 0));
 			obj_ptr->set_rent_on(GetInt(root, "rent_on", 0));
@@ -2504,6 +2497,7 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 				conversion.changed = true;
 				obj_values::NoteLoadedConversion(vnum, conversion);
 			}
+			obj_values::FitLiquidWeight(*obj_ptr);
 
 			// Extra descriptions
 			if (root["extra_descriptions"] && root["extra_descriptions"].IsSequence())

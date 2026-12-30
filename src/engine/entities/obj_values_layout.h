@@ -91,6 +91,10 @@ constexpr ObjVal::EValueKey kFirstSlotKey = ObjVal::EValueKey::kBurnHours;
 // carries and PROTO has; the ValN of the record are converted after this and override them.
 void RestoreSlotKeys(CObjectPrototype &obj, const CObjectPrototype &proto);
 
+// A drink container or a fountain must weigh more than it holds: a lighter one gets the weight of its
+// contents + 5. Call it once the values are all set, after the old slots are converted.
+void FitLiquidWeight(CObjectPrototype &obj);
+
 // The world loaders parse in parallel, and the conversions they did are logged and their zones queued
 // for saving later, at boot (ConvertObjValues). Safe to call from any thread.
 void NoteLoadedConversion(ObjVnum vnum, SlotConversion conversion);

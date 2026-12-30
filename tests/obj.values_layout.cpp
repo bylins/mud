@@ -539,6 +539,21 @@ TEST(ObjValuesLayout, OldSlotsOfAPrototypeComeBackFromItsKeys) {
 	EXPECT_EQ(3, slots[3].value_or(-100));
 }
 
+// A drink weighs more than it holds; the check reads the key, so it runs after the values are set.
+TEST(ObjValuesLayout, ADrinkLighterThanItsContentsGetsHeavier) {
+	const auto flask = MakeObj(EObjType::kLiquidContainer);
+	flask->set_weight(1);
+	flask->SetValue(EKey::kLiquidCurrent, 10);
+	obj_values::FitLiquidWeight(*flask);
+	EXPECT_EQ(15, flask->get_weight());
+
+	const auto stone = MakeObj(EObjType::kOther);
+	stone->set_weight(1);
+	stone->SetValue(EKey::kLiquidCurrent, 10);
+	obj_values::FitLiquidWeight(*stone);
+	EXPECT_EQ(1, stone->get_weight());
+}
+
 }  // namespace obj_values_layout_test
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

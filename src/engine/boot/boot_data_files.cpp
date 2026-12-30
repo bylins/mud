@@ -732,13 +732,6 @@ void ObjectFile::parse_object(const int nr) {
 	tobj->set_rent_off(t[2]);
 	tobj->set_rent_on(t[3]);
 
-	// check to make sure that weight of containers exceeds curr. quantity
-	if (tobj->get_type() == EObjType::kLiquidContainer
-		|| tobj->get_type() == EObjType::kFountain) {
-		if (tobj->get_weight() < tobj->GetValue(ObjVal::EValueKey::kLiquidCurrent)) {
-			tobj->set_weight(tobj->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 5);
-		}
-	}
 	tobj->unset_extraflag(EObjFlag::kTransformed); //от шаловливых ручек
 	tobj->unset_extraflag(EObjFlag::kTicktimer);
 
@@ -815,6 +808,7 @@ void ObjectFile::parse_object(const int nr) {
 			case '$':
 			case '#':
 				obj_values::NoteLoadedConversion(nr, obj_values::ConvertOldSlots(*tobj, old_slots, nullptr));
+				obj_values::FitLiquidWeight(*tobj);
 				check_object(tobj);        // Anton Gorev (2015/12/29): do we need the result of this check?
 				if (tobj->has_flag(EObjFlag::kZonedecay)
 					|| tobj->has_flag(EObjFlag::kRepopDecay))

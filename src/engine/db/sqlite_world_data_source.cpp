@@ -2176,14 +2176,7 @@ LoadedObject SqliteWorldDataSource::LoadObjectRow(sqlite3_stmt *stmt)
 
 	// Physical properties
 	obj->set_weight(sqlite3_column_int(stmt, 16));
-	// Match Legacy: weight of containers must exceed current quantity
-	if (obj->get_type() == EObjType::kLiquidContainer || obj->get_type() == EObjType::kFountain)
-	{
-		if (obj->get_weight() < obj->GetValue(ObjVal::EValueKey::kLiquidCurrent))
-		{
-			obj->set_weight(obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) + 5);
-		}
-	}
+	// The drink weight is fitted once the values are set: LoadObjectExtraValues, ConvertObjectOldSlots.
 	obj->set_cost(sqlite3_column_int(stmt, 17));
 	obj->set_rent_off(sqlite3_column_int(stmt, 18));
 	obj->set_rent_on(sqlite3_column_int(stmt, 19));
@@ -2484,6 +2477,7 @@ void SqliteWorldDataSource::LoadObjectExtraValues()
 			}
 		}
 		obj_proto[rnum]->init_values_from_file(body);
+		obj_values::FitLiquidWeight(*obj_proto[rnum]);
 		loaded++;
 	}
 	sqlite3_finalize(stmt);
@@ -2502,6 +2496,7 @@ void SqliteWorldDataSource::ConvertObjectOldSlots()
 		}
 		const auto old_slots = obj_values::PrototypeSlots(slots[0], slots[1], slots[2], slots[3]);
 		obj_values::NoteLoadedConversion(vnum, obj_values::ConvertOldSlots(*obj_proto[rnum], old_slots, nullptr));
+		obj_values::FitLiquidWeight(*obj_proto[rnum]);
 	}
 	m_old_object_slots.clear();
 }
