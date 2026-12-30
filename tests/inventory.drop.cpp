@@ -4,18 +4,21 @@
 #include <string>
 #include <vector>
 
+#include "engine/ui/cmd/do_get.h"
 #include "engine/core/obj_handler.h"
 #include "engine/db/db.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
+#include "engine/network/descriptor_data.h"
 #include "engine/ui/cmd/do_drop.h"
 #include "engine/ui/cmd/do_give.h"
 #include "engine/ui/cmd/do_employ.h"
 #include "engine/ui/cmd/do_equip.h"
 #include "engine/ui/cmd/do_remove.h"
 #include "gameplay/mechanics/auto_bag.h"
+#include "gameplay/mechanics/inventory.h"
 #include "engine/ui/cmd/do_put.h"
 #include "utils/utils.h"
 
@@ -92,6 +95,32 @@ class DropFromBagTest : public ::testing::Test {
 		DoDrop(&player, args.data(), 0, 0);
 	}
 };
+
+TEST_F(DropFromBagTest, RejectedDepotItemsAreSkippedAndNotCountedAsStored) {
+	DescriptorData descriptor;
+	descriptor.output = descriptor.small_outbuf;
+	player.desc = &descriptor;
+
+	const auto previous_depot = system_obj::PERS_CHEST_RNUM;
+	system_obj::PERS_CHEST_RNUM = bag->get_rnum();
+	for (int i = 0; i < 3; ++i) {
+		auto *knife = Make("нож");
+		knife->set_extra_flag(EObjFlag::kDecay);
+		PlaceObjToInventory(knife, &player);
+	}
+
+	for (std::string args : {"все.нож сундук", "3 нож сундук"}) {
+		descriptor.bufspace = kSmallBufsize - 1;
+		descriptor.bufptr = 0;
+		*descriptor.output = '\0';
+		do_put(&player, args.data(), 0, 0);
+		const std::string output(descriptor.output);
+		EXPECT_NE(output.find("Положено 0 из 3. Пропущено 3."), std::string::npos) << output;
+		EXPECT_EQ(IS_CARRYING_N(&player), 4);
+	}
+	system_obj::PERS_CHEST_RNUM = previous_depot;
+	player.desc = nullptr;
+}
 
 TEST_F(DropFromBagTest, DirectTransferKeepsInventoryAndUpdatesWeight) {
 	auto *item = Pack();
@@ -441,5 +470,67 @@ TEST_F(BagActionsTest, WrongTypeOrMissingBagCannotConsumeLoosePotion) {
 	EXPECT_EQ(wrong, bag->get_contains());
 	EXPECT_EQ(&player, loose->get_carried_by());
 	EXPECT_EQ(nullptr, GET_EQ(&player, EEquipPos::kHold));
+}
+
+class BagBatchTest : public BagTransferTest {
+ protected:
+	void Get(std::string args) { do_get(&player, args.data(), 0, 0); }
+	void Put(std::string args) { do_put(&player, args.data(), 0, 0); }
+
+	void PrepareKnives() {
+		player.set_level(kLvlImmortal);
+		for (int i = 0; i < 3; ++i) {
+			Pack()->set_wear_flags(to_underlying(EWearFlag::kTake));
+		}
+	}
+};
+
+TEST_F(BagBatchTest, RejectsZeroAndAllWithCountBeforeMovingAnything) {
+	PrepareKnives();
+	Get("2 все.нож сундук");
+	Get("1 all сундук");
+	EXPECT_EQ(bag->get_weight(), 8);
+	Get("все.нож сундук");
+	EXPECT_EQ(bag->get_weight(), 2);
+	Put("0 все.нож сундук");
+	Put("2 все.нож сундук");
+	Put("1 all сундук");
+	EXPECT_EQ(bag->get_contains(), nullptr);
+}
+
+TEST_F(BagBatchTest, ContainerOrdinalIsAppliedOnce) {
+	PrepareKnives();
+	auto *first = bag->get_contains();
+	Get("2 2.нож сундук");
+	EXPECT_EQ(bag->get_contains(), first);
+	EXPECT_EQ(first->get_next_content(), nullptr);
+	EXPECT_EQ(bag->get_weight(), 4);
+}
+
+TEST_F(BagBatchTest, InventoryOrdinalIsAppliedOnce) {
+	PrepareKnives();
+	Get("все.нож сундук");
+	ASSERT_EQ(bag->get_contains(), nullptr);
+	Put("2 2.нож сундук");
+	EXPECT_EQ(bag->get_weight(), 6);
+}
+
+TEST_F(BagBatchTest, RoomSelectionSkipsDeniedItemWithoutTakingExtraItems) {
+	player.set_level(kLvlImmortal);
+	for (int i = 0; i < 4; ++i) {
+		auto *knife = Make("нож");
+		knife->set_wear_flags(to_underlying(EWearFlag::kTake));
+		PlaceObjToRoom(knife, player.in_room);
+	}
+	auto &items = world[player.in_room]->contents;
+	ASSERT_EQ(items.size(), 4u);
+	auto *denied = items.front();
+	auto *outside = items.back();
+	denied->set_wear_flags(0);
+	Get("3 нож в сундук");
+	EXPECT_EQ(bag->get_weight(), 6);
+	EXPECT_EQ(items.size(), 2u);
+	EXPECT_EQ(denied->get_in_room(), player.in_room);
+	EXPECT_EQ(outside->get_in_room(), player.in_room);
 }
 }  // namespace

@@ -65,16 +65,19 @@ bool ItemSelection::Parse(CharData *ch, const char *argument, std::string &remai
 	return true;
 }
 
-std::vector<ObjData::shared_ptr> ItemSelection::Collect(CharData *ch, ObjData *first) const {
+namespace {
+template <typename Next>
+std::vector<ObjData::shared_ptr> CollectItems(CharData *ch, const ItemSelection &request, Next next) {
 	// Сохраняем выбор до первого триггера: он может изменить и следующий элемент списка.
 	std::vector<ObjData::shared_ptr> selected;
-	auto what = name;
-	int remaining = amount ? amount : 1;
+	auto what = request.name;
+	const auto mode = request.mode;
+	int remaining = request.amount ? request.amount : 1;
 	int ordinal = mode == kFindIndiv ? get_number(what) : 1;
 	if (ordinal < 1 || what.empty()) {
 		return selected;
 	}
-	for (auto *obj = first; obj; obj = obj->get_next_content()) {
+	while (auto *obj = next()) {
 		if (obj->get_extracted_list() || !sight::CanSeeObj(ch, obj)) {
 			continue;
 		}
@@ -93,6 +96,23 @@ std::vector<ObjData::shared_ptr> ItemSelection::Collect(CharData *ch, ObjData *f
 		}
 	}
 	return selected;
+}
+}  // namespace
+
+std::vector<ObjData::shared_ptr> ItemSelection::Collect(CharData *ch, ObjData *first) const {
+	return CollectItems(ch, *this, [&]() {
+		auto *item = first;
+		if (first) {
+			first = first->get_next_content();
+		}
+		return item;
+	});
+}
+
+std::vector<ObjData::shared_ptr> ItemSelection::CollectInRoom(CharData *ch) const {
+	const auto &items = world[ch->in_room]->contents;
+	auto it = items.begin();
+	return CollectItems(ch, *this, [&]() { return it == items.end() ? nullptr : *it++; });
 }
 
 int CAN_CARRY_N(const CharData *ch) {
