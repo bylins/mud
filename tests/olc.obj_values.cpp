@@ -97,6 +97,50 @@ TEST_F(OeditValues, ATypeChangeDropsTheValuesOfTheOldType) {
 	EXPECT_FALSE(Obj()->HasValue(EKey::kAttackType));
 }
 
+TEST_F(OeditValues, OnlyANumberChangesAValue) {
+	Obj()->SetValue(EKey::kDiceCount, 3);
+	Type("O");
+	Type("1");    // DICE_COUNT
+	Type("abc");
+	EXPECT_EQ(3, Obj()->GetValue(EKey::kDiceCount)) << "not a number: refused";
+	EXPECT_EQ(OEDIT_VALUE_INPUT, d_.olc->mode) << "and asked again";
+	Type("");
+	EXPECT_EQ(3, Obj()->GetValue(EKey::kDiceCount)) << "an empty line leaves the value";
+	EXPECT_EQ(OEDIT_VALUES_MENU, d_.olc->mode);
+	EXPECT_EQ(0, d_.olc->value) << "and nothing counts as modified";
+}
+
+// The content menus offer 0 as "exit".
+TEST_F(OeditValues, ZeroLeavesABooksContent) {
+	Obj()->set_type(EObjType::kBook);
+	Obj()->SetValue(EKey::kBookContent, 5);
+	Type("O");
+	Type("2");    // BOOK_CONTENT
+	Type("0");
+	EXPECT_EQ(5, Obj()->GetValue(EKey::kBookContent));
+	EXPECT_EQ(OEDIT_VALUES_MENU, d_.olc->mode);
+}
+
+// The content is a spell, skill, recipe or feat by the kind: a new kind asks for it again.
+TEST_F(OeditValues, ANewBookKindAsksForTheContent) {
+	Obj()->set_type(EObjType::kBook);
+	Obj()->SetValue(EKey::kBookContent, 5);
+	Type("O");
+	Type("1");    // BOOK_KIND
+	Type(std::to_string(EBook::kSkill));
+	EXPECT_EQ(EBook::kSkill, Obj()->GetValue(EKey::kBookKind));
+	EXPECT_FALSE(Obj()->HasValue(EKey::kBookContent)) << "the spell number means nothing for a skill book";
+	EXPECT_EQ(OEDIT_VALUE_INPUT, d_.olc->mode) << "the content is asked for";
+	Type("0");
+	EXPECT_EQ(OEDIT_VALUES_MENU, d_.olc->mode);
+
+	Obj()->SetValue(EKey::kBookContent, 5);
+	Type("1");
+	Type(std::to_string(EBook::kSkill));
+	EXPECT_EQ(5, Obj()->GetValue(EKey::kBookContent)) << "the same kind keeps it";
+	EXPECT_EQ(OEDIT_VALUES_MENU, d_.olc->mode);
+}
+
 TEST_F(OeditValues, ATypeWithoutValuesHasNoMenu) {
 	Obj()->set_type(EObjType::kOther);
 	Type("O");

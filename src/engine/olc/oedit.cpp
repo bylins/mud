@@ -42,6 +42,11 @@
 #include <fmt/format.h>
 
 #include <array>
+#include <cctype>
+#include <cerrno>
+#include <cstdlib>
+#include <limits>
+#include <optional>
 #include <vector>
 
 // * External variable declarations.
@@ -871,6 +876,33 @@ void ParseValuesMenu(DescriptorData *d, char *arg) {
 	PromptValue(d, *values[choice - 1]);
 }
 
+bool IsBlank(const char *arg) {
+	while (*arg && isspace(static_cast<unsigned char>(*arg))) {
+		++arg;
+	}
+	return *arg == '\0';
+}
+
+// The number a builder typed; nullopt -- not a number.
+std::optional<int> ParseNumber(const char *arg) {
+	char *end = nullptr;
+	errno = 0;
+	const long number = strtol(arg, &end, 10);
+	while (*end && isspace(static_cast<unsigned char>(*end))) {
+		++end;
+	}
+	if (end == arg || *end || errno == ERANGE
+		|| number < std::numeric_limits<int>::min() || number > std::numeric_limits<int>::max()) {
+		return std::nullopt;
+	}
+	return static_cast<int>(number);
+}
+
+// The spell, skill and feat menus offer 0 as "exit": there 0 leaves the value as it is.
+bool ZeroMeansExit(const ValueSpec &spec) {
+	return spec.input == EValueInput::kSpell || spec.input == EValueInput::kBookContent;
+}
+
 void ParseValueInput(DescriptorData *d, char *arg) {
 	const auto values = EditableValues(OLC_OBJ(d));
 	const int index = d->olc->value_index;
@@ -879,12 +911,25 @@ void ParseValueInput(DescriptorData *d, char *arg) {
 		return;
 	}
 	const auto &spec = *values[index];
-	const int number = atoi(arg);
+	// An empty line leaves the value as it is.
+	const auto parsed = ParseNumber(arg);
+	if (IsBlank(arg) || (parsed == 0 && ZeroMeansExit(spec))) {
+		ShowValuesMenu(d);
+		return;
+	}
+	if (!parsed) {
+		SendMsgToChar("Нужно число.\r\n", d->character.get());
+		PromptValue(d, spec);
+		return;
+	}
+	const int number = *parsed;
 	if (const auto error = CheckValue(OLC_OBJ(d), spec, number); !error.empty()) {
 		SendMsgToChar(error + "\r\n", d->character.get());
 		PromptValue(d, spec);
 		return;
 	}
+	const bool book_kind_changed = spec.key == ObjVal::EValueKey::kBookKind
+		&& number != OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kBookKind);
 	if (number != 0) {
 		OLC_OBJ(d)->SetValue(spec.key, number);
 	} else {
@@ -897,6 +942,18 @@ void ParseValueInput(DescriptorData *d, char *arg) {
 					  "надеемся, вы знаете, что делаете.\r\n", d->character.get());
 	}
 	OLC_VAL(d) = 1;    // something has been modified
+	if (book_kind_changed) {
+		// The content is a number of a spell, skill, recipe or feat by the kind: the old one means
+		// something else now.
+		OLC_OBJ(d)->RemoveValue(ObjVal::EValueKey::kBookContent);
+		for (size_t i = 0; i < values.size(); ++i) {
+			if (values[i]->key == ObjVal::EValueKey::kBookContent) {
+				d->olc->value_index = static_cast<int>(i);
+				PromptValue(d, *values[i]);
+				return;
+			}
+		}
+	}
 	ShowValuesMenu(d);
 }
 
