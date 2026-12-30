@@ -25,6 +25,7 @@
 #include "gameplay/clans/house.h"
 #include "gameplay/mechanics/liquid.h"
 #include "engine/db/obj_prototypes.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/ui/color.h"
 #include "engine/ui/table_wrapper.h"   // issue #3980: аффекты печатаются таблицей
 #include "gameplay/statistics/mob_stat.h"
@@ -1090,7 +1091,15 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			break;
 
 		default:
-			// issue #4489: a type with no layout carries no values.
+			// issue #4489: a type with no case of its own (bandage, enchant, craft material, magic
+			// component) shows the keys it has by name, in the order of its layout.
+			if (const auto *layout = obj_values::FindLayout(j->get_type())) {
+				for (const auto key : layout->keys) {
+					if (const auto value = j->FindValue(key)) {
+						line += fmt::format("{}{}: [{}]", line.empty() ? "" : " ", obj_values::KeyName(key), *value);
+					}
+				}
+			}
 			break;
 	}
 	if (!line.empty()) {
