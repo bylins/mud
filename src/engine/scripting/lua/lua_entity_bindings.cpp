@@ -34,6 +34,7 @@
 #include "gameplay/mechanics/damage.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/follow.h"
+#include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/minions.h"
@@ -266,6 +267,10 @@ bool GetLuaDirection(const sol::object &value, int &dir)
 
 	auto direction = value.as<std::string>();
 	dir = search_block(direction.data(), dirs, false);
+	if (dir < 0)
+	{
+		dir = search_block(direction.data(), dirs_rus, false);
+	}
 	return dir >= 0 && dir < EDirection::kMaxDirNum;
 }
 
@@ -377,6 +382,47 @@ CharData *GetCharLeader(const LuaEntityHandle &handle)
 {
 	auto *ch = ResolveChar(handle);
 	return ch && ch->has_master() ? ch->get_master() : nullptr;
+}
+
+sol::object CharSetLeader(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &handle,
+	const sol::object &leader_object)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	if (!leader_object.valid() || leader_object == sol::lua_nil)
+	{
+		if (ch->has_master())
+		{
+			follow::StopFollower(ch, follow::kSfEmpty);
+		}
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	auto *new_leader = GetLuaCharFromObject(leader_object, runtime);
+	if (!new_leader)
+	{
+		LogLuaApiError(runtime, "ch:setLeader: invalid leader");
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	if (new_leader == ch || follow::CircleFollow(ch, new_leader))
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	if (ch->has_master())
+	{
+		follow::StopFollower(ch, follow::kSfEmpty);
+	}
+	group::RemoveGroupFlags(ch);
+	for (auto *f : ch->followers)
+	{
+		group::RemoveGroupFlags(f);
+	}
+	follow::AddFollower(new_leader, ch);
+	return ch->get_master() == new_leader
+		? BuildCharView(lua, new_leader, runtime)
+		: sol::make_object(lua, sol::lua_nil);
 }
 
 int GetCharHp(const LuaEntityHandle &handle)
@@ -1708,7 +1754,32 @@ bool SetRoomExit(const LuaRoomView &view, const sol::object &direction, const so
 	if (flags.is<std::string>())
 	{
 		const auto value = flags.as<std::string>();
-		asciiflag_conv(value.c_str(), &exit->exit_info);
+		bool names_valid = true;
+		bool any_name = false;
+		for (const auto &token : utils::Split(value, '|'))
+		{
+			auto name = token;
+			utils::Trim(name);
+			if (name.empty() || !ext_search_block(name.c_str(), exit_bits, false))
+			{
+				names_valid = false;
+				break;
+			}
+			any_name = true;
+		}
+		if (names_valid && any_name)
+		{
+			for (const auto &token : utils::Split(value, '|'))
+			{
+				auto name = token;
+				utils::Trim(name);
+				exit->exit_info.set(static_cast<EExitFlag>(ext_search_block(name.c_str(), exit_bits, false)));
+			}
+		}
+		else
+		{
+			asciiflag_conv(value.c_str(), &exit->exit_info);
+		}
 	}
 
 	const sol::object to_room = table["toRoom"];
@@ -2470,6 +2541,13 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		if (key == "leader")
 		{
 			return BuildCharView(lua, GetCharLeader(handle), runtime);
+		}
+		if (key == "setLeader")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object,
+				sol::object leader) {
+				return CharSetLeader(lua, runtime, handle, leader);
+			}));
 		}
 		if (key == "isNpc")
 		{

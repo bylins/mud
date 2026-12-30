@@ -9,6 +9,8 @@
 #include "engine/entities/obj_data.h"
 #include "gameplay/classes/classes_constants.h"
 #include "gameplay/clans/house.h"
+#include "gameplay/core/constants.h"
+#include "gameplay/core/entity_names.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/magic/magic_temp_spells.h"
 #include "gameplay/magic/spells.h"
@@ -135,24 +137,91 @@ sol::object CharStatistic(sol::state &lua, LuaRuntimeContext runtime, CharData *
 	return sol::make_object(lua, static_cast<double>(value));
 }
 
-sol::object CharHasMobFlag(sol::state &lua, LuaRuntimeContext runtime, CharData *ch, const sol::object &name)
+template <typename Flag>
+bool ResolveCharFlagName(const std::string &name, Flag &flag, const char *const *flag_names)
 {
-	if (!name.is<std::string>())
-	{
-		FieldsApiError(runtime, "ch:hasMobFlag: flag name must be a string");
-		return FieldsNil(lua);
-	}
-	EMobFlag flag;
 	try
 	{
-		flag = ITEM_BY_NAME<EMobFlag>(name.as<std::string>());
+		flag = ITEM_BY_NAME<Flag>(name);
+		return true;
 	}
 	catch (const std::out_of_range &)
 	{
-		FieldsApiError(runtime, "ch:hasMobFlag: unknown flag '" + name.as<std::string>() + "'");
+	}
+	const auto flag_value = ext_search_block(name.c_str(), flag_names, false);
+	if (!flag_value)
+	{
+		return false;
+	}
+	flag = static_cast<Flag>(flag_value);
+	return true;
+}
+
+template <typename Flag>
+sol::object CharHasFlag(sol::state &lua, LuaRuntimeContext runtime, CharData *ch, const sol::object &name,
+	const char *const *flag_names, const char *method)
+{
+	const std::string method_name = method;
+	if (!name.is<std::string>())
+	{
+		FieldsApiError(runtime, method_name + ": flag name must be a string");
+		return FieldsNil(lua);
+	}
+	const auto flag_name = name.as<std::string>();
+	Flag flag;
+	if (!ResolveCharFlagName(flag_name, flag, flag_names))
+	{
+		FieldsApiError(runtime, method_name + ": unknown flag '" + flag_name + "'");
 		return FieldsNil(lua);
 	}
 	return sol::make_object(lua, ch->IsFlagged(flag));
+}
+
+sol::object CharHasMobFlag(sol::state &lua, LuaRuntimeContext runtime, CharData *ch, const sol::object &name)
+{
+	return CharHasFlag<EMobFlag>(lua, runtime, ch, name, action_bits, "ch:hasMobFlag");
+}
+
+sol::object CharHasNpcFlag(sol::state &lua, LuaRuntimeContext runtime, CharData *ch, const sol::object &name)
+{
+	return CharHasFlag<ENpcFlag>(lua, runtime, ch, name, function_bits, "ch:hasNpcFlag");
+}
+
+template <typename Flag>
+sol::object CharSetFlag(sol::state &lua, LuaRuntimeContext runtime, CharData *ch,
+	const sol::object &name, const sol::object &value, const char *method, const char *const *flag_names)
+{
+	const std::string method_name = method;
+	if (!name.is<std::string>())
+	{
+		FieldsApiError(runtime, method_name + ": flag name must be a string");
+		return FieldsNil(lua);
+	}
+	if (!value.is<bool>())
+	{
+		FieldsApiError(runtime, method_name + ": flag value must be a boolean");
+		return FieldsNil(lua);
+	}
+	Flag flag;
+	auto flag_name = name.as<std::string>();
+	if (!ResolveCharFlagName(flag_name, flag, flag_names))
+	{
+		FieldsApiError(runtime, method_name + ": unknown flag '" + flag_name + "'");
+		return FieldsNil(lua);
+	}
+	if (!ch->IsNpc())
+	{
+		return sol::make_object(lua, false);
+	}
+	if (value.as<bool>())
+	{
+		ch->SetFlag(flag);
+	}
+	else
+	{
+		ch->UnsetFlag(flag);
+	}
+	return sol::make_object(lua, true);
 }
 
 // Роли моба (DG %mob.role%): только настоящие роли, kUndefined и kTotal ролью не считаются.
@@ -161,12 +230,24 @@ bool CharRoleByName(const std::string &name, EMobClass &out)
 	try
 	{
 		out = ITEM_BY_NAME<EMobClass>(name);
+		if (out != EMobClass::kUndefined && out != EMobClass::kTotal)
+		{
+			return true;
+		}
 	}
 	catch (const std::out_of_range &)
 	{
-		return false;
 	}
-	return out != EMobClass::kUndefined && out != EMobClass::kTotal;
+	for (auto role = EMobClass::kBoss; role < EMobClass::kTotal; ++role)
+	{
+		const auto &display_name = entity_names::FindMobClassName(NAME_BY_ITEM<EMobClass>(role));
+		if (!display_name.empty() && utils::IsEquivalent(name, display_name))
+		{
+			out = role;
+			return true;
+		}
+	}
+	return false;
 }
 
 sol::object CharRoles(sol::state &lua, CharData *ch)
@@ -411,6 +492,26 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 	{
 		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &name, const sol::object &) {
 			return CharHasMobFlag(lua, runtime, ch, name);
+		});
+	}
+	if (key == "hasNpcFlag")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &name, const sol::object &) {
+			return CharHasNpcFlag(lua, runtime, ch, name);
+		});
+	}
+	if (key == "setMobFlag")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &name,
+			const sol::object &value) {
+			return CharSetFlag<EMobFlag>(lua, runtime, ch, name, value, "ch:setMobFlag", action_bits);
+		});
+	}
+	if (key == "setNpcFlag")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &name,
+			const sol::object &value) {
+			return CharSetFlag<ENpcFlag>(lua, runtime, ch, name, value, "ch:setNpcFlag", function_bits);
 		});
 	}
 	if (key == "roles")
