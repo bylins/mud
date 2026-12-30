@@ -22,11 +22,14 @@
 #include "engine/ui/cmd/do_follow.h"
 #include "engine/ui/interpreter.h"
 #include "engine/core/target_resolver.h"
+#include "gameplay/abilities/feats.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/core/experience.h"
 #include "gameplay/economics/currencies.h"
+#include "gameplay/fight/common.h"
 #include "gameplay/fight/fight_constants.h"
 #include "gameplay/fight/fight.h"
+#include "gameplay/fight/fight_hit.h"
 #include "gameplay/mechanics/damage.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/follow.h"
@@ -36,6 +39,7 @@
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/magic/magic_utils.h"
 #include "gameplay/magic/spells.h"
+#include "gameplay/skills/protect.h"
 #include "gameplay/skills/skills.h"
 #include "utils/grammar/gender.h"
 #include "utils/utils.h"
@@ -208,6 +212,16 @@ bool GetLuaTurnValue(const sol::object &value, bool &enabled)
 
 bool GetLuaFeatId(const sol::object &value, EFeat &feat_id)
 {
+	if (value.is<std::string>())
+	{
+		const auto feat_name = value.as<std::string>();
+		if (feat_name.empty())
+		{
+			return false;
+		}
+		feat_id = FixNameAndFindFeatId(feat_name);
+		return feat_id != EFeat::kUndefined;
+	}
 	if (!value.is<int>())
 	{
 		return false;
@@ -1001,6 +1015,40 @@ bool CharCanGetSpell(const LuaEntityHandle &handle, const sol::object &spell)
 	auto *ch = ResolveChar(handle);
 	ESpell spell_id = ESpell::kUndefined;
 	return ch && GetLuaSpellId(spell, spell_id) && CanGetSpell(ch, spell_id);
+}
+
+bool CharCanGetFeat(const LuaEntityHandle &handle, const sol::object &feat)
+{
+	auto *ch = ResolveChar(handle);
+	EFeat feat_id = EFeat::kUndefined;
+	return ch && GetLuaFeatId(feat, feat_id) && CanGetFeat(ch, feat_id);
+}
+
+bool CharAttack(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &target)
+{
+	auto *ch = ResolveChar(handle);
+	auto *victim = GetLuaCharFromObject(target, runtime);
+	if (!ch || !victim || victim == ch || ch->IsFlagged(EMobFlag::kNoFight)
+		|| AFF_FLAGGED(ch, EAffect::kCharmed))
+	{
+		return false;
+	}
+
+	if (ch->GetEnemy())
+	{
+		if (victim == ch->GetEnemy())
+		{
+			return false;
+		}
+		victim = TryToFindProtector(victim, ch);
+		stop_fighting(ch, 2);
+		SetFighting(ch, victim);
+		SetWait(ch, 2, true);
+		return true;
+	}
+
+	hit(ch, victim, ESkill::kUndefined, fight::kMainHand);
+	return true;
 }
 
 bool CharFeat(const LuaEntityHandle &handle, const sol::object &feat, const sol::object &value)
@@ -2497,6 +2545,12 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return CharCanSee(runtime, handle, target);
 			}));
 		}
+		if (key == "attack")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object target) {
+				return CharAttack(runtime, handle, target);
+			}));
+		}
 		if (key == "enemy")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
@@ -2573,6 +2627,12 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object spell) {
 				return CharCanGetSpell(handle, spell);
+			}));
+		}
+		if (key == "canGetFeat")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object feat) {
+				return CharCanGetFeat(handle, feat);
 			}));
 		}
 		if (key == "feat")

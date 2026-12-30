@@ -157,6 +157,20 @@ bool ZoneDeleteDungeon(LuaRuntimeContext runtime, ZoneVnum zone_vnum)
 	return true;
 }
 
+bool ZoneReset(LuaRuntimeContext runtime, ZoneVnum zone_vnum)
+{
+	const auto rnum = ZonesFindRnum(zone_vnum);
+	if (rnum == kNoZone)
+	{
+		return ZonesApiError(runtime, fmt::format("zone:reset: unknown zone {}", zone_vnum));
+	}
+	UniqueList<ZoneRnum> zone_repop_list;
+	zone_repop_list.push_back(rnum);
+	DecayObjectsOnRepop(zone_repop_list);
+	ResetZone(rnum);
+	return true;
+}
+
 } // namespace
 
 void AddZoneDungeonMembers(sol::state &lua, LuaRuntimeContext runtime, sol::table &zone, ZoneVnum zone_vnum)
@@ -196,6 +210,9 @@ void AddZoneDungeonMembers(sol::state &lua, LuaRuntimeContext runtime, sol::tabl
 	};
 	zone["deleteDungeon"] = [runtime, zone_vnum](sol::object) {
 		return ZoneDeleteDungeon(runtime, zone_vnum);
+	};
+	zone["reset"] = [runtime, zone_vnum](sol::object) {
+		return ZoneReset(runtime, zone_vnum);
 	};
 }
 

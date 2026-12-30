@@ -194,7 +194,7 @@ TEST_F(LuaTriggerExecTest, MobExecInheritsContextAndChildFalseDoesNotStopParent)
 		local ok = ctx.owner.uid == 910001
 			and ctx.actor.uid == 910002 and ctx.victim.uid == 910003
 			and ctx.object.id == )") + std::to_string(object_id_) + R"(
-			and ctx.command == "say" and ctx.argument == "hello"
+			and ctx.command == "say" and #ctx.argument == 1 and ctx.argument[1] == "hello"
 		mud.world.set(77, "inherited", ok and 41 or 13)
 		return false
 	)");

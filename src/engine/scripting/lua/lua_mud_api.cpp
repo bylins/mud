@@ -16,6 +16,7 @@
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/scripting/dg_scripts.h"
+#include "engine/ui/interpreter.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/fight/pk.h"
@@ -35,6 +36,7 @@
 #include <map>
 #include <optional>
 #include <sstream>
+#include <cstring>
 #include <charconv>
 
 namespace lua_scripting {
@@ -1387,6 +1389,25 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	mud["whatIs"] = [&lua](const sol::object &value) -> sol::object {
 		return WhatIsLuaUid(lua, value);
+	};
+	mud["findCommand"] = [&lua](const sol::object &value) -> sol::object {
+		if (!value.is<std::string>())
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		const auto text = value.as<std::string>();
+		if (text.empty())
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		for (int cmd = 0; *cmd_info[cmd].command != '\n'; ++cmd)
+		{
+			if (!std::strncmp(cmd_info[cmd].command, text.c_str(), text.size()))
+			{
+				return sol::make_object(lua, std::string(cmd_info[cmd].command));
+			}
+		}
+		return sol::make_object(lua, sol::lua_nil);
 	};
 	mud["resolveUid"] = [&lua, runtime](const sol::object &value) -> sol::object {
 		return ResolveLuaUid(lua, CurrentRuntime(runtime), value);

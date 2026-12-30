@@ -65,7 +65,7 @@ TEST_F(LuaMobEventsTest, ActPassesParticipantsTargetAndArgument) {
 		+ SetResult("object", "ctx.object.id")
 		+ SetResult("target", "ctx.target.id")
 		+ SetResult("short_target", "tgTarget.id")
-		+ SetResult("argument", "ctx.argument == 'кому-то' and 1 or 0"));
+		+ SetResult("argument", "#ctx.argument == 1 and ctx.argument[1] == 'кому-то' and 1 or 0"));
 	trigger->arglist = "*";
 
 	char text[] = "Моб кланяется.";
