@@ -8,8 +8,8 @@
 		<child tag="shop" multiple="Y"/>
 	</tag>
 	<tag name="shop" desc="One shop, keyed by id; served by its keeper mobs">
-		<attr name="id" type="string" readonly="Y" desc="Unique shop id (CamelCase: starts with a letter, letters/digits only)"/>
-		<attr name="currency" type="string" desc="Currency text id (e.g. kKuna)"/>
+		<attr name="id" type="id" readonly="Y" desc="Unique shop id (CamelCase: starts with a letter, letters/digits only)"/>
+		<attr name="currency" type="enum" enum="ECurrencyId" desc="Currency the shop trades in"/>
 		<attr name="profit" type="int" min="0" desc="Markup, percent"/>
 		<attr name="waste_time_min" type="int" min="0" desc="Restock interval, minutes (default 180)"/>
 		<attr name="can_buy" type="bool" desc="Whether the shop buys items from players"/>
@@ -19,7 +19,7 @@
 	</tag>
 	<tag name="mob" desc="A keeper mob serving this shop">
 		<attr name="mob_vnum" type="int" min="0" desc="Keeper mob vnum"/>
-		<attr name="template" type="string" desc="Optional item-description template id"/>
+		<attr name="template" type="id" desc="Optional item-description template id"/>
 	</tag>
 	<tag name="item" desc="An individually-listed item">
 		<attr name="vnum" type="int" min="0" desc="Object vnum"/>

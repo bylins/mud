@@ -293,6 +293,15 @@ constexpr float kMaxAffectPotency = 30000.0f;
 // points. With the competence range ~2..12, 4 gives roughly a +/-40-point swing.
 constexpr double kDispelSkillWeight = 4.0;
 
+}  // namespace
+
+int DispelThreshold(double competence, double affect_potency, int bonus) {
+	const double raw = kDispelSkillWeight * (competence - affect_potency) + bonus;
+	return std::clamp(static_cast<int>(std::lround(raw)), 5, 95);
+}
+
+namespace {
+
 // On a FAILED removal, shift the surviving affect's potency by `decay` percent of the dispeller's
 // strength -- positive weakens, negative strengthens. Clamped to [0, kMaxAffectPotency].
 void ApplyDispelDecay(float &affect_potency, float dispel_strength, int decay) {
@@ -332,9 +341,8 @@ bool DispelSucceeds(CharData *ch, CharData *victim, ESpell dispel_spell, EAffect
 	// A d100 skill contest. The dispeller's competence advantage over the affect (scaled by
 	// kDispelSkillWeight) plus the per-spell dispel_bonus and the affect's own dispel_mod set the
 	// win threshold; the clamp gives a symmetric 5% upset floor and 5% save ceiling.
-	const double raw = kDispelSkillWeight * (area_coeff * competence - affect_potency)
-			+ dispel_bonus + affects::AffectDispelMod(affect_type);
-	const int threshold = std::clamp(static_cast<int>(std::lround(raw)), 5, 95);
+	const int threshold = DispelThreshold(area_coeff * competence, affect_potency,
+		dispel_bonus + affects::AffectDispelMod(affect_type));
 	// A non-violent (per-target) dispel of a buff needs no contest (ally cleansing); an enemy-hand
 	// dispel of a buff, or any dispel of a debuff, rolls.
 	if (!MUD::Spell(dispel_spell).IsViolentAgainst(ch, victim) && buff_kind == affects::EBuff::kYes) {
@@ -488,8 +496,7 @@ bool DispelSucceeds(CharData *ch, RoomData *room, ESpell dispel_spell, room_affe
 	// Author/ally-aware room dispel: the affect's author or a live ally dispels for free; anyone else
 	// must win the d100 contest (see the char overload), and a player vs a live author commits an
 	// aggressive PK act. Dispellability is already filtered upstream by <unaffect affect_flags=>.
-	const double raw = kDispelSkillWeight * (area_coeff * competence - affect_potency) + dispel_bonus;
-	const int threshold = std::clamp(static_cast<int>(std::lround(raw)), 5, 95);
+	const int threshold = DispelThreshold(area_coeff * competence, affect_potency, dispel_bonus);
 	const auto access = room_affects::ClassifyRoomAffectAccess(ch, author_uid);
 	if (access.free) {
 		emit_debug(threshold, "ally", true);
@@ -677,8 +684,7 @@ void DisplaceConflictingAffects(CharData *ch, EAffect incoming, double potency) 
 // auto-pass. On failure, erodes `target_potency` in place by `decay`% of the caster's dispel strength.
 bool DispelContest(float &target_potency, double competence, int dispel_bonus, int decay,
 				   CharData *trace_ch, ESpell trace_spell, EAffect trace_affect) {
-	const double raw = kDispelSkillWeight * (competence - target_potency) + dispel_bonus;
-	const int threshold = std::clamp(static_cast<int>(std::lround(raw)), 5, 95);
+	const int threshold = DispelThreshold(competence, target_potency, dispel_bonus);
 	const int roll = number(1, 100);
 	const bool ok = roll <= threshold;
 	// Tester/immortal debug line, same shape as the DispelSucceeds "Unaffect:" line.

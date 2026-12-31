@@ -13,6 +13,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 class CharData;
 class ObjData;
@@ -23,6 +24,16 @@ namespace sight {
 const int EXIT_SHOW_WALL = (1 << 0);
 const int EXIT_SHOW_LOOKING = (1 << 1);
 void look_at_room(CharData *ch, int ignore_brief);
+// The same text and visibility rules as look_at_room, without sending output.
+std::string RoomDescription(CharData *ch);
+std::string HealthDescription(CharData *target);
+std::string DoorAffectLook(CharData *viewer, const RoomData::exit_data_ptr &exit);
+std::string RoomAffectsText(CharData *ch, bool include_debug);
+std::string RoomEnvironmentText(CharData *ch);
+bool quest_item(ObjData *obj);
+std::string ObjectAppearance(ObjData *object, CharData *ch);
+bool UsesLongDescription(CharData *target);
+std::vector<std::string> VisibleCharacterAffects(CharData *viewer, CharData *target);
 void skip_hide_on_look(CharData *ch);
 void list_char_to_char(const RoomData::people_t &list, CharData *ch);
 bool look_at_target(CharData *ch, char *arg, int subcmd);

@@ -3,6 +3,7 @@
 
 #include "engine/structs/structs.h"
 
+#include <deque>
 #include <functional>
 #include <queue>
 #include <list>
@@ -195,6 +196,9 @@ class Heartbeat {
 	long long period() const;
 
 	const auto &stats() const { return m_measurements; }
+	// Три последних рекорда длительности пульса: каждый новый самый долгий пульс встает первым,
+	// прежние сдвигаются вниз.
+	const auto &slow_pulses() const { return m_slow_pulses; }
 	void clear_stats();
 	const auto &steps() const { return m_steps; }
 	const auto &executed_steps() const { return m_executed_steps; }
@@ -214,6 +218,7 @@ class Heartbeat {
 
 	steps_set_t m_executed_steps;    // set of step indexes ever executed
 	PulseMeasurement m_measurements;
+	std::deque<PulseMeasurement::single_value_t> m_slow_pulses;
 };
 
 #endif // __HEARTBEAT_HPP__

@@ -271,6 +271,12 @@ Heartbeat::steps_t &pulse_steps() {
 							 kPassesPerSec * 120 * 60,
 							 0,
 							 std::make_shared<SimpleCall>(GlobalDrop::reload_tables)),
+		// Visibility, combat and room contents can change without any output to the observer.
+		Heartbeat::PulseStep("MSDP room view", kPassesPerSec, 0, std::make_shared<SimpleCall>([]() {
+			for (auto *d = descriptor_list; d; d = d->next) {
+				d->msdp_update_room_view();
+			}
+		})),
 		Heartbeat::PulseStep("Events processing", 1, 0, std::make_shared<SimpleCall>(process_events)),
 		Heartbeat::PulseStep("Lua formatter results", 1, 0, std::make_shared<SimpleCall>(ProcessLuaFormatterResults)),
 		Heartbeat::PulseStep("Lua scripting cleanup", 1, 0, std::make_shared<SimpleCall>(lua_scripting::LuaScriptEngine::HeartbeatCleanup)),
@@ -584,6 +590,14 @@ void Heartbeat::operator()(const int missed_pulses) {
 			pulse_number(), execution_time.count(), missed_pulses, last_trig_vnum);
 		mudlog(tmpbuf, LGH, kLvlImmortal, SYSLOG, true);
 	}
+	if (m_slow_pulses.empty() || m_slow_pulses.front().second.second.first < execution_time.count()) {
+		constexpr std::size_t kSlowPulsesKept = 3;
+		m_slow_pulses.emplace_front(label, PulseMeasurement::measurement_t(pulse_number(),
+			PulseMeasurement::date_value_t(execution_time.count(), time(nullptr))));
+		if (m_slow_pulses.size() > kSlowPulsesKept) {
+			m_slow_pulses.pop_back();
+		}
+	}
 	m_measurements.add(label, pulse_number(), execution_time.count());
 	record_metrics(label, execution_time.count(), missed_pulses);
 
@@ -614,6 +628,7 @@ void Heartbeat::clear_stats() {
 		}
 	}
 	m_measurements.clear();
+	m_slow_pulses.clear();
 }
 
 void Heartbeat::advance_pulse_numbers() {

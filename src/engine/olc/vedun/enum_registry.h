@@ -55,6 +55,12 @@ class EnumRegistry {
 		registry_[type_name] = std::move(members);
 	}
 
+	// Extra spellings a loader also accepts for a member (e.g. "kUndefined" next to the listed
+	// "kUndefinded"). They pass ValueOf but are not offered in pick-lists.
+	void AddAliases(const std::string &type_name, const std::map<std::string, long> &aliases) {
+		aliases_[type_name].insert(aliases.begin(), aliases.end());
+	}
+
 	[[nodiscard]] bool Known(const std::string &type_name) const;
 	// Members of a registered enum (in value order), or nullptr if the type name is unknown.
 	[[nodiscard]] const std::vector<EnumMember> *Members(const std::string &type_name) const;
@@ -64,9 +70,11 @@ class EnumRegistry {
 
  private:
 	std::map<std::string, std::vector<EnumMember>> registry_;
+	std::map<std::string, std::map<std::string, long>> aliases_;
 };
 
-// Register the enums the editor schemes reference (idempotent). Call once before using the registry.
+// Register the enums the editor schemes reference. Idempotent; calling it again refreshes the lists
+// built from configs (cities, currencies, shop item sets).
 void RegisterEditorEnums();
 
 } // namespace vedun

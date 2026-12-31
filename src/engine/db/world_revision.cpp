@@ -322,7 +322,12 @@ void LoadEdits() {
 void Load(const std::string &world_dir, const std::string &edits_state_path) {
 	std::string branch;
 	std::string date;
-	const std::string sha = FromGit(world_dir, branch, date);
+	std::string sha = FromGit(world_dir, branch, date);
+	if (sha.empty()) {
+		// Мир лежит в <данные>/worlddata/world, а репозиторием бывает весь каталог данных.
+		const fs::path data_root = (fs::path(world_dir) / ".." / "..").lexically_normal();
+		sha = FromGit(data_root, branch, date);
+	}
 	if (sha.empty()) {
 		// git недоступен -- мир развёрнут не репозиторием. Тогда берём строку,
 		// которую положила выкладка (она может написать туда и дату): то же

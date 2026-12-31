@@ -553,7 +553,9 @@ int process_input(DescriptorData *t) {
 		}
 		failed_subst = 0;
 
-		if ((tmp[0] == '~') && (tmp[1] == 0)) {
+		// В редакторе Ведун одиночная "~" -- команда "удалить атрибут", ее надо отдать редактору,
+		// а не чистить ею очередь ввода.
+		if ((tmp[0] == '~') && (tmp[1] == 0) && t->state != EConState::kVedun) {
 			// очистка входной очереди
 			int dummy;
 			char discard[kMaxStringLength];

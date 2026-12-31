@@ -15,10 +15,11 @@ vedun <набор>               список элементов набора
 vedun <набор> <элемент>     правка элемента
 ```
 
-Имя набора пишется **одним словом**, слитно и без подчёркиваний: `affects`, `objaffects`,
-`equipmentaffects`, `roomaffects`, `spell`, `skillmsg`, `shopmsg`, `pcrace`, `currencyname`. Частая ошибка --
-`vedun obj affects`: она даёт `Vedun: unknown data set 'obj'`, потому что вторым словом редактор ждёт уже
-имя элемента. Правильно `vedun objaffects`.
+Имя набора пишется **одним словом**, слитно и без подчёркиваний, и всегда **в единственном числе** —
+по тому, что лежит в наборе: `spell`, `affect`, `objaffect`, `equipmentaffect`, `roomaffect`, `skillmsg`,
+`shopmsg`, `pcrace`, `currencyname`. Частая ошибка -- `vedun obj affect`: она даёт
+`Vedun: unknown data set 'obj'`, потому что вторым словом редактор ждёт уже имя элемента. Правильно
+`vedun objaffect`.
 
 Имя элемента можно писать в несколько слов: `vedun spell ледяной ветер` разрешится по полному
 названию (а не по первому слову).
@@ -52,6 +53,8 @@ l) list   p) print   a) add child   d) delete child   m) move child   s) save   
 |---|---|
 | `l` | список элементов набора |
 | `p` | напечатать текущий узел целиком |
+| `e` | оценка: что действия заклинания или аффекта дают типичным заклинателям (см. ниже; показывается, только если у элемента есть действия или `apply`) |
+| `?` | что значит текущий узел: его атрибуты и дети; `? N` — что значит пункт номер `N` |
 | `a` | добавить дочерний узел (показывается, только если схема разрешает здесь детей) |
 | `d` | удалить дочерний узел |
 | `m` | переставить дочерние узлы местами (`u`/`d` двигают выбранный, пустой ввод завершает) |
@@ -61,14 +64,36 @@ l) list   p) print   a) add child   d) delete child   m) move child   s) save   
 
 ## 3. Ввод значений
 
-* **`?`** — показать список допустимых значений для поля-перечисления; значение можно выбрать номером
-  из этого списка, а не печатать токен целиком.
+* **`?`** — что делает поле, и для поля со списком значений — сам список с описанием каждого
+  значения (длинный список листается). Значение можно выбрать номером из этого списка, а не печатать
+  токен целиком. **`? X`** — что значит одно значение `X`. В текстовом поле справку зовёт только
+  одиночный `?`, так что текст может начинаться с вопросительного знака.
+* **Текст** берётся как набран, вместе с пробелами в конце (пробелы в начале строки съедает ввод
+  игры). Остальные значения — один токен, пробелы вокруг него отбрасываются.
+* **Да/нет** вводится как `true`/`false`, `Y`/`N`, `y`/`n` или `1`/`0` — игра читает их одинаково.
 * **Наборы флагов** переключаются номерами: вводишь номера членов, `d` применяет, `c` отменяет.
 * **`.` или пустая строка** — отмена правки.
 * **`~`** — удалить необязательный атрибут совсем (не «поставить пусто», а убрать). Атрибуты с
   `readonly="Y"` защищены.
 * Значение проверяется по схеме сразу: неизвестный токен перечисления или число вне диапазона дают
   `Rejected: ...`, и правка остаётся открытой — можно ввести заново.
+
+## 3a. Справка и оценка
+
+**Справка** (`?` в меню и на подсказке ввода) берётся из `cfg/messages/ru/vedun_help.xml`: тексты к
+значениям списков (`<list id="EAffFlag">`) и к тегам и атрибутам каждой схемы (`<scheme id="spells">`).
+Где текста нет, показывается короткое описание из схемы. Файл правится и Ведуном (набор `vedunhelp`);
+`reload vedunhelp` перечитывает его.
+
+**Оценка** (`e`) показывает, что дадут действия элемента — как он есть сейчас, с несохранёнными
+правками: урон, лечение, длительность и изменения характеристик аффектов, число целей, шанс снятия.
+Цифры считают те же функции, что и само творение. Не учтены спасброски, сопротивления и защиты
+цели, вещи заклинателя и то, что делает код-обработчик. Ошибки разбора правки показываются в оценке,
+а не пишутся в лог.
+
+Колонки оценки — типичные заклинатели из `cfg/vedun_editor.xml`: `<profile stat= skill=>`.
+Там же разброс (`spread`), входы для действий, считающихся от предыдущего (`<chain>`), и бросок силы
+для аффекта без одноимённого заклинания (`<affect_roll>`). `reload vedun` перечитывает этот файл.
 
 ## 4. Создание и удаление элементов
 
@@ -166,7 +191,7 @@ vedun normalize
 Схемы проверяются при старте сервера, и в сислог идёт строка вида:
 
 ```
-Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undeclared attribute(s).
+Vedun scheme lint [affect]: 0 enum error(s), 0 undeclared tag type(s), 0 undeclared attribute(s).
 ```
 
 Ненулевые числа означают, что схема разошлась с кодом: например, в ней объявлено перечисление,
@@ -200,7 +225,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 
 | Набор | Файл |
 |---|---|
-| `affects` | `cfg/affects/affects.xml` |
+| `affect` | `cfg/affects/affects.xml` |
 | `affectmsg` | `cfg/messages/ru/affect_msg.xml` |
 | `bankmsg` | `cfg/messages/ru/bank_msg.xml` |
 | `boardmsg` | `cfg/messages/ru/board_msg.xml` |
@@ -209,7 +234,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `creature` | `cfg/mechanics/animate_dead.xml` |
 | `currency` | `cfg/economics/currencies.xml` |
 | `currencyname` | `cfg/messages/ru/currency_msg.xml` |
-| `equipmentaffects` | `cfg/affects/equipment_affects.xml` |
+| `equipmentaffect` | `cfg/affects/equipment_affects.xml` |
 | `exchmsg` | `cfg/messages/ru/exchange_msg.xml` |
 | `featmsg` | `cfg/messages/ru/feat_msg.xml` |
 | `guild` | `cfg/mechanics/guilds.xml` |
@@ -217,9 +242,11 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `hitmsg` | `cfg/messages/ru/hit_msg.xml` |
 | `horsemsg` | `cfg/messages/ru/horse_msg.xml` |
 | `mailmsg` | `cfg/messages/ru/mail_msg.xml` |
-| `makeitems` | `cfg/craft/item_creation.xml` |
+| `makeitem` | `cfg/craft/item_creation.xml` |
 | `mercmsg` | `cfg/messages/ru/mercenary_msg.xml` |
-| `objaffects` | `cfg/affects/obj_affects.xml` |
+| `mobclass` | `cfg/mob_classes.xml` |
+| `mobrace` | `cfg/mechanics/mob_races.xml` |
+| `objaffect` | `cfg/affects/obj_affects.xml` |
 | `pcrace` | `cfg/mechanics/pc_races.xml` |
 | `pcracemsg` | `cfg/messages/ru/pc_race_msg.xml` |
 | `piety` | `cfg/mechanics/piety.xml` (элементы `sacrifice`, `prayer`, `growth`) |
@@ -227,7 +254,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `remort` | `cfg/remort.xml` (элементы `system`, `abilities_reset`, `hp`, `moves`, `prices`) |
 | `regionmsg` | `cfg/messages/ru/region_msg.xml` |
 | `rentmsg` | `cfg/messages/ru/rent_msg.xml` |
-| `roomaffects` | `cfg/affects/room_affects.xml` |
+| `roomaffect` | `cfg/affects/room_affects.xml` |
 | `roomaffectmsg` | `cfg/messages/ru/room_affect_msg.xml` |
 | `runestone` | `cfg/mechanics/rune_stones.xml` |
 | `runestonemsg` | `cfg/messages/ru/rune_stone_msg.xml` |
@@ -241,6 +268,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 | `spell` | `cfg/spells.xml` |
 | `spellmsg` | `cfg/messages/ru/spell_msg.xml` |
 | `torcmsg` | `cfg/messages/ru/torc_msg.xml` |
+| `vedunhelp` | `cfg/messages/ru/vedun_help.xml` |
 
 Таблица собрана из кода (`CfgManager` плюс `EditableWhat()` загрузчиков). Если набор появился, а
 здесь его нет — он новее этого файла; актуальный список всегда даёт `vedun` без аргументов.
@@ -249,7 +277,7 @@ Vedun scheme lint [affects]: 0 enum error(s), 0 undeclared tag type(s), 0 undecl
 
 | Сообщение | Отчего |
 |---|---|
-| `unknown data set 'obj'` | имя набора разбито на слова: нужно `objaffects` |
+| `unknown data set 'obj'` | имя набора разбито на слова: нужно `objaffect` |
 | `you have no permission to edit '<набор>'` | набор не перечислен в `<vedun list=...>` ваших прав |
 | `'...' is not a valid <набор> identifier` | опечатка в идентификаторе, либо такой ключ набору не годится |
 | `'...' is not editable (prohibited by its scheme)` | элемент закрыт от правки схемой |

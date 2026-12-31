@@ -57,13 +57,24 @@ double CalcMagicElementCoeff(CharData *victim, ESpell spell_id) {
  *   - skill + prob > 0:      prob% chance of `extra` (= min(skill,75)/divisor, capped at max), else 0;
  *   - skill + prob == 0:     random 0..extra (uniform spread of attack count).
  */
+int MaxExtraHits(ESkill skill_id, int skill, int skill_divisor, int max) {
+	if (skill_id == ESkill::kUndefined) {
+		return max;
+	}
+	return std::min(CalcNoviceSkillBonusForValue(skill, skill_divisor), max);
+}
+
+int DamageAmount(const talents_actions::Damage &dmg, double competence, double noise_dev) {
+	return CalcNoisyAmount(dmg.GetAmountMin(), dmg.GetAmountBeta() * competence, dmg.GetAmountWeight(),
+		/*cap*/ 0, noise_dev);
+}
+
 static int CalcExtraHits(CharData *ch, ESkill skill_id,
 				  int skill_divisor = 25, int max = 1, int prob = 20) {
 	if (ch == nullptr || skill_id == ESkill::kUndefined) {
 		return (number(1, 100) <= prob) ? max : 0;
 	}
-	int extra = CalcNoviceSkillBonus(ch, skill_id, skill_divisor);
-	if (extra > max) extra = max;
+	const int extra = MaxExtraHits(skill_id, GetSkill(ch, skill_id), skill_divisor, max);
 	if (prob == 0) return number(0, extra);
 	return ((number(1, 100) <= prob) ? extra : 0);
 }
@@ -94,10 +105,8 @@ static int CalcTotalSpellDmg(CharData *ch, CharData *victim, ESpell spell_id,
 			// Additive model: amount = min + beta*C*(1 + weight*d), C = skill_coeff + stat_coeff (for a DoT
 			// tick, the affect's stored potency); noise_z is the realized deviation d. An absent <amount>
 			// means min 0 and weights 1.0.
-			const auto &dmg_act = action.GetDmg();
 			const float C = static_cast<float>(competence);
-				dmg = static_cast<float>(CalcNoisyAmount(dmg_act.GetAmountMin(),
-						dmg_act.GetAmountBeta() * C, dmg_act.GetAmountWeight(), /*cap*/ 0, noise_z));
+			dmg = static_cast<float>(DamageAmount(action.GetDmg(), C, noise_z));
 		} else {
 			// A kMagDamage spell without a <damage> action deals no direct damage but stays an aggressive act
 			// (a 0-damage hit still starts the fight). The loader logs such a spell (#4220); a taunt says it

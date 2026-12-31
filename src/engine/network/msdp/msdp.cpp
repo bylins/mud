@@ -61,6 +61,9 @@ AbstractReporter::shared_ptr ReporterFactory::create(const DescriptorData *descr
 const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 	const static ArrayValue::array_t REPORTABLE_VARIABLES_ARRAY = {
 		std::make_shared<StringValue>(constants::ROOM),
+		std::make_shared<StringValue>(constants::ROOM_VIEW),
+		std::make_shared<StringValue>(constants::ROOM_EVENT),
+		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
 		std::make_shared<StringValue>(constants::EXPERIENCE),
 		std::make_shared<StringValue>(constants::GOLD),
 		std::make_shared<StringValue>(constants::LEVEL),
@@ -102,6 +105,7 @@ const ReporterFactory::handlers_t &ReporterFactory::handlers() {
 															   constants::ROOM,
 															   std::bind(RoomReporter::create, std::placeholders::_1)
 														   },
+														   {constants::ROOM_VIEW, RoomViewReporter::create},
 														   {constants::EXPERIENCE, std::bind(ExperienceReporter::create,
 																							 std::placeholders::_1)},
 														   {constants::GOLD,
@@ -288,6 +292,10 @@ size_t handle_conversation(DescriptorData *t, const char *buffer, const size_t l
 }
 
 void Report::operator()(DescriptorData *d, const std::string &name) {
+	// Notifications have no current value. SEND cannot replay an old event or inspect a container.
+	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW) {
+		return;
+	}
 	ReportSender sender(d);
 
 	const auto reporter = ReporterFactory::create(d, name);

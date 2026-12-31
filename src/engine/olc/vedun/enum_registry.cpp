@@ -30,6 +30,11 @@
 #include "gameplay/abilities/ability_resources.h"
 #include "gameplay/skills/skills.h"           // ESkill + NAMES_OF
 #include "engine/core/config.h"               // ECommonMsg + NAMES_OF
+#include "gameplay/abilities/talents_actions.h"   // HitFlagNames and the other action-token lists
+#include "gameplay/mechanics/cities.h"         // MUD::Cities() -> ECityId
+#include "gameplay/mechanics/region_messages.h"  // regions::ERegionMsg + NAMES_OF (region_msg scheme)
+
+#include <algorithm>
 
 namespace vedun {
 
@@ -66,6 +71,11 @@ std::optional<long> EnumRegistry::ValueOf(const std::string &type_name, const st
 			}
 		}
 	}
+	if (const auto it = aliases_.find(type_name); it != aliases_.end()) {
+		if (const auto alias = it->second.find(member); alias != it->second.end()) {
+			return alias->second;
+		}
+	}
 	return std::nullopt;
 }
 
@@ -91,6 +101,10 @@ void RegisterEditorEnums() {
 	registry.Register<EMobFlag>("EMobFlag");        // issue.npc-races: <mob_flags>
 	registry.Register<ENpcFlag>("ENpcFlag");        // issue.npc-races: <npc_flags>
 	registry.Register<EAffect>("EAffect");
+	// ITEM_BY_NAME<EAffect> also takes the fixed spelling of the listed "kUndefinded" and the
+	// legacy "kWirchery" (affect_contants.cpp).
+	registry.AddAliases("EAffect", {{"kUndefined", to_underlying(EAffect::kUndefined)},
+		{"kWirchery", to_underlying(EAffect::kWitchery)}});
 	registry.Register<EApply>("EApply");
 	registry.Register<ESpellMsg>("ESpellMsg");
 	registry.Register<affects::EAffectMsgType>("EAffectMsgType");   // issue.unstable-hotfixes: affect_msg scheme
@@ -109,8 +123,7 @@ void RegisterEditorEnums() {
 	registry.RegisterNames("ECase", {"kNom", "kGen", "kDat", "kAcc", "kIns", "kPre"});
 	// Inline-strcmp enums (no NAMES_OF map) registered by explicit name list -- keep in sync with
 	// the parser in talents_actions.cpp (Actions::ParseAction / the align reader).
-	registry.RegisterNames("EActionTarget", {"kTarFightSelf", "kTarFightVict", "kTarGroup", "kTarFoes",
-		"kTarRandomFoe", "kTarRandomAlly", "kTarMinions", "kTarActor", "kTarSame", "kTarRoomThis"});
+	registry.RegisterNames("EActionTarget", talents_actions::ActionTargetNames());
 	registry.RegisterNames("EActionTrigger",
 		{"kPulse", "kBattlePulse", "kEnter", "kEnterPC", "kEnterNPC", "kPick", "kUnlock", "kOpen",
 		 "kClose", "kLock", "kPreHit", "kPostHit", "kWardAttack", "kKill", "kExpired", "kDispell", "kPoints",
@@ -118,7 +131,7 @@ void RegisterEditorEnums() {
 	// issue.magus-veil: <trigger flags=> of a kBearerDeath action (kBearerDeathFlagByName in talents_actions.cpp).
 	registry.RegisterNames("EBearerDeathFlag", {"kCasterInRoom", "kCasterInZone", "kCasterInWorld",
 		"kKilledByCaster", "kKilledByAlly", "kKilledByOther", "kBearerForeign", "kBearerAlly"});
-	registry.RegisterNames("EActionBase", {"kDamage", "kPoints", "kAffects", "kDispelled", "kCompetence"});
+	registry.RegisterNames("EActionBase", {"kDamage", "kPoints", "kAffects", "kDispelled", "kCompetence", "tag"});
 	registry.RegisterNames("EAlign", {"kGood", "kEvil", "kNeutral"});
 	// <misc violent> is stored as the literal Y/N/A the spell loader parses into EViolent.
 	registry.RegisterNames("EViolent", {"Y", "N", "A"});
@@ -134,16 +147,8 @@ void RegisterEditorEnums() {
 	registry.RegisterNames("EMobGroupMode", {"floor", "exact"});
 	registry.RegisterNames("EMobCombatStat", mob_classes::CombatStatNames());
 	registry.RegisterNames("ENpcResist", {"kMagicResist", "kPhysicResist", "kAffectResist"});
-	// issue.vedun-hotfix #4: ERoomFlag has no NAMES_OF map (multi-int Bitvector with bit-group markers
-	// + exit/sector tokens mixed in), so register the room-flag subset by name for the <room_flags>
-	// flagset menu/validation (flagsets key on member names, not values).
-	registry.RegisterNames("ERoomFlag", {"kDarked", "kDeathTrap", "kNoEntryMob", "kIndoors", "kPeaceful",
-		"kSoundproof", "kNoTrack", "kNoMagic", "kTunnel", "kNoTeleportIn", "kGodsRoom", "kLevelGod",
-		"kHouse", "kHouseCrash", "kHouseEntry", "kOlc", "kBfsMark", "kForMages", "kForSorcerers",
-		"kForThieves", "kForWarriors", "kForAssasines", "kForGuards", "kForPaladines", "kForRangers",
-		"kForPoly", "kForMono", "kForge", "kForMerchants", "kForMaguses", "kArena", "kNoSummonOut",
-		"kNoTeleportOut", "kNohorse", "kNoWeather", "kSlowDeathTrap", "kIceTrap", "kNoRelocateIn",
-		"kTribune", "kArenaSend", "kNoBattle", "kAlwaysLit", "kNoMapper", "kNoItem", "kDominationArena"});
+	// The room flags a <blocking>/<required> <room_flags> gate understands (kBlockingRoomFlagByName).
+	registry.RegisterNames("EBlockingRoomFlag", talents_actions::BlockingRoomFlagNames());
 	// issue.vedun-hotfix #5: registered spell action handlers, so the editor offers a pick-list (and
 	// rejects unknown values) for <manual_cast/summon/obj_creation/alter_obj handler="...">.
 	registry.RegisterNames("ManualHandler", ManualHandlerNames());
@@ -211,6 +216,56 @@ void RegisterEditorEnums() {
 		registry.RegisterNames("EObjType", obj_types);
 	}
 	registry.RegisterNames("EPietyMeasure", {"none", "ilvl", "cost"});
+	// Action-parser tokens with no enum of their own (talents_actions.cpp owns the tables).
+	registry.RegisterNames("EHitFlag", talents_actions::HitFlagNames());
+	registry.RegisterNames("EDmgType", talents_actions::DmgTypeNames());
+	registry.RegisterNames("EPointsCategory", talents_actions::PointsCategoryNames());
+	registry.RegisterNames("EBlockingMobFlag", talents_actions::BlockingMobFlagNames());
+	registry.RegisterNames("ECharExtraFlag", talents_actions::BlockingExtraFlagNames());
+	registry.RegisterNames("EEventTag", EventContext::TagNames());
+	// Fixed keyword sets read by inline strcmp -- keep in sync with the readers named here.
+	registry.RegisterNames("EActionDamageSource", {"poison"});                  // Actions::ParseDamage
+	registry.RegisterNames("EDamageChangeStage", {"early", "late"});            // Actions::ParseDamageChange
+	registry.RegisterNames("EDamageChangeMsg", {"crit", "none", "always"});     // Actions::ParseDamageChange
+	registry.RegisterNames("EWardScope", {"all", "damage", "affect"});          // ParseWardScope
+	registry.RegisterNames("EAlterObjCollateral", {"on_damage", "first_suppressed"});   // Actions::ParseAlterObj
+	registry.RegisterNames("EAreaDistribution", {"kUniform", "kLinear", "kStepped"});   // Actions::ParseArea
+	registry.RegisterNames("EScaleMode", {"add", "mult"});                      // animate_dead ParseStat
+	registry.RegisterNames("EObjNameDesc", currencies::ObjNameDescNames());
+	registry.Register<regions::ERegionMsg>("ERegionMsg");
+	// <affects><affect id=> names a character affect or, for a spell cast on a room, a room affect
+	// (kForbidden is both); the action parser tries both enums.
+	{
+		std::vector<std::string> names;
+		for (const auto *list : {registry.Members("EAffect"), registry.Members("ERoomAffect")}) {
+			for (const auto &member : *list) {
+				if (std::find(names.begin(), names.end(), member.name) == names.end()) {
+					names.push_back(member.name);
+				}
+			}
+		}
+		registry.RegisterNames("EAffectOrRoomAffect", names);
+		// The same other spellings EAffect accepts, each standing for its listed name.
+		std::map<std::string, long> aliases;
+		for (const auto &[alias, value] : {std::pair{"kUndefined", EAffect::kUndefined},
+										   std::pair{"kWirchery", EAffect::kWitchery}}) {
+			const std::string *listed = registry.NameOf("EAffect", to_underlying(value));
+			if (const auto index = listed ? registry.ValueOf("EAffectOrRoomAffect", *listed) : std::nullopt) {
+				aliases[alias] = *index;
+			}
+		}
+		registry.AddAliases("EAffectOrRoomAffect", aliases);
+	}
+	// Registered city text ids (dynamic), for references from pc_races.xml and regions.xml.
+	{
+		std::vector<std::string> city_ids;
+		for (const auto &city : MUD::Cities()) {
+			if (city.GetId() >= 0) {   // skip the kUndefined sentinel
+				city_ids.push_back(city.GetTextId());
+			}
+		}
+		registry.RegisterNames("ECityId", city_ids);
+	}
 }
 
 } // namespace vedun

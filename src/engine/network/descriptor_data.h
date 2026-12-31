@@ -14,6 +14,8 @@
 #include "engine/core/conf.h"
 #include "utils/utils_string.h"
 
+#include "engine/network/msdp/msdp_view_ids.h"
+
 #include <string>
 
 namespace Glory {
@@ -107,13 +109,18 @@ struct DescriptorData {
 	DescriptorData();
 
 	void msdp_support(bool on);
-	void msdp_add_report_variable(const std::string &name) { m_msdp_requested_report.insert(name); }
-	void msdp_remove_report_variable(const std::string &name) { m_msdp_requested_report.erase(name); }
+	void msdp_add_report_variable(const std::string &name);
+	void msdp_remove_report_variable(const std::string &name);
 	bool msdp_need_report(const std::string &name) {
 		return m_msdp_requested_report.find(name) != m_msdp_requested_report.end();
 	}
+	bool msdp_subscribed(const std::string &name) {
+		return m_msdp_support && state == EConState::kPlaying && character && msdp_need_report(name);
+	}
 	void msdp_report(const std::string &name);
 	void msdp_report_changed_vars();
+	void msdp_update_room_view();
+	mutable msdp::ViewIds msdp_view_ids;
 
 	void string_to_client_encoding(const char *in_str, char *out_str) const;
 	auto get_character() const { return original ? original : character; }
@@ -194,6 +201,7 @@ struct DescriptorData {
 
  private:
 	bool m_msdp_support;
+	std::string m_msdp_last_room_view;
 	std::unordered_set<std::string> m_msdp_requested_report;
 	int m_msdp_last_max_hit, m_msdp_last_max_move;
 };

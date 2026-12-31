@@ -15,19 +15,25 @@
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
+#include "engine/entities/room_data.h"
 #include "engine/scripting/dg_scripts.h"
+#include "engine/ui/interpreter.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/bonus.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/magic/magic_utils.h"
+#include "gameplay/mechanics/portal.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/mechanics/stable_objs.h"
 #include "gameplay/mechanics/weather.h"
+#include "gameplay/skills/townportal.h"
 #include "utils/utils.h"
 #include "utils/logger.h"
 #include "utils/random.h"
 
 #include <chrono>
+#include <algorithm>
 #include <ctime>
 #include <cmath>
 #include <limits>
@@ -35,6 +41,7 @@
 #include <map>
 #include <optional>
 #include <sstream>
+#include <cstring>
 #include <charconv>
 
 namespace lua_scripting {
@@ -425,34 +432,91 @@ CharData *FindMobByVnum(const sol::object &vnum)
 	return nullptr;
 }
 
-ObjData *LoadObjToRoom(const sol::object &vnum, const sol::object &room)
+sol::object FindMobsByVnum(sol::state &lua, LuaRuntimeContext runtime, const sol::object &vnum)
 {
-	const auto room_rnum = GetRoomFromLua(room);
-	if (!vnum.is<int>() || !IsValidRoom(MakeLuaRoomView(room_rnum)))
+	sol::table result = lua.create_table();
+	if (!vnum.is<int>())
 	{
-		return nullptr;
+		return sol::make_object(lua, result);
 	}
+	Characters::list_t mobs;
+	character_list.get_mobs_by_vnum(vnum.as<int>(), mobs);
+	int index = 1;
+	for (const auto &mob : mobs)
+	{
+		if (mob && !mob->purged())
+		{
+			result[index++] = BuildCharView(lua, mob.get(), runtime);
+		}
+	}
+	return sol::make_object(lua, result);
+}
 
-	const auto obj_rnum = GetObjRnum(vnum.as<int>());
-	if (obj_rnum < 0)
+sol::object FindObjsByVnum(sol::state &lua, LuaRuntimeContext runtime, const sol::object &vnum)
+{
+	sol::table result = lua.create_table();
+	if (!vnum.is<int>())
 	{
-		return nullptr;
+		return sol::make_object(lua, result);
 	}
+	const auto rnum = GetObjRnum(vnum.as<int>());
+	if (rnum < 0)
+	{
+		return sol::make_object(lua, result);
+	}
+	std::list<ObjData *> objs;
+	world_objects.GetObjListByRnum(rnum, objs);
+	int index = 1;
+	for (auto *obj : objs)
+	{
+		if (obj && !obj->get_extracted_list())
+		{
+			result[index++] = BuildObjView(lua, obj, runtime);
+		}
+	}
+	return sol::make_object(lua, result);
+}
 
-	const auto obj = world_objects.create_from_prototype_by_rnum(obj_rnum);
-	if (!obj)
+CharData *FindPlayerByName(const sol::object &name_value, bool include_linkdrop)
+{
+	if (!name_value.is<std::string>())
 	{
 		return nullptr;
 	}
-
-	obj->set_vnum_zone_from(zone_table[world[room_rnum]->zone_rn].vnum);
-	PlaceObjToRoom(obj.get(), room_rnum);
-	load_otrigger(obj.get());
-	if (CheckObjDecay(obj.get()))
+	const auto name = name_value.as<std::string>();
+	if (name.empty())
 	{
 		return nullptr;
 	}
-	return obj.get();
+	if (!include_linkdrop)
+	{
+		for (auto *d = descriptor_list; d; d = d->next)
+		{
+			if (d->state != EConState::kPlaying || !d->character)
+			{
+				continue;
+			}
+			auto *ch = d->character.get();
+			if (ch->in_room != kNowhere && isname(name.c_str(), ch->get_name().c_str()))
+			{
+				return ch;
+			}
+		}
+		return nullptr;
+	}
+	for (const auto &character : character_list.get_list())
+	{
+		auto *ch = character.get();
+		if (!ch || ch->IsNpc() || ch->purged() || ch->in_room == kNowhere)
+		{
+			continue;
+		}
+		if (isname(name.c_str(), ch->get_name().c_str()))
+		{
+			return ch;
+		}
+	}
+	return nullptr;
 }
 
 CharData *GetCharArgument(const sol::object &character)
@@ -702,62 +766,6 @@ bool MudCastSpell(LuaRuntimeContext runtime, const sol::object &spell_name, cons
 	return CastTookEffect(result);
 }
 
-ObjData *LoadObjToChar(const sol::object &vnum, const sol::object &character)
-{
-	auto *ch = GetCharArgument(character);
-	if (!vnum.is<int>() || !ch || !IsValidRoom(MakeLuaRoomView(ch->in_room)))
-	{
-		return nullptr;
-	}
-
-	const auto obj_rnum = GetObjRnum(vnum.as<int>());
-	if (obj_rnum < 0)
-	{
-		return nullptr;
-	}
-
-	const auto obj = world_objects.create_from_prototype_by_rnum(obj_rnum);
-	if (!obj)
-	{
-		return nullptr;
-	}
-
-	obj->set_vnum_zone_from(zone_table[world[ch->in_room]->zone_rn].vnum);
-	PlaceObjToInventory(obj.get(), ch);
-	load_otrigger(obj.get());
-	if (CheckObjDecay(obj.get()))
-	{
-		return nullptr;
-	}
-	return obj.get();
-}
-
-CharData *LoadMobToRoom(const sol::object &vnum, const sol::object &room)
-{
-	const auto room_rnum = GetRoomFromLua(room);
-	if (!vnum.is<int>() || !IsValidRoom(MakeLuaRoomView(room_rnum)))
-	{
-		return nullptr;
-	}
-
-	const auto mob_rnum = GetMobRnum(vnum.as<int>());
-	if (mob_rnum < 0)
-	{
-		return nullptr;
-	}
-
-	auto *mob = ReadMobile(mob_rnum, kReal);
-	if (!mob)
-	{
-		return nullptr;
-	}
-
-	PlaceCharToRoom(mob, room_rnum);
-	load_mtrigger(mob);
-
-	return mob;
-}
-
 bool MudPurge(const sol::object &lua_entity)
 {
 	if (!lua_entity.is<sol::table>())
@@ -916,6 +924,13 @@ sol::object BuildZoneView(sol::state &lua, const sol::object &vnum, LuaRuntimeCo
 	zone["vnum"] = zone_table[rnum].vnum;
 	zone["name"] = zone_table[rnum].name;
 	zone["top"] = zone_table[rnum].top;
+	int first_room = 0;
+	int last_room = 0;
+	if (GetZoneRooms(rnum, &first_room, &last_room))
+	{
+		zone["firstVnum"] = world[first_room]->vnum;
+		zone["lastVnum"] = world[last_room]->vnum;
+	}
 	zone["age"] = zone_table[rnum].age;
 	zone["lifespan"] = zone_table[rnum].lifespan;
 	zone["resetMode"] = zone_table[rnum].reset_mode;
@@ -940,7 +955,44 @@ sol::table BuildTimeInfo(sol::state &lua)
 	return time;
 }
 
-sol::table BuildWeatherInfo(sol::state &lua)
+std::string WeatherSeasonName(ESeason season)
+{
+	switch (season)
+	{
+		case ESeason::kWinter: return "зима";
+		case ESeason::kSpring: return "весна";
+		case ESeason::kSummer: return "лето";
+		case ESeason::kAutumn: return "осень";
+	}
+	return "";
+}
+
+std::string WeatherSunlightName(int sunlight)
+{
+	switch (sunlight)
+	{
+		case kSunDark: return "ночь";
+		case kSunRise: return "рассвет";
+		case kSunLight: return "день";
+		case kSunSet: return "закат";
+		default: return "";
+	}
+}
+
+std::string WeatherTypeText(int weather_type)
+{
+	std::string text;
+	for (int bit = 0; bit < 12; ++bit)
+	{
+		if (weather_type & (1 << bit))
+		{
+			text += static_cast<char>('a' + bit);
+		}
+	}
+	return text;
+}
+
+sol::table BuildWeatherInfo(sol::state &lua, const RoomData *room = nullptr)
 {
 	sol::table weather = lua.create_table();
 	weather["temperature"] = weather_info.temperature;
@@ -954,6 +1006,22 @@ sol::table BuildWeatherInfo(sol::state &lua)
 	weather["rainlevel"] = weather_info.rainlevel;
 	weather["snowlevel"] = weather_info.snowlevel;
 	weather["icelevel"] = weather_info.icelevel;
+	weather["seasonName"] = WeatherSeasonName(weather_info.season);
+	weather["sunlightName"] = WeatherSunlightName(weather_info.sunlight);
+	weather["weatherTypeText"] = WeatherTypeText(weather_info.weather_type);
+	if (room)
+	{
+		const bool local = room->weather.duration > 0;
+		const int sky = local ? room->weather.sky : weather_info.sky;
+		const int weather_type = local ? room->weather.weather_type : weather_info.weather_type;
+		weather["sky"] = sky;
+		weather["weatherType"] = weather_type;
+		weather["weatherTypeText"] = WeatherTypeText(weather_type);
+		weather["rainlevel"] = room->weather.rainlevel;
+		weather["snowlevel"] = room->weather.snowlevel;
+		weather["icelevel"] = room->weather.icelevel;
+		weather["duration"] = room->weather.duration;
+	}
 	return weather;
 }
 
@@ -1019,6 +1087,54 @@ sol::object BuildRealDate(sol::state &lua, const sol::object &format, const sol:
 		return sol::make_object(lua, std::string(buf));
 	}
 	return sol::make_object(lua, std::string(""));
+}
+
+sol::table BuildRealTimeTable(sol::state &lua, const sol::object &ts)
+{
+	std::time_t t = std::time(nullptr);
+	long long exact_ms = 0;
+	bool has_ts = false;
+	if (ts.is<long>())
+	{
+		t = ts.as<long>();
+		exact_ms = static_cast<long long>(t) * 1000;
+		has_ts = true;
+	}
+	else if (ts.is<int>())
+	{
+		t = static_cast<std::time_t>(ts.as<int>());
+		exact_ms = static_cast<long long>(t) * 1000;
+		has_ts = true;
+	}
+	else if (ts.is<double>())
+	{
+		const auto value = ts.as<double>();
+		t = static_cast<std::time_t>(value);
+		exact_ms = static_cast<long long>(value * 1000.0);
+		has_ts = true;
+	}
+	if (!has_ts)
+	{
+		const auto now = std::chrono::system_clock::now();
+		t = std::chrono::system_clock::to_time_t(now);
+		exact_ms = std::chrono::time_point_cast<std::chrono::milliseconds>(now).time_since_epoch().count();
+	}
+	sol::table result = lua.create_table();
+	struct tm *tm = std::localtime(&t);
+	if (tm)
+	{
+		result["year"] = tm->tm_year + 1900;
+		result["month"] = tm->tm_mon + 1;
+		result["day"] = tm->tm_mday;
+		result["hour"] = tm->tm_hour;
+		result["minute"] = tm->tm_min;
+		result["second"] = tm->tm_sec;
+		result["wday"] = tm->tm_wday;
+		result["yday"] = tm->tm_yday + 1;
+		result["unix"] = static_cast<long long>(t);
+		result["exact"] = exact_ms;
+	}
+	return result;
 }
 
 int MudRandom(const sol::object &first, const sol::object &second)
@@ -1183,7 +1299,7 @@ bool MudTransfer(LuaRuntimeContext runtime, const sol::object &entity, const sol
 	{
 		return true;
 	}
-	return CallEntityMethod(runtime, entity, "moveToRoom", room);
+	return CallEntityMethod(runtime, entity, "moveTo", room);
 }
 
 bool MudForce(LuaRuntimeContext runtime, const sol::object &entity, const sol::object &command)
@@ -1338,6 +1454,575 @@ LuaRuntimeContext CurrentRuntime(LuaRuntimeContext *runtime)
 
 } // namespace
 
+sol::table BuildLuaWeatherInfo(sol::state &lua, const RoomData *room)
+{
+	return BuildWeatherInfo(lua, room);
+}
+
+bool ReadWeatherInt(LuaRuntimeContext runtime, const sol::table &table, const char *key,
+	int &value, bool &present)
+{
+	const sol::object raw = table[key];
+	present = raw.valid() && raw.get_type() != sol::type::none && raw.get_type() != sol::type::lua_nil;
+	if (!present)
+	{
+		return true;
+	}
+	if (!raw.is<int>())
+	{
+		return LogLuaApiError(runtime, (std::string("setWeather: ") + key + " must be an integer").c_str());
+	}
+	value = raw.as<int>();
+	return true;
+}
+
+bool CheckWeatherRange(LuaRuntimeContext runtime, const char *key, int value, int min, int max)
+{
+	if (value < min || value > max)
+	{
+		return LogLuaApiError(runtime, (std::string("setWeather: ") + key + " is out of range").c_str());
+	}
+	return true;
+}
+
+bool SetLuaGlobalWeather(LuaRuntimeContext runtime, const sol::object &fields)
+{
+	if (!fields.is<sol::table>())
+	{
+		return LogLuaApiError(runtime, "setWeather: fields must be a table");
+	}
+	const sol::table table = fields;
+	const Weather saved = weather_info;
+	int value = 0;
+	bool present = false;
+
+	if (!ReadWeatherInt(runtime, table, "temperature", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		weather_info.temperature = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "pressure", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		weather_info.pressure = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "change", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		weather_info.change = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "sky", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "sky", value, 0, 3))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.sky = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "sunlight", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "sunlight", value, 1, 4))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.sunlight = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "moonDay", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "moonDay", value, 0, 27))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.moon_day = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "season", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "season", value, 0, 3))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.season = static_cast<ESeason>(value);
+	}
+	if (!ReadWeatherInt(runtime, table, "weatherType", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "weatherType", value, 0, 4095))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.weather_type = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "rainlevel", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "rainlevel", value, 0, 80))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.rainlevel = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "snowlevel", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "snowlevel", value, 0, 120))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.snowlevel = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "icelevel", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "icelevel", value, 0, 100))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.icelevel = value;
+	}
+	return true;
+}
+
+bool SetLuaRoomWeather(LuaRuntimeContext runtime, RoomRnum room_rnum, const sol::object &fields)
+{
+	if (room_rnum == kNowhere || !fields.is<sol::table>())
+	{
+		return LogLuaApiError(runtime, "setWeather: invalid room or fields");
+	}
+	const sol::table table = fields;
+	const WeatherControl saved = world[room_rnum]->weather;
+	int value = 0;
+	bool present = false;
+
+	if (!ReadWeatherInt(runtime, table, "sky", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "sky", value, 0, 3))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.sky = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "weatherType", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "weatherType", value, 0, 4095))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.weather_type = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "duration", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "duration", value, 0, 1000000))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.duration = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "rainlevel", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "rainlevel", value, 0, 80))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.rainlevel = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "snowlevel", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "snowlevel", value, 0, 120))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.snowlevel = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "icelevel", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "icelevel", value, 0, 100))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.icelevel = value;
+	}
+	return true;
+}
+
+bool OpenLuaPortal(LuaRuntimeContext runtime, RoomRnum from, const sol::object &to, const sol::object &minutes)
+{
+	if (from == kNowhere)
+	{
+		return LogLuaApiError(runtime, "portal: invalid room");
+	}
+	if (!minutes.is<int>() || minutes.as<int>() < -1)
+	{
+		return LogLuaApiError(runtime, "portal: duration must be -1, 0 or a positive integer");
+	}
+	const int how_long = minutes.as<int>();
+	if (how_long == 0)
+	{
+		if (!room_affects::RoomHasPortal(world[from]))
+		{
+			return false;
+		}
+		RemovePortalGate(from);
+		return true;
+	}
+	const auto to_rnum = GetRoomFromLua(to);
+	if (to_rnum == kNowhere)
+	{
+		return LogLuaApiError(runtime, "portal: invalid destination room");
+	}
+	int time = kPermanentAffectDuration;
+	if (how_long != -1)
+	{
+		const long long duration = static_cast<long long>(how_long) * 30 - 1;
+		if (duration > std::numeric_limits<int>::max())
+		{
+			return LogLuaApiError(runtime, "portal: duration is too large");
+		}
+		time = static_cast<int>(duration);
+	}
+	one_way_portal::ReplacePortalTimer(nullptr, from, to_rnum, time);
+	auto *first = world[from]->first_character();
+	act("Лазурная пентаграмма возникла в воздухе.", false, first, nullptr, nullptr, kToChar);
+	act("Лазурная пентаграмма возникла в воздухе.", false, first, nullptr, nullptr, kToRoom);
+	return true;
+}
+
+namespace {
+
+struct LuaLoadOptions
+{
+	int chance = 1000;
+	std::optional<int> max_in_world;
+};
+
+bool ParseLuaLoadOptions(const sol::object &raw, LuaLoadOptions &out)
+{
+	if (raw.get_type() == sol::type::none || raw == sol::lua_nil)
+	{
+		return true;
+	}
+	if (!raw.is<sol::table>())
+	{
+		return false;
+	}
+	sol::table table = raw;
+	const sol::object chance = table["chance"];
+	if (chance.valid() && chance.get_type() != sol::type::lua_nil)
+	{
+		if (!chance.is<int>() || chance.as<int>() < 1 || chance.as<int>() > 1000)
+		{
+			return false;
+		}
+		out.chance = chance.as<int>();
+	}
+	const sol::object max_in_world = table["maxInWorld"];
+	if (max_in_world.valid() && max_in_world.get_type() != sol::type::lua_nil)
+	{
+		if (!max_in_world.is<int>())
+		{
+			return false;
+		}
+		out.max_in_world = max_in_world.as<int>();
+	}
+	return true;
+}
+
+RoomRnum LoadObjectRoom(const ObjData *obj)
+{
+	for (int depth = 0; obj && depth < 64; ++depth)
+	{
+		if (obj->get_in_room() != kNowhere)
+		{
+			return obj->get_in_room();
+		}
+		if (obj->get_carried_by())
+		{
+			return obj->get_carried_by()->in_room;
+		}
+		if (obj->get_worn_by())
+		{
+			return obj->get_worn_by()->in_room;
+		}
+		obj = obj->get_in_obj();
+	}
+	return kNowhere;
+}
+
+struct LuaLoadTarget
+{
+	RoomRnum room = kNowhere;
+	CharData *character = nullptr;
+	ObjData *container = nullptr;
+};
+
+bool ResolveLuaLoadTarget(const LuaEntityHandle &target, LuaLoadTarget &out)
+{
+	switch (target.type)
+	{
+		case LuaEntityHandle::LuaEntityType::Char:
+			out.character = ResolveChar(target);
+			if (!out.character)
+			{
+				return false;
+			}
+			out.room = out.character->in_room;
+			break;
+		case LuaEntityHandle::LuaEntityType::Obj:
+		{
+			auto *obj = ResolveObj(target);
+			if (!obj)
+			{
+				return false;
+			}
+			out.container = obj;
+			out.room = LoadObjectRoom(obj);
+			break;
+		}
+		case LuaEntityHandle::LuaEntityType::Room:
+			out.room = GetRoomRnum(target.room_vnum);
+			break;
+	}
+	return IsValidRoom(MakeLuaRoomView(out.room));
+}
+
+std::optional<LuaEntityHandle> ResolveLuaLoadTargetHandle(const sol::object &target)
+{
+	if (target.is<int>())
+	{
+		LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Room);
+		handle.room_vnum = target.as<int>();
+		return handle;
+	}
+	return GetLuaEntityHandle(target);
+}
+
+} // namespace
+
+sol::object LoadObjForTarget(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &target,
+	const sol::object &vnum, const sol::object &options)
+{
+	const auto nil = sol::make_object(lua, sol::lua_nil);
+	if (!vnum.is<int>())
+	{
+		LogLuaApiError(runtime, "loadObj: vnum must be an integer");
+		return nil;
+	}
+	LuaLoadOptions load_options;
+	if (!ParseLuaLoadOptions(options, load_options))
+	{
+		LogLuaApiError(runtime, "loadObj: invalid options");
+		return nil;
+	}
+	LuaLoadTarget load_target;
+	if (!ResolveLuaLoadTarget(target, load_target))
+	{
+		LogLuaApiError(runtime, "loadObj: invalid target");
+		return nil;
+	}
+	if (load_target.character && AFF_FLAGGED(load_target.character, EAffect::kCharmed))
+	{
+		return nil;
+	}
+
+	const int obj_vnum = vnum.as<int>();
+	const auto obj_rnum = GetObjRnum(obj_vnum);
+	if (obj_rnum == 0)
+	{
+		LogLuaApiError(runtime, ("loadObj: #" + std::to_string(obj_vnum) + " is a service prototype").c_str());
+		return nil;
+	}
+	if (obj_rnum < 0)
+	{
+		LogLuaApiError(runtime, ("loadObj: no object #" + std::to_string(obj_vnum)).c_str());
+		return nil;
+	}
+	const auto obj_count = obj_proto.actual_count(obj_rnum);
+	if (load_options.max_in_world)
+	{
+		if (*load_options.max_in_world >= 0 && obj_count >= *load_options.max_in_world)
+		{
+			return nil;
+		}
+	}
+	else if (GetObjMIW(obj_rnum) >= 0 && !stable_objs::IsTimerUnlimited(obj_proto[obj_rnum].get())
+		&& obj_count >= GetObjMIW(obj_rnum))
+	{
+		return nil;
+	}
+	if (number(1, 1000) > load_options.chance)
+	{
+		return nil;
+	}
+
+	const auto obj = world_objects.create_from_prototype_by_rnum(obj_rnum);
+	if (!obj)
+	{
+		return nil;
+	}
+	obj->set_vnum_zone_from(zone_table[world[load_target.room]->zone_rn].vnum);
+	if (load_target.character && CAN_WEAR(obj.get(), EWearFlag::kTake))
+	{
+		PlaceObjToInventory(obj.get(), load_target.character);
+	}
+	else if (load_target.container && load_target.container->get_type() == EObjType::kContainer
+		&& CheckBagFit(obj.get(), load_target.container) == BagFit::kFits)
+	{
+		PlaceObjIntoObj(obj.get(), load_target.container);
+	}
+	else
+	{
+		PlaceObjToRoom(obj.get(), load_target.room);
+	}
+	load_otrigger(obj.get());
+	if (CheckObjDecay(obj.get()))
+	{
+		return nil;
+	}
+	return BuildObjView(lua, obj.get(), runtime);
+}
+
+sol::object LoadMobForTarget(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &target,
+	const sol::object &vnum, const sol::object &options)
+{
+	const auto nil = sol::make_object(lua, sol::lua_nil);
+	if (!vnum.is<int>())
+	{
+		LogLuaApiError(runtime, "loadMob: vnum must be an integer");
+		return nil;
+	}
+	LuaLoadOptions load_options;
+	if (!ParseLuaLoadOptions(options, load_options))
+	{
+		LogLuaApiError(runtime, "loadMob: invalid options");
+		return nil;
+	}
+	LuaLoadTarget load_target;
+	if (!ResolveLuaLoadTarget(target, load_target))
+	{
+		LogLuaApiError(runtime, "loadMob: invalid target");
+		return nil;
+	}
+	if (load_target.character && AFF_FLAGGED(load_target.character, EAffect::kCharmed))
+	{
+		return nil;
+	}
+
+	const auto mob_rnum = GetMobRnum(vnum.as<int>());
+	if (mob_rnum < 0)
+	{
+		LogLuaApiError(runtime, ("loadMob: no mob #" + std::to_string(vnum.as<int>())).c_str());
+		return nil;
+	}
+	if (load_options.max_in_world && *load_options.max_in_world >= 0
+		&& mob_index[mob_rnum].total_online >= *load_options.max_in_world)
+	{
+		return nil;
+	}
+	if (number(1, 1000) > load_options.chance)
+	{
+		return nil;
+	}
+	auto *mob = ReadMobile(mob_rnum, kReal);
+	if (!mob)
+	{
+		return nil;
+	}
+	PlaceCharToRoom(mob, load_target.room);
+	load_mtrigger(mob);
+	return BuildCharView(lua, mob, runtime);
+}
+
 int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args args)
 {
 	long time = 0;
@@ -1377,6 +2062,19 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	mud["percent"] = [](const sol::object &chance) {
 		return MudPercent(chance);
 	};
+	mud["randomItem"] = [&lua](const sol::object &value) -> sol::object {
+		if (!value.is<sol::table>())
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		sol::table items = value;
+		const auto count = items.size();
+		if (count == 0)
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		return items[number(1, static_cast<int>(count))];
+	};
 	mud["charByUid"] = [&lua, runtime](const sol::object &uid) {
 		return BuildCharView(lua, FindCharByUid(uid), CurrentRuntime(runtime));
 	};
@@ -1387,6 +2085,32 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	mud["whatIs"] = [&lua](const sol::object &value) -> sol::object {
 		return WhatIsLuaUid(lua, value);
+	};
+	mud["findCommand"] = [&lua](const sol::object &value) -> sol::object {
+		if (!value.is<std::string>())
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		const auto text = value.as<std::string>();
+		if (text.empty())
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		for (int cmd = 0; *cmd_info[cmd].command != '\n'; ++cmd)
+		{
+			if (!std::strncmp(cmd_info[cmd].command, text.c_str(), text.size()))
+			{
+				return sol::make_object(lua, std::string(cmd_info[cmd].command));
+			}
+		}
+		return sol::make_object(lua, sol::lua_nil);
+	};
+	mud["splitWords"] = [&lua](const sol::object &value) -> sol::object {
+		if (!value.is<std::string>())
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		return MakeLuaWordsTable(lua, value.as<std::string>());
 	};
 	mud["resolveUid"] = [&lua, runtime](const sol::object &value) -> sol::object {
 		return ResolveLuaUid(lua, CurrentRuntime(runtime), value);
@@ -1408,6 +2132,25 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	mud["findMob"] = [&lua, runtime](const sol::object &vnum) {
 		return BuildCharView(lua, FindMobByVnum(vnum), CurrentRuntime(runtime));
+	};
+	mud["findMobs"] = [&lua, runtime](const sol::object &vnum) {
+		return FindMobsByVnum(lua, CurrentRuntime(runtime), vnum);
+	};
+	mud["findObjs"] = [&lua, runtime](const sol::object &vnum) {
+		return FindObjsByVnum(lua, CurrentRuntime(runtime), vnum);
+	};
+	mud["findPlayer"] = [&lua, runtime](const sol::object &name, sol::variadic_args args) -> sol::object {
+		bool include_linkdrop = false;
+		if (args.size() > 0 && args[0].get_type() != sol::type::lua_nil)
+		{
+			if (!args[0].is<bool>())
+			{
+				LogLuaApiError(CurrentRuntime(runtime), "findPlayer: includeLinkdrop must be boolean");
+				return sol::make_object(lua, sol::lua_nil);
+			}
+			include_linkdrop = args[0].as<bool>();
+		}
+		return BuildCharView(lua, FindPlayerByName(name, include_linkdrop), CurrentRuntime(runtime));
 	};
 	mud["mobCount"] = [](const sol::object &vnum) {
 		return GetCurrentMobCount(vnum);
@@ -1431,21 +2174,47 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 		return BuildTimeInfo(lua);
 	};
 	mud["weather"] = [&lua]() {
-		return BuildWeatherInfo(lua);
+		return BuildLuaWeatherInfo(lua, nullptr);
+	};
+	mud["setWeather"] = [runtime](const sol::object &fields) {
+		return SetLuaGlobalWeather(CurrentRuntime(runtime), fields);
 	};
 	mud["date"] = [&lua](sol::variadic_args args) -> sol::object {
 		sol::object fmt = (args.size() > 0 ? args[0].get<sol::object>() : sol::lua_nil);
 		sol::object ts = (args.size() > 1 ? args[1].get<sol::object>() : sol::lua_nil);
 		return BuildRealDate(lua, fmt, ts);
 	};
-	mud["loadObj"] = [&lua, runtime](const sol::object &vnum, const sol::object &room) {
-		return BuildObjView(lua, LoadObjToRoom(vnum, room), CurrentRuntime(runtime));
+	mud["realTime"] = [&lua](sol::variadic_args args) {
+		const sol::object ts = args.size() > 0
+			? static_cast<sol::object>(args[0])
+			: sol::make_object(lua, sol::lua_nil);
+		return BuildRealTimeTable(lua, ts);
 	};
-	mud["loadObjToChar"] = [&lua, runtime](const sol::object &vnum, const sol::object &character) {
-		return BuildObjView(lua, LoadObjToChar(vnum, character), CurrentRuntime(runtime));
+	mud["loadObj"] = [&lua, runtime](const sol::object &vnum, const sol::object &target,
+		sol::variadic_args args) -> sol::object {
+		const auto handle = ResolveLuaLoadTargetHandle(target);
+		if (!handle)
+		{
+			LogLuaApiError(CurrentRuntime(runtime), "loadObj: invalid target");
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		const sol::object options = args.size() > 0
+			? static_cast<sol::object>(args[0])
+			: sol::make_object(lua, sol::lua_nil);
+		return LoadObjForTarget(lua, CurrentRuntime(runtime), *handle, vnum, options);
 	};
-	mud["loadMob"] = [&lua, runtime](const sol::object &vnum, const sol::object &room) {
-		return BuildCharView(lua, LoadMobToRoom(vnum, room), CurrentRuntime(runtime));
+	mud["loadMob"] = [&lua, runtime](const sol::object &vnum, const sol::object &target,
+		sol::variadic_args args) -> sol::object {
+		const auto handle = ResolveLuaLoadTargetHandle(target);
+		if (!handle)
+		{
+			LogLuaApiError(CurrentRuntime(runtime), "loadMob: invalid target");
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		const sol::object options = args.size() > 0
+			? static_cast<sol::object>(args[0])
+			: sol::make_object(lua, sol::lua_nil);
+		return LoadMobForTarget(lua, CurrentRuntime(runtime), *handle, vnum, options);
 	};
 	mud["purge"] = [](const sol::object &entity) {
 		return MudPurge(entity);
@@ -1459,6 +2228,9 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	mud["transfer"] = [runtime](const sol::object &entity, const sol::object &room) {
 		return MudTransfer(CurrentRuntime(runtime), entity, room);
 	};
+	mud["portal"] = [runtime](const sol::object &from, const sol::object &to, const sol::object &minutes) {
+		return OpenLuaPortal(CurrentRuntime(runtime), GetRoomFromLua(from), to, minutes);
+	};
 	mud["force"] = [runtime](const sol::object &entity, const sol::object &command) {
 		return MudForce(CurrentRuntime(runtime), entity, command);
 	};
@@ -1467,6 +2239,42 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	mud["echoaround"] = [runtime](const sol::object &actor, const sol::object &message) {
 		return MudEchoAround(CurrentRuntime(runtime), actor, message);
+	};
+	mud["worldEcho"] = [runtime](const sol::object &message) {
+		if (!message.is<std::string>())
+		{
+			return LogLuaApiError(CurrentRuntime(runtime), "worldEcho: message must be a string");
+		}
+		const auto text = message.as<std::string>();
+		if (text.empty())
+		{
+			return false;
+		}
+		for (auto *d = descriptor_list; d; d = d->next)
+		{
+			if (d->state == EConState::kPlaying && d->character)
+			{
+				SendMsgToChar(d->character.get(), "%s\r\n", text.c_str());
+			}
+		}
+		return true;
+	};
+	mud["bonus"] = [runtime](const sol::object &command) {
+		if (!command.is<std::string>())
+		{
+			return LogLuaApiError(CurrentRuntime(runtime), "bonus: command must be a string");
+		}
+		auto text = command.as<std::string>();
+		if (text.empty())
+		{
+			return false;
+		}
+		Bonus::dg_do_bonus(text.data());
+		return true;
+	};
+	mud["version"] = []() {
+		mudlog(DG_SCRIPT_VERSION, BRF, kLvlBuilder, SYSLOG, true);
+		return true;
 	};
 	BindLuaProcedures(lua, mud, runtime);
 	mud["wait"] = sol::yielding([runtime](sol::this_state state, sol::variadic_args args) {
@@ -1482,6 +2290,24 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	world_table["maxobjCount"] = [](const sol::object &vnum) {
 		return GetWorldMaxObjectCount(vnum);
+	};
+	world_table["runestoneVnums"] = [&lua]() {
+		sol::table result = lua.create_table();
+		int index = 1;
+		for (const auto vnum : MUD::Runestones().GetVnumRoster())
+		{
+			result[index++] = vnum;
+		}
+		return result;
+	};
+	world_table["runestoneNames"] = [&lua]() {
+		sol::table result = lua.create_table();
+		int index = 1;
+		for (const auto name : MUD::Runestones().GetNameRoster())
+		{
+			result[index++] = std::string(name);
+		}
+		return result;
 	};
 	world_table["set"] = [](const sol::object &context, const sol::object &name, const sol::object &value) {
 		return SetLuaWorldVar(context, name, value);

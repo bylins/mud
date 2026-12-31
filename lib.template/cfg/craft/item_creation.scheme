@@ -2,8 +2,8 @@
 <!--
   issue.makeitems: Vedun editor scheme for cfg/craft/item_creation.xml (item-creation recipes).
   A <recipe> is keyed by an integer vnum (its identity). The vnum is editable: the author may change
-  it to another free value (uniqueness is enforced by the loader on save). `vedun makeitems new`
-  creates a recipe with the first free vnum; `vedun makeitems <n>` edits recipe n (or creates it if
+  it to another free value (uniqueness is enforced by the loader on save). `vedun makeitem new`
+  creates a recipe with the first free vnum; `vedun makeitem <n>` edits recipe n (or creates it if
   n is free). Optional sidecar; undeclared nodes degrade to plain strings and are still validated on
   save by the item-creation loader.
 -->

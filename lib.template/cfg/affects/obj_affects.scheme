@@ -1,5 +1,5 @@
 <!--
-  issue.obj-affects: editor scheme for cfg/obj_affects.xml (`vedun objaffects`). OPTIONAL sidecar
+  issue.obj-affects: editor scheme for cfg/obj_affects.xml (`vedun objaffect`). OPTIONAL sidecar
   describing field types so the Vedun editor offers enum pick-lists instead of bare strings;
   ObjAffectsLoader::Validate rejects a bad id/flag on save. Any attribute not declared here degrades to
   a plain string field and is still validated by the obj-affect / action parser on reload. The <actions>
@@ -24,7 +24,7 @@
 		<attr name="flag" type="enum" enum="EObjAffectFlag" desc="The EObjFlag this affect sets on the item while active (empty = none, e.g. kPoisoned)"/>
 		<attr name="dispellable" type="bool" desc="May a player effect (remove curse / dispel magic / darkness) strip it? Default Y. The innate-prototype-flag rule is separate and always applies."/>
 		<attr name="msg_case" type="enum" enum="ECase" desc="Grammatical case the item name (the %s placeholder) takes in this affect's lifecycle messages. Default kGen."/>
-		<attr name="see_affect" type="enum" enum="ESpell" desc="Detect-spell that reveals this affect on inspect (e.g. kDetectMagic, kDetectInvisible; kUndefined = always visible)."/>
+		<attr name="see_affect" type="enum" enum="EAffect" desc="Detect affect that reveals this affect on inspect (e.g. kDetectMagic, kDetectInvisible; kUndefined = always visible)"/>
 		<child tag="actions"/>
 	</tag>
 
@@ -66,7 +66,7 @@
 		<child tag="align"/>
 	</tag>
 	<tag name="mob_flags" desc="Mob-flag gate (NPC targets)">
-		<attr name="val" type="flagset" enum="EMobFlag" desc="EMobFlag token(s), '|'-separated"/>
+		<attr name="val" type="flagset" enum="EBlockingMobFlag" desc="Mob flags, '|'-separated"/>
 	</tag>
 	<tag name="affect_flags" desc="AFF-bit gate (e.g. kPoisoned)">
 		<attr name="val" type="flagset" enum="EAffect" desc="EAffect token(s), '|'-separated"/>
@@ -104,7 +104,7 @@
 	</tag>
 	<tag name="damage" desc="Deal damage as this action's effect (e.g. a dart trap, poison DoT)">
 		<attr name="saving" type="enum" enum="ESaving" desc="Saving throw that halves the damage"/>
-		<attr name="source" type="string" desc="Damage source (e.g. poison)"/>
+		<attr name="source" type="enum" enum="EActionDamageSource" desc="Damage source (poison = deals damage as poison does)"/>
 		<attr name="prob" type="int" min="0" max="100" desc="Percent chance the damage fires (default 100)"/>
 		<child tag="amount"/>
 	</tag>

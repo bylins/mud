@@ -113,6 +113,19 @@ TEST_F(ShieldTags, TheRuleComesFromAffectsXml) {
 	EXPECT_TRUE(sight::CanSeeAffect(viewer_.get(), target_.get(), EAffect::kBrokenChains));
 }
 
+TEST_F(ShieldTags, RoomViewDoesNotReportPrivateOrUndetectedAffects) {
+	Affect(EAffect::kFireShield);
+	Affect(EAffect::kMagicGlass);
+	Affect(EAffect::kDetectLife);
+	Affect(EAffect::kHold);
+	target_->SetPosition(EPosition::kFight);
+	EXPECT_EQ(sight::VisibleCharacterAffects(viewer_.get(), target_.get()),
+			  (std::vector<std::string>{"FIRE_SHIELD"}));
+	DetectMagic();
+	EXPECT_EQ(sight::VisibleCharacterAffects(viewer_.get(), target_.get()),
+			  (std::vector<std::string>{"FIRE_SHIELD", "MAGIC_GLASS", "HOLD"}));
+}
+
 TEST_F(ShieldTags, CompressedOrder) {
 	Affect(EAffect::kFireShield);
 	Affect(EAffect::kShadowCloak);

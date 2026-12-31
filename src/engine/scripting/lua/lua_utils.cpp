@@ -6,6 +6,7 @@
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "utils/logger.h"
+#include "utils/utils_string.h"
 
 namespace lua_scripting {
 namespace {
@@ -270,6 +271,23 @@ void LuaInstructionHook(lua_State *state, lua_Debug *)
 }
 
 } // namespace
+
+sol::table MakeLuaWordsTable(sol::state &lua, const std::string &text)
+{
+	sol::table result = lua.create_table();
+	std::string rest = text;
+	int index = 1;
+	for (;;)
+	{
+		const auto word = utils::ExtractFirstArgument(rest, rest);
+		if (word.empty())
+		{
+			break;
+		}
+		result[index++] = word;
+	}
+	return result;
+}
 
 LuaRuntimeLimitsScope::LuaRuntimeLimitsScope(sol::state &lua, LuaExecutionBudget &budget) :
 	LuaRuntimeLimitsScope(lua.lua_state(), budget)

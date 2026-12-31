@@ -268,5 +268,9 @@ bool GetAffectNumByName(const std::string &affName, EAffect &result);
 // нуля -- аффект получал вечный срок. Отрицательную базу считаем нулевой.
 int CalcDuration(CharData *caster, CharData *victim, ESkill skill_id,
 				 int base, unsigned skill_divisor, int min, int max, int skill_override = -1, bool raw_rounds = false);
+// The duration part of CalcDuration that needs no character: the total in game hours (rounds for an
+// NPC or a kAfBattledec grant) for a caster with skill value `skill` in `skill_id`. Shared with the
+// Vedun estimate, so both always agree.
+int CalcDurationForSkill(ESkill skill_id, int skill, int base, unsigned skill_divisor, int min, int max);
 
 #endif //BYLINS_AFFECT_DATA_H

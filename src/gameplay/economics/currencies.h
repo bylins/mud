@@ -110,6 +110,9 @@ struct ObjNamePattern {
 };
 using ObjNameMap = std::map<EObjNameDesc, ObjNamePattern>;
 
+// The EObjNameDesc tier names in tier order, as written in currency_msg.xml (for the Vedun editor).
+[[nodiscard]] std::vector<std::string> ObjNameDescNames();
+
 // issue.thing-names: a currency's display name -- the search string + gendered cased declensions --
 // loaded from cfg/messages/ru/currency_msg.xml (before currencies.xml), keyed by currency text_id.
 struct CurrencyName {

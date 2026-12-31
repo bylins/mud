@@ -1,0 +1,17 @@
+<!--
+  Editor scheme for region_msg.xml (region names). Structure: <region_msg> -> <msg_sheaf id=
+  "<region vnum>|kDefault"> -> <message type="kName|kShortDesc" val="text"/>.
+-->
+<scheme>
+	<tag name="region_msg" desc="Region names">
+		<child tag="msg_sheaf" multiple="Y"/>
+	</tag>
+	<tag name="msg_sheaf" desc="Names for one region (kDefault = shared fallback)">
+		<attr name="id" type="string" readonly="Y" desc="Region vnum from regions.xml, or kDefault; immutable"/>
+		<child tag="message" multiple="Y"/>
+	</tag>
+	<tag name="message" desc="One name form">
+		<attr name="type" type="enum" enum="ERegionMsg" desc="kName = full name, kShortDesc = short label"/>
+		<attr name="val" type="string" desc="Text in this file's language"/>
+	</tag>
+</scheme>

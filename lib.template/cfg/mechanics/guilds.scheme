@@ -11,7 +11,7 @@
 	</tag>
 	<tag name="guild" desc="One guild / trainer set, keyed by integer vnum">
 		<attr name="vnum" type="int" readonly="Y" desc="Unique guild vnum (identity; immutable)"/>
-		<attr name="text_id" type="string" desc="Optional text id for cross-references from other files"/>
+		<attr name="text_id" type="id" desc="Optional text id for cross-references from other files"/>
 		<attr name="name" type="string" desc="Display name"/>
 		<attr name="mode" type="enum" enum="EItemMode" desc="kEnabled / kDisabled / ..."/>
 		<child tag="currency"/>

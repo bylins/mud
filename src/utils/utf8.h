@@ -70,6 +70,17 @@ char32_t to_upper(char32_t cp);
 std::string to_lower(std::string_view s);
 std::string to_upper(std::string_view s);
 
+// True for a code point that is valid Unicode but must not get into game text typed by a person:
+// control characters (C0, DEL, C1), bidirectional controls (LRM/RLM/ALM, embeddings, overrides,
+// isolates -- they let a line display in a different order than it is stored), zero-width and
+// other invisible formatting characters, line/paragraph separators, variation selectors, tag
+// characters, the BOM, noncharacters and private-use code points.
+bool is_unsafe(char32_t cp);
+
+// `s` without its unsafe code points (see is_unsafe) and without ill-formed bytes. The result is
+// well-formed UTF-8; a clean input comes back unchanged.
+std::string remove_unsafe(std::string_view s);
+
 }  // namespace utf8
 
 #endif  // BYLINS_SRC_UTILS_UTF8_H_

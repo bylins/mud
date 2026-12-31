@@ -17,7 +17,7 @@ class AffectsLoader : public cfg_manager::IEditableCfgLoader {  // cfg id "affec
  public:
 	void Load(parser_wrapper::DataNode data) final;
 	void Reload(parser_wrapper::DataNode data) final;
-	// issue.vedun-editor: in-game editing of cfg/affects/affects.xml (`vedun affects`). Elements are keyed by
+	// issue.vedun-editor: in-game editing of cfg/affects/affects.xml (`vedun affect`). Elements are keyed by
 	// the <affect id=> (EAffect token), so the default FindElementNode (child-by-id) is reused.
 	[[nodiscard]] std::string EditableWhat() const final;
 	[[nodiscard]] std::vector<cfg_manager::EditableElement> ListElements() const final;

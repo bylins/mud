@@ -680,22 +680,7 @@ void BuildAffectFlagTable(parser_wrapper::DataNode data) {
 		// issue.affects-improve (P2): the affect's stat-change applies (location + <modifier>), same
 		// shape as a spell's <apply>. The affect IS the id, so applies carry only location + formula.
 		for (auto &ap : node.Children("apply")) {
-			affects::AffectApply a;
-			a.location = parse::ReadAsConstant<EApply>(ap.GetValue("location"));
-			const char *r = ap.GetValue("random");
-			a.random = (r && *r) && parse::ReadAsBool(r);
-			auto mn = ap;
-			if (mn.GoToChild("modifier")) {
-				a.min = parse::ReadAsDouble(mn.GetValue("min"));
-				a.beta = parse::ReadAsDouble(mn.GetValue("beta"));
-				{ const char *w = mn.GetValue("weight"); a.weight = (w && *w) ? parse::ReadAsDouble(w) : 0.0; }  // issue.potency-noise
-				a.factor = parse::ReadAsInt(mn.GetValue("factor"));
-				const char *st = mn.GetValue("stack");
-				a.stack = (st && *st) ? std::max(1, parse::ReadAsInt(st)) : 1;
-				const char *cp = mn.GetValue("cap");
-				a.cap = (cp && *cp) ? std::max(0, parse::ReadAsInt(cp)) : 0;
-			}
-			g_affect_applies[idx].push_back(a);
+			g_affect_applies[idx].push_back(affects::ParseAffectApply(ap));
 		}
 		// issue.character-affect-triggers: the affect's own pulse/battle-pulse <actions> (same grammar as
 		// a spell's <talent_actions> / room_affects). Read off a COPY of the node (the obj_sets pattern).
@@ -891,6 +876,24 @@ const std::vector<EAffect> &FullAbsorbAffects() {
 	return g_full_absorb_affects;
 }
 
+AffectApply ParseAffectApply(parser_wrapper::DataNode ap) {
+	AffectApply a;
+	a.location = parse::ReadAsConstant<EApply>(ap.GetValue("location"));
+	const char *r = ap.GetValue("random");
+	a.random = (r && *r) && parse::ReadAsBool(r);
+	if (ap.GoToChild("modifier")) {
+		a.min = parse::ReadAsDouble(ap.GetValue("min"));
+		a.beta = parse::ReadAsDouble(ap.GetValue("beta"));
+		{ const char *w = ap.GetValue("weight"); a.weight = (w && *w) ? parse::ReadAsDouble(w) : 0.0; }  // issue.potency-noise
+		a.factor = parse::ReadAsInt(ap.GetValue("factor"));
+		const char *st = ap.GetValue("stack");
+		a.stack = (st && *st) ? std::max(1, parse::ReadAsInt(st)) : 1;
+		const char *cp = ap.GetValue("cap");
+		a.cap = (cp && *cp) ? std::max(0, parse::ReadAsInt(cp)) : 0;
+	}
+	return a;
+}
+
 // issue.affects-improve (P2): the affect's stat-change applies from affects.xml (empty if none).
 const std::vector<AffectApply> &AffectApplies(EAffect affect_type) {
 	static const std::vector<AffectApply> kEmpty;
@@ -960,7 +963,7 @@ void AffectsLoader::Load(parser_wrapper::DataNode data) { ValidateAffectRegistry
 void AffectsLoader::Reload(parser_wrapper::DataNode data) { ValidateAffectRegistry(data); BuildAffectFlagTable(data); }
 
 // issue.vedun-editor: in-game editing of cfg/affects/affects.xml.
-std::string AffectsLoader::EditableWhat() const { return "affects"; }
+std::string AffectsLoader::EditableWhat() const { return "affect"; }
 
 std::vector<cfg_manager::EditableElement> AffectsLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;

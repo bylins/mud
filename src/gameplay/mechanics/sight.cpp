@@ -5,6 +5,7 @@
 \brief Mechanics of sight.
 */
 
+#include "engine/network/msdp/msdp_notifications.h"
 #include "engine/core/char_movement.h"
 #include "gameplay/affects/obj_affects.h"
 #include "utils/native_text.h"
@@ -81,11 +82,8 @@ const char *ObjState[8][2] = {{"рассыпается", "рассыпается
 
 void list_obj_to_char(const ObjData::obj_list_t &list, CharData *ch, int mode, int show);
 void do_auto_exits(CharData *ch);
-void show_extend_room(const char *description, CharData *ch);
 void list_char_to_char_thing(const RoomData::people_t &list, CharData *ch);
 bool paste_description(char *string, const char *tag, int need, std::string &out);
-void show_room_affects(CharData *ch);
-bool quest_item(ObjData *obj);
 void look_at_char(CharData *i, CharData *ch);
 std::string AddLeadingStringSpace(const std::string& text);
 char *diag_obj_to_char(ObjData *obj, int mode);
@@ -172,6 +170,7 @@ void AppendCompactShieldSuffix(std::string &text, const CharData *viewer, const 
 void look_at_room(CharData *ch, int ignore_brief) {
 	if (!ch->desc)
 		return;
+	ch->desc->msdp_update_room_view();
 	if (is_dark(ch->in_room) && !CanSeeInDark(ch) && !CanUseFeat(ch, EFeat::kDarkReading)) {
 		SendMsgToChar("Слишком темно...\r\n", ch);
 		show_glow_objs(ch);
@@ -227,7 +226,7 @@ void look_at_room(CharData *ch, int ignore_brief) {
 	if (is_dark(ch->in_room) && !ch->IsFlagged(EPrf::kHolylight)) {
 		SendMsgToChar("Слишком темно...\r\n", ch);
 	} else if ((!ch->IsNpc() && !ch->IsFlagged(EPrf::kBrief)) || ignore_brief || ROOM_FLAGGED(ch->in_room, ERoomFlag::kDeathTrap)) {
-		show_extend_room(GlobalObjects::descriptions().get(world[ch->in_room]->description_num).c_str(), ch);
+		SendMsgToChar(RoomDescription(ch), ch);
 	}
 
 	if (ch->IsFlagged(EPrf::kAutoexit) && !ch->IsFlagged(EPlrFlag::kScriptWriter)) {
@@ -236,46 +235,13 @@ void look_at_room(CharData *ch, int ignore_brief) {
 
 	// Отображаем аффекты комнаты. После автовыходов чтобы не ломать популярный маппер.
 	// Описания живут в spell_msg.xml под ключами kRoomAffect{Visible,Invisible,SelfInvisible}
-	// (issue.sight-fmt); show_room_affects выбирает нужный по флагам ch.
-	show_room_affects(ch);
-
-	// now list characters & objects
-	if (world[ch->in_room]->fires) {
-		SendMsgToChar(fmt::format("&rВ центре {}.&w\r\n", Fires[MIN(world[ch->in_room]->fires, MAX_FIRES - 1)]), ch);
-	}
-	// kPortalTimer rendering (regular + PK variant + immortal/tester timer suffix)
-	// moved into show_room_affects (issue.affect-flags): the PK uid lives on the
-	// affect (Affect::pk_unique) and spell_msg.xml supplies all narration variants.
-
-	if (world[ch->in_room]->holes) {
-		const int ar = round_up(world[ch->in_room]->holes / kHolesTime);
-		SendMsgToChar(fmt::format("&yЗдесь выкопана ямка глубиной примерно в {} аршин{}.&w\r\n",
-								  ar, (ar == 1 ? "" : (ar < 5 ? "а" : "ов"))), ch);
+	// (issue.sight-fmt); RoomAffectsText выбирает нужный по флагам ch.
+	if (const auto text = RoomAffectsText(ch, true); !text.empty()) {
+		SendMsgToChar(text, ch);
 	}
 
-	if (ch->in_room != kNowhere && !ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoWeather)
-		&& !ROOM_FLAGGED(ch->in_room, ERoomFlag::kIndoors)) {
-		std::string ground;
-		switch (real_sector(ch->in_room)) {
-			case ESector::kFieldSnow:
-			case ESector::kForestSnow:
-			case ESector::kHillsSnow:
-			case ESector::kMountainSnow: ground = "&WСнежный ковер лежит у вас под ногами.&w\r\n";
-				break;
-			case ESector::kFieldRain:
-			case ESector::kForestRain:
-			case ESector::kHillsRain: ground = "&KВы просто увязаете в грязи.&w\r\n";
-				break;
-			case ESector::kThickIce: ground = "&BУ вас под ногами толстый лед.&w\r\n";
-				break;
-			case ESector::kNormalIce: ground = "&BУ вас под ногами достаточно толстый лед.&w\r\n";
-				break;
-			case ESector::kThinIce: ground = "&CТоненький ледок вот-вот проломится под вами.&w\r\n";
-				break;
-		};
-		if (!ground.empty()) {
-			SendMsgToChar(ground, ch);
-		}
+	if (const auto text = RoomEnvironmentText(ch); !text.empty()) {
+		SendMsgToChar(text, ch);
 	}
 	SendMsgToChar("&Y&q", ch);
 	// issue.runestones phase 3: the runestone now shows itself as a physical object in the room
@@ -306,6 +272,43 @@ void look_at_room(CharData *ch, int ignore_brief) {
 	}
 }
 
+std::string RoomEnvironmentText(CharData *ch) {
+	std::string text;
+	if (world[ch->in_room]->fires) {
+		text += fmt::format("&rВ центре {}.&w\r\n", Fires[MIN(world[ch->in_room]->fires, MAX_FIRES - 1)]);
+	}
+
+	if (world[ch->in_room]->holes) {
+		const int ar = round_up(world[ch->in_room]->holes / kHolesTime);
+		text += fmt::format("&yЗдесь выкопана ямка глубиной примерно в {} аршин{}.&w\r\n",
+								  ar, (ar == 1 ? "" : (ar < 5 ? "а" : "ов")));
+	}
+
+	if (ch->in_room != kNowhere && !ROOM_FLAGGED(ch->in_room, ERoomFlag::kNoWeather)
+		&& !ROOM_FLAGGED(ch->in_room, ERoomFlag::kIndoors)) {
+		std::string ground;
+		switch (real_sector(ch->in_room)) {
+			case ESector::kFieldSnow:
+			case ESector::kForestSnow:
+			case ESector::kHillsSnow:
+			case ESector::kMountainSnow: ground = "&WСнежный ковер лежит у вас под ногами.&w\r\n";
+				break;
+			case ESector::kFieldRain:
+			case ESector::kForestRain:
+			case ESector::kHillsRain: ground = "&KВы просто увязаете в грязи.&w\r\n";
+				break;
+			case ESector::kThickIce: ground = "&BУ вас под ногами толстый лед.&w\r\n";
+				break;
+			case ESector::kNormalIce: ground = "&BУ вас под ногами достаточно толстый лед.&w\r\n";
+				break;
+			case ESector::kThinIce: ground = "&CТоненький ледок вот-вот проломится под вами.&w\r\n";
+				break;
+		};
+		text += ground;
+	}
+	return text;
+}
+
 void show_glow_objs(CharData *ch) {
 	unsigned cnt = 0;
 	for (auto obj : world[ch->in_room]->contents) {
@@ -324,14 +327,17 @@ void show_glow_objs(CharData *ch) {
 	SendMsgToChar(str, ch);
 }
 
-void show_extend_room(const char *const description, CharData *ch) {
-	int found = false;
-	char string[kMaxStringLength], *pos;
-
-	if (!description || !*description)
-		return;
-
-	strcpy(string, description);
+std::string RoomDescription(CharData *ch) {
+	if (is_dark(ch->in_room) && !ch->IsFlagged(EPrf::kHolylight)) {
+		return {};
+	}
+	std::string description = GlobalObjects::descriptions().get(world[ch->in_room]->description_num);
+	if (description.empty()) {
+		return {};
+	}
+	bool found = false;
+	auto *string = description.data();
+	char *pos;
 	if ((pos = strchr(string, '<')))
 		*pos = '\0';
 	std::string text = string;
@@ -380,7 +386,7 @@ void show_extend_room(const char *const description, CharData *ch) {
 	}
 
 	text += "\r\n";
-	SendMsgToChar(text, ch);
+	return text;
 }
 
 /*
@@ -520,7 +526,7 @@ bool look_at_target(CharData *ch, char *arg, int subcmd) {
 			return true;
 		}
 		if (Depot::is_depot(found_obj)) {
-			Depot::show_depot(ch);
+			Depot::show_depot(ch, found_obj);
 			return true;
 		}
 
@@ -782,7 +788,7 @@ void list_char_to_char_thing(const RoomData::people_t &list, CharData *ch) {
 // kPortalTimer adds one extra debug line for immortals/testers:
 // "[timer: <duration> into: <destination-vnum>]", echoing the immortals-only
 // "(время: %d, куда: %d)" suffix that used to live in look_at_room.
-void show_room_affects(CharData *ch) {
+std::string RoomAffectsText(CharData *ch, bool include_debug) {
 	std::ostringstream buffer;
 
 	const bool has_detect_magic =
@@ -854,7 +860,7 @@ void show_room_affects(CharData *ch) {
 			// kPortalTimer debug suffix: timer (room-tick pulses) + destination vnum.
 			// Replaces the immortals-only "(время: %d, куда: %d)" suffix that used to
 			// be inlined into the main description in look_at_room.
-			if (room_affects::IsPortalAffect(af->affect_type) && is_immortal_or_tester) {
+			if (include_debug && room_affects::IsPortalAffect(af->affect_type) && is_immortal_or_tester) {
 				char debug_buf[128];
 				snprintf(debug_buf, sizeof(debug_buf),
 						 "[timer: %d into: %d]\r\n",
@@ -867,8 +873,8 @@ void show_room_affects(CharData *ch) {
 	auto affects = buffer.str();
 	if (!affects.empty()) {
 		affects.append("\r\n");
-		SendMsgToChar(affects.c_str(), ch);
 	}
+	return affects;
 }
 
 // Дописывает в out кусок описания под тегом tag; 'R' сразу после тега означает,
@@ -1031,7 +1037,7 @@ void list_char_to_char(const RoomData::people_t &list, CharData *ch) {
 // (the open trace -- anyone sees it); otherwise, only to a viewer with detect magic AND only when the
 // affect's potency does not exceed the viewer's detect-magic potency (a stronger ward hides from weak
 // detection), using its kRoomAffect(Self)Invisible line. Immortals see everything. Empty if nothing shows.
-static std::string DoorAffectLook(CharData *viewer, const RoomData::exit_data_ptr &exit) {
+std::string DoorAffectLook(CharData *viewer, const RoomData::exit_data_ptr &exit) {
 	std::string out;
 	if (!exit) {
 		return out;
@@ -1164,10 +1170,12 @@ void look_in_obj(CharData *ch, char *arg) {
 	int amt, bits;
 	int where_bits = EFind::kObjInventory | EFind::kObjRoom | EFind::kObjEquip;
 
-	if (!*arg)
+	if (!*arg) {
 		SendMsgToChar("Смотреть во что?\r\n", ch);
-	else
-		half_chop(arg, whatp, where);
+		msdp::NotifyContainer(ch, nullptr, msdp::Inspection::kMissing);
+		return;
+	}
+	half_chop(arg, whatp, where);
 
 	if (isname(where, "земля комната room ground"))
 		where_bits = EFind::kObjRoom;
@@ -1179,10 +1187,12 @@ void look_in_obj(CharData *ch, char *arg) {
 	bits = generic_find(arg, where_bits, ch, &dummy, &obj);
 
 	if ((obj == nullptr) || !bits) {
+		msdp::NotifyContainer(ch, nullptr, msdp::Inspection::kMissing);
 		SendMsgToChar(fmt::format("Вы не видите здесь '{}'.\r\n", arg), ch);
 	} else if (obj->get_type() != EObjType::kLiquidContainer
 		&& obj->get_type() != EObjType::kFountain
 		&& obj->get_type() != EObjType::kContainer) {
+		msdp::NotifyContainer(ch, obj, msdp::Inspection::kNotContainer);
 		SendMsgToChar("Ничего в нем нет!\r\n", ch);
 	} else {
 		if (Clan::ChestShow(obj, ch)) {
@@ -1192,12 +1202,13 @@ void look_in_obj(CharData *ch, char *arg) {
 			return;
 		}
 		if (Depot::is_depot(obj)) {
-			Depot::show_depot(ch);
+			Depot::show_depot(ch, obj);
 			return;
 		}
 
 		if (obj->get_type() == EObjType::kContainer) {
 			if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted))) {
+				msdp::NotifyContainer(ch, obj, msdp::Inspection::kClosed);
 				act("Закрыт$A.", false, ch, obj, nullptr, kToChar);
 				const int skill_pick = GetSkill(ch, ESkill::kPickLock);
 				std::string locked = fmt::format("Заперт{}.", grammar::ObjSexEnding((obj)->get_sex(), 6));
@@ -1213,6 +1224,7 @@ void look_in_obj(CharData *ch, char *arg) {
 					SendMsgToChar(locked, ch);
 				}
 			} else {
+				msdp::NotifyContainer(ch, obj, msdp::Inspection::kOpen);
 				SendMsgToChar(OBJN(obj, ch, grammar::ECase::kNom), ch);
 				switch (bits) {
 					case EFind::kObjInventory: SendMsgToChar("(в руках)\r\n", ch);
@@ -1241,7 +1253,9 @@ void look_in_obj(CharData *ch, char *arg) {
 			}
 		} else {
 			// item must be a fountain or drink container
-			SendMsgToChar(fmt::format("{}.\r\n", drinkcon::daig_filling_drink(obj, ch)), ch);
+			const auto detail = drinkcon::daig_filling_drink(obj, ch);
+			msdp::NotifyContainer(ch, obj, msdp::Inspection::kDrink, detail);
+			SendMsgToChar(fmt::format("{}.\r\n", detail), ch);
 
 		}
 	}
@@ -1258,6 +1272,33 @@ void skip_hide_on_look(CharData *ch) {
 }
 
 // mode 1 show_state 3 для хранилище (4 - хранилище ингров)
+std::string ObjectAppearance(ObjData *object, CharData *ch) {
+	std::string out;
+	if (object->has_flag(EObjFlag::kInvisible)) {
+		out += fmt::format(" (невидим{})", grammar::ObjSexEnding((object)->get_sex(), 6));
+	}
+	if (object->has_flag(EObjFlag::kBless)
+		&& AFF_FLAGGED(ch, EAffect::kDetectAlign))
+		out += " ..голубая аура!";
+	if (object->has_flag(EObjFlag::kMagic)
+		&& AFF_FLAGGED(ch, EAffect::kDetectMagic))
+		out += " ..желтая аура!";
+	if (object->has_flag(EObjFlag::kPoisoned)
+		&& AFF_FLAGGED(ch, EAffect::kDetectPoison)) {
+		out += fmt::format("..отравлен{}!", grammar::ObjSexEnding((object)->get_sex(), 6));
+	}
+	if (object->has_flag(EObjFlag::kGlow))
+		out += " ..блестит!";
+	if (object->has_flag(EObjFlag::kHum) && !AFF_FLAGGED(ch, EAffect::kDeafness))
+		out += " ..шумит!";
+	if (object->has_flag(EObjFlag::kFire))
+		out += " ..горит!";
+	if (object->has_flag(EObjFlag::kBloody)) {
+		out += fmt::format(" &R..покрыт{} кровью!&w", grammar::ObjSexEnding((object)->get_sex(), 6));
+	}
+	return out;
+}
+
 std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_state, int how) {
 	std::string out;
 	if ((mode < 5) && (ch->IsFlagged(EPrf::kRoomFlags) || InTestZone(ch)))
@@ -1370,28 +1411,7 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 		out += " <магия подавлена>";
 	}
 	if (mode != 3 && how <= 1) {
-		if (object->has_flag(EObjFlag::kInvisible)) {
-			out += fmt::format(" (невидим{})", grammar::ObjSexEnding((object)->get_sex(), 6));
-		}
-		if (object->has_flag(EObjFlag::kBless)
-			&& AFF_FLAGGED(ch, EAffect::kDetectAlign))
-			out += " ..голубая аура!";
-		if (object->has_flag(EObjFlag::kMagic)
-			&& AFF_FLAGGED(ch, EAffect::kDetectMagic))
-			out += " ..желтая аура!";
-		if (object->has_flag(EObjFlag::kPoisoned)
-			&& AFF_FLAGGED(ch, EAffect::kDetectPoison)) {
-			out += fmt::format("..отравлен{}!", grammar::ObjSexEnding((object)->get_sex(), 6));
-		}
-		if (object->has_flag(EObjFlag::kGlow))
-			out += " ..блестит!";
-		if (object->has_flag(EObjFlag::kHum) && !AFF_FLAGGED(ch, EAffect::kDeafness))
-			out += " ..шумит!";
-		if (object->has_flag(EObjFlag::kFire))
-			out += " ..горит!";
-		if (object->has_flag(EObjFlag::kBloody)) {
-			out += fmt::format(" &R..покрыт{} кровью!&w", grammar::ObjSexEnding((object)->get_sex(), 6));
-		}
+		out += ObjectAppearance(object, ch);
 	}
 
 	if (mode == 1) {
@@ -1524,14 +1544,28 @@ char *diag_obj_to_char(ObjData *obj, int mode) {
 	return out_str;
 }
 
+std::string HealthDescription(CharData *i) {
+	const auto maximum = i->get_real_max_hit();
+	const auto percent = maximum > 0 ? (100LL * i->get_hit()) / maximum : -1;
+	if (percent >= 100) {
+		return fmt::format("невредим{}", grammar::SexEnding((i)->get_sex(), 6));
+	} else if (percent >= 90) {
+		return fmt::format("слегка поцарапан{}", grammar::SexEnding((i)->get_sex(), 6));
+	} else if (percent >= 75) {
+		return fmt::format("легко ранен{}", grammar::SexEnding((i)->get_sex(), 6));
+	} else if (percent >= 50) {
+		return fmt::format("ранен{}", grammar::SexEnding((i)->get_sex(), 6));
+	} else if (percent >= 30) {
+		return fmt::format("тяжело ранен{}", grammar::SexEnding((i)->get_sex(), 6));
+	} else if (percent >= 15) {
+		return fmt::format("смертельно ранен{}", grammar::SexEnding((i)->get_sex(), 6));
+	} else if (percent >= 0) {
+		return "в ужасном состоянии";
+	}
+	return "умирает";
+}
+
 void diag_char_to_char(CharData *i, CharData *ch) {
-	int percent;
-
-	if (i->get_real_max_hit() > 0)
-		percent = (100 * i->get_hit()) / i->get_real_max_hit();
-	else
-		percent = -1;    // How could MAX_HIT be < 1??
-
 	// CAP(std::string) возвращает копию, а не правит на месте
 	std::string out = utils::CAP(PersonName(i, ch, 0));
 
@@ -1540,23 +1574,7 @@ void diag_char_to_char(CharData *i, CharData *ch) {
 	// с описанием персонажа. Красится только само состояние, имя и поза остаются как были.
 	out += GetWarmValueColor(i->get_hit(), i->get_real_max_hit());
 
-	if (percent >= 100) {
-		out += fmt::format(" невредим{}", grammar::SexEnding((i)->get_sex(), 6));
-	} else if (percent >= 90) {
-		out += fmt::format(" слегка поцарапан{}", grammar::SexEnding((i)->get_sex(), 6));
-	} else if (percent >= 75) {
-		out += fmt::format(" легко ранен{}", grammar::SexEnding((i)->get_sex(), 6));
-	} else if (percent >= 50) {
-		out += fmt::format(" ранен{}", grammar::SexEnding((i)->get_sex(), 6));
-	} else if (percent >= 30) {
-		out += fmt::format(" тяжело ранен{}", grammar::SexEnding((i)->get_sex(), 6));
-	} else if (percent >= 15) {
-		out += fmt::format(" смертельно ранен{}", grammar::SexEnding((i)->get_sex(), 6));
-	} else if (percent >= 0)
-		out += " в ужасном состоянии";
-	else
-		out += " умирает";
-
+	out += " " + HealthDescription(i);
 	out += "&w";
 
 	if (!mount::IsOnHorse(i))
@@ -1767,6 +1785,74 @@ static void ShowAffectAuras(CharData *i, CharData *ch) {
 	}
 }
 
+bool UsesLongDescription(CharData *i) {
+	return i->IsNpc()
+		&& !i->player_data.long_descr.empty()
+		&& i->GetPosition() == GET_DEFAULT_POS(i)
+		&& !AFF_FLAGGED(i, EAffect::kCharmed)
+		&& !mount::IsHorse(i);
+}
+
+// Only effects represented by ListOneChar and ShowAffectAuras. CanSeeAffect
+// alone is not a visibility whitelist: it does not exclude private buffs.
+std::vector<std::string> VisibleCharacterAffects(CharData *viewer, CharData *target) {
+	std::vector<std::string> result;
+	auto add = [&](EAffect affect, const char *name) {
+		if (CanSeeAffect(viewer, target, affect)) {
+			result.emplace_back(name);
+		}
+	};
+	add(EAffect::kInvisible, "INVISIBLE");
+	add(EAffect::kHide, "HIDE");
+	add(EAffect::kDisguise, "DISGUISE");
+	add(EAffect::kGodsShield, "GODS_SHIELD");
+	if (AFF_FLAGGED(target, EAffect::kSanctuary)) {
+		add(EAffect::kSanctuary, "SANCTUARY");
+	} else {
+		add(EAffect::kPrismaticAura, "PRISMATIC_AURA");
+	}
+	add(EAffect::kShadowCloak, "SHADOW_CLOAK");
+	add(EAffect::kAirShield, "AIR_SHIELD");
+	add(EAffect::kFireShield, "FIRE_SHIELD");
+	add(EAffect::kIceShield, "ICE_SHIELD");
+	add(EAffect::kMagicGlass, "MAGIC_GLASS");
+	add(EAffect::kBrokenChains, "BROKEN_CHAINS");
+	add(EAffect::kForcesOfEvil, "FORCES_OF_EVIL");
+	add(EAffect::kHold, "HOLD");
+	if (AFF_FLAGGED(target, EAffect::kStrangled)) {
+		if (AFF_FLAGGED(target, EAffect::kSilence)) {
+			add(EAffect::kStrangled, "STRANGLED");
+		}
+	} else {
+		add(EAffect::kSilence, "SILENCE");
+	}
+	add(EAffect::kBlind, "BLIND");
+	add(EAffect::kDeafness, "DEAFNESS");
+	add(EAffect::kCommander, "COMMANDER");
+	if (target->IsNpc()) {
+		add(EAffect::kHorse, "SADDLED");
+	}
+	if (UsesLongDescription(target)) {
+		add(EAffect::kFly, "FLY");
+	} else {
+		add(EAffect::kCharmed, "CHARMED");
+		if (AFF_FLAGGED(target, EAffect::kFly) && target->GetPosition() > EPosition::kSleep
+			&& target->GetPosition() != EPosition::kFight
+			&& !mount::IsOnHorse(target) && real_sector(target->in_room) != ESector::kOnlyFlying
+			&& real_sector(target->in_room) != ESector::kUnderwater) {
+			add(EAffect::kFly, "FLY");
+		}
+		if (AFF_FLAGGED(viewer, EAffect::kDetectPoison) && IsAffectedWithFlag(target, kAfPoison)) {
+			result.emplace_back("POISONED");
+		}
+		if (target->IsNpc() && target->GetPosition() != EPosition::kFight
+			&& AFF_FLAGGED(viewer, EAffect::kDetectMagic) && IsAffected(target, EAffect::kCapable)) {
+			result.emplace_back("MAGIC_AURA");
+		}
+	}
+	return result;
+}
+
 void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 	int sector = ESector::kCity;
 	char aura_txt[128];
@@ -1859,12 +1945,7 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 		return;
 	}
 
-	if (i->IsNpc()
-		&& !i->player_data.long_descr.empty()
-		&& i->GetPosition() == GET_DEFAULT_POS(i)
-		&& ch->in_room == i->in_room
-		&& !AFF_FLAGGED(i, EAffect::kCharmed)
-		&& !mount::IsHorse(i)) {
+	if (ch->in_room == i->in_room && UsesLongDescription(i)) {
 		std::string line;
 		if (ch->IsFlagged(EPrf::kRoomFlags) || InTestZone(ch)) {
 			line = fmt::format("[{:7}] ", GET_MOB_VNUM(i));

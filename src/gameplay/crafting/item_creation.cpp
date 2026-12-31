@@ -180,7 +180,7 @@ void ItemCreationLoader::Load(parser_wrapper::DataNode data) {
 		trec->vnum = RecipeAttrInt(rnode, "vnum", 0);
 		trec->skill = skill;
 		const char *locked = rnode.GetValue("locked");
-		trec->locked = locked && (!strcmp(locked, "true") || !strcmp(locked, "1"));
+		trec->locked = locked && *locked && parse::ReadAsBool(locked);
 		trec->obj_proto = RecipeAttrInt(rnode, "result", 0);
 		if (GetObjRnum(trec->obj_proto) < 0) {
 			log("MakeRecept: unknown result proto %d - recipe locked.", trec->obj_proto);
@@ -223,7 +223,7 @@ static int FirstFreeRecipeVnum() {
 	return v;
 }
 
-std::string ItemCreationLoader::EditableWhat() const { return "makeitems"; }
+std::string ItemCreationLoader::EditableWhat() const { return "makeitem"; }
 
 std::vector<cfg_manager::EditableElement> ItemCreationLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;
