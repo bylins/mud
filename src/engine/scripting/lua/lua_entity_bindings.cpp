@@ -367,9 +367,13 @@ long GetCharUid(const LuaEntityHandle &handle)
 int GetCharVnum(const LuaEntityHandle &handle)
 {
 	auto *ch = ResolveChar(handle);
-	if (!ch || !ch->IsNpc())
+	if (!ch)
 	{
 		return 0;
+	}
+	if (!ch->IsNpc())
+	{
+		return -1;
 	}
 
 	const auto rnum = ch->get_rnum();
@@ -3067,6 +3071,44 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		{
 			auto *obj = ResolveObj(handle);
 			return obj ? sol::make_object(lua, static_cast<int>(obj->get_type())) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "cost")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, obj->get_cost()) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "sex")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, static_cast<int>(obj->get_sex())) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "maker")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, obj->get_crafter_uid()) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "unique")
+		{
+			auto *obj = ResolveObj(handle);
+			if (!obj)
+			{
+				return sol::make_object(lua, sol::lua_nil);
+			}
+			if (!obj->get_unique_id())
+			{
+				InitUid(obj);
+			}
+			return sol::make_object(lua, obj->get_unique_id());
+		}
+		if (key == "currentDurability")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, obj->get_current_durability()) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "maxDurability")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, obj->get_maximum_durability()) : sol::make_object(lua, sol::lua_nil);
 		}
 		if (key == "canBeSeen")
 		{
