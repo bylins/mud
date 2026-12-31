@@ -15,6 +15,7 @@
 #include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
+#include "engine/entities/room_data.h"
 #include "engine/scripting/dg_scripts.h"
 #include "engine/ui/interpreter.h"
 #include "gameplay/core/constants.h"
@@ -32,6 +33,7 @@
 #include "utils/random.h"
 
 #include <chrono>
+#include <algorithm>
 #include <ctime>
 #include <cmath>
 #include <limits>
@@ -953,7 +955,44 @@ sol::table BuildTimeInfo(sol::state &lua)
 	return time;
 }
 
-sol::table BuildWeatherInfo(sol::state &lua)
+std::string WeatherSeasonName(ESeason season)
+{
+	switch (season)
+	{
+		case ESeason::kWinter: return "зима";
+		case ESeason::kSpring: return "весна";
+		case ESeason::kSummer: return "лето";
+		case ESeason::kAutumn: return "осень";
+	}
+	return "";
+}
+
+std::string WeatherSunlightName(int sunlight)
+{
+	switch (sunlight)
+	{
+		case kSunDark: return "ночь";
+		case kSunRise: return "рассвет";
+		case kSunLight: return "день";
+		case kSunSet: return "закат";
+		default: return "";
+	}
+}
+
+std::string WeatherTypeText(int weather_type)
+{
+	std::string text;
+	for (int bit = 0; bit < 12; ++bit)
+	{
+		if (weather_type & (1 << bit))
+		{
+			text += static_cast<char>('a' + bit);
+		}
+	}
+	return text;
+}
+
+sol::table BuildWeatherInfo(sol::state &lua, const RoomData *room = nullptr)
 {
 	sol::table weather = lua.create_table();
 	weather["temperature"] = weather_info.temperature;
@@ -967,6 +1006,22 @@ sol::table BuildWeatherInfo(sol::state &lua)
 	weather["rainlevel"] = weather_info.rainlevel;
 	weather["snowlevel"] = weather_info.snowlevel;
 	weather["icelevel"] = weather_info.icelevel;
+	weather["seasonName"] = WeatherSeasonName(weather_info.season);
+	weather["sunlightName"] = WeatherSunlightName(weather_info.sunlight);
+	weather["weatherTypeText"] = WeatherTypeText(weather_info.weather_type);
+	if (room)
+	{
+		const bool local = room->weather.duration > 0;
+		const int sky = local ? room->weather.sky : weather_info.sky;
+		const int weather_type = local ? room->weather.weather_type : weather_info.weather_type;
+		weather["sky"] = sky;
+		weather["weatherType"] = weather_type;
+		weather["weatherTypeText"] = WeatherTypeText(weather_type);
+		weather["rainlevel"] = room->weather.rainlevel;
+		weather["snowlevel"] = room->weather.snowlevel;
+		weather["icelevel"] = room->weather.icelevel;
+		weather["duration"] = room->weather.duration;
+	}
 	return weather;
 }
 
@@ -1032,6 +1087,54 @@ sol::object BuildRealDate(sol::state &lua, const sol::object &format, const sol:
 		return sol::make_object(lua, std::string(buf));
 	}
 	return sol::make_object(lua, std::string(""));
+}
+
+sol::table BuildRealTimeTable(sol::state &lua, const sol::object &ts)
+{
+	std::time_t t = std::time(nullptr);
+	long long exact_ms = 0;
+	bool has_ts = false;
+	if (ts.is<long>())
+	{
+		t = ts.as<long>();
+		exact_ms = static_cast<long long>(t) * 1000;
+		has_ts = true;
+	}
+	else if (ts.is<int>())
+	{
+		t = static_cast<std::time_t>(ts.as<int>());
+		exact_ms = static_cast<long long>(t) * 1000;
+		has_ts = true;
+	}
+	else if (ts.is<double>())
+	{
+		const auto value = ts.as<double>();
+		t = static_cast<std::time_t>(value);
+		exact_ms = static_cast<long long>(value * 1000.0);
+		has_ts = true;
+	}
+	if (!has_ts)
+	{
+		const auto now = std::chrono::system_clock::now();
+		t = std::chrono::system_clock::to_time_t(now);
+		exact_ms = std::chrono::time_point_cast<std::chrono::milliseconds>(now).time_since_epoch().count();
+	}
+	sol::table result = lua.create_table();
+	struct tm *tm = std::localtime(&t);
+	if (tm)
+	{
+		result["year"] = tm->tm_year + 1900;
+		result["month"] = tm->tm_mon + 1;
+		result["day"] = tm->tm_mday;
+		result["hour"] = tm->tm_hour;
+		result["minute"] = tm->tm_min;
+		result["second"] = tm->tm_sec;
+		result["wday"] = tm->tm_wday;
+		result["yday"] = tm->tm_yday + 1;
+		result["unix"] = static_cast<long long>(t);
+		result["exact"] = exact_ms;
+	}
+	return result;
 }
 
 int MudRandom(const sol::object &first, const sol::object &second)
@@ -1350,6 +1453,288 @@ LuaRuntimeContext CurrentRuntime(LuaRuntimeContext *runtime)
 }
 
 } // namespace
+
+sol::table BuildLuaWeatherInfo(sol::state &lua, const RoomData *room)
+{
+	return BuildWeatherInfo(lua, room);
+}
+
+bool ReadWeatherInt(LuaRuntimeContext runtime, const sol::table &table, const char *key,
+	int &value, bool &present)
+{
+	const sol::object raw = table[key];
+	present = raw.valid() && raw.get_type() != sol::type::none && raw.get_type() != sol::type::lua_nil;
+	if (!present)
+	{
+		return true;
+	}
+	if (!raw.is<int>())
+	{
+		return LogLuaApiError(runtime, (std::string("setWeather: ") + key + " must be an integer").c_str());
+	}
+	value = raw.as<int>();
+	return true;
+}
+
+bool CheckWeatherRange(LuaRuntimeContext runtime, const char *key, int value, int min, int max)
+{
+	if (value < min || value > max)
+	{
+		return LogLuaApiError(runtime, (std::string("setWeather: ") + key + " is out of range").c_str());
+	}
+	return true;
+}
+
+bool SetLuaGlobalWeather(LuaRuntimeContext runtime, const sol::object &fields)
+{
+	if (!fields.is<sol::table>())
+	{
+		return LogLuaApiError(runtime, "setWeather: fields must be a table");
+	}
+	const sol::table table = fields;
+	const Weather saved = weather_info;
+	int value = 0;
+	bool present = false;
+
+	if (!ReadWeatherInt(runtime, table, "temperature", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		weather_info.temperature = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "pressure", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		weather_info.pressure = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "change", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		weather_info.change = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "sky", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "sky", value, 0, 3))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.sky = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "sunlight", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "sunlight", value, 1, 4))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.sunlight = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "moonDay", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "moonDay", value, 0, 27))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.moon_day = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "season", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "season", value, 0, 3))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.season = static_cast<ESeason>(value);
+	}
+	if (!ReadWeatherInt(runtime, table, "weatherType", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "weatherType", value, 0, 4095))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.weather_type = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "rainlevel", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "rainlevel", value, 0, 80))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.rainlevel = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "snowlevel", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "snowlevel", value, 0, 120))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.snowlevel = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "icelevel", value, present))
+	{
+		weather_info = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "icelevel", value, 0, 100))
+		{
+			weather_info = saved;
+			return false;
+		}
+		weather_info.icelevel = value;
+	}
+	return true;
+}
+
+bool SetLuaRoomWeather(LuaRuntimeContext runtime, RoomRnum room_rnum, const sol::object &fields)
+{
+	if (room_rnum == kNowhere || !fields.is<sol::table>())
+	{
+		return LogLuaApiError(runtime, "setWeather: invalid room or fields");
+	}
+	const sol::table table = fields;
+	const WeatherControl saved = world[room_rnum]->weather;
+	int value = 0;
+	bool present = false;
+
+	if (!ReadWeatherInt(runtime, table, "sky", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "sky", value, 0, 3))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.sky = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "weatherType", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "weatherType", value, 0, 4095))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.weather_type = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "duration", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "duration", value, 0, 1000000))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.duration = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "rainlevel", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "rainlevel", value, 0, 80))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.rainlevel = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "snowlevel", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "snowlevel", value, 0, 120))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.snowlevel = value;
+	}
+	if (!ReadWeatherInt(runtime, table, "icelevel", value, present))
+	{
+		world[room_rnum]->weather = saved;
+		return false;
+	}
+	if (present)
+	{
+		if (!CheckWeatherRange(runtime, "icelevel", value, 0, 100))
+		{
+			world[room_rnum]->weather = saved;
+			return false;
+		}
+		world[room_rnum]->weather.icelevel = value;
+	}
+	return true;
+}
 
 bool OpenLuaPortal(LuaRuntimeContext runtime, RoomRnum from, const sol::object &to, const sol::object &minutes)
 {
@@ -1677,6 +2062,19 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	mud["percent"] = [](const sol::object &chance) {
 		return MudPercent(chance);
 	};
+	mud["randomItem"] = [&lua](const sol::object &value) -> sol::object {
+		if (!value.is<sol::table>())
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		sol::table items = value;
+		const auto count = items.size();
+		if (count == 0)
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		return items[number(1, static_cast<int>(count))];
+	};
 	mud["charByUid"] = [&lua, runtime](const sol::object &uid) {
 		return BuildCharView(lua, FindCharByUid(uid), CurrentRuntime(runtime));
 	};
@@ -1776,12 +2174,21 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 		return BuildTimeInfo(lua);
 	};
 	mud["weather"] = [&lua]() {
-		return BuildWeatherInfo(lua);
+		return BuildLuaWeatherInfo(lua, nullptr);
+	};
+	mud["setWeather"] = [runtime](const sol::object &fields) {
+		return SetLuaGlobalWeather(CurrentRuntime(runtime), fields);
 	};
 	mud["date"] = [&lua](sol::variadic_args args) -> sol::object {
 		sol::object fmt = (args.size() > 0 ? args[0].get<sol::object>() : sol::lua_nil);
 		sol::object ts = (args.size() > 1 ? args[1].get<sol::object>() : sol::lua_nil);
 		return BuildRealDate(lua, fmt, ts);
+	};
+	mud["realTime"] = [&lua](sol::variadic_args args) {
+		const sol::object ts = args.size() > 0
+			? static_cast<sol::object>(args[0])
+			: sol::make_object(lua, sol::lua_nil);
+		return BuildRealTimeTable(lua, ts);
 	};
 	mud["loadObj"] = [&lua, runtime](const sol::object &vnum, const sol::object &target,
 		sol::variadic_args args) -> sol::object {

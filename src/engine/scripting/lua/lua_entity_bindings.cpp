@@ -4209,6 +4209,28 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 				return RoomSetCapacity(runtime, room, value);
 			}));
 		}
+		if (key == "weather")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, room](sol::object) -> sol::object {
+				const auto room_rnum = ResolveLuaRoomRnum(room);
+				if (room_rnum == kNowhere)
+				{
+					return sol::make_object(lua, sol::lua_nil);
+				}
+				return BuildLuaWeatherInfo(lua, world[room_rnum]);
+			}));
+		}
+		if (key == "setWeather")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, room](sol::object, sol::object fields) {
+				const auto room_rnum = ResolveLuaRoomRnum(room);
+				if (room_rnum == kNowhere)
+				{
+					return false;
+				}
+				return SetLuaRoomWeather(runtime, room_rnum, fields);
+			}));
+		}
 		if (key == "north")
 		{
 			return GetRoomExitVnumForField(lua, room, EDirection::kNorth);

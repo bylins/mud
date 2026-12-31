@@ -19,6 +19,7 @@
 #include <sol/sol.hpp>
 
 class ObjData;
+struct RoomData;
 
 namespace lua_scripting {
 
@@ -167,6 +168,9 @@ int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args
 bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses);
 bool PushLuaLiveCollectionIpairs(lua_State *state);
 sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime);
+sol::table BuildLuaWeatherInfo(sol::state &lua, const RoomData *room);
+bool SetLuaGlobalWeather(LuaRuntimeContext runtime, const sol::object &fields);
+bool SetLuaRoomWeather(LuaRuntimeContext runtime, RoomRnum room_rnum, const sol::object &fields);
 sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 sol::table MakeLuaWordsTable(sol::state &lua, const std::string &text);
 void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext &source, LuaRuntimeContext runtime);
