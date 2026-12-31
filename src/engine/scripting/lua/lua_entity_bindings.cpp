@@ -2785,7 +2785,7 @@ bool MoveObjToRoom(const LuaEntityHandle &handle, const sol::object &room)
 bool MoveObjToTarget(const LuaEntityHandle &handle, const sol::object &target)
 {
 	auto *obj = ResolveObj(handle);
-	if (!obj)
+	if (!obj || !target.valid() || target.get_type() == sol::type::lua_nil)
 	{
 		return false;
 	}
