@@ -18,6 +18,7 @@
 #include <unordered_map>
 #include <array>
 #include <set>
+#include <optional>
 
 extern std::unordered_set<CharData *> affected_mobs;
 
@@ -272,5 +273,10 @@ int CalcDuration(CharData *caster, CharData *victim, ESkill skill_id,
 // NPC or a kAfBattledec grant) for a caster with skill value `skill` in `skill_id`. Shared with the
 // Vedun estimate, so both always agree.
 int CalcDurationForSkill(ESkill skill_id, int skill, int base, unsigned skill_divisor, int min, int max);
+
+// #4520: an affect's limited charges in a player's Aff3 line -- a field "^N " after the flags field.
+// Unlimited charges write nothing. The parser finds the field anywhere in the line; nullopt -- none.
+std::string FormatAffectChargesField(int charges);
+std::optional<int> ParseAffectChargesField(const char *line);
 
 #endif //BYLINS_AFFECT_DATA_H
