@@ -3657,6 +3657,18 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 				return BuildRoomView(lua, MakeLuaRoomView(GetRoomExit(room, direction)), runtime);
 			}));
 		}
+		if (key == "direction")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, room](sol::object, sol::object direction) {
+				int dir = 0;
+				if (!GetLuaDirection(direction, dir))
+				{
+					return sol::make_object(lua, sol::lua_nil);
+				}
+				const auto vnum = GetRoomExitVnum(room, static_cast<EDirection>(dir));
+				return vnum != 0 ? sol::make_object(lua, vnum) : sol::make_object(lua, sol::lua_nil);
+			}));
+		}
 		if (key == "setExit")
 		{
 			return sol::make_object(lua, sol::as_function([room](sol::object, sol::object direction, sol::object options) {
