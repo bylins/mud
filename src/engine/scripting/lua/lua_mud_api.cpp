@@ -1108,7 +1108,7 @@ bool MudTransfer(LuaRuntimeContext runtime, const sol::object &entity, const sol
 	{
 		return true;
 	}
-	return CallEntityMethod(runtime, entity, "moveToRoom", room);
+	return CallEntityMethod(runtime, entity, "moveTo", room);
 }
 
 bool MudForce(LuaRuntimeContext runtime, const sol::object &entity, const sol::object &command)

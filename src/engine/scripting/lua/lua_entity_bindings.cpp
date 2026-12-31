@@ -2659,43 +2659,87 @@ bool MoveObjToRoom(const LuaEntityHandle &handle, const sol::object &room)
 	return PlaceObjToRoom(obj, room_rnum);
 }
 
-bool GiveObjToChar(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &target)
+bool MoveObjToTarget(const LuaEntityHandle &handle, const sol::object &target)
 {
 	auto *obj = ResolveObj(handle);
-	auto *ch = GetLuaCharFromObject(target, runtime);
-	if (!obj || !ch || !RemoveObjFromCurrentLocation(obj))
+	if (!obj)
 	{
 		return false;
 	}
-
-	PlaceObjToInventory(obj, ch);
-	return true;
-}
-
-// DG %obj.put(<контейнер>)%: переложить предмет в контейнер. Предмет нельзя положить в самого
-// себя или в контейнер, который лежит внутри него.
-bool PutObjIntoContainer(const LuaEntityHandle &handle, const sol::object &target)
-{
-	auto *obj = ResolveObj(handle);
+	if (target.is<int>())
+	{
+		return MoveObjToRoom(handle, target);
+	}
 	const auto target_handle = GetViewHandle(target);
-	auto *container = target_handle ? ResolveObj(*target_handle) : nullptr;
-	if (!obj || !container || container->get_type() != EObjType::kContainer)
+	if (!target_handle)
 	{
 		return false;
 	}
-	for (auto *outer = container; outer; outer = outer->get_in_obj())
+	if (target_handle->type == LuaEntityHandle::LuaEntityType::Room)
 	{
-		if (outer == obj)
+		return MoveObjToRoom(handle, target);
+	}
+	if (target_handle->type == LuaEntityHandle::LuaEntityType::Char)
+	{
+		auto *ch = ResolveChar(*target_handle);
+		if (!ch)
 		{
 			return false;
 		}
+		if (CAN_WEAR(obj, EWearFlag::kTake))
+		{
+			if (!RemoveObjFromCurrentLocation(obj))
+			{
+				return false;
+			}
+			PlaceObjToInventory(obj, ch);
+			return true;
+		}
+		if (!IsValidRoom(MakeLuaRoomView(ch->in_room)))
+		{
+			return false;
+		}
+		if (!RemoveObjFromCurrentLocation(obj))
+		{
+			return false;
+		}
+		PlaceObjToRoom(obj, ch->in_room);
+		return true;
+	}
+	auto *container = ResolveObj(*target_handle);
+	if (!container)
+	{
+		return false;
+	}
+	if (container->get_type() == EObjType::kContainer)
+	{
+		for (auto *outer = container; outer; outer = outer->get_in_obj())
+		{
+			if (outer == obj)
+			{
+				return false;
+			}
+		}
+		if (CheckBagFit(obj, container) == BagFit::kFits)
+		{
+			if (!RemoveObjFromCurrentLocation(obj))
+			{
+				return false;
+			}
+			PlaceObjIntoObj(obj, container);
+			return true;
+		}
+	}
+	const auto room_rnum = GetObjListRoomRnum(container);
+	if (!IsValidRoom(MakeLuaRoomView(room_rnum)))
+	{
+		return false;
 	}
 	if (!RemoveObjFromCurrentLocation(obj))
 	{
 		return false;
 	}
-
-	PlaceObjIntoObj(obj, container);
+	PlaceObjToRoom(obj, room_rnum);
 	return true;
 }
 
@@ -3806,12 +3850,6 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return TransformObj(handle, vnum);
 			}));
 		}
-		if (key == "putInto")
-		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object container) {
-				return PutObjIntoContainer(handle, container);
-			}));
-		}
 		if (key == "val")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, handle](
@@ -3836,10 +3874,10 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return PurgeObjEntity(handle);
 			}));
 		}
-		if (key == "moveToRoom")
+		if (key == "moveTo")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object room) {
-				return MoveObjToRoom(handle, room);
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object target) {
+				return MoveObjToTarget(handle, target);
 			}));
 		}
 		if (key == "loadObj")
@@ -3860,12 +3898,6 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 					? static_cast<sol::object>(args[0])
 					: sol::make_object(lua, sol::lua_nil);
 				return LoadMobForTarget(lua, runtime, handle, vnum, options);
-			}));
-		}
-		if (key == "giveTo")
-		{
-			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object ch) {
-				return GiveObjToChar(runtime, handle, ch);
 			}));
 		}
 		if (key == "contains")
