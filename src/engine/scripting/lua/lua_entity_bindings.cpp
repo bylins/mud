@@ -1812,13 +1812,13 @@ bool DgTeleportFromRoom(LuaRuntimeContext runtime, LuaRoomView source, const sol
 	const auto source_rnum = ResolveLuaRoomRnum(source);
 	if (source_rnum == kNowhere)
 	{
-		return LogLuaApiError(runtime, "wteleport: invalid source room");
+		return LogLuaApiError(runtime, "room:teleportCharacters: invalid source room");
 	}
 
 	const auto room_rnum = GetRoomFromLua(room);
 	if (!IsValidRoom(MakeLuaRoomView(room_rnum)))
 	{
-		return LogLuaApiError(runtime, "wteleport: invalid target room");
+		return LogLuaApiError(runtime, "room:teleportCharacters: invalid target room");
 	}
 
 	if (target.is<std::string>())
@@ -1832,13 +1832,13 @@ bool DgTeleportFromRoom(LuaRuntimeContext runtime, LuaRoomView source, const sol
 		{
 			return DgTeleportRoomPeople(source, room_rnum, true);
 		}
-		return LogLuaApiError(runtime, "wteleport: string target must be all or allchar");
+		return LogLuaApiError(runtime, "room:teleportCharacters: string target must be all or allchar");
 	}
 
 	auto *ch = GetLuaCharFromObject(target, runtime);
 	if (!ch)
 	{
-		return LogLuaApiError(runtime, "wteleport: target must be all, allchar, or Char");
+		return LogLuaApiError(runtime, "room:teleportCharacters: target must be all, allchar, or Char");
 	}
 	return DgTeleportSingleChar(ch, source_rnum, room_rnum);
 }
@@ -4170,7 +4170,7 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 				return RoomSetFlag(runtime, room, name, enabled);
 			}));
 		}
-		if (key == "wteleport")
+		if (key == "teleportCharacters")
 		{
 			return sol::make_object(lua, sol::as_function([runtime, room](
 				sol::object,
