@@ -24,6 +24,7 @@
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/sight.h"
 #include "utils/accum_profiler.h"
+#include "utils/utils_time.h"
 
 // issue.chardata-cleaning: was an inline in char_data.h, used only here.
 static bool CAN_START_MTRIG(const CharData *ch) {
@@ -267,7 +268,18 @@ void random_mtrigger(CharData *ch) {
 
 		if ((TRIGGER_CHECK(t, MTRIG_RANDOM_GLOBAL) || (TRIGGER_CHECK(t, MTRIG_RANDOM) && zone_table[world[ch->in_room]->zone_rn].used))
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
+			// Случайные триггеры мобов идут подряд в одном шаге хербита, и долгий шаг не
+			// говорит, чей триггер его затянул. Пишем каждый, что сам по себе дольше 5 мс.
+			constexpr double kSlowRandomTrigger = 0.005;
+			const int mob_vnum = GET_MOB_VNUM(ch);
+			utils::CExecutionTimer timer;
 			DispatchTrigger(ch, t);
+			const double seconds = timer.delta().count();
+			if (kSlowRandomTrigger < seconds) {
+				mudlog(fmt::format("Медленный случайный триггер {} #{}: {:.4f} с, моб {} #{}",
+								   t->get_name(), GET_TRIG_VNUM(t), seconds, ch->get_name(), mob_vnum),
+					   LGH, kLvlImmortal, SYSLOG, true);
+			}
 			break;
 		}
 	}
