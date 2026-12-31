@@ -54,16 +54,16 @@ in game. Changes take effect immediately for **newly** raised undead.
         <cost corpse_max_level="5" min_rating="0" />
         <scaling>
             <hp           beta="0.25" mode="mult" cap="2.0" />
-            <damage_dice  beta="1.5"  mode="add"  cap="25" />
-            <damage_size  beta="0"    mode="add" />       <!-- die size (dN); 0 = off -->
-            <damage_bonus beta="0"    mode="add" />       <!-- flat +B added to every hit (damroll) -->
-            <hitroll      beta="0"    mode="add" />
-            <ac           beta="0"    mode="add" />       <!-- lower AC = better; set cap= for a lower bound -->
-            <skills       beta="0"    mode="add"  cap="200" />
-            <saving       beta="0"    mode="add" />       <!-- all 4 saves; lower = better -->
-            <armor        beta="0"    mode="add" />
-            <luck         beta="0"    mode="add" />
-            <initiative   beta="0"    mode="add" />
+            <damage_dice  beta="1.5"  cap="25" />
+            <damage_size  beta="0" />       <!-- die size (dN); 0 = off -->
+            <damage_bonus beta="0" />       <!-- flat +B added to every hit (damroll) -->
+            <hitroll      beta="0" />
+            <ac           beta="0" />       <!-- lower AC = better; set cap= for a lower bound -->
+            <skills       beta="0"  cap="200" />
+            <saving       beta="0" />       <!-- all 4 saves; lower = better -->
+            <armor        beta="0" />
+            <luck         beta="0" />
+            <initiative   beta="0" />
         </scaling>
     </creature>
 
@@ -172,8 +172,8 @@ parameters:
 | Attribute | Meaning |
 |---|---|
 | `beta` | Scaling coefficient. `0` = the stat is unchanged (taken from the prototype). |
-| `mode` | `add` — an addition; `mult` — a multiplier (see the formulas below). |
-| `cap` | Bound on the result. **`cap="0"` or an absent cap = no cap** (unbounded). For `mode="mult"` the cap is the **maximum multiplier** (`value ≤ prototype × cap`); for `mode="add"` it is an absolute **ceiling** for "growing" stats and a **floor** for "shrinking" ones (AC, saves). |
+| `mode` | Only on `hp`: `add` (default) — an addition; `mult` — a multiplier (see the formulas below). Every other stat is always additive and has no `mode`. |
+| `cap` | Bound on the result. **`cap="0"` or an absent cap = no cap** (unbounded). For `hp` with `mode="mult"` the cap is the **maximum multiplier** (`value ≤ prototype × cap`); otherwise it is an absolute **ceiling** for "growing" stats and a **floor** for "shrinking" ones (AC, saves). |
 
 Scaled stats:
 
@@ -196,8 +196,8 @@ These affects are invisible to the player, cannot be removed, and last as long a
 **Formulas.** Let `C` be the competence (see section 8):
 
 - "Growing" stats (`hitroll`, `armor`, `luck`, `initiative`, `skills`, `damage_dice`, `damage_size`,
-  `damage_bonus`), `mode="add"`: `value = prototype + round(beta · C)`, then bounded above by `cap`.
-- "Shrinking" stats (`ac`, `saving`), where lower = better, `mode="add"`:
+  `damage_bonus`): `value = prototype + round(beta · C)`, then bounded above by `cap`.
+- "Shrinking" stats (`ac`, `saving`), where lower = better:
   `value = prototype − round(beta · C)`, then bounded below by `cap`.
 - Health `hp`, `mode="mult"`: `value = prototype × min(1 + beta · C, cap)` — the cap limits the
   **multiplier** (e.g. `cap="2.0"` ⇒ never above 2× the prototype). It preserves tier proportions.
@@ -205,7 +205,7 @@ These affects are invisible to the player, cannot be removed, and last as long a
   `damnodice` / `damsizedice`).
 
 The config's seed values: `hp beta=0.25 mode=mult cap=2.0` (up to +25% · C, ceiling 2× the prototype —
-≈ the pre-rework maximum) and `damage_dice beta=1.5 mode=add cap=25`. `damage_size`, `damage_bonus`
+≈ the pre-rework maximum) and `damage_dice beta=1.5 cap=25`. `damage_size`, `damage_bonus`
 and the other combat stats ship **off** (`beta=0`) — enable and tune them as you like.
 
 ### 8. What the competence `C` is
@@ -312,8 +312,8 @@ its own and is reloaded only by `reload all`.
     <cost corpse_min_level="26" corpse_max_level="127" min_rating="0" />
     <scaling>
         <hp          beta="0.12"  mode="mult" cap="4.0" />
-        <damage_dice beta="0.624" mode="add"  cap="33" />
-        <hitroll     beta="0.3"   mode="add"  cap="30" />
+        <damage_dice beta="0.624"  cap="33" />
+        <hitroll     beta="0.3"  cap="30" />
         <!-- everything else beta="0" -->
     </scaling>
 </creature>
@@ -322,7 +322,7 @@ its own and is reloaded only by `reload all`.
 | Attribute | Meaning for skeletons |
 |---|---|
 | `spell` | Whose tier this is. `kAnimateSkeleton` takes the kind out of the "raise corpse" ladder; without the attribute the tier counts as undead (`kAnimateDead`). |
-| `id` | The tier name. **Important:** the hit handler tells the kinds apart by it — `kFierceSkeleton` (claws), `kNimbleSkeleton` (lacerations), `kFetidSkeleton` (breath). Rename it and the kind loses its debuff. |
+| `id` | The tier name. **Important:** the hit handler tells the kinds apart by it — `kFierceSkeleton` (claws), `kNimbleSkeleton` (claw wounds), `kFetidSkeleton` (breath). Rename it and the kind loses its debuff. |
 | `proto_vnum` | The mob prototype from the world. If it is missing from the world, an ordinary skeleton rises and the syslog gets `SYSERR: 'оживить скелет': в мире нет прототипов …`. |
 | `weight` | **Keep it zero.** Skeletons do not spend the retinue budget: their number is limited differently — one of each kind. |
 | `damroll_cap` | The kind's damroll ceiling in auto-attack (prototype + raise + "forces of evil" buffs). |
@@ -409,7 +409,13 @@ What is in the config (`cfg/affects/affects.xml` and `messages/ru/affect_msg.xml
 - `kCorrodedArmor` ("разъеденный доспех", corroded armor) and `kCorrodedWard` ("разъеденный оберег",
   corroded ward) — the debuffs themselves, flags `kAfBattledec|kAfCurable` (duration in combat rounds,
   curable).
-- Lacerations reuse the existing `kLacerations`, the switch ban — the existing `kNoBattleSwitch`.
+- `kClawWounds` ("раны от когтей", claw wounds) — the nimble skeleton's own wound stack, flags
+  `kAfBattledec|kAfCurable` (issue #4260). It is not the thief's `kLacerations`: that affect belongs to
+  the cut skill, and on a shared stack the threshold filled up from other people's hits. The wounds
+  bleed through the existing poison: a `kPoisoned` node whose tick (`kPoison`) equals the number of
+  wounds, authored by the skeletons' master so a kill by bleeding counts for him.
+- The switch ban is the existing `kNoBattleSwitch`. The skeleton adds its own node and renews only
+  that one, so the poisons that carry the same affect (henbane, datura, scopolia) keep their modifiers.
 
 What is still **in code** (`src/gameplay/handlers/bone_commander.cpp`):
 
@@ -417,8 +423,9 @@ What is still **in code** (`src/gameplay/handlers/bone_commander.cpp`):
 |---|---|
 | Resist shred step | 1% per hit |
 | Shred ceiling | 12% / 10% / 8% with one, two and three living skeletons |
-| Laceration threshold for the switch ban | 4 / 6 / 8 lacerations with one, two and three skeletons |
+| Claw wound threshold for the switch ban | 4 / 6 / 8 wounds with one, two and three skeletons |
 | Debuff duration | 10 combat rounds, renewed by every hit |
+| Switch ban duration | 2 combat rounds, renewed by every hit while the threshold holds |
 | Against players | debuffs are not applied |
 
 The strength is computed at the moment of application from the master's number of living skeletons:

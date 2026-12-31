@@ -21,6 +21,7 @@
 #include "utils/random.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/ai/graph.h"
 
 // Externals
 void do_say(CharData *ch, char *argument, int cmd, int subcmd);
@@ -34,7 +35,6 @@ extern CharData *mob_proto;
 void bfs_enqueue(RoomRnum room, int dir);
 void bfs_dequeue(void);
 void bfs_clear_queue(void);
-int find_first_step(RoomRnum src, RoomRnum target, CharData *ch, bool complain = false);
 
 struct bfs_queue_struct {
 	RoomRnum room;

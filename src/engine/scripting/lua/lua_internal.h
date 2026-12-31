@@ -10,6 +10,7 @@
 #include "engine/entities/obj_data.h"
 #include "engine/scripting/dg_scripts.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -18,11 +19,13 @@
 #include <sol/sol.hpp>
 
 class ObjData;
+struct RoomData;
 
 namespace lua_scripting {
 
 struct LuaRoomView {
-	RoomRnum room = kNowhere;
+	RoomVnum vnum = kNowhere;
+	mutable RoomRnum cached_rnum = kNowhere;
 };
 
 struct LuaEntityHandle {
@@ -36,7 +39,7 @@ struct LuaEntityHandle {
 
 	LuaEntityType type;
 	long char_uid = 0;
-	RoomRnum required_room = kNowhere;
+	RoomVnum required_room_vnum = kNowhere;
 	object_id_t obj_id = 0;
 	RoomVnum room_vnum = kNowhere;
 };
@@ -130,6 +133,9 @@ CharData *ResolveChar(const LuaEntityHandle &handle);
 bool GetLuaSkillId(const sol::object &value, ESkill &skill_id);
 bool GetLuaSpellId(const sol::object &value, ESpell &spell_id);
 ObjData *ResolveObj(const LuaEntityHandle &handle);
+std::optional<LuaEntityHandle> GetLuaEntityHandle(const sol::object &entity);
+RoomRnum ResolveLuaRoomRnum(const LuaRoomView &view);
+LuaRoomView MakeLuaRoomView(RoomRnum room);
 bool IsValidRoom(const LuaRoomView &view);
 std::optional<LuaTriggerTarget> ResolveLuaTriggerTarget(const sol::object &target);
 int GetTriggerVnum(const Trigger *trigger);
@@ -145,19 +151,28 @@ void LogLuaReturnDiagnostic(LuaRuntimeContext runtime, const sol::object &value)
 void HardenLuaState(sol::state &lua);
 void ConfigureLuaGc(sol::state &lua);
 sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runtime, RoomRnum required_room = kNowhere);
-sol::object BuildScriptContextView(sol::state &lua, Script *script, long context);
+sol::object BuildScriptContextView(sol::state &lua, std::function<Script *()> resolve_script, long context);
 sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext runtime);
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime);
+sol::object LoadObjForTarget(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &target,
+	const sol::object &vnum, const sol::object &options);
+sol::object LoadMobForTarget(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &target,
+	const sol::object &vnum, const sol::object &options);
 RoomRnum GetRoomFromLua(const sol::object &room);
 bool MudDamage(LuaRuntimeContext runtime, const sol::object &victim, const sol::object &amount, const sol::object &type);
+bool OpenLuaPortal(LuaRuntimeContext runtime, RoomRnum from, const sol::object &to, const sol::object &minutes);
 bool CanLuaTriggerWait(Trigger *trigger);
 int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args args);
 bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses);
 bool PushLuaLiveCollectionIpairs(lua_State *state);
 sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime);
+sol::table BuildLuaWeatherInfo(sol::state &lua, const RoomData *room);
+bool SetLuaGlobalWeather(LuaRuntimeContext runtime, const sol::object &fields);
+bool SetLuaRoomWeather(LuaRuntimeContext runtime, RoomRnum room_rnum, const sol::object &fields);
 sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, LuaRuntimeContext runtime);
+sol::table MakeLuaWordsTable(sol::state &lua, const std::string &text);
 void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 CharData *ResolveCharacterByUid(long uid);
 void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol::table ctx);

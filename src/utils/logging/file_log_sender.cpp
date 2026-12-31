@@ -3,7 +3,6 @@
 #include "utils/logger.h"
 #include "engine/core/config.h"
 #include "engine/db/global_objects.h"
-#include "utils/native_text.h"
 
 #include <cstring>
 

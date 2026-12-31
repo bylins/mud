@@ -168,7 +168,7 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	}
 	else if (source.owner_room)
 	{
-		ctx["owner"] = BuildRoomView(lua, LuaRoomView{GetRoomRnum(source.owner_room->vnum)}, runtime);
+		ctx["owner"] = BuildRoomView(lua, LuaRoomView{source.owner_room->vnum}, runtime);
 	}
 	else
 	{
@@ -179,7 +179,8 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	ctx["object"] = BuildObjView(lua, source.object, runtime);
 	ctx["target"] = BuildObjView(lua, source.target, runtime);
 	ctx["command"] = source.command;
-	ctx["argument"] = source.argument;
+	ctx["argument"] = MakeLuaWordsTable(lua, source.argument);
+	ctx["argumentString"] = source.argument;
 	ctx["speech"] = source.speech;
 	ctx["direction"] = source.direction;
 	ctx["damageAmount"] = source.damage_amount;
@@ -213,11 +214,11 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	}
 	else if (source.owner_obj)
 	{
-		ctx["room"] = BuildRoomView(lua, LuaRoomView{runtime.owner_room}, runtime);
+		ctx["room"] = BuildRoomView(lua, MakeLuaRoomView(runtime.owner_room), runtime);
 	}
 	else if (source.owner_room)
 	{
-		ctx["room"] = BuildRoomView(lua, LuaRoomView{GetRoomRnum(source.owner_room->vnum)}, runtime);
+		ctx["room"] = BuildRoomView(lua, LuaRoomView{source.owner_room->vnum}, runtime);
 	}
 	else
 	{

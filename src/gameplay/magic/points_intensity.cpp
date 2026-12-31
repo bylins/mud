@@ -3,7 +3,6 @@
 #include "points_intensity.h"
 
 #include "engine/db/global_objects.h"
-#include "utils/logger.h"
 #include "utils/utils_parse.h"
 
 #include <algorithm>

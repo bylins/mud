@@ -90,6 +90,9 @@ struct char_played_ability_data {
 	int initiative_add;
 	int poison_add;
 	int bind_add;        // issue.affects-improve: EApply::kBind accumulator (no-flee); not persisted
+	// issue #4486: прибавка к эффективности входящего исцеления (EApply::kHealEfficiency), в процентных
+	// пунктах сверх базовых 100%. Мобу её задаёт ещё и класс (<heal_efficiency> в mob_classes.xml).
+	int heal_efficiency_add;
 	int skill_reduce_add;
 	int pray_add;
 	int percent_exp_add;
@@ -239,6 +242,11 @@ struct player_special_data {
 	player_special_data();
 
 	player_special_data_saved saved;
+
+	// Сохраняем название или личную метку сумки. Доступность проверяем при подборе.
+	std::string auto_bag_label;
+	enum class EBagState { kReady, kMissing, kAmbiguous, kClosed, kFull };
+	EBagState auto_bag_state = EBagState::kReady;
 
 	char *poofin;        // Description on arrival of a god.
 	char *poofout;        // Description upon a god's exit.

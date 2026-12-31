@@ -296,7 +296,7 @@ void RoomAffectsLoader::Load(parser_wrapper::DataNode data) { ValidateRoomAffect
 void RoomAffectsLoader::Reload(parser_wrapper::DataNode data) { ValidateRoomAffectRegistry(data); BuildRoomAffectFlagTable(data); }
 
 // issue.vedun-editor: in-game editing of cfg/affects/room_affects.xml.
-std::string RoomAffectsLoader::EditableWhat() const { return "roomaffects"; }
+std::string RoomAffectsLoader::EditableWhat() const { return "roomaffect"; }
 
 std::vector<cfg_manager::EditableElement> RoomAffectsLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;
@@ -398,8 +398,6 @@ parser_wrapper::DataNode RoomAffectMessagesLoader::CreateElementNode(parser_wrap
 	node.SetValue("id", id);
 	return node;
 }
-
-const int kRuneLabelDuration = 300;
 
 std::list<RoomData *> affected_rooms;
 

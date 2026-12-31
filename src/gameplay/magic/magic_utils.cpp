@@ -33,7 +33,6 @@
 #include "gameplay/mechanics/weather.h"
 #include "gameplay/core/base_stats.h"
 #include "gameplay/statistics/spell_usage.h"
-#include "utils/backtrace.h"
 
 #include <fmt/format.h>
 #include <fmt/printf.h>

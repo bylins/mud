@@ -1,8 +1,10 @@
 #include "shops_implementation.h"
+
+#include <charconv>
+
 #include "administration/karma.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/sight.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/mechanics/identify.h"
 
 #include "engine/db/obj_prototypes.h"
@@ -11,7 +13,6 @@
 #include "utils/utils_string.h"
 #include "gameplay/mechanics/liquid.h"
 #include "engine/entities/char_data.h"
-#include "gameplay/mechanics/glory.h"
 #include "gameplay/mechanics/glory_const.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/quests/daily_quest.h"
@@ -21,6 +22,8 @@
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/auto_bag.h"
+#include "utils/mud_string.h"
 #include "engine/ui/modify.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "gameplay/fight/pk.h"
@@ -260,7 +263,11 @@ const ItemsList::items_list_t::value_type &ItemsList::node(const size_t index) c
 }
 
 void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
-	std::string buffer2(argument), buffer1;
+	auto_bag::BagArgument target;
+	if (!target.Parse(ch, argument, auto_bag::Direction::kInto, 2)) {
+		return;
+	}
+	std::string buffer2(target.args), buffer1;
 	GetOneParam(buffer2, buffer1);
 	utils::Trim(buffer2);
 
@@ -270,42 +277,20 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 	}
 
 	int item_num = 0, item_count = 1;
-
-	if (buffer2.empty()) {
-		if (is_number(buffer1.c_str())) {
-			// buy 5
-			try {
-				item_num = std::stoul(buffer1);
-			}
-			catch (const std::exception &) {
-				item_num = 0;
-			}
-		} else {
-			// buy sword
-			item_num = get_item_num(buffer1, GET_MOB_VNUM(keeper));
+	if (!buffer2.empty()) {
+		const auto result = std::from_chars(buffer1.data(), buffer1.data() + buffer1.size(), item_count);
+		if (result.ec != std::errc{} || result.ptr != buffer1.data() + buffer1.size() || item_count <= 0) {
+			tell_to_char(keeper, ch, ShopMsg(ESM::kBuyWhat).c_str());
+			return;
 		}
-	} else if (is_number(buffer1.c_str())) {
-		if (is_number(buffer2.c_str())) {
-			// buy 5 10
-			try {
-				item_num = std::stoul(buffer2);
-			}
-			catch (std::exception &) {
-				item_num = 0;
-			}
-		} else {
-			// buy 5 sword
-			item_num = get_item_num(buffer2, GET_MOB_VNUM(keeper));
-		}
-		try {
-			item_count = std::stoul(buffer1);
-		}
-		catch (std::exception &) {
-			item_count = 1000;
+	}
+	auto &product = buffer2.empty() ? buffer1 : buffer2;
+	if (is_number(product.c_str())) {
+		if (std::from_chars(product.data(), product.data() + product.size(), item_num).ec != std::errc{}) {
+			item_num = 0;
 		}
 	} else {
-		tell_to_char(keeper, ch, ShopMsg(ESM::kBuyWhat).c_str());
-		return;
+		item_num = get_item_num(product, GET_MOB_VNUM(keeper));
 	}
 
 	if (!item_count
@@ -360,7 +345,7 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 		return;
 	}
 
-	if ((ch->GetCarryingQuantity() + 1 > CAN_CARRY_N(ch))
+	if ((!target.bag && ch->GetCarryingQuantity() + 1 > CAN_CARRY_N(ch))
 		|| ((ch->GetCarryingWeight() + proto->get_weight()) > CAN_CARRY_W(ch))) {
 		const auto &name = obj_from_proto
 						   ? item->get_item_name(GET_MOB_VNUM(keeper), grammar::ECase::kAcc).c_str()
@@ -377,75 +362,137 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 	long total_temp_glory = 0;
 	int sell_count = can_sell_count(item_index);
 
-	ObjData *obj = nullptr;
+	const auto room = ch->in_room;
+	ObjData::shared_ptr last_bought;
+	int full = 0;
+	bool refused = false;
 	while (bought < item_count
 		&& check_money(ch, price, currency)
-		&& ch->GetCarryingQuantity() < CAN_CARRY_N(ch)
-		&& ch->GetCarryingWeight() + proto->get_weight() <= CAN_CARRY_W(ch)
+		&& (target.bag || ch->GetCarryingQuantity() < CAN_CARRY_N(ch))
+		&& (target.bag || ch->GetCarryingWeight() + proto->get_weight() <= CAN_CARRY_W(ch))
 		&& (bought < sell_count || sell_count == -1)) {
-		if (!item->empty()) {
-			obj = get_from_shelve(item_index);
-			if (obj != nullptr) {
-				// Каждый экземпляр на полке стоит своё: цена берётся у той вещи, что
-				// уходит покупателю, а не у узла, иначе шкура за 405 уезжает по цене
-				// соседней за 90 (issue #3953).
-				price = CalcSalePrice(*item, obj);
-				if (!check_money(ch, price, currency)) {
-					break;
-				}
-
-				item->remove_uid(obj->get_unique_id());
-				if (item->empty()) {
-					m_items_list.remove(item_index);
-				}
-				remove_from_storage(obj);
+		const bool shelf = !item->empty();
+		const auto ref = shelf ? world_objects.get_by_raw_ptr(get_from_shelve(item_index))
+							   : world_objects.create_from_prototype_by_vnum(item->vnum());
+		auto *obj = ref.get();
+		if (!obj) {
+			SendMsgToChar(ShopMsg(ESM::kError) + "\r\n", ch);
+			break;
+		}
+		if (shelf) {
+			// У каждого экземпляра на полке своя цена и свой вес (#3953).
+			price = CalcSalePrice(*item, obj);
+			if (!check_money(ch, price, currency)) {
+				break;
 			}
 		} else {
-			obj = world_objects.create_from_prototype_by_vnum(item->vnum()).get();
 			item->replace_descs(obj, GET_MOB_VNUM(keeper));
 		}
 
-		if (obj) {
-			load_otrigger(obj);
-			obj->set_vnum_zone_from(GetZoneVnumByCharPlace(ch));
-			if (obj->has_flag(EObjFlag::kBindOnPurchase)) {
-				obj->set_owner(ch->get_uid());
+		// До согласия сумки товар остаётся на полке, деньги остаются у покупателя.
+		const auto available = [&]() {
+			return !obj->get_extracted_list() && !obj->get_in_obj() && !obj->get_carried_by()
+				&& !obj->get_worn_by() && obj->get_in_room() == kNowhere;
+		};
+		const auto can_store = [&]() {
+			if (!available() || ch->purged() || ch->in_room != room || keeper->purged() || keeper->in_room != room
+				|| !auto_bag::IsOpenBagOf(ch, target.bag.get()) || !check_money(ch, price, currency)) {
+				return false;
 			}
+			const auto fit = CheckBagFit(obj, target.bag.get());
+			if (fit == BagFit::kFull) {
+				full = item_count - bought;
+			}
+			return fit == BagFit::kFits && ch->GetCarryingWeight() + obj->get_weight() <= CAN_CARRY_W(ch)
+				&& CanTakeIntoBag(ch, obj);
+		};
+		const auto uid = item->uid();
+		const bool ready = !target.bag || can_store();
+		if (ready) {
+			load_otrigger(obj);
+		}
+		const bool accepted = ready && (!target.bag || (can_store()
+			&& bloody::handle_transfer(ch, nullptr, obj, target.bag.get()) && can_store()
+			&& drop_otrigger(obj, ch, kOtrigPutContainer) && can_store()
+			&& put_otrigger(obj, ch, target.bag.get()) && can_store()));
+		// При отказе оставляем вещь на полке. Если скрипт уже забрал её, убираем
+		// запись, чтобы нельзя было купить тот же экземпляр второй раз.
+		if (shelf && (accepted || !available())) {
+			if (static_cast<size_t>(item_index) >= m_items_list.size() || m_items_list.node(item_index) != item
+				|| item->empty() || item->uid() != uid || GetObjFromShop(uid) != obj) {
+				break;
+			}
+			item->remove_uid(uid);
+			if (item->empty()) {
+				m_items_list.remove(item_index);
+			}
+			remove_from_storage(obj);
+		}
+		if (!accepted || !available()) {
+			if (!shelf && available()) {
+				ExtractObjFromWorld(obj);
+			}
+			if (ch->purged() || keeper->purged() || ch->in_room != room || keeper->in_room != room) {
+				return;
+			}
+			if (target.bag) {
+				refused = true;
+				SendMsgToChar(full ? "В сумке не хватает места.\r\n" : "Покупку нельзя положить в эту сумку.\r\n", ch);
+			}
+			break;
+		}
+
+		obj->set_vnum_zone_from(GetZoneVnumByCharPlace(ch));
+		if (obj->has_flag(EObjFlag::kBindOnPurchase)) {
+			obj->set_owner(ch->get_uid());
+		}
+		if (target.bag) {
+			PreparePlayerPickup(ch, obj);
+			PlaceObjIntoObj(obj, target.bag.get());
+			obj->set_where_obj(EWhereObj::kBag);
+		} else {
 			PlaceObjToInventory(obj, ch);
 			obj->set_where_obj(EWhereObj::kCharInventory);
-			// книги, купленные не за основную валюту (золото), не ломаются
-			if (currency != currencies::kGold && EObjType::kBook == obj->get_type()) {
-				obj->set_extra_flag(EObjFlag::kNofail);
-			}
-			if (currency == currencies::kGlory) {
-				total_temp_glory += PayGlory(ch, price, proto->get_PName(grammar::ECase::kNom));
-			} else {
-				currencies::RemoveHand(*ch, currency, price);
-				if (currency == currencies::kGold) {
-					spent_since_boot += price;
-				}
-			}
-			// трата валюты может затронуть систему дейликов
-			if (DailyQuest::OnCurrencySpent(ch, currency, price)) {
-				SendMsgToChar(ShopMsg(ESM::kHryvnReset) + "\r\n", ch);
-			}
-			++bought;
-
-			total_money += price;
-		} else {
-			log("SYSERROR : не удалось загрузить предмет ObjVnum=%d (%s:%d)",
-				GET_OBJ_VNUM(proto), __FILE__, __LINE__);
-			SendMsgToChar(ShopMsg(ESM::kError) + "\r\n", ch);
-			return;
 		}
+		last_bought = ref;
+		// книги, купленные не за основную валюту (золото), не ломаются
+		if (currency != currencies::kGold && EObjType::kBook == obj->get_type()) {
+			obj->set_extra_flag(EObjFlag::kNofail);
+		}
+		if (currency == currencies::kGlory) {
+			total_temp_glory += PayGlory(ch, price, proto->get_PName(grammar::ECase::kNom));
+		} else {
+			currencies::RemoveHand(*ch, currency, price);
+			if (currency == currencies::kGold) {
+				spent_since_boot += price;
+			}
+		}
+		// трата валюты может затронуть систему дейликов
+		if (DailyQuest::OnCurrencySpent(ch, currency, price)) {
+			SendMsgToChar(ShopMsg(ESM::kHryvnReset) + "\r\n", ch);
+		}
+		++bought;
+
+		total_money += price;
 	}
 
-	if (bought < item_count) {
+	if (target.bag) {
+		auto_bag::ReportBatch(ch, "Куплено", item_count, bought, full);
+		if (!bought) {
+			if (!sell_count) {
+				tell_to_char(keeper, ch, ShopMsg(ESM::kSellNothing).c_str());
+			}
+			return;
+		}
+		act("Вы положили покупку в $o3.", false, ch, target.bag.get(), nullptr, kToChar);
+	}
+
+	if (bought < item_count && !refused) {
 		std::string reply;
 		if (!check_money(ch, price, currency)) {
 			reply = fmt::format(fmt::runtime(ShopMsg(IsMale(ch) ? ESM::kCheaterMale : ESM::kCheaterFemale)),
 					fmt::arg("count", bought));
-		} else if (ch->GetCarryingQuantity() >= CAN_CARRY_N(ch)) {
+		} else if (!target.bag && ch->GetCarryingQuantity() >= CAN_CARRY_N(ch)) {
 			reply = fmt::format(fmt::runtime(ShopMsg(ESM::kCarryOnly)), fmt::arg("count", bought));
 		} else if (ch->GetCarryingWeight() + proto->get_weight() > CAN_CARRY_W(ch)) {
 			reply = fmt::format(fmt::runtime(ShopMsg(ESM::kLiftOnly)), fmt::arg("count", bought));
@@ -466,7 +513,7 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 				fmt::arg("temp", total_temp_glory), fmt::arg("const", total_money - total_temp_glory)) + "\r\n", ch);
 	}
 
-	if (obj) {
+	if (auto *obj = last_bought.get()) {
 		if ((obj->get_cost() * bought) > total_money) {
 			mudlog(fmt::format("Персонаж {} купил предмет {} за {} при его стоимости {} и прайсе {}.",
 							   ch->get_name(), GET_OBJ_VNUM(obj), total_money, obj->get_cost(), price),
@@ -613,15 +660,68 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 		return;
 	}
 
+	ObjData *source = nullptr;
+	std::string request(argument);
+	utils::Trim(request);
+	if (cmd == "Продать" || cmd == "Оценить") {
+		std::vector<std::string> words;
+		SplitArgument(argument, words);
+		const size_t item = is_number(buffer1.c_str()) ? 1 : 0;
+		if (words.size() > item + 1 && (words[item + 1] == "из" || words[item + 1] == "from")) {
+			if (words.size() != item + 3) {
+				SendMsgToChar("Укажите одну сумку после «из».\r\n", ch);
+				return;
+			}
+			source = auto_bag::FindOpenBag(ch, words.back());
+			if (!source) {
+				return;
+			}
+			if (cmd == "Продать") {
+				ItemSelection selection;
+				std::string rest;
+				if (!selection.Parse(ch, argument, rest)) {
+					return;
+				}
+				const auto selected = selection.Collect(ch, source->get_contains());
+				if (selected.empty()) {
+					SendMsgToChar("В этой сумке нет подходящих вещей.\r\n", ch);
+					return;
+				}
+				const auto bag = world_objects.get_by_raw_ptr(source);
+				int sold = 0;
+				for (const auto &obj : selected) {
+					if (ch->purged() || !auto_bag::IsOpenBagOf(ch, bag.get())) {
+						break;
+					}
+					if (obj->get_extracted_list() || obj->get_in_obj() != source) {
+						continue;
+					}
+					do_shop_cmd(ch, keeper, obj.get(), cmd, source);
+					if (obj->get_in_obj() != source) {
+						++sold;
+					}
+				}
+				auto_bag::ReportBatch(ch, "Продано", selected.size(), sold);
+				return;
+			}
+			// Не искать одноименные вещи в инвентаре, если в сумке их нет.
+			request = buffer = words[item];
+		}
+	}
+	auto *items = source ? source->get_contains() : ch->carrying;
+	if (source && !items) {
+		SendMsgToChar("В сумке ничего нет.\r\n", ch);
+		return;
+	}
+
 	if (is_number(buffer1.c_str())) {
 		int n = 0;
-		try {
-			n = std::stoi(buffer1, nullptr, 10);
-		}
-		catch (const std::invalid_argument &) {
+		if (std::from_chars(buffer1.data(), buffer1.data() + buffer1.size(), n).ec != std::errc{} || n < 1) {
+			SendMsgToChar("Укажите положительное количество предметов.\r\n", ch);
+			return;
 		}
 
-		ObjData *obj = get_obj_in_list_vis(ch, buffer, ch->carrying);
+		ObjData *obj = get_obj_in_list_vis(ch, buffer, items);
 
 		if (!obj) {
 			SendMsgToChar(fmt::format(fmt::runtime(ShopMsg(ESM::kNoItem)),
@@ -631,17 +731,16 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 
 		while (obj && n > 0) {
 			const auto obj_next = get_obj_in_list_vis(ch, buffer, obj->get_next_content());
-			do_shop_cmd(ch, keeper, obj, cmd);
+			do_shop_cmd(ch, keeper, obj, cmd, source);
 			obj = obj_next;
 			n--;
 		}
 	} else {
-		skip_spaces(&argument);
-		int i, dotmode = ParseAllPrefix(argument);
-		std::string buffer2(argument);
+		int i, dotmode = ParseAllPrefix(request);
+		const auto &buffer2 = request;
 		switch (dotmode) {
 			case kFindIndiv: {
-				const auto obj = get_obj_in_list_vis(ch, buffer2, ch->carrying);
+				const auto obj = get_obj_in_list_vis(ch, buffer2, items);
 
 				if (!obj) {
 					if (cmd == "Чинить" && utils::IsAbbr(argument, "экипировка")) {
@@ -657,23 +756,30 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 					return;
 				}
 
-				do_shop_cmd(ch, keeper, obj, cmd);
+				do_shop_cmd(ch, keeper, obj, cmd, source);
 			}
 
 				break;
 
 			case kFindAll: {
 				ObjData *obj_next = nullptr;
-				for (auto obj = ch->carrying; obj; obj = obj_next) {
+				for (auto obj = items; obj; obj = obj_next) {
 					obj_next = obj->get_next_content();
-					do_shop_cmd(ch, keeper, obj, cmd);
+					if (source && !sight::CanSeeObj(ch, obj)) {
+						continue;
+					}
+					do_shop_cmd(ch, keeper, obj, cmd, source);
 				}
 			}
 
 				break;
 
 			case kFindAlldot: {
-				auto obj = get_obj_in_list_vis(ch, buffer2, ch->carrying);
+				if (buffer2.empty()) {
+					SendMsgToChar("Укажите название предмета после «все.».\r\n", ch);
+					return;
+				}
+				auto obj = get_obj_in_list_vis(ch, buffer2, items);
 				if (!obj) {
 					SendMsgToChar(fmt::format(fmt::runtime(ShopMsg(ESM::kNoItem)),
 							fmt::arg("item", buffer2)) + "\r\n", ch);
@@ -682,7 +788,7 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 
 				while (obj) {
 					const auto obj_next = get_obj_in_list_vis(ch, buffer2, obj->get_next_content());
-					do_shop_cmd(ch, keeper, obj, cmd);
+					do_shop_cmd(ch, keeper, obj, cmd, source);
 					obj = obj_next;
 				}
 			}
@@ -861,7 +967,7 @@ unsigned shop_node::get_item_num(std::string &item_name, int keeper_vnum) const 
 				try {
 					num = std::stol(first_param, nullptr, 10);
 				}
-				catch (const std::invalid_argument &) {
+				catch (const std::exception &) {
 					return 0;
 				}
 			}
@@ -964,13 +1070,15 @@ long get_sell_price(ObjData *obj) {
 	return std::max(1L, cost);
 }
 
-void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::string cmd) {
+void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::string cmd, ObjData *source) {
 	if (!obj) {
 		return;
 	}
 
 	int rnum = obj->get_rnum();
 	if (rnum < 0
+		|| (source && (obj->get_in_obj() != source || obj->get_type() == EObjType::kMoney
+			|| system_obj::is_purse(obj) || IS_CORPSE(obj)))
 		|| obj->has_flag(EObjFlag::kArmored)
 		|| obj->has_flag(EObjFlag::kSharpen)
 		|| obj->has_flag(EObjFlag::kNodrop)) {
@@ -1054,13 +1162,18 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 
 			return;
 		} else {
-			RemoveObjFromChar(obj);
+			if (source) {
+				RemoveObjFromObj(obj);
+				ch->SetFlag(EPlrFlag::kCrashSave);
+			} else {
+				RemoveObjFromChar(obj);
+			}
 			tell_to_char(keeper, ch, fmt::format(fmt::runtime(ShopMsg(ESM::kSellPaid)),
 					fmt::arg("item", obj->get_PName(grammar::ECase::kAcc)), fmt::arg("amount", buy_price),
 					fmt::arg("currency", MUD::Currencies().FindAvailableItem(payout_currency).GetNameWithAmount(buy_price, grammar::ECase::kNom).c_str())).c_str());
 			currencies::AddHand(*ch, payout_currency, buy_price);
-			put_item_to_shop(obj);
 			obj->set_where_obj(EWhereObj::kSeller);
+			put_item_to_shop(obj);  // Может удалить объект, если лавка торгует его прототипом.
 		}
 	}
 	if (cmd == "Чинить") {

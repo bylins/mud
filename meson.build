@@ -337,7 +337,7 @@ has_lua_formatter = false
 emmylua_status = 'unused'
 
 if has_lua and get_option('lua_formatter')
-    emmylua_opts = ['unity=off', 'default_library=static', 'warning_level=0', 'optimization=2']
+    emmylua_opts = ['default_library=static', 'warning_level=0', 'optimization=2']
     emmylua_opt = get_option('emmylua')
     emmylua_status = emmylua_opt
     if emmylua_opt == 'builtin'
@@ -369,7 +369,7 @@ if sqlite_opt != 'disabled'
 endif
 
 yaml_opt = get_option('yaml')
-yaml_opts = ['default_library=static', 'tests=disabled', 'optimization=2']
+yaml_opts = ['default_library=static', 'tests=disabled', 'tools=false', 'optimization=2']
 if yaml_opt != 'disabled'
     if yaml_opt == 'builtin'
         yaml_sub = subproject('yaml-cpp', default_options: yaml_opts)
@@ -600,12 +600,14 @@ main_sources = files(
   'src/gameplay/core/obj_decay_manager.cpp',
   'src/utils/levenshtein.cpp',
   'src/gameplay/mechanics/liquid.cpp',
+  'src/gameplay/mechanics/heal_efficiency.cpp',
   'src/gameplay/mechanics/luck.cpp',
   'src/utils/logger.cpp',
   'src/gameplay/magic/magic.cpp',
   'src/gameplay/magic/material_components.cpp',
   'src/gameplay/magic/affect_wards.cpp',
   'src/gameplay/magic/action_damage.cpp',
+  'src/gameplay/magic/action_estimate.cpp',
   'src/gameplay/magic/action_affect.cpp',
   'src/gameplay/magic/action_unaffect.cpp',
   'src/gameplay/magic/action_points.cpp',
@@ -687,11 +689,15 @@ main_sources = files(
   'src/gameplay/mechanics/obj_save_ext.cpp',
   'src/gameplay/mechanics/obj_sets.cpp',
   'src/gameplay/mechanics/inventory.cpp',
+  'src/gameplay/mechanics/auto_bag.cpp',
   'src/gameplay/mechanics/obj_sets_olc.cpp',
   'src/engine/olc/oedit.cpp',
   'src/engine/olc/vedun/vedun.cpp',
   'src/engine/olc/vedun/enum_registry.cpp',
   'src/engine/olc/vedun/scheme.cpp',
+  'src/engine/olc/vedun/value_check.cpp',
+  'src/engine/olc/vedun/vedun_help.cpp',
+  'src/engine/olc/vedun/editor_settings.cpp',
   'src/engine/olc/olc.cpp',
   'src/gameplay/communication/parcel.cpp',
   'src/utils/utils_parse.cpp',

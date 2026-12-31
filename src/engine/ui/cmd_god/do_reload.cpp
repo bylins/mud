@@ -9,7 +9,6 @@
 #include "gameplay/clans/house.h"
 #include "engine/db/db.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/economics/shop_ext.h"
 #include "gameplay/mechanics/noob.h"
 #include "gameplay/mechanics/sets_drop.h"
 #include "gameplay/mechanics/named_stuff.h"
@@ -114,6 +113,10 @@ void DoReload(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	} else if (!str_cmp(target, "cities")) {
 		MUD::CfgManager().ReloadCfg("cities_msg");
 		MUD::CfgManager().ReloadCfg("cities");
+	} else if (!str_cmp(target, "vedunhelp")) {
+		MUD::CfgManager().ReloadCfg("vedun_help");
+	} else if (!str_cmp(target, "vedun")) {
+		MUD::CfgManager().ReloadCfg("vedun_editor");
 	} else if (!str_cmp(target, "regions")) {
 		MUD::CfgManager().ReloadCfg("region_msg");
 		MUD::CfgManager().ReloadCfg("regions");

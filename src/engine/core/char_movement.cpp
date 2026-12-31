@@ -11,6 +11,7 @@
 *  $Date$                                           *
 *  $Revision$                                                       *
 ************************************************************************ */
+#include "engine/network/msdp/msdp_notifications.h"
 #include "char_movement.h"
 #include "utils/accum_profiler.h"
 #include "administration/privilege.h"
@@ -29,18 +30,15 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/clans/house.h"
-#include "gameplay/mechanics/named_stuff.h"
 #include "engine/db/obj_prototypes.h"
 #include "gameplay/skills/track.h"
 #include "utils/random.h"
 #include "engine/db/global_objects.h"
-#include "gameplay/mechanics/liquid.h"
 #include "engine/core/utils_char_obj.inl"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/mechanics/awake.h"
 #include "gameplay/mechanics/boat.h"
 #include "gameplay/affects/room_affects.h"
-#include "engine/ui/color.h"
 #include "gameplay/mechanics/cities.h"
 #include "utils/backtrace.h"
 
@@ -831,6 +829,9 @@ void FleeToRoom(CharData *ch, RoomRnum room) {
 	}
 
 	cities::CheckCityVisit(ch, room);
+	if (ch->in_room == room) {
+		msdp::NotifyRoom(msdp::RoomEvent::kEnter, ch);
+	}
 }
 
 

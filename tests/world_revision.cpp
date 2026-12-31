@@ -103,6 +103,23 @@ TEST_F(WorldRevision, FollowsGitdirFileOfAWorktree) {
 	EXPECT_EQ("b047e9a22 (work)", world_revision::Get());
 }
 
+TEST_F(WorldRevision, ReadsGitOfTheDataRoot) {
+	// Репозиторий мира -- весь каталог данных, а мир лежит в нём в worlddata/world.
+	Write(".git/HEAD", "ref: refs/heads/master\n");
+	Write(".git/refs/heads/master", kSha + "\n");
+	fs::create_directories(dir / "worlddata" / "world");
+	world_revision::Load((dir / "worlddata" / "world").string() + "/");
+	EXPECT_EQ("b047e9a22 (master)", world_revision::Get());
+}
+
+TEST_F(WorldRevision, DoesNotClimbAboveTheDataRoot) {
+	// Мир в build/prod/worlddata/world внутри репозитория движка: его git -- не ревизия мира.
+	Write(".git/HEAD", kSha + "\n");
+	fs::create_directories(dir / "prod" / "worlddata" / "world");
+	world_revision::Load((dir / "prod" / "worlddata" / "world").string());
+	EXPECT_TRUE(world_revision::Get().empty());
+}
+
 TEST_F(WorldRevision, FallsBackToRevisionFileWithoutGit) {
 	Write("REVISION", "deploy-2026-11-26\n");
 	world_revision::Load(dir.string());

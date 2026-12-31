@@ -4,8 +4,10 @@
 
 #include "lua_trigger_fixture.h"
 
+#include "engine/core/comm.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/entities/zone.h"
+#include "engine/network/descriptor_data.h"
 #include "gameplay/classes/classes_constants.h"
 
 #include <memory>
@@ -111,6 +113,55 @@ TEST_F(LuaZonesRoomsRolesTest, ZoneCharsListsPlayersButNotMobsOrInvisibleGods) {
 	EXPECT_EQ(RunScript("return " + chars + "[1].uid"), 911003);
 	player_->player_specials->saved.invis_level = 34;
 	EXPECT_EQ(RunScript("return #" + chars), 0);
+}
+
+TEST_F(LuaZonesRoomsRolesTest, ZoneListsSeparatePlayersMobsAndAll) {
+	const auto vnum = MakeZone(NextZoneVnum(9324), 0, true);
+	MakePlayer(0);
+	DescriptorData *saved_descriptors = descriptor_list;
+	DescriptorData descriptor;
+	descriptor.state = EConState::kPlaying;
+	descriptor.character = player_;
+	descriptor.next = descriptor_list;
+	descriptor_list = &descriptor;
+
+	const auto zone = "mud.zone(" + std::to_string(vnum) + ")";
+	EXPECT_EQ(RunScript("local l = " + zone + ":players()\n"
+		"return (#l == 1 and l[1].uid == 911003) and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("local l = " + zone + ":mobs()\n"
+		"return (#l == 1 and l[1].uid == 911001) and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return #" + zone + ":all() == 2 and 1 or 0"), 1);
+
+	descriptor_list = saved_descriptors;
+	EXPECT_EQ(RunScript("return #" + zone + ":players() == 0 and 1 or 0"), 1);
+	player_->player_specials->saved.invis_level = 34;
+	EXPECT_EQ(RunScript("return #" + zone + ":all() == 2 and 1 or 0"), 1);
+}
+
+TEST_F(LuaZonesRoomsRolesTest, RoomCapacityClampsAndHonorsTunnelLimit) {
+	auto *room = MakeRoom();
+	EXPECT_EQ(RunScript("local r = mud.room(931001)\n"
+		"return (r.capacity == 0 and r:setCapacity(3) and r.capacity == 3) and 1 or 0"), 1);
+	EXPECT_EQ(room->capacity, 3);
+	EXPECT_EQ(RunScript("local r = mud.room(931001)\n"
+		"return (r:setCapacity(-5) and r.capacity == 0) and 1 or 0"), 1);
+	EXPECT_EQ(room->capacity, 0);
+
+	room->set_flag(ERoomFlag::kTunnel);
+	EXPECT_EQ(RunScript("return mud.room(931001).capacity"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):setCapacity(5) and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001).capacity"), 1);
+}
+
+TEST_F(LuaZonesRoomsRolesTest, RoomDirectionsExposeExitVnum) {
+	auto *room = MakeRoom();
+	EXPECT_EQ(RunScript("return mud.room(931001):setExit('north', { toRoom = 931001 }) and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001).north == 931001 and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):direction('north') == 931001 and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):direction('south') == nil and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):purgeExit('north') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001).north == nil and 1 or 0"), 1);
+	EXPECT_EQ(room->vnum, 931001);
 }
 
 TEST_F(LuaZonesRoomsRolesTest, RecalcAndDeleteRefuseOrdinaryZone) {

@@ -5,15 +5,11 @@
 
 #include "gameplay/handlers/spell_handlers.h"
 #include "engine/entities/obj_data.h"
-#include "engine/core/comm.h"
-#include "engine/db/global_objects.h"
 #include "gameplay/magic/spell_messages.h"
-#include "engine/db/obj_prototypes.h"
 #include "engine/db/world_objects.h"
 #include "gameplay/mechanics/liquid.h"
 #include "utils/logger.h"
 #include <fmt/format.h>
-#include <cstdio>
 
 namespace handlers {
 

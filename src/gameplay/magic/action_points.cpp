@@ -13,7 +13,12 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/abilities/timed_abilities.h"
 #include "gameplay/abilities/ability_resources.h"
+#include "gameplay/mechanics/heal_efficiency.h"
 #include "utils/accum_profiler.h"
+
+int PointsAmount(const talents_actions::Points::Amount &a, double competence, double noise_dev) {
+	return CalcNoisyAmount(a.min, a.beta * competence, a.weight, /*cap*/ 0, noise_dev);
+}
 
 namespace {
 // One row of the category dispatch table; a category whose Amount is not present is skipped.
@@ -40,7 +45,7 @@ const char *PointsCatName(points_intensity::ECategory cat) {
 // npc_coeff for NPCs (heal defaults to 1.0 ~ +100% for mobs; other categories to 0).
 auto MakeAmountCalculator(const CharData *ch, double competencies, double bonus_mod, double noise_z) {
 	return [ch, competencies, bonus_mod, noise_z](const talents_actions::Points::Amount &a) -> int {
-		int v = CalcNoisyAmount(a.min, a.beta * competencies, a.weight, /*cap*/ 0, noise_z);
+		int v = PointsAmount(a, competencies, noise_z);
 		v += static_cast<int>(v * bonus_mod);
 		if (ch->IsNpc()) {
 			v += static_cast<int>(v * a.npc_coeff);
@@ -118,16 +123,15 @@ void EmitPointsMessage(CharData *victim, const Sheaf &sheaf,
 }
 
 // Positive only: a negative amount no-ops (damage goes through CastDamage). extra_percent is the
-// overheal cap above max_hp in percent (0 = strict cap). Lacerations halve the heal only without
-// overheal; overheal spells deliberately ignore the wound penalty.
+// overheal cap above max_hp in percent (0 = strict cap). The caller has already scaled hit by the
+// victim's incoming heal efficiency (issue #4486), overheal included.
 void ApplyHeal(CharData *victim, int hit, int extra_percent) {
 	if (hit <= 0) return;
 	if (victim->get_hit() >= kMaxHits) return;
 	const int max_hp = victim->get_real_max_hit();
 	if (extra_percent == 0) {
 		if (victim->get_hit() >= max_hp) return;
-		const int amount = AFF_FLAGGED(victim, EAffect::kLacerations) ? hit / 2 : hit;
-		victim->set_hit(std::min(victim->get_hit() + amount, max_hp));
+		victim->set_hit(std::min(victim->get_hit() + hit, max_hp));
 		return;
 	}
 	if (max_hp <= 0) {
@@ -229,9 +233,24 @@ EStageResult CastToPoints(ActionContext &ctx) {
 
 	const auto &points_sheaf = MUD::SpellMessages()[spell_id];
 	for (size_t i = 0; i < categories.size(); ++i) {
-		const int amt = amounts[i];
+		int amt = amounts[i];
 		if (amt == 0) continue;
 		const auto &c = categories[i];
+		// issue #4486: the heal that reaches the victim is scaled by its incoming heal efficiency
+		// (lacerations lower it, a mob's class raises it). Scaled here, before the intensity message
+		// and the trace, so both describe what was actually healed.
+		if (c.cat == points_intensity::ECategory::kHeal && amt > 0) {
+			const int efficiency = heal_efficiency::Percent(victim);
+			if (efficiency != heal_efficiency::kBasePercent) {
+				const int before = amt;
+				amt = heal_efficiency::Scale(victim, amt);
+				if (tc) {
+					spell_trace::Line(ch, victim, "&C  heal efficiency %d%%: %d -> %d.&n\r\n",
+						efficiency, before, amt);
+				}
+			}
+			if (amt == 0) continue;
+		}
 		// BEFORE mutating the victim: the thirst/full degrade formula projects the after-state itself.
 		const int percent = ComputePointsPercent(c.cat, amt, victim, c.resource);
 		if (tc) {

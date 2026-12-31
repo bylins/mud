@@ -9,7 +9,6 @@
 #include <fmt/format.h>
 
 #include "engine/entities/char_data.h"
-#include "gameplay/core/constants.h"
 
 void do_say(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	if (AFF_FLAGGED(ch, EAffect::kSilence)) {

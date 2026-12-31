@@ -44,7 +44,7 @@ CityInfoBuilder::ItemPtr CityInfoBuilder::ParseCity(DataNode node) {
 			CityZone cz;
 			cz.vnum = parse::ReadAsInt(zone.GetValue("vnum"));
 			const char *suburb = zone.GetValue("suburb");
-			cz.suburb = suburb && (std::string(suburb) == "true" || std::string(suburb) == "1");
+			cz.suburb = suburb && *suburb && parse::ReadAsBool(suburb);
 			city->zones_.push_back(cz);
 		}
 		node.GoToParent();

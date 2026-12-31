@@ -90,6 +90,8 @@ public:
 	void SaveRooms(int zone_rnum, int specific_vnum = -1) override;
 	void SaveMobs(int zone_rnum, int specific_vnum = -1) override;
 	void SaveObjects(int zone_rnum, int specific_vnum = -1) override;
+	// Writes zones/index.yaml after a whole-world resave/resync (not from SaveZone).
+	void FinalizeResave() override;
 
 	// Freshness / membership (for CompositeWorldDataSource). Freshness is the
 	// newest file mtime (unix seconds) under the zone directory; the index

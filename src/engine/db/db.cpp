@@ -1,5 +1,4 @@
 #include <sstream>
-#include <fstream>
 // malloc.h и malloc_trim есть только у glibc: на macOS заголовок называется иначе
 #ifdef __GLIBC__
 #include <malloc.h>
@@ -9,14 +8,12 @@
 #include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/affects/affect_messages.h"
 #include "gameplay/abilities/feats.h"   // issue.perk-action-patching: BuildTalentPatchIndex
-#include "utils/utils_encoding.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/follow.h"
 #include "gameplay/mechanics/portal.h"
 
 #include <pugixml.hpp>
 
-#include "administration/accounts.h"
 #include "administration/ban.h"
 #include "administration/karma.h"
 #include "gameplay/communication/boards/boards.h"
@@ -26,7 +23,6 @@
 #include "gameplay/communication/social.h"
 #include "gameplay/crafting/jewelry.h"
 #include "gameplay/crafting/mining.h"
-#include "gameplay/mechanics/player_races.h"
 #include "gameplay/mechanics/corpse.h"
 #include "gameplay/mechanics/celebrates.h"
 #include "gameplay/mechanics/deathtrap.h"
@@ -51,11 +47,9 @@
 #include "engine/core/target_resolver.h"
 #include "help.h"
 #include "gameplay/clans/house.h"
-#include "gameplay/crafting/item_creation.h"
 #include "gameplay/mechanics/liquid.h"
 #include "gameplay/communication/mail.h"
 #include "gameplay/statistics/mob_stat.h"
-#include "engine/ui/modify.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "administration/names.h"
 #include "gameplay/mechanics/noob.h"
@@ -73,8 +67,6 @@
 #include "gameplay/economics/shop_ext.h"
 #include "gameplay/mechanics/stuff.h"
 #include "gameplay/mechanics/title.h"
-#include "gameplay/statistics/top.h"
-#include "utils/backtrace.h"
 #include "engine/scripting/dg_db_scripts.h"
 #include "gameplay/mechanics/mob_races.h"
 #include "gameplay/mechanics/treasure_cases.h"
@@ -105,7 +97,6 @@
 #include <fmt/format.h>
 #include <sys/stat.h>
 #ifndef _WIN32
-#include <unistd.h>
 #endif
 
 #include <memory>
@@ -681,8 +672,8 @@ void LoadMobsUnified(world_loader::IWorldDataSource *ds_ptr) {
 		mob_proto[rnum].set_rnum(rnum);
 		delete lm.mob;
 
-		// CalculateFirstAndLastMobs() is a no-op stub (unlike rooms' real
-		// post-pass) -- this is the only place RnumMobsLocation gets set.
+		// Boot fills RnumMobsLocation here; OLC inserts and zone reloads
+		// recompute it for the whole table via CalculateFirstAndLastMobs().
 		const int zone_rn = GetZoneRnum(lm.vnum / 100);
 		if (zone_rn >= 0) {
 			if (zone_table[zone_rn].RnumMobsLocation.first == -1) {
@@ -1285,6 +1276,8 @@ void BootMudDataBase() {
 	MUD::CfgManager().LoadCfg("obj_affects");
 
 	boot_profiler.next_step("Linting editor schemes.");
+	MUD::CfgManager().LoadCfg("vedun_help");
+	MUD::CfgManager().LoadCfg("vedun_editor");
 	vedun::LintSchemes();
 
 	boot_profiler.next_step("Loading points intensity cfg.");
@@ -1839,7 +1832,7 @@ int GameLoader::ResaveWorld(const std::string &target_dir, const std::string &ta
 	saver->EndBulkWrite();
 
 	// Let the backend finalize after the full resave: legacy rebuilds its
-	// boot indexes here (YAML/SQLite already maintain them inside Save*).
+	// boot indexes here, YAML writes zones/index.yaml.
 	try {
 		saver->FinalizeResave();
 	} catch (const std::exception &e) {
@@ -1992,7 +1985,26 @@ void RestoreRoomExitData(RoomRnum rrn) {
 	}
 }
 
+// Границы мобов каждой зоны в mob_index -- одним проходом по всей таблице. Таблица отсортирована
+// по внуму, поэтому мобы зоны лежат одним куском. Звать после любой вставки/сдвига в mob_index:
+// поправить границы одной зоны мало -- у всех зон за ней они тоже уехали, а данжи копируют
+// мобов в свой слот именно по RnumMobsLocation.
 void CalculateFirstAndLastMobs() {
+	for (auto &zone : zone_table) {
+		zone.RnumMobsLocation.first = -1;
+		zone.RnumMobsLocation.second = -1;
+	}
+	for (MobRnum rnum = 0; rnum <= top_of_mobt; ++rnum) {
+		const ZoneRnum zrn = GetZoneRnum(mob_index[rnum].vnum / 100);
+		if (zrn < 0) {
+			continue;
+		}
+		auto &location = zone_table[zrn].RnumMobsLocation;
+		if (location.first == -1) {
+			location.first = rnum;
+		}
+		location.second = rnum;
+	}
 }
 
 void CalculateFirstAndLastRooms() {

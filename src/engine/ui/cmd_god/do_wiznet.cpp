@@ -11,7 +11,6 @@
 #include "engine/entities/char_data.h"
 #include "administration/privilege.h"
 #include "engine/network/descriptor_data.h"
-#include "engine/ui/color.h"
 #include "gameplay/communication/remember.h"
 #include "gameplay/mechanics/sight.h"
 #include "utils/utils_string.h"

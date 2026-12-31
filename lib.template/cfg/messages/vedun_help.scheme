@@ -1,0 +1,36 @@
+<!--
+  Editor scheme for vedun_help.xml: descriptions of the values Vedun offers in its pick-lists.
+  Structure: <vedun_help> -> <list id="<list name>" val="what the list is for"> ->
+  <item id="<member>" val="what the value does"/>, and <scheme id="<scheme stem> or *"> ->
+  <tag id="<tag>" parent="<scope>" val="..."> -> <attr id="<attr>" val="..."/>.
+  Shown by "?" in the editor.
+-->
+<scheme>
+	<tag name="vedun_help" desc="Descriptions of editor list values">
+		<child tag="list" multiple="Y"/>
+		<child tag="scheme" multiple="Y"/>
+	</tag>
+	<tag name="list" desc="One list of the editor">
+		<attr name="id" type="id" readonly="Y" desc="List name (EAffFlag, EActionTrigger...); immutable"/>
+		<attr name="val" type="string" desc="What the list is for (optional)"/>
+		<child tag="item" multiple="Y"/>
+	</tag>
+	<tag name="item" desc="One value of the list">
+		<attr name="id" type="id" desc="The value, exactly as in the list"/>
+		<attr name="val" type="string" desc="What the engine does with it"/>
+	</tag>
+	<tag name="scheme" desc="Texts for the tags and attributes of one .scheme">
+		<attr name="id" type="string" readonly="Y" desc="Scheme stem (spells, affects...) or * for all; immutable"/>
+		<child tag="tag" multiple="Y"/>
+	</tag>
+	<tag name="tag" desc="One tag of the scheme">
+		<attr name="id" type="id" desc="Tag name"/>
+		<attr name="parent" type="id" desc="Parent tag, when the scheme defines the tag for that parent only"/>
+		<attr name="val" type="string" desc="What the tag is for"/>
+		<child tag="attr" multiple="Y"/>
+	</tag>
+	<tag name="attr" desc="One attribute of the tag">
+		<attr name="id" type="id" desc="Attribute name"/>
+		<attr name="val" type="string" desc="What the attribute does"/>
+	</tag>
+</scheme>

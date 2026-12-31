@@ -1,7 +1,5 @@
 #include "metrics.h"
 #include "provider.h"
-#include <unordered_map>
-#include <memory>
 
 #ifdef WITH_OTEL
 #include "helpers.h"

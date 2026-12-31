@@ -159,6 +159,8 @@ struct AffectApply {
 	bool random{false};
 };
 [[nodiscard]] const std::vector<AffectApply> &AffectApplies(EAffect affect_type);
+// One affects.xml <apply> node (location + <modifier>). The loader and the Vedun estimate both use it.
+[[nodiscard]] AffectApply ParseAffectApply(parser_wrapper::DataNode apply_node);
 
 [[nodiscard]] std::string DescribeActive(const BitsetFlags<EAffect> &flags, const char *div);
 [[nodiscard]] bool FindByShortDesc(const std::string &name, EAffect &out);

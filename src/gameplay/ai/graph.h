@@ -1,6 +1,8 @@
 #ifndef BYLINS_GRAPH_H
 #define BYLINS_GRAPH_H
 
+#include "engine/structs/structs.h"
+
 class CharData;
 
 // complain: жаловаться в лог, если путь не найден. По умолчанию молчим -- ненайденный путь

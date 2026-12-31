@@ -3,10 +3,10 @@
 
 #if defined(WITH_LUA_SCRIPTING)
 
-#include "engine/db/world_characters.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "utils/logger.h"
+#include "utils/utils_string.h"
 
 namespace lua_scripting {
 namespace {
@@ -54,7 +54,7 @@ LuaEntityHandle MakeCharHandle(CharData *ch, RoomRnum required_room)
 {
 	LuaEntityHandle handle(LuaEntityHandle::LuaEntityType::Char);
 	handle.char_uid = ch ? ch->get_uid() : 0;
-	handle.required_room = required_room;
+	handle.required_room_vnum = MakeLuaRoomView(required_room).vnum;
 	return handle;
 }
 
@@ -120,7 +120,8 @@ CharData *ResolveChar(const LuaEntityHandle &handle)
 	}
 
 	CharData *result = ResolveCharacterByUid(handle.char_uid);
-	if (result && handle.required_room != kNowhere && result->in_room != handle.required_room)
+	if (result && handle.required_room_vnum != kNowhere
+		&& MakeLuaRoomView(result->in_room).vnum != handle.required_room_vnum)
 	{
 		return nullptr;
 	}
@@ -138,9 +139,31 @@ ObjData *ResolveObj(const LuaEntityHandle &handle)
 	return obj && !obj->get_extracted_list() ? obj.get() : nullptr;
 }
 
+RoomRnum ResolveLuaRoomRnum(const LuaRoomView &view)
+{
+	if (view.cached_rnum != kNowhere && view.cached_rnum >= 0 && view.cached_rnum <= top_of_world
+		&& world[view.cached_rnum] && world[view.cached_rnum]->vnum == view.vnum)
+	{
+		return view.cached_rnum;
+	}
+
+	const auto room_rnum = view.vnum == kNowhere ? kNowhere : GetRoomRnum(view.vnum);
+	view.cached_rnum = room_rnum;
+	return room_rnum;
+}
+
+LuaRoomView MakeLuaRoomView(RoomRnum room)
+{
+	if (room == kNowhere || room < 0 || room > top_of_world || !world[room])
+	{
+		return {};
+	}
+	return LuaRoomView{world[room]->vnum, room};
+}
+
 bool IsValidRoom(const LuaRoomView &view)
 {
-	return view.room != kNowhere && view.room >= 0 && view.room <= top_of_world && world[view.room];
+	return ResolveLuaRoomRnum(view) != kNowhere;
 }
 
 bool LogLuaApiError(LuaRuntimeContext runtime, const char *message)
@@ -248,6 +271,23 @@ void LuaInstructionHook(lua_State *state, lua_Debug *)
 }
 
 } // namespace
+
+sol::table MakeLuaWordsTable(sol::state &lua, const std::string &text)
+{
+	sol::table result = lua.create_table();
+	std::string rest = text;
+	int index = 1;
+	for (;;)
+	{
+		const auto word = utils::ExtractFirstArgument(rest, rest);
+		if (word.empty())
+		{
+			break;
+		}
+		result[index++] = word;
+	}
+	return result;
+}
 
 LuaRuntimeLimitsScope::LuaRuntimeLimitsScope(sol::state &lua, LuaExecutionBudget &budget) :
 	LuaRuntimeLimitsScope(lua.lua_state(), budget)

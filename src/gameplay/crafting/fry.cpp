@@ -6,7 +6,6 @@
 #include "engine/core/target_resolver.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/meat_maker.h"
-#include "engine/core/utils_char_obj.inl"
 
 void do_fry(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	ObjData *meet;

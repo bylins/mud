@@ -2,6 +2,7 @@
 
 #include "firstaid.h"
 #include "administration/privilege.h"
+#include "gameplay/mechanics/heal_efficiency.h"
 #include "gameplay/mechanics/minions.h"
 
 #include "engine/entities/char_data.h"
@@ -13,6 +14,7 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/abilities/abilities_constants.h"
 #include "gameplay/affects/affect_data.h"
+#include "gameplay/affects/affect_handler.h"
 #include "gameplay/affects/affect_messages.h"
 #include "gameplay/fight/fight.h"
 #include "utils/random.h"
@@ -20,7 +22,6 @@
 
 #include <algorithm>
 #include <string>
-#include <vector>
 
 // =====================================================================================
 // First Aid (issue.first-aid): affect removal uses the same potency-roll contest as the
@@ -125,6 +126,31 @@ bool ParseFirstAidArgs(const char *argument, EAffect &affect_id, std::string &vi
 	return true;
 }
 
+// What the worn items give (and a summoned creature's package) is not first aid's to cure -- the same
+// rule as for dispel spells. Such an affect's potency is often 0, so it would be picked first, always
+// removed, and come back only when the item is worn again.
+bool IsCurable(const Affect<EApply> &aff) {
+	return SpellUnaffectCanTarget(aff, AffectFlags{kAfCurable}) && affects::AffectBuffKind(aff) != affects::EBuff::kYes;
+}
+
+}  // namespace
+
+namespace firstaid {
+
+// Remove the cured affect: every curable node of its type (an affect with several applies has a node
+// for each), leaving the ones a worn item keeps.
+void RemoveCuredAffect(CharData *vict, EAffect affect_type) {
+	auto it = vict->affected.begin();
+	while (it != vict->affected.end()) {
+		if (*it && (*it)->affect_type == affect_type && IsCurable(**it)) {
+			it = RemoveAffect(vict, it);
+		} else {
+			++it;
+		}
+	}
+	affect_total(vict);
+}
+
 // Pick the cure target affect. Returns nullptr if nothing is curable.
 //   desired == kUndefined -> the kAfCurable affect on vict with the LOWEST potency.
 //                            "Triage easy stuff first" -- if even the cheapest fails,
@@ -133,8 +159,7 @@ bool ParseFirstAidArgs(const char *argument, EAffect &affect_id, std::string &vi
 Affect<EApply>::shared_ptr PickCureTarget(CharData *vict, EAffect desired) {
 	if (desired != EAffect::kUndefined) {
 		for (const auto &aff : vict->affected) {
-			if (aff && aff->affect_type == desired && IS_SET(aff->battleflag, kAfCurable)
-					&& affects::AffectBuffKind(*aff) != affects::EBuff::kYes) {
+			if (aff && aff->affect_type == desired && IsCurable(*aff)) {
 				return aff;
 			}
 		}
@@ -145,14 +170,16 @@ Affect<EApply>::shared_ptr PickCureTarget(CharData *vict, EAffect desired) {
 		// Only harmful affects are cured -- never the target's own buffs (many buffs also carry
 		// kAfCurable). The affect's own buff flag is the source of truth: cure anything that is NOT a
 		// declared buff (debuff or ambiguous). issue.spells-hotfix / issue.affect-migration.
-		if (aff && IS_SET(aff->battleflag, kAfCurable)
-				&& affects::AffectBuffKind(*aff) != affects::EBuff::kYes
-				&& (!best || aff->potency < best->potency)) {
+		if (aff && IsCurable(*aff) && (!best || aff->potency < best->potency)) {
 			best = aff;
 		}
 	}
 	return best;
 }
+
+}  // namespace firstaid
+
+namespace {
 
 // Apply the standard First Aid cooldown. Paladine/Sorcerer keep their class
 // modifiers; the kPhysicians feat halves it. (Logic preserved from the legacy code.)
@@ -223,13 +250,14 @@ void DoFirstaid(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	bool healed_hp = false;
 	if (needs_hp_heal && heal_success) {
 		const int dif = std::min(vict->get_real_max_hit(), vict->get_real_max_hit() - vict->get_hit());
-		const int add = std::min(dif, (dif * (prob_hp - percent_hp) / 100) + 1);
+		// Эффективность входящего исцеления (issue #4486) меняет вылеченное, но не выше недостающей жизни.
+		const int add = std::min(dif, heal_efficiency::Scale(vict, (dif * (prob_hp - percent_hp) / 100) + 1));
 		vict->set_hit(vict->get_hit() + add);
 		healed_hp = true;
 	}
 
 	// --- Affect removal phase (new: potency contest gated by kAfCurable) ---
-	const auto target_aff = PickCureTarget(vict, desired_affect);
+	const auto target_aff = firstaid::PickCureTarget(vict, desired_affect);
 	bool affect_cleared = false;
 	bool affect_contest_failed = false;
 	if (target_aff) {
@@ -247,7 +275,7 @@ void DoFirstaid(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			SendMsgToChar(dbuf, ch);
 		}
 		if (ok) {
-			RemoveAffectFromCharAndRecalculate(vict, target_aff->affect_type);
+			firstaid::RemoveCuredAffect(vict, target_aff->affect_type);
 			affect_cleared = true;
 		} else {
 			affect_contest_failed = true;

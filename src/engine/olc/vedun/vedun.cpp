@@ -16,6 +16,11 @@
 #include "engine/ui/color.h"                  // RawText
 #include "engine/ui/modify.h"                 // page_string (pager)
 #include "engine/olc/vedun/enum_registry.h"   // EnumRegistry / RegisterEditorEnums
+#include "engine/olc/vedun/value_check.h"     // CheckValue
+#include "engine/olc/vedun/vedun_help.h"      // Help(): what a list value means
+#include "engine/olc/vedun/editor_settings.h"  // Settings(): cfg/vedun_editor.xml
+#include "gameplay/magic/action_estimate.h"   // e) estimate
+#include "utils/utf8.h"                        // utf8::remove_unsafe
 #include "utils/mud_string.h"                 // two_arguments
 #include "utils/utils_string.h"               // str_cmp (case-insensitive)
 #include "utils/logger.h"                      // log (boot-time scheme lint), vedun_log
@@ -27,7 +32,6 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
-#include <system_error>
 #include <map>
 #include <sstream>
 
@@ -214,10 +218,6 @@ void StyleColumns(table_wrapper::Table &table) {
 	table.column(2).set_cell_content_fg_color(table_wrapper::color::kLightWhite);
 }
 
-// Enums up to this size are listed inline when editing; larger ones (ESpell ~268, ESkill ~96)
-// would flood the screen, so the prompt points at "?" for a paged list instead.
-constexpr std::size_t kInlineEnumLimit = 100;
-
 // Fill a 4-column grid with an enum's members (numbered for a single-pick enum) and decorate it.
 void FillEnumGrid(CharData *ch, const std::vector<EnumMember> &members, bool numbered,
 				  table_wrapper::Table &table) {
@@ -245,7 +245,8 @@ void ShowEnumChoices(CharData *ch, const std::string &enum_type, bool numbered) 
 	if (members == nullptr || members->empty()) {
 		return;
 	}
-	if (members->size() > kInlineEnumLimit) {
+	// A long list (ESpell ~268) would flood the screen: the prompt points at "?" for a paged list.
+	if (members->size() > Settings().inline_enum_limit) {
 		SendMsgToChar(fmt::format("(&c{}&n has {} values -- type &W?&n for the full list, or type the token name)\r\n",
 			RawText(enum_type), members->size()), ch);
 		return;
@@ -256,8 +257,16 @@ void ShowEnumChoices(CharData *ch, const std::string &enum_type, bool numbered) 
 	PrintRawTable(ch, table);
 }
 
+// Does vedun_help.xml describe any member of the list?
+bool HasHelp(const std::string &enum_type) {
+	const auto &lists = Help().Lists();
+	const auto it = lists.find(enum_type);
+	return it != lists.end() && !it->second.items.empty();
+}
+
 // Page the full member list of an enum (the "?" help at an edit prompt), regardless of size. Uses
 // the pager (page_string works in the editor state -- comm.cpp routes paged input before vedun_parse).
+// A list with descriptions is shown one value per line with its text, otherwise as a grid.
 void PageEnumList(DescriptorData *d, const std::string &enum_type, bool numbered) {
 	auto *ch = d->character.get();
 	const auto *members = EnumRegistry::Instance().Members(enum_type);
@@ -265,10 +274,125 @@ void PageEnumList(DescriptorData *d, const std::string &enum_type, bool numbered
 		SendMsgToChar(fmt::format("(&c{}&n has no listable values)\r\n", RawText(enum_type)), ch);
 		return;
 	}
+	if (HasHelp(enum_type)) {
+		std::string out = fmt::format("&cValid {} values{}:&n\r\n", RawText(enum_type),
+			numbered ? " (pick by number)" : " ('|'-separated)");
+		if (const std::string *desc = Help().ListDesc(enum_type)) {
+			out += RawText(*desc) + "\r\n";
+		}
+		for (std::size_t i = 0; i < members->size(); ++i) {
+			const std::string &name = (*members)[i].name;
+			const std::string *text = Help().Find(enum_type, name);
+			out += fmt::format("&g{}{}&n{}{}\r\n", numbered ? fmt::format("{}) ", i + 1) : "", RawText(name),
+				text ? " - " : "", text ? RawText(*text) : "");
+		}
+		page_string(d, out);
+		return;
+	}
 	table_wrapper::Table table;
 	FillEnumGrid(ch, *members, numbered, table);
 	page_string(d, fmt::format("&cValid {} values{}:&n\r\n{}",
 		RawText(enum_type), numbered ? " (pick by number)" : " ('|'-separated; '*' = any)", RawTableText(table)));
+}
+
+// "? NAME" or "? N" at a prompt: what one value of the list means. N is the number the pick-list
+// shows for it.
+void ShowValueHelp(CharData *ch, const std::string &enum_type, std::string token) {
+	const auto &reg = EnumRegistry::Instance();
+	const auto *members = reg.Members(enum_type);
+	if (members != nullptr && !token.empty() && token.find_first_not_of("0123456789") == std::string::npos) {
+		const std::size_t pick = static_cast<std::size_t>(atoi(token.c_str()));
+		if (pick >= 1 && pick <= members->size()) {
+			token = (*members)[pick - 1].name;
+		}
+	}
+	if (!reg.ValueOf(enum_type, token).has_value()) {
+		SendMsgToChar(fmt::format("'{}' is not a {} value.\r\n", RawText(token), RawText(enum_type)), ch);
+		return;
+	}
+	const std::string *text = Help().Find(enum_type, token);
+	SendMsgToChar(fmt::format("&g{}&n: {}\r\n", RawText(token),
+		text ? RawText(*text) : std::string("(no description yet)")), ch);
+}
+
+// The list a field picks from, or "" when it has none.
+std::string FieldList(const AttrDef *ad) {
+	if (ad == nullptr || ad->enum_type.empty() || !EnumRegistry::Instance().Known(ad->enum_type)) {
+		return "";
+	}
+	const bool enumish = ad->type == FieldType::kEnum || ad->type == FieldType::kFlagset
+		|| ad->type == FieldType::kList;
+	return enumish ? ad->enum_type : "";
+}
+
+// The scheme the session edits by: its stem is the data file's (spells.xml -> spells.scheme).
+std::string SchemeId(const Session &s) {
+	return s.file.stem().string();
+}
+
+// What attribute `attr` of `tag` (under `parent`) does: the vedun_help.xml text, else the scheme's
+// short desc.
+std::string AttrHelpText(const Session &s, const std::string &tag, const std::string &parent,
+						 const std::string &attr) {
+	if (const std::string *text = Help().AttrText(SchemeId(s), tag, parent, attr)) {
+		return *text;
+	}
+	const TagDef *def = s.scheme.FindTag(tag, parent);
+	const AttrDef *ad = def ? def->FindAttr(attr) : nullptr;
+	return (ad && !ad->desc.empty()) ? ad->desc : "(no description)";
+}
+
+// What tag `tag` (under `parent`) is for, then each of its attributes and children.
+std::string TagHelpBlock(const Session &s, const std::string &tag, const std::string &parent) {
+	const TagDef *def = s.scheme.FindTag(tag, parent);
+	const std::string *text = Help().TagText(SchemeId(s), tag, parent);
+	std::string out = fmt::format("&c<{}>&n: {}\r\n", RawText(tag),
+		text ? RawText(*text) : (def && !def->desc.empty() ? RawText(def->desc) : std::string("(no description)")));
+	if (def == nullptr) {
+		return out;
+	}
+	for (const auto &ad : def->attrs) {
+		out += fmt::format("  &g{}&n - {}\r\n", RawText(ad.name), RawText(AttrHelpText(s, tag, parent, ad.name)));
+	}
+	for (const auto &cd : def->children) {
+		const TagDef *kd = s.scheme.FindTag(cd.tag, tag);
+		const std::string *kt = Help().TagText(SchemeId(s), cd.tag, tag);
+		out += fmt::format("  &c<{}>&n - {}\r\n", RawText(cd.tag),
+			kt ? RawText(*kt) : (kd && !kd->desc.empty() ? RawText(kd->desc) : std::string("(no description)")));
+	}
+	return out;
+}
+
+// Handle a help request at the value prompt: "?" tells what the field does and pages its value list
+// with descriptions, "? X" explains one value. In a field without a list only a bare "?" asks for
+// help, so a text may start with '?'. Returns false when the line is not a help request.
+bool HandleHelpRequest(DescriptorData *d, const std::string &line) {
+	if (line.empty() || line.front() != '?') {
+		return false;
+	}
+	auto *ch = d->character.get();
+	const auto &s = *d->vedun_session;
+	const TagDef *td = CurrentTagDef(s);
+	const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
+	const std::string list = FieldList(ad);
+	if (list.empty() && line != "?") {
+		return false;
+	}
+	std::string token = line.substr(1);
+	token.erase(0, token.find_first_not_of(" \t"));
+	if (token.empty() || list.empty()) {
+		SendMsgToChar(fmt::format("&c{}&n: {}\r\n", RawText(s.edit_attr),
+			RawText(AttrHelpText(s, s.path.back().GetName(), ParentTagName(s), s.edit_attr))), ch);
+	}
+	if (list.empty()) {
+		return true;
+	}
+	if (token.empty()) {
+		PageEnumList(d, list, ad->type != FieldType::kList);
+	} else {
+		ShowValueHelp(ch, list, token);
+	}
+	return true;
 }
 
 // Split a pipe-separated flag value ("a|b|c") into a set of (trimmed) tokens.
@@ -336,7 +460,8 @@ void RenderFlagEditor(DescriptorData *d) {
 		PrintRawTable(ch, table);
 	}
 	SendMsgToChar(fmt::format("Current: &g{}&n\r\n", current.empty() ? "(none)" : RawText(current)), ch);
-	SendMsgToChar("&Wd&n) done (apply)   &Wc&n) cancel\r\n", ch);
+	SendMsgToChar("&Wd&n) done (apply)   &W~&n) remove the attribute   &Wc&n) cancel   "
+		"&W?&n N) what flag N means   &W?&n) all of them\r\n", ch);
 }
 
 // The add-child menu: only the tags the node can still gain (single-use children already present are
@@ -364,7 +489,7 @@ void RenderAddChild(DescriptorData *d) {
 	table_wrapper::DecorateNoBorderTable(ch, table);
 	StyleColumns(table);
 	PrintRawTable(ch, table);
-	SendMsgToChar("\r\nType a number (or the tag name) to add it.  &Wc&n) cancel\r\n", ch);
+	SendMsgToChar("\r\nType a number (or the tag name) to add it.  &W?&n N) explain N   &Wc&n) cancel\r\n", ch);
 }
 
 // The delete-child menu: the current node's children, numbered. A number removes that child.
@@ -436,6 +561,26 @@ void ShowSpellInfoForCurrent(DescriptorData *d) {
 	page_string(d, out.str());
 }
 
+// What the element's actions would do for the casters of vedun_editor.xml, from the element as it is
+// now (unsaved edits count).
+void ShowEstimate(DescriptorData *d) {
+	const auto &s = *d->vedun_session;
+	if (!action_estimate::HasEstimate(s.path.front())) {
+		SendMsgToChar("Nothing to estimate here: the element has no actions or applies.\r\n", d->character.get());
+		return;
+	}
+	const auto &settings = Settings();
+	action_estimate::Inputs in;
+	for (const auto &p : settings.profiles) {
+		in.casters.push_back({p.stat, p.skill});
+	}
+	in.spread = settings.spread;
+	in.chain_amounts = settings.chain_amounts;
+	in.chain_affects = settings.chain_affects;
+	in.fallback_roll = &settings.affect_roll;
+	page_string(d, action_estimate::Estimate(s.path.front(), in));
+}
+
 // browse selection number, so the user can type it directly afterwards. Read-only.
 void ListChildrenFull(DescriptorData *d) {
 	auto *ch = d->character.get();
@@ -472,114 +617,6 @@ void ShowElement(DescriptorData *d) {
 		RawText(s.what), RawText(s.path.front().GetValue("id")));
 	out += RawText(xml);   // теги, '_' и цветовые ключи -- как в файле
 	page_string(d, out);
-}
-
-// Validate a typed value against its scheme def before it is written. Returns an error message (shown
-// to the user) when the value violates the field's type / numeric range / enum membership, or empty
-// when acceptable. Untyped fields (no scheme def) accept anything -- the loader still checks structure
-// on save. This is the editor's first line of defence: bad values never reach the DOM.
-std::string ValidateValue(const AttrDef *ad, const std::string &value) {
-	if (ad == nullptr) {
-		return "";
-	}
-	const auto &reg = EnumRegistry::Instance();
-	switch (ad->type) {
-		case FieldType::kInt: {
-			long n = 0;
-			try {
-				std::size_t used = 0;
-				n = std::stol(value, &used);
-				if (used != value.size()) {
-					return "expected a whole number";
-				}
-			} catch (...) {
-				return "expected a whole number";
-			}
-			if (ad->min && n < *ad->min) {
-				return fmt::format("must be at least {}", *ad->min);
-			}
-			if (ad->max && n > *ad->max) {
-				return fmt::format("must be at most {}", *ad->max);
-			}
-			break;
-		}
-		case FieldType::kDouble: {
-			double v = 0.0;
-			try {
-				std::size_t used = 0;
-				v = std::stod(value, &used);
-				if (used != value.size()) {
-					return "expected a number";
-				}
-			} catch (...) {
-				return "expected a number";
-			}
-			if (ad->min && v < static_cast<double>(*ad->min)) {
-				return fmt::format("must be at least {}", *ad->min);
-			}
-			if (ad->max && v > static_cast<double>(*ad->max)) {
-				return fmt::format("must be at most {}", *ad->max);
-			}
-			break;
-		}
-		case FieldType::kEnum: {
-			if (reg.Known(ad->enum_type) && !reg.ValueOf(ad->enum_type, value).has_value()) {
-				return fmt::format("'{}' is not a valid {} value", value, ad->enum_type);
-			}
-			break;
-		}
-		case FieldType::kIntList: {
-			for (const auto &token : utils::Split(value, '|')) {
-				if (token.empty()) {
-					continue;
-				}
-				long n = 0;
-				try {
-					std::size_t used = 0;
-					n = std::stol(token, &used);
-					if (used != token.size()) {
-						return fmt::format("'{}' is not a whole number", token);
-					}
-				} catch (...) {
-					return fmt::format("'{}' is not a whole number", token);
-				}
-				if (ad->min && n < *ad->min) {
-					return fmt::format("each value must be at least {}", *ad->min);
-				}
-				if (ad->max && n > *ad->max) {
-					return fmt::format("each value must be at most {}", *ad->max);
-				}
-			}
-			break;
-		}
-		case FieldType::kFlagset:
-		case FieldType::kList: {
-			if (reg.Known(ad->enum_type)) {
-				for (const auto &token : utils::Split(value, '|')) {
-					if (token.empty()) {
-						continue;
-					}
-					if (ad->type == FieldType::kList && token == "*") {
-						continue;   // the "any eligible" wildcard
-					}
-					if (!reg.ValueOf(ad->enum_type, token).has_value()) {
-						return fmt::format("'{}' is not a valid {} member", token, ad->enum_type);
-					}
-				}
-			}
-			break;
-		}
-		case FieldType::kBool: {
-			static const std::set<std::string> ok = {"true", "false", "Y", "N", "y", "n", "1", "0"};
-			if (ok.find(value) == ok.end()) {
-				return "expected true/false (or Y/N)";
-			}
-			break;
-		}
-		default:
-			break;
-	}
-	return "";
 }
 
 void Render(DescriptorData *d) {
@@ -640,13 +677,16 @@ void Render(DescriptorData *d) {
 	const bool can_add = !AddableChildren(s).empty();
 	const bool has_kids = !kids.empty();
 	std::string menu = "&Wl&n) list   &Wp&n) print";
+	if (action_estimate::HasEstimate(s.path.front())) {
+		menu += "   &We&n) estimate";
+	}
 	if (can_add) {
 		menu += "   &Wa&n) add child";
 	}
 	if (has_kids) {
 		menu += "   &Wd&n) delete child   &Wm&n) move child";
 	}
-	menu += "   &Ws&n) save   &Wu&n) up   &Wq&n) quit\r\n";
+	menu += "   &W?&n) explain   &W?&n N) explain N   &Ws&n) save   &Wu&n) up   &Wq&n) quit\r\n";
 	SendMsgToChar(menu, ch);
 }
 
@@ -765,40 +805,47 @@ void ParseConfirmQuit(DescriptorData *d, char *arg) {
 	Render(d);
 }
 
+// '~' at a value prompt or in the flag editor: remove the edited (optional) attribute entirely, e.g.
+// clearing any_of in an <unaffect> tag or battleflag in <affects>. Read-only attributes are protected.
+void RemoveEditedAttr(Session &s, CharData *ch) {
+	const TagDef *td = CurrentTagDef(s);
+	const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
+	if (ad && ad->readonly) {
+		SendMsgToChar("&RThat attribute is read-only.&n\r\n", ch);
+	} else if (const std::string old_value = s.path.back().GetValue(s.edit_attr);
+			s.path.back().RemoveValue(s.edit_attr)) {
+		NoteChange(s, fmt::format("{}: \"{}\" -> удален", s.edit_attr, old_value));
+		SendMsgToChar(fmt::format("Removed attribute &g{}&n.\r\n", RawText(s.edit_attr)), ch);
+		s.dirty = true;
+	} else {
+		SendMsgToChar("(attribute was not present)\r\n", ch);
+	}
+}
+
 // Awaiting a new attribute value (case preserved). "?" pages the value list; a bare number picks an
 // enum member; the value is validated against the scheme before it is written (creating the attr).
 void ParseEditAttr(DescriptorData *d, char *arg) {
 	auto &s = *d->vedun_session;
 	auto *ch = d->character.get();
-	std::string value = TrimmedToken(arg);
-	if (value == "?") {
-		const TagDef *td = CurrentTagDef(s);
-		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
-		if (ad && (ad->type == FieldType::kEnum || ad->type == FieldType::kList)
-				&& EnumRegistry::Instance().Known(ad->enum_type)) {
-			PageEnumList(d, ad->enum_type, ad->type == FieldType::kEnum);
-		} else {
-			SendMsgToChar("(no value list for this field)\r\n", ch);
-		}
+	const TagDef *td = CurrentTagDef(s);
+	const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
+	// Text is taken as typed (its trailing spaces too); any other value is one token.
+	const bool text = ad == nullptr || ad->type == FieldType::kString || ad->type == FieldType::kMultiline;
+	std::string value = text ? std::string(arg) : TrimmedToken(arg);
+	// Control and invisible characters (direction marks, zero-width spaces...) are dropped before
+	// anything else, and the person is told: a value that looks right but is stored with hidden
+	// characters is worse than a refused one.
+	if (const std::string cleaned = utf8::remove_unsafe(value); cleaned != value) {
+		SendMsgToChar("&YRemoved control or invisible characters from the value.&n\r\n", ch);
+		value = text ? cleaned : TrimmedToken(cleaned.c_str());
+	}
+	if (HandleHelpRequest(d, value)) {
 		return;
 	}
 	if (value.empty() || value == ".") {
 		SendMsgToChar("Cancelled.\r\n", ch);
 	} else if (value == "~") {
-		// issue.spells-hotfix: '~' removes the (optional) attribute entirely, e.g. clearing any_of in
-		// an <unaffect> tag. Read-only attributes are protected.
-		const TagDef *td = CurrentTagDef(s);
-		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
-		if (ad && ad->readonly) {
-			SendMsgToChar("&RThat attribute is read-only.&n\r\n", ch);
-		} else if (const std::string old_value = s.path.back().GetValue(s.edit_attr);
-				s.path.back().RemoveValue(s.edit_attr)) {
-			NoteChange(s, fmt::format("{}: \"{}\" -> удален", s.edit_attr, old_value));
-			SendMsgToChar(fmt::format("Removed attribute &g{}&n.\r\n", s.edit_attr), ch);
-			s.dirty = true;
-		} else {
-			SendMsgToChar("(attribute was not present)\r\n", ch);
-		}
+		RemoveEditedAttr(s, ch);
 	} else {
 		if (!s.edit_enum.empty()) {
 			const auto *members = EnumRegistry::Instance().Members(s.edit_enum);
@@ -809,15 +856,15 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 				}
 			}
 		}
-		// Enforce the scheme: reject out-of-range numbers / unknown enum tokens and re-prompt, keeping
-		// the edit open (mode/edit_attr/edit_enum preserved) so the user can retry.
-		const TagDef *td = CurrentTagDef(s);
-		const AttrDef *ad = td ? td->FindAttr(s.edit_attr) : nullptr;
-		const std::string err = ValidateValue(ad, value);
-		if (!err.empty()) {
-			SendMsgToChar(fmt::format("&RRejected:&n {}. Try again ('.' or blank cancels):\r\n", RawText(err)), ch);
+		// Enforce the scheme: refuse a value of the wrong type, out of range or not in the field's list,
+		// and re-prompt, keeping the edit open (mode/edit_attr/edit_enum preserved) so the user can retry.
+		const CheckedValue checked = CheckValue(ad, value);
+		if (!checked.Ok()) {
+			SendMsgToChar(fmt::format("&RRejected:&n {}. Try again ('.' or blank cancels; '~' removes):\r\n",
+				RawText(checked.error)), ch);
 			return;
 		}
+		value = checked.value;
 		const std::string old_value = s.path.back().GetValue(s.edit_attr);
 		s.path.back().SetValue(s.edit_attr, value);
 		if (old_value != value) {
@@ -831,7 +878,8 @@ void ParseEditAttr(DescriptorData *d, char *arg) {
 	Render(d);
 }
 
-// Flag-set toggle editor: a number toggles a member; d) applies (joins selected in enum order); c)/. cancels.
+// Flag-set toggle editor: a number toggles a member; d) applies (joins selected in enum order); ~ removes
+// the attribute; c)/. cancels.
 void ParseEditFlagset(DescriptorData *d, char *arg) {
 	auto &s = *d->vedun_session;
 	auto *ch = d->character.get();
@@ -845,6 +893,29 @@ void ParseEditFlagset(DescriptorData *d, char *arg) {
 		s.edit_enum.clear();
 		SendMsgToChar("Cancelled.\r\n", ch);
 		Render(d);
+		return;
+	}
+	if (*arg == '~') {
+		// Пустой набор флагов записал бы атрибут с пустым значением, а не убрал бы его.
+		RemoveEditedAttr(s, ch);
+		s.mode = Mode::kBrowse;
+		s.flag_set.clear();
+		s.edit_attr.clear();
+		s.edit_enum.clear();
+		Render(d);
+		return;
+	}
+	if (*arg == '?') {
+		std::string token = arg + 1;
+		token.erase(0, token.find_first_not_of(" \t"));
+		while (!token.empty() && std::isspace(static_cast<unsigned char>(token.back()))) {
+			token.pop_back();
+		}
+		if (token.empty()) {
+			PageEnumList(d, s.edit_enum, true);
+		} else {
+			ShowValueHelp(ch, s.edit_enum, token);
+		}
 		return;
 	}
 	if (*arg == 'd' || *arg == 'D') {
@@ -901,6 +972,15 @@ void ParseAddChild(DescriptorData *d, char *arg) {
 		s.mode = Mode::kBrowse;
 		SendMsgToChar("&RNothing can be added here.&n\r\n", ch);
 		Render(d);
+		return;
+	}
+	if (token.front() == '?') {
+		const std::size_t pick = static_cast<std::size_t>(atoi(token.c_str() + 1));
+		if (pick >= 1 && pick <= addable.size()) {
+			SendMsgToChar(TagHelpBlock(s, addable[pick - 1]->tag, s.path.back().GetName()), ch);
+		} else {
+			SendMsgToChar("Type &W? N&n to explain child N.\r\n", ch);
+		}
 		return;
 	}
 	const ChildDef *picked = nullptr;
@@ -1073,6 +1153,46 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 		ShowElement(d);
 		return;
 	}
+	if (*arg == 'e' || *arg == 'E') {
+		ShowEstimate(d);
+		return;
+	}
+	// "?": what this tag, its attributes and children are for. "? N": what row N is for -- an
+	// attribute (with what its current value(s) mean) or a child tag.
+	if (*arg == '?') {
+		const std::string tag = s.path.back().GetName();
+		const char *rest = arg + 1;
+		while (*rest == ' ') {
+			++rest;
+		}
+		if (*rest == '\0') {
+			page_string(d, TagHelpBlock(s, tag, ParentTagName(s)));
+			return;
+		}
+		const auto rows = AttrRows(s);
+		const auto kids = ChildrenOf(s.path.back());
+		const int n = atoi(rest);
+		const int num_attrs = static_cast<int>(rows.size());
+		if (n > num_attrs && n <= num_attrs + static_cast<int>(kids.size())) {
+			SendMsgToChar(TagHelpBlock(s, kids[n - num_attrs - 1].GetName(), tag), ch);
+			return;
+		}
+		if (n < 1 || n > num_attrs) {
+			SendMsgToChar("Type &W?&n to explain this tag, or &W? N&n to explain row N.\r\n", ch);
+			return;
+		}
+		const AttrRow &row = rows[n - 1];
+		SendMsgToChar(fmt::format("&c{}&n: {}\r\n", RawText(row.name),
+			RawText(AttrHelpText(s, tag, ParentTagName(s), row.name))), ch);
+		if (const std::string list = FieldList(row.def); !list.empty() && row.present) {
+			for (const auto &token : ParsePipeSet(row.value)) {
+				if (token != "*") {
+					ShowValueHelp(ch, list, token);
+				}
+			}
+		}
+		return;
+	}
 	const int n = atoi(arg);
 	if (n >= 1) {
 		const auto rows = AttrRows(s);
@@ -1107,7 +1227,8 @@ void ParseBrowse(DescriptorData *d, char *arg) {
 			} else if (ad && ad->type == FieldType::kBool) {
 				SendMsgToChar("&c(boolean: true / false)&n\r\n", ch);
 			}
-			SendMsgToChar(fmt::format("New value for &g{}&n [{}] ('.' or blank cancels; '~' removes):\r\n",
+			SendMsgToChar(fmt::format("New value for &g{}&n [{}] ('.' or blank cancels; '~' removes; "
+				"'?' lists values, '? NAME' explains one):\r\n",
 				RawText(name), row.present ? RawText(row.value) : "unset"), ch);
 			return;
 		}
@@ -1134,8 +1255,9 @@ void do_vedun(CharData *ch, char *argument, int /*cmd*/, int /*subcmd*/) {
 	if (!d) {
 		return;
 	}
-	static const bool kEnumsReady = [] { RegisterEditorEnums(); return true; }();  // once
-	(void) kEnumsReady;
+	// Rebuilt on every open: the city, currency and shop item-set lists come from configs that
+	// change while the game runs (reload, another editor's save).
+	RegisterEditorEnums();
 	// issue.vedun-hotfix #2: take the FIRST word as <what>, then the WHOLE remaining line as the
 	// element selector -- so multi-word names like `vedun spell ледяной ветер` resolve by full name
 	// (the element resolver below matches id/label and falls back to substring, as do_cast does).
@@ -1378,7 +1500,8 @@ void vedun_reprompt(DescriptorData *d) {
 				d->character.get());
 			return;
 		case Mode::kEditAttr:
-			SendMsgToChar(fmt::format("New value for &g{}&n ('&W?&n' lists values; '.' or blank cancels; '~' removes):\r\n",
+			SendMsgToChar(fmt::format("New value for &g{}&n ('&W?&n' lists values, '&W? NAME&n' explains one; "
+				"'.' or blank cancels; '~' removes):\r\n",
 				RawText(s.edit_attr)), d->character.get());
 			return;
 		case Mode::kBrowse:
@@ -1491,6 +1614,12 @@ void LintSchemes() {
 		}
 		if (!undeclared_attrs.empty()) {
 			log("Vedun scheme lint [%s]: undeclared attrs:%s", entry.what.c_str(), SampleOf(undeclared_attrs).c_str());
+		}
+		// The value descriptions must name real lists and members: a renamed flag leaves a stale entry.
+		if (entry.what == "vedunhelp") {
+			for (const auto &problem : CheckHelp(doc, EditorSchemes())) {
+				log("Vedun help lint: %s", problem.c_str());
+			}
 		}
 	}
 }

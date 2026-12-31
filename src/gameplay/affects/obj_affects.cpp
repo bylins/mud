@@ -4,7 +4,6 @@
 
 #include "utils/parser_wrapper.h"
 #include "utils/utils_parse.h"        // parse::ReadAsInt
-#include "utils/logger.h"
 #include "administration/privilege.h"   // issue.obj-affects: IsImmortal (examine visibility)
 #include "engine/structs/msg_container.h"
 #include "gameplay/abilities/talents_actions.h"   // talents_actions::Actions (per-affect trigger actions)
@@ -12,7 +11,6 @@
 #include "engine/entities/obj_data.h"
 #include "engine/entities/char_data.h"
 #include "engine/db/global_objects.h"   // world_objects (decay manager), GetObjectPrototype
-#include "engine/core/utils_char_obj.inl"
 #include "utils/utils.h"                // FormatTimeToStr
 
 #include <array>
@@ -223,8 +221,8 @@ const talents_actions::Actions &ObjAffectActions(EObjAffect affect) {
 void ObjAffectsLoader::Load(parser_wrapper::DataNode data) { ValidateRegistry(data); BuildRegistry(data); }
 void ObjAffectsLoader::Reload(parser_wrapper::DataNode data) { ValidateRegistry(data); BuildRegistry(data); }
 
-// issue.obj-affects: in-game editing of cfg/affects/obj_affects.xml (`vedun objaffects`).
-std::string ObjAffectsLoader::EditableWhat() const { return "objaffects"; }
+// issue.obj-affects: in-game editing of cfg/affects/obj_affects.xml (`vedun objaffect`).
+std::string ObjAffectsLoader::EditableWhat() const { return "objaffect"; }
 
 std::vector<cfg_manager::EditableElement> ObjAffectsLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;

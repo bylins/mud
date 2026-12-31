@@ -10,7 +10,6 @@
 #include "ban.h"
 #include "engine/ui/modify.h"
 #include "engine/db/global_objects.h"
-#include "engine/boot/boot_constants.h"
 
 #include <sstream>
 

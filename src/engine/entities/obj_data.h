@@ -749,9 +749,8 @@ class ObjData : public CObjectPrototype {
 	obj_affects::ObjAffects &get_obj_affects() { return m_obj_affects; }
 	bool has_obj_affects() const { return !m_obj_affects.empty(); }
 
-	// issue.obj-suppressor-affect: equipment affects this item confers but that are temporarily suppressed
-	// by a dispel (affect_total skips them while suppressed). Backed by kSuppressed obj-affects, so they
-	// persist across rent/relog and tick with every other obj-affect; the API lives in obj_affects.h.
+	// Аффекты вещи, которые временно погасила другая надетая вещь. affect_total их пропускает.
+	// Сохраняются при выходе из игры. Функции для работы с ними -- в obj_affects.h.
 	bool is_affect_suppressed(EAffect aff) const { return obj_affects::IsEquipAffectSuppressed(this, aff); }
 	bool has_suppressed_affects() const { return !obj_affects::SuppressedEquipAffects(this).empty(); }
 	std::vector<std::pair<EAffect, int>> suppressed_equip_affects() const { return obj_affects::SuppressedEquipAffects(this); }

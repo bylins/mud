@@ -89,6 +89,17 @@ int ComputeApplyModifier(const ApplyT &apply, double competence, const RollResul
 int CalcNoisyAmount(double floor_val, double scaled, double sigma, int cap,
 		double fixed_z = std::numeric_limits<double>::quiet_NaN());
 
+// The amount arithmetic of the cast stages that needs no character -- the stages call these, and so
+// does the Vedun estimate, so the two cannot disagree. noise_dev: the cast's realized noise deviation
+// (RollResult::noise_dev = the roll's sigma times its z); the amount is min + beta*C*(1 + weight*noise_dev).
+// One <damage> hit before the target's defences, element and the caster's gear.
+int DamageAmount(const talents_actions::Damage &dmg, double competence, double noise_dev);
+// One <points> amount (heal, moves, a resource...) before the caster's gear and the NPC boost.
+int PointsAmount(const talents_actions::Points::Amount &amount, double competence, double noise_dev);
+// The extra hits a <damage><hits> grants at most to a caster with skill value `skill` (before the
+// hits prob= roll). kUndefined skill = `max`.
+int MaxExtraHits(ESkill skill_id, int skill, int skill_divisor, int max);
+
 // A magic item's casting potency (competence C) -- SHARED by potions, scrolls, wands
 // and staves. From the item's stored maker skill+stat (kMakerSkill/kMakerStat; absent -> the authored
 // maker default), through the spell's potency_roll. A crafted potion may carry a brewed-in kPotionPotency

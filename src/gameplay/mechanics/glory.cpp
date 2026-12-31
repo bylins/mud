@@ -10,7 +10,6 @@
 #include "utils/grammar/declensions.h"
 
 #include "administration/karma.h"
-#include "engine/core/conf.h"
 #include "utils/logger.h"
 #include "utils/utils.h"
 #include "engine/db/db.h"
@@ -18,10 +17,8 @@
 #include "administration/password.h"
 #include "gameplay/core/genchar.h"
 #include "engine/ui/color.h"
-#include "gameplay/statistics/top.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/char_player.h"
-#include "engine/ui/modify.h"
 #include "glory_misc.h"
 
 #include <fmt/format.h>

@@ -7,7 +7,6 @@
 #include "gameplay/affects/equipment_affects.h"
 
 #include "gameplay/affects/affect_contants.h"   // EAffect (for the equipment_affect table)
-#include "utils/utils.h"                         // to_underlying
 #include "gameplay/affects/equipment_affects_loader.h"
 #include "utils/utils_parse.h"
 
@@ -164,9 +163,9 @@ void EquipmentAffectsLoader::Reload(parser_wrapper::DataNode data) {
 	Load(std::move(data));
 }
 
-// issue.equipment-affects-vedun: `vedun equipmentaffects` -- keyed by the <affect id=> (EEquipmentAffect
+// issue.equipment-affects-vedun: `vedun equipmentaffect` -- keyed by the <affect id=> (EEquipmentAffect
 // token); the default FindElementNode (child-by-id) is reused.
-std::string EquipmentAffectsLoader::EditableWhat() const { return "equipmentaffects"; }
+std::string EquipmentAffectsLoader::EditableWhat() const { return "equipmentaffect"; }
 
 std::vector<cfg_manager::EditableElement> EquipmentAffectsLoader::ListElements() const {
 	std::vector<cfg_manager::EditableElement> out;

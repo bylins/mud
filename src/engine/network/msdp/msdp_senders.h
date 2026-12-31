@@ -29,6 +29,8 @@ class ReportSender : public AbstractSender {
 
 	void send(const AbstractReporter::shared_ptr &reporter) override;
 
+	void send_if_changed(const AbstractReporter::shared_ptr &reporter, std::string &last);
+
  private:
 	DescriptorData *m_descriptor;
 };

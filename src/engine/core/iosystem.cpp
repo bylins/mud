@@ -8,7 +8,6 @@
 
 #include "engine/core/iosystem.h"
 #include "utils/native_text.h"
-#include <array>
 #include <cstring>
 #include <string_view>
 #include "gameplay/core/experience.h"
@@ -29,9 +28,7 @@
 #include "utils/utils_string.h"
 #include "engine/db/global_objects.h"
 #include "engine/network/msdp/msdp_constants.h"
-#include "gameplay/classes/pc_classes.h"
 #include "gameplay/core/game_limits.h"
-#include "gameplay/mechanics/weather.h"
 
 #include <fmt/format.h>
 
@@ -556,7 +553,9 @@ int process_input(DescriptorData *t) {
 		}
 		failed_subst = 0;
 
-		if ((tmp[0] == '~') && (tmp[1] == 0)) {
+		// В редакторе Ведун одиночная "~" -- команда "удалить атрибут", ее надо отдать редактору,
+		// а не чистить ею очередь ввода.
+		if ((tmp[0] == '~') && (tmp[1] == 0) && t->state != EConState::kVedun) {
 			// очистка входной очереди
 			int dummy;
 			char discard[kMaxStringLength];

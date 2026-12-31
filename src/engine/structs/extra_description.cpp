@@ -6,7 +6,6 @@
 
 #include "extra_description.h"
 
-#include "utils/utils.h"
 
 void ExtraDescription::set_keyword(std::string const &value) {
 	keyword = value;

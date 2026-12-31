@@ -2,6 +2,7 @@
 // Copyright (c) 2007 Krodo
 // Part of Bylins http://www.mud.ru
 
+#include "engine/network/msdp/msdp_notifications.h"
 #include <vector>
 #include "utils/native_text.h"
 #include "depot.h"
@@ -19,6 +20,7 @@
 #include "engine/core/target_resolver.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/auto_bag.h"
 #include "utils/utils_parse.h"
 #include "gameplay/economics/auction.h"
 #include "engine/ui/color.h"
@@ -92,9 +94,8 @@ class CharNode {
 	void reset();
 	bool removal_period_cost();
 
-	void take_item(CharData *vict, char *arg, int howmany);
-	void remove_item(ObjListType::iterator &obj_it, ObjListType &cont, CharData *vict);
-	bool obj_from_obj_list(char *name, CharData *vict);
+	void take_item(CharData *vict, const ItemSelection &request);
+	void remove_item(ObjListType::iterator obj_it, CharData *vict);
 	void load_online_objs(int file_type, bool reload = 0);
 	void online_to_offline(ObjListType &cont);
 
@@ -926,12 +927,13 @@ DepotListType::iterator create_depot(long uid, CharData *ch = 0) {
 }
 
 // * Выводим персональное хранилище вместо просмотра контейнера.
-void show_depot(CharData *ch) {
+void show_depot(CharData *ch, ObjData *container) {
 	if (ch->IsNpc()) return;
 
 #ifndef TEST_BUILD
 	if (privilege::IsImmortal(ch) && !privilege::IsImpl(ch)) {
 		SendMsgToChar("И без хранилища обойдешься...\r\n", ch);
+		msdp::NotifyContainer(ch, container, msdp::Inspection::kDenied);
 		return;
 	}
 #endif
@@ -939,6 +941,7 @@ void show_depot(CharData *ch) {
 	if (NORENTABLE(ch)) {
 		SendMsgToChar(ch, "%sХранилище недоступно в связи с боевыми действиями.%s\r\n",
 					  kColorBoldRed, kColorNrm);
+		msdp::NotifyContainer(ch, container, msdp::Inspection::kDenied);
 		return;
 	}
 
@@ -946,11 +949,13 @@ void show_depot(CharData *ch) {
 	if (it == depot_list.end()) {
 		SendMsgToChar("Ошибочка, сообщие богам...\r\n", ch);
 		log("Хранилище: UID %ld, name: %s - возвращен некорректный уид персонажа.", ch->get_uid(), GET_NAME(ch));
+		msdp::NotifyContainer(ch, container, msdp::Inspection::kDenied);
 		return;
 	}
 
 	std::string out;
 	out = print_obj_list(ch, it->second.pers_online);
+	msdp::NotifyDepot(ch, container, it->second.pers_online);
 	page_string(ch->desc, out);
 }
 
@@ -1081,7 +1086,7 @@ bool put_depot(CharData *ch, ObjData::shared_ptr &obj) {
 }
 
 // * Взятие чего-то из персонального хранилища.
-void take_depot(CharData *vict, char *arg, int howmany) {
+void take_depot(CharData *vict, const ItemSelection &request) {
 	if (vict->IsNpc()) return;
 
 #ifndef TEST_BUILD
@@ -1103,11 +1108,11 @@ void take_depot(CharData *vict, char *arg, int howmany) {
 		return;
 	}
 
-	it->second.take_item(vict, arg, howmany);
+	it->second.take_item(vict, request);
 }
 
 // * Берем шмотку из хранилища.
-void CharNode::remove_item(ObjListType::iterator &obj_it, ObjListType &cont, CharData *vict) {
+void CharNode::remove_item(ObjListType::iterator obj_it, CharData *vict) {
 	depot_log("remove_item %s: %s %d %d",
 			  name.c_str(),
 			  (*obj_it)->get_short_description().c_str(),
@@ -1116,73 +1121,46 @@ void CharNode::remove_item(ObjListType::iterator &obj_it, ObjListType &cont, Cha
 	PlaceObjToInventory(obj_it->get(), vict);
 	act("Вы взяли $o3 из персонального хранилища.", false, vict, obj_it->get(), 0, kToChar);
 	act("$n взял$g $o3 из персонального хранилища.", true, vict, obj_it->get(), 0, kToRoom);
-	cont.erase(obj_it++);
+	pers_online.erase(obj_it);
 	need_save = true;
 	ObjSaveSync::add(ch->get_uid(), ch->get_uid(), ObjSaveSync::PERS_CHEST_SAVE);
 }
 
-// * Поиск шмотки в контейнере (со всякими точками), удаляем ее тут же.
-bool CharNode::obj_from_obj_list(char *name, CharData *vict) {
-	char tmpname[kMaxInputLength];
-	char *tmp = tmpname;
-	strcpy(tmp, name);
-
-	ObjListType &cont = pers_online;
-
-	int j = 0, number;
-	if (!(number = get_number(&tmp))) {
-		return false;
-	}
-
-	for (ObjListType::iterator obj_it = cont.begin(); obj_it != cont.end() && (j <= number); ++obj_it) {
-		if ((isname(tmp, (*obj_it)->get_aliases()) || CHECK_CUSTOM_LABEL(tmp, obj_it->get(), vict)) && ++j == number) {
-			remove_item(obj_it, cont, vict);
-			return true;
+void CharNode::take_item(CharData *vict, const ItemSelection &request) {
+	// Хранилище держит собственный список. Стирание одного элемента не
+	// затрагивает итераторы остальных выбранных вещей.
+	std::vector<ObjListType::iterator> selected;
+	auto name = request.name;
+	int ordinal = request.mode == kFindIndiv ? get_number(name) : 1;
+	int remaining = request.amount ? request.amount : 1;
+	for (auto it = pers_online.begin(); it != pers_online.end() && ordinal > 0; ++it) {
+		if (request.mode != kFindAll && !isname(name, (*it)->get_aliases())
+			&& !CHECK_CUSTOM_LABEL(name, it->get(), vict)) {
+			continue;
+		}
+		if (ordinal > 1) {
+			--ordinal;
+			continue;
+		}
+		selected.push_back(it);
+		if (request.mode == kFindIndiv && --remaining == 0) {
+			break;
 		}
 	}
-	return false;
-}
-
-// * Поиск шмотки в хранилище и ее взятие.
-void CharNode::take_item(CharData *vict, char *arg, int howmany) {
-	ObjListType &cont = pers_online;
-
-	int obj_dotmode = ParseAllPrefix(arg);
-	if (obj_dotmode == kFindIndiv) {
-		bool result = obj_from_obj_list(arg, vict);
-		if (!result) {
-			SendMsgToChar(vict, "Вы не видите '%s' в хранилище.\r\n", arg);
-			return;
-		}
-		while (result && --howmany) {
-			result = obj_from_obj_list(arg, vict);
-		}
-	} else {
-		if (obj_dotmode == kFindAlldot && !*arg) {
-			SendMsgToChar("Взять что \"все\"?\r\n", vict);
-			return;
-		}
-		bool found = 0;
-		for (ObjListType::iterator obj_list_it = cont.begin(); obj_list_it != cont.end();) {
-			if (obj_dotmode == kFindAll
-				|| isname(arg, (*obj_list_it)->get_aliases())
-				|| CHECK_CUSTOM_LABEL(arg, obj_list_it->get(), vict)) {
-				// чтобы нельзя было разом собрать со шкафчика неск.тыс шмоток
-				if (!CanTakeObj(vict, obj_list_it->get())) {
-					return;
-				}
-				found = 1;
-				remove_item(obj_list_it, cont, vict);
-			} else {
-				++obj_list_it;
-			}
-		}
-
-		if (!found) {
-			SendMsgToChar(vict, "Вы не видите ничего похожего на '%s' в хранилище.\r\n", arg);
-			return;
-		}
+	if (selected.empty()) {
+		SendMsgToChar(vict, "Вы не видите ничего похожего на '%s' в хранилище.\r\n", request.name.c_str());
+		return;
 	}
+
+	int taken = 0;
+	for (auto it : selected) {
+		if (!CanTakeObj(vict, it->get())) {
+			break;
+		}
+		remove_item(it, vict);
+		++taken;
+	}
+	auto_bag::ReportBatch(vict, "Взято", selected.size(), taken);
 }
 
 /**

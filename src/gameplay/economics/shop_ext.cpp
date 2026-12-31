@@ -4,10 +4,10 @@
 
 #include "shop_ext.h"
 #include "utils/native_text.h"
+#include "utils/utils_parse.h"
 #include "engine/olc/vedun/enum_registry.h"   // vedun::RegisterEditorEnums (refresh ShopItemSetId)
 #include <cstdlib>
 #include "gameplay/economics/currencies.h"
-#include "utils/grammar/declensions.h"
 #include "gameplay/ai/subcmd_resolver.h"
 #include "gameplay/ai/special_messages.h"
 #include "gameplay/mechanics/identify.h"
@@ -248,7 +248,9 @@ void ShopsLoader::Load(parser_wrapper::DataNode data) {
 		tmp_shop->id = shop_id;
 		tmp_shop->currency = node.GetValue("currency");
 		tmp_shop->profit = std::atoi(node.GetValue("profit"));
-		tmp_shop->can_buy = std::string(node.GetValue("can_buy")) != "false";
+		// Yes unless said otherwise; any spelling the editor accepts (false/N/n/0) turns it off.
+		const char *can_buy = node.GetValue("can_buy");
+		tmp_shop->can_buy = !(can_buy && *can_buy) || parse::ReadAsBool(can_buy);
 		const char *wt = node.GetValue("waste_time_min");
 		tmp_shop->waste_time_min = (wt && *wt) ? std::atoi(wt) : 180;
 		tmp_shop->SetDictionaryName(shop_id);

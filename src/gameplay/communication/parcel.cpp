@@ -11,7 +11,6 @@
 #include "gameplay/economics/currencies.h"
 #include "gameplay/mechanics/sight.h"
 #include "utils/grammar/gender.h"
-#include "utils/grammar/declensions.h"
 
 #include "engine/db/world_objects.h"
 #include "engine/core/utils_char_obj.inl"

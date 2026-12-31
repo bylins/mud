@@ -5,7 +5,6 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/zone.h"
 #include "gameplay/classes/recalc_mob_params_by_vnum.h"
-#include "utils/logger.h"
 
 #include <algorithm>
 #include <memory>

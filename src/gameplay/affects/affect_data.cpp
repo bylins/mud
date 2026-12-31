@@ -15,14 +15,12 @@
 #include "gameplay/affects/mobile_affect_update_profiler.h"
 #include "gameplay/affects/player_affect_update_profiler.h"
 #include "engine/entities/char_player.h"
-#include "engine/db/world_characters.h"
 #include "engine/db/db.h"          // world, top_of_world (zone-wake materialization)
 #include "engine/entities/zone.h"  // zone_table
 #include "gameplay/fight/fight_hit.h"
 #include "gameplay/classes/pc_classes.h"
 #include "gameplay/mechanics/deathtrap.h"
 #include "gameplay/magic/magic.h"
-#include "gameplay/mechanics/poison.h"
 #include "gameplay/skills/death_rage.h"
 #include "engine/db/global_objects.h"
 #include "engine/core/char_equip_flags.h"
@@ -240,6 +238,11 @@ bool IsStandaloneAffectInstance(const Affect<EApply>::shared_ptr &affect) {
 	}
 	static const AffectFlags kStandalone{kAfCharmBond, kAfFromEquipment, kAfFromSet};
 	return affect->duration < 0 || affect->battleflag.intersects(kStandalone);
+}
+
+bool SpellUnaffectCanTarget(const Affect<EApply> &affect, const AffectFlags &flags) {
+	static const AffectFlags kKept{kAfCharmBond, kAfFromEquipment, kAfFromSet};
+	return affect.battleflag.intersects(flags) && !affect.battleflag.intersects(kKept);
 }
 
 template<>
@@ -863,9 +866,9 @@ void RemoveAffectFromCharAndRecalculate(CharData *ch, EAffect affect_type) {
 	affect_total(ch);
 }
 
-// issue.equipment-affects-improve: materialize a worn item's timer-bearing equipment affects as real
-// Affects (permanent -1 or timed), tagged kAfFromEquipment with caster_id = the item id so they can
-// be dispelled naturally and stripped on unequip. No recalc here -- the equip path calls affect_total.
+// Вешаем на персонажа аффекты надетой вещи, постоянные (-1) или с таймером. Помечаем их
+// kAfFromEquipment, в caster_id пишем id вещи: так мы снимем их вместе с вещью и не тронем
+// заклинанием. Пересчёта здесь нет, его делает надевание.
 // affect_to_char_no_recalc is defined further down in this TU; forward-declare it so
 // MaterializeEquipmentAffects below can add the pipeline-built nodes without recalculating per node.
 void affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af);
@@ -875,8 +878,7 @@ void MaterializeEquipmentAffects(CharData *ch, ObjData *obj, bool announce) {
 		return;
 	}
 	for (const auto &j : equipment_affect) {
-		// A currently-suppressed affect (dispelled while worn) stays down until its timer expires,
-		// even across a re-equip -- do not re-materialize it here.
+		// Вытесненный аффект не возвращаем, пока не выйдет срок, даже если вещь надели заново.
 		if (j.timer == kEquipmentAffectNoTimer || !obj->GetEEquipmentAffect(j.aff_pos)
 				|| obj->is_affect_suppressed(j.aff_affect)) {
 			continue;
@@ -962,15 +964,9 @@ void RemoveEquipmentAffects(CharData *ch, long source_id) {
 	}
 }
 
-// issue #3988: сверка "вещь надета, волшебство не подавлено, а узла на хозяине нет" -- вернуть
-// пропавшее. Узел материализованного вещевого аффекта заводит надевание, а affect_total его заново
-// не создаёт, и это намеренно: иначе подавление не работало бы вовсе -- рассеянный аффект вставал
-// бы обратно тем же пересчётом. Поэтому законный способ убрать его один -- подавить на самом
-// предмете (SuppressSourceEquipmentAffect), и аффект вернётся сам, когда подавление истечёт. Всё
-// остальное, что сносит узел мимо подавления, оставляло надетую вещь без её волшебства до
-// перенадевания. Здесь такая потеря залечивается: у наборов то же делает reconcile_set_affects,
-// а у аффектов самой вещи сверки до сих пор не было. Возвращает true, если что-то восстановлено;
-// пересчёт делается здесь же. Молча: аффект и не должен был исчезать, объявлять его нечего.
+// issue #3988: вещь надета, её аффект не вытеснен, а на персонаже его нет. Возвращаем его и
+// пересчитываем персонажа. affect_total этого не делает нарочно: иначе вытесненный аффект
+// возвращался бы сразу. Игроку ничего не пишем. true, если что-то вернули.
 bool ReconcileEquipmentAffects(CharData *ch) {
 	if (!ch) {
 		return false;
@@ -1135,12 +1131,11 @@ void RemoveCurableAffects(CharData *ch) {
 // трогаться не должно было.
 bool RemoveDispellableAffects(CharData *ch) {
 	static const AffectFlags kRemovable{kAfCurable, kAfDispellable};
-	static const AffectFlags kKept{kAfCharmBond, kAfFromEquipment, kAfFromSet};
 	bool removed = false;
 	auto it = ch->affected.begin();
 	while (it != ch->affected.end()) {
 		const auto af = *it;
-		if (af->battleflag.intersects(kRemovable) && !af->battleflag.intersects(kKept)) {
+		if (af && SpellUnaffectCanTarget(*af, kRemovable)) {
 			EmitAffectEvent("affect_removed", ch, *af);
 			it = RemoveAffect(ch, it);
 			removed = true;
@@ -1853,6 +1848,8 @@ void affect_modify(CharData *ch, EApply loc, int mod, const EAffect bitv, bool a
 			break;
 		case EApply::kBind: GET_BIND(ch) += mod;
 			break;
+		case EApply::kHealEfficiency: ch->add_abils.heal_efficiency_add += mod;
+			break;
 		case EApply::kSkillsBonus: {
 			ch->set_skill_bonus(ch->get_skill_bonus() + mod);
 		}
@@ -2028,34 +2025,39 @@ bool GetAffectNumByName(const std::string &affName, EAffect &result) {
 // the unit (PC: convert hours to player-affect ticks; NPC: raw).
 // skill_id == kUndefined skips the skill bonus -- used for flat durations and for spells without
 // a <potency_roll>. min/max keep the OLD-style "0 means no clamp on that side" semantics.
-int CalcDuration(CharData *caster, CharData *victim, ESkill skill_id,
-				 int base, unsigned skill_divisor, int min, int max, int skill_override, bool raw_rounds) {
-	// issue.vampirism-haste: raw_rounds keeps the value in combat-round units (as for NPCs) instead of
-	// converting hours->ticks for PCs -- used by battle-decrementing affects, which are round-measured.
-	const bool no_convert = victim->IsNpc() || raw_rounds;
+int CalcDurationForSkill(ESkill skill_id, int skill, int base, unsigned skill_divisor, int min, int max) {
 	// Отрицательную базу считаем нулевой. Пока base был unsigned, минус от вызывающего (скажем,
 	// number(1, 31 - тело) у кровотечения при теле выше 31) превращался в четыре миллиарда, и аффект
 	// получал вечный срок -- в списке у игрока светилось "35790110 часов".
 	base = std::max(0, base);
 	if (skill_divisor == 0 && min == 0 && max == 0) {
-		return (no_convert ? base : (base * kSecsPerMudHour / kSecsPerPlayerAffect));
+		return base;
 	}
-	// issue.potion-hotfix: skill_override >= 0 (a potion) scales off the potion MAKER's stored skill;
-	// override < 0 = a live cast (the caster's skill); kUndefined skill = flat (no scaling).
+	// kUndefined skill = flat (no scaling).
 	const int skill_bonus =
-		(skill_id == ESkill::kUndefined) ? 0
-		: (skill_override >= 0) ? CalcDurationSkillBonusForValue(skill_override, skill_divisor)
-		: CalcDurationSkillBonus(caster, skill_id, skill_divisor);
-	int total = static_cast<int>(base) + skill_bonus;   // Option A: min/max bound the TOTAL
+		(skill_id == ESkill::kUndefined) ? 0 : CalcDurationSkillBonusForValue(skill, skill_divisor);
+	int total = base + skill_bonus;   // Option A: min/max bound the TOTAL
 	const int default_max = (skill_divisor == 0)
-		? static_cast<int>(base)
-		: static_cast<int>(base) + abilities::kNoviceSkillThreshold / static_cast<int>(skill_divisor);
+		? base
+		: base + abilities::kNoviceSkillThreshold / static_cast<int>(skill_divisor);
 	const int hi = std::max(min, (max > 0) ? max : default_max);   // never below the min floor
 	if (min > 0) {
 		total = std::max(total, min);
 	}
 	total = std::min(total, hi);
-	const auto duration = static_cast<unsigned>(std::max(0, total));
+	return std::max(0, total);
+}
+
+int CalcDuration(CharData *caster, CharData *victim, ESkill skill_id,
+				 int base, unsigned skill_divisor, int min, int max, int skill_override, bool raw_rounds) {
+	// issue.vampirism-haste: raw_rounds keeps the value in combat-round units (as for NPCs) instead of
+	// converting hours->ticks for PCs -- used by battle-decrementing affects, which are round-measured.
+	const bool no_convert = victim->IsNpc() || raw_rounds;
+	// issue.potion-hotfix: skill_override >= 0 (a potion) scales off the potion MAKER's stored skill;
+	// override < 0 = a live cast (the caster's skill).
+	const int skill = (skill_id == ESkill::kUndefined) ? 0
+		: (skill_override >= 0) ? skill_override : GetSkill(caster, skill_id);
+	const int duration = CalcDurationForSkill(skill_id, skill, base, skill_divisor, min, max);
 	return (no_convert ? duration : (duration * kSecsPerMudHour / kSecsPerPlayerAffect));
 }
 

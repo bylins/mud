@@ -194,7 +194,7 @@ TEST_F(LuaTriggerExecTest, MobExecInheritsContextAndChildFalseDoesNotStopParent)
 		local ok = ctx.owner.uid == 910001
 			and ctx.actor.uid == 910002 and ctx.victim.uid == 910003
 			and ctx.object.id == )") + std::to_string(object_id_) + R"(
-			and ctx.command == "say" and ctx.argument == "hello"
+			and ctx.command == "say" and #ctx.argument == 1 and ctx.argument[1] == "hello"
 		mud.world.set(77, "inherited", ok and 41 or 13)
 		return false
 	)");
@@ -375,6 +375,52 @@ TEST_F(LuaTriggerExecTest, WaitingCloneLivesUntilResumeThenIsRemoved) {
 	lua_scripting::LuaScriptEngine::HeartbeatCleanup();
 	EXPECT_EQ(Eval("mud.world.get(79, 'phase', 0)"), 2);
 	EXPECT_EQ(trigger_list.get_triggers_with_rnum(child).size(), 1u);
+}
+
+TEST_F(LuaTriggerExecTest, WaitingRoomAndCharViewsSurviveRoomRnumReindex) {
+	MakeRoom();
+	owner_->in_room = GetRoomRnum(930001);
+	const int child = AddPrototype(7311, R"(
+		local room = mud.room(930001)
+		local actor = ctx.actor
+		mud.world.set(79, 'before', room.vnum)
+		mud.world.set(79, 'actor_before', actor and actor.uid or 0)
+		mud.wait(1)
+		mud.world.set(79, 'after', room.vnum)
+		mud.world.set(79, 'actor_after', actor and actor.uid or 0)
+		return true
+	)");
+	Attach(owner_->script.get(), child);
+	const int parent = AddPrototype(7310, "return mud.exec(7311, ctx.owner)");
+	lua_scripting::LuaTriggerContext context;
+	context.trigger = trig_index[parent]->proto;
+	context.owner = owner_.get();
+	context.actor = owner_.get();
+	context.trigger_type = MOB_TRIGGER;
+	ASSERT_EQ(Run(parent, context), 1);
+	EXPECT_EQ(Eval("mud.world.get(79, 'before', 0)"), 930001);
+	EXPECT_EQ(Eval("mud.world.get(79, 'actor_before', 0)"), 910001);
+
+	auto *inserted = new RoomData();
+	inserted->vnum = 930000;
+	world.insert(world.end() - 1, inserted);
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+	ASSERT_EQ(GetRoomRnum(930001), top_of_world);
+	ASSERT_EQ(GetRoomRnum(930000), top_of_world - 1);
+	owner_->in_room = GetRoomRnum(930001);
+
+	for (int i = 0; i < 4; ++i)
+	{
+		process_events();
+	}
+	lua_scripting::LuaScriptEngine::HeartbeatCleanup();
+	EXPECT_EQ(Eval("mud.world.get(79, 'after', 0)"), 930001);
+	EXPECT_EQ(Eval("mud.world.get(79, 'actor_after', 0)"), 910001);
+
+	owner_->in_room = kNowhere;
+	world.erase(world.end() - 2);
+	delete inserted;
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
 }
 
 TEST_F(LuaTriggerExecTest, OwnerPurgeCancelsWaitingCloneSafely) {

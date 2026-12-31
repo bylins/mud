@@ -2,10 +2,8 @@
 #include "administration/privilege.h"
 #include "skill_messages.h"
 
-#include "engine/ui/modify.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/abilities/timed_abilities.h"
-#include "gameplay/abilities/abilities_constants.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/affects/room_affects.h"
 #include "gameplay/mechanics/portal.h"
@@ -13,7 +11,6 @@
 #include "engine/ui/table_wrapper.h"
 #include "utils/utils_string.h"
 
-#include <fmt/format.h>
 
 void GoTownportal(CharData *ch, const std::string &argument);
 void TryOpenTownportal(CharData *ch, const Runestone &stone);

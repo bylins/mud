@@ -18,7 +18,7 @@
 #endif
 
 namespace debug {
-constexpr unsigned short MAX_STACK_SIZE = USHRT_MAX;
+[[maybe_unused]] constexpr unsigned short MAX_STACK_SIZE = USHRT_MAX;
 
 #ifdef _WIN32
 void win32_backtrace(FILE* file)

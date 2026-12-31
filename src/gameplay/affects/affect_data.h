@@ -111,6 +111,10 @@ struct obj_affected_type {
 //     баф, и следующее снятие уносило то, с чем существо пришло (освящение небесной защитницы).
 [[nodiscard]] bool IsStandaloneAffectInstance(const Affect<EApply>::shared_ptr &affect);
 
+// issue.4492: можно ли снять этот аффект заклинанием. Аффекты с вещей и наборов и то, что даётся
+// при призыве, снимать нельзя. Врождённый баф моба можно, если у него есть флаг снятия.
+[[nodiscard]] bool SpellUnaffectCanTarget(const Affect<EApply> &affect, const AffectFlags &flags);
+
 // issue.affect-migration: "same affect" by IDENTITY (affect_type) rather than by casting spell -- for
 // callers that dedup or look up affects (do_affects display, remove_random_affects).
 [[nodiscard]] bool SameAffectIdentity(const Affect<EApply>::shared_ptr &a, const Affect<EApply>::shared_ptr &b);
@@ -264,5 +268,9 @@ bool GetAffectNumByName(const std::string &affName, EAffect &result);
 // нуля -- аффект получал вечный срок. Отрицательную базу считаем нулевой.
 int CalcDuration(CharData *caster, CharData *victim, ESkill skill_id,
 				 int base, unsigned skill_divisor, int min, int max, int skill_override = -1, bool raw_rounds = false);
+// The duration part of CalcDuration that needs no character: the total in game hours (rounds for an
+// NPC or a kAfBattledec grant) for a caster with skill value `skill` in `skill_id`. Shared with the
+// Vedun estimate, so both always agree.
+int CalcDurationForSkill(ESkill skill_id, int skill, int base, unsigned skill_divisor, int min, int max);
 
 #endif //BYLINS_AFFECT_DATA_H

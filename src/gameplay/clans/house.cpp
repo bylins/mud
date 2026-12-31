@@ -4,13 +4,13 @@
 * (c) 2005 Krodo                                                              *
 ******************************************************************************/
 
+#include "engine/network/msdp/msdp_notifications.h"
 #include "utils/utils_string.h"
 #include "house.h"
 #include "utils/russian_keys.h"
 #include "utils/native_text.h"
 #include "engine/db/player_index.h"
 #include "gameplay/economics/currencies.h"
-#include "utils/utils_encoding.h"
 #include "utils/grammar/gender.h"
 #include "utils/grammar/declensions.h"
 #include "gameplay/mechanics/minions.h"
@@ -32,7 +32,6 @@
 #include "engine/db/world_characters.h"
 #include "engine/db/obj_prototypes.h"
 #include "utils/logger.h"
-#include "utils/thread_pool.h"
 #include "utils/utils.h"
 #include "engine/entities/obj_data.h"
 #include "engine/core/comm.h"
@@ -53,7 +52,6 @@
 #include "engine/db/obj_save.h"
 #include "gameplay/mechanics/named_stuff.h"
 #include "engine/db/help.h"
-#include "engine/core/conf.h"
 #include "engine/db/global_objects.h"
 #include "ingr_chest_saver.h"
 #include "chest_saver.h"
@@ -61,8 +59,6 @@
 #include "engine/ui/table_wrapper.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/communication/ignores.h"
-#include "gameplay/core/constants.h"
-#include "utils/utils_time.h"
 #include "gameplay/mechanics/dungeons.h"
 #include "engine/ui/cmd/do_who.h"
 #include "gameplay/core/remort.h"
@@ -3915,8 +3911,10 @@ bool Clan::ChestShow(ObjData *obj, CharData *ch) {
 					  CLAN(ch)->chest_objcount,
 					  cost,
 					  MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(cost, grammar::ECase::kNom).c_str());
+		msdp::NotifyContainer(ch, obj, msdp::Inspection::kOpen);
 		sight::list_obj_to_char(obj->get_contains(), ch, 1, 3);
 	} else {
+		msdp::NotifyContainer(ch, obj, msdp::Inspection::kDenied);
 		SendMsgToChar("Не на что тут глазеть, пусто, вот те крест.\r\n",
 					  ch); // засланым казачкам показываем хер, а не хранилище
 	}
@@ -4410,8 +4408,10 @@ bool ClanSystem::show_ingr_chest(ObjData *obj, CharData *ch) {
 		SendMsgToChar(ch, "Всего вещей: %d/%d, Рента в день: %d %s\r\n\r\n",
 					  CLAN(ch)->get_ingr_chest_objcount(), CLAN(ch)->ingr_chest_max_objects(),
 					  cost, MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(cost, grammar::ECase::kNom).c_str());
+		msdp::NotifyContainer(ch, obj, msdp::Inspection::kOpen);
 		sight::list_obj_to_char(obj->get_contains(), ch, 1, 4);
 	} else {
+		msdp::NotifyContainer(ch, obj, msdp::Inspection::kDenied);
 		SendMsgToChar("Не на что тут глазеть, пусто, вот те крест.\r\n", ch);
 	}
 

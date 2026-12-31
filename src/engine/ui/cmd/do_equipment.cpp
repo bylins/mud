@@ -8,11 +8,8 @@
 #include <fmt/format.h>
 
 #include "engine/entities/char_data.h"
-#include "utils/grammar/declensions.h"
 #include "engine/ui/color.h"
 #include "gameplay/mechanics/sight.h"
-#include "engine/core/utils_char_obj.inl"
-#include "gameplay/affects/affect_messages.h"
 
 void DoEquipment(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	int i, found = 0;

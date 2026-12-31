@@ -207,12 +207,13 @@ section with the same name.
     <group id="resistances" mode="floor"/>
     <group id="skills" mode="exact"/>
     <group id="spells" mode="floor"/>
+    <group id="heal_efficiency"/>
 </regular_zone_groups>
 ```
 
 | Attribute | Values |
 |---|---|
-| `id` | `base_stats`, `savings`, `resistances`, `npc_resistances`, `combat_stats`, `skills`, `spells`, `feats` |
+| `id` | `base_stats`, `savings`, `resistances`, `npc_resistances`, `combat_stats`, `skills`, `spells`, `feats`, `heal_efficiency` |
 | `mode` | `floor` (default) — **no worse than the table**: the mob's own value stays if it is better; `exact` — **exactly by the table** (with deviation) |
 
 * A group not in the list is not touched in a regular zone at all.
@@ -227,7 +228,7 @@ How the mode works for each group:
 |---|---|---|
 | `base_stats` | sets the table value if it is above the mob's inborn stat | sets the table value |
 | `savings` | sets it if the table gives a lower (better) saving than the current one | sets the table value |
-| `resistances`, `npc_resistances`, `combat_stats` | sets it if the table gives more | sets the table value |
+| `resistances`, `npc_resistances`, `combat_stats`, `heal_efficiency` | sets it if the table gives more | sets the table value |
 | `skills` | only raises | sets the table value (may lower the author's skill) |
 | `spells` | only raises the number of charges | sets the table's charges (may lower them) |
 | `feats` | only adds | only adds |
@@ -288,6 +289,7 @@ unknown skill or spell name are skipped, and the error is logged.
     <resistances> ... </resistances>
     <npc_resistances> ... </npc_resistances>
     <combat_stats> ... </combat_stats>
+    <heal_efficiency base="-323.08" low_level_increment="38.4615" high_level_increment="80"/>
     <feats> ... </feats>
 </mobclass>
 ```
@@ -351,6 +353,21 @@ Any other attribute is an error, and the class does not load. That way old names
 | `kPhysDamage`, `kSpellPower` | percentage bonus to physical damage and spell power |
 
 The old name of luck, `kMorale`, is no longer read.
+
+#### `<heal_efficiency>` — incoming heal efficiency
+
+How much of a heal reaches the mob, in percent (issue #4486). A player has 100 %; the mob's value is
+the formula of the element itself (the attributes of §4.5, no `id`), never below 100 % and not above
+10 000 %. Affects add to it through the `kHealEfficiency` apply: lacerations take 50 points off.
+It scales spell heals (overheal included), first aid and bandaging, not natural regeneration.
+
+The shipped file gives every class the same curve: 100 % up to level 12 (the formula is below 100 %
+there), 600 % at level 25 and 1000 % at level 30. High-level mobs have an order of magnitude more hit
+points than players and are healed by one caster against a whole group, so their heals are scaled the
+same way instead of an inflated `kLifeMagic`.
+
+The group is in `<regular_zone_groups>` (`floor`), so autobalanced zones get it too; a zone without
+autobalance keeps 100 %. Gods see the value in `stat` ("Исцеление"); players do not see it.
 
 ### 4.8. `<skills>` — skills
 
