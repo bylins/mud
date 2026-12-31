@@ -168,6 +168,7 @@ bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses);
 bool PushLuaLiveCollectionIpairs(lua_State *state);
 sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime);
 sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, LuaRuntimeContext runtime);
+sol::table MakeLuaWordsTable(sol::state &lua, const std::string &text);
 void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 CharData *ResolveCharacterByUid(long uid);
 void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol::table ctx);

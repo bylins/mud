@@ -1288,7 +1288,16 @@ bool OpenLuaPortal(LuaRuntimeContext runtime, RoomRnum from, const sol::object &
 	{
 		return LogLuaApiError(runtime, "portal: invalid destination room");
 	}
-	const auto time = how_long == -1 ? kPermanentAffectDuration : how_long * 30 - 1;
+	int time = kPermanentAffectDuration;
+	if (how_long != -1)
+	{
+		const long long duration = static_cast<long long>(how_long) * 30 - 1;
+		if (duration > std::numeric_limits<int>::max())
+		{
+			return LogLuaApiError(runtime, "portal: duration is too large");
+		}
+		time = static_cast<int>(duration);
+	}
 	one_way_portal::ReplacePortalTimer(nullptr, from, to_rnum, time);
 	auto *first = world[from]->first_character();
 	act("Лазурная пентаграмма возникла в воздухе.", false, first, nullptr, nullptr, kToChar);
@@ -1609,6 +1618,13 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 			}
 		}
 		return sol::make_object(lua, sol::lua_nil);
+	};
+	mud["splitWords"] = [&lua](const sol::object &value) -> sol::object {
+		if (!value.is<std::string>())
+		{
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		return MakeLuaWordsTable(lua, value.as<std::string>());
 	};
 	mud["resolveUid"] = [&lua, runtime](const sol::object &value) -> sol::object {
 		return ResolveLuaUid(lua, CurrentRuntime(runtime), value);

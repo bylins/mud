@@ -2,7 +2,6 @@
 
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
-#include "utils/utils_string.h"
 
 #if defined(WITH_LUA_SCRIPTING)
 
@@ -59,6 +58,10 @@ const char *GetLuaContextGlobalField(const std::string &key)
 	if (key == "tgCommand")
 	{
 		return "command";
+	}
+	if (key == "tgArgument")
+	{
+		return "argument";
 	}
 	if (key == "tgSpeech")
 	{
@@ -176,19 +179,8 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	ctx["object"] = BuildObjView(lua, source.object, runtime);
 	ctx["target"] = BuildObjView(lua, source.target, runtime);
 	ctx["command"] = source.command;
-	sol::table argument = lua.create_table();
-	std::string rest = source.argument;
-	int argument_word_index = 1;
-	for (;;)
-	{
-		const auto word = utils::ExtractFirstArgument(rest, rest);
-		if (word.empty())
-		{
-			break;
-		}
-		argument[argument_word_index++] = word;
-	}
-	ctx["argument"] = argument;
+	ctx["argument"] = MakeLuaWordsTable(lua, source.argument);
+	ctx["argumentString"] = source.argument;
 	ctx["speech"] = source.speech;
 	ctx["direction"] = source.direction;
 	ctx["damageAmount"] = source.damage_amount;

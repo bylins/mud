@@ -806,7 +806,7 @@ bool CharCanBeSeen(LuaRuntimeContext runtime, const LuaEntityHandle &handle, con
 		auto *viewer = GetLuaCharFromObject(viewer_object, runtime);
 		return viewer && sight::CanSee(viewer, ch);
 	}
-	if (runtime.trigger && runtime.trigger->get_trigger_type() == MOB_TRIGGER && runtime.owner)
+	if (runtime.trigger && runtime.trigger->get_attach_type() == MOB_TRIGGER && runtime.owner)
 	{
 		return sight::CanSee(runtime.owner, ch);
 	}
@@ -2143,6 +2143,12 @@ int GetRoomExitVnum(const LuaRoomView &view, EDirection direction)
 		return 0;
 	}
 	return world[exit->to_room()]->vnum;
+}
+
+sol::object GetRoomExitVnumForField(sol::state &lua, const LuaRoomView &view, EDirection direction)
+{
+	const auto vnum = GetRoomExitVnum(view, direction);
+	return vnum != 0 ? sol::make_object(lua, vnum) : sol::make_object(lua, sol::lua_nil);
 }
 
 sol::object RoomRunestone(sol::state &lua, LuaRuntimeContext runtime, const LuaRoomView &room,
@@ -3882,27 +3888,27 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		}
 		if (key == "north")
 		{
-			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kNorth));
+			return GetRoomExitVnumForField(lua, room, EDirection::kNorth);
 		}
 		if (key == "east")
 		{
-			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kEast));
+			return GetRoomExitVnumForField(lua, room, EDirection::kEast);
 		}
 		if (key == "south")
 		{
-			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kSouth));
+			return GetRoomExitVnumForField(lua, room, EDirection::kSouth);
 		}
 		if (key == "west")
 		{
-			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kWest));
+			return GetRoomExitVnumForField(lua, room, EDirection::kWest);
 		}
 		if (key == "up")
 		{
-			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kUp));
+			return GetRoomExitVnumForField(lua, room, EDirection::kUp);
 		}
 		if (key == "down")
 		{
-			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kDown));
+			return GetRoomExitVnumForField(lua, room, EDirection::kDown);
 		}
 		if (key == "echo")
 		{
