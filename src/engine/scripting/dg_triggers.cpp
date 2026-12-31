@@ -26,6 +26,10 @@
 #include "utils/accum_profiler.h"
 #include "utils/utils_time.h"
 
+// Случайные триггеры идут подряд в одном шаге хербита, и долгий шаг не говорит, чей
+// триггер его затянул. Пишем в лог каждый, что сам по себе дольше этого.
+constexpr double kSlowRandomTrigger = 0.005;
+
 // issue.chardata-cleaning: was an inline in char_data.h, used only here.
 static bool CAN_START_MTRIG(const CharData *ch) {
 	return !AFF_FLAGGED(ch, EAffect::kCharmed);
@@ -268,9 +272,6 @@ void random_mtrigger(CharData *ch) {
 
 		if ((TRIGGER_CHECK(t, MTRIG_RANDOM_GLOBAL) || (TRIGGER_CHECK(t, MTRIG_RANDOM) && zone_table[world[ch->in_room]->zone_rn].used))
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
-			// Случайные триггеры мобов идут подряд в одном шаге хербита, и долгий шаг не
-			// говорит, чей триггер его затянул. Пишем каждый, что сам по себе дольше 5 мс.
-			constexpr double kSlowRandomTrigger = 0.005;
 			const int mob_vnum = GET_MOB_VNUM(ch);
 			utils::CExecutionTimer timer;
 			DispatchTrigger(ch, t);
@@ -1271,7 +1272,14 @@ void random_wtrigger(RoomData *room, const TriggersList &) {
 	for (auto t : SCRIPT(room)->script_trig_list) {
 		if ((TRIGGER_CHECK(t, WTRIG_RANDOM_GLOBAL) || (TRIGGER_CHECK(t, WTRIG_RANDOM) && zone_table[room->zone_rn].used))
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
+			utils::CExecutionTimer timer;
 			DispatchTrigger(room, t);
+			const double seconds = timer.delta().count();
+			if (kSlowRandomTrigger < seconds) {
+				mudlog(fmt::format("Медленный случайный триггер {} #{}: {:.4f} с, комната {} #{}",
+								   t->get_name(), GET_TRIG_VNUM(t), seconds, room->name ? room->name : "", room->vnum),
+					   LGH, kLvlImmortal, SYSLOG, true);
+			}
 			break;
 		}
 	}
