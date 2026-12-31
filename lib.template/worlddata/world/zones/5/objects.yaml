@@ -13,11 +13,6 @@
   short_desc: Книга с прожженными в некоторых местах страницами лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 72
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -34,6 +29,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 72  # номер заклинания, умения, рецепта или способности
 
 # Object #501
 1:
@@ -48,11 +45,6 @@
   short_desc: Оплетенная тонкой, но прочной сетью книга лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 77
-    - 0
-    - 0
   weight: 1
   cost: 2000
   rent_off: 0
@@ -68,6 +60,8 @@
     - kMagic
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 77  # номер заклинания, умения, рецепта или способности
 
 # Object #502
 2:
@@ -82,11 +76,6 @@
   short_desc: Книга, пахнущая рыбой, брошена здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 108
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -103,6 +92,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 108  # номер заклинания, умения, рецепта или способности
 
 # Object #503
 3:
@@ -117,11 +108,6 @@
   short_desc: Книга с изображением застывших воинов на обложке валяется здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 54
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -137,6 +123,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 54  # номер заклинания, умения, рецепта или способности
 
 # Object #504
 4:
@@ -151,11 +139,6 @@
   short_desc: Книга о способах передачи жизни лежит здесь.
   type: kBook
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # Книга заклинаний
-    - 76
-    - 0
-    - 0
   weight: 1
   cost: 2000
   rent_off: 0
@@ -171,6 +154,8 @@
     - kMagic
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 76  # номер заклинания, умения, рецепта или способности
 
 # Object #505
 5:
@@ -185,11 +170,6 @@
   short_desc: Книга, окруженная небольшим черным облаком, лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 66
-    - 0
-    - 0
   weight: 1
   cost: 20000
   rent_off: 0
@@ -205,6 +185,8 @@
     - kMagic
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 66  # номер заклинания, умения, рецепта или способности
 
 # Object #506
 6:
@@ -219,11 +201,6 @@
   short_desc: Книга, из которой вырывается холодный ветер, лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 128
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -240,6 +217,8 @@
     - kSwimming
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 128  # номер заклинания, умения, рецепта или способности
 
 # Object #507
 7:
@@ -254,11 +233,6 @@
   short_desc: Книга, на которой изображен Перун, лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 68
-    - 0
-    - 0
   weight: 1
   cost: 20000
   rent_off: 1000
@@ -274,6 +248,8 @@
     - kMagic
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 68  # номер заклинания, умения, рецепта или способности
 
 # Object #508
 8:
@@ -288,11 +264,6 @@
   short_desc: Книга, на которой изображен Христос, лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 113
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -309,6 +280,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 113  # номер заклинания, умения, рецепта или способности
 
 # Object #509
 9:
@@ -323,11 +296,6 @@
   short_desc: Книга с изображением восходящего Солнца на обложке лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 11
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 0
@@ -343,6 +311,8 @@
     - kMagic
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 11  # номер заклинания, умения, рецепта или способности
 
 # Object #510
 10:
@@ -357,11 +327,6 @@
   short_desc: Книга, покрытая кровью, лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 56
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -378,6 +343,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 56  # номер заклинания, умения, рецепта или способности
 
 # Object #511
 11:
@@ -392,11 +359,6 @@
   short_desc: Книга в странно мерцающем, черном переплете лежит тут.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 45
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -412,6 +374,8 @@
     - kFlying
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 45  # номер заклинания, умения, рецепта или способности
 
 # Object #512
 12:
@@ -426,11 +390,6 @@
   short_desc: Книга с изображением крыльев лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 57
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -448,6 +407,8 @@
     - kTake
     - kHold
     - kBoth
+  extra_values:
+    BOOK_CONTENT: 57  # номер заклинания, умения, рецепта или способности
 
 # Object #513
 13:
@@ -462,11 +423,6 @@
   short_desc: Книга с изображением сердца и руки лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 15
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -486,6 +442,8 @@
     - kTake
     - kHold
     - kBoth
+  extra_values:
+    BOOK_CONTENT: 15  # номер заклинания, умения, рецепта или способности
 
 # Object #514
 14:
@@ -500,11 +458,6 @@
   short_desc: Сверкающая книга лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 30
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -523,6 +476,8 @@
     - kTake
     - kHold
     - kBoth
+  extra_values:
+    BOOK_CONTENT: 30  # номер заклинания, умения, рецепта или способности
 
 # Object #515
 15:
@@ -537,11 +492,6 @@
   short_desc: Книга с изображением часов лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 55
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -558,6 +508,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 55  # номер заклинания, умения, рецепта или способности
 
 # Object #516
 16:
@@ -572,11 +524,6 @@
   short_desc: Береста странного серого цвета лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 64
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -592,6 +539,8 @@
     - kMagic
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 64  # номер заклинания, умения, рецепта или способности
 
 # Object #517
 17:
@@ -606,11 +555,6 @@
   short_desc: Пластина с исходящим от нее холодом лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 8
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -627,6 +571,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 8  # номер заклинания, умения, рецепта или способности
 
 # Object #518
 18:
@@ -641,11 +587,6 @@
   short_desc: Книга с прожжеными краями лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 69
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -662,6 +603,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 69  # номер заклинания, умения, рецепта или способности
 
 # Object #519
 19:
@@ -676,11 +619,6 @@
   short_desc: Маленькая книга лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 23
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -697,6 +635,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 23  # номер заклинания, умения, рецепта или способности
 
 # Object #520
 20:
@@ -711,11 +651,6 @@
   short_desc: Книга с изображением креста лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 36
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -732,6 +667,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 36  # номер заклинания, умения, рецепта или способности
 
 # Object #521
 21:
@@ -746,11 +683,6 @@
   short_desc: Книга с изображением склоненной головы лежит здесь.
   type: kBook
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # Книга заклинаний
-    - 7
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -776,6 +708,8 @@
     - kVigilant
     - kMerchant
     - kMagus
+  extra_values:
+    BOOK_CONTENT: 7  # номер заклинания, умения, рецепта или способности
 
 # Object #522
 22:
@@ -790,11 +724,6 @@
   short_desc: Книга в металлическом переплете брошена на землю.
   type: kBook
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # Книга заклинаний
-    - 122
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 500
@@ -807,6 +736,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 122  # номер заклинания, умения, рецепта или способности
 
 # Object #523
 23:
@@ -821,11 +752,6 @@
   short_desc: Бесцветный переплет... ничего особенного. Но Вам отчаяно не хочеться брать книгу в руки.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 34
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -839,6 +765,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 34  # номер заклинания, умения, рецепта или способности
 
 # Object #524
 24:
@@ -853,11 +781,6 @@
   short_desc: Хрупкая книга в бесцветном переплете лежит здесь.
   type: kBook
   material: 11  # СТЕКЛО
-  values:
-    - 0  # Книга заклинаний
-    - 92
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -872,6 +795,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 92  # номер заклинания, умения, рецепта или способности
 
 # Object #525
 25:
@@ -886,11 +811,6 @@
   short_desc: Лежащая на земле книга озаряет ярким светом все, что находится рядом с ней.
   type: kBook
   material: 13  # КОСТЬ
-  values:
-    - 0  # Книга заклинаний
-    - 65
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -905,6 +825,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 65  # номер заклинания, умения, рецепта или способности
 
 # Object #526
 26:
@@ -919,11 +841,6 @@
   short_desc: В черном облаке под вашими ногами Вы едва различаете контуры какой-то книги.
   type: kBook
   material: 13  # КОСТЬ
-  values:
-    - 0  # Книга заклинаний
-    - 61
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -938,6 +855,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 61  # номер заклинания, умения, рецепта или способности
 
 # Object #527
 27:
@@ -952,11 +871,6 @@
   short_desc: Книга с изображением поникшего человека лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 52
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -970,6 +884,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 52  # номер заклинания, умения, рецепта или способности
 
 # Object #528
 28:
@@ -984,11 +900,6 @@
   short_desc: Тяжелый и толстый фолиант лежит у ваших ног. Ему самое место в какой-нибудь умной библиотеке.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 116
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -1004,6 +915,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 116  # номер заклинания, умения, рецепта или способности
 
 # Object #529
 29:
@@ -1018,11 +931,6 @@
   short_desc: Драгоценный красный камень! Вот что привлекает Ваш взор к этой книге.
   type: kBook
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # Книга заклинаний
-    - 28
-    - 0
-    - 0
   weight: 1
   cost: 20000
   rent_off: 1000
@@ -1038,6 +946,8 @@
     - kBless
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 28  # номер заклинания, умения, рецепта или способности
 
 # Object #530
 30:
@@ -1052,11 +962,6 @@
   short_desc: Тонкая книга в серебряном переплете бесхозно лежит на земле.
   type: kBook
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # Книга заклинаний
-    - 2
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -1072,6 +977,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 2  # номер заклинания, умения, рецепта или способности
 
 # Object #531
 31:
@@ -1086,11 +993,6 @@
   short_desc: Блеск желтого металла привлекает Ваше внимание. Ух! Золотая книга! МОЕ!
   type: kBook
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # Книга заклинаний
-    - 27
-    - 0
-    - 0
   weight: 2
   cost: 100
   rent_off: 1000
@@ -1106,6 +1008,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 27  # номер заклинания, умения, рецепта или способности
 
 # Object #532
 32:
@@ -1120,11 +1024,6 @@
   short_desc: Книга, обложку который покрывают затейливые росчерки пера.
   type: kBook
   material: 2  # БРОНЗА
-  values:
-    - 0  # Книга заклинаний
-    - 48
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1141,6 +1040,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 48  # номер заклинания, умения, рецепта или способности
 
 # Object #533
 33:
@@ -1155,11 +1056,6 @@
   short_desc: Свиток красного цвета с загадочными письменами лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 131
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -1173,6 +1069,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 131  # номер заклинания, умения, рецепта или способности
 
 # Object #534
 34:
@@ -1187,11 +1085,6 @@
   short_desc: Почтение и суеверный ужас охватывает Вас при одном взгляде на книгу у Ваших ног.
   type: kBook
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # Книга заклинаний
-    - 85
-    - 0
-    - 0
   weight: 2
   cost: 10000
   rent_off: 1000
@@ -1206,6 +1099,8 @@
     - kNoinvis
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 85  # номер заклинания, умения, рецепта или способности
 
 # Object #535
 35:
@@ -1220,11 +1115,6 @@
   short_desc: Книга свежего зеленого цвета лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 97
-    - 0
-    - 0
   weight: 1
   cost: 200
   rent_off: 1000
@@ -1239,6 +1129,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 97  # номер заклинания, умения, рецепта или способности
 
 # Object #536
 36:
@@ -1253,11 +1145,6 @@
   short_desc: Теплая книга лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 115
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -1272,6 +1159,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 115  # номер заклинания, умения, рецепта или способности
 
 # Object #537
 37:
@@ -1286,11 +1175,6 @@
   short_desc: Полуистлевший свиток лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 120
-    - 0
-    - 0
   weight: 1
   cost: 500
   rent_off: 1000
@@ -1306,6 +1190,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 120  # номер заклинания, умения, рецепта или способности
 
 # Object #538
 38:
@@ -1320,11 +1206,6 @@
   short_desc: Книга, покрытая узором, напоминающим паутину, лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 75
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -1339,6 +1220,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 75  # номер заклинания, умения, рецепта или способности
 
 # Object #539
 39:
@@ -1353,11 +1236,6 @@
   short_desc: Потрепанная книга валяется на земле.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 42
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1371,6 +1249,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 42  # номер заклинания, умения, рецепта или способности
 
 # Object #540
 40:
@@ -1385,11 +1265,6 @@
   short_desc: Зачитанная до дыр книжонка полузасыпана землей.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 31
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1405,6 +1280,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 31  # номер заклинания, умения, рецепта или способности
 
 # Object #541
 41:
@@ -1419,11 +1296,6 @@
   short_desc: Тонкая книга с черной обложкой лежит перед Вами.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 38
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -1438,6 +1310,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 38  # номер заклинания, умения, рецепта или способности
 
 # Object #542
 42:
@@ -1452,11 +1326,6 @@
   short_desc: Книга, покрытая огненным узором, лежит на земле.
   type: kBook
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # Книга заклинаний
-    - 67
-    - 0
-    - 0
   weight: 2
   cost: 100
   rent_off: 1000
@@ -1472,6 +1341,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 67  # номер заклинания, умения, рецепта или способности
 
 # Object #543
 43:
@@ -1486,11 +1357,6 @@
   short_desc: Книга с изображением рога на обложке лежит пред Вами.
   type: kBook
   material: 13  # КОСТЬ
-  values:
-    - 0  # Книга заклинаний
-    - 91
-    - 0
-    - 0
   weight: 2
   cost: 100
   rent_off: 1000
@@ -1506,6 +1372,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 91  # номер заклинания, умения, рецепта или способности
 
 # Object #544
 44:
@@ -1520,11 +1388,6 @@
   short_desc: Окровавленная книга с неразличимой надписью лежит здесь.
   type: kBook
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # Книга заклинаний
-    - 112
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -1540,6 +1403,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 112  # номер заклинания, умения, рецепта или способности
 
 # Object #545
 45:
@@ -1554,11 +1419,6 @@
   short_desc: На земле лежит книга в металлическом переплете.
   type: kBook
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # Книга заклинаний
-    - 96
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -1574,6 +1434,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 96  # номер заклинания, умения, рецепта или способности
 
 # Object #546
 46:
@@ -1588,11 +1450,6 @@
   short_desc: Книга небес с изображением прозрачного ангела лежит здесь.
   type: kBook
   material: 11  # СТЕКЛО
-  values:
-    - 0  # Книга заклинаний
-    - 95
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1607,6 +1464,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 95  # номер заклинания, умения, рецепта или способности
 
 # Object #547
 47:
@@ -1621,11 +1480,6 @@
   short_desc: Пухлая книга с толстыми страницами лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 74
-    - 0
-    - 0
   weight: 2
   cost: 100
   rent_off: 1000
@@ -1639,6 +1493,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 74  # номер заклинания, умения, рецепта или способности
 
 # Object #548
 48:
@@ -1653,11 +1509,6 @@
   short_desc: Переливающаяся всеми цветами радуги книга лежит здесь.
   type: kBook
   material: 10  # КЕРАМИКА
-  values:
-    - 0  # Книга заклинаний
-    - 53
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -1673,6 +1524,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 53  # номер заклинания, умения, рецепта или способности
 
 # Object #549
 49:
@@ -1687,11 +1540,6 @@
   short_desc: Книга с крупным изумрудом лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 83
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -1705,6 +1553,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 83  # номер заклинания, умения, рецепта или способности
 
 # Object #550
 50:
@@ -1719,11 +1569,6 @@
   short_desc: Книга в костяном переплете лежит здесь.
   type: kBook
   material: 14  # ТКАНЬ
-  values:
-    - 0  # Книга заклинаний
-    - 47
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1740,6 +1585,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 47  # номер заклинания, умения, рецепта или способности
 
 # Object #551
 51:
@@ -1754,11 +1601,6 @@
   short_desc: Книга с изображением гибнущей ладьи лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 104
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1774,6 +1616,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 104  # номер заклинания, умения, рецепта или способности
 
 # Object #552
 52:
@@ -1788,11 +1632,6 @@
   short_desc: Древний полуистлевший свиток лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 49
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1808,6 +1647,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 49  # номер заклинания, умения, рецепта или способности
 
 # Object #553
 53:
@@ -1822,11 +1663,6 @@
   short_desc: Книга с бронзовым переплетом лежит здесь.
   type: kBook
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # Книга заклинаний
-    - 109
-    - 0
-    - 0
   weight: 2
   cost: 500
   rent_off: 500
@@ -1840,6 +1676,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 109  # номер заклинания, умения, рецепта или способности
 
 # Object #554
 54:
@@ -1854,11 +1692,6 @@
   short_desc: Каменная пластина лежит на земле.
   type: kBook
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # Книга заклинаний
-    - 62
-    - 0
-    - 0
   weight: 12
   cost: 1000
   rent_off: 1000
@@ -1874,6 +1707,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 62  # номер заклинания, умения, рецепта или способности
 
 # Object #555
 55:
@@ -1888,11 +1723,6 @@
   short_desc: Обжигающе холодная гладкая книга лежит на земле.
   type: kBook
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # Книга заклинаний
-    - 87
-    - 0
-    - 0
   weight: 2
   cost: 10000
   rent_off: 1000
@@ -1906,6 +1736,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 87  # номер заклинания, умения, рецепта или способности
 
 # Object #556
 56:
@@ -1920,11 +1752,6 @@
   short_desc: Мерцающий недобрым светом свиток лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 114
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1940,6 +1767,8 @@
     - kNodrop
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 114  # номер заклинания, умения, рецепта или способности
 
 # Object #557
 57:
@@ -1954,11 +1783,6 @@
   short_desc: Горящие глаза уставились с обложки лежащей книги.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 110
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -1974,6 +1798,8 @@
     - kMagic
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 110  # номер заклинания, умения, рецепта или способности
 
 # Object #558
 58:
@@ -1988,11 +1814,6 @@
   short_desc: Невесомая книга парит над землей здесь.
   type: kBook
   material: 11  # СТЕКЛО
-  values:
-    - 0  # Книга заклинаний
-    - 70
-    - 0
-    - 0
   weight: 1
   cost: 5000
   rent_off: 1000
@@ -2010,6 +1831,8 @@
     - kFlying
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 70  # номер заклинания, умения, рецепта или способности
 
 # Object #559
 59:
@@ -2024,11 +1847,6 @@
   short_desc: Книга в абсолютно черной обложке с изображением длани лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 33
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -2045,6 +1863,8 @@
     - kTake
   affect_flags:
     - kPoison
+  extra_values:
+    BOOK_CONTENT: 33  # номер заклинания, умения, рецепта или способности
 
 # Object #560
 60:
@@ -2059,11 +1879,6 @@
   short_desc: Скользкая на ощупь пластина лежит здесь.
   type: kBook
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # Книга заклинаний
-    - 129
-    - 0
-    - 0
   weight: 2
   cost: 500
   rent_off: 500
@@ -2077,6 +1892,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 129  # номер заклинания, умения, рецепта или способности
 
 # Object #561
 61:
@@ -2091,11 +1908,6 @@
   short_desc: Книга с изображением разорванной цепи лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 79
-    - 0
-    - 0
   weight: 1
   cost: 500
   rent_off: 500
@@ -2110,6 +1922,8 @@
     - kMagic
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 79  # номер заклинания, умения, рецепта или способности
 
 # Object #562
 62:
@@ -2124,11 +1938,6 @@
   short_desc: Книга с изображением разговаривающих людей лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 89
-    - 0
-    - 0
   weight: 1
   cost: 500
   rent_off: 500
@@ -2142,6 +1951,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 89  # номер заклинания, умения, рецепта или способности
 
 # Object #563
 63:
@@ -2156,11 +1967,6 @@
   short_desc: Покрытый льдом трактат лежит тут.
   type: kBook
   material: 13  # КОСТЬ
-  values:
-    - 0  # Книга заклинаний
-    - 10
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -2178,6 +1984,8 @@
     - keywords: трактат об использовании льдинок
       description: |2
         Эта книга хранит в себе искусство обращения со льдом.
+  extra_values:
+    BOOK_CONTENT: 10  # номер заклинания, умения, рецепта или способности
 
 # Object #564
 64:
@@ -2192,11 +2000,6 @@
   short_desc: Лежащая на земле книга скрыта в мелькании прозрачных холодных бесенят.
   type: kBook
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # Книга заклинаний
-    - 142
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 10000
@@ -2210,6 +2013,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 142  # номер заклинания, умения, рецепта или способности
 
 # Object #565
 65:
@@ -2224,11 +2029,6 @@
   short_desc: Промокшая до последней страницы книга лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 111
-    - 0
-    - 0
   weight: 5
   cost: 1000
   rent_off: 1000
@@ -2242,6 +2042,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 111  # номер заклинания, умения, рецепта или способности
 
 # Object #566
 66:
@@ -2256,11 +2058,6 @@
   short_desc: Потертая от многочисленного трения книга лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 93
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -2274,6 +2071,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 93  # номер заклинания, умения, рецепта или способности
 
 # Object #567
 67:
@@ -2288,11 +2087,6 @@
   short_desc: Большая книга с украшенным переплетом лежит здесь.
   type: kBook
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # Книга заклинаний
-    - 82
-    - 0
-    - 0
   weight: 15
   cost: 1000
   rent_off: 1000
@@ -2306,6 +2100,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 82  # номер заклинания, умения, рецепта или способности
 
 # Object #568
 68:
@@ -2320,11 +2116,6 @@
   short_desc: Покрытая загадочными рунами и исчезающими символами книга лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 137
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -2338,6 +2129,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 137  # номер заклинания, умения, рецепта или способности
 
 # Object #569
 69:
@@ -2352,11 +2145,6 @@
   short_desc: 'Книга с надписью "молчание-золото" лежит здесь.'
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 88
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 1000
@@ -2372,6 +2160,8 @@
     - kTake
   affect_flags:
     - kSilence
+  extra_values:
+    BOOK_CONTENT: 88  # номер заклинания, умения, рецепта или способности
 
 # Object #570
 70:
@@ -2386,11 +2176,6 @@
   short_desc: Пучок высохшей травы пристал к переплету книги.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 81
-    - 0
-    - 0
   weight: 1
   cost: 500
   rent_off: 500
@@ -2404,6 +2189,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 81  # номер заклинания, умения, рецепта или способности
 
 # Object #571
 71:
@@ -2418,11 +2205,6 @@
   short_desc: Книга с изображением огненного смерча лежит тут.
   type: kBook
   material: 1  # БУЛАТ
-  values:
-    - 0  # Книга заклинаний
-    - 26
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -2438,6 +2220,8 @@
     - kTake
   affect_flags:
     - kNoFlee
+  extra_values:
+    BOOK_CONTENT: 26  # номер заклинания, умения, рецепта или способности
 
 # Object #572
 72:
@@ -2452,11 +2236,6 @@
   short_desc: Очень хрупкая книга в хрустальной обложке лежит здесь.
   type: kBook
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0  # Книга заклинаний
-    - 138
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2471,6 +2250,8 @@
   wear_flags:
     - kTake
     - kHold
+  extra_values:
+    BOOK_CONTENT: 138  # номер заклинания, умения, рецепта или способности
 
 # Object #573
 73:
@@ -2485,11 +2266,6 @@
   short_desc: Вокруг лежащей на земле книги вспыхивают похожие на молнию огоньки.
   type: kBook
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # Книга заклинаний
-    - 6
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2502,6 +2278,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 6  # номер заклинания, умения, рецепта или способности
 
 # Object #574
 74:
@@ -2516,11 +2294,6 @@
   short_desc: Белая книга в слепящем переплете лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 4
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1000
@@ -2534,6 +2307,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 4  # номер заклинания, умения, рецепта или способности
 
 # Object #575
 75:
@@ -2548,11 +2323,6 @@
   short_desc: Обжигающая книга с переплетом из змеиной кожи лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 126
-    - 0
-    - 0
   weight: 1
   cost: 20000
   rent_off: 20000
@@ -2566,6 +2336,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 126  # номер заклинания, умения, рецепта или способности
 
 # Object #576
 76:
@@ -2580,11 +2352,6 @@
   short_desc: Книга, на которую были обильно пролиты разные вонючие настойки брошена на землю.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 149
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2597,6 +2364,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 149  # номер заклинания, умения, рецепта или способности
 
 # Object #577
 77:
@@ -2611,11 +2380,6 @@
   short_desc: Сияющая ярким светом книга валяется на земле.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 145
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 1
@@ -2629,6 +2393,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 145  # номер заклинания, умения, рецепта или способности
 
 # Object #578
 78:
@@ -2643,11 +2409,6 @@
   short_desc: Смирение и покорность охватыают Вас только при взгляде на лежащую книгу.
   type: kBook
   material: 13  # КОСТЬ
-  values:
-    - 0  # Книга заклинаний
-    - 73
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2661,6 +2422,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 73  # номер заклинания, умения, рецепта или способности
 
 # Object #579
 79:
@@ -2675,11 +2438,6 @@
   short_desc: Книга, лежащая перед Вами, постоянно меняет свои очертания, цвет и размеры.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 152
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 0
@@ -2693,6 +2451,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 152  # номер заклинания, умения, рецепта или способности
 
 # Object #580
 80:
@@ -2707,11 +2467,6 @@
   short_desc: Пред Вами лежит старая и пыльная книга. Переплетом недавно лакомились мыши.
   type: kBook
   material: 14  # ТКАНЬ
-  values:
-    - 0  # Книга заклинаний
-    - 151
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 1000
@@ -2725,6 +2480,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 151  # номер заклинания, умения, рецепта или способности
 
 # Object #581
 81:
@@ -2739,11 +2496,6 @@
   short_desc: Книга в цветастом переплете лежит тут.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 146
-    - 0
-    - 0
   weight: 2
   cost: 1
   rent_off: 1
@@ -2758,6 +2510,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 146  # номер заклинания, умения, рецепта или способности
 
 # Object #582
 82:
@@ -2772,11 +2526,6 @@
   short_desc: Книга, на перплете которой изображен Благовест, лежит тут.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 153
-    - 0
-    - 0
   weight: 2
   cost: 10000
   rent_off: 1
@@ -2790,6 +2539,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 153  # номер заклинания, умения, рецепта или способности
 
 # Object #583
 83:
@@ -2804,11 +2555,6 @@
   short_desc: 'Древняя рукопись озаглавленная как "Слово о волчьем чутье" лежит тут.'
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 44
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 1
@@ -2823,6 +2569,8 @@
   wear_flags:
     - kTake
     - kHold
+  extra_values:
+    BOOK_CONTENT: 44  # номер заклинания, умения, рецепта или способности
 
 # Object #584
 84:
@@ -2837,11 +2585,6 @@
   short_desc: С гулким звуком книга упала на землю.
   type: kBook
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # Книга заклинаний
-    - 147
-    - 0
-    - 0
   weight: 2
   cost: 2000
   rent_off: 1
@@ -2855,6 +2598,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 147  # номер заклинания, умения, рецепта или способности
 
 # Object #585
 85:
@@ -2869,11 +2614,6 @@
   short_desc: Книга, шелестя страницами, издает ласкающие ухо звуки.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 149
-    - 0
-    - 0
   weight: 2
   cost: 5000
   rent_off: 1
@@ -2886,6 +2626,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 149  # номер заклинания, умения, рецепта или способности
 
 # Object #586
 86:
@@ -2900,11 +2642,6 @@
   short_desc: Книга в пробковом переплете лежит здесь.
   type: kBook
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # Книга заклинаний
-    - 148
-    - 0
-    - 0
   weight: 2
   cost: 1
   rent_off: 1
@@ -2918,6 +2655,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 148  # номер заклинания, умения, рецепта или способности
 
 # Object #587
 87:
@@ -2932,11 +2671,6 @@
   short_desc: Книга с изображением кулака на обложке притягивает к себе Ваш взор.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 136
-    - 0
-    - 0
   weight: 2
   cost: 1
   rent_off: 1
@@ -2951,6 +2685,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 136  # номер заклинания, умения, рецепта или способности
 
 # Object #588
 88:
@@ -2965,11 +2701,6 @@
   short_desc: Летопись о неслыханных свойствах очень интересна и познавательна.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 127
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2985,6 +2716,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 127  # номер заклинания, умения, рецепта или способности
 
 # Object #589
 89:
@@ -2999,11 +2732,6 @@
   short_desc: Летопись о скрытой силе огня содержит в себе очень важную информацию.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 124
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -3019,6 +2747,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 124  # номер заклинания, умения, рецепта или способности
 
 # Object #590
 90:
@@ -3033,11 +2763,6 @@
   short_desc: Летопись о защитных свойствах воздуха содержит древнейшие знание дошедшие до нас от предков.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 118
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -3053,6 +2778,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 118  # номер заклинания, умения, рецепта или способности
 
 # Object #591
 91:
@@ -3067,11 +2794,6 @@
   short_desc: Заповедь вечного зова начертана на берестянной грамоте руническими символами.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 40
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -3087,6 +2809,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 40  # номер заклинания, умения, рецепта или способности
 
 # Object #592
 92:
@@ -3101,11 +2825,6 @@
   short_desc: Неприятного вида книга в мрачном черном переплете лежит здесь.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 17
-    - 0
-    - 0
   weight: 2
   cost: 100
   rent_off: 1
@@ -3122,6 +2841,8 @@
   wear_flags:
     - kTake
     - kHold
+  extra_values:
+    BOOK_CONTENT: 17  # номер заклинания, умения, рецепта или способности
 
 # Object #593
 93:
@@ -3136,11 +2857,6 @@
   short_desc: Огромный фолиант с расплывчатым рисунком на обложке лежит здесь на земле.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 4  # Книга способностей
-    - 96
-    - 0
-    - 0
   weight: 2
   cost: 1
   rent_off: 100
@@ -3156,6 +2872,9 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 96  # номер заклинания, умения, рецепта или способности
+    BOOK_KIND: 4  # Книга способностей
 
 # Object #594
 94:
@@ -3170,11 +2889,6 @@
   short_desc: Толстый фолиант с изображением магических рун на обложке лежит тут.
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 25
-    - 0
-    - 0
   weight: 2
   cost: 5000
   rent_off: 1000
@@ -3189,6 +2903,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 25  # номер заклинания, умения, рецепта или способности
 
 # Object #595
 95:
@@ -3203,11 +2919,6 @@
   short_desc: Древний свиток, испещренный могущественными рунами, лежит перед Вами.
   type: kBook
   material: 14  # ТКАНЬ
-  values:
-    - 0  # Книга заклинаний
-    - 155
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -3228,6 +2939,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 155  # номер заклинания, умения, рецепта или способности
 
 # Object #596
 96:
@@ -3242,11 +2955,6 @@
   short_desc: Книга с картой звездного неба лежит здесь.
   type: kBook
   material: 11  # СТЕКЛО
-  values:
-    - 0  # Книга заклинаний
-    - 135
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 1
@@ -3264,6 +2972,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 135  # номер заклинания, умения, рецепта или способности
 
 # Object #597
 97:
@@ -3278,11 +2988,6 @@
   short_desc: Книга воздушной пелены лежит здесь.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 140
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 100
@@ -3295,6 +3000,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 140  # номер заклинания, умения, рецепта или способности
 
 # Object #598
 98:
@@ -3311,11 +3018,6 @@
     
   type: kBook
   material: 15  # КОЖА
-  values:
-    - 0  # Книга заклинаний
-    - 165
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 1
@@ -3329,6 +3031,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 165  # номер заклинания, умения, рецепта или способности
 
 # Object #599
 99:
@@ -3343,11 +3047,6 @@
   short_desc: Рассыпающийся от времени пергамент лежит у ваших ног
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 3
-    - 0
-    - 0
   weight: 3
   cost: 12
   rent_off: 20
@@ -3363,3 +3062,5 @@
     - kSwimming
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 3  # номер заклинания, умения, рецепта или способности

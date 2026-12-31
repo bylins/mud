@@ -15,11 +15,6 @@
        Кривая крепкая палка.
   type: kWeapon
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 0  # тип атаки: ударил
   weight: 12
   cost: 75
   rent_off: 75
@@ -38,6 +33,9 @@
     - kPoly
     - kSorcerer
     - kAssasine
+  extra_values:
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #5401
 1:
@@ -54,11 +52,6 @@
        Крепкий лук небольшого размера, но сильного боя.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 3  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 10
   cost: 100
   rent_off: 100
@@ -74,6 +67,10 @@
   wear_flags:
     - kTake
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #5402
 2:
@@ -90,11 +87,6 @@
     Глухариное перо.
   type: kWorm
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 20
   rent_off: 10
@@ -128,11 +120,6 @@
        Крепкий лесной гриб так и просится в корзину.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 3  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 10
   rent_off: 5
@@ -149,6 +136,8 @@
     - kAppearsAutumn
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 3  # насыщает, часов
 
 # Object #5404
 4:
@@ -165,11 +154,6 @@
        Вот и все что осталось от тетерева.
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 24
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 20
   rent_off: 50
@@ -199,11 +183,6 @@
     Небольшой щит из крепкого моченого дуба.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 100
   rent_off: 100
@@ -216,6 +195,8 @@
   wear_flags:
     - kTake
     - kShield
+  extra_values:
+    ARMOUR: 2  # изменяет броню
 
 # Object #5406
 6:
@@ -230,11 +211,6 @@
   short_desc: Лежит кучка монет.
   type: kMoney
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 100  # сумма
-    - 0  # куна
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 100
@@ -247,6 +223,8 @@
     - kTake
     - kHold
     - kBoth
+  extra_values:
+    MONEY_AMOUNT: 100  # сумма
 
 # Object #5407
 7:
@@ -261,11 +239,6 @@
   short_desc: Птичье мясо лежит здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 4  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 5
   rent_off: 5
@@ -277,6 +250,8 @@
   max_in_world: 10000
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 4  # насыщает, часов
 
 # Object #5408
 8:
@@ -291,11 +266,6 @@
   short_desc: Старый ошейник лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 100
   rent_off: 100
@@ -319,6 +289,8 @@
     - kMagus
   affect_flags:
     - kInfravision
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
 
 # Object #5409
 9:
@@ -403,11 +375,6 @@
   short_desc: Утиное перо лежит здесь.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 4  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 1
   cost: 50
   rent_off: 50
@@ -429,6 +396,10 @@
     - kPaladine
     - kVigilant
     - kMerchant
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #5412
 12:
@@ -443,11 +414,6 @@
   short_desc: Меховые рукавицы лежат здесь.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 1  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 50
   rent_off: 50
@@ -460,6 +426,9 @@
   wear_flags:
     - kTake
     - kHands
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #5413
 13:
@@ -474,11 +443,6 @@
   short_desc: Хохолок кукушки лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 100
   rent_off: 100
@@ -491,6 +455,8 @@
   wear_flags:
     - kTake
     - kWrist
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
 
 # Object #5414
 14:
@@ -505,11 +471,6 @@
   short_desc: Горстка пестрых птичьих перьев лежит тут.
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1

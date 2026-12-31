@@ -13,11 +13,6 @@
   short_desc: Фиолетовый прозрачный камушек, переливаясь, лежит тут.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 10
   rent_off: 10
@@ -42,11 +37,6 @@
   short_desc: Зеленовато-голубой камушек забыт на земле.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 20
   rent_off: 20
@@ -71,11 +61,6 @@
   short_desc: Бесцветный камушек тускло сверкает тут.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 30
   rent_off: 30
@@ -100,11 +85,6 @@
   short_desc: Ярко-зеленый камушек блестит, как трава по утру, тут.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 40
   rent_off: 40
@@ -129,11 +109,6 @@
   short_desc: Как кровь ярко-красный камушек брошен в пыль.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 50
   rent_off: 50
@@ -158,11 +133,6 @@
   short_desc: Золотисто-зеленый камушек поблескивает в пыли.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 3
   cost: 60
   rent_off: 60
@@ -187,11 +157,6 @@
   short_desc: Как капля моря синий камушек брошен в пыль.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 3
   cost: 70
   rent_off: 70
@@ -216,11 +181,6 @@
   short_desc: Как лед белый полупрозрачный камушек брошен тут.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 3
   cost: 80
   rent_off: 70
@@ -245,11 +205,6 @@
   short_desc: Золотисто-желтый камушек брошен на землю.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 3
   cost: 90
   rent_off: 90
@@ -274,11 +229,6 @@
   short_desc: Фиолетовый прозрачный камушек, переливаясь, лежит тут.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 10
   rent_off: 10
@@ -303,11 +253,6 @@
   short_desc: Зеленовато-голубой камушек забыт на земле.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 20
   rent_off: 10
@@ -332,11 +277,6 @@
   short_desc: Бесцветный камушек тускло сверкает тут.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 30
   rent_off: 30
@@ -361,11 +301,6 @@
   short_desc: Ярко-зеленый камушек блестит, как трава по утру, тут.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 40
   rent_off: 40
@@ -390,11 +325,6 @@
   short_desc: Как кровь ярко-красный камушек брошен в пыль.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 50
   rent_off: 50
@@ -419,11 +349,6 @@
   short_desc: Золотисто-зеленый камушек поблескивает в пыли.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 60
   rent_off: 60
@@ -448,11 +373,6 @@
   short_desc: Как капля моря синий камушек брошен в пыль.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 70
   rent_off: 70
@@ -477,11 +397,6 @@
   short_desc: Как лед белый полупрозрачный камушек брошен тут.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 80
   rent_off: 80
@@ -506,11 +421,6 @@
   short_desc: Золотисто-желтый камушек брошен на землю.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -535,11 +445,6 @@
   short_desc: Совковая лопата с деревянной ручкой валяется в пыли
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 1  # число бросков кубика
-    - 2  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 9
   cost: 1000
   rent_off: 100
@@ -552,6 +457,10 @@
   wear_flags:
     - kTake
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 2  # граней кубика
 
 # Object #919
 19:
@@ -566,11 +475,6 @@
   short_desc: Шкатулка, покрытая искусной резьбой, лежит тут.
   type: kWeapon
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 5  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 3
   cost: 0
   rent_off: 0
@@ -603,6 +507,10 @@
       modifier: 2
     - location: 6  # обаяние
       modifier: 2
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #920
 20:
@@ -617,11 +525,6 @@
   short_desc: Скользкий дождевой червяк извивается на земле.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 1  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 1
   rent_off: 10
@@ -637,6 +540,8 @@
     - kAppearsAutumn
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 1  # насыщает, часов
 
 # Object #921
 21:
@@ -651,11 +556,6 @@
   short_desc: Насквозь проржавевшая кирка брошена тут в пыль
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 6
   cost: 10
   rent_off: 10
@@ -668,6 +568,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #922
 22:
@@ -682,11 +586,6 @@
   short_desc: Огромный, но очень сильно проржавевший гвоздь воткнут в землю
   type: kWeapon
   material: 2  # БРОНЗА
-  values:
-    - 0  # не используется
-    - 4  # число бросков кубика
-    - 3  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 9
   cost: 250
   rent_off: 150
@@ -701,6 +600,10 @@
     - kTake
     - kWield
     - kHold
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #923
 23:
@@ -715,11 +618,6 @@
   short_desc: Слиток, лежащий на земле, манит Вас своим серебрянным блеском
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 100
   rent_off: 50
@@ -744,11 +642,6 @@
   short_desc: Слиток, лежащий на земле, манит Вас своим золотым блеском
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 12
   cost: 300
   rent_off: 150
@@ -773,11 +666,6 @@
   short_desc: Слиток, лежащий на земле, манит Вас своим платиновым мерцанием
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 20
   cost: 500
   rent_off: 250
@@ -802,11 +690,6 @@
   short_desc: Слиток, лежащий на земле, манит Вас своим ярким отливом
   type: kTreasure
   material: 2  # БРОНЗА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 15
   cost: 150
   rent_off: 100
@@ -831,11 +714,6 @@
   short_desc: Слиток, лежащий на земле, манит Вас своим тусклым мерцанием
   type: kTreasure
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 20
   cost: 100
   rent_off: 50
@@ -860,11 +738,6 @@
   short_desc: Слиток из неизвестного Вам материала лежит в пыли, мягко мерцая
   type: kTreasure
   material: 12  # КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 25
   cost: 500
   rent_off: 450
@@ -889,11 +762,6 @@
   short_desc: Кусок руды с серебряным отливом выброшен за ненадобностью на землю.
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 20
   cost: 100
   rent_off: 50
@@ -918,11 +786,6 @@
   short_desc: Кусок руды с золотым отливом выброшен за ненадобностью на землю
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 15
   cost: 150
   rent_off: 100
@@ -947,11 +810,6 @@
   short_desc: Кусок руды с платиновым отливом выброшен за ненадобностью на землю
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 20
   cost: 200
   rent_off: 150
@@ -976,11 +834,6 @@
   short_desc: Кусок руды с бронзовым отливом выброшен за ненадобностью на землю
   type: kTreasure
   material: 2  # БРОНЗА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 15
   cost: 100
   rent_off: 50
@@ -1005,11 +858,6 @@
   short_desc: Кусок руды с металлическим отливом выброшен за ненадобностью на землю
   type: kTreasure
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 20
   cost: 75
   rent_off: 50
@@ -1034,11 +882,6 @@
   short_desc: Оплавившийся осколок неизвестного Вам материала лежит тут
   type: kTreasure
   material: 12  # КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 25
   cost: 500
   rent_off: 250
@@ -1063,11 +906,6 @@
   short_desc: Ветвистые оленьи рога лежат тут.
   type: kOther
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 30
@@ -1102,11 +940,6 @@
   short_desc: Человеческий зуб лежит тут.
   type: kTrap
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -1139,11 +972,6 @@
   short_desc: Дождевой червяк извивается тут.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 1  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 10
   rent_off: 10
@@ -1162,6 +990,8 @@
     - keywords: дождевой червяк
       description: |2
         Длинный розовый извивающийся червяк.
+  extra_values:
+    FOOD_FULLNESS: 1  # насыщает, часов
 
 # Object #963
 63:
@@ -1213,11 +1043,6 @@
   short_desc: Увесистый булыжник лежит тут.
   type: kWeapon
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 4  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 8
   cost: 5
   rent_off: 5
@@ -1241,6 +1066,10 @@
       description: |2
         Здоровенная увесистая каменюка.
         Летает редко, но метко.
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #965
 65:
@@ -1255,11 +1084,6 @@
   short_desc: Аккуратное надгробие возвышается над чьей-то могилкой.
   type: kOther
   material: 12  # КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1000
   cost: 1
   rent_off: 1000
@@ -1290,11 +1114,6 @@
   short_desc: Прохудившийся походный котелок валяется тут.
   type: kTrap
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 7
   cost: 20
   rent_off: 10
@@ -1325,11 +1144,6 @@
   short_desc: Здесь стоит ОГРОМНЫЙ сундук.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 1000  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 750
   cost: 500
   rent_off: 500
@@ -1348,6 +1162,10 @@
         Огромный, но к сожалению совершенно пустой сундук.
         На передней стенке нацарапано вкривь и вкось:
         ___КИСА И ОСЯ ТУТ БЫЛИ!
+  extra_values:
+    CARRY_WEIGHT: 1000  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #968
 68:
@@ -1362,11 +1180,6 @@
   short_desc: Увенчаная черепом кучка костей лежит тут.
   type: kTrap
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 6
   cost: 1
   rent_off: 100
@@ -1434,11 +1247,6 @@
   short_desc: Ослиная челюсть валяется под ногами.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 4  # число бросков кубика
-    - 4  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 6
   cost: 200
   rent_off: 200
@@ -1458,6 +1266,10 @@
     - keywords: ослиная челюсть
       description: |2
         Увесистая ослиная челюсть носит на себе следы мощных ударов.
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #971
 71:
@@ -1472,11 +1284,6 @@
   short_desc: Резной каменный пряслень лежит тут.
   type: kOther
   material: 12  # КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 300
   rent_off: 300
@@ -1517,11 +1324,6 @@
   short_desc: Кучка барсучьего помета испускает резкий запах.
   type: kTrap
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -1587,11 +1389,6 @@
   short_desc: Протухшая репа лежит тут, распространяя зловоние.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 1  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 2
   cost: 10
   rent_off: 1000
@@ -1611,6 +1408,7 @@
       description: |2
         Вам больше делать нечего, кроме как тухлятину разглядывать?
   extra_values:
+    FOOD_FULLNESS: 1  # насыщает, часов
     LIQUID_TIMER: 35
 
 # Object #975
@@ -1626,11 +1424,6 @@
   short_desc: Щербатый человеческий череп лежит тут.
   type: kOther
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 300
   rent_off: 500
@@ -1668,11 +1461,6 @@
   short_desc: Старый изодраный сапог лежит тут.
   type: kWorm
   material: 15  # КОЖА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 1
   rent_off: 500
@@ -1707,11 +1495,6 @@
   short_desc: Бронзовая застежка для плаща лежит тут.
   type: kOther
   material: 2  # БРОНЗА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 300
   rent_off: 300
@@ -1747,11 +1530,6 @@
   short_desc: Старая подкова потеряна лошадью.
   type: kOther
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 4
   cost: 50
   rent_off: 50
@@ -1789,11 +1567,6 @@
   short_desc: Насквозь проржавевшая кирка брошена тут в пыль
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 6
   cost: 200
   rent_off: 10
@@ -1810,6 +1583,10 @@
     - keywords: старая кирка
       description: |2
         Старая, почти проржавевшая кирка на изъеденной жучком на изъеденной жучком деревянной ручке.
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #980
 80:
@@ -1824,11 +1601,6 @@
   short_desc: Огромный, но очень сильно проржавевший гвоздь воткнут в землю.
   type: kTrap
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 1
   rent_off: 1
@@ -1856,11 +1628,6 @@
   short_desc: Костяная статуэтка лежит тут.
   type: kTreasure
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 400
   rent_off: 50
@@ -1894,11 +1661,6 @@
   short_desc: Дохлая крыса с привязанной к хвосту веревочкой лежит тут.
   type: kTrap
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 1
   rent_off: 500
@@ -1929,11 +1691,6 @@
   short_desc: Выгнутый кусочек зеленого стекла поблескивает тут.
   type: kTrap
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -1965,11 +1722,6 @@
   short_desc: Одна куна лежит здесь.
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2003,11 +1755,6 @@
   short_desc: Ржавое кованое распятие валяется тут.
   type: kTrap
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 20
   rent_off: 20
@@ -2041,11 +1788,6 @@
   short_desc: 'Обломок легендарного оружия - "сабли света" - лежит тут.'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 10
@@ -2079,11 +1821,6 @@
   short_desc: Единственная пластина от некогда легендарного доспеха лежит тут.
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 10
   rent_off: 100
@@ -2119,11 +1856,6 @@
   short_desc: Здоровенная куча навоза возвышается тут.
   type: kTrap
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 300
   cost: 1
   rent_off: 100000
@@ -2155,11 +1887,6 @@
   short_desc: Зверски измочаленный труп заморского пушного зверя лежит тут.
   type: kContainer
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 50
   cost: 0
   rent_off: 10000
@@ -2194,11 +1921,6 @@
   short_desc: Медное запястье поблескивает на земле.
   type: kArmor
   material: 2  # БРОНЗА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1500
   rent_off: 1500
@@ -2217,6 +1939,9 @@
       description: |2
         Тонкое медное запястье, на которое искусные руки умельца
         навели тонкий черненый узор в виде листьев и цветов.
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #997
 97:
@@ -2231,11 +1956,6 @@
   short_desc: Широкое обручье из серебристого металла лежит тут.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 4000
   rent_off: 3000
@@ -2255,6 +1975,9 @@
         Тяжелое обручье, шириной почти в четыре пальца, выкованное
         из чистого серебра. На поверхности его глубоко врезаный узор
         изображает сплетающиеся травы, ветви и листья.
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #998
 98:
@@ -2269,11 +1992,6 @@
   short_desc: Кто-то потерял красивое резное запястье из снежно-белой кости.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 3000
   rent_off: 3000
@@ -2293,6 +2011,9 @@
         Красивое резное запястье из белоснежной кости.
         По всей его поверхности сплетаются чешуйчатые
         тела змей, ящериц и вовсе непонятных зверей.
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #999
 99:
@@ -2307,11 +2028,6 @@
   short_desc: Насквозь проржавевший железный обруч лежит тут.
   type: kArmor
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 10
   rent_off: 2

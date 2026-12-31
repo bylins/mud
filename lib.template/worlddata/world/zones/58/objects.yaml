@@ -13,11 +13,6 @@
   short_desc: Огромный вековой дуб растет здесь.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 100  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 200
   cost: 1
   rent_off: 1
@@ -30,6 +25,9 @@
   extra_flags:
     - kHum
     - kNodecay
+  extra_values:
+    CARRY_WEIGHT: 100  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #5801
 1:
@@ -44,11 +42,6 @@
   short_desc: Связка желудей лежит здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 6  # насыщает, часов
-    - 3
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 1
   rent_off: 1
@@ -68,6 +61,8 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    FOOD_FULLNESS: 6  # насыщает, часов
 
 # Object #5802
 2:
@@ -116,11 +111,6 @@
   short_desc: Белая палка лежит здесь.
   type: kWeapon
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 4  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 2
   cost: 100
   rent_off: 100
@@ -139,6 +129,10 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #5804
 4:
@@ -153,11 +147,6 @@
   short_desc: Острый кинжал лежит здесь.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 10  # тип атаки: пырнул
   weight: 2
   cost: 10
   rent_off: 10
@@ -175,6 +164,10 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 10  # тип атаки: пырнул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #5805
 5:
@@ -189,11 +182,6 @@
   short_desc: Конверт с печатью лежит здесь.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -224,11 +212,6 @@
   short_desc: Меховая шапка с лисьим хвостом лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 80
   rent_off: 80
@@ -246,6 +229,9 @@
       modifier: 1
     - location: 6  # обаяние
       modifier: -2
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #5807
 7:
@@ -260,11 +246,6 @@
   short_desc: Тяжелый ключ лежит здесь.
   type: kKey
   material: 1  # БУЛАТ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 10000
@@ -296,11 +277,6 @@
   short_desc: Знак судьбы лежит здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -319,6 +295,8 @@
     - kTake
     - kNeck
     - kHold
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
   triggers:
     - 5814  # выкзнак
     - 5815  # раснак

@@ -13,11 +13,6 @@
   short_desc: Искусной работы шапка из темной кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -49,6 +44,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3901
 1:
@@ -63,11 +61,6 @@
   short_desc: Искусной работы куртка из темной кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 10  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 6250
   rent_off: 1000
@@ -99,6 +92,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3902
 2:
@@ -113,11 +109,6 @@
   short_desc: Искусной работы плащ из темной кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -149,6 +140,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3903
 3:
@@ -163,11 +157,6 @@
   short_desc: Искусной работы пояс из темной кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -199,6 +188,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 8
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3904
 4:
@@ -213,11 +205,6 @@
   short_desc: Искусной работы наручи из темной кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -249,6 +236,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 8
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3905
 5:
@@ -263,11 +253,6 @@
   short_desc: Искусной работы перчатки из темной кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 6250
   rent_off: 1000
@@ -299,6 +284,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 8
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3906
 6:
@@ -313,11 +301,6 @@
   short_desc: Искусной работы штаны из темной кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 6250
   rent_off: 1000
@@ -349,6 +332,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3907
 7:
@@ -363,11 +349,6 @@
   short_desc: Искусной работы сапоги из темной кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 6250
   rent_off: 1000
@@ -399,6 +380,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3908
 8:
@@ -413,11 +397,6 @@
   short_desc: Искусной работы шапка из светлой кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -449,6 +428,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3909
 9:
@@ -463,11 +445,6 @@
   short_desc: Искусной работы куртка из светлой кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 10  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 6250
   rent_off: 1000
@@ -499,6 +476,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3910
 10:
@@ -513,11 +493,6 @@
   short_desc: Искусной работы плащ из светлой кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -549,6 +524,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3911
 11:
@@ -563,11 +541,6 @@
   short_desc: Искусной работы пояс из светлой кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -597,6 +570,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 8
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3912
 12:
@@ -611,11 +587,6 @@
   short_desc: Искусной работы наручи из светлой кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -647,6 +618,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 8
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3913
 13:
@@ -661,11 +635,6 @@
   short_desc: Искусной работы перчатки из светлой кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 6250
   rent_off: 1000
@@ -697,6 +666,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 8
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3914
 14:
@@ -711,11 +683,6 @@
   short_desc: Искусной работы штаны из светлой кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 6250
   rent_off: 1000
@@ -749,6 +716,9 @@
       modifier: 10
     - location: 4  # мудрость
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3915
 15:
@@ -763,11 +733,6 @@
   short_desc: Искусной работы сапоги из светлой кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 6250
   rent_off: 1000
@@ -799,6 +764,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3916
 16:
@@ -813,11 +781,6 @@
   short_desc: Мягкая теплая шапка из волчьего меха лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -849,6 +812,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3917
 17:
@@ -863,11 +829,6 @@
   short_desc: Мягкая теплая куртка из волчьего меха лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 7  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 8500
   rent_off: 1000
@@ -899,6 +860,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3918
 18:
@@ -913,11 +877,6 @@
   short_desc: Мягкий теплый плащ из волчьего меха лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 7  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -949,6 +908,9 @@
       modifier: 15
     - location: 40  # успех.колдовства
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3919
 19:
@@ -963,11 +925,6 @@
   short_desc: Мягкий пояс из волчьего меха лежит здесь
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 7  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 6250
   rent_off: 1000
@@ -999,6 +956,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 8
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3920
 20:
@@ -1013,11 +973,6 @@
   short_desc: Мягкие теплые наручи из волчьего меха лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -1049,6 +1004,9 @@
       modifier: 30
     - location: 40  # успех.колдовства
       modifier: 9
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3921
 21:
@@ -1063,11 +1021,6 @@
   short_desc: Мягкие теплые рукавицы из волчьего меха лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -1099,6 +1052,9 @@
       modifier: 25
     - location: 40  # успех.колдовства
       modifier: 8
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3922
 22:
@@ -1113,11 +1069,6 @@
   short_desc: Мягкие теплые штаны из волчьего меха лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 6250
   rent_off: 1000
@@ -1149,6 +1100,9 @@
       modifier: 30
     - location: 40  # успех.колдовства
       modifier: 9
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3923
 23:
@@ -1163,11 +1117,6 @@
   short_desc: Мягкие теплые сапоги из светлой кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 6250
   rent_off: 1000
@@ -1199,6 +1148,9 @@
       modifier: 30
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3924
 24:
@@ -1213,11 +1165,6 @@
   short_desc: Легкая шапка из прочной кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -1255,6 +1202,9 @@
       modifier: -10
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3925
 25:
@@ -1269,11 +1219,6 @@
   short_desc: Легкая куртка из прочной кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 6250
   rent_off: 1000
@@ -1311,6 +1256,9 @@
       modifier: -10
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3926
 26:
@@ -1325,11 +1273,6 @@
   short_desc: Легкий плащ из прочной кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -1367,6 +1310,9 @@
       modifier: -8
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3927
 27:
@@ -1381,11 +1327,6 @@
   short_desc: Легкий пояс из прочной кожи лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 6250
   rent_off: 1000
@@ -1423,6 +1364,9 @@
       modifier: -7
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3928
 28:
@@ -1437,11 +1381,6 @@
   short_desc: Легкие прочные наручи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -1479,6 +1418,9 @@
       modifier: -7
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3929
 29:
@@ -1493,11 +1435,6 @@
   short_desc: Легкие перчатки из прочной кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 6250
   rent_off: 1000
@@ -1535,6 +1472,9 @@
       modifier: -7
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3930
 30:
@@ -1549,11 +1489,6 @@
   short_desc: Легкие штаны из прочной кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 6250
   rent_off: 1000
@@ -1591,6 +1526,9 @@
       modifier: -7
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3931
 31:
@@ -1605,11 +1543,6 @@
   short_desc: Легкие сапоги из прочной кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 20
   cost: 6250
   rent_off: 1000
@@ -1647,6 +1580,9 @@
       modifier: -7
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3932
 32:
@@ -1661,11 +1597,6 @@
   short_desc: Шапка из шкуры саблезубого тигра лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 1000
@@ -1701,6 +1632,9 @@
       modifier: 5
     - location: 20  # воля
       modifier: -7
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3933
 33:
@@ -1715,11 +1649,6 @@
   short_desc: Куртка из шкуры саблезубого тигра лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 9  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 25
   cost: 8500
   rent_off: 1000
@@ -1755,6 +1684,9 @@
       modifier: 5
     - location: 24  # стойкость
       modifier: -8
+  extra_values:
+    ARMOR_CLASS: 9  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3934
 34:
@@ -1769,11 +1701,6 @@
   short_desc: Плащ из шкуры саблезубого тигра лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 6250
   rent_off: 1000
@@ -1809,6 +1736,9 @@
       modifier: 5
     - location: 39  # реакция
       modifier: -7
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3935
 35:
@@ -1823,11 +1753,6 @@
   short_desc: Пояс из шкуры саблезубого тигра лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 9
   cost: 6250
   rent_off: 1000
@@ -1863,6 +1788,9 @@
       modifier: 5
     - location: 20  # воля
       modifier: -7
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3936
 36:
@@ -1877,11 +1805,6 @@
   short_desc: Наручи из шкуры саблезубого тигра лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 6250
   rent_off: 1000
@@ -1915,6 +1838,9 @@
       modifier: 5
     - location: 44  # поглощение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3937
 37:
@@ -1929,11 +1855,6 @@
   short_desc: Рукавицы из шкуры саблезубого тигра лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -1969,6 +1890,9 @@
       modifier: 5
     - location: 20  # воля
       modifier: -7
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3938
 38:
@@ -1983,11 +1907,6 @@
   short_desc: Штаны из шкуры саблезубого тигра лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 8
   cost: 6250
   rent_off: 1000
@@ -2023,6 +1942,9 @@
       modifier: 5
     - location: 24  # стойкость
       modifier: -7
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3939
 39:
@@ -2037,11 +1959,6 @@
   short_desc: Сапоги из шкуры саблезубого тигра стоят тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 25
   cost: 6250
   rent_off: 1000
@@ -2077,6 +1994,9 @@
       modifier: 5
     - location: 39  # реакция
       modifier: -7
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3940
 40:
@@ -2091,11 +2011,6 @@
   short_desc: Большая шапка из кожи вепря лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 1000
@@ -2131,6 +2046,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3941
 41:
@@ -2145,11 +2063,6 @@
   short_desc: Большая куртка из кожи вепря лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 9  # изменяет броню
-    - 0
-    - 0
   weight: 25
   cost: 6250
   rent_off: 1000
@@ -2185,6 +2098,9 @@
       modifier: 7
     - location: 13  # макс.жизнь
       modifier: 40
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 9  # изменяет броню
 
 # Object #3942
 42:
@@ -2199,11 +2115,6 @@
   short_desc: Большой плащ из кожи вепря лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 6250
   rent_off: 1000
@@ -2241,6 +2152,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #3943
 43:
@@ -2255,11 +2169,6 @@
   short_desc: Тяжелый пояс из кожи вепря лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 9
   cost: 6250
   rent_off: 1000
@@ -2297,6 +2206,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3944
 44:
@@ -2311,11 +2223,6 @@
   short_desc: Большие наручи из кожи вепря лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 6250
   rent_off: 1000
@@ -2351,6 +2258,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3945
 45:
@@ -2365,11 +2275,6 @@
   short_desc: Тяжелые рукавицы из кожи вепря лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 13
   cost: 6250
   rent_off: 1000
@@ -2405,6 +2310,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3946
 46:
@@ -2419,11 +2327,6 @@
   short_desc: Тяжелые штаны из кожи вепря лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 18
   cost: 6250
   rent_off: 1000
@@ -2459,6 +2362,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3947
 47:
@@ -2473,11 +2379,6 @@
   short_desc: Тяжелые сапоги из кожи вепря лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 32
   cost: 6250
   rent_off: 1000
@@ -2513,6 +2414,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3948
 48:
@@ -2527,11 +2431,6 @@
   short_desc: Прочный кожаный шлем с костяными шипами лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 6250
   rent_off: 1000
@@ -2561,6 +2460,9 @@
       modifier: 5
     - location: 19  # повреждение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3949
 49:
@@ -2575,11 +2477,6 @@
   short_desc: Прочный кожаный доспех с костяными шипами лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 6250
   rent_off: 1000
@@ -2611,6 +2508,9 @@
       modifier: 5
     - location: 19  # повреждение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3950
 50:
@@ -2625,11 +2525,6 @@
   short_desc: Прочный кожаный плащ, украшенный костяными шипами, лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -2658,6 +2553,9 @@
       modifier: 5
     - location: 19  # повреждение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3951
 51:
@@ -2672,11 +2570,6 @@
   short_desc: Кожаный пояс украшенный костяными шипами лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -2704,6 +2597,8 @@
       modifier: 5
     - location: 19  # повреждение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
 
 # Object #3952
 52:
@@ -2718,11 +2613,6 @@
   short_desc: Прочные кожаные наручи с костяными шипами лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -2750,6 +2640,9 @@
       modifier: 5
     - location: 19  # повреждение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3953
 53:
@@ -2764,11 +2657,6 @@
   short_desc: Прочные кожаные перчатки с костяными шипами лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 1000
@@ -2797,6 +2685,9 @@
       modifier: 5
     - location: 19  # повреждение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3954
 54:
@@ -2811,11 +2702,6 @@
   short_desc: Прочные кожаные поножи с костяными шипами лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 6250
   rent_off: 1000
@@ -2845,6 +2731,9 @@
       modifier: 5
     - location: 19  # повреждение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3955
 55:
@@ -2859,11 +2748,6 @@
   short_desc: Прочные кожаные сапоги с костяными шипами стоят здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 6250
   rent_off: 1000
@@ -2893,6 +2777,9 @@
       modifier: 5
     - location: 19  # повреждение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3956
 56:
@@ -2907,11 +2794,6 @@
   short_desc: Золотой обруч с чеканкой лежит здесь.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 6250
   rent_off: 3000
@@ -2945,6 +2827,9 @@
       modifier: 10
     - location: 12  # запоминание
       modifier: 50
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3957
 57:
@@ -2959,11 +2844,6 @@
   short_desc: Пыльный балахон серого цвета лежит здесь
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 1000  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 5
   cost: 6250
   rent_off: 7000
@@ -2994,6 +2874,9 @@
       modifier: 25
     - location: 47  # защита.от.стихии.земли
       modifier: 25
+  extra_values:
+    CARRY_WEIGHT: 1000  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3958
 58:
@@ -3008,11 +2891,6 @@
   short_desc: Узкий граненый кинжал воткнут в землю.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 8  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 5
   cost: 750
   rent_off: 3000
@@ -3048,6 +2926,10 @@
       modifier: 4
     - location: 13  # макс.жизнь
       modifier: 50
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #3959
 59:
@@ -3062,11 +2944,6 @@
   short_desc: Свернутый шерстяной плащ лежит здесь.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 7  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 8
   cost: 6250
   rent_off: 1000
@@ -3099,6 +2976,9 @@
       modifier: 30
     - location: 13  # макс.жизнь
       modifier: 30
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3960
 60:
@@ -3113,11 +2993,6 @@
   short_desc: Тяжелый железный шар с шипами прикрепленный цепью к посеребренной рукояти лежит здесь.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 7  # число бросков кубика
-    - 8  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 20
   cost: 6250
   rent_off: 3000
@@ -3153,6 +3028,10 @@
       modifier: 60
     - location: 13  # макс.жизнь
       modifier: 45
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 7  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #3961
 61:
@@ -3167,11 +3046,6 @@
   short_desc: Ромейские сандалии из тесненой узорами тонкой кожи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 1000
@@ -3203,6 +3077,9 @@
       modifier: 40
     - location: 13  # макс.жизнь
       modifier: 40
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3962
 62:
@@ -3217,11 +3094,6 @@
   short_desc: Легкий шлем странного вида лежит у Вас под ногами.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 7  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 2000
@@ -3263,6 +3135,9 @@
       modifier: 7
     - location: 19  # повреждение
       modifier: 7
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3963
 63:
@@ -3277,11 +3152,6 @@
   short_desc: Тяжелые поножи ромейского конного воина лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 6250
   rent_off: 1000
@@ -3318,6 +3188,9 @@
       modifier: 10
     - location: 2  # ловкость
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3964
 64:
@@ -3332,11 +3205,6 @@
   short_desc: Тяжелый щит ромейского гвардейца лежит здесь.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 32
   cost: 6250
   rent_off: 3000
@@ -3374,6 +3242,9 @@
       modifier: 15
     - location: 42  # инициатива
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3965
 65:
@@ -3388,11 +3259,6 @@
   short_desc: Широкий кожаный пояс с метательными ножами лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 1000
   rent_off: 3000
@@ -3431,6 +3297,9 @@
         добротных метательных кинжалов. Стоит только
         &Wдостать&n один или несколько ножей - и Вы
         готовы к бою!
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
   triggers:
     - 3901  # лоад метательного ножа
     - 3903  # Достаем нож из пояса (не одет)
@@ -3448,11 +3317,6 @@
   short_desc: Очень тонкий метательный нож с тяжелым лезвием воткнут в землю.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 15
   cost: 0
   rent_off: 100
@@ -3470,6 +3334,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #3967
 67:
@@ -3484,11 +3352,6 @@
   short_desc: Молоток с длинным заостренным жалом лежит здесь.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 8  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 22
   cost: 800
   rent_off: 1000
@@ -3529,6 +3392,10 @@
       modifier: -15
     - location: 13  # макс.жизнь
       modifier: 45
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #3968
 68:
@@ -3543,11 +3410,6 @@
   short_desc: Удобные яловые сапоги с наклепанными чешуйками брони стоят здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 38
   cost: 6250
   rent_off: 3000
@@ -3584,6 +3446,9 @@
       modifier: 20
     - location: 51  # защита.от.чар
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #3969
 69:
@@ -3598,11 +3463,6 @@
   short_desc: Кожаные наручи покрытые чешуйками из железа лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 6250
   rent_off: 3000
@@ -3637,6 +3497,9 @@
       modifier: 20
     - location: 51  # защита.от.чар
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3970
 70:
@@ -3651,11 +3514,6 @@
   short_desc: Кожаные рукавицы железными заклепками лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 7  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 14
   cost: 6250
   rent_off: 3000
@@ -3692,6 +3550,9 @@
       modifier: -15
     - location: 2  # ловкость
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3971
 71:
@@ -3706,11 +3567,6 @@
   short_desc: Кольчуга с наклепанным на груди зерцалом лежит здесь.
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 10  # изменяет AC
-    - 10  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 6250
   rent_off: 3000
@@ -3751,6 +3607,9 @@
       modifier: -15
     - location: 23  # здоровье
       modifier: -15
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 10  # изменяет броню
 
 # Object #3972
 72:
@@ -3765,11 +3624,6 @@
   short_desc: Массивыный пластинчатый доспех брошен здесь.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 10  # изменяет AC
-    - 10  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 3000
@@ -3803,6 +3657,9 @@
       modifier: 5
     - location: 51  # защита.от.чар
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 10  # изменяет броню
 
 # Object #3973
 73:
@@ -3817,11 +3674,6 @@
   short_desc: Богато украшенный хузарский лук лежит здесь.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 7  # число бросков кубика
-    - 9  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 30
   cost: 6250
   rent_off: 3000
@@ -3855,6 +3707,10 @@
       modifier: 5
     - location: 18  # попадание
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 7  # число бросков кубика
+    DICE_SIDES: 9  # граней кубика
 
 # Object #3974
 74:
@@ -3869,11 +3725,6 @@
   short_desc: Перстень с редким черным алмазом лежит здесь.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 6250
   rent_off: 3000
@@ -3907,6 +3758,9 @@
       modifier: 5
     - location: 44  # поглощение
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3975
 75:
@@ -3921,11 +3775,6 @@
   short_desc: Медальон с изображением чьей-то дамы сердца лежит здесь
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 10000
   rent_off: 50000
@@ -3967,6 +3816,9 @@
       modifier: 10
     - location: 24  # стойкость
       modifier: -10
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3976
 76:
@@ -3981,11 +3833,6 @@
   short_desc: Кольчуга дамасской стали лежит здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 8  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 6250
   rent_off: 1000
@@ -4020,6 +3867,9 @@
     - keywords: кольчуга дамасской стали
       description: |2
         Харалужная сталь лучшая защита в бою!
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3977
 77:
@@ -4034,11 +3884,6 @@
   short_desc: Шлем дамасской стали лежит здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 7  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 1000
@@ -4069,6 +3914,9 @@
   applies:
     - location: 42  # инициатива
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3978
 78:
@@ -4083,11 +3931,6 @@
   short_desc: Поножи дамасской стали лежат здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 7  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 1000
@@ -4122,6 +3965,9 @@
     - keywords: поножи дамасской стали
       description: |2
         Харалужная сталь лучшая защита в бою!
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3979
 79:
@@ -4136,11 +3982,6 @@
   short_desc: Рукавицы дамасской стали лежат здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 9
   cost: 6250
   rent_off: 1000
@@ -4172,6 +4013,9 @@
     - keywords: рукавицы дамасской стали
       description: |2
         Харалужная сталь лучшая защита в бою!
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3980
 80:
@@ -4186,11 +4030,6 @@
   short_desc: Сапоги дамасской стали стоят здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 35
   cost: 6250
   rent_off: 1000
@@ -4221,6 +4060,9 @@
     - keywords: сапоги дамасской стали
       description: |2
         Харалужная сталь лучшая защита в бою!
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3981
 81:
@@ -4235,11 +4077,6 @@
   short_desc: Нарукавники дамасской стали лежат здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 1000
@@ -4274,6 +4111,9 @@
     - keywords: нарукавники дамасской стали
       description: |2
         Харалужная сталь лучшая защита в бою!
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3982
 82:
@@ -4288,11 +4128,6 @@
   short_desc: Пояс из колец дамасской стали лежит здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 3  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 6250
   rent_off: 1000
@@ -4328,6 +4163,9 @@
     - keywords: пояс из колец дамасской стали
       description: |2
         Харалужная сталь лучшая защита в бою!
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3983
 83:
@@ -4342,11 +4180,6 @@
   short_desc: Плащ с подбоем из дамасской стали лежит здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 11
   cost: 6250
   rent_off: 1000
@@ -4381,6 +4214,9 @@
     - keywords: плащ с подбойками из дамасской стали
       description: |2
         Харалужная сталь лучшая защита в бою!
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3984
 84:
@@ -4395,11 +4231,6 @@
   short_desc: Доспех сделанный из широких стальных пластин лежит здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 6
   cost: 250
   rent_off: 450
@@ -4425,6 +4256,9 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3985
 85:
@@ -4439,11 +4273,6 @@
   short_desc: Шлем сделанный из широких стальных пластин лежит здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 250
   rent_off: 400
@@ -4458,6 +4287,9 @@
     - kHead
   affect_flags:
     - kInfravision
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3986
 86:
@@ -4472,11 +4304,6 @@
   short_desc: Наручи сделанные из широких стальных пластин лежат здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 2  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 110
   rent_off: 410
@@ -4498,6 +4325,9 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3987
 87:
@@ -4512,11 +4342,6 @@
   short_desc: Поножи сделанные из широких стальных пластин лежат здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 2  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 115
   rent_off: 415
@@ -4538,6 +4363,9 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3988
 88:
@@ -4552,11 +4380,6 @@
   short_desc: Перчатки сделанные из широких стальных пластин лежат здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 0  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 150
   rent_off: 350
@@ -4576,6 +4399,8 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOUR: 2  # изменяет броню
 
 # Object #3989
 89:
@@ -4590,11 +4415,6 @@
   short_desc: Сапоги сделанные из широких стальных пластин лежат здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 32
   cost: 185
   rent_off: 385
@@ -4616,6 +4436,9 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3990
 90:
@@ -4630,11 +4453,6 @@
   short_desc: Ремень сделанный из широких стальных пластин лежит здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 1  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 150
   rent_off: 750
@@ -4656,6 +4474,9 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3991
 91:
@@ -4670,11 +4491,6 @@
   short_desc: Сделанный из широких стальных пластин воротник лежит здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 0  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 145
   rent_off: 455
@@ -4689,6 +4505,8 @@
   applies:
     - location: 37  # броня
       modifier: 1
+  extra_values:
+    ARMOUR: 2  # изменяет броню
 
 # Object #3992
 92:
@@ -4703,11 +4521,6 @@
   short_desc: Сделанный из толстой стальной пластины перстень лежит здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 0  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 135
   rent_off: 354
@@ -4727,6 +4540,8 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOUR: 2  # изменяет броню
 
 # Object #3993
 93:
@@ -4741,11 +4556,6 @@
   short_desc: Сделанный из толстой стальной пластины щит лежит здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 3  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 22
   cost: 250
   rent_off: 845
@@ -4767,6 +4577,9 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3994
 94:
@@ -4781,11 +4594,6 @@
   short_desc: Длинный стальной клинок лежит здесь.
   type: kWeapon
   material: 4  # СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 8  # граней кубика
-    - 10  # тип атаки: пырнул
   weight: 17
   cost: 140
   rent_off: 400
@@ -4821,6 +4629,10 @@
       modifier: -15
     - location: 13  # макс.жизнь
       modifier: 45
+  extra_values:
+    ATTACK_TYPE: 10  # тип атаки: пырнул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #3995
 95:
@@ -4835,11 +4647,6 @@
   short_desc: Сделанный из стали широкий топор лежит здесь.
   type: kWeapon
   material: 4  # СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 26
   cost: 180
   rent_off: 793
@@ -4862,6 +4669,10 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #3996
 96:
@@ -4876,11 +4687,6 @@
   short_desc: Сделанная из стали большая булава лежит здесь.
   type: kWeapon
   material: 4  # СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 20
   cost: 125
   rent_off: 450
@@ -4906,6 +4712,10 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3997
 97:
@@ -4920,11 +4730,6 @@
   short_desc: Сделанный из стали кривой кинжал валяется здесь.
   type: kWeapon
   material: 4  # СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 6
   cost: 160
   rent_off: 612
@@ -4946,6 +4751,10 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3998
 98:
@@ -4960,11 +4769,6 @@
   short_desc: Составленный из упругих стальных пластин лук лежит здесь.
   type: kWeapon
   material: 4  # СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 30
   cost: 165
   rent_off: 633
@@ -4985,6 +4789,10 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3999
 99:
@@ -4999,11 +4807,6 @@
   short_desc: Небольшой нож предназначенный для метания лежит здесь.
   type: kWeapon
   material: 4  # СТАЛЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 6  # граней кубика
-    - 10  # тип атаки: пырнул
   weight: 4
   cost: 0
   rent_off: 100
@@ -5022,3 +4825,7 @@
   applies:
     - location: 41  # удача
       modifier: 1
+  extra_values:
+    ATTACK_TYPE: 10  # тип атаки: пырнул
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика

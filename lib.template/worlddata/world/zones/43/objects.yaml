@@ -13,11 +13,6 @@
   short_desc: 'Небольшой оранжевый цветок растет тут между кочек. '
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1

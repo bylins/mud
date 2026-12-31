@@ -13,11 +13,6 @@
   short_desc: Шелепуга лежит здесь.
   type: kWeapon
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 0
   cost: 150
   rent_off: 100
@@ -31,6 +26,8 @@
     - kTake
     - kWield
     - kHold
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
 
 # Object #301
 1:
@@ -45,11 +42,6 @@
   short_desc: Меч валяется здесь.
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 20
   cost: 100
   rent_off: 100
@@ -63,6 +55,8 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
 
 # Object #302
 2:
@@ -77,11 +71,6 @@
   short_desc: Сабля лежит здесь.
   type: kWeapon
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 0
   cost: 1
   rent_off: 80
@@ -94,6 +83,8 @@
   wear_flags:
     - kTake
     - kHold
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
 
 # Object #303
 3:
@@ -108,11 +99,6 @@
   short_desc: Нож брошен здесь за ненадобностью.
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 1
   cost: 100
   rent_off: 75
@@ -126,6 +112,8 @@
     - kTake
     - kWield
     - kHold
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
 
 # Object #304
 4:
@@ -140,11 +128,6 @@
   short_desc: Брошенный топор ржавеет тут.
   type: kWeapon
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 0
   cost: 150
   rent_off: 120
@@ -157,6 +140,8 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
 
 # Object #305
 5:
@@ -171,11 +156,6 @@
   short_desc: Плеть валяется на земле.
   type: kWeapon
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 2  # тип атаки: хлестнул
   weight: 0
   cost: 0
   rent_off: 0
@@ -189,6 +169,8 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 2  # тип атаки: хлестнул
 
 # Object #306
 6:
@@ -203,11 +185,6 @@
   short_desc: Дубина валяется на земле.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 0
   cost: 0
   rent_off: 0
@@ -221,6 +198,8 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
 
 # Object #307
 7:
@@ -235,11 +214,6 @@
   short_desc: Кольчуга валяется тут.
   type: kArmor
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 10  # изменяет AC
-    - 10  # изменяет броню
-    - 0
-    - 0
   weight: 0
   cost: 150
   rent_off: 120
@@ -251,6 +225,9 @@
   wear_flags:
     - kTake
     - kBody
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 10  # изменяет броню
 
 # Object #308
 8:
@@ -265,11 +242,6 @@
   short_desc: Наручи лежат здесь.
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 0
   cost: 100
   rent_off: 75
@@ -295,11 +267,6 @@
   short_desc: Поножи лежат здесь.
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 0
   cost: 100
   rent_off: 75
@@ -325,11 +292,6 @@
   short_desc: Шлем лежит здесь.
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 0
   cost: 150
   rent_off: 100
@@ -355,11 +317,6 @@
   short_desc: Кусок каменного угля лежит здесь.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 311  # vnum прототипа
-    - 0  # число использований
-    - 0
   weight: 5
   cost: 10
   rent_off: 5
@@ -370,6 +327,8 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 311  # vnum прототипа, за который идёт в рецептах
 
 # Object #312
 12:
@@ -384,11 +343,6 @@
   short_desc: Составной лук лежит здесь.
   type: kWeapon
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 0
   cost: 150
   rent_off: 100
@@ -400,6 +354,8 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
 
 # Object #313
 13:
@@ -414,11 +370,6 @@
   short_desc: Гибкая палка лежит здесь.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 313  # vnum прототипа
-    - 0  # число использований
-    - 0
   weight: 15
   cost: 10
   rent_off: 5
@@ -429,6 +380,8 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 313  # vnum прототипа, за который идёт в рецептах
 
 # Object #314
 14:
@@ -443,11 +396,6 @@
   short_desc: Тетива валяется здесь.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 314  # vnum прототипа
-    - 0  # число использований
-    - 0
   weight: 5
   cost: 10
   rent_off: 5
@@ -458,6 +406,8 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 314  # vnum прототипа, за который идёт в рецептах
 
 # Object #320
 20:
@@ -472,11 +422,6 @@
   short_desc: Маленький кусок мяса лежит здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 4  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 2
   rent_off: 0
@@ -488,6 +433,7 @@
   wear_flags:
     - kTake
   extra_values:
+    FOOD_FULLNESS: 4  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #321
@@ -503,11 +449,6 @@
   short_desc: Небольшой кусок мяса лежит здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 8  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 2
   rent_off: 0
@@ -519,6 +460,7 @@
   wear_flags:
     - kTake
   extra_values:
+    FOOD_FULLNESS: 8  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #322
@@ -534,11 +476,6 @@
   short_desc: Кусок мяса лежит здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 12  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 2
   cost: 4
   rent_off: 0
@@ -550,6 +487,7 @@
   wear_flags:
     - kTake
   extra_values:
+    FOOD_FULLNESS: 12  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #323
@@ -565,11 +503,6 @@
   short_desc: Большой кусок мяса лежит здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 16  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 6
   rent_off: 0
@@ -581,6 +514,7 @@
   wear_flags:
     - kTake
   extra_values:
+    FOOD_FULLNESS: 16  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #324
@@ -596,11 +530,6 @@
   short_desc: Кусок вырезаного мяса лежит здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 12  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 2
   cost: 10
   rent_off: 0
@@ -617,6 +546,7 @@
   affect_flags:
     - kBless
   extra_values:
+    FOOD_FULLNESS: 12  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #330
@@ -632,11 +562,6 @@
   short_desc: Волшебный сундук так и манит к себе...
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 0
   cost: 0
   rent_off: 0
@@ -664,11 +589,6 @@
   short_desc: Ваш походный сундучок стоит здесь.
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 0
   cost: 0
   rent_off: 0
@@ -698,11 +618,6 @@
   short_desc: Короб для хранения снаряжения вашей ватаги пристроен в углу.
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 0
   cost: 0
   rent_off: 0
@@ -732,11 +647,6 @@
   short_desc: Короб для хранения ингредиентов пристроен в углу.
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 0
   cost: 0
   rent_off: 0
@@ -763,11 +673,6 @@
   short_desc: Недожаренный кусок мяса брошен здесь
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 20  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 10
   rent_off: 0
@@ -789,6 +694,7 @@
     - location: 25  # восст.жизни
       modifier: 20
   extra_values:
+    FOOD_FULLNESS: 20  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #335
@@ -804,11 +710,6 @@
   short_desc: Жаренный кусок мяса случайно оставлен здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 20  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 10
   rent_off: 0
@@ -832,6 +733,7 @@
     - location: 50  # защита.от.ядов.и.болезней
       modifier: 5
   extra_values:
+    FOOD_FULLNESS: 20  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #336
@@ -847,11 +749,6 @@
   short_desc: Шашлык выбросили на землю? водочки б..
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 20  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 10
   rent_off: 0
@@ -875,6 +772,7 @@
     - location: 50  # защита.от.ядов.и.болезней
       modifier: 10
   extra_values:
+    FOOD_FULLNESS: 20  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #337
@@ -890,11 +788,6 @@
   short_desc: Жареный сочный кусок мяса, походу стейк выбросил какой-то гад.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 20  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 10
   rent_off: 0
@@ -922,6 +815,7 @@
     - location: 19  # повреждение
       modifier: 5
   extra_values:
+    FOOD_FULLNESS: 20  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #338
@@ -937,11 +831,6 @@
   short_desc: 'Сочная, нежная, ароматная мясная вырезка выпала неудачнику из рук. '
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 20  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 2
   cost: 10
   rent_off: 0
@@ -961,6 +850,7 @@
     - location: 59  # бонус.ко.всем.умениям
       modifier: 20
   extra_values:
+    FOOD_FULLNESS: 20  # насыщает, часов
     LIQUID_TIMER: 1440
 
 # Object #347
@@ -976,11 +866,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0

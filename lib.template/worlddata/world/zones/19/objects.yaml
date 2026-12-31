@@ -416,11 +416,6 @@
   short_desc: Пачка льняных бинтов брошена здесь.
   type: kBandage
   material: 14  # ТКАНЬ
-  values:
-    - 5  # хитов в секунду
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 10
   rent_off: 0
@@ -431,6 +426,8 @@
   sex: kPoly
   wear_flags:
     - kTake
+  extra_values:
+    BANDAGE_HEAL: 5  # хитов в секунду
 
 # Object #1914
 14:
@@ -445,11 +442,6 @@
   short_desc: Пачка плотных льняных бинтов брошена здесь.
   type: kBandage
   material: 14  # ТКАНЬ
-  values:
-    - 10  # хитов в секунду
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 10
   rent_off: 0
@@ -460,6 +452,8 @@
   sex: kPoly
   wear_flags:
     - kTake
+  extra_values:
+    BANDAGE_HEAL: 10  # хитов в секунду
 
 # Object #1915
 15:
@@ -474,11 +468,6 @@
   short_desc: Пачка шелковых бинтов брошена здесь.
   type: kBandage
   material: 14  # ТКАНЬ
-  values:
-    - 20  # хитов в секунду
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 10
   rent_off: 0
@@ -489,6 +478,8 @@
   sex: kPoly
   wear_flags:
     - kTake
+  extra_values:
+    BANDAGE_HEAL: 20  # хитов в секунду
 
 # Object #1916
 16:
@@ -503,11 +494,6 @@
   short_desc: Пачка плотных шелковых бинтов брошена здесь.
   type: kBandage
   material: 14  # ТКАНЬ
-  values:
-    - 40  # хитов в секунду
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 10
   rent_off: 0
@@ -518,6 +504,8 @@
   sex: kPoly
   wear_flags:
     - kTake
+  extra_values:
+    BANDAGE_HEAL: 40  # хитов в секунду
 
 # Object #1917
 17:
@@ -532,11 +520,6 @@
   short_desc: Пачка хлопковых бинтов брошена здесь.
   type: kBandage
   material: 14  # ТКАНЬ
-  values:
-    - 80  # хитов в секунду
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 10
   rent_off: 0
@@ -547,6 +530,8 @@
   sex: kPoly
   wear_flags:
     - kTake
+  extra_values:
+    BANDAGE_HEAL: 80  # хитов в секунду
 
 # Object #1918
 18:
@@ -561,11 +546,6 @@
   short_desc: Пачка плотных хлопковых бинтов брошена здесь.
   type: kBandage
   material: 14  # ТКАНЬ
-  values:
-    - 160  # хитов в секунду
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 10
   rent_off: 0
@@ -576,6 +556,8 @@
   sex: kPoly
   wear_flags:
     - kTake
+  extra_values:
+    BANDAGE_HEAL: 160  # хитов в секунду
 
 # Object #1919
 19:
@@ -590,11 +572,6 @@
   short_desc: Кусок прозрачного стекла лежит здесь.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 20
   rent_off: 1
@@ -619,11 +596,6 @@
   short_desc: Книфка
   type: kBook
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 2  # Улучшение умения
-    - 1
-    - 5
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -636,6 +608,10 @@
     - kSwimming
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 1  # номер заклинания, умения, рецепта или способности
+    BOOK_KIND: 2  # Улучшение умения
+    BOOK_LEVEL: 5  # уровень изучения (улучшение умения: и прибавка)
 
 # Object #1921
 21:
@@ -650,11 +626,6 @@
   short_desc: Кем-то потерянный рунический знак ополченца лежит на земле.
   type: kEnchant
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # изменяет вес
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -705,11 +676,6 @@
   short_desc: Кем-то потерянный рунический знак гридня лежит на земле.
   type: kEnchant
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # изменяет вес
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -760,11 +726,6 @@
   short_desc: Кем-то потерянный рунический знак воеводы лежит на земле.
   type: kEnchant
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 1  # изменяет вес
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -801,6 +762,8 @@
         Дополнительные свойства при некоторых ограничениях в целом зависят
         от настроения бога древнерусского рандома.
         Формат команды: применить знак предмет
+  extra_values:
+    ENCHANT_WEIGHT: 1  # изменяет вес
 
 # Object #1924
 24:
@@ -815,11 +778,6 @@
   short_desc: Забытый кем-то кофелек лежит здесь.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 0  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 0
   cost: 0
   rent_off: 0
@@ -830,6 +788,9 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #1925
 25:
@@ -844,11 +805,6 @@
   short_desc: '&bКусок льда в виде отломанной ветви лежит на земле&n'
   type: kMagicIngredient
   material: 7  # КРИСТАЛЛ
-  values:
-    - 6656  # лаг применения, сек + уровень (6 бит)
-    - 1925  # vnum прототипа
-    - 90  # число использований
-    - 0
   weight: 8
   cost: 1
   rent_off: 0
@@ -874,6 +830,10 @@
       modifier: 15
     - location: 50  # защита.от.ядов.и.болезней
       modifier: 5
+  extra_values:
+    INGREDIENT_LEVEL: 26  # мин. уровень + морт
+    INGREDIENT_PROTO: 1925  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 90  # число использований
 
 # Object #1926
 26:
@@ -888,11 +848,6 @@
   short_desc: '&RНить огня, разбрасывает искры лежа на земле&n'
   type: kMagicIngredient
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 6656  # лаг применения, сек + уровень (6 бит)
-    - 1926  # vnum прототипа
-    - 90  # число использований
-    - 0
   weight: 8
   cost: 1
   rent_off: 0
@@ -913,6 +868,10 @@
       modifier: 50
     - location: 49  # защита.от.магии.разума
       modifier: 10
+  extra_values:
+    INGREDIENT_LEVEL: 26  # мин. уровень + морт
+    INGREDIENT_PROTO: 1926  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 90  # число использований
 
 # Object #1929
 29:
@@ -960,11 +919,6 @@
     Подготовленный учеником колдуна знак.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -997,11 +951,6 @@
     изготовленный помощником колдуна знак.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -1032,11 +981,6 @@
   short_desc: Великолепный знак лежит здесь.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -1063,11 +1007,6 @@
   short_desc: Алмаз пятиугольной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1092,11 +1031,6 @@
   short_desc: Алмаз шестиугольной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1121,11 +1055,6 @@
   short_desc: Алмазе восьмиугольной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1150,11 +1079,6 @@
   short_desc: Темно-зеленый турмалин лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1179,11 +1103,6 @@
   short_desc: Темно-синий турмалин лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1208,11 +1127,6 @@
   short_desc: Темно-красный турмалин лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1237,11 +1151,6 @@
   short_desc: Прозрачный турмалин лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1266,11 +1175,6 @@
   short_desc: Черный опал лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1295,11 +1199,6 @@
   short_desc: Голубой опал лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1324,11 +1223,6 @@
   short_desc: Огненный опал лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1353,11 +1247,6 @@
   short_desc: Коричневый опал лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1382,11 +1271,6 @@
   short_desc: Восковой опал лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1411,11 +1295,6 @@
   short_desc: Прочный сапфир лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1440,11 +1319,6 @@
   short_desc: Сколотый сапфир лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1469,11 +1343,6 @@
   short_desc: Сияющий сапфир лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1498,11 +1367,6 @@
   short_desc: Тусклый сапфир лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1527,11 +1391,6 @@
   short_desc: Изумруд смешанной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1556,11 +1415,6 @@
   short_desc: Изумруд ступенчатой огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1585,11 +1439,6 @@
   short_desc: Изумруд огранки клиньями лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1614,11 +1463,6 @@
   short_desc: Изумруд цейлонской огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1643,11 +1487,6 @@
   short_desc: Гранат огранки навет лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1672,11 +1511,6 @@
   short_desc: Гранат огранки слеза лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1701,11 +1535,6 @@
   short_desc: Гранат огранки герб лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1730,11 +1559,6 @@
   short_desc: Гранат прямоугольной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1759,11 +1583,6 @@
   short_desc: Гранат ромбовидной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1788,11 +1607,6 @@
   short_desc: Рубин огранки антик лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1817,11 +1631,6 @@
   short_desc: Рубин огранки бриолет лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1846,11 +1655,6 @@
   short_desc: Рубин квадратной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1875,11 +1679,6 @@
   short_desc: Рубин шарообразной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1904,11 +1703,6 @@
   short_desc: Рубин огранки звезда лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1933,11 +1727,6 @@
   short_desc: Рубин огранки лепесток лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1962,11 +1751,6 @@
   short_desc: Бриллиант огранки ашер лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -1991,11 +1775,6 @@
   short_desc: Бриллиант огранки маркиз лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2020,11 +1799,6 @@
   short_desc: Бриллиант овальной огранки лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2049,11 +1823,6 @@
   short_desc: Бриллиант огранки сердце лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2078,11 +1847,6 @@
   short_desc: Бриллиант огранки груша лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2107,11 +1871,6 @@
   short_desc: Красный топаз лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2136,11 +1895,6 @@
   short_desc: Зеленый топаз лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2165,11 +1919,6 @@
   short_desc: Желтый топаз лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2194,11 +1943,6 @@
   short_desc: Прозрачный топаз лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2223,11 +1967,6 @@
   short_desc: Фиолетовый топаз лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2252,11 +1991,6 @@
   short_desc: Синий топаз лежит здесь.
   type: kTreasure
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 90
   rent_off: 90
@@ -2320,11 +2054,6 @@
     Вы оградили себя неуязвимым доспехом.
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 10  # изменяет AC
-    - 10  # изменяет броню
-    - 0
-    - 0
   weight: 25
   cost: 100
   rent_off: 200
@@ -2345,3 +2074,6 @@
   skills:
     - skill_id: 188  # магия разума
       value: 50
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 10  # изменяет броню

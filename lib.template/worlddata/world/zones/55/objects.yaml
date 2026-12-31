@@ -13,11 +13,6 @@
   short_desc: Крыло коршуна лежит здесь.
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -47,11 +42,6 @@
     Мягко говоря нижнее белье, но данный экземпляр необычен и интересен.
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 1  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 100
@@ -64,6 +54,9 @@
   wear_flags:
     - kTake
     - kBody
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #5502
 2:
@@ -78,11 +71,6 @@
   short_desc: Крестик лежит здесь.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 1
-    - 36
   weight: 1
   cost: 50
   rent_off: 200
@@ -110,6 +98,9 @@
       modifier: -2
     - location: 25  # восст.жизни
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #5503
 3:
@@ -124,11 +115,6 @@
   short_desc: Старый меч лежит здесь.
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 5  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 5
   cost: 50
   rent_off: 50
@@ -143,6 +129,10 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #5504
 4:
@@ -157,11 +147,6 @@
   short_desc: Старые доспехи лежат здесь
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 100
@@ -173,6 +158,9 @@
   wear_flags:
     - kTake
     - kBody
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #5505
 5:
@@ -187,11 +175,6 @@
   short_desc: Большой деревянный кол.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 8  # граней кубика
-    - 12  # тип атаки: ткнул
   weight: 20
   cost: 100
   rent_off: 100
@@ -217,6 +200,10 @@
     - kVigilant
     - kMerchant
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 12  # тип атаки: ткнул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #5506
 6:
@@ -231,11 +218,6 @@
   short_desc: Дубовый стол стоит здесь.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 10  # макс. вместимый вес
-    - 12  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 200
   cost: 10
   rent_off: 10
@@ -247,6 +229,9 @@
   max_in_world: 1
   extra_flags:
     - kNodecay
+  extra_values:
+    CARRY_WEIGHT: 10  # макс. вместимый вес
+    CONTAINER_FLAGS: 12  # CLOSED,LOCKED
 
 # Object #5507
 7:
@@ -261,11 +246,6 @@
   short_desc: Кованый сундук стоит здесь.
   type: kContainer
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 10  # макс. вместимый вес
-    - 12  # флаги контейнера
-    - 5508  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 200
   cost: 10
   rent_off: 10
@@ -277,6 +257,10 @@
   max_in_world: 1
   extra_flags:
     - kNodecay
+  extra_values:
+    CARRY_WEIGHT: 10  # макс. вместимый вес
+    CONTAINER_FLAGS: 12  # CLOSED,LOCKED
+    KEY_VNUM: 5508  # vnum ключа (-1 или 0 нет)
 
 # Object #5508
 8:
@@ -291,11 +275,6 @@
   short_desc: Большой ключ лежит здесь.
   type: kKey
   material: 4  # СТАЛЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -325,11 +304,6 @@
   short_desc: Мешок денег лежит здесь.
   type: kMoney
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 300  # сумма
-    - 0  # куна
-    - 0
-    - 0
   weight: 2
   cost: 400
   rent_off: 400
@@ -340,6 +314,8 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    MONEY_AMOUNT: 300  # сумма
 
 # Object #5510
 10:
@@ -354,11 +330,6 @@
   short_desc: Деревянное корыто находится здесь.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 100  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 200
   cost: 1
   rent_off: 1
@@ -370,6 +341,9 @@
   max_in_world: 1
   extra_flags:
     - kNodecay
+  extra_values:
+    CARRY_WEIGHT: 100  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #5511
 11:
@@ -384,11 +358,6 @@
   short_desc: Вареные зерна лежат здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 3  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 1
   rent_off: 1
@@ -404,6 +373,8 @@
     - kAppearsDay
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 3  # насыщает, часов
 
 # Object #5512
 12:
@@ -418,11 +389,6 @@
   short_desc: Куриное яйцо лежит здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 6  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 5
   rent_off: 5
@@ -434,6 +400,8 @@
   max_in_world: 100000
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 6  # насыщает, часов
 
 # Object #5513
 13:
@@ -477,11 +445,6 @@
   short_desc: Палка лежит здесь.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 9  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 2
   cost: 10
   rent_off: 10
@@ -498,6 +461,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 9  # граней кубика
 
 # Object #5515
 15:
@@ -512,11 +479,6 @@
   short_desc: Бараний рог лежит здесь.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 5
   cost: 100
   rent_off: 100
@@ -532,6 +494,10 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #5516
 16:
@@ -546,11 +512,6 @@
   short_desc: Легкие наручи лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 0  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 50
   rent_off: 50
@@ -566,6 +527,8 @@
   applies:
     - location: 13  # макс.жизнь
       modifier: 10
+  extra_values:
+    ARMOUR: 1  # изменяет броню
 
 # Object #5517
 17:
@@ -580,11 +543,6 @@
   short_desc: Длинный кусок белого сала лежит тут.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 2  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 3
   cost: 10
   rent_off: 30
@@ -600,6 +558,8 @@
     - kNosell
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 2  # насыщает, часов
 
 # Object #5518
 18:
@@ -614,11 +574,6 @@
   short_desc: Клочок бересты лежит тут.
   type: kNote
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1

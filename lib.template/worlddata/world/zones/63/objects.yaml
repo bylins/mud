@@ -13,11 +13,6 @@
   short_desc: Огромная доска валяется на полу в пыли.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 1  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 10
   cost: 100
   rent_off: 100
@@ -39,6 +34,10 @@
   applies:
     - location: 23  # здоровье
       modifier: -1
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #6301
 1:
@@ -53,11 +52,6 @@
   short_desc: Винные полки стоят здесь.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 300  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 5000
   cost: 0
   rent_off: 0
@@ -73,6 +67,8 @@
     - kNoinvis
     - kNosell
     - kNodecay
+  extra_values:
+    CARRY_WEIGHT: 300  # макс. вместимый вес
 
 # Object #6302
 2:
@@ -126,11 +122,6 @@
   short_desc: Странное жало валяется здесь.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 4  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 3
   cost: 50
   rent_off: 50
@@ -165,6 +156,10 @@
       description: |2
         Жутковатого вида жало в пол-аршина длиной, 
         покрытое пленкой засохшей крови.
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #6304
 4:
@@ -179,11 +174,6 @@
   short_desc: Скелет воина в ржавых латах распростерся на полу.
   type: kContainer
   material: 13  # КОСТЬ
-  values:
-    - 300  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -201,6 +191,8 @@
       description: |2
         Хорошо заметно, что умер воин в бою. Несколько костей грудины раздроблены
         и проломлен череп.
+  extra_values:
+    CARRY_WEIGHT: 300  # макс. вместимый вес
 
 # Object #6305
 5:
@@ -215,11 +207,6 @@
   short_desc: 'Меч, с лезвием украшенным загадочными рунами, лежит здесь. '
   type: kWeapon
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 5  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 10
   cost: 100
   rent_off: 100
@@ -243,6 +230,10 @@
   applies:
     - location: 1  # сила
       modifier: 1
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #6306
 6:
@@ -257,11 +248,6 @@
   short_desc: 'Легендарное кольцо, названное "Проклятие войны" кажется никому не нужно.'
   type: kWorm
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 100
@@ -301,11 +287,6 @@
   short_desc: Доспех с проломленной грудной пластиной лежит на земле.
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 3  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 100
   rent_off: 100
@@ -326,6 +307,9 @@
       modifier: -10
     - location: 41  # удача
       modifier: -2
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #6308
 8:
@@ -340,11 +324,6 @@
   short_desc: Шлем известного во всей округе глупого воина лежит здесь.
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 100
   rent_off: 100
@@ -367,6 +346,9 @@
       modifier: -5
     - location: 2  # ловкость
       modifier: -3
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #6309
 9:
@@ -381,11 +363,6 @@
   short_desc: Сапоги, как и всякая обувь, стоят и мечтают тут о дальней дороге.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 100
   rent_off: 100
@@ -408,6 +385,9 @@
       modifier: 5
     - location: 14  # макс.энергия
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #6310
 10:
@@ -422,11 +402,6 @@
   short_desc: Окровавленная плащаница - символ христианства, должен вернуться в Храм.
   type: kWorm
   material: 14  # ТКАНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1

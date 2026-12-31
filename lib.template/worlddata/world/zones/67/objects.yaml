@@ -13,11 +13,6 @@
   short_desc: Камень с острыми краями валяется здесь.
   type: kWeapon
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 2  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 12
   cost: 10
   rent_off: 10
@@ -36,6 +31,10 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 2  # граней кубика
 
 # Object #6701
 1:
@@ -50,11 +49,6 @@
   short_desc: Дорожная котомка оставлена здесь нерадивым путником .
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 30  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 2
   cost: 100
   rent_off: 100
@@ -70,6 +64,8 @@
   applies:
     - location: 17  # защита
       modifier: 1
+  extra_values:
+    CARRY_WEIGHT: 30  # макс. вместимый вес
 
 # Object #6702
 2:
@@ -84,11 +80,6 @@
   short_desc: Старый рваный кафтан пылится у вас под ногами.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 20
   rent_off: 20
@@ -101,6 +92,8 @@
   wear_flags:
     - kTake
     - kShoulders
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
 
 # Object #6703
 3:
@@ -115,11 +108,6 @@
   short_desc: Кто-то выкинул сюда за ненадобностью грязные поношенные лапти.
   type: kArmor
   material: 8  # ДЕРЕВО
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 20
   rent_off: 20
@@ -132,6 +120,8 @@
   wear_flags:
     - kTake
     - kFeet
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
 
 # Object #6704
 4:
@@ -146,11 +136,6 @@
   short_desc: Льняная веревка валяется здесь в пыли.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 30
   rent_off: 30
@@ -163,6 +148,8 @@
   wear_flags:
     - kTake
     - kWaist
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
 
 # Object #6705
 5:
@@ -177,11 +164,6 @@
   short_desc: Крупная репа доспевает здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 10  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 1
   rent_off: 1
@@ -204,6 +186,8 @@
         Это спелое растение с зелеными вершками и съедобным корешком.
         Если разрезать репу, то можно вершками накормить домашнюю 
         скотину а самой репой полакомиться самому.
+  extra_values:
+    FOOD_FULLNESS: 10  # насыщает, часов
   triggers:
     - 6712  # репопим незимние тригера
 
@@ -220,11 +204,6 @@
   short_desc: Длинная оглобля отвалилась от повозки и лежит здесь.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 2  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 29
   cost: 50
   rent_off: 50
@@ -238,6 +217,10 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 2  # граней кубика
 
 # Object #6707
 7:
@@ -252,11 +235,6 @@
   short_desc: Тонкое шмелиное жало валяется здесь.
   type: kWeapon
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 2  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 2
   cost: 20
   rent_off: 20
@@ -271,6 +249,10 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 2  # граней кубика
 
 # Object #6708
 8:
@@ -285,11 +267,6 @@
   short_desc: Коричневая шкурка гниет здесь, привлекая мух.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 40
   rent_off: 40
@@ -301,6 +278,9 @@
   wear_flags:
     - kTake
     - kShoulders
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #6709
 9:
@@ -315,11 +295,6 @@
   short_desc: Маленькая лодка валяется здесь дном вверх.
   type: kBoat
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 20
   cost: 50
   rent_off: 50
@@ -353,11 +328,6 @@
   short_desc: Батва репы брошена здесь.
   type: kTrash
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -388,11 +358,6 @@
   short_desc: Плод репы валяется здесь, готовый к употреблению.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 30  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 1
   rent_off: 1
@@ -407,6 +372,8 @@
     - kNodecay
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 30  # насыщает, часов
 
 # Object #6712
 12:
@@ -421,11 +388,6 @@
   short_desc: Крупная репа хранится здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 10  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 1
   rent_off: 1
@@ -446,6 +408,8 @@
         Это спелое растение с зелеными вершками и съедобным корешком.
         Если разрезать репу, то можно вершками накормить домашнюю 
         скотину а самой репой полакомиться самому.
+  extra_values:
+    FOOD_FULLNESS: 10  # насыщает, часов
 
 # Object #6713
 13:
@@ -460,11 +424,6 @@
   short_desc: Тонкое блестящее шмелиное жало валяется здесь.
   type: kWeapon
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 2  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 3
   cost: 150
   rent_off: 150
@@ -482,3 +441,7 @@
   applies:
     - location: 42  # инициатива
       modifier: 1
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 2  # граней кубика

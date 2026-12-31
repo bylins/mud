@@ -44,11 +44,6 @@
   short_desc: Кистень лежит на земле.
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 4  # граней кубика
-    - 2  # тип атаки: хлестнул
   weight: 12
   cost: 20
   rent_off: 10
@@ -63,6 +58,10 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 2  # тип атаки: хлестнул
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #4402
 2:
@@ -77,11 +76,6 @@
   short_desc: Дубинка, сделанная из ветви дуба, валяется на земле.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 16
   cost: 25
   rent_off: 15
@@ -95,6 +89,10 @@
   wear_flags:
     - kTake
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #4403
 3:
@@ -109,11 +107,6 @@
   short_desc: Бронзовый кинжал валяется на земле.
   type: kWeapon
   material: 2  # БРОНЗА
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 5  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 12
   cost: 30
   rent_off: 20
@@ -127,6 +120,10 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #4404
 4:
@@ -141,11 +138,6 @@
   short_desc: Крупная, скорее всего медвежья, кость лежит тут.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 3  # граней кубика
-    - 0  # тип атаки: ударил
   weight: 10
   cost: 30
   rent_off: 20
@@ -161,6 +153,9 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #4405
 5:
@@ -175,11 +170,6 @@
   short_desc: Рогатина лежит на земле.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 4  # число бросков кубика
-    - 4  # граней кубика
-    - 10  # тип атаки: пырнул
   weight: 20
   cost: 50
   rent_off: 50
@@ -196,6 +186,10 @@
   applies:
     - location: 19  # повреждение
       modifier: 1
+  extra_values:
+    ATTACK_TYPE: 10  # тип атаки: пырнул
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #4406
 6:
@@ -210,11 +204,6 @@
   short_desc: Железный меч лежит на земле.
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 20
   cost: 50
   rent_off: 50
@@ -229,6 +218,10 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #4407
 7:
@@ -243,11 +236,6 @@
   short_desc: Тесак валяется на земле.
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 5  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 12
   cost: 100
   rent_off: 100
@@ -263,6 +251,10 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #4408
 8:
@@ -277,11 +269,6 @@
   short_desc: Куртка из медвежьей шкуры лежит на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 100
   rent_off: 100
@@ -297,6 +284,8 @@
   applies:
     - location: 14  # макс.энергия
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
 
 # Object #4409
 9:
@@ -311,11 +300,6 @@
   short_desc: Медвежий малахай лежит на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 6
   cost: 100
   rent_off: 50
@@ -328,6 +312,8 @@
   wear_flags:
     - kTake
     - kHead
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
 
 # Object #4410
 10:
@@ -342,11 +328,6 @@
   short_desc: Разбойничий пояс лежит на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 100
   rent_off: 50
@@ -363,6 +344,8 @@
   applies:
     - location: 42  # инициатива
       modifier: 1
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
 
 # Object #4411
 11:
@@ -377,11 +360,6 @@
   short_desc: Кусок старой бересты валяется на земле.
   type: kBook
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # Книга заклинаний
-    - 120
-    - 0
-    - 0
   weight: 2
   cost: 0
   rent_off: 100
@@ -395,6 +373,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 120  # номер заклинания, умения, рецепта или способности
 
 # Object #4412
 12:
@@ -409,11 +389,6 @@
   short_desc: Мерцающий свиток неподвижно висит в воздухе.
   type: kBook
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # Книга заклинаний
-    - 72
-    - 0
-    - 0
   weight: 2
   cost: 0
   rent_off: 100
@@ -427,6 +402,8 @@
     - kNorent
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 72  # номер заклинания, умения, рецепта или способности
 
 # Object #4413
 13:
@@ -441,11 +418,6 @@
   short_desc: Свиток, источающий белое сияние, лежит тут.
   type: kBook
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # Книга заклинаний
-    - 1
-    - 0
-    - 0
   weight: 2
   cost: 5000
   rent_off: 10000
@@ -456,6 +428,8 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    BOOK_CONTENT: 1  # номер заклинания, умения, рецепта или способности
 
 # Object #4414
 14:
@@ -470,11 +444,6 @@
   short_desc: Обломок зуба валяется на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 17932  # лаг применения, сек + уровень (6 бит)
-    - 215  # vnum прототипа
-    - 400  # число использований
-    - 0
   weight: 1
   cost: 200
   rent_off: 25
@@ -486,6 +455,11 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_DELAY: 12  # лаг применения, сек
+    INGREDIENT_LEVEL: 6  # мин. уровень + морт
+    INGREDIENT_PROTO: 215  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 400  # число использований
 
 # Object #4415
 15:
@@ -500,11 +474,6 @@
   short_desc: Осиновый лист лежит здесь.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 214  # vnum прототипа
-    - 400  # число использований
-    - 0
   weight: 1
   cost: 200
   rent_off: 25
@@ -516,3 +485,6 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 214  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 400  # число использований

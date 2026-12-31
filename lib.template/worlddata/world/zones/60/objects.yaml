@@ -13,11 +13,6 @@
   short_desc: Деревянное изваяние языческого бога стоит здесь посередине капища.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 50
   cost: 0
   rent_off: 0
@@ -76,11 +71,6 @@
   short_desc: Вы видите прибитое к доске  около прилавка объявление.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -115,11 +105,6 @@
   short_desc: Тяжелая решетка с замком закрывает что-то здесь.
   type: kOther
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0
-    - 1
-    - 5
-    - 11
   weight: 200
   cost: 1000
   rent_off: 1000
@@ -149,11 +134,6 @@
   short_desc: Карта окрестностей степной деревни лежит здесь.
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10
   rent_off: 0
@@ -212,11 +192,6 @@
   short_desc: Деревянная табличка закреплена на видном месте.
   type: kOther
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
