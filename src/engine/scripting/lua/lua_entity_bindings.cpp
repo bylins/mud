@@ -17,6 +17,7 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
 #include "engine/entities/room_data.h"
+#include "engine/olc/olc.h"
 #include "engine/scripting/dg_scripts.h"
 #include "engine/structs/flag_data.h"
 #include "engine/ui/cmd/do_follow.h"
@@ -48,6 +49,7 @@
 #include "gameplay/skills/skills.h"
 #include "gameplay/statistics/money_drop.h"
 #include "utils/grammar/gender.h"
+#include "utils/native_text.h"
 #include "utils/utils.h"
 #include "utils/utils_string.h"
 
@@ -1660,6 +1662,22 @@ std::string GetRoomName(const LuaRoomView &view)
 	return room_rnum != kNowhere && world[room_rnum]->name ? world[room_rnum]->name : "";
 }
 
+bool SetRoomName(LuaRuntimeContext runtime, const LuaRoomView &view, const sol::object &name)
+{
+	const auto room_rnum = ResolveLuaRoomRnum(view);
+	if (room_rnum == kNowhere || !name.is<std::string>())
+	{
+		return LogLuaApiError(runtime, "room:setName: invalid room or name");
+	}
+	auto text = name.as<std::string>();
+	if (native_text::char_count(text) > MAX_ROOM_NAME)
+	{
+		text.resize(native_text::char_offset(text, MAX_ROOM_NAME - 1));
+	}
+	world[room_rnum]->set_name(text);
+	return true;
+}
+
 bool EchoToRoom(const LuaRoomView &view, const sol::object &message)
 {
 	const auto room_rnum = ResolveLuaRoomRnum(view);
@@ -2008,6 +2026,77 @@ sol::object BuildLiveRoomCollection(sol::state &lua, LuaRoomView room, LuaRuntim
 	return sol::make_object(lua, view);
 }
 
+int CountObjContents(const LuaEntityHandle &handle)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj)
+	{
+		return 0;
+	}
+	int count = 0;
+	for (auto *current = obj->get_contains(); current; current = current->get_next_content())
+	{
+		++count;
+	}
+	return count;
+}
+
+ObjData *GetObjContentAt(const LuaEntityHandle &handle, int index)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || index <= 0)
+	{
+		return nullptr;
+	}
+	int current = 1;
+	for (auto *content = obj->get_contains(); content; content = content->get_next_content())
+	{
+		if (current++ == index)
+		{
+			return content;
+		}
+	}
+	return nullptr;
+}
+
+sol::object BuildLiveObjCollection(sol::state &lua, const LuaEntityHandle &handle, LuaRuntimeContext runtime)
+{
+	sol::table view = lua.create_table();
+	sol::table metatable = lua.create_table();
+	metatable[sol::meta_function::index] = [&lua, handle, runtime](sol::object, sol::object key) -> sol::object {
+		if (key.is<int>())
+		{
+			return BuildObjView(lua, GetObjContentAt(handle, key.as<int>()), runtime);
+		}
+		if (key.is<std::string>() && (key.as<std::string>() == "count" || key.as<std::string>() == "size"))
+		{
+			return sol::make_object(lua, CountObjContents(handle));
+		}
+		return sol::make_object(lua, sol::lua_nil);
+	};
+	metatable[sol::meta_function::length] = [handle]() {
+		return CountObjContents(handle);
+	};
+	metatable["__live_ipairs"] = [&lua, handle, runtime](sol::object collection) {
+		auto iterator = sol::make_object(lua, sol::as_function(
+			[&lua, handle, runtime](sol::object, int previous) -> std::tuple<sol::object, sol::object> {
+				const auto next = previous + 1;
+				auto value = BuildObjView(lua, GetObjContentAt(handle, next), runtime);
+				if (value == sol::lua_nil)
+				{
+					return std::make_tuple(sol::make_object(lua, sol::lua_nil), sol::make_object(lua, sol::lua_nil));
+				}
+				return std::make_tuple(sol::make_object(lua, next), value);
+			}));
+		return std::make_tuple(iterator, collection, 0);
+	};
+	metatable[sol::meta_function::new_index] = [](sol::this_state state) {
+		return luaL_error(state, "Object collection Lua view is read-only");
+	};
+	view[sol::metatable_key] = metatable;
+	return sol::make_object(lua, view);
+}
+
 bool PushLuaLiveCollectionIpairsInternal(lua_State *state)
 {
 	if (!lua_istable(state, 1) || !lua_getmetatable(state, 1))
@@ -2251,6 +2340,12 @@ long GetObjId(const LuaEntityHandle &handle)
 std::string GetObjName(const LuaEntityHandle &handle)
 {
 	auto *obj = ResolveObj(handle);
+	return obj ? obj->get_aliases() : "";
+}
+
+std::string GetObjShortDescription(const LuaEntityHandle &handle)
+{
+	auto *obj = ResolveObj(handle);
 	return obj ? obj->get_short_description() : "";
 }
 
@@ -2294,6 +2389,42 @@ std::optional<std::string> GetObjNamesField(const LuaEntityHandle &handle, const
 	if (field_name == "pname")
 	{
 		return get_pname_or_aliases(grammar::ECase::kPre);
+	}
+	if (field_name == "g")
+	{
+		return grammar::ObjSexEnding(obj->get_sex(), 1);
+	}
+	if (field_name == "u")
+	{
+		return grammar::ObjSexEnding(obj->get_sex(), 2);
+	}
+	if (field_name == "w")
+	{
+		return grammar::ObjSexEnding(obj->get_sex(), 3);
+	}
+	if (field_name == "q")
+	{
+		return grammar::ObjSexEnding(obj->get_sex(), 4);
+	}
+	if (field_name == "y")
+	{
+		return grammar::ObjSexEnding(obj->get_sex(), 5);
+	}
+	if (field_name == "a")
+	{
+		return grammar::ObjSexEnding(obj->get_sex(), 6);
+	}
+	if (field_name == "r")
+	{
+		return grammar::ObjSexEnding(obj->get_sex(), 7);
+	}
+	if (field_name == "x")
+	{
+		return grammar::ObjSexEnding(obj->get_sex(), 8);
+	}
+	if (field_name == "h")
+	{
+		return grammar::InstrEnding(obj->get_sex());
 	}
 	return std::nullopt;
 }
@@ -3344,6 +3475,10 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		{
 			return sol::make_object(lua, GetObjName(handle));
 		}
+		if (key == "shortdesc")
+		{
+			return sol::make_object(lua, GetObjShortDescription(handle));
+		}
 		if (key == "names")
 		{
 			return BuildObjNamesView(lua, handle);
@@ -3605,6 +3740,12 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return BuildObjView(lua, ObjContains(handle, target), runtime);
 			}));
 		}
+		if (key == "objects")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
+				return BuildLiveObjCollection(lua, handle, runtime);
+			}));
+		}
 		if (key == "context")
 		{
 			const auto context = runtime.trigger ? runtime.trigger->context : 0;
@@ -3725,6 +3866,12 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		if (key == "name")
 		{
 			return sol::make_object(lua, GetRoomName(room));
+		}
+		if (key == "setName")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, room](sol::object, sol::object name) {
+				return SetRoomName(runtime, room, name);
+			}));
 		}
 		if (key == "sectorType")
 		{
