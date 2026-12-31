@@ -590,7 +590,7 @@ void Heartbeat::operator()(const int missed_pulses) {
 			pulse_number(), execution_time.count(), missed_pulses, last_trig_vnum);
 		mudlog(tmpbuf, LGH, kLvlImmortal, SYSLOG, true);
 	}
-	if (static_cast<double>(kOptUsec) / 1000000.0 < execution_time.count()) {
+	if (m_slow_pulses.empty() || m_slow_pulses.front().second.second.first < execution_time.count()) {
 		constexpr std::size_t kSlowPulsesKept = 3;
 		m_slow_pulses.emplace_front(label, PulseMeasurement::measurement_t(pulse_number(),
 			PulseMeasurement::date_value_t(execution_time.count(), time(nullptr))));

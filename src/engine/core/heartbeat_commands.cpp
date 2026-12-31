@@ -201,16 +201,13 @@ void ShowHeartbeatStats::execute(const CommandContext::shared_ptr &context,
 		   << "\r\n";
 	}
 
-	ss << "\tLongest pulse: ";
-	print_pulse(ss, heartbeat, stats.global_max());
-
-	ss << "\tLast slow pulses (longer than &W" << (static_cast<double>(kOptUsec) / 1000000.0) << "&n seconds):";
+	ss << "\tLongest pulses (the newest record first):";
 	if (heartbeat.slow_pulses().empty()) {
 		ss << " &W<none>&n" << "\r\n";
 	} else {
 		ss << "\r\n";
 		for (const auto &pulse : heartbeat.slow_pulses()) {
-			ss << "\t";
+			ss << "\tPulse ";
 			print_pulse(ss, heartbeat, pulse);
 		}
 	}
@@ -275,7 +272,7 @@ class CommandsHandler : public commands::AbstractCommandsHanler {
 void CommandsHandler::initialize() {
 	/*
 	* Commands:
-	* heartbeat stats general - General heartbeat stats: number of different steps, the longest and the last slow pulses
+	* heartbeat stats general - General heartbeat stats: number of different steps and the last three longest pulse records
 	* -- heartbeat stats pulses - General pulses stats: table of steps with their general stats.
 	* heartbeat stats steps <step number> - Stats for each step
 	*/
