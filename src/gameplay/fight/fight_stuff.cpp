@@ -707,7 +707,7 @@ void ChangeFighting(CharData *ch, int need_stop) {
 				if (j->GetEnemy() == k) {
 					act("Вы переключили внимание на $N3.", false, k, 0, j, kToChar);
 					act("$n переключил$u на вас!", false, k, 0, j, kToVict);
-					k->SetEnemy(j);
+					k->SetEnemy(j, false);
 					found = true;
 //					log("ChangeFighting Change victim %f", time.delta().count());
 					break;

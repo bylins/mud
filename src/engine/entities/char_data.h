@@ -374,7 +374,7 @@ class CharData : public ProtectedCharData {
 	void SetExtraAttack(EExtraAttack Attack, CharData *vict);
 
 	CharData *GetEnemy() const;
-	void SetEnemy(CharData *enemy);
+	void SetEnemy(CharData *enemy, bool remember_for_pursuit = true);
 	// Порядок, в котором персонаж взял нынешнюю цель: меньше -- раньше. Хватка строя по нему
 	// решает, кто держится первым ("кто дерется дольше").
 	unsigned long long GetEnemySince() const;
