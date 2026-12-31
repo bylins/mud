@@ -2713,6 +2713,10 @@ bool MoveObjToTarget(const LuaEntityHandle &handle, const sol::object &target)
 	}
 	if (container->get_type() == EObjType::kContainer)
 	{
+		if (obj->get_in_obj() == container)
+		{
+			return true;
+		}
 		for (auto *outer = container; outer; outer = outer->get_in_obj())
 		{
 			if (outer == obj)
