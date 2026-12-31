@@ -85,11 +85,6 @@ class ShowStepStats : public commands::utils::CommonCommand {
 			   << "&Y" << stats.global_max().second.second.first << "&n seconds." << "\r\n";
 		}
 
-		if (stats.global_min().second != BasePulseMeasurements::NO_VALUE) {
-			os << "\tFastest execution time was on pulse &Y" << stats.global_min().second.first << "&n: "
-			   << "&Y" << stats.global_min().second.second.first << "&n seconds." << "\r\n";
-		}
-
 		return os;
 	}
 };
@@ -169,6 +164,8 @@ class ShowHeartbeatStats : public commands::utils::CommonCommand {
 						 const arguments_t &arguments) override;
 
  private:
+	static void print_pulse(std::ostream &os, const Heartbeat &heartbeat,
+							const Heartbeat::PulseMeasurement::single_value_t &pulse);
 	static void print_steps(std::ostream &os, const Heartbeat &heartbeat, const Heartbeat::pulse_label_t &label);
 };
 
@@ -204,37 +201,37 @@ void ShowHeartbeatStats::execute(const CommandContext::shared_ptr &context,
 		   << "\r\n";
 	}
 
-	{
-		const auto &longest_pulse = stats.global_max();
-		ss << "\tLongest pulse: ";
-		if (longest_pulse.second != BasePulseMeasurements::NO_VALUE) {
-			ss << "&Y" << longest_pulse.second.first
-			   << "&n; duration: &Y" << longest_pulse.second.second.first
-			   << "&n seconds, time &Y" << asctime(localtime(&longest_pulse.second.second.second));
-			ss.seekp(-1, std::ios_base::end);
-			ss << "&n; steps:" << "\r\n";
-			print_steps(ss, heartbeat, longest_pulse.first);
-		} else {
-			ss << "&W<no value>&n" << "\r\n";
-		}
-	}
+	ss << "\tLongest pulse: ";
+	print_pulse(ss, heartbeat, stats.global_max());
 
-	{
-		const auto &shortest_pulse = stats.global_min();
-		ss << "\tShortest pulse: ";
-		if (shortest_pulse.second != BasePulseMeasurements::NO_VALUE) {
-			ss << "&Y" << shortest_pulse.second.first
-			   << "&n; duration: &Y" << shortest_pulse.second.second.first
-			   << "&n seconds, time &Y" << asctime(localtime(&shortest_pulse.second.second.second));
-			ss.seekp(-1, std::ios_base::end);
-			ss << "&n; steps:" << "\r\n";
-			print_steps(ss, heartbeat, shortest_pulse.first);
-		} else {
-			ss << "&W<no value>&n" << "\r\n";
+	ss << "\tLast slow pulses (longer than &W" << (static_cast<double>(kOptUsec) / 1000000.0) << "&n seconds):";
+	if (heartbeat.slow_pulses().empty()) {
+		ss << " &W<none>&n" << "\r\n";
+	} else {
+		ss << "\r\n";
+		for (const auto &pulse : heartbeat.slow_pulses()) {
+			ss << "\t";
+			print_pulse(ss, heartbeat, pulse);
 		}
 	}
 
 	send(context, ss.str());
+}
+
+void ShowHeartbeatStats::print_pulse(std::ostream &os,
+									 const Heartbeat &heartbeat,
+									 const Heartbeat::PulseMeasurement::single_value_t &pulse) {
+	if (pulse.second == BasePulseMeasurements::NO_VALUE) {
+		os << "&W<no value>&n" << "\r\n";
+		return;
+	}
+
+	os << "&Y" << pulse.second.first
+	   << "&n; duration: &Y" << pulse.second.second.first
+	   << "&n seconds, time &Y" << asctime(localtime(&pulse.second.second.second));
+	os.seekp(-1, std::ios_base::end);
+	os << "&n; steps:" << "\r\n";
+	print_steps(os, heartbeat, pulse.first);
 }
 
 void ShowHeartbeatStats::print_steps(std::ostream &os,
@@ -278,7 +275,7 @@ class CommandsHandler : public commands::AbstractCommandsHanler {
 void CommandsHandler::initialize() {
 	/*
 	* Commands:
-	* heartbeat stats general - General heartbeat stats: number of different steps, fastest, slowest pulses
+	* heartbeat stats general - General heartbeat stats: number of different steps, the longest and the last slow pulses
 	* -- heartbeat stats pulses - General pulses stats: table of steps with their general stats.
 	* heartbeat stats steps <step number> - Stats for each step
 	*/
