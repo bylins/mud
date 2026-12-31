@@ -4,11 +4,15 @@
 
 #include "lua_trigger_fixture.h"
 
+#include "engine/core/comm.h"
 #include "engine/entities/zone.h"
+#include "engine/network/descriptor_data.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/economics/currency_storage.h"
+#include "gameplay/mechanics/weather.h"
 #include "utils/parser_wrapper.h"
 
+#include <ctime>
 #include <string>
 
 // Lua API для переноса DG-триггеров: то, чего не хватало Lua по сравнению с DG.
@@ -110,29 +114,391 @@ TEST_F(LuaApiTest, CurrencyReadsAndChangesByDelta) {
 	EXPECT_EQ(RunScript("return ctx.owner:currency('kKuna') == ctx.owner:gold() and 1 or 0"), 1);
 }
 
-// DG %obj.put(<контейнер>)%.
-TEST_F(LuaApiTest, PutIntoContainerRejectsNonContainersAndCycles) {
+// DG %obj.put(<контейнер>)% через общий moveTo.
+TEST_F(LuaApiTest, MoveToContainerRejectsCyclesAndTreatsSameTargetAsNoop) {
 	auto *item = MakeObject();
 	auto *bag = MakeExtraObject();
 	auto *box = MakeExtraObject();
 	bag->set_type(EObjType::kContainer);
 	box->set_type(EObjType::kContainer);
+	item->set_weight(0);
+	bag->set_weight(0);
+	box->set_weight(0);
+	bag->set_val(0, 100000);
+	box->set_val(0, 100000);
 	const auto id = [](ObjData *obj) { return "mud.objById(" + std::to_string(obj->get_uid()) + ")"; };
 
 	EXPECT_EQ(RunScript("local item = " + id(item) + "\n"
-		"if item.putInto == nil then return 7 end\n"
-		"return item:putInto(" + id(bag) + ") and 1 or 0"), 1);
+		"if item.moveTo == nil then return 7 end\n"
+		"return item:moveTo(" + id(bag) + ") and 1 or 0"), 1);
 	EXPECT_EQ(item->get_in_obj(), bag);
 
-	// Не контейнер.
-	EXPECT_EQ(RunScript("return " + id(box) + ":putInto(" + id(item) + ") and 1 or 0"), 0);
-	// Сам в себя.
-	EXPECT_EQ(RunScript("return " + id(bag) + ":putInto(" + id(bag) + ") and 1 or 0"), 0);
+	// Тот же контейнер -- успешный no-op.
+	EXPECT_EQ(RunScript("return " + id(item) + ":moveTo(" + id(bag) + ") and 1 or 0"), 1);
+	EXPECT_EQ(item->get_in_obj(), bag);
 	// Кольцо: box в bag, затем bag в box.
-	EXPECT_EQ(RunScript("return " + id(box) + ":putInto(" + id(bag) + ") and 1 or 0"), 1);
-	EXPECT_EQ(RunScript("return " + id(bag) + ":putInto(" + id(box) + ") and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return " + id(box) + ":moveTo(" + id(bag) + ") and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return " + id(bag) + ":moveTo(" + id(box) + ") and 1 or 0"), 0);
 	EXPECT_EQ(box->get_in_obj(), bag);
 	EXPECT_EQ(bag->get_in_obj(), nullptr);
+}
+
+TEST_F(LuaApiTest, MoveToCharAndRoomUsesTakeFlag) {
+	MakeRoom();
+	owner_->in_room = top_of_world;
+	auto *takeable = MakeObject();
+	takeable->set_wear_flag(EWearFlag::kTake);
+	auto *floor_item = MakeExtraObject();
+	floor_item->set_wear_flags(0);
+	const auto id = [](ObjData *obj) { return "mud.objById(" + std::to_string(obj->get_uid()) + ")"; };
+
+	EXPECT_EQ(RunScript("return " + id(takeable) + ":moveTo(ctx.owner) and 1 or 0"), 1);
+	EXPECT_EQ(takeable->get_carried_by(), owner_.get());
+	EXPECT_EQ(RunScript("return " + id(floor_item) + ":moveTo(ctx.owner) and 1 or 0"), 1);
+	EXPECT_EQ(floor_item->get_in_room(), top_of_world);
+	EXPECT_EQ(floor_item->get_carried_by(), nullptr);
+
+	EXPECT_EQ(RunScript("return " + id(takeable) + ":moveTo(931001) and 1 or 0"), 1);
+	EXPECT_EQ(takeable->get_in_room(), top_of_world);
+	EXPECT_EQ(takeable->get_carried_by(), nullptr);
+	EXPECT_EQ(RunScript("return " + id(takeable) + ":moveTo(999999) and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return " + id(takeable) + ":moveTo(nil) and 1 or 0"), 0);
+}
+
+TEST_F(LuaApiTest, LoadObjTargetsAndLimits) {
+	auto *room = MakeRoom();
+	owner_->in_room = top_of_world;
+	const bool added_zone = zone_table.empty();
+	if (added_zone) {
+		zone_table.emplace_back();
+		zone_table.back().vnum = 9311;
+	}
+	MakeObject();
+
+	constexpr ObjVnum kTakeableVnum = 921102;
+	constexpr ObjVnum kFloorVnum = 921103;
+	auto ensure_prototype = [](ObjVnum vnum, bool takeable) {
+		auto rnum = obj_proto.get_rnum(vnum);
+		if (rnum == kNothing) {
+			auto prototype = std::make_shared<CObjectPrototype>(vnum);
+			if (takeable) {
+				prototype->set_wear_flag(EWearFlag::kTake);
+			}
+			prototype->set_max_in_world(-1);
+			rnum = static_cast<ObjRnum>(obj_proto.add(prototype, vnum));
+		}
+		EXPECT_GT(rnum, 0);
+		return rnum;
+	};
+	const auto takeable_rnum = ensure_prototype(kTakeableVnum, true);
+	const auto floor_rnum = ensure_prototype(kFloorVnum, false);
+	ASSERT_GT(takeable_rnum, 0);
+	ASSERT_GT(floor_rnum, 0);
+	auto base = world_objects.create_raw_from_prototype_by_rnum(takeable_rnum);
+	ASSERT_TRUE(base);
+	extra_objects_.push_back(base);
+	EXPECT_EQ(obj_proto.actual_count(takeable_rnum), 1);
+
+	EXPECT_EQ(RunScript("return mud.loadObj(921102, 931001, { maxInWorld = 1 }) == nil and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("local o = mud.loadObj(921102, 931001, { maxInWorld = 2 })\n"
+		"if o == nil or o.roomVnum ~= 931001 then return 0 end\n"
+		"o:purge()\n"
+		"return 1"), 1);
+	EXPECT_EQ(RunScript("local o = mud.loadObj(921103, ctx.owner, { maxInWorld = 1000 })\n"
+		"if o == nil or o.carriedBy ~= nil or o.roomVnum ~= 931001 then return 0 end\n"
+		"o:purge()\n"
+		"return 1"), 1);
+	EXPECT_EQ(RunScript("return mud.loadObj(921102, 931001, { maxInWorld = 0 }) == nil and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.loadObj(921102, 931001, { chance = 0 }) == nil and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("local o = mud.loadObj(921102, ctx.owner)\n"
+		"if o == nil or o.carriedBy == nil or o.carriedBy.uid ~= ctx.owner.uid then return 0 end\n"
+		"o:purge()\n"
+		"return 1"), 1);
+	EXPECT_EQ(room->vnum, 931001);
+	if (added_zone) {
+		zone_table.pop_back();
+	}
+}
+
+TEST_F(LuaApiTest, TeleportCharactersMovesOwnerToDestination) {
+	auto *first_room = MakeRoom();
+	owner_->in_room = top_of_world;
+	first_room->people.push_front(owner_.get());
+	const bool added_zone = zone_table.empty();
+	if (added_zone) {
+		zone_table.emplace_back();
+		zone_table.back().vnum = 9312;
+	}
+
+	auto *second_room = new RoomData();
+	second_room->vnum = 931002;
+	world.push_back(second_room);
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+
+	EXPECT_EQ(RunScript("return mud.room(931001):teleportCharacters(ctx.owner, 931002) and 1 or 0"), 1);
+	EXPECT_EQ(owner_->in_room, top_of_world);
+	EXPECT_EQ(world[owner_->in_room]->vnum, 931002);
+	EXPECT_EQ(RunScript("return mud.room(931002):teleportCharacters(ctx.owner, 999999) and 1 or 0"), 0);
+	EXPECT_EQ(owner_->in_room, top_of_world);
+
+	second_room->people.remove(owner_.get());
+	owner_->in_room = kNowhere;
+	world.pop_back();
+	delete second_room;
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+	if (added_zone) {
+		zone_table.pop_back();
+	}
+}
+
+TEST_F(LuaApiTest, TeleportCharactersCanMoveFollowers) {
+	auto *first_room = MakeRoom();
+	const auto first_rnum = top_of_world;
+	owner_->in_room = first_rnum;
+	first_room->people.push_front(owner_.get());
+	actor_->in_room = first_rnum;
+	first_room->people.push_front(actor_.get());
+	actor_->set_master(owner_.get());
+	owner_->followers.push_back(actor_.get());
+	const bool added_zone = zone_table.empty();
+	if (added_zone) {
+		zone_table.emplace_back();
+		zone_table.back().vnum = 9312;
+	}
+
+	auto *second_room = new RoomData();
+	second_room->vnum = 931002;
+	world.push_back(second_room);
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+	const auto second_rnum = top_of_world;
+
+	EXPECT_EQ(RunScript("return mud.room(931001):teleportCharacters(ctx.owner, 931002) and 1 or 0"), 1);
+	EXPECT_EQ(owner_->in_room, second_rnum);
+	EXPECT_EQ(actor_->in_room, first_rnum);
+	EXPECT_EQ(RunScript("return mud.room(931002):teleportCharacters(ctx.owner, 931001) and 1 or 0"), 1);
+	EXPECT_EQ(owner_->in_room, first_rnum);
+	EXPECT_EQ(RunScript("return mud.room(931001):teleportCharacters(ctx.owner, 931002, { followers = true }) and 1 or 0"), 1);
+	EXPECT_EQ(owner_->in_room, second_rnum);
+	EXPECT_EQ(actor_->in_room, second_rnum);
+
+	owner_->followers.clear();
+	actor_->set_master(nullptr);
+	second_room->people.clear();
+	owner_->in_room = kNowhere;
+	actor_->in_room = kNowhere;
+	world.pop_back();
+	delete second_room;
+	top_of_world = first_rnum;
+	if (added_zone) {
+		zone_table.pop_back();
+	}
+}
+
+TEST_F(LuaApiTest, FindMobsAndObjsReturnAllLiveByVnum) {
+	MakeObject();
+	MakeExtraObject();
+	const auto object_id = object_->get_uid();
+	const auto extra_id = extra_objects_.back()->get_uid();
+
+	EXPECT_EQ(RunScript(
+		"local list = mud.findMobs(911001)\n"
+		"if #list ~= 2 then return 1 end\n"
+		"local a, b = list[1].uid, list[2].uid\n"
+		"if (a == 911001 and b == 911002) or (a == 911002 and b == 911001) then return 1 end\n"
+		"return 0"), 1);
+	EXPECT_EQ(RunScript(
+		"local list = mud.findObjs(921001)\n"
+		"if #list ~= 2 then return 1 end\n"
+		"local a, b = list[1].id, list[2].id\n"
+		"if (a == " + std::to_string(object_id) + " and b == " + std::to_string(extra_id)
+		+ ") or (a == " + std::to_string(extra_id) + " and b == " + std::to_string(object_id)
+		+ ") then return 1 end\n"
+		"return 0"), 1);
+	EXPECT_EQ(RunScript("return #mud.findMobs(999999) == 0 and #mud.findObjs(999999) == 0 and 1 or 0"), 1);
+}
+
+TEST_F(LuaApiTest, FindPlayerByNameHonorsLinkdropFlag) {
+	MakeRoom();
+	auto player = std::make_shared<CharData>();
+	player->player_specials = std::make_shared<player_special_data>();
+	player->set_uid(911004);
+	player->in_room = top_of_world;
+	player->set_name("looker");
+	character_list.push_front(player);
+	chardata_by_uid[player->get_uid()] = player.get();
+
+	DescriptorData *saved_descriptors = descriptor_list;
+	DescriptorData descriptor;
+	descriptor.state = EConState::kPlaying;
+	descriptor.character = player;
+	descriptor.next = descriptor_list;
+	descriptor_list = &descriptor;
+
+	EXPECT_EQ(RunScript("local p = mud.findPlayer('looker')\n"
+		"return p and p.uid == 911004 and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("local p = mud.findPlayer('looker', true)\n"
+		"return p and p.uid == 911004 and 1 or 0"), 1);
+
+	descriptor_list = saved_descriptors;
+	EXPECT_EQ(RunScript("return mud.findPlayer('looker') == nil and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("local p = mud.findPlayer('looker', true)\n"
+		"return p and p.uid == 911004 and 1 or 0"), 1);
+
+	character_list.remove(player.get());
+	chardata_by_uid.erase(player->get_uid());
+}
+
+TEST_F(LuaApiTest, WeatherFieldsAndSetterUpdateOnlyPassedValues) {
+	const Weather saved = weather_info;
+	weather_info.temperature = 11;
+	weather_info.pressure = 1000;
+	weather_info.change = 2;
+	weather_info.sky = kSkyCloudy;
+	weather_info.sunlight = kSunLight;
+	weather_info.moon_day = 4;
+	weather_info.season = ESeason::kAutumn;
+	weather_info.weather_type = kWeatherLightrain | kWeatherBigwind;
+	weather_info.rainlevel = 12;
+	weather_info.snowlevel = 22;
+	weather_info.icelevel = 32;
+	const auto weather_type = std::to_string(weather_info.weather_type);
+
+	EXPECT_EQ(RunScript(
+		"local w = mud.weather()\n"
+		"if w.temperature ~= 11 or w.pressure ~= 1000 or w.change ~= 2 then return 1 end\n"
+		"if w.sky ~= 1 or w.sunlight ~= 3 or w.moonDay ~= 4 then return 2 end\n"
+		"if w.season ~= 3 or w.weatherType ~= " + weather_type + " then return 3 end\n"
+		"if w.seasonName ~= 'осень' or w.sunlightName ~= 'день' or w.weatherTypeText ~= 'cl' then return 4 end\n"
+		"if w.rainlevel ~= 12 or w.snowlevel ~= 22 or w.icelevel ~= 32 then return 5 end\n"
+		"return 1"), 1);
+
+	EXPECT_EQ(RunScript("return mud.setWeather({ temperature = 25, rainlevel = 50 }) and 1 or 0"), 1);
+	EXPECT_EQ(weather_info.temperature, 25);
+	EXPECT_EQ(weather_info.rainlevel, 50);
+	EXPECT_EQ(weather_info.pressure, 1000);
+
+	EXPECT_EQ(RunScript("return mud.setWeather({ temperature = 99, sky = 9 }) and 1 or 0"), 0);
+	EXPECT_EQ(weather_info.temperature, 25);
+	EXPECT_EQ(weather_info.sky, kSkyCloudy);
+
+	weather_info = saved;
+}
+
+TEST_F(LuaApiTest, RoomWeatherUsesLocalOverride) {
+	auto *room = MakeRoom();
+	owner_->in_room = top_of_world;
+	const Weather saved_weather = weather_info;
+	const WeatherControl saved_room_weather = room->weather;
+
+	weather_info.sky = kSkyCloudy;
+	weather_info.weather_type = kWeatherLightrain;
+	room->weather.duration = 0;
+	room->weather.sky = kSkyLightning;
+	room->weather.weather_type = kWeatherBigwind;
+	room->weather.rainlevel = 7;
+	room->weather.snowlevel = 8;
+	room->weather.icelevel = 9;
+	const auto global_type = std::to_string(weather_info.weather_type);
+	const auto room_type = std::to_string(room->weather.weather_type);
+
+	EXPECT_EQ(RunScript(
+		"local w = mud.room(931001):weather()\n"
+		"if w.duration ~= 0 or w.sky ~= 1 or w.weatherType ~= " + global_type + " then return 1 end\n"
+		"if w.rainlevel ~= 7 or w.snowlevel ~= 8 or w.icelevel ~= 9 then return 2 end\n"
+		"return 1"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):setWeather({ sky = 2, duration = 4 }) and 1 or 0"), 1);
+	EXPECT_EQ(room->weather.sky, kSkyRaining);
+	EXPECT_EQ(room->weather.duration, 4);
+	EXPECT_EQ(RunScript(
+		"local w = mud.room(931001):weather()\n"
+		"if w.sky ~= 2 or w.duration ~= 4 or w.weatherType ~= " + room_type + " then return 1 end\n"
+		"return 1"), 1);
+
+	EXPECT_EQ(RunScript("return mud.room(931001):setWeather({ duration = 9, sky = 9 }) and 1 or 0"), 0);
+	EXPECT_EQ(room->weather.duration, 4);
+	EXPECT_EQ(room->weather.sky, kSkyRaining);
+	EXPECT_EQ(RunScript("return mud.room(931001):setWeather({ duration = 0 }) and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.room(931001):weather().sky"), weather_info.sky);
+
+	weather_info = saved_weather;
+	room->weather = saved_room_weather;
+}
+
+TEST_F(LuaApiTest, RandomItemSplitWordsAndFindCommand) {
+	EXPECT_EQ(RunScript("return mud.randomItem({ 'only' }) == 'only' and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.randomItem({}) == nil and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.randomItem('not a table') == nil and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("local w = mud.splitWords('  один   два ')\n"
+		"return (#w == 2 and w[1] == 'один' and w[2] == 'два') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.splitWords({}) == nil and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.findCommand('look') == 'look' and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.findCommand('') == nil and 1 or 0"), 1);
+}
+
+TEST_F(LuaApiTest, RealTimeReturnsLocalCalendarFields) {
+	const std::time_t timestamp = 1700000000;
+	std::tm expected{};
+	const std::tm *local = std::localtime(&timestamp);
+	ASSERT_NE(local, nullptr);
+	expected = *local;
+
+	EXPECT_EQ(RunScript(
+		"local r = mud.realTime(1700000000)\n"
+		"if r.year ~= " + std::to_string(expected.tm_year + 1900) + " then return 1 end\n"
+		"if r.month ~= " + std::to_string(expected.tm_mon + 1) + " or r.day ~= "
+		+ std::to_string(expected.tm_mday) + " then return 2 end\n"
+		"if r.hour ~= " + std::to_string(expected.tm_hour) + " or r.minute ~= "
+		+ std::to_string(expected.tm_min) + " or r.second ~= " + std::to_string(expected.tm_sec) + " then return 3 end\n"
+		"if r.wday ~= " + std::to_string(expected.tm_wday) + " or r.yday ~= "
+		+ std::to_string(expected.tm_yday + 1) + " then return 4 end\n"
+		"if r.unix ~= 1700000000 or r.exact ~= 1700000000000 then return 5 end\n"
+		"return 1"), 1);
+	EXPECT_EQ(RunScript("return type(mud.date('exact')) == 'string' and tonumber(mud.date('exact')) ~= nil and 1 or 0"), 1);
+}
+
+TEST_F(LuaApiTest, ObjectNameAliasAndRoomForCarriedAndWornItems) {
+	auto *room = MakeRoom();
+	owner_->in_room = top_of_world;
+	auto *item = MakeObject();
+	item->set_short_description("короткое описание");
+	item->set_aliases("нож острый");
+	const auto id = "mud.objById(" + std::to_string(item->get_uid()) + ")";
+
+	EXPECT_EQ(RunScript("local o = " + id + "\n"
+		"return (o.name == 'нож острый' and o.shortdesc == 'короткое описание' and o.alias == 'нож.острый') and 1 or 0"), 1);
+
+	item->set_carried_by(owner_.get());
+	EXPECT_EQ(RunScript("local o = " + id + "\n"
+		"return (o.roomVnum == 931001 and o.room and o.room.vnum == 931001) and 1 or 0"), 1);
+	item->set_carried_by(nullptr);
+	item->set_worn_by(owner_.get());
+	EXPECT_EQ(RunScript("local o = " + id + "\n"
+		"return (o.roomVnum == 931001 and o.room and o.room.vnum == 931001) and 1 or 0"), 1);
+	item->set_worn_by(nullptr);
+	EXPECT_EQ(room->vnum, 931001);
+}
+
+TEST_F(LuaApiTest, ObjectScalarFieldsMatchSetters) {
+	auto *item = MakeObject();
+	item->set_cost(123);
+	item->set_timer(45);
+	item->set_current_durability(67);
+	item->set_rent_off(89);
+	item->set_rent_on(90);
+	item->set_crafter_uid(static_cast<int>(owner_->get_uid()));
+	const auto id = "mud.objById(" + std::to_string(item->get_uid()) + ")";
+
+	EXPECT_EQ(RunScript("local o = " + id + "\n"
+		"return (o.cost == 123 and o.timer == 45 and o.currentDurability == 67"
+		" and o.rent == 89 and o.rentEq == 90 and o.maker == 911001) and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("local o = " + id + "\n"
+		"return o:setCost(321) and o:setTimer(54) and o:setCurrentDurability(76)"
+		" and o:setRent(98) and o:setRentEq(109) and 1 or 0"), 1);
+	EXPECT_EQ(item->get_cost(), 321);
+	EXPECT_EQ(item->get_timer(), 54);
+	EXPECT_EQ(item->get_current_durability(), 76);
+	EXPECT_EQ(item->get_rent_off(), 98);
+	EXPECT_EQ(item->get_rent_on(), 109);
 }
 
 // DG %obj.type% и %obj.owner%/%obj.owner(uid)%.

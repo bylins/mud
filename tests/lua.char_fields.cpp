@@ -206,7 +206,38 @@ TEST_F(LuaCharFieldsTest, SpellTypeAndCount) {
 	GET_SPELL_MEM(owner_.get(), ESpell::kArmor) = 3;
 	EXPECT_EQ(RunScript("return ctx.owner:spellType(" + spell + ")"), static_cast<int>(ESpellType::kKnow));
 	EXPECT_EQ(RunScript("return ctx.owner:spellCount(" + spell + ")"), 3);
+	EXPECT_EQ(RunScript("return ctx.owner:spellAdd(" + spell + ", 100)"), 50);
+	EXPECT_EQ(RunScript("return ctx.owner:spellAdd(" + spell + ", -3)"), 47);
+	EXPECT_EQ(RunScript("return ctx.owner:spellAdd(" + spell + ", -100)"), 0);
+	EXPECT_EQ(RunScript("return ctx.owner:spellAdd(-1, 1) == nil and 1 or 0"), 1);
 	EXPECT_EQ(RunScript("return ctx.owner:spellType(-1) == nil and 1 or 0"), 1);
+}
+
+TEST_F(LuaCharFieldsTest, DirectSettersRespectNpcAndPlayerRestrictions) {
+	auto *player = MakePlayer();
+	owner_->set_max_hit(100);
+	player->set_max_hit(100);
+
+	EXPECT_EQ(RunScript("return ctx.owner:setMaxHp(150) and ctx.owner.maxHp == 150 and 1 or 0"), 1);
+	EXPECT_EQ(owner_->get_max_hit(), 150);
+	EXPECT_EQ(RunPlayerScript("return ctx.victim:setMaxHp(200) and 1 or 0"), 0);
+	EXPECT_EQ(player->get_max_hit(), 100);
+
+	EXPECT_EQ(RunPlayerScript("return ctx.victim:setMaxHpAdd(7) and ctx.victim.maxHpAdd == 7 and 1 or 0"), 1);
+	EXPECT_EQ(player->get_hit_add(), 7);
+	EXPECT_EQ(RunPlayerScript("return ctx.victim:setMaxMoveAdd(4) and ctx.victim.maxMoveAdd == 4 and 1 or 0"), 1);
+	EXPECT_EQ(player->get_move_add(), 4);
+
+	EXPECT_EQ(RunPlayerScript("return ctx.victim:setSizeAdd(5) == false and 1 or 0"), 1);
+	EXPECT_EQ(RunPlayerScript("return ctx.victim:setDescription('x') == false and 1 or 0"), 1);
+	EXPECT_EQ(RunPlayerScript("return ctx.victim:setName('x') == false and 1 or 0"), 1);
+	EXPECT_EQ(RunPlayerScript("return ctx.victim:setCastSuccess(5) == false and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return ctx.owner:setMana(10) == false and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return ctx.owner:setLoadRoom(931001) == nil and 1 or 0"), 1);
+
+	player->mem_queue.stored = 0;
+	EXPECT_EQ(RunPlayerScript("return ctx.victim:setMana(12) and ctx.victim.mana == 12 and 1 or 0"), 1);
+	EXPECT_EQ(player->mem_queue.stored, 12);
 }
 
 TEST_F(LuaCharFieldsTest, SpellTempRejectsBadArguments) {
