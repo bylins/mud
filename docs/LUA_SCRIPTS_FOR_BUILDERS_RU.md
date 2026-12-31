@@ -4,7 +4,7 @@
 
 Lua-поддержка сейчас является прототипом. Реализация выбирается опцией `lua_backend` (`luajit` по умолчанию, `lua51`, `lua52`, `lua53`, `lua54`), а способ её получения — опцией `lua` (`auto`, `system`, `builtin` или `disabled`), например `-Dlua_backend=luajit -Dlua=builtin`. При `-Dlua=disabled` Lua-триггеры не исполняются, а DG-триггеры читаются как раньше.
 
-**Безопасность:** глобалы `os`, `io`, `debug`, `package` и `require` намеренно отключены. Для реального календарного времени используйте `mud.date("%j")`, `mud.date("*t")`, `mud.date("exact")` и т.п. (не os.date).
+**Безопасность:** глобалы `os`, `io`, `debug`, `package` и `require` намеренно отключены. Для реального календарного времени используйте `mud.realTime()`.
 
 ## Формат триггера в legacy world-файлах
 
@@ -57,15 +57,15 @@ Lua-триггер можно писать как обычное тело фун
 
 ## Кодировка
 
-World-файлы в проекте исторически лежат в KOI8-R. Если Lua-код содержит русский текст, команды или алиасы предметов, сохраняйте файл в той же кодировке, что и остальные world-файлы.
+World-файлы в проекте хранятся в UTF-8. Если Lua-код содержит русский текст, команды или алиасы предметов, сохраняйте его в UTF-8.
 
-Для команд через `force` безопаснее использовать ASCII-команды:
+Для команд через `force` можно использовать ASCII-команды:
 
 ```lua
 mud.force(ctx.owner, "give all " .. ctx.actor.name)
 ```
 
-Русский вариант тоже может работать, но он зависит от кодировки строки:
+Русский вариант тоже работает:
 
 ```lua
 mud.force(ctx.owner, "дать все " .. ctx.actor.name)
@@ -153,7 +153,7 @@ return function(ctx)
     return false
   end
 
-  local obj = mud.loadObjToChar(2210, ctx.owner)
+  local obj = mud.loadObj(2210, ctx.owner)
   if obj then
     mud.force(ctx.owner, "give all " .. ctx.actor.name)
   end
@@ -167,8 +167,6 @@ end
 ```lua
 mud.force(ctx.owner, "give bow " .. ctx.actor.name)
 ```
-
-Для русских alias строка должна быть в KOI8-R.
 
 ### Загрузить моба или предмет в комнату
 
@@ -254,7 +252,8 @@ end
 | `ctx.target` | Obj или nil | Второй предмет события act (DG `%target%`). |
 | `ctx.room` | Room или nil | Комната владельца/события. |
 | `ctx.command` | string | Команда для command-триггеров. |
-| `ctx.argument` | string | Аргументы команды. |
+| `ctx.argument` | table | Аргументы команды, разбитые по словам (массив с индексацией с 1). |
+| `ctx.argumentString` | string | Исходная строка аргументов команды целиком. |
 | `ctx.speech` | string | Текст речи для speech-триггеров. |
 | `ctx.direction` | string | Направление для move/door-событий. |
 | `ctx.damageAmount` | number | Величина урона для damage-событий. |
@@ -319,7 +318,7 @@ end
 | `tgTarget` | `ctx.target` |
 | `tgRoom` | `ctx.room` |
 | `tgCommand` | `ctx.command` |
-| `tgArgument` | `ctx.argument` |
+| `tgArgument` | `ctx.argument` (таблица слов) |
 | `tgSpeech` | `ctx.speech` |
 | `tgDirection` | `ctx.direction` |
 | `tgDamageAmount` | `ctx.damageAmount` |
@@ -349,32 +348,45 @@ end
 | `mud.random(m, n)` | number | Случайное число от `m` до `n` включительно; при ошибке возвращает 0. Аналог DG `%number.range(m,n)%`. |
 | `mud.roll(count, sides)` | number | Бросок `count` кубиков по `sides` граней. Ограничения: до 1000 кубиков и до 1000000 граней. |
 | `mud.percent(chance)` | bool | Проверка процента от 1 до 100. |
+| `mud.randomItem(items)` | любой или nil | Случайный элемент массива/таблицы с числовыми ключами. Для пустой таблицы или не-таблицы возвращает `nil`. |
+
+Строковые помощники:
+
+| Вызов | Возврат | Описание |
+| --- | --- | --- |
+| `mud.splitWords(text)` | table | Разбивает строку по пробельным символам на массив слов. Для не-строки возвращает `nil`. |
+| `mud.findCommand(text)` | string или nil | Полная MUD-команда, для которой `text` является началом/аббревиатурой; DG-аналог `var.mudcommand`. |
 
 ### Поиск и счетчики
 
 | Вызов | Возврат | Описание |
 | --- | --- | --- |
-| `mud.charByUid(uid)` | Char или nil | Находит персонажа по UID. |
-| `mud.objById(id)` | Obj или nil | Находит объект по runtime id. |
+| `mud.charByUid(uid)` | Char или nil | Находит персонажа по числовому UID: `ch.uid`, `obj.maker`, `obj:owner()`. |
+| `mud.objById(id)` | Obj или nil | Находит объект по числовому runtime id из `obj.id`. |
 | `mud.getUid(entity)` | string или nil | Возвращает типизированный UID персонажа, предмета или комнаты. Пригоден для передачи через `ctx.args` и `ctx.out`. |
-| `mud.whatIs(uid)` | string или nil | Тип по UID: `char`, `obj` или `room`. Не проверяет, существует ли ещё сущность. |
-| `mud.resolveUid(uid)` | Char, Obj, Room или nil | Восстанавливает представление сущности по UID; `nil`, если сущность уже удалена или UID неверный. |
+| `mud.whatIs(uid)` | string или nil | Тип по типизированной строке UID: `char`, `obj` или `room`. Не проверяет, существует ли ещё сущность. |
+| `mud.resolveUid(uid)` | Char, Obj, Room или nil | Восстанавливает представление сущности по типизированной строке UID из `mud.getUid`; `nil`, если сущность уже удалена или UID неверный. |
 | `mud.isChar(entity)` | bool | `true`, если `entity` — представление персонажа (моба или игрока). |
 | `mud.isObj(entity)` | bool | `true`, если `entity` — представление предмета. |
 | `mud.isRoom(entity)` | bool | `true`, если `entity` — представление комнаты. |
 | `mud.findMob(vnum)` | Char или nil | Находит первого live-моба по VNUM. Lua-замена `calcuid ... mob`. |
+| `mud.findMobs(vnum)` | table | Массив всех live-мобов с указанным VNUM (аналог `calcuidall ... mob`). |
 | `mud.findObj(vnum)` | Obj или nil | Находит первый live-объект по VNUM. Lua-замена `calcuid ... obj`. |
+| `mud.findObjs(vnum)` | table | Массив всех live-объектов с указанным VNUM (аналог `calcuidall ... obj`). |
+| `mud.findPlayer(name [, includeLinkdrop])` | Char или nil | Находит игрока по имени. Без флага — только онлайн; `true` включает linkdrop-игроков. Аналог `charuid`/`charuidall`. |
 | `mud.mobCount(vnum)` | number | Сколько мобов данного VNUM сейчас в мире. |
 | `mud.objCount(vnum)` | number | Сколько объектов данного VNUM сейчас в мире. |
 | `mud.world.curobjCount(vnum)` | number | DG-семантика `%world.curobjs%`: текущий count объекта, но для stable/unlimited timer объектов возвращает 0. |
 | `mud.world.gameobjCount(vnum)` | number | DG-семантика `%world.gameobs%`/`%world.gameobjs%`: считает игровые экземпляры, для обычных takeable не-quest предметов учитывает parent-прототип. |
 | `mud.world.maxobjCount(vnum)` | number | DG-семантика `%world.maxobj%`: MIW объекта, для unlimited возвращает `9999999`. |
+| `mud.world.runestoneVnums()` | table | Массив VNUM комнат с рунными камнями для врат, DG `%world.runestonevnums%`. |
+| `mud.world.runestoneNames()` | table | Массив названий рунных камней, DG `%world.runestonenames%`. |
 | `mud.world.set(context, name, value)` | bool | Lua-only world-переменная в явном целочисленном context. Значения: string, number, boolean; string-значения приводятся к нижнему регистру. |
 | `mud.world.get(context, name [, default])` | string или default/nil | Читает Lua-only world-переменную. При невалидном context/name возвращает nil. |
 | `mud.world.delete(context, name)` | bool | Удаляет Lua-only world-переменную. |
 | `mud.world.clearContext(context)` | bool | Удаляет все Lua-only world-переменные указанного ненулевого context. Context `0` отклоняется. |
 
-`mud.getUid` возвращает строку с типизированным UID в формате DG: служебный символ типа плюс номер. Для комнат используется VNUM, а не RNUM. Не собирайте такой UID вручную — получайте его через `mud.getUid`. `mud.whatIs` определяет тип только по префиксу и не ищет сущность, поэтому тип сохраняется и после её удаления; `mud.resolveUid` ищет живую сущность и возвращает `nil`, если её уже нет. Это удобно для передачи сущностей через `ctx.args` и `ctx.out` в `mud.exec` и `mud.run`.
+`mud.getUid` возвращает строку с типизированным UID в формате DG: служебный символ типа плюс номер. Для комнат используется VNUM, а не RNUM. Не собирайте такой UID вручную — получайте его через `mud.getUid`. `mud.whatIs` определяет тип только по префиксу и не ищет сущность, поэтому тип сохраняется и после её удаления; `mud.resolveUid` ищет живую сущность и возвращает `nil`, если её уже нет. Это удобно для передачи сущностей через `ctx.args` и `ctx.out` в `mud.exec` и `mud.run`. Числовые UID `ch.uid`, `obj.maker`, `obj:owner()` — отдельный формат: для них есть `mud.charByUid`, а `mud.resolveUid` их не принимает.
 
 Для готового представления тип можно проверить без разбора UID: `mud.isChar(entity)`, `mud.isObj(entity)`, `mud.isRoom(entity)`. Эти проверки принимают только таблицы-представления; для UID-строки используйте `mud.whatIs`.
 
@@ -418,11 +430,13 @@ local owned = mud.dg.get(CTX, "имя", ctx.room)
 | `mud.createDungeon({vnum1, vnum2, ...})` | table или nil | Комплекс из нескольких подземелий, как DG `%world.createdungeon(z1 z2 ...)%`: таблица VNUM копий в том же порядке или `nil`. |
 | `mud.canLoadObj(vnum)` | bool | Можно ли загрузить предмет с учётом лимита в мире (MIW), как DG `%world.CanBeLoaded(vnum)%`. Предмет без лимита — `true`. Служебный прототип и несуществующий VNUM — `false` и строка в лог скрипта. |
 | `mud.time()` | table | `{ hour, day, month, year }` (игровое время). |
-| `mud.date(fmt [, ts])` | string или table | Реальное календарное время (безопасный аналог os.date). `mud.date("%j")` — день года строкой, `mud.date("*t")` — таблица {year,month,day,...,yday}, `mud.date("exact")` — DG-аналог `%date.exact%`, миллисекунды Unix epoch строкой. |
-| `mud.weather()` | table | Данные погоды. |
+| `mud.date(fmt [, ts])` | string или table | Форматирование реального времени (безопасный аналог os.date). `mud.date("exact")` — DG-аналог `%date.exact%`, миллисекунды Unix epoch строкой; `mud.date("%j")` — день года, `mud.date("*t")` — таблица даты. Для таблицы полей используйте `mud.realTime()`. |
+| `mud.realTime([ts])` | table | Реальное время по локальному календарю: `year`, `month`, `day`, `hour`, `minute`, `second`, `wday` (0 — воскресенье), `yday`, `unix` (секунды), `exact` (миллисекунды). Необязательный `ts` — Unix-время в секундах. |
+| `mud.weather()` | table | Глобальная погода. Поля: `temperature`, `pressure`, `change`, `sky`, `sunlight`, `moonDay`, `season`, `weatherType`, `rainlevel`, `snowlevel`, `icelevel`, `seasonName`, `sunlightName`, `weatherTypeText`. |
+| `mud.setWeather(fields)` | bool | Меняет только переданные поля глобальной погоды (`temperature`, `pressure`, `change`, `sky` 0..3, `sunlight` 1..4, `moonDay` 0..27, `season` 0..3, `weatherType` 0..4095, `rainlevel` 0..80, `snowlevel` 0..120, `icelevel` 0..100). Неверное значение → `false`, изменения не применяются. |
 
 Поля `mud.zone(vnum)`: `vnum`, `name`, `top`, `age`, `lifespan`, `resetMode`, `used`, `locked`, `underConstruction`,
-`copyFrom`, `entrance`.
+`copyFrom`, `entrance`, `firstVnum`, `lastVnum`.
 
 Подземелья и персонажи зоны:
 
@@ -431,6 +445,10 @@ local owned = mud.dg.get(CTX, "имя", ctx.room)
 | `zone.copyFrom` | number | VNUM зоны-оригинала, если зона — копия-подземелье; `0` — обычная зона. DG `%world.isdungeon(z)%`. |
 | `zone.entrance` | number | VNUM комнаты-входа в зону. DG `%world.zoneentrance(z)%`. |
 | `zone:chars()` | table | Массив Char: игроки и чармисы в комнатах зоны. Мобы и бессмертные в инвизе не попадают. DG `%world.zonechar(z)%`. |
+| `zone:players()` | table | Массив онлайн-игроков в зоне. Бессмертные в инвизе не попадают. DG `%world.zonepc(z)%`. |
+| `zone:mobs()` | table | Массив обычных NPC в комнатах зоны, без чармисов. DG `%world.zonenpc(z)%`. |
+| `zone:all()` | table | Все персонажи в комнатах зоны, включая бессмертных в инвизе. DG `%world.zoneall(z)%`. |
+| `zone:reset()` | bool | Вызывает ресет зоны, как DG `%world.zreset(vnum)%`. |
 | `zone:recalc(remort, level, difficulty)` | bool | Пересчитывает мобов подземелья под группу, очищает комнаты зоны (игроки уходят в свою комнату постоя) и делает репоп. DG `%world.recalczone(z, remort, level, difficulty)%`. Только для созданного подземелья: у зоны с VNUM от 30000 без копии (`copyFrom == 0`) — `false`. |
 | `zone:deleteDungeon()` | bool | Удаляет подземелье: зона снова свободна для новой копии. DG `%world.deletedungeon(z)%`. `false` для обычной зоны. |
 
@@ -447,8 +465,8 @@ local owned = mud.dg.get(CTX, "имя", ctx.room)
 local copy = mud.createDungeon(207)
 if copy then
   local zone = mud.zone(copy)
-  zone:recalc(ctx.actor.remort, ctx.actor:level(), 1)
-  ctx.room:wteleport(ctx.actor, zone.entrance)
+  zone:recalc(ctx.actor.remort, ctx.actor.level, 1)
+  ctx.room:teleportCharacters(ctx.actor, zone.entrance)
 end
 ```
 
@@ -470,15 +488,16 @@ local elapsed = tonumber(mud.date("exact")) - t1
 mud.log("время выполнения " .. elapsed .. " миллисекунд")
 ```
 
-Поля `mud.weather()`: `temperature`, `pressure`, `change`, `sky`, `sunlight`, `moonDay`, `season`, `weatherType`, `rainlevel`, `snowlevel`, `icelevel`.
+Поля `mud.weather()`: `temperature`, `pressure`, `change`, `sky`, `sunlight`, `moonDay`, `season`, `weatherType`, `rainlevel`, `snowlevel`, `icelevel`, `seasonName`, `sunlightName`, `weatherTypeText`. Числовые `sky`, `sunlight`, `season` и `weatherType` — те же значения, что в движке; строковые `seasonName`, `sunlightName`, `weatherTypeText` — DG-подобное представление. Для погоды комнаты используйте `room:weather()`.
 
 ### Загрузка сущностей
 
 | Вызов | Возврат | Описание |
 | --- | --- | --- |
-| `mud.loadObj(vnum, room)` | Obj или nil | Создает предмет и кладет его в комнату. `room` может быть VNUM комнаты или Room-объектом. |
-| `mud.loadObjToChar(vnum, char)` | Obj или nil | Создает предмет и кладет его в инвентарь персонажа. Запускает load object trigger. |
-| `mud.loadMob(vnum, room)` | Char или nil | Создает моба в комнате. `room` может быть VNUM комнаты или Room-объектом. |
+| `mud.loadObj(vnum, target [, options])` | Obj или nil | Создаёт предмет и размещает его по типу `target`: Char — в инвентарь, если предмет можно взять, иначе в его комнату; Obj — в контейнер, если помещается, иначе в комнату объекта; Room или VNUM комнаты — в комнату. `options` — таблица `{ chance = 1..1000, maxInWorld = N }`; по умолчанию `chance = 1000`, `maxInWorld` берётся из MIW. Запускает load object trigger, возвращает `nil` при отказе. |
+| `mud.loadMob(vnum, target [, options])` | Char или nil | Создаёт моба в комнате `target` (Char, Obj, Room или VNUM комнаты). `options` — `{ chance = 1..1000, maxInWorld = N }`. Запускает load mob trigger. |
+
+Для загрузки предмета персонажу используйте `mud.loadObj(vnum, char)` (или `char:loadObj(vnum)`): забираемый предмет попадёт в инвентарь, незабираемый — на пол в комнате персонажа.
 
 ### Действия
 
@@ -487,10 +506,14 @@ mud.log("время выполнения " .. elapsed .. " миллисекун�
 | `mud.purge(entity)` | bool | Удаляет сущность через ее метод `purge`. PC удалить нельзя. Самопурж владельца триггера (mob/object) разрешён (аналогично DG). |
 | `mud.damage(victim, amount, type)` | bool | Наносит урон. `type`: `nil`, `"physic"`, `"magic"`, `"poisonous"`. |
 | `mud.castSpell(spell_name, target)` | bool | Скриптовый каст заклинания от имени владельца триггера; ближайший DG-аналог - `dgcast`. `target`: `nil`, строка поиска, Char, Obj или Room. |
-| `mud.transfer(entity, room)` | bool | Перемещает Char или Obj в комнату. |
+| `mud.transfer(entity, target)` | bool | Для Char перемещает в комнату (`teleport`). Для Obj вызывает `moveTo`: Char — в инвентарь/на пол, Obj — в контейнер/комнату объекта, Room или VNUM — в комнату. |
 | `mud.force(char, command)` | bool | Заставляет персонажа выполнить команду. Цель должна быть в комнате владельца триггера. |
 | `mud.echo(message)` | bool | Сообщение в комнату владельца триггера. |
 | `mud.echoaround(actor, message)` | bool | Lua-аналог DG `echoaround`/`mechoaround`/`oechoaround`/`wechoaround`: сообщение всем SENDOK в комнате `actor` (по текущему местоположению актора), без отправки самому `actor` и без запуска ACT-триггеров. |
+| `mud.worldEcho(message)` | bool | Сообщение всем играющим онлайн, независимо от комнаты и аффектов; DG-аналог `worldecho`. |
+| `mud.portal(from, to, minutes)` | bool | Открывает одностороннюю пентаграмму из комнаты `from` в комнату `to`; `minutes` — длительность в реальных минутах, `-1` — вечная, `0` — снять. |
+| `mud.bonus(command)` | bool | Запускает ивент бонуса; `command` — строка в формате игровой команды `бонус`. |
+| `mud.version()` | bool | Пишет версию DG Scripts в системный лог; аналог DG `version`. |
 | `mud.exec(vnum, target [, args])` | started, out | Вызывает прикреплённый Lua-триггер и продолжает родителя. |
 | `mud.run(vnum, target [, args])` | started, out при продолжении | Вызывает Lua-триггер. Ненулевой код дочернего завершает родителя с тем же кодом. |
 | `mud.wait(...)` | yield | Приостанавливает Lua-триггер. |
@@ -605,38 +628,71 @@ Char - это Lua-view персонажа или моба. Все поля read-
 | Поле | Тип | Описание |
 | --- | --- | --- |
 | `ch.name` | string | Имя персонажа. |
-| `ch.uid` | number | UID персонажа. |
-| `ch.vnum` | number | VNUM моба; для PC возвращает 0. |
-| `ch.hp` | number | Текущие хиты. |
-| `ch.maxHp` | number | Максимальные хиты. |
-| `ch.mana` | number | Текущее значение mana/mem queue. |
-| `ch.move` | number | Очки движения. |
-| `ch.room` | Room или nil | Текущая комната. |
-| `ch.roomVnum` | number | VNUM текущей комнаты или 0. |
-| `ch.leader` | Char или nil | Lua-аналог DG `%actor.leader%`: текущий лидер/master, если персонаж за кем-то следует. |
-| `ch.names` | table | Read-only таблица имен, местоимений и окончаний для текстов. |
+| `ch.uid` | number | Числовой UID персонажа; подходит для `mud.charByUid`. |
+| `ch.vnum` | number | VNUM моба; для PC возвращает -1. |
+| `ch.level` | number | Реальный уровень. |
 | `ch.isNpc` | bool | `true` для NPC. Это поле, не функция. |
 | `ch.class` | number | Числовой ID класса, как DG `%actor.class%`. |
 | `ch.roles` | table | Массив ролей моба (`{"kBoss", "kHealer"}`); у игрока и моба без ролей пустой. DG `%mob.role%`. |
 | `ch.sex` | number | Пол персонажа как в DG `%actor.sex%`: `0` - нейтральный, `1` - мужской, `2` - женский. |
-| `ch.context` | Context или nil | Переменные скрипта этого персонажа (любого, не только владельца триггера) в контексте текущего триггера. Аналог DG `remote <var> <uid>` и `%uid.var%`. `nil`, если у персонажа нет скрипта. |
-| `ch.str`, `ch.dex`, `ch.int`, `ch.wis`, `ch.con`, `ch.cha` | number | Базовые характеристики, DG `%actor.str%` и т. д. |
-| `ch.strAdd` … `ch.chaAdd` | number | Прибавки к характеристикам, DG `%actor.stradd%` и т. д. |
-| `ch.realStr` … `ch.realCha` | number | Итоговые характеристики с прибавками, DG `%actor.realstr%` и т. д. |
-| `ch.remort` | number | Число перевоплощений, DG `%actor.remort%`. |
-| `ch.clan` | string или nil | Аббревиатура клана строчными буквами. Без клана (и у мобов) — `nil`, а не `0`, как в DG `%actor.clan%`: проверяйте `if ch.clan then`, а не сравнением с `"0"`. |
-| `ch.clanRank` | number | Ранг в клане, 0 без клана. DG `%actor.clanrank%`. |
-| `ch.religion` | number | 0 — язычник, 1 — христианин. DG `%actor.religion%`. |
 | `ch.race` | number | Номер расы, DG `%actor.race%`. |
 | `ch.align` | number | Склонность, DG `%actor.align%`. |
+| `ch.religion` | number | 0 — язычник, 1 — христианин. DG `%actor.religion%`. |
+| `ch.clan` | string или nil | Аббревиатура клана строчными буквами. Без клана (и у мобов) — `nil`, а не `0`, как в DG `%actor.clan%`: проверяйте `if ch.clan then`, а не сравнением с `"0"`. |
+| `ch.clanRank` | number | Ранг в клане, 0 без клана. DG `%actor.clanrank%`. |
+| `ch.clanLevel` | number | Уровень дружины, 0 без клана. DG `%actor.clanlevel%`. |
+| `ch.remort` | number | Число перевоплощений, DG `%actor.remort%`. |
+| `ch.age` | number | Возраст персонажа; у NPC 0. |
+| `ch.description` | string | Длинное описание (у NPC — описание в комнате), DG `char.description`. |
+| `ch.alias` | string | Альтернативные имена; DG `char.alias`. |
+| `ch.names` | table | Read-only таблица имен, местоимений и окончаний для текстов. |
+| `ch.context` | Context или nil | Переменные скрипта этого персонажа (любого, не только владельца триггера) в контексте текущего триггера. Аналог DG `remote <var> <uid>` и `%uid.var%`. `nil`, если у персонажа нет скрипта. |
+| `ch.room` | Room или nil | Текущая комната. |
+| `ch.roomVnum` | number | VNUM текущей комнаты или 0. |
+| `ch.leader` | Char или nil | Lua-аналог DG `%actor.leader%`: текущий лидер/master, если персонаж за кем-то следует. |
+| `ch.riding` | Char или nil | Оседланная лошадь, DG `%actor.riding%`. |
+| `ch.riddenby` | Char или nil | Всадник на этом персонаже, DG `%actor.riddenby%`. |
+| `ch.loadRoom` | number | Загрузочная комната персонажа; у NPC 0. |
+| `ch.linkdrop` | bool | Игрок без соединения, DG `%actor.linkdrop%`. |
 | `ch.rentable` | bool | `false`, если игроку сейчас нельзя на постой (после боя с игроком). У мобов всегда `true`. DG `%actor.rentable%`. |
 | `ch.agressor` | number | VNUM комнаты, где игрок напал на другого игрока, или 0. DG `%actor.agressor%`. |
 | `ch.isCharmice` | bool | Зачарованный последователь, DG `%actor.ischarmice%`. |
 | `ch.isKiller`, `ch.isThief` | bool | Флаги игрока «убийца» и «вор», DG `%actor.iskiller%`, `%actor.isthief%`. |
-| `ch.linkdrop` | bool | Игрок без соединения, DG `%actor.linkdrop%`. |
-| `ch.hpAdd` | number | Прибавка к максимуму хитов, DG `%actor.hitpadd%`. |
+| `ch.isNoob` | bool | Персонаж считается новичком. |
+| `ch.noobOutfit` | string | VNUM стартовых предметов класса строкой через пробел. |
+| `ch.wait` | number | Текущая задержка (wait). |
+| `ch.hp` | number | Текущие хиты. |
+| `ch.maxHp` | number | Максимальные хиты. |
+| `ch.maxHpAdd` | number | Прибавка к максимуму хитов, DG `%actor.hitpadd%`. |
+| `ch.realMaxHp` | number | Максимум хитов с прибавкой. |
+| `ch.mana` | number | Текущее значение mana/mem queue. |
+| `ch.maxMana` | number | Максимальная мана. |
+| `ch.move` | number | Очки движения. |
+| `ch.maxMove` | number | Максимум движения. |
+| `ch.maxMoveAdd` | number | Прибавка к максимуму движения. |
+| `ch.realMaxMove` | number | Максимум движения с прибавкой. |
+| `ch.str`, `ch.dex`, `ch.int`, `ch.wis`, `ch.con`, `ch.cha` | number | Базовые характеристики, DG `%actor.str%` и т. д. |
+| `ch.strAdd` … `ch.chaAdd` | number | Прибавки к характеристикам, DG `%actor.stradd%` и т. д. |
+| `ch.realStr` … `ch.realCha` | number | Итоговые характеристики с прибавками, DG `%actor.realstr%` и т. д. |
+| `ch.size` | number | Базовый размер, DG `%actor.size%`. |
+| `ch.sizeAdd` | number | Прибавка к размеру. |
+| `ch.realSize` | number | Итоговый размер с прибавкой. |
+| `ch.ac` | number | Базовая защита (AC). |
+| `ch.acAdd` | number | Прибавка к защите. |
+| `ch.realAc` | number | Итоговая защита. |
+| `ch.castSuccess` | number | Модификатор успеха каста. |
+| `ch.will`, `ch.reflex`, `ch.stability`, `ch.critical` | number | Спасброски с учётом экипировки и статов. |
+| `ch.hr` / `ch.hrAdd` / `ch.realHr` | number | Базовый hitroll / прибавка / итог. |
+| `ch.dr` / `ch.drAdd` / `ch.realDr` | number | Базовый damroll / прибавка / итог. |
+| `ch.luck` / `ch.luckAdd` / `ch.realLuck` | number | Базовая удача / прибавка / итог. |
+| `ch.poison` | number | Прибавка яда. |
+| `ch.initiative` | number | Прибавка инициативы. |
+| `ch.weight` | number | Вес персонажа. |
+| `ch.carryWeight` | number | Вес инвентаря персонажа. |
+| `ch.canCarryWeight` | number | Максимально переносимый вес. |
 | `ch.maxRemortSkill` | number | Предел умений по числу перевоплощений, DG `%actor.maxremortskill%`. |
-| `ch.size` | number | Размер, DG `%actor.size%`. |
+| `ch.maxGainExp` | number | Максимальный разовый опыт на текущем реморте и уровне. |
+| `ch.tnlExp` | number | Сколько опыта осталось до следующего уровня. |
 
 Поля `ch.names`: `name`, `iname`, `rname`, `dname`, `vname`, `tname`, `pname`, `UPname`, `UPiname`, `UPrname`, `UPdname`, `UPvname`, `UPtname`, `UPpname`, `m`, `s`, `e`, `g`, `u`, `w`, `q`, `y`, `a`, `r`, `x`, `h`. Они соответствуют одноименным DG-подстановкам персонажа, например `%actor.iname%` -> `actor.names.iname`, `%actor.UPiname%` -> `actor.names.UPiname`, `%actor.u%` -> `actor.names.u`.
 
@@ -652,12 +708,31 @@ DG `%actor.fighting%` в Lua — `actor:enemy()`, `%actor.uniq%` — `actor.uid`
 | `ch:isValid()` | bool | Проверяет, что персонаж еще существует и не purged. |
 | `ch:isPc()` | bool | `true` для игрока. |
 | `ch:isImmortal()` | bool | `true` для имма. |
-| `ch:level()` | number | Реальный уровень. |
 | `ch:position([pos])` | number | Без аргумента — текущая позиция числом. С аргументом — ставит позицию, как DG `%actor.position(N)%`: значение ограничивается допустимым диапазоном, всадника спешивают, бессмертным позицию не меняют. Возвращает итоговую позицию. |
 | `ch:setHp(value)` | bool | Ставит текущие хиты, не ниже 1. DG `%actor.hitp(N)%`; для `+N`/`-N` пишите `ch:setHp(ch.hp + N)`. |
 | `ch:setMove(value)` | bool | Ставит очки движения, не ниже 0. DG `%actor.move(N)%`. |
 | `ch:exp([delta])` | number | Без аргумента — текущий опыт. С ненулевой `delta` начисляет или снимает опыт, как DG `%actor.exp(+N)%`/`%actor.exp(-N)%`, и пишет изменение в лог. Возвращает итоговый опыт. |
+| `ch:restore()` | bool | Восстанавливает хиты/движение/ману и снимает негативные аффекты, как DG `%actor.restore%`. |
+| `ch:fullRestore()` | bool | Вызывает арена-восстановление (DG `%actor.fullrestore%`). |
+| `ch:dispel()` | bool | Снимает всё, что снимает магия; аффекты от надетых вещей и привязка призванного остаются. `true`, если что-то снялось. DG `%actor.dispel%`, но без сообщения «Вы словно заново родились!» — текст выводите сами. |
+| `ch:junk()` | bool | Удаляет все предметы из инвентаря и экипировки; только NPC, чармисы игнорируются. DG `mjunk`. |
+| `ch:purge()` | bool | Удаляет NPC. PC удалить нельзя. Самопурж владельца триггера (текущий `ctx.owner`, если это NPC) разрешён — работает как в DG-триггерах (скрипт останавливается). |
+| `ch:teleport(room)` | bool | Перемещает персонажа в комнату. |
+| `ch:setLeader(leader_or_nil)` | Char или nil | Делает `ch` последователем указанного Char; `nil` снимает лидера. Возвращает лидера. |
+| `ch:lag(value)` | bool | Ставит battle lag, как DG `%actor.lag(value)%`. |
+| `ch:lag(10, "p")` | bool | Ставит wait state в пульсах, эквивалент DG `%actor.lag(10p)%`. |
+| `ch:canSee(target)` | bool | Видит ли `ch` другого персонажа. |
+| `ch:canBeSeen([viewer])` | bool | Видит ли `viewer` персонажа `ch`; без аргумента — видит ли владелец mob-триггера. |
+| `ch:enemy()` | Char или nil | Текущий противник. |
+| `ch:attack(target)` | bool | Начинает бой с целью или переключает текущую цель, аналог DG `mkill`. |
+| `ch:attackers()` | table | Массив Char, которые держат `ch` своей текущей целью боя. |
+| `ch:group()` | table | Список Char группы: лидер первым, затем члены группы. Не в группе — пустой список. DG `%actor.group%`. |
+| `ch:people()` | Char или nil | Первый персонаж в комнате `ch` (включая самого `ch`, если он первый); бессмертные в инвизе пропускаются. DG `%actor.people%`. |
+| `ch:nextInRoom()` | Char или nil | Следующий персонаж после `ch` в списке комнаты; бессмертные в инвизе пропускаются. DG `%actor.nextinroom%`. |
+| `ch:players()` / `ch:chars()` / `ch:mobs()` / `ch:all()` | table | Массивы Char в комнате `ch` без самого `ch`: только PC / PC и чармисы / только NPC / все. Бессмертные в инвизе не попадают. DG `%actor.pc%`, `%actor.char%`, `%actor.npc%`, `%actor.all%`. |
+| `ch:isAlliance(name)` | bool | Проверяет, является ли клан `ch` союзником клана `name`, DG `%actor.isalliance(name)%`. |
 | `ch:hasAffect(name)` | bool | Стоит ли у персонажа флаг аффекта `name` (например, `kBlind`). Смотрит флаг, а не список аффектов, поэтому видит и флаги от предметов; аналог DG `affectedby` — `ch:affectedBy`. Неизвестное имя — `false`. |
+| `ch:setAffect(name, enabled)` | bool | Ставит или снимает флаг аффекта `name`, аналог DG `%actor.affect(+name/-name)%`. |
 | `ch:addAffect{...}` | bool | Накладывает аффект, аналог DG `dgaffect` (см. «Аффекты» ниже). |
 | `ch:removeAffect(name)` | bool | Снимает аффект типа `name`; `true`, если он был. DG `dgaffect <цель> <аффект> 0 0`. |
 | `ch:removeApply(name)` | bool | Снимает прибавку из триггера к апплаю `name` (например, `kStr`), другие прибавки не трогает; `true`, если она была. DG `dgaffect <цель> <апплай> 0 0`. |
@@ -665,22 +740,21 @@ DG `%actor.fighting%` в Lua — `actor:enemy()`, `%actor.uniq%` — `actor.uid`
 | `ch:affectModifier(affect, apply)` | number или nil | Прибавка к апплаю `apply` у аффекта `affect`, 0 без аффекта. DG `%actor.affectedby(affect,apply)%`. Неизвестное имя — `nil`. |
 | `ch:applyValue(apply)` | number или nil | Сумма прибавок к апплаю `apply` (например, `kStr` или `сила`) по всем аффектам. DG `%actor.applyvalue(...)%`. |
 | `ch:statistic(n)` | number или nil | Счётчик статистики номер `n` (смерти, победы на арене и т. п.), DG `%actor.getstat(n)%`. |
+| `ch:addStatistic(n [, count])` | number или nil | Увеличивает счётчик статистики `n` на `count` (по умолчанию 1), возвращает новое значение. |
+| `ch:clearStatistic(n)` | bool | Сбрасывает счётчик статистики `n`. |
 | `ch:hasMobFlag(name)` | bool или nil | Есть ли у моба флаг `name` (например, `kAgressive`); у игрока `false`. DG `%actor.mobflag(...)%`. |
+| `ch:setMobFlag(name, enabled)` | bool | Ставит или снимает mob-флаг; только NPC. |
+| `ch:hasNpcFlag(name)` | bool или nil | Есть ли у моба NPC-флаг `name`; у игрока `false`. DG `%actor.npcflag(...)%`. |
+| `ch:setNpcFlag(name, enabled)` | bool | Ставит или снимает NPC-флаг; только NPC. |
 | `ch:hasRole(name)` | bool или nil | Есть ли у моба роль `name` (`kBoss`, `kTrash`, `kTank`, `kMeleeDmg`, `kArcher`, `kRogue`, `kMageDmg`, `kMageBuff`, `kHealer`, `kFighterMage`, `kMageFighter`); у игрока `false`. Неизвестное имя — `nil` и строка в лог скрипта. DG `%mob.role%`. |
-| `ch:group()` | table | Список Char группы: лидер первым, затем члены группы. Не в группе — пустой список. DG `%actor.group%`. |
 | `ch:inventory()` | table | Список Obj в инвентаре, DG `%actor.objs%`. Это снимок: предметы можно отдавать и удалять прямо в цикле обхода. |
-| `ch:dispel()` | bool | Снимает всё, что снимает магия; аффекты от надетых вещей и привязка призванного остаются. `true`, если что-то снялось. DG `%actor.dispel%`, но без сообщения «Вы словно заново родились!» — текст выводите сами. |
-| `ch:canSee(target)` | bool | Видит ли `ch` другого персонажа. |
-| `ch:enemy()` | Char или nil | Текущий противник. |
+| `ch:equipment(pos)` | Obj или nil | Предмет в слоте экипировки `pos`, как DG `%actor.eq(pos)%`. |
+| `ch:eq(pos)` | Obj или nil | Короткий алиас для `ch:equipment(pos)`. |
+| `ch:haveObj(vnum_or_name)` | Obj или nil | Lua-аналог DG `%self.haveobj(...)%`: ищет предмет только в инвентаре. Число ищется как VNUM, строка - как видимое имя. |
 | `ch:gold()` | number | Возвращает наличные деньги персонажа. |
 | `ch:gold(delta)` | number | Изменяет наличные на `delta` и возвращает итоговое значение. Положительное значение добавляет, отрицательное снимает. Заменяет DG `mgold` и `%actor.gold(+amount)%`. |
 | `ch:currency(id [, delta])` | number или nil | Сколько валюты `id` на руках (`id` — текстовый идентификатор валюты, например `kKuna`, регистр не важен). С ненулевой `delta` начисляет или снимает валюту, как DG `%actor.AddCurrency(id, N)%`, и пишет изменение игрока в денежный лог. Для неизвестной валюты возвращает `nil`. Аналог DG `%actor.Currency(id)%`. |
-| `ch:teleport(room)` | bool | Перемещает персонажа в комнату. |
-| `ch:equipment(pos)` | Obj или nil | Предмет в слоте экипировки `pos`, как DG `%actor.eq(pos)%`. |
-| `ch:eq(pos)` | Obj или nil | Короткий алиас для `ch:equipment(pos)`. |
-| `ch:haveObj(vnum_or_name)` / `ch:haveobj(...)` | Obj или nil | Lua-аналог DG `%self.haveobj(...)%`: ищет предмет только в инвентаре. Число ищется как VNUM, строка - как видимое имя. |
-| `ch:lag(value)` | bool | Ставит battle lag, как DG `%actor.lag(value)%`. |
-| `ch:lag(10, "p")` | bool | Ставит wait state в пульсах, эквивалент DG `%actor.lag(10p)%`. |
+| `ch:bank([delta])` | number | Сколько золота в банке; с `delta` изменяет сумму и возвращает итог. DG `%actor.bank%`. |
 | `ch:skill(skill_id)` | number | Возвращает значение skill. |
 | `ch:skill(skill_id, value)` | number | Устанавливает skill и возвращает значение. |
 | `ch:skillTurn(skill_id_or_name, true/false)` | bool | Включает или снимает умение по аналогии с DG `skillturn`: при включении ставит 5, при снятии ставит 0. Также принимает `"set"`/`"clear"`. |
@@ -690,21 +764,31 @@ DG `%actor.fighting%` в Lua — `actor:enemy()`, `%actor.uniq%` — `actor.uid`
 | `ch:spellTemp(spell, seconds)` | bool | Даёт заклинание на `seconds` секунд, если оно доступно персонажу. DG `mspellturntemp`. |
 | `ch:spellType(spell)` | number или nil | Битовая маска знания заклинания, как DG `%actor.spelltype(...)%`; 0 — не знает. |
 | `ch:spellCount(spell)` | number или nil | Сколько заклинаний заучено, DG `%actor.spellcount(...)%`. |
+| `ch:spellAdd(spell, delta)` | number или nil | Изменяет заученное количество заклинаний на `delta` (итог ограничивается 0..50), возвращает новое значение. |
 | `ch:canGetSkill(skill_id_or_name)` | bool | Проверяет, может ли персонаж получить skill с учетом класса, уровня и ремортов. |
 | `ch:canGetSpell(spell_id_or_name)` | bool | Проверяет, может ли персонаж получить spell с учетом класса, уровня и ремортов. |
+| `ch:canGetFeat(feat_id_or_name)` | bool | Проверяет, может ли персонаж получить способность. |
 | `ch:feat(feat_id)` | bool | Проверяет feat. |
 | `ch:feat(feat_id, true/false)` | bool | Устанавливает или снимает feat. |
-| `ch:attachTrigger(vnum)` | bool | Прикрепляет mob trigger; работает только для NPC. |
-| `ch:detachTrigger(vnum)` | bool | Снимает trigger; работает только для NPC. |
-| `ch:send(message)` | bool | Отправляет сообщение персонажу с descriptor. |
-| `ch:force(command)` | bool | Заставляет персонажа выполнить команду. |
 | `ch:rewardDailyQuest(id)` | bool | Запускает выдачу награды daily quest по id; Lua-аналог DG `%actor.questbodrich(id)%`. Если `ch` - charmice, награда оформляется на его мастера. |
 | `ch:hasQuest(id)` | bool | Lua-аналог DG `%actor.quested(id)%`: проверяет наличие quested-записи. |
 | `ch:getQuest(id)` | string | Lua-аналог DG `%actor.getquest(id)%`: возвращает текст quested-записи или пустую строку. |
 | `ch:setQuest(id, text)` | bool | Lua-аналог DG `%actor.setquest(id text)%`: сохраняет quested-запись. Работает по тем же правилам, что DG: только для игроков, не для иммов. |
 | `ch:unsetQuest(id)` | bool | Lua-аналог DG `%actor.unsetquest(id)%`: удаляет quested-запись. |
+| `ch:send(message)` | bool | Отправляет сообщение персонажу с descriptor. |
+| `ch:force(command)` | bool | Заставляет персонажа выполнить команду. |
 | `ch:act(message, options)` | bool | Вызывает игровой `act`. |
-| `ch:purge()` | bool | Удаляет NPC. PC удалить нельзя. Самопурж владельца триггера (текущий `ctx.owner`, если это NPC) разрешён — работает как в DG-триггерах (скрипт останавливается). |
+| `ch:loadObj(vnum [, options])` / `ch:loadMob(vnum [, options])` | Obj/Char или nil | Создаёт предмет/моба с размещением относительно `ch` (см. «Загрузка сущностей»). |
+| `ch:attachTrigger(vnum)` | bool | Прикрепляет mob trigger; работает только для NPC. |
+| `ch:detachTrigger(vnum)` | bool | Снимает trigger; работает только для NPC. |
+| `ch:setName(text)`, `ch:setIname(text)`, `ch:setRname(text)`, `ch:setDname(text)`, `ch:setVname(text)`, `ch:setTname(text)`, `ch:setPname(text)` | bool | Устанавливает короткое имя или имя в нужном падеже. Только NPC. |
+| `ch:setDescription(text)`, `ch:setAlias(text)` | bool | Устанавливает описание/алиасы. Только NPC. |
+| `ch:setLoadRoom(vnum)` | bool или nil | Устанавливает загрузочную комнату. Только PC; при неверной комнате или для NPC возвращает `nil`. |
+| `ch:setMaxHp(value)` | bool | Устанавливает максимум хитов. Только NPC. |
+| `ch:setMana(value)` | bool | Устанавливает текущую ману. Только PC. |
+| `ch:setMaxHpAdd(value)`, `ch:setMaxMoveAdd(value)` | bool | Устанавливают прибавку к максимуму хитов/движения (доступно и PC). |
+| `ch:setCastSuccess(value)`, `ch:setSizeAdd(value)`, `ch:setAcAdd(value)`, `ch:setHrAdd(value)`, `ch:setDrAdd(value)`, `ch:setLuckAdd(value)`, `ch:setPoison(value)`, `ch:setInitiative(value)` | bool | Прямая установка; только NPC. Для игроков меняйте через `ch:addAffect`. |
+| `ch:setAlign(value)`, `ch:setReligion(value)` | bool | Устанавливает склонность или религию (`0` — язычник, `1` — христианин). |
 
 `ch:skillTurn(...)`, `ch:spellTurn(...)`, `ch:skillAdd(...)` и `ch:spellTemp(...)` не отправляют персонажу сообщения, но каждое изменение пишут в системный лог (имя персонажа, vnum триггера, было и стало), как `ch:exp` и `ch:currency`. Если нужно видимое сообщение, делайте его явно через `ch:send(...)` или `ch:act(...)`.
 
@@ -759,18 +843,29 @@ Obj - Lua-view объекта. Все поля read-only.
 
 | Поле | Тип | Описание |
 | --- | --- | --- |
-| `obj.name` | string | Short description объекта. |
+| `obj.name` | string | Aliases объекта, DG `%object.name%`. |
+| `obj.shortdesc` | string | Short description — отображаемое имя объекта. |
+| `obj.alias` | string | Краткий alias объекта (DG `%object.alias%`). |
 | `obj.names` | table | Read-only таблица имен объекта: `name` - aliases как DG `%object.name%`; `iname`, `rname`, `dname`, `vname`, `tname`, `pname` - падежные имена. |
 | `obj.iname`, `obj.rname`, `obj.dname`, `obj.vname`, `obj.tname`, `obj.pname` | string | Прямые алиасы к `obj.names.*`, например Lua-аналог DG `%object.iname%` - `object.iname`. |
-| `obj.id` | number | Runtime id объекта. |
+| `obj.id` | number | Числовой runtime id объекта; подходит для `mud.objById`. |
 | `obj.vnum` | number | VNUM объекта. |
-| `obj.roomVnum` | number | VNUM комнаты, если объект лежит в комнате; иначе 0. |
-| `obj.room` | Room или nil | Комната объекта, если он лежит в комнате. |
+| `obj.roomVnum` | number | VNUM комнаты: для надетого/несомого — комната владельца, для лежащего — его комната; иначе 0. |
+| `obj.room` | Room или nil | Комната по тем же правилам. |
 | `obj.carriedBy` | Char или nil | Кто несет объект. |
 | `obj.wornBy` | Char или nil | На ком надет объект. |
 | `obj.container` | Obj или nil | Контейнер, в котором лежит объект. |
 | `obj.timer` | number | Таймер объекта. |
 | `obj.type` | number | Тип предмета числом (`EObjType`), как DG `%obj.type%`. |
+| `obj.skill` | number или nil | `spec_param` объекта, если это оружие, иначе `nil`; DG `%object.skill%`. |
+| `obj.cost` | number | Цена предмета. |
+| `obj.currentDurability` | number | Текущая прочность. |
+| `obj.maxDurability` | number | Максимальная прочность. |
+| `obj.rent` | number | Стоимость ренты. |
+| `obj.rentEq` | number | Стоимость ренты с учётом экипировки. |
+| `obj.sex` | number | Пол объекта. |
+| `obj.maker` | number | Числовой UID создателя/крафтера, как `ch.uid`; `0`, если не задан. Для поиска: `mud.charByUid(obj.maker)`. Это не строка из `mud.getUid()`. |
+| `obj.unique` | number | Уникальный id объекта. |
 | `obj.context` | Context или nil | Переменные скрипта этого объекта в контексте текущего триггера. Те же DG global-переменные, что доступны объектным триггерам. |
 
 ### Методы
@@ -781,16 +876,28 @@ Obj - Lua-view объекта. Все поля read-only.
 | `obj:purge()` | bool | Удаляет объект из мира. Самопурж владельца триггера (если `ctx.owner` — объект) разрешён. |
 | `obj:val(index)` | number | Читает старый object value по индексу 0..3, как DG `%obj.val0%`..`%obj.val3%`. |
 | `obj:val(index, value)` | number | Устанавливает старый object value по индексу 0..3 и возвращает итоговое значение, как DG `%obj.valN(value)%`. |
-| `obj:movetoRoom(room)` | bool | Перемещает объект в комнату. |
-| `obj:giveTo(char)` | bool | Тихо кладет объект в инвентарь персонажа. Не показывает `give`-сообщения. |
-| `obj:putInto(container)` | bool | Перекладывает предмет в контейнер, как DG `%obj.put(контейнер)%`. Возвращает `false`, если `container` не контейнер, если это сам предмет или контейнер лежит внутри предмета. |
+| `obj:moveTo(target)` | bool | Единый перенос: Char — в инвентарь, если предмет можно взять, иначе на пол в комнате персонажа; Obj — в контейнер, если помещается, иначе на пол в комнате объекта; Room или VNUM комнаты — в комнату. Защищён от помещения контейнера в самого себя; если объект уже в целевом контейнере, ничего не делает. |
 | `obj:transform(vnum)` | bool | Предмет принимает форму прототипа `vnum`, как DG `otransform`. Предмет остаётся тем же: его id, место, содержимое и прикреплённые триггеры сохраняются, поэтому триггер, вызвавший `transform`, продолжает работу. Надетый предмет переодевается, чтобы применились свойства новой формы. Возвращает `false` для несуществующего или служебного прототипа. |
-| `obj:owner([owner])` | number | Без аргумента — uid владельца, `0` — владельца нет. С аргументом ставит владельца: персонажа или uid, `0` снимает. Аналог DG `%obj.owner%`/`%obj.owner(uid)%`. |
+| `obj:owner([owner])` | number | Без аргумента — числовой UID владельца, `0` — владельца нет. С аргументом ставит владельца: Char или числовой UID, `0` снимает. Аналог DG `%obj.owner%`/`%obj.owner(uid)%`. |
 | `obj:contains(vnum_or_name)` | Obj или nil | Ищет предмет только в непосредственном содержимом объекта. Число ищется как VNUM, строка - по aliases. |
+| `obj:objects()` | live-view | Текущий список Obj в содержимом контейнера, индексация с 1. |
+| `obj:hasFlag(name)` | bool или nil | Есть ли у объекта extra-флаг `name`. |
+| `obj:setFlag(name, enabled)` | bool | Ставит или снимает extra-флаг. |
+| `obj:hasAffectFlag(name)` | bool или nil | Есть ли у объекта флаг аффекта `name`. |
+| `obj:setAffectFlag(name, enabled)` | bool | Ставит или снимает флаг аффекта. |
+| `obj:apply(name)` | number | Значение апплая `name` на предмете (0, если его нет). |
+| `obj:apply(name, value)` | number или nil | Устанавливает апплай `name` в `value` (0 убирает); возвращает итоговое значение. |
+| `obj:getSkill(skill)` | number | Значение предметного умения `skill` (0, если не задано). |
+| `obj:setSkill(skill, value)` | bool | Устанавливает предметное умение `skill`. |
+| `obj:canBeSeen([viewer])` | bool | Видит ли `viewer` предмет; без аргумента возвращает `true` для валидного объекта. |
+| `obj:players()` / `obj:chars()` / `obj:mobs()` / `obj:all()` | table | Массивы Char в комнате, где находится объект: PC / PC и чармисы / NPC / все. Бессмертные в инвизе не попадают. |
+| `obj:loadObj(vnum [, options])` / `obj:loadMob(vnum [, options])` | Obj/Char или nil | Создаёт предмет/моба в комнате объекта (см. «Загрузка сущностей»). |
+| `obj:setCost(value)`, `obj:setTimer(value)`, `obj:setCurrentDurability(value)` | bool | Устанавливают цену, таймер и текущую прочность. |
+| `obj:setRent(value)`, `obj:setRentEq(value)` | bool | Устанавливают стоимость ренты без/с экипировкой. |
 | `obj:attachTrigger(vnum)` | bool | Прикрепляет object trigger. |
 | `obj:detachTrigger(vnum)` | bool | Снимает object trigger. |
 
-Важно: `obj:giveTo(char)` не равен игровой команде `give`. Если нужны обычные сообщения и give/receive-триггеры, загрузите объект в инвентарь моба и используйте `mud.force(mob, "give ...")`.
+Важно: `obj:moveTo(char)` не равен игровой команде `give`. Если нужны обычные сообщения и give/receive-триггеры, загрузите объект в инвентарь моба и используйте `mud.force(mob, "give ...")`.
 
 DG-паттерн `%LoadedUid.valN(...)%` после `oload` переносится через объект, который вернул `loadObj`:
 
@@ -813,23 +920,38 @@ Room - Lua-view комнаты. Все поля read-only.
 | Поле | Тип | Описание |
 | --- | --- | --- |
 | `room.vnum` | number | VNUM комнаты. |
+| `room.id` | number | Числовой UID комнаты; для поиска комнаты по VNUM используйте `room.vnum` и `mud.room`. |
 | `room.name` | string | Название комнаты. |
+| `room.sectorType` | string | Тип сектора комнаты строкой. |
+| `room.capacity` | number | Лимит одновременно находящихся игроков; `0` — без ограничения. Для комнаты-туннеля всегда `1`. |
+| `room.north`, `room.east`, `room.south`, `room.west`, `room.up`, `room.down` | number или nil | VNUM комнаты за соответствующим выходом. |
+| `room.peopleCount` | number | Количество персонажей в комнате, не считая бессмертных в инвизе. |
 | `room.context` | Context или nil | Переменные скрипта этой комнаты в контексте текущего триггера. Те же DG global-переменные, что доступны комнатным триггерам. |
 
 ### Методы
 
 | Метод | Возврат | Описание |
 | --- | --- | --- |
-| `room:echo(message)` | bool | Сообщение в комнату. Работает для любой комнаты, в том числе `mud.room(vnum)`. |
+| `room:setName(name)` | bool | Устанавливает название комнаты. |
 | `room:hasFlag(name)` | bool или nil | Есть ли у комнаты флаг `name`. Имена те же, что в OLC и DG `%room.flag(...)%`: `"мирная"`, `"нет магии"`, `"нельзя атаковать"`, `"темная"`. Имя пишется целиком, сокращения не принимаются. Неизвестное имя — `nil` и строка в лог скрипта. |
+| `room:setFlag(name, enabled)` | bool | Ставит или снимает флаг комнаты. |
+| `room:setCapacity(value)` | bool | Устанавливает лимит комнаты; отрицательные значения становятся `0` (без ограничения). |
+| `room:weather()` | table | Погода комнаты: глобальные поля `mud.weather()` с учётом локальных `sky`/`weatherType` при `duration > 0`, плюс локальные `rainlevel`, `snowlevel`, `icelevel`, `duration`. |
+| `room:setWeather(fields)` | bool | Меняет только переданные поля погоды комнаты: `sky`, `weatherType`, `duration`, `rainlevel`, `snowlevel`, `icelevel`. При `duration = 0` локальное небо не действует. При ошибке изменения не применяются. |
+| `room:runestone([state])` | number | Состояние рунного камня: `-1` — не разрешён, `0` — выключен, `1` — включён. С аргументом `true`/`false` или числом переключает камень. |
+| `room:echo(message)` | bool | Сообщение в комнату. Работает для любой комнаты, в том числе `mud.room(vnum)`. |
+| `room:asound(message)` | bool | Сообщение во все соседние комнаты (DG `asound`), без сообщения в эту комнату. |
 | `room:people()` | live-view | Текущий список Char в комнате, индексация с 1, поддерживает `ipairs`. |
 | `room:objects()` | live-view | Текущий список Obj в комнате, индексация с 1, поддерживает `ipairs`. |
-| `room:wteleport(target, room)` | bool | Lua-аналог DG `wteleport`: переносит `target` из этой комнаты в указанную комнату с DG-обвязкой для charmice/лошадей, look и greet-триггеров. `target`: Char, `"all"` или `"allchar"`. |
+| `room:players()` / `room:chars()` / `room:mobs()` / `room:all()` | table | Массивы Char в комнате: PC / PC и чармисы / NPC / все. Бессмертные в инвизе не попадают. |
 | `room:exit(direction)` | Room или nil | Комната по направлению. `direction` может быть числом или строкой. |
 | `room:setExit(direction, options)` | bool | Создает или изменяет выход. `options`: `flags`, `toRoom`, `description`, `key`, `name`, `lock`. `flags` задаются как в DG `wdoor ... flags`. `toRoom` можно передать числом-VNUM или Lua-объектом `Room`; если целевая комната не существует, метод вернет `false`. |
 | `room:purgeExit(direction)` | bool | Удаляет выход в направлении, как DG `wdoor ... purge`. |
-| `room:loadObj(vnum)` | Obj или nil | Создает объект в комнате. |
-| `room:loadMob(vnum)` | Char или nil | Создает моба в комнате. |
+| `room:direction(direction)` | number или nil | VNUM комнаты-цели выхода в направлении `direction`. |
+| `room:teleportCharacters(target, destination [, options])` | bool | Переносит `target` из этой комнаты в `destination`: Char, `"all"` или `"allchar"`. `options = { horse = true, followers = false }`: переносить ли лошадь и (для одиночной цели) NPC-последователей из исходной комнаты. Включает DG-обвязку charmice, look и greet-триггеров. |
+| `room:portal(to, minutes)` | bool | Открывает пентаграмму из этой комнаты в `to`; `minutes = -1` — вечная, `0` — снять. |
+| `room:loadObj(vnum [, options])` | Obj или nil | Создаёт объект в комнате. `options` — `chance`, `maxInWorld`. |
+| `room:loadMob(vnum [, options])` | Char или nil | Создаёт моба в комнате. `options` — `chance`, `maxInWorld`. |
 | `room:attachTrigger(vnum)` | bool | Прикрепляет room trigger. |
 | `room:detachTrigger(vnum)` | bool | Снимает room trigger. |
 
@@ -866,10 +988,10 @@ ctx.owner.context:delete("foo")
 - Самопурж владельца триггера (`ctx.owner:purge()` или `mud.purge(ctx.owner)`) разрешён для NPC и объектов — триггер останавливается (как в DG). После пуржа не выполняйте код, который обращается к `ctx.owner`.
 - Для команд через `force` предпочитайте ASCII-команды (`give`, `say`, `look`) и ASCII-служебные слова (`all`), если нет явной необходимости в русском alias.
 - Lua `force` передает строку только в обычный игровой command interpreter и не исполняет DG-команды. Для бывших DG-команд используйте Lua API: например `mgold actor 2000` переносится как `ctx.actor:gold(2000)`.
-- `mud.loadObjToChar` кладет объект в инвентарь без видимых сообщений. Чтобы игроки увидели передачу, используйте затем обычную команду через `force`.
+- `mud.loadObj(vnum, char)` кладёт забираемый объект в инвентарь без видимых сообщений. Чтобы игроки увидели передачу, используйте затем обычную команду через `force`.
 - `mud.damage(victim, amount, nil)` повторяет DG `mdamage` без типа и не начинает бой.
 - `mud.damage(victim, amount, "physic"|"magic"|"poisonous")` атакует от имени владельца триггера, если он валиден; иначе от имени самой жертвы. Атакующий и жертва должны быть в одной комнате; такой урон может начать бой.
-- `mud.transfer` вызывает `teleport` для Char и `moveToRoom` для Obj.
+- `mud.transfer` вызывает `teleport` для Char и `moveTo` для Obj.
 - Lua-view read-only: нельзя писать `ctx.actor.hp = 10` или `obj.timer = 0`.
 
 ### Перенос некоторых DG-команд
@@ -898,7 +1020,7 @@ DG `at <комната> <команда>` (и `mat`, `wat`, `oat`, `%at%`) в Lu
 | `at 3001 echoaround %actor% ...` | `mud.echoaround(actor, "...")` — пишет в комнату, где актёр сейчас |
 | `at 3001 purge %obj%` | `obj:purge()` / `ch:purge()` |
 | `at 3001 send %actor% ...` | `actor:send("...")` |
-| `at 3001 teleport ...` | `mud.room(3001):wteleport(target, room)` |
+| `at 3001 teleport ...` | `mud.room(3001):teleportCharacters(target, room)` |
 | `at 3001 door ...` | `mud.room(3001):setExit(...)` / `:purgeExit(...)` |
 
 ```lua
@@ -912,12 +1034,12 @@ end
 `wteleport <target> <room>` покрывается методом комнаты:
 
 ```lua
-ctx.room:wteleport(ctx.actor, 3001)
-ctx.room:wteleport("all", 3001)
-ctx.room:wteleport("allchar", 3001)
+ctx.room:teleportCharacters(ctx.actor, 3001)
+ctx.room:teleportCharacters("all", 3001)
+ctx.room:teleportCharacters("allchar", 3001)
 ```
 
-`room:wteleport` повторяет DG-обвязку `wteleport`: для одиночной цели переносит charmice владельца, учитывает лошадь, вызывает `look` и greet-триггеры; для `"all"` переносит всех из source-room; для `"allchar"` переносит игроков и charmice.
+`room:teleportCharacters` повторяет DG-обвязку `wteleport`: для одиночной цели переносит charmice владельца, учитывает лошадь, вызывает `look` и greet-триггеры; для `"all"` переносит всех из исходной комнаты; для `"allchar"` переносит игроков и charmice. Необязательный третий аргумент — таблица `{ horse = true, followers = false }`: можно не переносить лошадь и дополнительно перенести NPC-последователей.
 
 Если нужна простая техническая перестановка без DG-обвязки, используйте `ch:teleport(room)` или `mud.transfer(ch, room)`:
 
