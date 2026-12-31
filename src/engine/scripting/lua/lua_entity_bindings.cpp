@@ -22,6 +22,7 @@
 #include "engine/structs/flag_data.h"
 #include "engine/ui/cmd/do_follow.h"
 #include "engine/ui/cmd/do_get.h"
+#include "engine/ui/cmd_god/do_arena_restore.h"
 #include "engine/ui/cmd_god/do_restore.h"
 #include "engine/ui/interpreter.h"
 #include "engine/core/target_resolver.h"
@@ -41,6 +42,7 @@
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/mount.h"
+#include "gameplay/mechanics/room_capacity.h"
 #include "gameplay/mechanics/rune_stones.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/magic/magic_utils.h"
@@ -2356,6 +2358,21 @@ std::string GetObjShortDescription(const LuaEntityHandle &handle)
 	return obj ? obj->get_short_description() : "";
 }
 
+std::string GetObjAlias(const LuaEntityHandle &handle)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj)
+	{
+		return "";
+	}
+	std::istringstream is(obj->get_aliases());
+	std::string first;
+	std::string second;
+	is >> first;
+	is >> second;
+	return second.empty() ? first : first + "." + second;
+}
+
 std::optional<std::string> GetObjNamesField(const LuaEntityHandle &handle, const std::string &field_name)
 {
 	auto *obj = ResolveObj(handle);
@@ -2493,6 +2510,28 @@ bool ObjSetCost(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const 
 		return LogLuaApiError(runtime, "obj:setCost: invalid object or value");
 	}
 	obj->set_cost(value.as<int>());
+	return true;
+}
+
+bool ObjSetRent(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !value.is<int>())
+	{
+		return LogLuaApiError(runtime, "obj:setRent: invalid object or value");
+	}
+	obj->set_rent_off(value.as<int>());
+	return true;
+}
+
+bool ObjSetRentEq(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !value.is<int>())
+	{
+		return LogLuaApiError(runtime, "obj:setRentEq: invalid object or value");
+	}
+	obj->set_rent_on(value.as<int>());
 	return true;
 }
 
@@ -3492,6 +3531,19 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return true;
 			}));
 		}
+		if (key == "fullRestore")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object) {
+				auto *ch = ResolveChar(handle);
+				if (!ch)
+				{
+					return false;
+				}
+				auto name = ch->get_name();
+				DoArenaRestore(ch, name.data(), 0, kScmdRestoreTrigger);
+				return true;
+			}));
+		}
 
 		return sol::make_object(lua, sol::lua_nil);
 	};
@@ -3522,6 +3574,10 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		if (key == "shortdesc")
 		{
 			return sol::make_object(lua, GetObjShortDescription(handle));
+		}
+		if (key == "alias")
+		{
+			return sol::make_object(lua, GetObjAlias(handle));
 		}
 		if (key == "names")
 		{
@@ -3664,6 +3720,28 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return ObjSetCost(runtime, handle, value);
 			}));
 		}
+		if (key == "rent")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, obj->get_rent_off()) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "rentEq")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj ? sol::make_object(lua, obj->get_rent_on()) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "setRent")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object value) {
+				return ObjSetRent(runtime, handle, value);
+			}));
+		}
+		if (key == "setRentEq")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object value) {
+				return ObjSetRentEq(runtime, handle, value);
+			}));
+		}
 		if (key == "sex")
 		{
 			auto *obj = ResolveObj(handle);
@@ -3759,6 +3837,12 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 			}));
 		}
 		if (key == "moveToRoom")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object room) {
+				return MoveObjToRoom(handle, room);
+			}));
+		}
+		if (key == "placeToRoom")
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object room) {
 				return MoveObjToRoom(handle, room);
@@ -3934,6 +4018,13 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 			const auto room_rnum = ResolveLuaRoomRnum(room);
 			return room_rnum != kNowhere
 				? sol::make_object(lua, std::string(GetTypeName(world[room_rnum]->sector_type, sector_types)))
+				: sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "capacity")
+		{
+			const auto room_rnum = ResolveLuaRoomRnum(room);
+			return room_rnum != kNowhere
+				? sol::make_object(lua, room_capacity::Limit(world[room_rnum]))
 				: sol::make_object(lua, sol::lua_nil);
 		}
 		if (key == "north")

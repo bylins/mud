@@ -14,13 +14,16 @@
 #include "gameplay/core/entity_names.h"
 #include "gameplay/core/experience.h"
 #include "gameplay/core/remort.h"
+#include "gameplay/fight/fight_hit.h"
 #include "gameplay/magic/magic_temp_spells.h"
 #include "gameplay/magic/spells.h"
 #include "gameplay/mechanics/alignment.h"
 #include "gameplay/mechanics/armor.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/luck.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/mount.h"
+#include "gameplay/mechanics/noob.h"
 #include "gameplay/mechanics/saving.h"
 #include "gameplay/mechanics/weather.h"
 #include "gameplay/skills/skills.h"
@@ -366,6 +369,81 @@ bool CharSetAcAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &va
 	return true;
 }
 
+bool CharSetHrAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!RequireNpcForSetter(runtime, ch, "ch:setHrAdd"))
+	{
+		return false;
+	}
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setHrAdd", value, amount))
+	{
+		return false;
+	}
+	GET_HR_ADD(ch) = amount;
+	return true;
+}
+
+bool CharSetDrAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!RequireNpcForSetter(runtime, ch, "ch:setDrAdd"))
+	{
+		return false;
+	}
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setDrAdd", value, amount))
+	{
+		return false;
+	}
+	GET_DR_ADD(ch) = amount;
+	return true;
+}
+
+bool CharSetLuckAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!RequireNpcForSetter(runtime, ch, "ch:setLuckAdd"))
+	{
+		return false;
+	}
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setLuckAdd", value, amount))
+	{
+		return false;
+	}
+	GET_LUCK(ch) = amount;
+	return true;
+}
+
+bool CharSetPoison(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!RequireNpcForSetter(runtime, ch, "ch:setPoison"))
+	{
+		return false;
+	}
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setPoison", value, amount))
+	{
+		return false;
+	}
+	GET_POISON(ch) = amount;
+	return true;
+}
+
+bool CharSetInitiative(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!RequireNpcForSetter(runtime, ch, "ch:setInitiative"))
+	{
+		return false;
+	}
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setInitiative", value, amount))
+	{
+		return false;
+	}
+	GET_INITIATIVE(ch) = amount;
+	return true;
+}
+
 template <typename Flag>
 bool ResolveCharFlagName(const std::string &name, Flag &flag, const char *const *flag_names)
 {
@@ -630,7 +708,8 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		"maxMoveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait", "age", "castSuccess",
 		"will", "reflex", "stability", "critical", "ac", "acAdd", "realAc", "sizeAdd", "realSize", "weight",
 		"carryWeight", "canCarryWeight", "riding", "riddenby", "description", "alias",
-		"maxGainExp", "tnlExp", "clanLevel",
+		"maxGainExp", "tnlExp", "clanLevel", "hr", "hrAdd", "realHr", "dr", "drAdd", "realDr",
+		"luck", "luckAdd", "realLuck", "poison", "initiative", "isNoob", "noobOutfit",
 	};
 	const bool is_field = std::find_if(std::begin(kFieldNames), std::end(kFieldNames),
 		[&key](const char *name) { return key == name; }) != std::end(kFieldNames);
@@ -767,6 +846,58 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		if (key == "realAc")
 		{
 			return sol::make_object(lua, GetRealAc(ch));
+		}
+		if (key == "hr")
+		{
+			return sol::make_object(lua, GET_HR(ch));
+		}
+		if (key == "hrAdd")
+		{
+			return sol::make_object(lua, GET_HR_ADD(ch));
+		}
+		if (key == "realHr")
+		{
+			return sol::make_object(lua, GET_REAL_HR(ch));
+		}
+		if (key == "dr")
+		{
+			return sol::make_object(lua, GET_DR(ch));
+		}
+		if (key == "drAdd")
+		{
+			return sol::make_object(lua, GET_DR_ADD(ch));
+		}
+		if (key == "realDr")
+		{
+			return sol::make_object(lua, GetRealDamroll(ch));
+		}
+		if (key == "luck")
+		{
+			return sol::make_object(lua, GetRealCha(ch) / 2);
+		}
+		if (key == "luckAdd")
+		{
+			return sol::make_object(lua, GET_LUCK(ch));
+		}
+		if (key == "realLuck")
+		{
+			return sol::make_object(lua, luck::Value(ch));
+		}
+		if (key == "poison")
+		{
+			return sol::make_object(lua, GET_POISON(ch));
+		}
+		if (key == "initiative")
+		{
+			return sol::make_object(lua, GET_INITIATIVE(ch));
+		}
+		if (key == "isNoob")
+		{
+			return sol::make_object(lua, Noob::is_noob(ch));
+		}
+		if (key == "noobOutfit")
+		{
+			return sol::make_object(lua, Noob::print_start_outfit(ch));
 		}
 		if (key == "sizeAdd")
 		{
@@ -1043,6 +1174,36 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 	{
 		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
 			return CharSetAcAdd(runtime, ch, value);
+		});
+	}
+	if (key == "setHrAdd")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetHrAdd(runtime, ch, value);
+		});
+	}
+	if (key == "setDrAdd")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetDrAdd(runtime, ch, value);
+		});
+	}
+	if (key == "setLuckAdd")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetLuckAdd(runtime, ch, value);
+		});
+	}
+	if (key == "setPoison")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetPoison(runtime, ch, value);
+		});
+	}
+	if (key == "setInitiative")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetInitiative(runtime, ch, value);
 		});
 	}
 	if (key == "maxSkill")
