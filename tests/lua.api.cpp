@@ -162,6 +162,7 @@ TEST_F(LuaApiTest, MoveToCharAndRoomUsesTakeFlag) {
 	EXPECT_EQ(takeable->get_in_room(), top_of_world);
 	EXPECT_EQ(takeable->get_carried_by(), nullptr);
 	EXPECT_EQ(RunScript("return " + id(takeable) + ":moveTo(999999) and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return " + id(takeable) + ":moveTo(nil) and 1 or 0"), 0);
 }
 
 TEST_F(LuaApiTest, LoadObjTargetsAndLimits) {

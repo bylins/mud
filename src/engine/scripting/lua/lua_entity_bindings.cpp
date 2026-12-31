@@ -4015,7 +4015,7 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		}
 		if (key == "moveTo")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object target) {
+			return sol::make_object(lua, sol::as_function([handle](sol::object, const sol::object &target) {
 				return MoveObjToTarget(handle, target);
 			}));
 		}
