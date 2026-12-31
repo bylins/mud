@@ -1875,7 +1875,8 @@ CharData *GetRoomPersonAt(LuaRoomView room, int index)
 
 enum class RoomCharListMode { kPlayers, kMobs, kChars, kAll };
 
-sol::object BuildRoomCharList(sol::state &lua, LuaRoomView room, LuaRuntimeContext runtime, RoomCharListMode mode)
+sol::object BuildRoomCharList(sol::state &lua, LuaRoomView room, LuaRuntimeContext runtime, RoomCharListMode mode,
+	const CharData *exclude = nullptr)
 {
 	sol::table result = lua.create_table();
 	const auto room_rnum = ResolveLuaRoomRnum(room);
@@ -1886,7 +1887,7 @@ sol::object BuildRoomCharList(sol::state &lua, LuaRoomView room, LuaRuntimeConte
 	int index = 1;
 	for (auto *ch : world[room_rnum]->people)
 	{
-		if (GET_INVIS_LEV(ch))
+		if (ch == exclude || GET_INVIS_LEV(ch))
 		{
 			continue;
 		}
@@ -2482,6 +2483,28 @@ int GetObjTimer(const LuaEntityHandle &handle)
 {
 	auto *obj = ResolveObj(handle);
 	return obj ? obj->get_timer() : 0;
+}
+
+bool ObjSetCost(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !value.is<int>())
+	{
+		return LogLuaApiError(runtime, "obj:setCost: invalid object or value");
+	}
+	obj->set_cost(value.as<int>());
+	return true;
+}
+
+bool ObjSetCurrentDurability(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !value.is<int>())
+	{
+		return LogLuaApiError(runtime, "obj:setCurrentDurability: invalid object or value");
+	}
+	obj->set_current_durability(value.as<int>());
+	return true;
 }
 
 int ObjVal(const LuaEntityHandle &handle, const sol::object &index, const sol::object &value)
@@ -3254,6 +3277,21 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return BuildCharAttackers(lua, runtime, handle);
 			}));
 		}
+		if (key == "players" || key == "mobs" || key == "chars" || key == "all")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle, key](sol::object) -> sol::object {
+				auto *ch = ResolveChar(handle);
+				if (!ch)
+				{
+					return sol::make_object(lua, lua.create_table());
+				}
+				const auto mode = key == "players" ? RoomCharListMode::kPlayers
+					: key == "mobs" ? RoomCharListMode::kMobs
+					: key == "chars" ? RoomCharListMode::kChars
+					: RoomCharListMode::kAll;
+				return BuildRoomCharList(lua, MakeLuaRoomView(ch->in_room), runtime, mode, ch);
+			}));
+		}
 		if (key == "gold")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, handle](sol::object, sol::variadic_args args) {
@@ -3620,6 +3658,12 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 			auto *obj = ResolveObj(handle);
 			return obj ? sol::make_object(lua, obj->get_cost()) : sol::make_object(lua, sol::lua_nil);
 		}
+		if (key == "setCost")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object value) {
+				return ObjSetCost(runtime, handle, value);
+			}));
+		}
 		if (key == "sex")
 		{
 			auto *obj = ResolveObj(handle);
@@ -3647,6 +3691,12 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		{
 			auto *obj = ResolveObj(handle);
 			return obj ? sol::make_object(lua, obj->get_current_durability()) : sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "setCurrentDurability")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object value) {
+				return ObjSetCurrentDurability(runtime, handle, value);
+			}));
 		}
 		if (key == "maxDurability")
 		{

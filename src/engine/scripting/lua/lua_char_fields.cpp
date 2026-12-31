@@ -7,10 +7,12 @@
 #include "engine/db/global_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
+#include "engine/olc/olc.h"
 #include "gameplay/classes/classes_constants.h"
 #include "gameplay/clans/house.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/core/entity_names.h"
+#include "gameplay/core/experience.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/magic/magic_temp_spells.h"
 #include "gameplay/magic/spells.h"
@@ -23,6 +25,8 @@
 #include "gameplay/mechanics/weather.h"
 #include "gameplay/skills/skills.h"
 #include "gameplay/statistics/char_stat.h"
+#include "utils/grammar/cases.h"
+#include "utils/native_text.h"
 #include "utils/utils.h"
 #include "utils/utils_string.h"
 
@@ -177,6 +181,152 @@ sol::object CharClearStatistic(sol::state &lua, LuaRuntimeContext runtime, CharD
 	}
 	ch->ClearStatisticElement(static_cast<CharStat::ECategory>(category.as<int>()));
 	return sol::make_object(lua, true);
+}
+
+std::string TruncateCharName(std::string text)
+{
+	if (native_text::char_count(text) > MAX_MOB_NAME)
+	{
+		text.resize(native_text::char_offset(text, MAX_MOB_NAME - 1));
+	}
+	return text;
+}
+
+bool CharSetNamePart(LuaRuntimeContext runtime, CharData *ch, grammar::ECase name_case,
+	const char *method, const sol::object &value)
+{
+	if (!value.is<std::string>())
+	{
+		return FieldsApiError(runtime, std::string(method) + ": name must be a string");
+	}
+	ch->player_data.PNames[name_case] = TruncateCharName(value.as<std::string>());
+	return true;
+}
+
+bool CharSetShortName(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!value.is<std::string>())
+	{
+		return FieldsApiError(runtime, "ch:setName: name must be a string");
+	}
+	const auto name = TruncateCharName(value.as<std::string>());
+	ch->set_name(name.c_str());
+	return true;
+}
+
+bool CharSetDescription(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!value.is<std::string>())
+	{
+		return FieldsApiError(runtime, "ch:setDescription: description must be a string");
+	}
+	ch->player_data.long_descr = value.as<std::string>() + "\r\n";
+	return true;
+}
+
+bool CharSetAlias(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!value.is<std::string>())
+	{
+		return FieldsApiError(runtime, "ch:setAlias: alias must be a string");
+	}
+	ch->SetCharAliases(value.as<std::string>());
+	return true;
+}
+
+bool CharSetIntField(LuaRuntimeContext runtime, const char *method, const sol::object &value, int &out)
+{
+	if (!value.is<int>())
+	{
+		return FieldsApiError(runtime, std::string(method) + ": value must be an integer");
+	}
+	out = value.as<int>();
+	return true;
+}
+
+bool CharSetHitAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setHpAdd", value, amount))
+	{
+		return false;
+	}
+	ch->set_hit_add(amount);
+	return true;
+}
+
+bool CharSetMaxHp(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setMaxHp", value, amount))
+	{
+		return false;
+	}
+	if (!ch->IsNpc())
+	{
+		return false;
+	}
+	ch->set_max_hit(amount);
+	return true;
+}
+
+bool CharSetMana(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setMana", value, amount))
+	{
+		return false;
+	}
+	if (ch->IsNpc())
+	{
+		return false;
+	}
+	ch->mem_queue.stored = std::max(0, amount);
+	return true;
+}
+
+bool CharSetMoveAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setMoveAdd", value, amount))
+	{
+		return false;
+	}
+	ch->set_move_add(amount);
+	return true;
+}
+
+bool CharSetCastSuccess(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setCastSuccess", value, amount))
+	{
+		return false;
+	}
+	GET_CAST_SUCCESS(ch) = amount;
+	return true;
+}
+
+bool CharSetSizeAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setSizeAdd", value, amount))
+	{
+		return false;
+	}
+	GET_SIZE_ADD(ch) = std::max(1, amount);
+	return true;
+}
+
+bool CharSetAcAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setAcAdd", value, amount))
+	{
+		return false;
+	}
+	GET_AC_ADD(ch) = amount;
+	return true;
 }
 
 template <typename Flag>
@@ -414,6 +564,15 @@ sol::object FieldsMethod(sol::state &lua, const LuaEntityHandle &handle, F body)
 	}));
 }
 
+template<typename F>
+sol::object FieldsBoolMethod(sol::state &lua, const LuaEntityHandle &handle, F body)
+{
+	return FieldsMethod(lua, handle, [&lua, body](CharData *ch, const sol::object &first,
+		const sol::object &second) -> sol::object {
+		return sol::make_object(lua, body(ch, first, second));
+	});
+}
+
 } // namespace
 
 std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext runtime,
@@ -433,7 +592,8 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "hpAdd", "maxMana", "maxMove",
 		"moveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait", "age", "castSuccess",
 		"will", "reflex", "stability", "critical", "ac", "acAdd", "sizeAdd", "realSize", "weight",
-		"carryWeight", "canCarryWeight", "riding", "riddenby",
+		"carryWeight", "canCarryWeight", "riding", "riddenby", "description", "alias",
+		"maxGainExp", "tnlExp", "clanLevel",
 	};
 	const bool is_field = std::find_if(std::begin(kFieldNames), std::end(kFieldNames),
 		[&key](const char *name) { return key == name; }) != std::end(kFieldNames);
@@ -461,6 +621,11 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		{
 			const bool member = !ch->IsNpc() && CLAN(ch) && CLAN_MEMBER(ch);
 			return sol::make_object(lua, member ? CLAN_MEMBER(ch)->rank_num : 0);
+		}
+		if (key == "clanLevel")
+		{
+			const bool member = !ch->IsNpc() && CLAN(ch) && CLAN_MEMBER(ch);
+			return sol::make_object(lua, member ? CLAN(ch)->GetClanLevel() : 0);
 		}
 		if (key == "religion")
 		{
@@ -599,6 +764,22 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 			}
 			return BuildCharView(lua, rider, runtime);
 		}
+		if (key == "description")
+		{
+			return sol::make_object(lua, ch->player_data.long_descr);
+		}
+		if (key == "alias")
+		{
+			return sol::make_object(lua, ch->GetCharAliases());
+		}
+		if (key == "maxGainExp")
+		{
+			return sol::make_object(lua, experience::max_exp_gain_pc(ch));
+		}
+		if (key == "tnlExp")
+		{
+			return sol::make_object(lua, experience::GetExpUntilNextLvl(ch, ch->GetLevel() + 1) - ch->get_exp());
+		}
 		if (key == "maxRemortSkill")
 		{
 			return sol::make_object(lua, CalcSkillRemortCap(ch));
@@ -681,6 +862,34 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 			return CharHasRole(lua, runtime, ch, name);
 		});
 	}
+	if (key == "isAlliance")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &name, const sol::object &) {
+			if (!name.is<std::string>())
+			{
+				FieldsApiError(runtime, "ch:isAlliance: clan name must be a string");
+				return sol::make_object(lua, false);
+			}
+			auto clan = name.as<std::string>();
+			return sol::make_object(lua, ClanSystem::is_alliance(ch, clan.data()));
+		});
+	}
+	if (key == "people")
+	{
+		auto *ch = ResolveChar(handle);
+		if (!ch || ch->in_room == kNowhere)
+		{
+			return FieldsNil(lua);
+		}
+		for (auto *person : world[ch->in_room]->people)
+		{
+			if (!GET_INVIS_LEV(person))
+			{
+				return BuildCharView(lua, person, runtime);
+			}
+		}
+		return FieldsNil(lua);
+	}
 	if (key == "setLoadRoom")
 	{
 		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &vnum, const sol::object &) {
@@ -697,6 +906,102 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 			GET_LOADROOM(ch) = vnum.as<int>();
 			ch->save_char();
 			return sol::make_object(lua, true);
+		});
+	}
+	if (key == "setDescription")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetDescription(runtime, ch, value);
+		});
+	}
+	if (key == "setAlias")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetAlias(runtime, ch, value);
+		});
+	}
+	if (key == "setName")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetShortName(runtime, ch, value);
+		});
+	}
+	if (key == "setIname")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetNamePart(runtime, ch, grammar::ECase::kNom, "ch:setIname", value);
+		});
+	}
+	if (key == "setRname")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetNamePart(runtime, ch, grammar::ECase::kGen, "ch:setRname", value);
+		});
+	}
+	if (key == "setDname")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetNamePart(runtime, ch, grammar::ECase::kDat, "ch:setDname", value);
+		});
+	}
+	if (key == "setVname")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetNamePart(runtime, ch, grammar::ECase::kAcc, "ch:setVname", value);
+		});
+	}
+	if (key == "setTname")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetNamePart(runtime, ch, grammar::ECase::kIns, "ch:setTname", value);
+		});
+	}
+	if (key == "setPname")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetNamePart(runtime, ch, grammar::ECase::kPre, "ch:setPname", value);
+		});
+	}
+	if (key == "setHpAdd")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetHitAdd(runtime, ch, value);
+		});
+	}
+	if (key == "setMaxHp")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetMaxHp(runtime, ch, value);
+		});
+	}
+	if (key == "setMana")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetMana(runtime, ch, value);
+		});
+	}
+	if (key == "setMoveAdd")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetMoveAdd(runtime, ch, value);
+		});
+	}
+	if (key == "setCastSuccess")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetCastSuccess(runtime, ch, value);
+		});
+	}
+	if (key == "setSizeAdd")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetSizeAdd(runtime, ch, value);
+		});
+	}
+	if (key == "setAcAdd")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetAcAdd(runtime, ch, value);
 		});
 	}
 	if (key == "maxSkill")
