@@ -1793,6 +1793,34 @@ sol::object BuildRoomCharList(sol::state &lua, LuaRoomView room, LuaRuntimeConte
 	return sol::make_object(lua, result);
 }
 
+RoomRnum GetObjListRoomRnum(const ObjData *obj)
+{
+	if (obj->get_in_room() != kNowhere)
+	{
+		return obj->get_in_room();
+	}
+	if (obj->get_carried_by())
+	{
+		return obj->get_carried_by()->in_room;
+	}
+	if (obj->get_worn_by())
+	{
+		return obj->get_worn_by()->in_room;
+	}
+	return obj->get_in_obj() ? GetObjListRoomRnum(obj->get_in_obj()) : kNowhere;
+}
+
+sol::object BuildObjCharList(sol::state &lua, const LuaEntityHandle &handle, LuaRuntimeContext runtime,
+	RoomCharListMode mode)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj)
+	{
+		return sol::make_object(lua, lua.create_table());
+	}
+	return BuildRoomCharList(lua, MakeLuaRoomView(GetObjListRoomRnum(obj)), runtime, mode);
+}
+
 int CountRoomObjects(LuaRoomView room)
 {
 	const auto room_rnum = ResolveLuaRoomRnum(room);
@@ -3229,6 +3257,30 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object skill,
 				sol::object value) {
 				return ObjSetSkill(runtime, handle, skill, value);
+			}));
+		}
+		if (key == "players")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
+				return BuildObjCharList(lua, handle, runtime, RoomCharListMode::kPlayers);
+			}));
+		}
+		if (key == "mobs")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
+				return BuildObjCharList(lua, handle, runtime, RoomCharListMode::kMobs);
+			}));
+		}
+		if (key == "chars")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
+				return BuildObjCharList(lua, handle, runtime, RoomCharListMode::kChars);
+			}));
+		}
+		if (key == "all")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object) {
+				return BuildObjCharList(lua, handle, runtime, RoomCharListMode::kAll);
 			}));
 		}
 		if (key == "apply")
