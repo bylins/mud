@@ -1669,6 +1669,49 @@ CharData *GetRoomPersonAt(LuaRoomView room, int index)
 	return nullptr;
 }
 
+enum class RoomCharListMode { kPlayers, kMobs, kChars, kAll };
+
+sol::object BuildRoomCharList(sol::state &lua, LuaRoomView room, LuaRuntimeContext runtime, RoomCharListMode mode)
+{
+	sol::table result = lua.create_table();
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere)
+	{
+		return sol::make_object(lua, result);
+	}
+	int index = 1;
+	for (auto *ch : world[room_rnum]->people)
+	{
+		if (GET_INVIS_LEV(ch))
+		{
+			continue;
+		}
+		const bool charmed = mount::IsHorse(ch) || AFF_FLAGGED(ch, EAffect::kCharmed);
+		bool include = false;
+		if (mode == RoomCharListMode::kAll)
+		{
+			include = true;
+		}
+		else if (mode == RoomCharListMode::kPlayers)
+		{
+			include = !ch->IsNpc();
+		}
+		else if (mode == RoomCharListMode::kChars)
+		{
+			include = !ch->IsNpc() || charmed;
+		}
+		else
+		{
+			include = ch->IsNpc() && !charmed;
+		}
+		if (include)
+		{
+			result[index++] = BuildCharView(lua, ch, runtime);
+		}
+	}
+	return sol::make_object(lua, result);
+}
+
 int CountRoomObjects(LuaRoomView room)
 {
 	const auto room_rnum = ResolveLuaRoomRnum(room);
@@ -3087,6 +3130,13 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 			auto *obj = ResolveObj(handle);
 			return obj ? sol::make_object(lua, static_cast<int>(obj->get_type())) : sol::make_object(lua, sol::lua_nil);
 		}
+		if (key == "skill")
+		{
+			auto *obj = ResolveObj(handle);
+			return obj && obj->get_type() == EObjType::kWeapon
+				? sol::make_object(lua, obj->get_spec_param())
+				: sol::make_object(lua, sol::lua_nil);
+		}
 		if (key == "cost")
 		{
 			auto *obj = ResolveObj(handle);
@@ -3276,6 +3326,42 @@ sol::object RoomHasFlag(sol::state &lua, LuaRuntimeContext runtime, const LuaRoo
 	return sol::make_object(lua, world[room_rnum]->get_flag(flag));
 }
 
+bool RoomSetFlag(LuaRuntimeContext runtime, const LuaRoomView &room, const sol::object &name,
+	const sol::object &enabled)
+{
+	if (!name.is<std::string>())
+	{
+		LogLuaApiError(runtime, "room:setFlag: flag name must be a string");
+		return false;
+	}
+	if (!enabled.is<bool>())
+	{
+		LogLuaApiError(runtime, "room:setFlag: flag value must be a boolean");
+		return false;
+	}
+	const auto flag_name = name.as<std::string>();
+	const Bitvector flag = ext_search_block(flag_name.c_str(), room_bits, true);
+	if (!flag)
+	{
+		LogLuaApiError(runtime, ("room:setFlag: unknown flag '" + flag_name + "'").c_str());
+		return false;
+	}
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere)
+	{
+		return false;
+	}
+	if (enabled.as<bool>())
+	{
+		world[room_rnum]->set_flag(flag);
+	}
+	else
+	{
+		world[room_rnum]->unset_flag(flag);
+	}
+	return true;
+}
+
 sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime)
 {
 	if (!IsValidRoom(room))
@@ -3340,6 +3426,30 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 				return BuildLiveRoomCollection(lua, room, runtime, true);
 			}));
 		}
+		if (key == "players")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object) {
+				return BuildRoomCharList(lua, room, runtime, RoomCharListMode::kPlayers);
+			}));
+		}
+		if (key == "mobs")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object) {
+				return BuildRoomCharList(lua, room, runtime, RoomCharListMode::kMobs);
+			}));
+		}
+		if (key == "chars")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object) {
+				return BuildRoomCharList(lua, room, runtime, RoomCharListMode::kChars);
+			}));
+		}
+		if (key == "all")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object) {
+				return BuildRoomCharList(lua, room, runtime, RoomCharListMode::kAll);
+			}));
+		}
 		if (key == "objects")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object) {
@@ -3350,6 +3460,13 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		{
 			return sol::make_object(lua, sol::as_function([&lua, runtime, room](sol::object, sol::object name) {
 				return RoomHasFlag(lua, runtime, room, name);
+			}));
+		}
+		if (key == "setFlag")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, room](sol::object, sol::object name,
+				sol::object enabled) {
+				return RoomSetFlag(runtime, room, name, enabled);
 			}));
 		}
 		if (key == "wteleport")
