@@ -3716,6 +3716,13 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 				return RoomRunestone(lua, runtime, room, args);
 			}));
 		}
+		if (key == "portal")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, room](sol::object, sol::object to,
+				sol::object minutes) {
+				return OpenLuaPortal(runtime, ResolveLuaRoomRnum(room), to, minutes);
+			}));
+		}
 		if (key == "setExit")
 		{
 			return sol::make_object(lua, sol::as_function([room](sol::object, sol::object direction, sol::object options) {

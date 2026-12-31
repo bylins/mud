@@ -24,6 +24,7 @@
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/mechanics/stable_objs.h"
 #include "gameplay/mechanics/weather.h"
+#include "gameplay/skills/townportal.h"
 #include "utils/utils.h"
 #include "utils/logger.h"
 #include "utils/random.h"
@@ -1261,6 +1262,24 @@ LuaRuntimeContext CurrentRuntime(LuaRuntimeContext *runtime)
 
 } // namespace
 
+bool OpenLuaPortal(LuaRuntimeContext runtime, RoomRnum from, const sol::object &to, const sol::object &minutes)
+{
+	const auto to_rnum = GetRoomFromLua(to);
+	if (from == kNowhere || to_rnum == kNowhere)
+	{
+		return LogLuaApiError(runtime, "portal: invalid room");
+	}
+	if (!minutes.is<int>() || minutes.as<int>() < 0)
+	{
+		return LogLuaApiError(runtime, "portal: duration must be a non-negative integer");
+	}
+	one_way_portal::ReplacePortalTimer(nullptr, from, to_rnum, minutes.as<int>() * 30 - 1);
+	auto *first = world[from]->first_character();
+	act("Лазурная пентаграмма возникла в воздухе.", false, first, nullptr, nullptr, kToChar);
+	act("Лазурная пентаграмма возникла в воздухе.", false, first, nullptr, nullptr, kToRoom);
+	return true;
+}
+
 namespace {
 
 struct LuaLoadOptions
@@ -1662,6 +1681,9 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	mud["transfer"] = [runtime](const sol::object &entity, const sol::object &room) {
 		return MudTransfer(CurrentRuntime(runtime), entity, room);
+	};
+	mud["portal"] = [runtime](const sol::object &from, const sol::object &to, const sol::object &minutes) {
+		return OpenLuaPortal(CurrentRuntime(runtime), GetRoomFromLua(from), to, minutes);
 	};
 	mud["force"] = [runtime](const sol::object &entity, const sol::object &command) {
 		return MudForce(CurrentRuntime(runtime), entity, command);

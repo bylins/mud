@@ -161,6 +161,7 @@ sol::object LoadMobForTarget(sol::state &lua, LuaRuntimeContext runtime, const L
 	const sol::object &vnum, const sol::object &options);
 RoomRnum GetRoomFromLua(const sol::object &room);
 bool MudDamage(LuaRuntimeContext runtime, const sol::object &victim, const sol::object &amount, const sol::object &type);
+bool OpenLuaPortal(LuaRuntimeContext runtime, RoomRnum from, const sol::object &to, const sol::object &minutes);
 bool CanLuaTriggerWait(Trigger *trigger);
 int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args args);
 bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses);
