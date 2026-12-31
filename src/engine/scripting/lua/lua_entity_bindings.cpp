@@ -1177,6 +1177,110 @@ sol::object ObjApply(sol::state &lua, LuaRuntimeContext runtime, const LuaEntity
 	return sol::make_object(lua, 0);
 }
 
+sol::object ObjHasExtraFlag(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &handle,
+	const sol::object &name)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !name.is<std::string>())
+	{
+		LogLuaApiError(runtime, "obj:hasFlag: invalid object or flag name");
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	const auto flag_name = name.as<std::string>();
+	const Bitvector flag = ext_search_block(flag_name.c_str(), extra_bits, false);
+	if (!flag)
+	{
+		LogLuaApiError(runtime, ("obj:hasFlag: unknown flag '" + flag_name + "'").c_str());
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	return sol::make_object(lua, obj->get_extra_flags().test_index(
+		bitset_flags_detail::packed_to_index(static_cast<std::uint32_t>(flag))));
+}
+
+bool ObjSetExtraFlag(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &name,
+	const sol::object &enabled)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !name.is<std::string>())
+	{
+		return LogLuaApiError(runtime, "obj:setFlag: invalid object or flag name");
+	}
+	if (!enabled.is<bool>())
+	{
+		return LogLuaApiError(runtime, "obj:setFlag: flag value must be a boolean");
+	}
+	const auto flag_name = name.as<std::string>();
+	const Bitvector flag = ext_search_block(flag_name.c_str(), extra_bits, false);
+	if (!flag)
+	{
+		return LogLuaApiError(runtime, ("obj:setFlag: unknown flag '" + flag_name + "'").c_str());
+	}
+	const auto index = bitset_flags_detail::packed_to_index(static_cast<std::uint32_t>(flag));
+	auto flags = obj->get_extra_flags();
+	if (enabled.as<bool>())
+	{
+		flags.set_index(index);
+	}
+	else
+	{
+		flags.unset_index(index);
+	}
+	obj->set_extra_flags(flags);
+	return true;
+}
+
+sol::object ObjHasAffectFlag(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &handle,
+	const sol::object &name)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !name.is<std::string>())
+	{
+		LogLuaApiError(runtime, "obj:hasAffectFlag: invalid object or flag name");
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	const auto flag_name = name.as<std::string>();
+	const Bitvector flag = ext_search_block(flag_name.c_str(), equipment_affects, false);
+	if (!flag)
+	{
+		LogLuaApiError(runtime, ("obj:hasAffectFlag: unknown flag '" + flag_name + "'").c_str());
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	return sol::make_object(lua, obj->get_affect_flags().test_index(
+		bitset_flags_detail::packed_to_index(static_cast<std::uint32_t>(flag))));
+}
+
+bool ObjSetAffectFlag(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &name,
+	const sol::object &enabled)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !name.is<std::string>())
+	{
+		return LogLuaApiError(runtime, "obj:setAffectFlag: invalid object or flag name");
+	}
+	if (!enabled.is<bool>())
+	{
+		return LogLuaApiError(runtime, "obj:setAffectFlag: flag value must be a boolean");
+	}
+	const auto flag_name = name.as<std::string>();
+	const Bitvector flag = ext_search_block(flag_name.c_str(), equipment_affects, false);
+	if (!flag)
+	{
+		return LogLuaApiError(runtime, ("obj:setAffectFlag: unknown flag '" + flag_name + "'").c_str());
+	}
+	const auto index = bitset_flags_detail::packed_to_index(static_cast<std::uint32_t>(flag));
+	auto flags = obj->get_affect_flags();
+	if (enabled.as<bool>())
+	{
+		flags.set_index(index);
+	}
+	else
+	{
+		flags.unset_index(index);
+	}
+	obj->SetEquipmentAffectFlags(flags);
+	return true;
+}
+
 bool CharSkillTurn(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &skill,
 	const sol::object &value)
 {
@@ -3342,6 +3446,32 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 					? static_cast<sol::object>(args[0])
 					: sol::make_object(lua, sol::lua_nil);
 				return ObjApply(lua, runtime, handle, name, value);
+			}));
+		}
+		if (key == "hasFlag")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object name) {
+				return ObjHasExtraFlag(lua, runtime, handle, name);
+			}));
+		}
+		if (key == "setFlag")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object name,
+				sol::object enabled) {
+				return ObjSetExtraFlag(runtime, handle, name, enabled);
+			}));
+		}
+		if (key == "hasAffectFlag")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object name) {
+				return ObjHasAffectFlag(lua, runtime, handle, name);
+			}));
+		}
+		if (key == "setAffectFlag")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object name,
+				sol::object enabled) {
+				return ObjSetAffectFlag(runtime, handle, name, enabled);
 			}));
 		}
 		if (key == "cost")
