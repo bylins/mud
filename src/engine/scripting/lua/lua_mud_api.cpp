@@ -21,6 +21,7 @@
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/magic/magic_utils.h"
+#include "gameplay/mechanics/portal.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/mechanics/stable_objs.h"
 #include "gameplay/mechanics/weather.h"
@@ -1264,16 +1265,31 @@ LuaRuntimeContext CurrentRuntime(LuaRuntimeContext *runtime)
 
 bool OpenLuaPortal(LuaRuntimeContext runtime, RoomRnum from, const sol::object &to, const sol::object &minutes)
 {
-	const auto to_rnum = GetRoomFromLua(to);
-	if (from == kNowhere || to_rnum == kNowhere)
+	if (from == kNowhere)
 	{
 		return LogLuaApiError(runtime, "portal: invalid room");
 	}
-	if (!minutes.is<int>() || minutes.as<int>() < 0)
+	if (!minutes.is<int>() || minutes.as<int>() < -1)
 	{
-		return LogLuaApiError(runtime, "portal: duration must be a non-negative integer");
+		return LogLuaApiError(runtime, "portal: duration must be -1, 0 or a positive integer");
 	}
-	one_way_portal::ReplacePortalTimer(nullptr, from, to_rnum, minutes.as<int>() * 30 - 1);
+	const int how_long = minutes.as<int>();
+	if (how_long == 0)
+	{
+		if (!room_affects::RoomHasPortal(world[from]))
+		{
+			return false;
+		}
+		RemovePortalGate(from);
+		return true;
+	}
+	const auto to_rnum = GetRoomFromLua(to);
+	if (to_rnum == kNowhere)
+	{
+		return LogLuaApiError(runtime, "portal: invalid destination room");
+	}
+	const auto time = how_long == -1 ? kPermanentAffectDuration : how_long * 30 - 1;
+	one_way_portal::ReplacePortalTimer(nullptr, from, to_rnum, time);
 	auto *first = world[from]->first_character();
 	act("Лазурная пентаграмма возникла в воздухе.", false, first, nullptr, nullptr, kToChar);
 	act("Лазурная пентаграмма возникла в воздухе.", false, first, nullptr, nullptr, kToRoom);
