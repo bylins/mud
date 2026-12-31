@@ -1095,6 +1095,35 @@ int CharSkill(const LuaEntityHandle &handle, const sol::object &skill, const sol
 	return GetSkill(ch, skill_id);
 }
 
+int ObjGetSkill(const LuaEntityHandle &handle, const sol::object &skill)
+{
+	auto *obj = ResolveObj(handle);
+	ESkill skill_id = ESkill::kUndefined;
+	if (!obj || !GetLuaSkillId(skill, skill_id))
+	{
+		return 0;
+	}
+	return obj->get_skill(skill_id);
+}
+
+bool ObjSetSkill(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &skill,
+	const sol::object &value)
+{
+	auto *obj = ResolveObj(handle);
+	ESkill skill_id = ESkill::kUndefined;
+	if (!obj || !GetLuaSkillId(skill, skill_id))
+	{
+		return false;
+	}
+	if (!value.is<int>())
+	{
+		LogLuaApiError(runtime, "obj:setSkill: value must be a number");
+		return false;
+	}
+	obj->set_skill(skill_id, value.as<int>());
+	return true;
+}
+
 bool CharSkillTurn(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &skill,
 	const sol::object &value)
 {
@@ -3136,6 +3165,19 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 			return obj && obj->get_type() == EObjType::kWeapon
 				? sol::make_object(lua, obj->get_spec_param())
 				: sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "getSkill")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object skill) {
+				return ObjGetSkill(handle, skill);
+			}));
+		}
+		if (key == "setSkill")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object skill,
+				sol::object value) {
+				return ObjSetSkill(runtime, handle, skill, value);
+			}));
 		}
 		if (key == "cost")
 		{
