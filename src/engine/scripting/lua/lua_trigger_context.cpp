@@ -179,7 +179,8 @@ void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext 
 	ctx["object"] = BuildObjView(lua, source.object, runtime);
 	ctx["target"] = BuildObjView(lua, source.target, runtime);
 	ctx["command"] = source.command;
-	ctx["argument"] = source.argument;
+	ctx["argument"] = MakeLuaWordsTable(lua, source.argument);
+	ctx["argumentString"] = source.argument;
 	ctx["speech"] = source.speech;
 	ctx["direction"] = source.direction;
 	ctx["damageAmount"] = source.damage_amount;

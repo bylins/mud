@@ -19,6 +19,7 @@
 #include <sol/sol.hpp>
 
 class ObjData;
+struct RoomData;
 
 namespace lua_scripting {
 
@@ -155,14 +156,23 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime);
 sol::object BuildRoomView(sol::state &lua, CharData *owner, LuaRuntimeContext runtime);
 sol::object BuildRoomViewByVnum(sol::state &lua, const sol::object &vnum, LuaRuntimeContext runtime);
+sol::object LoadObjForTarget(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &target,
+	const sol::object &vnum, const sol::object &options);
+sol::object LoadMobForTarget(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &target,
+	const sol::object &vnum, const sol::object &options);
 RoomRnum GetRoomFromLua(const sol::object &room);
 bool MudDamage(LuaRuntimeContext runtime, const sol::object &victim, const sol::object &amount, const sol::object &type);
+bool OpenLuaPortal(LuaRuntimeContext runtime, RoomRnum from, const sol::object &to, const sol::object &minutes);
 bool CanLuaTriggerWait(Trigger *trigger);
 int MudWait(LuaRuntimeContext runtime, sol::this_state state, sol::variadic_args args);
 bool LuaWaitRegistrySchedule(LuaRuntimeContext runtime, int pulses);
 bool PushLuaLiveCollectionIpairs(lua_State *state);
 sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime);
+sol::table BuildLuaWeatherInfo(sol::state &lua, const RoomData *room);
+bool SetLuaGlobalWeather(LuaRuntimeContext runtime, const sol::object &fields);
+bool SetLuaRoomWeather(LuaRuntimeContext runtime, RoomRnum room_rnum, const sol::object &fields);
 sol::table BuildLuaContext(sol::state &lua, const LuaTriggerContext &source, LuaRuntimeContext runtime);
+sol::table MakeLuaWordsTable(sol::state &lua, const std::string &text);
 void RefreshLuaContext(sol::state &lua, sol::table ctx, const LuaTriggerContext &source, LuaRuntimeContext runtime);
 CharData *ResolveCharacterByUid(long uid);
 void InstallLuaContextGlobals(sol::state &lua, sol::environment environment, sol::table ctx);
