@@ -351,7 +351,6 @@ bool IsVictimIncorrect(CharData *ch, CharData *vict) {
 		SendMsgToChar("Это слишком жестоко...\r\n", ch);
 		return true;
 	}
-	// Имплементаторов наказывать нельзя никому, кроме владельца.
 	if ((GetRealLevel(vict) >= kLvlImmortal && !privilege::IsImpl(ch))
 		|| (privilege::IsImpl(vict) && !privilege::IsOwner(ch))) {
 		SendMsgToChar("Кем вы себя возомнили?\r\n", ch);

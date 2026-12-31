@@ -38,7 +38,7 @@ void do_force(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		vict = target_resolver::FindCharInWorld(ch, arg);
 		if (!vict) {
 			SendMsgToChar(CommonMsg(ECommonMsg::kNoPerson) + "\r\n", ch);
-		} else if (!vict->IsNpc() && GetRealLevel(ch) <= GetRealLevel(vict) && !ch->IsFlagged(EPrf::kCoderinfo)) {
+		} else if (!vict->IsNpc() && privilege::GodLevel(ch) <= privilege::GodLevel(vict) && !ch->IsFlagged(EPrf::kCoderinfo)) {
 			SendMsgToChar("Господи, только не это!\r\n", ch);
 		} else {
 			SendMsgToChar(CommonMsg(ECommonMsg::kOk) + "\r\n", ch);
@@ -58,7 +58,7 @@ void do_force(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		const auto people_copy = world[ch->in_room]->people;
 		for (const auto vict : people_copy) {
 			if (!vict->IsNpc()
-				&& GetRealLevel(vict) >= GetRealLevel(ch)
+				&& privilege::GodLevel(vict) >= privilege::GodLevel(ch)
 				&& !ch->IsFlagged(EPrf::kCoderinfo)) {
 				continue;
 			}
@@ -78,7 +78,7 @@ void do_force(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			const auto vict = i->character;
 			if  (i->state != EConState::kPlaying
 				|| !vict
-				|| (!vict->IsNpc() && GetRealLevel(vict) >= GetRealLevel(ch)
+				|| (!vict->IsNpc() && privilege::GodLevel(vict.get()) >= privilege::GodLevel(ch)
 					&& !ch->IsFlagged(EPrf::kCoderinfo))) {
 				continue;
 			}
