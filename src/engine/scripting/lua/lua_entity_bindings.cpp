@@ -1698,6 +1698,30 @@ bool EchoToRoom(const LuaRoomView &view, const sol::object &message)
 	return true;
 }
 
+bool AsoundToRoom(const LuaRoomView &view, const sol::object &message)
+{
+	const auto room_rnum = ResolveLuaRoomRnum(view);
+	if (room_rnum == kNowhere || !message.is<std::string>())
+	{
+		return false;
+	}
+	const auto text = message.as<std::string>();
+	if (text.empty())
+	{
+		return false;
+	}
+	for (int door = 0; door < EDirection::kMaxDirNum; ++door)
+	{
+		const auto &exit = world[room_rnum]->dir_option[door];
+		if (!exit || !IsValidRoom(MakeLuaRoomView(exit->to_room())) || exit->to_room() == room_rnum)
+		{
+			continue;
+		}
+		SendMsgToRoom(text.c_str(), exit->to_room(), 0);
+	}
+	return true;
+}
+
 bool MoveCharForDgTeleport(CharData *ch, RoomRnum target, bool look, bool greet)
 {
 	if (!ch || ch->in_room == kNowhere || ch->in_room == target)
@@ -2513,6 +2537,17 @@ bool ObjSetCost(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const 
 	return true;
 }
 
+bool ObjSetTimer(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &value)
+{
+	auto *obj = ResolveObj(handle);
+	if (!obj || !value.is<int>())
+	{
+		return LogLuaApiError(runtime, "obj:setTimer: invalid object or value");
+	}
+	obj->set_timer(value.as<int>());
+	return true;
+}
+
 bool ObjSetRent(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &value)
 {
 	auto *obj = ResolveObj(handle);
@@ -2644,6 +2679,39 @@ bool PurgeObjEntity(const LuaEntityHandle &handle)
 	}
 
 	world_objects.AddToExtractedList(obj);
+	return true;
+}
+
+bool JunkChar(LuaRuntimeContext runtime, const LuaEntityHandle &handle)
+{
+	auto *ch = ResolveChar(handle);
+	if (!ch)
+	{
+		return false;
+	}
+	if (!ch->IsNpc())
+	{
+		return LogLuaApiError(runtime, "ch:junk: allowed for NPC only");
+	}
+	if (AFF_FLAGGED(ch, EAffect::kCharmed))
+	{
+		return false;
+	}
+	for (auto *obj = ch->carrying; obj;)
+	{
+		auto *next = obj->get_next_content();
+		ExtractObjFromWorld(obj);
+		obj = next;
+	}
+	for (int pos = 0; pos < EEquipPos::kNumEquipPos; ++pos)
+	{
+		auto *obj = GET_EQ(ch, pos);
+		if (obj)
+		{
+			UnequipChar(ch, pos, CharEquipFlags());
+			world_objects.AddToExtractedList(obj);
+		}
+	}
 	return true;
 }
 
@@ -3566,6 +3634,12 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return PurgeCharEntity(handle, runtime);
 			}));
 		}
+		if (key == "junk")
+		{
+			return sol::make_object(lua, sol::as_function([handle, runtime](sol::object) {
+				return JunkChar(runtime, handle);
+			}));
+		}
 		if (key == "restore")
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object) {
@@ -3671,6 +3745,12 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		if (key == "timer")
 		{
 			return sol::make_object(lua, GetObjTimer(handle));
+		}
+		if (key == "setTimer")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object value) {
+				return ObjSetTimer(runtime, handle, value);
+			}));
 		}
 		if (key == "type")
 		{
@@ -4102,6 +4182,12 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		{
 			return sol::make_object(lua, sol::as_function([room](sol::object, sol::object message) {
 				return EchoToRoom(room, message);
+			}));
+		}
+		if (key == "asound")
+		{
+			return sol::make_object(lua, sol::as_function([room](sol::object, sol::object message) {
+				return AsoundToRoom(room, message);
 			}));
 		}
 		if (key == "people")

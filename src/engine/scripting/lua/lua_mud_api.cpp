@@ -19,6 +19,7 @@
 #include "engine/ui/interpreter.h"
 #include "gameplay/core/constants.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/bonus.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/magic/magic_utils.h"
 #include "gameplay/mechanics/portal.h"
@@ -1725,6 +1726,42 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	mud["echoaround"] = [runtime](const sol::object &actor, const sol::object &message) {
 		return MudEchoAround(CurrentRuntime(runtime), actor, message);
+	};
+	mud["worldEcho"] = [runtime](const sol::object &message) {
+		if (!message.is<std::string>())
+		{
+			return LogLuaApiError(CurrentRuntime(runtime), "worldEcho: message must be a string");
+		}
+		const auto text = message.as<std::string>();
+		if (text.empty())
+		{
+			return false;
+		}
+		for (auto *d = descriptor_list; d; d = d->next)
+		{
+			if (d->state == EConState::kPlaying && d->character)
+			{
+				SendMsgToChar(d->character.get(), "%s\r\n", text.c_str());
+			}
+		}
+		return true;
+	};
+	mud["bonus"] = [runtime](const sol::object &command) {
+		if (!command.is<std::string>())
+		{
+			return LogLuaApiError(CurrentRuntime(runtime), "bonus: command must be a string");
+		}
+		auto text = command.as<std::string>();
+		if (text.empty())
+		{
+			return false;
+		}
+		Bonus::dg_do_bonus(text.data());
+		return true;
+	};
+	mud["version"] = []() {
+		mudlog(DG_SCRIPT_VERSION, BRF, kLvlBuilder, SYSLOG, true);
+		return true;
 	};
 	BindLuaProcedures(lua, mud, runtime);
 	mud["wait"] = sol::yielding([runtime](sol::this_state state, sol::variadic_args args) {
