@@ -192,9 +192,22 @@ std::string TruncateCharName(std::string text)
 	return text;
 }
 
+bool RequireNpcForSetter(LuaRuntimeContext runtime, const CharData *ch, const char *method)
+{
+	if (ch->IsNpc())
+	{
+		return true;
+	}
+	return FieldsApiError(runtime, std::string(method) + ": allowed for NPC only");
+}
+
 bool CharSetNamePart(LuaRuntimeContext runtime, CharData *ch, grammar::ECase name_case,
 	const char *method, const sol::object &value)
 {
+	if (!RequireNpcForSetter(runtime, ch, method))
+	{
+		return false;
+	}
 	if (!value.is<std::string>())
 	{
 		return FieldsApiError(runtime, std::string(method) + ": name must be a string");
@@ -205,6 +218,10 @@ bool CharSetNamePart(LuaRuntimeContext runtime, CharData *ch, grammar::ECase nam
 
 bool CharSetShortName(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
+	if (!RequireNpcForSetter(runtime, ch, "ch:setName"))
+	{
+		return false;
+	}
 	if (!value.is<std::string>())
 	{
 		return FieldsApiError(runtime, "ch:setName: name must be a string");
@@ -216,6 +233,10 @@ bool CharSetShortName(LuaRuntimeContext runtime, CharData *ch, const sol::object
 
 bool CharSetDescription(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
+	if (!RequireNpcForSetter(runtime, ch, "ch:setDescription"))
+	{
+		return false;
+	}
 	if (!value.is<std::string>())
 	{
 		return FieldsApiError(runtime, "ch:setDescription: description must be a string");
@@ -226,6 +247,10 @@ bool CharSetDescription(LuaRuntimeContext runtime, CharData *ch, const sol::obje
 
 bool CharSetAlias(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
+	if (!RequireNpcForSetter(runtime, ch, "ch:setAlias"))
+	{
+		return false;
+	}
 	if (!value.is<std::string>())
 	{
 		return FieldsApiError(runtime, "ch:setAlias: alias must be a string");
@@ -257,12 +282,12 @@ bool CharSetMaxHpAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object 
 
 bool CharSetMaxHp(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
-	int amount = 0;
-	if (!CharSetIntField(runtime, "ch:setMaxHp", value, amount))
+	if (!RequireNpcForSetter(runtime, ch, "ch:setMaxHp"))
 	{
 		return false;
 	}
-	if (!ch->IsNpc())
+	int amount = 0;
+	if (!CharSetIntField(runtime, "ch:setMaxHp", value, amount))
 	{
 		return false;
 	}
@@ -298,6 +323,10 @@ bool CharSetMaxMoveAdd(LuaRuntimeContext runtime, CharData *ch, const sol::objec
 
 bool CharSetCastSuccess(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
+	if (!RequireNpcForSetter(runtime, ch, "ch:setCastSuccess"))
+	{
+		return false;
+	}
 	int amount = 0;
 	if (!CharSetIntField(runtime, "ch:setCastSuccess", value, amount))
 	{
@@ -309,6 +338,10 @@ bool CharSetCastSuccess(LuaRuntimeContext runtime, CharData *ch, const sol::obje
 
 bool CharSetSizeAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
+	if (!RequireNpcForSetter(runtime, ch, "ch:setSizeAdd"))
+	{
+		return false;
+	}
 	int amount = 0;
 	if (!CharSetIntField(runtime, "ch:setSizeAdd", value, amount))
 	{
@@ -320,6 +353,10 @@ bool CharSetSizeAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &
 
 bool CharSetAcAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
+	if (!RequireNpcForSetter(runtime, ch, "ch:setAcAdd"))
+	{
+		return false;
+	}
 	int amount = 0;
 	if (!CharSetIntField(runtime, "ch:setAcAdd", value, amount))
 	{
