@@ -2175,15 +2175,32 @@ sol::object BuildObjNamesView(sol::state &lua, const LuaEntityHandle &handle)
 	return sol::make_object(lua, view);
 }
 
+RoomRnum GetObjRoomFieldRnum(const ObjData *obj)
+{
+	if (!obj)
+	{
+		return kNowhere;
+	}
+	if (obj->get_carried_by())
+	{
+		return obj->get_carried_by()->in_room;
+	}
+	if (obj->get_worn_by())
+	{
+		return obj->get_worn_by()->in_room;
+	}
+	return obj->get_in_room();
+}
+
 int GetObjRoomVnum(const LuaEntityHandle &handle)
 {
-	auto *obj = ResolveObj(handle);
-	if (!obj || obj->get_in_room() == kNowhere || obj->get_in_room() < 0 || obj->get_in_room() > top_of_world)
+	const auto room_rnum = GetObjRoomFieldRnum(ResolveObj(handle));
+	if (room_rnum == kNowhere || room_rnum < 0 || room_rnum > top_of_world)
 	{
 		return 0;
 	}
 
-	return world[obj->get_in_room()]->vnum;
+	return world[room_rnum]->vnum;
 }
 
 int GetObjTimer(const LuaEntityHandle &handle)
@@ -3213,7 +3230,7 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		if (key == "room")
 		{
 			auto *obj = ResolveObj(handle);
-			return BuildRoomView(lua, obj ? MakeLuaRoomView(obj->get_in_room()) : LuaRoomView{}, runtime);
+			return BuildRoomView(lua, MakeLuaRoomView(GetObjRoomFieldRnum(obj)), runtime);
 		}
 		if (key == "carriedBy")
 		{
