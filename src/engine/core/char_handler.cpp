@@ -3,6 +3,7 @@
 \brief issue.handler-cleaning: split out of handler.cpp.
 */
 
+#include "engine/network/msdp/msdp_notifications.h"
 #include <fmt/format.h>
 
 #include "engine/core/char_handler.h"
@@ -74,6 +75,7 @@ void RemoveCharFromRoom(CharData *ch) {
 
 	if (ch->GetEnemy() != nullptr)
 		stop_fighting(ch, true);
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, ch);
 
 	if (!ch->IsNpc())
 		ch->set_from_room(ch->in_room);
@@ -164,6 +166,9 @@ void PlaceCharToRoom(CharData *ch, RoomRnum room, bool process_entry_affects) {
 		MaterializeMobFlagAffects(ch);
 	}
 	cities::CheckCityVisit(ch, room);
+	if (ch->in_room == room) {
+		msdp::NotifyRoom(msdp::RoomEvent::kEnter, ch);
+	}
 }
 
 void change_npc_leader(CharData *ch) {

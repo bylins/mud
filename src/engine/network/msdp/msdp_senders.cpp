@@ -11,7 +11,7 @@ AbstractSender::buffer_t AbstractSender::build(const AbstractReporter::shared_pt
 	reporter->get(response);
 	if (!response) {
 		// Репортер намеренно промолчал, и это не ошибка: RoomReporter не шлет карту слепому, в
-		// темноте, в комнате с kNoMapper и скриптеру (см. blockReport), а также когда комната не
+		// темноте, в комнате с kNoMapper и скриптеру (см. CanReportRoom), а также когда комната не
 		// менялась. Раньше тут стоял SYSERR, и один играющий скриптер давал 700 с лишним строк за
 		// два часа -- в них тонули настоящие ошибки. Если репортер забыл положить ответ по ошибке,
 		// это видно в debug-логе рядом с остальным разбором MSDP.
@@ -60,6 +60,16 @@ void ReportSender::send(const AbstractReporter::shared_ptr &reporter) {
 	hexdump(buffer.ptr.get(), buffer.size, "Response buffer:");
 
 	iosystem::write_to_descriptor_with_options(m_descriptor, buffer.ptr.get(), buffer.size);
+}
+
+void ReportSender::send_if_changed(const AbstractReporter::shared_ptr &reporter, std::string &last) {
+	const auto buffer = build(reporter);
+	if (!buffer.ptr || last.compare(0, last.size(), buffer.ptr.get(), buffer.size) == 0) {
+		return;
+	}
+	if (iosystem::write_to_descriptor_with_options(m_descriptor, buffer.ptr.get(), buffer.size)) {
+		last.assign(buffer.ptr.get(), buffer.size);
+	}
 }
 
 StreamSender::StreamSender(std::ostream &stream) : m_stream(stream) {

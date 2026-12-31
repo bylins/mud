@@ -233,6 +233,7 @@ files_to_copy = [
     ['../lib.template/cfg/classes/pc_wizard.xml', 'cfg/classes/pc_wizard.xml'],
     ['../lib.template/cfg/messages/ru/common_msg.xml', 'cfg/messages/ru/common_msg.xml'],
     ['../lib.template/cfg/messages/ru/affect_msg.xml', 'cfg/messages/ru/affect_msg.xml'],
+    ['../lib.template/cfg/messages/ru/room_affect_msg.xml', 'cfg/messages/ru/room_affect_msg.xml'],
     ['data/boards/changelog.sample',  'data/boards/changelog.sample'],
     ['data/boards/news.sample',       'data/boards/news.sample'],
     ['data/mob_classes/test_initial.xml', 'data/mob_classes/test_initial.xml'],

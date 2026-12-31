@@ -2,6 +2,7 @@
 // Copyright (c) 2008 Krodo
 // Part of Bylins http://www.mud.ru
 
+#include "engine/network/msdp/msdp_notifications.h"
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/classes/mob_autobalance.h"
 #include "utils/grammar/gender.h"
@@ -448,10 +449,17 @@ CharData *CharData::get_protecting() const {
 
 void CharData::SetEnemy(CharData *enemy) {
 	static unsigned long long enemy_order = 0;
-	if (enemy && enemy != fight_targets_.enemy) {
-		fight_targets_.enemy_since = ++enemy_order;
+	if (enemy == fight_targets_.enemy) {
+		return;
+	}
+	if (fight_targets_.enemy) {
+		msdp::NotifyRoom(msdp::RoomEvent::kCombatEnd, this, fight_targets_.enemy);
 	}
 	fight_targets_.enemy = enemy;
+	if (enemy) {
+		fight_targets_.enemy_since = ++enemy_order;
+		msdp::NotifyRoom(msdp::RoomEvent::kCombatStart, this, enemy);
+	}
 }
 
 unsigned long long CharData::GetEnemySince() const {

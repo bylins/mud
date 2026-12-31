@@ -271,6 +271,12 @@ Heartbeat::steps_t &pulse_steps() {
 							 kPassesPerSec * 120 * 60,
 							 0,
 							 std::make_shared<SimpleCall>(GlobalDrop::reload_tables)),
+		// Visibility, combat and room contents can change without any output to the observer.
+		Heartbeat::PulseStep("MSDP room view", kPassesPerSec, 0, std::make_shared<SimpleCall>([]() {
+			for (auto *d = descriptor_list; d; d = d->next) {
+				d->msdp_update_room_view();
+			}
+		})),
 		Heartbeat::PulseStep("Events processing", 1, 0, std::make_shared<SimpleCall>(process_events)),
 		Heartbeat::PulseStep("Lua formatter results", 1, 0, std::make_shared<SimpleCall>(ProcessLuaFormatterResults)),
 		Heartbeat::PulseStep("Lua scripting cleanup", 1, 0, std::make_shared<SimpleCall>(lua_scripting::LuaScriptEngine::HeartbeatCleanup)),

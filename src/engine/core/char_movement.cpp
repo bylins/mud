@@ -11,6 +11,7 @@
 *  $Date$                                           *
 *  $Revision$                                                       *
 ************************************************************************ */
+#include "engine/network/msdp/msdp_notifications.h"
 #include "char_movement.h"
 #include "utils/accum_profiler.h"
 #include "administration/privilege.h"
@@ -828,6 +829,9 @@ void FleeToRoom(CharData *ch, RoomRnum room) {
 	}
 
 	cities::CheckCityVisit(ch, room);
+	if (ch->in_room == room) {
+		msdp::NotifyRoom(msdp::RoomEvent::kEnter, ch);
+	}
 }
 
 
