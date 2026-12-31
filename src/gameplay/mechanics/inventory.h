@@ -16,7 +16,7 @@
 class CharData;
 class ObjData;
 
-// Общий выбор вещей для «бросить», «переложить» и «дать».
+// Общий выбор вещей для команд инвентаря.
 // Нулевое amount означает, что количество в команде не задано.
 struct ItemSelection {
 	std::string name;
@@ -25,6 +25,7 @@ struct ItemSelection {
 
 	bool Parse(CharData *ch, const char *argument, std::string &remains);
 	std::vector<std::shared_ptr<ObjData>> Collect(CharData *ch, ObjData *first) const;
+	std::vector<std::shared_ptr<ObjData>> CollectInRoom(CharData *ch) const;
 };
 
 // Carrying capacity (count and weight).

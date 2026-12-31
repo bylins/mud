@@ -15,6 +15,8 @@
 #include <string>
 #include <set>
 
+struct ItemSelection;
+
 namespace Depot {
 
 void init_depot();
@@ -27,7 +29,7 @@ void save_char_by_uid(int uid);
 bool is_depot(ObjData *obj);
 void show_depot(CharData *ch);
 bool put_depot(CharData *ch, ObjData::shared_ptr &obj);
-void take_depot(CharData *ch, char *arg, int howmany);
+void take_depot(CharData *ch, const ItemSelection &request);
 int delete_obj(int vnum);
 
 int get_total_cost_per_day(CharData *ch);
