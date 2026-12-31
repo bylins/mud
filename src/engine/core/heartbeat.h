@@ -196,7 +196,8 @@ class Heartbeat {
 	long long period() const;
 
 	const auto &stats() const { return m_measurements; }
-	// Последние пульсы, не уложившиеся в свой такт (kOptUsec), -- свежие первыми.
+	// Три последних рекорда длительности пульса: каждый новый самый долгий пульс встает первым,
+	// прежние сдвигаются вниз.
 	const auto &slow_pulses() const { return m_slow_pulses; }
 	void clear_stats();
 	const auto &steps() const { return m_steps; }
