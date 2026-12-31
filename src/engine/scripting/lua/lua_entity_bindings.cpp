@@ -3409,7 +3409,7 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return BuildObjView(lua, GetCharEquipment(handle, position), runtime);
 			}));
 		}
-		if (key == "haveObj" || key == "haveobj")
+		if (key == "haveObj")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object target) {
 				return BuildObjView(lua, GetCharInventoryObject(handle, target), runtime);
