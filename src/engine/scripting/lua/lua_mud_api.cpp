@@ -1725,6 +1725,24 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	world_table["maxobjCount"] = [](const sol::object &vnum) {
 		return GetWorldMaxObjectCount(vnum);
 	};
+	world_table["runestoneVnums"] = [&lua]() {
+		sol::table result = lua.create_table();
+		int index = 1;
+		for (const auto vnum : MUD::Runestones().GetVnumRoster())
+		{
+			result[index++] = vnum;
+		}
+		return result;
+	};
+	world_table["runestoneNames"] = [&lua]() {
+		sol::table result = lua.create_table();
+		int index = 1;
+		for (const auto name : MUD::Runestones().GetNameRoster())
+		{
+			result[index++] = std::string(name);
+		}
+		return result;
+	};
 	world_table["set"] = [](const sol::object &context, const sol::object &name, const sol::object &value) {
 		return SetLuaWorldVar(context, name, value);
 	};
