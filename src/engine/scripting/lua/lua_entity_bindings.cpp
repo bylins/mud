@@ -1784,6 +1784,21 @@ RoomRnum GetRoomExit(const LuaRoomView &view, const sol::object &direction)
 	return world[room_rnum]->dir_option[dir]->to_room();
 }
 
+int GetRoomExitVnum(const LuaRoomView &view, EDirection direction)
+{
+	const auto room_rnum = ResolveLuaRoomRnum(view);
+	if (room_rnum == kNowhere)
+	{
+		return 0;
+	}
+	const auto &exit = world[room_rnum]->dir_option[static_cast<int>(direction)];
+	if (!exit || !IsValidRoom(MakeLuaRoomView(exit->to_room())))
+	{
+		return 0;
+	}
+	return world[exit->to_room()]->vnum;
+}
+
 bool PurgeRoomExit(const LuaRoomView &view, const sol::object &direction)
 {
 	const auto room_rnum = ResolveLuaRoomRnum(view);
@@ -3281,6 +3296,37 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		if (key == "name")
 		{
 			return sol::make_object(lua, GetRoomName(room));
+		}
+		if (key == "sectorType")
+		{
+			const auto room_rnum = ResolveLuaRoomRnum(room);
+			return room_rnum != kNowhere
+				? sol::make_object(lua, std::string(GetTypeName(world[room_rnum]->sector_type, sector_types)))
+				: sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "north")
+		{
+			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kNorth));
+		}
+		if (key == "east")
+		{
+			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kEast));
+		}
+		if (key == "south")
+		{
+			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kSouth));
+		}
+		if (key == "west")
+		{
+			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kWest));
+		}
+		if (key == "up")
+		{
+			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kUp));
+		}
+		if (key == "down")
+		{
+			return sol::make_object(lua, GetRoomExitVnum(room, EDirection::kDown));
 		}
 		if (key == "echo")
 		{

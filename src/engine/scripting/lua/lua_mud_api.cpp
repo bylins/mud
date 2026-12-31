@@ -832,6 +832,13 @@ sol::object BuildZoneView(sol::state &lua, const sol::object &vnum, LuaRuntimeCo
 	zone["vnum"] = zone_table[rnum].vnum;
 	zone["name"] = zone_table[rnum].name;
 	zone["top"] = zone_table[rnum].top;
+	int first_room = 0;
+	int last_room = 0;
+	if (GetZoneRooms(rnum, &first_room, &last_room))
+	{
+		zone["firstVnum"] = world[first_room]->vnum;
+		zone["lastVnum"] = world[last_room]->vnum;
+	}
 	zone["age"] = zone_table[rnum].age;
 	zone["lifespan"] = zone_table[rnum].lifespan;
 	zone["resetMode"] = zone_table[rnum].reset_mode;
