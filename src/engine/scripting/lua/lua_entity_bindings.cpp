@@ -3842,12 +3842,6 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 				return MoveObjToRoom(handle, room);
 			}));
 		}
-		if (key == "placeToRoom")
-		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object room) {
-				return MoveObjToRoom(handle, room);
-			}));
-		}
 		if (key == "loadObj")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object, sol::object vnum,
@@ -3980,6 +3974,17 @@ bool RoomSetFlag(LuaRuntimeContext runtime, const LuaRoomView &room, const sol::
 	return true;
 }
 
+bool RoomSetCapacity(LuaRuntimeContext runtime, const LuaRoomView &room, const sol::object &value)
+{
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere || !value.is<int>())
+	{
+		return LogLuaApiError(runtime, "room:setCapacity: invalid room or value");
+	}
+	world[room_rnum]->capacity = std::max(RoomData::kRoomCapacityUnlimited, value.as<int>());
+	return true;
+}
+
 sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeContext runtime)
 {
 	if (!IsValidRoom(room))
@@ -4026,6 +4031,12 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 			return room_rnum != kNowhere
 				? sol::make_object(lua, room_capacity::Limit(world[room_rnum]))
 				: sol::make_object(lua, sol::lua_nil);
+		}
+		if (key == "setCapacity")
+		{
+			return sol::make_object(lua, sol::as_function([runtime, room](sol::object, sol::object value) {
+				return RoomSetCapacity(runtime, room, value);
+			}));
 		}
 		if (key == "north")
 		{
