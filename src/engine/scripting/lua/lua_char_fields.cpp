@@ -369,6 +369,26 @@ bool CharSetAcAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &va
 	return true;
 }
 
+bool CharSetAlign(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!value.is<int>())
+	{
+		return FieldsApiError(runtime, "ch:setAlign: value must be an integer");
+	}
+	alignment::SetAlignment(ch, value.as<int>());
+	return true;
+}
+
+bool CharSetReligion(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+{
+	if (!value.is<int>() || (value.as<int>() != kReligionPoly && value.as<int>() != kReligionMono))
+	{
+		return FieldsApiError(runtime, "ch:setReligion: value must be 0 or 1");
+	}
+	GET_RELIGION(ch) = value.as<int>();
+	return true;
+}
+
 bool CharSetHrAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
 	if (!RequireNpcForSetter(runtime, ch, "ch:setHrAdd"))
@@ -661,6 +681,28 @@ sol::object CharSpellCount(sol::state &lua, LuaRuntimeContext runtime, CharData 
 		return FieldsNil(lua);
 	}
 	return sol::make_object(lua, static_cast<int>(GET_SPELL_MEM(ch, spell_id)));
+}
+
+sol::object CharSpellAdd(sol::state &lua, LuaRuntimeContext runtime, CharData *ch,
+	const sol::object &spell, const sol::object &delta)
+{
+	ESpell spell_id = ESpell::kUndefined;
+	if (!GetLuaSpellId(spell, spell_id))
+	{
+		FieldsApiError(runtime, "ch:spellAdd: unknown spell");
+		return FieldsNil(lua);
+	}
+	if (!delta.is<int>())
+	{
+		FieldsApiError(runtime, "ch:spellAdd: delta must be an integer");
+		return FieldsNil(lua);
+	}
+	const int current = GET_SPELL_MEM(ch, spell_id);
+	const int result = std::clamp(current + delta.as<int>(), 0, 50);
+	GET_SPELL_MEM(ch, spell_id) = static_cast<ubyte>(result);
+	LogLuaCharChange(runtime, ch, fmt::format("spellAdd: заклинание '{}' {} -> {} (delta {})",
+		MUD::Spell(spell_id).GetCName(), current, result, delta.as<int>()));
+	return sol::make_object(lua, result);
 }
 
 // Метод Char: первый аргумент -- сам view, его пропускаем; персонаж ищется заново при вызове.
@@ -1086,6 +1128,18 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 			return CharSetDescription(runtime, ch, value);
 		});
 	}
+	if (key == "setAlign")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetAlign(runtime, ch, value);
+		});
+	}
+	if (key == "setReligion")
+	{
+		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
+			return CharSetReligion(runtime, ch, value);
+		});
+	}
 	if (key == "setAlias")
 	{
 		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
@@ -1234,6 +1288,12 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 	{
 		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &spell, const sol::object &) {
 			return CharSpellCount(lua, runtime, ch, spell);
+		});
+	}
+	if (key == "spellAdd")
+	{
+		return FieldsMethod(lua, handle, [&lua, runtime](CharData *ch, const sol::object &spell, const sol::object &delta) {
+			return CharSpellAdd(lua, runtime, ch, spell, delta);
 		});
 	}
 	return std::nullopt;

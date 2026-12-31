@@ -1743,7 +1743,45 @@ bool MoveCharForDgTeleport(CharData *ch, RoomRnum target, bool look, bool greet)
 	return true;
 }
 
-bool DgTeleportSingleChar(CharData *ch, RoomRnum source, RoomRnum target)
+struct LuaTeleportOptions
+{
+	bool horse = true;
+	bool followers = false;
+};
+
+bool ParseLuaTeleportOptions(LuaRuntimeContext runtime, const sol::object &raw, LuaTeleportOptions &options)
+{
+	if (!raw.valid() || raw.get_type() == sol::type::none || raw.get_type() == sol::type::lua_nil)
+	{
+		return true;
+	}
+	if (!raw.is<sol::table>())
+	{
+		return LogLuaApiError(runtime, "room:teleportCharacters: options must be a table");
+	}
+	sol::table table = raw;
+	const sol::object horse = table["horse"];
+	if (horse.valid() && horse.get_type() != sol::type::lua_nil)
+	{
+		if (!horse.is<bool>())
+		{
+			return LogLuaApiError(runtime, "room:teleportCharacters: horse must be boolean");
+		}
+		options.horse = horse.as<bool>();
+	}
+	const sol::object followers = table["followers"];
+	if (followers.valid() && followers.get_type() != sol::type::lua_nil)
+	{
+		if (!followers.is<bool>())
+		{
+			return LogLuaApiError(runtime, "room:teleportCharacters: followers must be boolean");
+		}
+		options.followers = followers.as<bool>();
+	}
+	return true;
+}
+
+bool DgTeleportSingleChar(CharData *ch, RoomRnum source, RoomRnum target, const LuaTeleportOptions &options)
 {
 	if (!ch || ch->in_room != source || ch->in_room == target)
 	{
@@ -1765,10 +1803,21 @@ bool DgTeleportSingleChar(CharData *ch, RoomRnum source, RoomRnum target)
 		}
 	}
 
-	if (mount::GetHorse(ch) && (mount::IsOnHorse(ch) || mount::HasHorse(ch, true)))
+	if (options.horse && mount::GetHorse(ch) && (mount::IsOnHorse(ch) || mount::HasHorse(ch, true)))
 	{
 		MoveCharForDgTeleport(mount::GetHorse(ch), target, false, false);
 		onhorse = true;
+	}
+
+	if (options.followers)
+	{
+		for (auto *follower : ch->followers)
+		{
+			if (follower && follower->in_room == source && follower->IsNpc())
+			{
+				MoveCharForDgTeleport(follower, target, false, false);
+			}
+		}
 	}
 
 	MoveCharForDgTeleport(ch, target, true, true);
@@ -1779,7 +1828,7 @@ bool DgTeleportSingleChar(CharData *ch, RoomRnum source, RoomRnum target)
 	return true;
 }
 
-bool DgTeleportRoomPeople(LuaRoomView source, RoomRnum target, bool chars_only)
+bool DgTeleportRoomPeople(LuaRoomView source, RoomRnum target, bool chars_only, bool move_horse)
 {
 	const auto source_rnum = ResolveLuaRoomRnum(source);
 	if (source_rnum == kNowhere || !IsValidRoom(MakeLuaRoomView(target)))
@@ -1806,7 +1855,7 @@ bool DgTeleportRoomPeople(LuaRoomView source, RoomRnum target, bool chars_only)
 		}
 
 		bool onhorse = false;
-		if (chars_only && mount::GetHorse(ch) && (mount::IsOnHorse(ch) || mount::HasHorse(ch, true)))
+		if (chars_only && move_horse && mount::GetHorse(ch) && (mount::IsOnHorse(ch) || mount::HasHorse(ch, true)))
 		{
 			MoveCharForDgTeleport(mount::GetHorse(ch), target, false, false);
 			onhorse = true;
@@ -1831,7 +1880,8 @@ bool DgTeleportRoomPeople(LuaRoomView source, RoomRnum target, bool chars_only)
 	return moved;
 }
 
-bool DgTeleportFromRoom(LuaRuntimeContext runtime, LuaRoomView source, const sol::object &target, const sol::object &room)
+bool DgTeleportFromRoom(LuaRuntimeContext runtime, LuaRoomView source, const sol::object &target,
+	const sol::object &room, const sol::object &raw_options)
 {
 	const auto source_rnum = ResolveLuaRoomRnum(source);
 	if (source_rnum == kNowhere)
@@ -1844,17 +1894,22 @@ bool DgTeleportFromRoom(LuaRuntimeContext runtime, LuaRoomView source, const sol
 	{
 		return LogLuaApiError(runtime, "room:teleportCharacters: invalid target room");
 	}
+	LuaTeleportOptions options;
+	if (!ParseLuaTeleportOptions(runtime, raw_options, options))
+	{
+		return false;
+	}
 
 	if (target.is<std::string>())
 	{
 		const auto target_name = target.as<std::string>();
 		if (target_name == "all")
 		{
-			return DgTeleportRoomPeople(source, room_rnum, false);
+			return DgTeleportRoomPeople(source, room_rnum, false, options.horse);
 		}
 		if (target_name == "allchar")
 		{
-			return DgTeleportRoomPeople(source, room_rnum, true);
+			return DgTeleportRoomPeople(source, room_rnum, true, options.horse);
 		}
 		return LogLuaApiError(runtime, "room:teleportCharacters: string target must be all or allchar");
 	}
@@ -1864,7 +1919,7 @@ bool DgTeleportFromRoom(LuaRuntimeContext runtime, LuaRoomView source, const sol
 	{
 		return LogLuaApiError(runtime, "room:teleportCharacters: target must be all, allchar, or Char");
 	}
-	return DgTeleportSingleChar(ch, source_rnum, room_rnum);
+	return DgTeleportSingleChar(ch, source_rnum, room_rnum, options);
 }
 
 int CountRoomPeople(LuaRoomView room)
@@ -4258,11 +4313,15 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		}
 		if (key == "teleportCharacters")
 		{
-			return sol::make_object(lua, sol::as_function([runtime, room](
+			return sol::make_object(lua, sol::as_function([&lua, runtime, room](
 				sol::object,
 				sol::object target,
-				sol::object destination) {
-				return DgTeleportFromRoom(runtime, room, target, destination);
+				sol::object destination,
+				sol::variadic_args args) {
+				const sol::object options = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return DgTeleportFromRoom(runtime, room, target, destination, options);
 			}));
 		}
 		if (key == "exit")

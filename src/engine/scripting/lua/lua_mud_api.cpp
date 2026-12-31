@@ -430,6 +430,93 @@ CharData *FindMobByVnum(const sol::object &vnum)
 	return nullptr;
 }
 
+sol::object FindMobsByVnum(sol::state &lua, LuaRuntimeContext runtime, const sol::object &vnum)
+{
+	sol::table result = lua.create_table();
+	if (!vnum.is<int>())
+	{
+		return sol::make_object(lua, result);
+	}
+	Characters::list_t mobs;
+	character_list.get_mobs_by_vnum(vnum.as<int>(), mobs);
+	int index = 1;
+	for (const auto &mob : mobs)
+	{
+		if (mob && !mob->purged())
+		{
+			result[index++] = BuildCharView(lua, mob.get(), runtime);
+		}
+	}
+	return sol::make_object(lua, result);
+}
+
+sol::object FindObjsByVnum(sol::state &lua, LuaRuntimeContext runtime, const sol::object &vnum)
+{
+	sol::table result = lua.create_table();
+	if (!vnum.is<int>())
+	{
+		return sol::make_object(lua, result);
+	}
+	const auto rnum = GetObjRnum(vnum.as<int>());
+	if (rnum < 0)
+	{
+		return sol::make_object(lua, result);
+	}
+	std::list<ObjData *> objs;
+	world_objects.GetObjListByRnum(rnum, objs);
+	int index = 1;
+	for (auto *obj : objs)
+	{
+		if (obj && !obj->get_extracted_list())
+		{
+			result[index++] = BuildObjView(lua, obj, runtime);
+		}
+	}
+	return sol::make_object(lua, result);
+}
+
+CharData *FindPlayerByName(const sol::object &name_value, bool include_linkdrop)
+{
+	if (!name_value.is<std::string>())
+	{
+		return nullptr;
+	}
+	const auto name = name_value.as<std::string>();
+	if (name.empty())
+	{
+		return nullptr;
+	}
+	if (!include_linkdrop)
+	{
+		for (auto *d = descriptor_list; d; d = d->next)
+		{
+			if (d->state != EConState::kPlaying || !d->character)
+			{
+				continue;
+			}
+			auto *ch = d->character.get();
+			if (ch->in_room != kNowhere && isname(name.c_str(), ch->get_name().c_str()))
+			{
+				return ch;
+			}
+		}
+		return nullptr;
+	}
+	for (const auto &character : character_list.get_list())
+	{
+		auto *ch = character.get();
+		if (!ch || ch->IsNpc() || ch->purged() || ch->in_room == kNowhere)
+		{
+			continue;
+		}
+		if (isname(name.c_str(), ch->get_name().c_str()))
+		{
+			return ch;
+		}
+	}
+	return nullptr;
+}
+
 CharData *GetCharArgument(const sol::object &character)
 {
 	if (!character.is<sol::table>())
@@ -1647,6 +1734,25 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	mud["findMob"] = [&lua, runtime](const sol::object &vnum) {
 		return BuildCharView(lua, FindMobByVnum(vnum), CurrentRuntime(runtime));
+	};
+	mud["findMobs"] = [&lua, runtime](const sol::object &vnum) {
+		return FindMobsByVnum(lua, CurrentRuntime(runtime), vnum);
+	};
+	mud["findObjs"] = [&lua, runtime](const sol::object &vnum) {
+		return FindObjsByVnum(lua, CurrentRuntime(runtime), vnum);
+	};
+	mud["findPlayer"] = [&lua, runtime](const sol::object &name, sol::variadic_args args) -> sol::object {
+		bool include_linkdrop = false;
+		if (args.size() > 0 && args[0].get_type() != sol::type::lua_nil)
+		{
+			if (!args[0].is<bool>())
+			{
+				LogLuaApiError(CurrentRuntime(runtime), "findPlayer: includeLinkdrop must be boolean");
+				return sol::make_object(lua, sol::lua_nil);
+			}
+			include_linkdrop = args[0].as<bool>();
+		}
+		return BuildCharView(lua, FindPlayerByName(name, include_linkdrop), CurrentRuntime(runtime));
 	};
 	mud["mobCount"] = [](const sol::object &vnum) {
 		return GetCurrentMobCount(vnum);
