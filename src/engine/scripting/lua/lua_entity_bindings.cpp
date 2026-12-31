@@ -2656,17 +2656,25 @@ std::optional<int> GetObjValue(const LuaEntityHandle &handle, const sol::object 
 
 // issue #4489: obj:setValue(KEY, n) -- false for an unknown key or one the type does not carry.
 // 0 removes the key.
-bool SetObjValue(const LuaEntityHandle &handle, const sol::object &key_name, const sol::object &value)
+bool SetObjValue(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &key_name,
+	const sol::object &value)
 {
 	auto *obj = ResolveObj(handle);
 	if (!obj || !key_name.is<std::string>() || !value.is<int>())
 	{
-		return false;
+		return LogLuaApiError(runtime, "obj:setValue: invalid object, key or value");
 	}
-	const auto key = obj_values::KeyFromName(key_name.as<std::string>());
-	if (!key || !obj_values::IsAllowedKey(obj->get_type(), *key))
+	const auto &name = key_name.as<std::string>();
+	const auto key = obj_values::KeyFromName(name);
+	if (!key)
 	{
-		return false;
+		const auto message = fmt::format("obj:setValue: unknown key '{}'", name);
+		return LogLuaApiError(runtime, message.c_str());
+	}
+	if (!obj_values::IsAllowedKey(obj->get_type(), *key))
+	{
+		const auto message = fmt::format("obj:setValue: the object's type has no key '{}'", name);
+		return LogLuaApiError(runtime, message.c_str());
 	}
 	if (const int number = value.as<int>(); number != 0)
 	{
@@ -4020,8 +4028,9 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		}
 		if (key == "setValue")
 		{
-			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object key_name, sol::object value) {
-				return SetObjValue(handle, key_name, value);
+			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object key_name,
+				sol::object value) {
+				return SetObjValue(runtime, handle, key_name, value);
 			}));
 		}
 		if (key == "isValid")
