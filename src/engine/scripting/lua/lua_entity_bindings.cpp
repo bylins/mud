@@ -40,6 +40,7 @@
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/mechanics/mount.h"
+#include "gameplay/mechanics/rune_stones.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/magic/magic_utils.h"
 #include "gameplay/magic/spells.h"
@@ -1951,6 +1952,39 @@ int GetRoomExitVnum(const LuaRoomView &view, EDirection direction)
 	return world[exit->to_room()]->vnum;
 }
 
+sol::object RoomRunestone(sol::state &lua, LuaRuntimeContext runtime, const LuaRoomView &room,
+	sol::variadic_args args)
+{
+	const auto room_rnum = ResolveLuaRoomRnum(room);
+	if (room_rnum == kNowhere)
+	{
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	auto &stone = MUD::Runestones().FindRunestone(world[room_rnum]->vnum);
+	if (args.size() > 0)
+	{
+		bool enabled = false;
+		if (args[0].is<bool>())
+		{
+			enabled = args[0].as<bool>();
+		}
+		else if (args[0].is<int>())
+		{
+			enabled = args[0].as<int>() != 0;
+		}
+		else
+		{
+			LogLuaApiError(runtime, "room:runestone: state must be a number or boolean");
+			return sol::make_object(lua, sol::lua_nil);
+		}
+		stone.SetEnabled(enabled);
+		MUD::Runestones().RefreshStoneObject(stone);
+		MUD::Runestones().SaveState();
+	}
+	const int state = !stone.IsAllowed() ? -1 : (stone.IsEnabled() ? 1 : 0);
+	return sol::make_object(lua, state);
+}
+
 bool PurgeRoomExit(const LuaRoomView &view, const sol::object &direction)
 {
 	const auto room_rnum = ResolveLuaRoomRnum(view);
@@ -3552,6 +3586,12 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 		{
 			return sol::make_object(lua, GetRoomVnum(room));
 		}
+		if (key == "id")
+		{
+			return ResolveLuaRoomRnum(room) != kNowhere
+				? sol::make_object(lua, kRoomToBase + room.vnum)
+				: sol::make_object(lua, 0);
+		}
 		if (key == "name")
 		{
 			return sol::make_object(lua, GetRoomName(room));
@@ -3667,6 +3707,13 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 				}
 				const auto vnum = GetRoomExitVnum(room, static_cast<EDirection>(dir));
 				return vnum != 0 ? sol::make_object(lua, vnum) : sol::make_object(lua, sol::lua_nil);
+			}));
+		}
+		if (key == "runestone")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, room](sol::object,
+				sol::variadic_args args) {
+				return RoomRunestone(lua, runtime, room, args);
 			}));
 		}
 		if (key == "setExit")
