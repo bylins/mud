@@ -3972,6 +3972,23 @@ sol::object BuildRoomView(sol::state &lua, const LuaRoomView &room, LuaRuntimeCo
 				return BuildLiveRoomCollection(lua, room, runtime, true);
 			}));
 		}
+		if (key == "peopleCount")
+		{
+			const auto room_rnum = ResolveLuaRoomRnum(room);
+			if (room_rnum == kNowhere)
+			{
+				return sol::make_object(lua, sol::lua_nil);
+			}
+			int count = 0;
+			for (auto *ch : world[room_rnum]->people)
+			{
+				if (!GET_INVIS_LEV(ch))
+				{
+					++count;
+				}
+			}
+			return sol::make_object(lua, count);
+		}
 		if (key == "players")
 		{
 			return sol::make_object(lua, sol::as_function([&lua, room, runtime](sol::object) {

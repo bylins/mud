@@ -244,10 +244,10 @@ bool CharSetIntField(LuaRuntimeContext runtime, const char *method, const sol::o
 	return true;
 }
 
-bool CharSetHitAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+bool CharSetMaxHpAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
 	int amount = 0;
-	if (!CharSetIntField(runtime, "ch:setHpAdd", value, amount))
+	if (!CharSetIntField(runtime, "ch:setMaxHpAdd", value, amount))
 	{
 		return false;
 	}
@@ -285,10 +285,10 @@ bool CharSetMana(LuaRuntimeContext runtime, CharData *ch, const sol::object &val
 	return true;
 }
 
-bool CharSetMoveAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
+bool CharSetMaxMoveAdd(LuaRuntimeContext runtime, CharData *ch, const sol::object &value)
 {
 	int amount = 0;
-	if (!CharSetIntField(runtime, "ch:setMoveAdd", value, amount))
+	if (!CharSetIntField(runtime, "ch:setMaxMoveAdd", value, amount))
 	{
 		return false;
 	}
@@ -589,9 +589,9 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 
 	static const char *const kFieldNames[] = {
 		"remort", "level", "clan", "clanRank", "religion", "race", "align", "rentable", "agressor",
-		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "hpAdd", "maxMana", "maxMove",
-		"moveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait", "age", "castSuccess",
-		"will", "reflex", "stability", "critical", "ac", "acAdd", "sizeAdd", "realSize", "weight",
+		"isCharmice", "isKiller", "isThief", "linkdrop", "loadRoom", "maxHpAdd", "maxMana", "maxMove",
+		"maxMoveAdd", "realMaxHp", "realMaxMove", "maxRemortSkill", "size", "wait", "age", "castSuccess",
+		"will", "reflex", "stability", "critical", "ac", "acAdd", "realAc", "sizeAdd", "realSize", "weight",
 		"carryWeight", "canCarryWeight", "riding", "riddenby", "description", "alias",
 		"maxGainExp", "tnlExp", "clanLevel",
 	};
@@ -667,7 +667,7 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		{
 			return sol::make_object(lua, ch->IsNpc() ? 0 : static_cast<int>(GET_LOADROOM(ch)));
 		}
-		if (key == "hpAdd")
+		if (key == "maxHpAdd")
 		{
 			return sol::make_object(lua, ch->get_hit_add());
 		}
@@ -679,7 +679,7 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		{
 			return sol::make_object(lua, ch->get_max_move());
 		}
-		if (key == "moveAdd")
+		if (key == "maxMoveAdd")
 		{
 			return sol::make_object(lua, ch->get_move_add());
 		}
@@ -721,11 +721,15 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 		}
 		if (key == "ac")
 		{
-			return sol::make_object(lua, GetRealAc(ch));
+			return sol::make_object(lua, GET_AC(ch));
 		}
 		if (key == "acAdd")
 		{
 			return sol::make_object(lua, GET_AC_ADD(ch));
+		}
+		if (key == "realAc")
+		{
+			return sol::make_object(lua, GetRealAc(ch));
 		}
 		if (key == "sizeAdd")
 		{
@@ -962,10 +966,10 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 			return CharSetNamePart(runtime, ch, grammar::ECase::kPre, "ch:setPname", value);
 		});
 	}
-	if (key == "setHpAdd")
+	if (key == "setMaxHpAdd")
 	{
 		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
-			return CharSetHitAdd(runtime, ch, value);
+			return CharSetMaxHpAdd(runtime, ch, value);
 		});
 	}
 	if (key == "setMaxHp")
@@ -980,10 +984,10 @@ std::optional<sol::object> CharFieldsMember(sol::state &lua, LuaRuntimeContext r
 			return CharSetMana(runtime, ch, value);
 		});
 	}
-	if (key == "setMoveAdd")
+	if (key == "setMaxMoveAdd")
 	{
 		return FieldsBoolMethod(lua, handle, [runtime](CharData *ch, const sol::object &value, const sol::object &) {
-			return CharSetMoveAdd(runtime, ch, value);
+			return CharSetMaxMoveAdd(runtime, ch, value);
 		});
 	}
 	if (key == "setCastSuccess")

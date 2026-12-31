@@ -774,28 +774,6 @@ int GetWorldMaxObjectCount(const sol::object &vnum)
 	return GetObjMIW(rnum);
 }
 
-int GetWorldPeopleCount(const sol::object &vnum)
-{
-	if (!vnum.is<int>())
-	{
-		return -1;
-	}
-	const auto room_rnum = GetRoomRnum(vnum.as<int>());
-	if (room_rnum == kNowhere)
-	{
-		return -1;
-	}
-	int count = 0;
-	for (auto *ch : world[room_rnum]->people)
-	{
-		if (!GET_INVIS_LEV(ch))
-		{
-			++count;
-		}
-	}
-	return count;
-}
-
 int GetCurrentMobCount(const sol::object &vnum)
 {
 	if (!vnum.is<int>())
@@ -1762,9 +1740,6 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	};
 	world_table["maxobjCount"] = [](const sol::object &vnum) {
 		return GetWorldMaxObjectCount(vnum);
-	};
-	world_table["people"] = [](const sol::object &vnum) {
-		return GetWorldPeopleCount(vnum);
 	};
 	world_table["runestoneVnums"] = [&lua]() {
 		sol::table result = lua.create_table();
