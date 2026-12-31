@@ -2,6 +2,7 @@
 // Copyright (c) 2007 Krodo
 // Part of Bylins http://www.mud.ru
 
+#include "engine/network/msdp/msdp_notifications.h"
 #include <vector>
 #include "utils/native_text.h"
 #include "depot.h"
@@ -926,12 +927,13 @@ DepotListType::iterator create_depot(long uid, CharData *ch = 0) {
 }
 
 // * Выводим персональное хранилище вместо просмотра контейнера.
-void show_depot(CharData *ch) {
+void show_depot(CharData *ch, ObjData *container) {
 	if (ch->IsNpc()) return;
 
 #ifndef TEST_BUILD
 	if (privilege::IsImmortal(ch) && !privilege::IsImpl(ch)) {
 		SendMsgToChar("И без хранилища обойдешься...\r\n", ch);
+		msdp::NotifyContainer(ch, container, msdp::Inspection::kDenied);
 		return;
 	}
 #endif
@@ -939,6 +941,7 @@ void show_depot(CharData *ch) {
 	if (NORENTABLE(ch)) {
 		SendMsgToChar(ch, "%sХранилище недоступно в связи с боевыми действиями.%s\r\n",
 					  kColorBoldRed, kColorNrm);
+		msdp::NotifyContainer(ch, container, msdp::Inspection::kDenied);
 		return;
 	}
 
@@ -946,11 +949,13 @@ void show_depot(CharData *ch) {
 	if (it == depot_list.end()) {
 		SendMsgToChar("Ошибочка, сообщие богам...\r\n", ch);
 		log("Хранилище: UID %ld, name: %s - возвращен некорректный уид персонажа.", ch->get_uid(), GET_NAME(ch));
+		msdp::NotifyContainer(ch, container, msdp::Inspection::kDenied);
 		return;
 	}
 
 	std::string out;
 	out = print_obj_list(ch, it->second.pers_online);
+	msdp::NotifyDepot(ch, container, it->second.pers_online);
 	page_string(ch->desc, out);
 }
 

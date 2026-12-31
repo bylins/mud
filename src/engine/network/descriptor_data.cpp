@@ -21,6 +21,7 @@
 #include "engine/entities/char_player.h"
 #include "engine/network/msdp/msdp.h"
 #include "engine/network/msdp/msdp_constants.h"
+#include "engine/network/msdp/msdp_senders.h"
 
 #include <vector>
 
@@ -151,6 +152,38 @@ DescriptorData::DescriptorData() : bad_pws(0),
 void DescriptorData::msdp_support(bool on) {
 	log("INFO: MSDP support enabled for client %s.\n", host);
 	m_msdp_support = on;
+	msdp_view_ids.reset();
+	m_msdp_last_room_view.clear();
+}
+
+void DescriptorData::msdp_add_report_variable(const std::string &name) {
+	m_msdp_requested_report.insert(name);
+	if (name == msdp::constants::ROOM_VIEW) {
+		msdp_update_room_view();
+	}
+}
+
+void DescriptorData::msdp_remove_report_variable(const std::string &name) {
+	m_msdp_requested_report.erase(name);
+	if (!msdp_need_report(msdp::constants::ROOM_VIEW) && !msdp_need_report(msdp::constants::ROOM_EVENT)
+		&& !msdp_need_report(msdp::constants::CONTAINER_VIEW)) {
+		msdp_view_ids.reset();
+	}
+	if (name == msdp::constants::ROOM_VIEW) {
+		m_msdp_last_room_view.clear();
+	}
+}
+
+void DescriptorData::msdp_update_room_view() {
+	if (!m_msdp_support || !msdp_need_report(msdp::constants::ROOM_VIEW)) {
+		return;
+	}
+	if (state != EConState::kPlaying || !character) {
+		msdp_view_ids.reset();
+		m_msdp_last_room_view.clear();
+		return;
+	}
+	msdp::ReportSender(this).send_if_changed(msdp::RoomViewReporter::create(this), m_msdp_last_room_view);
 }
 
 void DescriptorData::msdp_report(const std::string &name) {

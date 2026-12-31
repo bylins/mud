@@ -27,7 +27,7 @@ void update_timers();
 void save_char_by_uid(int uid);
 
 bool is_depot(ObjData *obj);
-void show_depot(CharData *ch);
+void show_depot(CharData *ch, ObjData *container);
 bool put_depot(CharData *ch, ObjData::shared_ptr &obj);
 void take_depot(CharData *ch, const ItemSelection &request);
 int delete_obj(int vnum);

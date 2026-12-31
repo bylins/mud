@@ -37,9 +37,13 @@ class RoomReporter : public DescriptorBasedReporter {
 	virtual void get(Variable::shared_ptr &response) override;
 
 	static shared_ptr create(const DescriptorData *descriptor) { return std::make_shared<RoomReporter>(descriptor); }
+};
 
- private:
-	bool blockReport() const;
+class RoomViewReporter : public DescriptorBasedReporter {
+ public:
+	using DescriptorBasedReporter::DescriptorBasedReporter;
+	void get(Variable::shared_ptr &response) override;
+	static shared_ptr create(const DescriptorData *descriptor) { return std::make_shared<RoomViewReporter>(descriptor); }
 };
 
 class GoldReporter : public DescriptorBasedReporter {

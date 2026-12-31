@@ -1,5 +1,10 @@
 #include <gtest/gtest.h>
 
+#include "engine/db/db.h"
+#include "gameplay/affects/room_affect_messages.h"
+#include "utils/parser_wrapper.h"
+#include "engine/db/global_objects.h"
+#include "engine/entities/char_data.h"
 #include "engine/network/telnet.h"
 #include "engine/network/msdp/msdp_senders.h"
 #include "engine/network/msdp/msdp_constants.h"
@@ -333,3 +338,216 @@ TODO: Implement following unit tests:
 */
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
+
+namespace msdp_room_view_tests {
+
+class RoomView : public ::testing::Test {
+ protected:
+	DescriptorData descriptor;
+	CharData::shared_ptr viewer = std::make_shared<CharData>();
+	CharData::shared_ptr npc = std::make_shared<CharData>();
+	const size_t old_size = world.size();
+	const RoomRnum old_top = top_of_world;
+
+	void SetUp() override {
+		if (world.empty()) {
+			world.push_back(new RoomData());
+		}
+		auto *room = new RoomData();
+		room->sector_type = ESector::kCity;
+		room->light = 1;
+		room->description_num = GlobalObjects::descriptions().add("&GForest&n\1path\r\n");
+		world.push_back(room);
+		top_of_world = static_cast<RoomRnum>(world.size() - 1);
+		descriptor.keytable = kCodePageUTF8;
+		descriptor.character = viewer;
+		descriptor.state = EConState::kPlaying;
+		viewer->desc = &descriptor;
+		viewer->player_specials = std::make_shared<player_special_data>();
+		viewer->SetPosition(EPosition::kStand);
+		viewer->in_room = top_of_world;
+		npc->SetNpcAttribute(true);
+		npc->player_specials = player_special_data::s_for_mobiles;
+		npc->SetFlag(EMobFlag::kNpc);
+		npc->set_name("Wolf");
+		npc->SetPosition(EPosition::kFight);
+		npc->in_room = top_of_world;
+		room->people = {viewer.get(), npc.get()};
+	}
+
+	void TearDown() override {
+		npc->SetEnemy(nullptr);
+		viewer->SetEnemy(nullptr);
+		viewer->desc = nullptr;
+		viewer->in_room = npc->in_room = kNowhere;
+		while (world.size() > old_size) {
+			delete world.back();
+			world.pop_back();
+		}
+		top_of_world = old_top;
+	}
+
+	std::string Snapshot() {
+		std::stringstream out;
+		msdp::StreamSender(out).send(msdp::RoomViewReporter::create(&descriptor));
+		return out.str();
+	}
+};
+
+TEST_F(RoomView, LoginAndNowhereAreSafe) {
+	descriptor.state = EConState::kGetName;
+	EXPECT_TRUE(Snapshot().empty());
+	descriptor.state = EConState::kPlaying;
+	viewer->in_room = kNowhere;
+	EXPECT_NE(Snapshot().find("VISIBLE\2" "0"), std::string::npos);
+}
+
+TEST_F(RoomView, DescriptionContainsNoColorOrProtocolMarkers) {
+	viewer->SetFlag(EPrf::kBrief);
+	const auto view = Snapshot();
+	EXPECT_NE(view.find("DESCRIPTION\2Forest path"), std::string::npos);
+	EXPECT_EQ(view.find("&G"), std::string::npos);
+}
+
+TEST_F(RoomView, OnlyVisibleOpponentsAreLinked) {
+	npc->SetEnemy(viewer.get());
+	viewer->SetEnemy(npc.get());
+	const auto visible = Snapshot();
+	EXPECT_NE(visible.find("Wolf"), std::string::npos);
+	EXPECT_NE(visible.find("SELF_TARGET_ID\2" "1"), std::string::npos);
+	EXPECT_NE(visible.find("\1TARGET_ID\2" "0"), std::string::npos);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	const auto hidden = Snapshot();
+	EXPECT_EQ(hidden.find("Wolf"), std::string::npos);
+	EXPECT_EQ(hidden.find("SELF_TARGET_ID\2" "1"), std::string::npos);
+	EXPECT_NE(hidden.find("CHARACTERS\2\5\6"), std::string::npos);
+}
+
+TEST_F(RoomView, SameNameAndReorderingDoNotReassignVisibleIds) {
+	viewer->SetEnemy(npc.get());
+	EXPECT_NE(Snapshot().find("SELF_TARGET_ID\2" "1\1"), std::string::npos);
+	auto other = std::make_shared<CharData>();
+	other->SetNpcAttribute(true);
+	other->player_specials = player_special_data::s_for_mobiles;
+	other->SetFlag(EMobFlag::kNpc);
+	other->set_name("Wolf");
+	other->SetPosition(EPosition::kStand);
+	other->in_room = viewer->in_room;
+	auto &people = world[viewer->in_room]->people;
+	people.push_front(other.get());
+	const auto both = Snapshot();
+	EXPECT_NE(both.find("SELF_TARGET_ID\2" "1\1"), std::string::npos);
+	EXPECT_NE(both.find("\1ID\2" "2\1NAME\2Wolf"), std::string::npos);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	EXPECT_NE(Snapshot().find("SELF_TARGET_ID\2\1"), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	EXPECT_NE(Snapshot().find("SELF_TARGET_ID\2" "3\1"), std::string::npos);
+	people.remove(other.get());
+	other->in_room = kNowhere;
+}
+
+TEST_F(RoomView, CombatEventsUseTheSameIdsAsTheRoom) {
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("ROOM_EVENT");
+	EXPECT_NE(Snapshot().find("\1ID\2" "1\1NAME\2Wolf"), std::string::npos);
+	npc->SetEnemy(viewer.get());
+	EXPECT_NE(descriptor.pending_output.find("COMBAT_START"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("ACTOR_ID\2" "1\1"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("TARGET_ID\2" "0\1"), std::string::npos);
+	descriptor.pending_output.clear();
+	npc->SetEnemy(nullptr);
+	EXPECT_NE(descriptor.pending_output.find("COMBAT_END"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("ACTOR_ID\2" "1\1"), std::string::npos);
+}
+
+TEST_F(RoomView, BlindnessReplacesEverythingWithEmptyFields) {
+	AFF_FLAGS(viewer.get()).set(EAffect::kBlind);
+	const auto blind = Snapshot();
+	EXPECT_EQ(blind.find("Forest"), std::string::npos);
+	EXPECT_EQ(blind.find("Wolf"), std::string::npos);
+	EXPECT_NE(blind.find("VISIBLE\2" "0"), std::string::npos);
+	EXPECT_NE(blind.find("OBJECTS\2\5\6"), std::string::npos);
+	EXPECT_NE(blind.find("CHARACTERS\2\5\6"), std::string::npos);
+}
+
+TEST_F(RoomView, HealthUsesTheSameStepsAsTheOpponentReport) {
+	viewer->SetEnemy(npc.get());
+	npc->set_max_hit(100);
+	for (const auto hp : {100, 99, 90, 87, 51, 20, 9, 0, -1}) {
+		npc->set_hit(hp);
+		const auto value = std::to_string(posi_value(hp, npc->get_real_max_hit()) * 10);
+		std::stringstream opponent;
+		msdp::StreamSender(opponent).send(msdp::OpponentHealthReporter::create(&descriptor));
+		EXPECT_NE(opponent.str().find("OPPONENT_HEALTH\2" + value + "\xff"), std::string::npos);
+		EXPECT_NE(Snapshot().find("HEALTH\2" + value + "\1"), std::string::npos);
+	}
+}
+
+TEST_F(RoomView, FollowingIsNotMembershipAndOnlyGroupPetsHaveAnOwnerLink) {
+	DescriptorData other;
+	auto leader = std::make_shared<CharData>();
+	leader->player_specials = std::make_shared<player_special_data>();
+	leader->in_room = viewer->in_room;
+	leader->desc = &other;
+	leader->set_name("Leader");
+	world[viewer->in_room]->people.push_back(leader.get());
+	viewer->set_master(leader.get());
+	npc->set_master(leader.get());
+	npc->SetFlag(EMobFlag::kCompanion);
+	AFF_FLAGS(leader.get()).set(EAffect::kGroup);
+	EXPECT_EQ(Snapshot().find("GROUP\2LEADER"), std::string::npos);
+	EXPECT_EQ(Snapshot().find("OWNER_ID\2" "2"), std::string::npos);
+	AFF_FLAGS(viewer.get()).set(EAffect::kGroup);
+	EXPECT_NE(Snapshot().find("GROUP\2LEADER"), std::string::npos);
+	EXPECT_NE(Snapshot().find("OWNER_ID\2" "2"), std::string::npos);
+	AFF_FLAGS(leader.get()).set(EAffect::kInvisible);
+	EXPECT_EQ(Snapshot().find("OWNER_ID\2" "2"), std::string::npos);
+	npc->set_master(viewer.get());
+	EXPECT_NE(Snapshot().find("OWNER_ID\2" "0"), std::string::npos);
+	npc->set_master(nullptr);
+	viewer->set_master(nullptr);
+	world[viewer->in_room]->people.remove(leader.get());
+	leader->in_room = kNowhere;
+	leader->desc = nullptr;
+}
+
+TEST_F(RoomView, LockStateIsVisibleWithoutPickLockAndDoesNotRevealHiddenDoors) {
+	auto door = std::make_shared<ExitData>();
+	world[viewer->in_room]->dir_option[EDirection::kEast] = door;
+	door->to_room(viewer->in_room);
+	door->exit_info.set(EExitFlag::kClosed);
+	door->exit_info.set(EExitFlag::kLocked);
+	EXPECT_NE(Snapshot().find("EXITS\2\3\1e\2LOCKED\4"), std::string::npos);
+	door->exit_info.set(EExitFlag::kHidden);
+	EXPECT_EQ(Snapshot().find("LOCKED"), std::string::npos);
+}
+
+TEST_F(RoomView, DoorEffectsRespectHiddenExitsAndDetectionStrength) {
+	parser_wrapper::DataNode messages(std::string("cfg/messages/ru/room_affect_msg.xml"));
+	room_affects::RoomAffectMessagesLoader().Reload(messages);
+	auto door = std::make_shared<ExitData>();
+	world[viewer->in_room]->dir_option[EDirection::kEast] = door;
+	door->to_room(viewer->in_room);
+	EXPECT_NE(Snapshot().find("EXITS\2\3\1e\2OPEN\4"), std::string::npos);
+	door->exit_info.set(EExitFlag::kClosed);
+	EXPECT_NE(Snapshot().find("EXITS\2\3\1e\2CLOSED\4"), std::string::npos);
+	auto ward = std::make_shared<Affect<room_affects::ERoomApply>>();
+	ward->affect_type = room_affects::ERoomAffect::kForbidden;
+	ward->potency = 3;
+	ward->caster_id = viewer->get_uid() + 1;
+	door->affected.push_back(ward);
+	EXPECT_NE(Snapshot().find("DOOR_AFFECTS\2\3\4"), std::string::npos);
+	auto detection = std::make_shared<Affect<EApply>>();
+	detection->affect_type = EAffect::kDetectMagic;
+	detection->potency = 2;
+	viewer->affected.push_back(detection);
+	EXPECT_NE(Snapshot().find("DOOR_AFFECTS\2\3\4"), std::string::npos);
+	detection->potency = 3;
+	EXPECT_NE(Snapshot().find("магическая печать"), std::string::npos) << Snapshot();
+	door->exit_info.set(EExitFlag::kHidden);
+	EXPECT_EQ(Snapshot().find("магическая печать"), std::string::npos);
+	EXPECT_EQ(Snapshot().find("CLOSED"), std::string::npos);
+	viewer->affected.clear();
+}
+
+}  // namespace msdp_room_view_tests
