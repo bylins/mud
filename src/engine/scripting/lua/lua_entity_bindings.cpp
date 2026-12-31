@@ -1124,6 +1124,58 @@ bool ObjSetSkill(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const
 	return true;
 }
 
+sol::object ObjApply(sol::state &lua, LuaRuntimeContext runtime, const LuaEntityHandle &handle,
+	const sol::object &name, const sol::object &value)
+{
+	auto *obj = ResolveObj(handle);
+	EApply location = EApply::kNone;
+	if (!obj || !name.is<std::string>() || !ResolveLuaApplyName(name.as<std::string>(), location))
+	{
+		LogLuaApiError(runtime, "obj:apply: unknown apply");
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	if (value == sol::lua_nil)
+	{
+		for (size_t i = 0; i < kMaxObjAffect; ++i)
+		{
+			const auto &affected = obj->get_affected(i);
+			if (affected.modifier != 0 && affected.location == location)
+			{
+				return sol::make_object(lua, affected.modifier);
+			}
+		}
+		return sol::make_object(lua, 0);
+	}
+	if (!value.is<int>())
+	{
+		LogLuaApiError(runtime, "obj:apply: value must be a number");
+		return sol::make_object(lua, sol::lua_nil);
+	}
+	const auto new_modifier = value.as<int>();
+	for (size_t i = 0; i < kMaxObjAffect; ++i)
+	{
+		const auto &affected = obj->get_affected(i);
+		if (affected.location == location && affected.modifier != 0)
+		{
+			obj->set_affected_modifier(i, new_modifier);
+			return sol::make_object(lua, new_modifier);
+		}
+	}
+	if (new_modifier != 0)
+	{
+		for (size_t i = 0; i < kMaxObjAffect; ++i)
+		{
+			if (obj->get_affected(i).modifier == 0)
+			{
+				obj->set_affected_location(i, location);
+				obj->set_affected_modifier(i, new_modifier);
+				return sol::make_object(lua, new_modifier);
+			}
+		}
+	}
+	return sol::make_object(lua, 0);
+}
+
 bool CharSkillTurn(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const sol::object &skill,
 	const sol::object &value)
 {
@@ -3177,6 +3229,16 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object skill,
 				sol::object value) {
 				return ObjSetSkill(runtime, handle, skill, value);
+			}));
+		}
+		if (key == "apply")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](sol::object,
+				sol::object name, sol::variadic_args args) {
+				const sol::object value = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return ObjApply(lua, runtime, handle, name, value);
 			}));
 		}
 		if (key == "cost")
