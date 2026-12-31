@@ -12,6 +12,7 @@
 ************************************************************************ */
 
 #include "pk.h"
+#include "engine/network/msdp/combat_ids.h"
 #include "utils/native_text.h"
 #include <fmt/format.h>
 #include "administration/privilege.h"
@@ -893,7 +894,8 @@ int may_kill_here(CharData *ch, CharData *victim, char *argument) {
 	if (argument) {
 		skip_spaces(&argument);
 		if (victim && IsCharmice(victim) && victim->get_master() && !victim->get_master()->IsNpc()) {
-			if (!name_cmp(victim, argument)) {
+			if (!name_cmp(victim, argument)
+				&& (*argument != '@' || msdp::ResolveCombatId(ch, argument) != victim)) {
 				SendMsgToChar(ch, "Для исключения незапланированной агрессии введите имя жертвы полностью.\r\n");
 				return false;
 			}
@@ -940,6 +942,10 @@ int check_pkill(CharData *ch, CharData *opponent, const char *arg) {
 	if (!*arg)
 		return true;
 
+	// Only a live, personal token resolving to this exact opponent confirms intent.
+	if (*arg == '@')
+		return msdp::ResolveCombatId(ch, arg) == opponent;
+
 	while (*arg && (*arg == '.' || (*arg >= '0' && *arg <= '9')))
 		++arg;
 
@@ -963,6 +969,9 @@ int check_pkill(CharData *ch, CharData *opponent, const std::string &arg) {
 	// Имя не указано?
 	if (!arg.length())
 		return true;
+
+	if (arg.front() == '@')
+		return msdp::ResolveCombatId(ch, arg) == opponent;
 
 	std::string::const_iterator i;
 	for (i = arg.begin(); i != arg.end() && (*i == '.' || (*i >= '0' && *i <= '9')); i++);

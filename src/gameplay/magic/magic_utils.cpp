@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include "magic_utils.h"
+#include "engine/network/msdp/combat_ids.h"
 #include "gameplay/classes/mob_classes_info.h"
 #include "utils/random.h"
 
@@ -736,6 +737,27 @@ int FindCastTarget(ESpell spell_id, const char *t, CharData *ch, CharData **tch,
 	}
 
 	strcpy(cast_argument, t);
+	// An explicit combat token names exactly one visible character here. Never
+	// retry it as a world search, an object, a room or a default fight target.
+	if (*t == '@') {
+		const auto &spell = MUD::Spell(spell_id);
+		if (spell.AllowTarget(kTarCharRoom | kTarCharWorld)
+			&& !spell.AllowTarget(kTarIgnore | kTarRoomThis)) {
+			auto *victim = msdp::ResolveCombatId(ch, t);
+			if (victim && (spell.AllowTarget(kTarCharRoom) || !victim->IsNpc())) {
+				if (spell.IsViolentAgainst(ch, victim) && !check_pkill(ch, victim, t)) {
+					return false;
+				}
+				*tch = victim;
+				if (target_word_used) {
+					*target_word_used = true;
+				}
+				return true;
+			}
+		}
+		SendNoTargetMsg(spell_id, ch);
+		return false;
+	}
 	// A kTarDirection spell whose argument is a RU/EN direction targets that exit; *troom stays the
 	// caster's room and *dir carries the direction. If the arg is NOT a direction we fall through so a
 	// spell that ALSO allows other targets (e.g. kDispellMagic on a char, or its no-arg room form)
@@ -961,6 +983,13 @@ ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troo
 		return ECastResult::kNotCast;
 	}
 
+	// Spoken spells can wait for the next combat round. Recheck the exact
+	// target before spending components, even for spells with world range.
+	if (cast_args.target_words && !cast_args.words.empty() && cast_args.words.front().starts_with('@')
+		&& (!tch || msdp::ResolveCombatId(ch, cast_args.words.front()) != tch)) {
+		SendNoTargetMsg(spell_id, ch);
+		return ECastResult::kNotCast;
+	}
 	if (!troom) {
 		troom = world[ch->in_room];
 	}

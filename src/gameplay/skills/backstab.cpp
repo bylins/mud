@@ -11,7 +11,6 @@
 #include "gameplay/fight/pk.h"
 #include "gameplay/fight/common.h"
 #include "gameplay/fight/fight_hit.h"
-#include "engine/core/target_resolver.h"
 #include "protect.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/magic/magic_utils.h"
@@ -32,7 +31,7 @@ void DoBackstab(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	}
 
 	const std::string target_name = utils::ExtractFirstArgumentLower(argument);
-	CharData *vict = target_resolver::FindCharInRoom(ch, target_name);
+	CharData *vict = FindCombatTarget(ch, target_name);
 	if (!vict) {
 		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kBackstab, ESkillMsg::kNoTarget) + "\r\n", ch);
 		return;

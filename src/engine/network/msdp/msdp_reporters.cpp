@@ -27,6 +27,55 @@
 #include "gameplay/mechanics/illumination.h"
 
 namespace msdp {
+void CombatIds::start(const std::shared_ptr<CharData> &viewer, const std::shared_ptr<CharData> &enemy, Time now) {
+	if (!viewer || !enemy || viewer == enemy) {
+		return;
+	}
+	if (viewer_.lock() != viewer) {
+		clear();
+		viewer_ = viewer;
+	}
+	const auto existing = entries_.find(enemy.get());
+	if (existing != entries_.end() && now < existing->second.until && !existing->second.enemy.expired()) {
+		existing->second.until = Time::max();
+		return;
+	}
+	std::erase_if(entries_, [now](const auto &pair) {
+		return pair.second.enemy.expired() || now >= pair.second.until;
+	});
+	// The game loop is single-threaded. Never reuse another participant's token
+	// or encode a character UID in it.
+	static std::uint64_t next = 1;
+	entries_.emplace(enemy.get(), Entry{enemy, std::to_string(next++), Time::max()});
+}
+
+void CombatIds::finish(CharData *enemy, Time now) {
+	const auto it = entries_.find(enemy);
+	if (it != entries_.end() && it->second.until == Time::max()) {
+		it->second.until = now + std::chrono::seconds(60);
+	}
+}
+
+std::string CombatIds::id(CharData *viewer, CharData *enemy, Time now) const {
+	const auto it = entries_.find(enemy);
+	if (it == entries_.end() || now >= it->second.until || it->second.enemy.expired()
+		|| viewer_.lock().get() != viewer) {
+		return {};
+	}
+	return it->second.token;
+}
+
+std::shared_ptr<CharData> CombatIds::find(CharData *viewer, std::string_view token, Time now) const {
+	if (viewer_.lock().get() == viewer) {
+		for (const auto &[key, entry] : entries_) {
+			if (now < entry.until && entry.token == token) {
+				return entry.enemy.lock();
+			}
+		}
+	}
+	return nullptr;
+}
+
 std::string ViewIds::token(const void *key, const std::shared_ptr<const void> &owner, Scope scope) {
 	auto &entry = entries_[key];
 	if (entry.id.empty() || (entry.tracked && (entry.owner.expired() || entry.owner.lock() != owner)) || (!entry.tracked && owner)) {
@@ -403,7 +452,54 @@ void NotifyDepot(CharData *viewer, ObjData *container, const std::list<std::shar
 	SendContainer(viewer, container, "OPEN", items.finish(), "");
 }
 
+CharData *ResolveCombatId(CharData *viewer, std::string_view argument) {
+	if (!viewer || !viewer->desc || viewer->desc->character.get() != viewer
+		|| viewer->desc->state != EConState::kPlaying || !argument.starts_with('@')
+		|| viewer->GetPosition() <= EPosition::kSleep || !CanReportRoom(viewer)) {
+		return nullptr;
+	}
+	const auto target = viewer->desc->msdp_combat_ids.find(viewer, argument.substr(1));
+	if (!target || target->purged() || target->in_room != viewer->in_room
+		|| GET_RACE(target.get()) == ENpcRace::kConstruct
+		|| character_list.get_character_by_address(target.get()) != target) {
+		return nullptr;
+	}
+	const auto &people = world[viewer->in_room]->people;
+	if (std::find(people.begin(), people.end(), target.get()) == people.end()
+		|| !VisibleRoomCharacter(viewer, target.get())) {
+		return nullptr;
+	}
+	return target.get();
+}
+
+static void AddCombatId(const ViewTable &row, CharData *viewer, CharData *other, bool fighting) {
+	if (!viewer->desc || viewer->desc->character.get() != viewer) {
+		return;
+	}
+	auto &ids = viewer->desc->msdp_combat_ids;
+	if (fighting) {
+		ids.start(viewer->desc->character, character_list.get_character_by_address(other));
+	}
+	const auto token = ids.id(viewer, other);
+	if (!token.empty()) {
+		ViewField(row, "COMBAT_ID", token);
+	}
+}
+
 void NotifyRoom(RoomEvent event, CharData *actor, CharData *target) {
+	// SetEnemy sends END before replacing the old pointer. Start the grace period
+	// only when the last direction of the fight ends, even if visibility was lost.
+	if (event == RoomEvent::kCombatEnd) {
+		const auto other = character_list.get_character_by_address(target);
+		if (!other || other->GetEnemy() != actor) {
+			if (actor->desc) {
+				actor->desc->msdp_combat_ids.finish(target);
+			}
+			if (other && other->desc) {
+				other->desc->msdp_combat_ids.finish(actor);
+			}
+		}
+	}
 	const auto room = actor->in_room;
 	if (room == kNowhere || room < 0 || room >= static_cast<RoomRnum>(world.size()) || !world[room]) {
 		return;
@@ -418,7 +514,10 @@ void NotifyRoom(RoomEvent event, CharData *actor, CharData *target) {
 			continue;
 		}
 		auto &ids = viewer->desc->msdp_view_ids;
-		if (!Subscribed(viewer, constants::ROOM_EVENT) || viewer->in_room != room
+		const bool subscribed = Subscribed(viewer, constants::ROOM_EVENT);
+		const bool participant = combat && (viewer == actor || viewer == target);
+		const bool start = participant && event == RoomEvent::kCombatStart;
+		if ((!subscribed && !(start && Subscribed(viewer, constants::ROOM_VIEW))) || viewer->in_room != room
 			|| viewer->GetPosition() <= EPosition::kSleep || !CanReportRoom(viewer)) {
 			if (event == RoomEvent::kLeave) {
 				ids.forget(actor);
@@ -440,7 +539,17 @@ void NotifyRoom(RoomEvent event, CharData *actor, CharData *target) {
 			continue;
 		}
 
+		auto *other = viewer == actor ? target : actor;
+		if (start) {
+			viewer->desc->msdp_combat_ids.start(viewer->desc->character, character_list.get_character_by_address(other));
+		}
+		if (!subscribed) {
+			continue;
+		}
 		auto notice = std::make_shared<TableValue>();
+		if (participant || !combat) {
+			AddCombatId(notice, viewer, other, false);
+		}
 		const char *type = "";
 		switch (event) {
 			case RoomEvent::kEnter: type = "ENTER"; break;
@@ -558,6 +667,8 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 		const auto description = ch->IsNpc() ? (sight::UsesLongDescription(ch) ? ch->player_data.long_descr : ch->get_npc_name())
 											 : ch->race_or_title();
 		ViewField(person, "DESCRIPTION", text(description));
+		// A client may subscribe in the middle of a fight.
+		AddCombatId(person, viewer, ch, viewer->GetEnemy() == ch || ch->GetEnemy() == viewer);
 		ViewField(person, "POSITION", ViewPosition(ch->GetPosition()));
 		ViewField(person, "HEALTH", CombatHealth(ch));
 		ViewField(person, "HEALTH_TEXT", text(sight::HealthDescription(ch)));

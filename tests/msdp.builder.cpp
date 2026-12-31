@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
 #include "engine/db/db.h"
+#include "engine/db/world_characters.h"
+#include "gameplay/fight/common.h"
+#include "gameplay/fight/pk.h"
 #include "gameplay/affects/room_affect_messages.h"
 #include "utils/parser_wrapper.h"
 #include "engine/db/global_objects.h"
@@ -458,6 +461,126 @@ TEST_F(RoomView, CombatEventsUseTheSameIdsAsTheRoom) {
 	npc->SetEnemy(nullptr);
 	EXPECT_NE(descriptor.pending_output.find("COMBAT_END"), std::string::npos);
 	EXPECT_NE(descriptor.pending_output.find("ACTOR_ID\2" "1\1"), std::string::npos);
+}
+
+TEST(CombatIds, OnlyParticipantsCanReuseTheirTokensAndTimeStartsAfterCombat) {
+	using namespace std::chrono_literals;
+	const auto now = msdp::CombatIds::Time{};
+	auto first = std::make_shared<CharData>();
+	auto second = std::make_shared<CharData>();
+	msdp::CombatIds mine, theirs;
+	mine.start(first, second, now);
+	theirs.start(second, first, now);
+	const auto id = mine.id(first.get(), second.get(), now);
+	ASSERT_FALSE(id.empty());
+	EXPECT_NE(id, theirs.id(second.get(), first.get(), now));
+	EXPECT_FALSE(mine.find(second.get(), id, now));
+	EXPECT_FALSE(theirs.find(second.get(), id, now));
+	EXPECT_EQ(second, mine.find(first.get(), id, now + 5min));
+	mine.finish(second.get(), now + 5min);
+	EXPECT_EQ(second, mine.find(first.get(), id, now + 5min + 59s));
+	EXPECT_FALSE(mine.find(first.get(), id, now + 6min));
+	mine.start(first, second, now + 6min);
+	const auto next = mine.id(first.get(), second.get(), now + 6min);
+	EXPECT_NE(id, next);
+	mine.finish(second.get(), now + 6min);
+	mine.start(first, second, now + 6min + 30s);
+	EXPECT_EQ(second, mine.find(first.get(), next, now + 10min));
+	second.reset();
+	EXPECT_FALSE(mine.find(first.get(), next, now + 10min));
+}
+
+TEST_F(RoomView, CombatTokenRequiresTheExactVisibleOpponentInThisRoom) {
+	character_list.push_front(npc);
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("ROOM_EVENT");
+	viewer->SetEnemy(npc.get());
+	const auto id = descriptor.msdp_combat_ids.id(viewer.get(), npc.get());
+	EXPECT_FALSE(id.empty());
+	EXPECT_NE(descriptor.pending_output.find("COMBAT_ID\2" + id + "\1"), std::string::npos);
+	EXPECT_NE(Snapshot().find("COMBAT_ID\2" + id + "\1"), std::string::npos);
+	const auto arg = "@" + id;
+	EXPECT_EQ(FindVictim(viewer.get(), arg), npc.get());
+	EXPECT_EQ(FindVictim(viewer.get(), ""), npc.get());
+	for (const auto &bad : {"@", "@0", "@-1", "@0000", "@9999999999999999999999"}) {
+		EXPECT_EQ(FindVictim(viewer.get(), bad), nullptr);
+	}
+	EXPECT_EQ(FindVictim(viewer.get(), arg + "x"), nullptr);
+	viewer->SetEnemy(nullptr);
+	descriptor.msdp_view_ids.reset();
+	EXPECT_EQ(FindCombatTarget(viewer.get(), arg), npc.get());
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	EXPECT_EQ(FindVictim(viewer.get(), arg), nullptr);
+	EXPECT_EQ(Snapshot().find("COMBAT_ID"), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	npc->in_room = kNowhere;
+	EXPECT_EQ(FindVictim(viewer.get(), arg), nullptr);
+	npc->in_room = viewer->in_room;
+	EXPECT_EQ(FindVictim(viewer.get(), arg), npc.get());
+	character_list.remove(npc);
+	EXPECT_EQ(FindVictim(viewer.get(), arg), nullptr);
+}
+
+TEST_F(RoomView, PvPConfirmationRequiresTheSameOpponentAndOwner) {
+	auto player = std::make_shared<CharData>();
+	DescriptorData other;
+	other.character = player;
+	other.state = EConState::kPlaying;
+	other.keytable = kCodePageUTF8;
+	player->player_specials = std::make_shared<player_special_data>();
+	player->desc = &other;
+	player->in_room = viewer->in_room;
+	player->set_name("Opponent");
+	player->SetPosition(EPosition::kStand);
+	world[viewer->in_room]->people.push_back(player.get());
+	character_list.push_front(player);
+	character_list.push_front(viewer);
+	descriptor.msdp_support(true);
+	other.msdp_support(true);
+	descriptor.msdp_add_report_variable("ROOM_EVENT");
+	other.msdp_add_report_variable("ROOM_EVENT");
+	viewer->SetEnemy(player.get());
+	viewer->SetEnemy(nullptr);
+	const auto mine = "@" + descriptor.msdp_combat_ids.id(viewer.get(), player.get());
+	const auto theirs = "@" + other.msdp_combat_ids.id(player.get(), viewer.get());
+	EXPECT_NE(mine, "@");
+	EXPECT_NE(theirs, "@");
+	EXPECT_NE(mine, theirs);
+	EXPECT_TRUE(check_pkill(viewer.get(), player.get(), mine));
+	EXPECT_TRUE(check_pkill(viewer.get(), player.get(), mine.c_str()));
+	EXPECT_FALSE(check_pkill(viewer.get(), player.get(), theirs));
+	EXPECT_EQ(FindVictim(viewer.get(), theirs), nullptr);
+	EXPECT_EQ(FindVictim(player.get(), mine), nullptr);
+	EXPECT_EQ(FindVictim(viewer.get(), mine), player.get());
+	descriptor.msdp_remove_report_variable("ROOM_EVENT");
+	EXPECT_EQ(FindVictim(viewer.get(), mine), nullptr);
+	world[viewer->in_room]->people.remove(player.get());
+	character_list.remove(viewer);
+	character_list.remove(player);
+	player->desc = nullptr;
+	player->in_room = kNowhere;
+}
+
+TEST_F(RoomView, ReverseAttackKeepsTokenAndDisconnectClearsIt) {
+	using namespace std::chrono_literals;
+	character_list.push_front(viewer);
+	character_list.push_front(npc);
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("ROOM_VIEW");
+	npc->SetEnemy(viewer.get());
+	const auto id = descriptor.msdp_combat_ids.id(viewer.get(), npc.get());
+	EXPECT_FALSE(id.empty());
+	viewer->SetEnemy(npc.get());
+	npc->SetEnemy(nullptr);
+	const auto later = msdp::CombatIds::Clock::now() + 2min;
+	EXPECT_TRUE(descriptor.msdp_combat_ids.find(viewer.get(), id, later));
+	viewer->SetEnemy(nullptr);
+	EXPECT_FALSE(descriptor.msdp_combat_ids.find(viewer.get(), id, later));
+	EXPECT_EQ(FindVictim(viewer.get(), "@" + id), npc.get());
+	descriptor.msdp_support(false);
+	EXPECT_EQ(FindVictim(viewer.get(), "@" + id), nullptr);
+	character_list.remove(npc);
+	character_list.remove(viewer);
 }
 
 TEST_F(RoomView, BlindnessReplacesEverythingWithEmptyFields) {
