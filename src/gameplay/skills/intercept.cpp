@@ -13,6 +13,7 @@
 #include "engine/entities/char_data.h"
 #include "gameplay/fight/common.h"
 #include "parry.h"
+#include "engine/core/target_resolver.h"
 #include "utils/utils_string.h"
 
 void GoIntercept(CharData *ch, CharData *vict);
@@ -35,11 +36,7 @@ void DoIntercept(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	}
 
 	const std::string target_name = utils::ExtractFirstArgumentLower(argument);
-	CharData *vict = FindCombatTarget(ch, target_name);
-	if (!vict && target_name.starts_with('@')) {
-		SendMsgToChar("Вы не видите цели.\r\n", ch);
-		return;
-	}
+	CharData *vict = target_resolver::FindCharInRoom(ch, target_name);
 	if (!vict) {
 		for (const auto i : world[ch->in_room]->people) {
 			if (i->GetEnemy() == ch) {

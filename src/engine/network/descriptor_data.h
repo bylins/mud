@@ -15,7 +15,6 @@
 #include "utils/utils_string.h"
 
 #include "engine/network/msdp/msdp_view_ids.h"
-#include "engine/network/msdp/combat_ids.h"
 
 #include <string>
 
@@ -122,7 +121,6 @@ struct DescriptorData {
 	void msdp_report_changed_vars();
 	void msdp_update_room_view();
 	mutable msdp::ViewIds msdp_view_ids;
-	mutable msdp::CombatIds msdp_combat_ids;
 
 	void string_to_client_encoding(const char *in_str, char *out_str) const;
 	auto get_character() const { return original ? original : character; }

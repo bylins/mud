@@ -2,8 +2,6 @@
 // Copyright (c) 2008 Krodo
 // Part of Bylins http://www.mud.ru
 
-#include "engine/db/world_characters.h"
-#include "engine/network/descriptor_data.h"
 #include "engine/network/msdp/msdp_notifications.h"
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/classes/mob_autobalance.h"
@@ -449,7 +447,7 @@ CharData *CharData::get_protecting() const {
 	return fight_targets_.protecting;
 }
 
-void CharData::SetEnemy(CharData *enemy, bool remember_for_pursuit) {
+void CharData::SetEnemy(CharData *enemy) {
 	static unsigned long long enemy_order = 0;
 	if (enemy == fight_targets_.enemy) {
 		return;
@@ -460,11 +458,6 @@ void CharData::SetEnemy(CharData *enemy, bool remember_for_pursuit) {
 	fight_targets_.enemy = enemy;
 	if (enemy) {
 		fight_targets_.enemy_since = ++enemy_order;
-		// Only our own target sets @. Incoming attacks and automatic retargeting
-		// after a flee must not replace the opponent we were chasing.
-		if (remember_for_pursuit && desc && desc->character.get() == this && !IsNpc()) {
-			desc->msdp_combat_ids.remember(desc->character, character_list.get_character_by_address(enemy));
-		}
 		msdp::NotifyRoom(msdp::RoomEvent::kCombatStart, this, enemy);
 	}
 }

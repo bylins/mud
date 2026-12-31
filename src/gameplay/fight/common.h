@@ -2,7 +2,6 @@
 #define BYLINS_COMMON_H
 
 #include <algorithm>
-#include <string_view>
 
 #include "engine/entities/char_data.h"
 #include "utils/random.h"
@@ -51,9 +50,6 @@ int IsHaveNoExtraAttack(CharData *ch);
 void SetWait(CharData *ch, int waittime, int wait_if_fight);
 void SetSkillCooldown(CharData *ch, ESkill skill, int pulses);
 void SetSkillCooldownInFight(CharData *ch, ESkill skill, int pulses);
-// Resolve an explicit combat target only. A failed @id must never fall back to a name.
-CharData *FindCombatTarget(CharData *ch, std::string_view name);
-
 /**
  * Найти цель боевого умения в комнате. Без аргумента берётся текущий противник.
  *

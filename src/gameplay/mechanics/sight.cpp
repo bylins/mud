@@ -1977,10 +1977,6 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 		if (AFF_FLAGGED(i, EAffect::kHorse))
 			line += "(под седлом) ";
 
-		const auto number = msdp::CombatNumber(ch, i);
-		if (!number.empty()) {
-			line += fmt::format("[@{}] ", number);
-		}
 		line += i->player_data.long_descr;
 		AppendCompactShieldSuffix(line, ch, i);
 		SendMsgToChar(line, ch);
@@ -2001,9 +1997,7 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 		name = fmt::format("{}{} ", i->race_or_title(), i->IsFlagged(EPlrFlag::kKiller) ? " <ДУШЕГУБ>" : "");
 	}
 
-	const auto number = msdp::CombatNumber(ch, i);
-	std::string line = number.empty() ? "" : fmt::format("[@{}] ", number);
-	line += AFF_FLAGGED(i, EAffect::kCharmed) ? "*" : "";
+	std::string line = AFF_FLAGGED(i, EAffect::kCharmed) ? "*" : "";
 	line += name;
 	if (AFF_FLAGGED(i, EAffect::kInvisible))
 		line += fmt::format("(невидим{}) ", grammar::SexEnding((i)->get_sex(), 6));

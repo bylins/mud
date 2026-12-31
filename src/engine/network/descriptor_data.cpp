@@ -152,7 +152,6 @@ DescriptorData::DescriptorData() : bad_pws(0),
 void DescriptorData::msdp_support(bool on) {
 	log("INFO: MSDP support enabled for client %s.\n", host);
 	m_msdp_support = on;
-	msdp_combat_ids.clear_reports();
 	msdp_view_ids.reset();
 	m_msdp_last_room_view.clear();
 }
@@ -166,9 +165,6 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 
 void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	m_msdp_requested_report.erase(name);
-	if (!msdp_need_report(msdp::constants::ROOM_VIEW) && !msdp_need_report(msdp::constants::ROOM_EVENT)) {
-		msdp_combat_ids.clear_reports();
-	}
 	if (!msdp_need_report(msdp::constants::ROOM_VIEW) && !msdp_need_report(msdp::constants::ROOM_EVENT)
 		&& !msdp_need_report(msdp::constants::CONTAINER_VIEW)) {
 		msdp_view_ids.reset();
@@ -184,7 +180,6 @@ void DescriptorData::msdp_update_room_view() {
 	}
 	if (state != EConState::kPlaying || !character) {
 		msdp_view_ids.reset();
-		msdp_combat_ids.clear();
 		m_msdp_last_room_view.clear();
 		return;
 	}

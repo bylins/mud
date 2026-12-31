@@ -330,7 +330,7 @@ void stop_fighting(CharData *ch, int switch_others) {
 							act("Вы переключили свое внимание на $N3.", false, temp.ch, 0, (*found).ch, kToChar);
 						}
 						log("[Stop fighting] %s : Change victim for fighting on %s", GET_NAME(temp.ch), (*found).ch->get_name().c_str());
-						temp.ch->SetEnemy((*found).ch, false);
+						temp.ch->SetEnemy((*found).ch);
 						break;
 					}
 				}
@@ -1373,7 +1373,7 @@ static bool SwitchToRemainingAttacker(CharData *ch) {
 			ch->battle_affects.unset(kEafTouch);
 		}
 		act("Вы переключили внимание на $N3.", false, ch, nullptr, attacker, kToChar);
-		ch->SetEnemy(attacker, false);
+		ch->SetEnemy(attacker);
 		return true;
 	}
 	return false;

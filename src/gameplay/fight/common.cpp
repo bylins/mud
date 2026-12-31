@@ -1,5 +1,4 @@
 #include "common.h"
-#include "engine/network/msdp/combat_ids.h"
 #include "administration/privilege.h"
 
 #include "gameplay/skills/parry.h"
@@ -56,13 +55,9 @@ void SetSkillCooldownInFight(CharData *ch, ESkill skill, int pulses) {
 	}
 }
 
-CharData *FindCombatTarget(CharData *ch, std::string_view name) {
-	return name.starts_with('@') ? msdp::ResolveCombatId(ch, name) : target_resolver::FindCharInRoom(ch, name);
-}
-
 CharData *FindVictim(CharData *ch, const std::string &argument, std::string &target_name) {
 	target_name = utils::ExtractFirstArgumentLower(argument);
-	CharData *victim = FindCombatTarget(ch, target_name);
+	CharData *victim = target_resolver::FindCharInRoom(ch, target_name);
 	if (!victim && target_name.empty() && ch->GetEnemy() && ch->isInSameRoom(ch->GetEnemy())) {
 		victim = ch->GetEnemy();
 	}
