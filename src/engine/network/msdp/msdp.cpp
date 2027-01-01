@@ -111,7 +111,7 @@ const ReporterFactory::handlers_t &ReporterFactory::handlers() {
 															   constants::ROOM,
 															   std::bind(RoomReporter::create, std::placeholders::_1)
 														   },
-														   {constants::ROOM_VIEW, std::bind(RoomViewReporter::create, std::placeholders::_1, false)},
+														   {constants::ROOM_VIEW, RoomViewReporter::create},
 														   {constants::INVENTORY_VIEW, InventoryViewReporter::create},
 														   {constants::EXPERIENCE, std::bind(ExperienceReporter::create,
 																							 std::placeholders::_1)},

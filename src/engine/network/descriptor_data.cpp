@@ -211,7 +211,7 @@ void DescriptorData::msdp_update_room_view() {
 		msdp_room.delivered = 0;
 		return;
 	}
-	msdp::ReportSender(this).send(msdp::RoomViewReporter::create(this, true));
+	msdp::ReportSender(this).send(std::make_shared<msdp::RoomViewReporter>(this, true));
 }
 
 void DescriptorData::msdp_report(const std::string &name) {

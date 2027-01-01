@@ -301,9 +301,8 @@ const char *ViewActivity(CharData *ch) {
 		case sight::Activity::kFlying: return "FLYING";
 		case sight::Activity::kSwimming: return "SWIMMING";
 		case sight::Activity::kFighting: return "FIGHTING";
-		case sight::Activity::kNone: return "";
+		default: return "";
 	}
-	return "";
 }
 
 bool VisibleRoomCharacter(CharData *viewer, CharData *ch) {
@@ -565,9 +564,8 @@ EventChannel ChannelFor(Category category) {
 		case Category::kCombat: return {"COMBAT", &constants::COMBAT_EVENT};
 		case Category::kPayment: return {"PAYMENT", &constants::PAYMENT_EVENT};
 		case Category::kReward: return {"REWARD", &constants::REWARD_EVENT};
-		case Category::kPlain: break;
+		default: return {nullptr, nullptr};
 	}
-	return {"", nullptr};
 }
 }  // namespace
 
@@ -576,11 +574,11 @@ void SendGame(const CharData *recipient, Category category, const char *text, Ch
 		return;
 	}
 	auto *d = recipient->desc;
-	if (category == Category::kPlain || !d->msdp_enabled() || d->character.get() != recipient) {
+	const auto channel = ChannelFor(category);
+	if (!channel.category || !d->msdp_enabled() || d->character.get() != recipient) {
 		SendMsgToChar(text, recipient);
 		return;
 	}
-	const auto channel = ChannelFor(category);
 	const bool general = d->msdp_subscribed(constants::GAME_EVENT);
 	const bool specialized = channel.specialized && d->msdp_subscribed(*channel.specialized);
 	if (!general && !specialized) {

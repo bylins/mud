@@ -47,8 +47,8 @@ class RoomViewReporter : public DescriptorBasedReporter {
 	RoomViewReporter(const DescriptorData *d, bool changes_only = false)
 		: DescriptorBasedReporter(d), changes_only_(changes_only) {}
 	void get(Variable::shared_ptr &response) override;
-	static shared_ptr create(const DescriptorData *d, bool changes_only = false) {
-		return std::make_shared<RoomViewReporter>(d, changes_only);
+	static shared_ptr create(const DescriptorData *d) {
+		return std::make_shared<RoomViewReporter>(d);
 	}
 
  private:
