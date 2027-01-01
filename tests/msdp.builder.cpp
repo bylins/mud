@@ -650,6 +650,54 @@ TEST_F(MSDP_Events, ExpandingColorsDoNotOverwriteTheNextEvent)
 	}
 }
 
+TEST_F(MSDP_Events, BrokenEscapeKeepsTheRestOfTheMessage)
+{
+	Command("REPORT", "GAME_EVENT");
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "[1]\033Голос\033[0m\033[31");
+	EXPECT_NE(descriptor.pending_output.find("TEXT\2[1]Голос[31\1"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find('\033'), std::string::npos);
+}
+
+TEST_F(MSDP_Events, BothCombatReportsRequireTheSameVisibleSource)
+{
+	Command("REPORT", "GAME_EVENT");
+	Command("REPORT", "COMBAT_EVENT");
+	auto check = [&](CharData* source, const std::string& expected)
+	{
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Удар", source);
+		const auto& wire = descriptor.pending_output;
+		const auto split = wire.find("COMBAT_EVENT");
+		ASSERT_LT(wire.find("GAME_EVENT"), split);
+		ASSERT_NE(split, std::string::npos);
+		for (const auto& packet : {wire.substr(0, split), wire.substr(split)})
+		{
+			EXPECT_NE(packet.find("TEXT\2Удар"), std::string::npos);
+			if (expected.empty())
+			{
+				EXPECT_EQ(packet.find("SOURCE_ID"), std::string::npos);
+			}
+			else
+			{
+				EXPECT_NE(packet.find("SOURCE_ID\2" + expected + "\4"), std::string::npos);
+			}
+		}
+	};
+
+	check(npc.get(), "");
+	Command("REPORT", "ROOM_VIEW");
+	const auto id = std::string(descriptor.msdp_view_ids.current_id(viewer.get(), viewer->in_room, npc.get()));
+	ASSERT_FALSE(id.empty());
+	check(npc.get(), id);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	check(npc.get(), "");
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	descriptor.msdp_view_ids.forget(npc.get());
+	check(npc.get(), "");
+	check(viewer.get(), "0");
+	check(nullptr, "");
+}
+
 TEST_F(MSDP_Events, SpeakerNeedsCurrentRoomAccessAfterChangingState)
 {
 	Command("REPORT", "GAME_EVENT");

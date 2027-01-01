@@ -813,6 +813,7 @@ static bool CompressOutput(DescriptorData* t, int mode)
 	stream->avail_in = static_cast<uInt>(input.size());
 	stream->next_in = reinterpret_cast<Bytef*>(input.data());
 	Bytef compressed[kSmallBufsize];
+	// При завершении ждём конца потока. При синхронном сбросе нужен ещё один проход, если буфер заполнен.
 	int result;
 	do
 	{
@@ -826,7 +827,7 @@ static bool CompressOutput(DescriptorData* t, int mode)
 		}
 		t->pending_output.append(reinterpret_cast<const char*>(compressed), sizeof(compressed) - stream->avail_out);
 	}
-	while (result != Z_STREAM_END && (stream->avail_in != 0 || stream->avail_out == 0 || mode == Z_FINISH));
+	while (mode == Z_FINISH ? result != Z_STREAM_END : stream->avail_out == 0);
 	input.clear();
 	return true;
 }
@@ -904,6 +905,7 @@ static void AppendPrompt(DescriptorData* t, std::string& text)
 
 static void QueueText(DescriptorData* t, bool final)
 {
+	const bool send_go_ahead = final && t->character && t->character->IsFlagged(EPrf::kGoAhead);
 	SnoopText(t, t->output);
 	std::string text = "\r\n";
 	text += t->output;
@@ -932,7 +934,7 @@ static void QueueText(DescriptorData* t, bool final)
 	t->string_to_client_encoding(colored, encoded);
 	const auto* start = encoded + (t->has_prompt ? 0 : 2);
 	write_to_descriptor_with_options(t, start, std::strlen(start));
-	if (final && t->character && t->character->IsFlagged(EPrf::kGoAhead))
+	if (send_go_ahead)
 	{
 		write_to_descriptor_with_options(t, str_goahead, sizeof(str_goahead) - 1);
 	}

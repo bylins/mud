@@ -188,7 +188,63 @@ TEST(OutputTail, TextAndMsdpShareOneOutputPass)
 	EXPECT_FALSE(d.HasOutputTail());
 }
 
+TEST(OutputTail, GoAheadOnlyFollowsTheFinalPrompt)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	d.state = EConState::kPlaying;
+	d.character = std::make_shared<CharData>();
+	d.character->player_specials = std::make_shared<player_special_data>();
+	d.character->in_room = kNowhere;
+	d.character->desc = &d;
+	d.character->SetFlag(EPrf::kGoAhead);
+	const auto report = MsdpReport();
+	iosystem::write_to_output("before", &d);
+	iosystem::PrepareGameEvent(&d, "event");
+	ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, report.data(), report.size()));
+	iosystem::write_to_output("after", &d);
+	ASSERT_GT(iosystem::process_output(&d), 0);
+	EXPECT_EQ(sockets.Drain(), "\r\nbefore" + report + "after\r\n\xff\xf9");
+
+	d.character->UnsetFlag(EPrf::kGoAhead);
+	d.has_prompt = 0;
+	iosystem::write_to_output("next", &d);
+	ASSERT_GT(iosystem::process_output(&d), 0);
+	EXPECT_EQ(sockets.Drain(), "next\r\n");
+	d.character->desc = nullptr;
+}
+
 #if defined(HAVE_ZLIB)
+TEST(OutputTail, LargeMccpFlushIsCompleteBeforeTheStreamEnds)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	d.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&d), 1);
+	const auto offset = d.pending_output.size();
+	std::string payload;
+	for (int i = 0; i < 4096; ++i)
+	{
+		payload += static_cast<char>(i / 256);
+		payload += static_cast<char>(i % 256);
+	}
+	ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, payload.data(), payload.size()));
+	ASSERT_EQ(iosystem::FlushOutputTail(&d), 0);
+	const auto first = sockets.Drain();
+	ASSERT_GT(first.size(), offset + 2u * kSmallBufsize);
+	EXPECT_TRUE(first.ends_with(std::string("\0\0\xff\xff", 4)));
+	ASSERT_EQ(iosystem::toggle_compression(&d), 0);
+	ASSERT_EQ(iosystem::FlushOutputTail(&d), 0);
+	const auto bytes = first.substr(offset) + sockets.Drain();
+	std::string decoded(payload.size(), '\0');
+	uLongf size = static_cast<uLongf>(decoded.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(decoded.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	EXPECT_EQ(decoded, payload);
+}
+
 TEST(OutputTail, OneMccpFlushForInterleavedTextAndEvents)
 {
 	SocketPair sockets;

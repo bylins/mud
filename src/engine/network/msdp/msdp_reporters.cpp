@@ -544,17 +544,43 @@ bool MatchesViewTarget(CharData *viewer, CharData *candidate, std::string_view a
 
 namespace {
 // Личные сообщения и ответы торговцев могут содержать уже раскрытые цвета ANSI.
-std::string EventText(const DescriptorData *descriptor, const char *text) {
+std::string EventText(const DescriptorData* descriptor, const char* text)
+{
+	const auto length = std::strlen(text);
+	const auto* end = text + length;
 	std::string plain;
-	const auto *end = text + std::strlen(text);
-	while (text != end) {
-		if (const auto skip = utils::AnsiEscapeLength(text, end)) {
-			text += skip;
-		} else {
+	plain.reserve(length);
+	while (text != end)
+	{
+		if (*text == '\033')
+		{
+			text += utils::AnsiEscapeLength(text, end);
+		}
+		else
+		{
 			plain += *text++;
 		}
 	}
 	return ViewText(descriptor, std::move(plain));
+}
+
+// Номер из снимка действителен только пока игрок видит и комнату, и источник сообщения.
+std::string EventSourceId(CharData* viewer, CharData* source, bool room_visible)
+{
+	if (source == viewer)
+	{
+		return "0";
+	}
+	if (!source || !room_visible || source->in_room != viewer->in_room || !ViewTargetsEnabled(viewer))
+	{
+		return {};
+	}
+	const auto id = viewer->desc->msdp_view_ids.current_id(viewer, viewer->in_room, source);
+	if (id.empty() || !CanAddressCharacter(viewer, source))
+	{
+		return {};
+	}
+	return std::string(id);
 }
 
 struct EventChannel {
@@ -595,15 +621,7 @@ void SendGame(const CharData *recipient, Category category, const char *text, Ch
 	auto *viewer = d->character.get();
 	const auto room_id = category == Category::kTell && (!source || source->in_room != viewer->in_room)
 		? std::string{} : VisibleRoomId(viewer);
-	std::string source_id;
-	if (source == viewer) {
-		source_id = "0";
-	} else if (source && !room_id.empty() && source->in_room == viewer->in_room && ViewTargetsEnabled(viewer)) {
-		const auto id = d->msdp_view_ids.current_id(viewer, viewer->in_room, source);
-		if (!id.empty() && CanAddressCharacter(viewer, source)) {
-			source_id = id;
-		}
-	}
+	const auto source_id = EventSourceId(viewer, source, !room_id.empty());
 
 	iosystem::PrepareGameEvent(d, text);
 	// Обе подписки получают один номер сообщения. Нумеруем только доставки этому игроку.
