@@ -712,12 +712,12 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 		auto person = std::make_shared<TableValue>();
 		ViewField(person, "ID", ids.at(ch));
 		ViewField(person, "NAME", text(ch->get_name()));
-		ViewField(person, "KEYWORD", ViewKeyword(descriptor(), ch->get_name(), ch->GetCharAliases()));
 		ViewField(person, "TYPE", ch->IsNpc() ? "NPC" : "PLAYER");
 		ViewField(person, "LEVEL", std::to_string(GetRealLevel(ch)));
 		const auto description = ch->IsNpc() ? (sight::UsesLongDescription(ch) ? ch->player_data.long_descr : ch->get_npc_name())
 											 : ch->race_or_title();
 		ViewField(person, "DESCRIPTION", text(description));
+		ViewField(person, "FULL_DESCRIPTION", text(sight::CharacterDescription(ch)));
 		ViewField(person, "POSITION", ViewPosition(ch->GetPosition()));
 		ViewField(person, "HEALTH", CombatHealth(ch));
 		ViewField(person, "HEALTH_TEXT", text(sight::HealthDescription(ch)));

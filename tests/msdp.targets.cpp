@@ -361,11 +361,11 @@ TEST_F(MSDP_Targets, TokensWithoutLiveOwnershipCannotSelectAnotherEntity) {
 	EXPECT_FALSE(ids.matches(viewer.get(), room, detached.get(), after));
 }
 
-class MSDP_TargetKeywords : public MSDP_Targets {
+class MSDP_CharacterView : public MSDP_Targets {
  protected:
 	struct Row {
 		std::string token;
-		std::string keyword;
+		std::string full_description;
 		std::string type;
 	};
 
@@ -399,7 +399,9 @@ class MSDP_TargetKeywords : public MSDP_Targets {
 				begin += marker.size();
 				return wire.substr(begin, wire.find_first_of("\1\4", begin) - begin);
 			};
-			rows.push_back({"@" + field("\1ID\2"), field("\1KEYWORD\2"), field("\1TYPE\2")});
+			EXPECT_GE(wire.find("\1KEYWORD\2", pos), close);
+			EXPECT_LT(wire.find("\1FULL_DESCRIPTION\2", pos), close);
+			rows.push_back({"@" + field("\1ID\2"), field("\1FULL_DESCRIPTION\2"), field("\1TYPE\2")});
 			pos = close + 1;
 		}
 		return rows;
@@ -408,20 +410,42 @@ class MSDP_TargetKeywords : public MSDP_Targets {
 	void ExpectTarget(const Row &row, CharData *mob) {
 		EXPECT_EQ(row.type, "NPC");
 		ASSERT_GT(row.token.size(), 1u);
-		ASSERT_FALSE(row.keyword.empty());
 		EXPECT_EQ(Find(row.token), mob) << row.token;
 	}
 };
 
-TEST_F(MSDP_TargetKeywords, GuardAndAssistantHaveDistinctUsableWords) {
+TEST_F(MSDP_CharacterView, FullDescriptionKeepsLinesAndRemovesColorAndProtocolMarkers) {
+	first->player_data.description = "&GСерый мех.&n\r\nНа ухе\1шрам.\r\n";
+	second->player_data.description.clear();
+	const auto rows = Snapshot();
+	ASSERT_EQ(rows.size(), 2u);
+	EXPECT_EQ(rows[0].full_description, "Серый мех.\r\nНа ухе шрам.");
+	EXPECT_TRUE(rows[1].full_description.empty());
+	first->player_data.description = "Другая внешность.";
+	const auto updated = Snapshot();
+	ASSERT_EQ(updated.size(), 2u);
+	EXPECT_EQ(updated[0].full_description, "Другая внешность.");
+	EXPECT_EQ(updated[0].token, rows[0].token);
+}
+
+TEST_F(MSDP_CharacterView, HiddenDescriptionIsNotExposed) {
+	first->player_data.description = "Скрытая метка";
+	second->player_data.description = "Видимая метка";
+	AFF_FLAGS(first.get()).set(EAffect::kInvisible);
+	const auto rows = Snapshot();
+	AFF_FLAGS(first.get()).unset(EAffect::kInvisible);
+	ASSERT_EQ(rows.size(), 1u);
+	EXPECT_EQ(rows[0].full_description, "Видимая метка");
+	ExpectTarget(rows[0], second.get());
+}
+
+TEST_F(MSDP_CharacterView, GuardAndAssistantRemainSelectableByAliasAndId) {
 	first->set_name("помощник начальника стражи");
 	first->SetCharAliases("помощник начальника стражи");
 	second->set_name("начальник стражи");
 	second->SetCharAliases("начальник стражи");
 	const auto rows = Snapshot();
 	ASSERT_EQ(rows.size(), 2u);
-	EXPECT_EQ(rows[0].keyword, "стражи");
-	EXPECT_EQ(rows[1].keyword, "стражи");
 	EXPECT_EQ(Find("начальник"), first.get());
 	EXPECT_EQ(Find("!начальника!"), first.get());
 	EXPECT_EQ(Find("!начальник!"), second.get());
@@ -430,7 +454,7 @@ TEST_F(MSDP_TargetKeywords, GuardAndAssistantHaveDistinctUsableWords) {
 	ExpectTarget(rows[1], second.get());
 }
 
-TEST_F(MSDP_TargetKeywords, Room38986UsesFullAliasesInsteadOfAnAbbreviatedMapKey) {
+TEST_F(MSDP_CharacterView, Room38986UsesFullAliasesInsteadOfAnAbbreviatedMapKey) {
 	first->set_name("старый бобер");
 	first->SetCharAliases("старый бобер");
 	second->set_name("маленький бобер");
@@ -440,21 +464,17 @@ TEST_F(MSDP_TargetKeywords, Room38986UsesFullAliasesInsteadOfAnAbbreviatedMapKey
 	EXPECT_EQ(Find("боб"), first.get());
 	EXPECT_EQ(Find("!боб!"), nullptr);
 	EXPECT_EQ(Find("2.!бобер!"), second.get());
-	EXPECT_EQ(rows[0].keyword, "бобер");
-	EXPECT_EQ(rows[1].keyword, "бобер");
 	ExpectTarget(rows[0], first.get());
 	ExpectTarget(rows[1], second.get());
 }
 
-TEST_F(MSDP_TargetKeywords, SharedKeywordDoesNotRestrictOtherAliases) {
+TEST_F(MSDP_CharacterView, SharedNounDoesNotRestrictOtherAliases) {
 	first->set_name("белый волк");
 	first->SetCharAliases("белый волк");
 	second->set_name("серый волк");
 	second->SetCharAliases("серый волк");
 	const auto rows = Snapshot();
 	ASSERT_EQ(rows.size(), 2u);
-	EXPECT_EQ(rows[0].keyword, "волк");
-	EXPECT_EQ(rows[1].keyword, "волк");
 	EXPECT_EQ(Find("1.волк"), first.get());
 	EXPECT_EQ(Find("1.серый"), second.get());
 	EXPECT_EQ(Find("сер"), second.get());
@@ -463,11 +483,9 @@ TEST_F(MSDP_TargetKeywords, SharedKeywordDoesNotRestrictOtherAliases) {
 	ExpectTarget(rows[1], second.get());
 }
 
-TEST_F(MSDP_TargetKeywords, OrdinalsFollowRoomOrderButIdsFollowWolves) {
+TEST_F(MSDP_CharacterView, OrdinalsFollowRoomOrderButIdsFollowWolves) {
 	const auto before = Snapshot();
 	ASSERT_EQ(before.size(), 2u);
-	EXPECT_EQ(before[0].keyword, "волк");
-	EXPECT_EQ(before[1].keyword, "волк");
 	EXPECT_EQ(Find("1.волк"), first.get());
 	EXPECT_EQ(Find("2.волк"), second.get());
 	ExpectTarget(before[0], first.get());
@@ -485,20 +503,18 @@ TEST_F(MSDP_TargetKeywords, OrdinalsFollowRoomOrderButIdsFollowWolves) {
 	second->in_room = kNowhere;
 	const auto alone = Snapshot();
 	ASSERT_EQ(alone.size(), 1u);
-	EXPECT_EQ(alone[0].keyword, "волк");
 	EXPECT_EQ(Find("1.волк"), first.get());
 	EXPECT_EQ(alone[0].token, before[0].token);
 	ExpectTarget(alone[0], first.get());
 	EXPECT_EQ(Find(before[1].token), nullptr);
 }
 
-TEST_F(MSDP_TargetKeywords, InvisibleWolfDoesNotAffectVisibleOrdinal) {
+TEST_F(MSDP_CharacterView, InvisibleWolfDoesNotAffectVisibleOrdinal) {
 	const auto both = Snapshot();
 	ASSERT_EQ(both.size(), 2u);
 	AFF_FLAGS(first.get()).set(EAffect::kInvisible);
 	const auto visible = Snapshot();
 	ASSERT_EQ(visible.size(), 1u);
-	EXPECT_EQ(visible[0].keyword, "волк");
 	EXPECT_EQ(Find("1.волк"), second.get());
 	EXPECT_EQ(visible[0].token, both[1].token);
 	ExpectTarget(visible[0], second.get());
@@ -506,16 +522,16 @@ TEST_F(MSDP_TargetKeywords, InvisibleWolfDoesNotAffectVisibleOrdinal) {
 	EXPECT_EQ(Find(both[0].token), nullptr);
 }
 
-TEST_F(MSDP_TargetKeywords, RealAliasCanDifferFromDisplayName) {
+TEST_F(MSDP_CharacterView, RealAliasCanDifferFromDisplayName) {
 	first->set_name("седой незнакомец");
 	first->SetCharAliases("отшельник");
 	const auto rows = Snapshot();
 	ASSERT_EQ(rows.size(), 2u);
-	EXPECT_EQ(rows[0].keyword, "отшельник");
+	EXPECT_EQ(Find("отшельник"), first.get());
 	ExpectTarget(rows[0], first.get());
 }
 
-TEST_F(MSDP_TargetKeywords, UseIdWhenANameWouldRedirectToTheOwner) {
+TEST_F(MSDP_CharacterView, UseIdWhenANameWouldRedirectToTheOwner) {
 	first->set_name("Миролад");
 	first->SetCharAliases("Миролад");
 	first->set_master(viewer.get());
@@ -526,7 +542,7 @@ TEST_F(MSDP_TargetKeywords, UseIdWhenANameWouldRedirectToTheOwner) {
 	ExpectTarget(rows[0], first.get());
 }
 
-TEST_F(MSDP_TargetKeywords, IdsRemainUsableWithUnusualAliases) {
+TEST_F(MSDP_CharacterView, IdsRemainUsableWithUnusualAliases) {
 	first->SetCharAliases("волк;ю @2 коршун");
 	second->SetCharAliases("рысь;ю @1");
 	const auto rows = Snapshot();
@@ -535,7 +551,7 @@ TEST_F(MSDP_TargetKeywords, IdsRemainUsableWithUnusualAliases) {
 	EXPECT_EQ(Find(rows[1].token), second.get());
 }
 
-TEST_F(MSDP_TargetKeywords, PlayerAndNpcsShareOrdinalOrder) {
+TEST_F(MSDP_CharacterView, PlayerAndNpcsShareOrdinalOrder) {
 	DescriptorData other;
 	auto player = std::make_shared<CharData>();
 	player->player_specials = std::make_shared<player_special_data>();
@@ -547,7 +563,14 @@ TEST_F(MSDP_TargetKeywords, PlayerAndNpcsShareOrdinalOrder) {
 	const auto rows = Snapshot();
 	if (rows.size() == 3u) {
 		EXPECT_EQ(rows[0].type, "PLAYER");
-		EXPECT_EQ(rows[0].keyword, "Волк");
+		EXPECT_EQ(rows[0].full_description.find("Это "), 0u);
+		player->player_data.description = "На щеке шрам.\r\n";
+		const auto updated = Snapshot();
+		if (!updated.empty()) {
+			EXPECT_EQ(updated.front().full_description, "На щеке шрам.");
+			EXPECT_EQ(updated.front().token, rows.front().token);
+		}
+		EXPECT_EQ(updated.size(), 3u);
 		EXPECT_EQ(Find("2.!волк!"), first.get());
 		EXPECT_EQ(Find("3.!волк!"), second.get());
 		ExpectTarget(rows[1], first.get());

@@ -552,6 +552,88 @@ bool look_at_target(CharData *ch, char *arg, int subcmd) {
 	return false;
 }
 
+// Appearance only. Inspecting equipment and triggering look actions require an explicit command.
+std::string CharacterDescription(CharData *i) {
+	if (!i->player_data.description.empty() || i->IsNpc()) {
+		return i->player_data.description;
+	}
+	std::string look = "Это";
+	if (IsFemale(i)) {
+		if (GET_HEIGHT(i) <= 151) {
+			if (GET_WEIGHT(i) >= 140)
+				look += " маленькая плотная дамочка.\r\n";
+			else if (GET_WEIGHT(i) >= 125)
+				look += " маленькая женщина.\r\n";
+			else
+				look += " миниатюрная дамочка.\r\n";
+		} else if (GET_HEIGHT(i) <= 159) {
+			if (GET_WEIGHT(i) >= 145)
+				look += " невысокая плотная мадам.\r\n";
+			else if (GET_WEIGHT(i) >= 130)
+				look += " невысокая женщина.\r\n";
+			else
+				look += " изящная леди.\r\n";
+		} else if (GET_HEIGHT(i) <= 165) {
+			if (GET_WEIGHT(i) >= 145)
+				look += " среднего роста женщина.\r\n";
+			else
+				look += " среднего роста изящная красавица.\r\n";
+		} else if (GET_HEIGHT(i) <= 175) {
+			if (GET_WEIGHT(i) >= 150)
+				look += " высокая дородная баба.\r\n";
+			else if (GET_WEIGHT(i) >= 135)
+				look += " высокая стройная женщина.\r\n";
+			else
+				look += " высокая изящная женщина.\r\n";
+		} else {
+			if (GET_WEIGHT(i) >= 155)
+				look += " очень высокая крупная дама.\r\n";
+			else if (GET_WEIGHT(i) >= 140)
+				look += " очень высокая стройная женщина.\r\n";
+			else
+				look += " очень высокая худощавая женщина.\r\n";
+		}
+	} else {
+		if (GET_HEIGHT(i) <= 165) {
+			if (GET_WEIGHT(i) >= 170)
+				look += " маленький, похожий на колобок, мужчина.\r\n";
+			else if (GET_WEIGHT(i) >= 150)
+				look += " маленький плотный мужчина.\r\n";
+			else
+				look += " маленький плюгавенький мужичонка.\r\n";
+		} else if (GET_HEIGHT(i) <= 175) {
+			if (GET_WEIGHT(i) >= 175)
+				look += " невысокий коренастый крепыш.\r\n";
+			else if (GET_WEIGHT(i) >= 160)
+				look += " невысокий крепкий мужчина.\r\n";
+			else
+				look += " невысокий худощавый мужчина.\r\n";
+		} else if (GET_HEIGHT(i) <= 185) {
+			if (GET_WEIGHT(i) >= 180)
+				look += " среднего роста коренастый мужчина.\r\n";
+			else if (GET_WEIGHT(i) >= 165)
+				look += " среднего роста крепкий мужчина.\r\n";
+			else
+				look += " среднего роста худощавый мужчина.\r\n";
+		} else if (GET_HEIGHT(i) <= 195) {
+			if (GET_WEIGHT(i) >= 185)
+				look += " высокий крупный мужчина.\r\n";
+			else if (GET_WEIGHT(i) >= 170)
+				look += " высокий стройный мужчина.\r\n";
+			else
+				look += " длинный, худощавый мужчина.\r\n";
+		} else {
+			if (GET_WEIGHT(i) >= 190)
+				look += " огромный мужик.\r\n";
+			else if (GET_WEIGHT(i) >= 180)
+				look += " очень высокий, крупный амбал.\r\n";
+			else
+				look += " длиннющий, похожий на жердь мужчина.\r\n";
+		}
+	}
+	return look;
+}
+
 void look_at_char(CharData *i, CharData *ch) {
 	int j, found, push_count = 0;
 	ObjData *tmp_obj, *push = nullptr;
@@ -565,81 +647,7 @@ void look_at_char(CharData *i, CharData *ch) {
 		else
 			SendMsgToChar(ch, "*\r\n%s*\r\n", AddLeadingStringSpace(i->player_data.description).c_str());
 	} else if (!i->IsNpc()) {
-		std::string look = "\r\nЭто";
-		if (IsFemale(i)) {
-			if (GET_HEIGHT(i) <= 151) {
-				if (GET_WEIGHT(i) >= 140)
-					look += " маленькая плотная дамочка.\r\n";
-				else if (GET_WEIGHT(i) >= 125)
-					look += " маленькая женщина.\r\n";
-				else
-					look += " миниатюрная дамочка.\r\n";
-			} else if (GET_HEIGHT(i) <= 159) {
-				if (GET_WEIGHT(i) >= 145)
-					look += " невысокая плотная мадам.\r\n";
-				else if (GET_WEIGHT(i) >= 130)
-					look += " невысокая женщина.\r\n";
-				else
-					look += " изящная леди.\r\n";
-			} else if (GET_HEIGHT(i) <= 165) {
-				if (GET_WEIGHT(i) >= 145)
-					look += " среднего роста женщина.\r\n";
-				else
-					look += " среднего роста изящная красавица.\r\n";
-			} else if (GET_HEIGHT(i) <= 175) {
-				if (GET_WEIGHT(i) >= 150)
-					look += " высокая дородная баба.\r\n";
-				else if (GET_WEIGHT(i) >= 135)
-					look += " высокая стройная женщина.\r\n";
-				else
-					look += " высокая изящная женщина.\r\n";
-			} else {
-				if (GET_WEIGHT(i) >= 155)
-					look += " очень высокая крупная дама.\r\n";
-				else if (GET_WEIGHT(i) >= 140)
-					look += " очень высокая стройная женщина.\r\n";
-				else
-					look += " очень высокая худощавая женщина.\r\n";
-			}
-		} else {
-			if (GET_HEIGHT(i) <= 165) {
-				if (GET_WEIGHT(i) >= 170)
-					look += " маленький, похожий на колобок, мужчина.\r\n";
-				else if (GET_WEIGHT(i) >= 150)
-					look += " маленький плотный мужчина.\r\n";
-				else
-					look += " маленький плюгавенький мужичонка.\r\n";
-			} else if (GET_HEIGHT(i) <= 175) {
-				if (GET_WEIGHT(i) >= 175)
-					look += " невысокий коренастый крепыш.\r\n";
-				else if (GET_WEIGHT(i) >= 160)
-					look += " невысокий крепкий мужчина.\r\n";
-				else
-					look += " невысокий худощавый мужчина.\r\n";
-			} else if (GET_HEIGHT(i) <= 185) {
-				if (GET_WEIGHT(i) >= 180)
-					look += " среднего роста коренастый мужчина.\r\n";
-				else if (GET_WEIGHT(i) >= 165)
-					look += " среднего роста крепкий мужчина.\r\n";
-				else
-					look += " среднего роста худощавый мужчина.\r\n";
-			} else if (GET_HEIGHT(i) <= 195) {
-				if (GET_WEIGHT(i) >= 185)
-					look += " высокий крупный мужчина.\r\n";
-				else if (GET_WEIGHT(i) >= 170)
-					look += " высокий стройный мужчина.\r\n";
-				else
-					look += " длинный, худощавый мужчина.\r\n";
-			} else {
-				if (GET_WEIGHT(i) >= 190)
-					look += " огромный мужик.\r\n";
-				else if (GET_WEIGHT(i) >= 180)
-					look += " очень высокий, крупный амбал.\r\n";
-				else
-					look += " длиннющий, похожий на жердь мужчина.\r\n";
-			}
-		}
-		SendMsgToChar(look, ch);
+		SendMsgToChar("\r\n" + CharacterDescription(i), ch);
 	} else
 		act("\r\nНичего необычного в $n5 вы не заметили.", false, i, nullptr, ch, kToVict);
 
