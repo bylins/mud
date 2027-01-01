@@ -400,7 +400,9 @@ class MSDP_TargetKeywords : public MSDP_Targets {
 				return wire.substr(begin, wire.find_first_of("\1\4", begin) - begin);
 			};
 			const auto type = field("\1TYPE\2");
-			if (type == "PLAYER") EXPECT_GE(wire.find("\1SELECTOR\2", pos), close);
+			if (type == "PLAYER") {
+				EXPECT_GE(wire.find("\1SELECTOR\2", pos), close);
+			}
 			rows.push_back({"@" + field("\1ID\2"), field("\1KEYWORD\2"), field("\1SELECTOR\2"), type});
 			pos = close + 1;
 		}
