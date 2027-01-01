@@ -149,6 +149,7 @@ test_sources = files(
     'jewelry.effect_lookup.cpp',
     'dg_var_context.cpp',
     'dg_foreach.cpp',
+    'privilege.duplicate_entry.cpp',
     'trigger_type_names.cpp',
     'lua.trigger.exec.cpp',
     'lua.trigger.mob_events.cpp',
