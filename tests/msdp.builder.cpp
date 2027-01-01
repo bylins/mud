@@ -7,6 +7,8 @@
 #include "engine/entities/char_data.h"
 #include "engine/network/telnet.h"
 #include "engine/network/msdp/msdp_senders.h"
+#include "engine/network/msdp/msdp_trade.h"
+#include "engine/network/msdp/msdp_notifications.h"
 #include "engine/network/msdp/msdp_constants.h"
 
 #include <memory>
@@ -393,6 +395,51 @@ class RoomView : public ::testing::Test {
 		return out.str();
 	}
 };
+
+TEST(TradeView, NumberSelectsOnlyTheDisplayedPrimaryCopy) {
+	msdp::TradeSnapshot list;
+	list.quotes = {{10, 1234, 7, 100, false}, {11, 1235, 7, 250, true}};
+	ASSERT_TRUE(list.find("7"));
+	EXPECT_EQ(list.find("7")->key, 11u);
+	ASSERT_TRUE(list.find("@1234"));
+	EXPECT_EQ(list.find("@1234")->price, 100);
+	list.quotes.pop_back();
+	EXPECT_FALSE(list.find("7"));
+	EXPECT_TRUE(list.find("@1234"));
+}
+
+TEST(TradeView, InvalidTokenNeverFallsBackToNumber) {
+	msdp::TradeSnapshot list;
+	list.quotes = {{10, 1234, 7, 100, true}};
+	for (const auto *arg : {"", "@", "@0", "@7", "1234", "@01234", "@1234x", "@-1",
+						   "7.1", "7@", "7 1", "@18446744073709551616"}) {
+		EXPECT_FALSE(list.find(arg)) << arg;
+	}
+}
+
+TEST_F(RoomView, TradeRequiresSameBuyerKeeperCurrencyAndSubscription) {
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("TRADE_VIEW");
+	auto &shop = descriptor.msdp_trade.shop;
+	shop = {viewer, npc, "kGlory", {{20, 100, 1, 55, true}}};
+	descriptor.msdp_trade.bazaar = {viewer, {}, "kKuna", {{30, 101, 1, 75, true}}};
+	EXPECT_TRUE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, npc.get(), "kGlory", "@100"));
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, npc.get(), "kKuna", "1"));
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, viewer.get(), "kGlory", "@100"));
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kBazaar, nullptr, "kKuna", "@100"));
+	descriptor.msdp_trade.auction = {viewer, {}, "kKuna", {{40, 102, 0, 96, true}}};
+	EXPECT_TRUE(msdp::FindQuote(viewer.get(), msdp::Market::kAuction, nullptr, "kKuna", "0"));
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kAuction, nullptr, "kKuna", "@101"));
+	shop.buyer = npc;
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, npc.get(), "kGlory", "1"));
+	shop.buyer = viewer;
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, viewer.get());
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, npc.get(), "kGlory", "1"));
+	EXPECT_TRUE(msdp::FindQuote(viewer.get(), msdp::Market::kBazaar, nullptr, "kKuna", "@101"));
+	descriptor.msdp_remove_report_variable("TRADE_VIEW");
+	descriptor.msdp_add_report_variable("TRADE_VIEW");
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kBazaar, nullptr, "kKuna", "1"));
+}
 
 TEST_F(RoomView, LoginAndNowhereAreSafe) {
 	descriptor.state = EConState::kGetName;

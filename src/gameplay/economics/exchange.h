@@ -11,6 +11,7 @@
 #ifndef EXCHANGE_HPP_
 #define EXCHANGE_HPP_
 
+#include "trade_offer.h"
 #include <list>
 #include <vector>
 #include <ctime>
@@ -21,6 +22,7 @@ class ObjData;        // to avoid inclusion of "obj.hpp"
 int exchange(CharData *ch, void *me, int cmd, char *argument);
 
 struct ExchangeItem {
+	trade::OfferKey offer = trade::NewOffer();
 	int lot_id;        //Номер лота
 	int seller_id;        //Номер продавца
 	int obj_cost;        //цена лота
