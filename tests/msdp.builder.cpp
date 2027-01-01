@@ -522,6 +522,74 @@ TEST_F(RoomView, LockStateIsVisibleWithoutPickLockAndDoesNotRevealHiddenDoors) {
 	EXPECT_EQ(Snapshot().find("LOCKED"), std::string::npos);
 }
 
+TEST_F(RoomView, CharacterLevelsFollowVisiblePlayersAndNpcs) {
+	auto player = std::make_shared<CharData>();
+	player->player_specials = std::make_shared<player_special_data>();
+	DescriptorData connection;
+	connection.character = player;
+	connection.state = EConState::kPlaying;
+	player->desc = &connection;
+	player->set_name("Traveler");
+	player->SetPosition(EPosition::kStand);
+	player->in_room = viewer->in_room;
+	player->set_level(17);
+	npc->set_level(7);
+	npc->set_level_add(2);
+	auto &people = world[viewer->in_room]->people;
+	people.push_back(player.get());
+	const auto view = Snapshot();
+	EXPECT_NE(view.find("TYPE\2PLAYER\1LEVEL\2" "17\1"), std::string::npos);
+	EXPECT_NE(view.find("TYPE\2NPC\1LEVEL\2" "9\1"), std::string::npos);
+	player->set_level(18);
+	EXPECT_NE(Snapshot().find("TYPE\2PLAYER\1LEVEL\2" "18\1"), std::string::npos);
+	AFF_FLAGS(player.get()).set(EAffect::kInvisible);
+	const auto hidden = Snapshot();
+	EXPECT_EQ(hidden.find("LEVEL\2" "18\1"), std::string::npos);
+	EXPECT_NE(hidden.find("TYPE\2NPC\1LEVEL\2" "9\1"), std::string::npos);
+	people.remove(player.get());
+	player->desc = nullptr;
+	player->in_room = kNowhere;
+}
+
+TEST_F(RoomView, SameNameDoorsHaveDistinctCommandTargets) {
+	auto &exits = world[viewer->in_room]->dir_option;
+	for (const auto direction : {EDirection::kEast, EDirection::kWest}) {
+		auto door = std::make_shared<ExitData>();
+		door->to_room(viewer->in_room);
+		door->exit_info.set(EExitFlag::kHasDoor);
+		door->exit_info.set(EExitFlag::kClosed);
+		door->set_keywords("старая дверь|старую дверь");
+		exits[direction] = door;
+	}
+	auto &west = exits[EDirection::kWest];
+	west->exit_info.set(EExitFlag::kLocked);
+	const auto view = Snapshot();
+	EXPECT_NE(view.find("EXITS\2\3\1e\2CLOSED\1w\2LOCKED\4"), std::string::npos);
+	EXPECT_NE(view.find("DOORS\2\3\1e\2дверь\1w\2дверь\4"), std::string::npos);
+	west->exit_info.unset(EExitFlag::kLocked);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1e\2дверь\1w\2дверь\4"), std::string::npos);
+	west->exit_info.unset(EExitFlag::kClosed);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1e\2дверь\4"), std::string::npos);
+}
+
+TEST_F(RoomView, DoorTargetsRespectCaseVisibilityAndUnnamedDoors) {
+	auto door = std::make_shared<ExitData>();
+	world[viewer->in_room]->dir_option[EDirection::kNorth] = door;
+	door->to_room(viewer->in_room);
+	door->exit_info.set(EExitFlag::kClosed);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\4"), std::string::npos);
+	door->exit_info.set(EExitFlag::kHasDoor);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1n\2дверь\4"), std::string::npos);
+	door->set_keywords("калитка|калитку");
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1n\2калитка\4"), std::string::npos);
+	door->exit_info.set(EExitFlag::kHidden);
+	EXPECT_EQ(Snapshot().find("калит"), std::string::npos);
+	door->exit_info.unset(EExitFlag::kHidden);
+	AFF_FLAGS(viewer.get()).set(EAffect::kBlind);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\4"), std::string::npos);
+	EXPECT_EQ(Snapshot().find("калит"), std::string::npos);
+}
+
 TEST_F(RoomView, DoorEffectsRespectHiddenExitsAndDetectionStrength) {
 	parser_wrapper::DataNode messages(std::string("cfg/messages/ru/room_affect_msg.xml"));
 	room_affects::RoomAffectMessagesLoader().Reload(messages);

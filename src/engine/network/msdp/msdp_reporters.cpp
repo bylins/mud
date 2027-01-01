@@ -13,6 +13,7 @@
 
 #include "engine/entities/obj_data.h"
 #include "utils/utils_string.h"
+#include "utils/native_text.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/mechanics/sight.h"
@@ -262,6 +263,31 @@ std::string ViewKeyword(const DescriptorData *d, const std::string &name, const 
 	return ViewText(d, result);
 }
 
+// FindDoorDir accepts either grammatical form. Send one usable word
+// ("старая дверь" -> "дверь") so the next argument is the direction.
+std::string DoorKeyword(const ExitData &exit) {
+	if (!exit.keyword || !exit.vkeyword) {
+		return "дверь";
+	}
+	for (const auto *aliases : {exit.keyword, exit.vkeyword}) {
+		std::istringstream words(utils::RemoveColors(aliases));
+		std::string word, result;
+		while (words >> word) {
+			const char *p = word.c_str();
+			while (*p && (native_text::is_alnum_char(p) || *p == '-')) {
+				p += native_text::char_bytes(p);
+			}
+			if (!*p && !is_number(word) && isname(word, aliases)) {
+				result = word;
+			}
+		}
+		if (!result.empty()) {
+			return result;
+		}
+	}
+	return {};
+}
+
 const char *LockState(bool closed, bool locked) {
 	if (!closed) {
 		return "OPEN";
@@ -482,6 +508,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	tokens.begin(ViewIds::Scope::kRoom);
 	ViewObjects ground(descriptor(), ViewIds::Scope::kRoom);
 	auto exits = std::make_shared<TableValue>();
+	auto doors = std::make_shared<TableValue>();
 	auto door_affects = std::make_shared<TableValue>();
 	auto text = [this](const std::string &str) { return ViewText(descriptor(), str); };
 	ViewField(view, "VISIBLE", visible ? "1" : "0");
@@ -534,6 +561,9 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 			if (exit && exit->to_room() != kNowhere && !EXIT_FLAGGED(exit, EExitFlag::kHidden)) {
 				const bool closed = EXIT_FLAGGED(exit, EExitFlag::kClosed);
 				ViewField(exits, kRoomDirections[i], LockState(closed, EXIT_FLAGGED(exit, EExitFlag::kLocked)));
+				if (closed && EXIT_FLAGGED(exit, EExitFlag::kHasDoor)) {
+					ViewField(doors, kRoomDirections[i], text(DoorKeyword(*exit)));
+				}
 				if (!exit->affected.empty() && (closed || !is_dark(exit->to_room()))) {
 					const auto effect = sight::DoorAffectLook(viewer, exit);
 					if (!effect.empty()) {
@@ -555,6 +585,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 		ViewField(person, "NAME", text(ch->get_name()));
 		ViewField(person, "KEYWORD", ViewKeyword(descriptor(), ch->get_name(), ch->GetCharAliases()));
 		ViewField(person, "TYPE", ch->IsNpc() ? "NPC" : "PLAYER");
+		ViewField(person, "LEVEL", std::to_string(GetRealLevel(ch)));
 		const auto description = ch->IsNpc() ? (sight::UsesLongDescription(ch) ? ch->player_data.long_descr : ch->get_npc_name())
 											 : ch->race_or_title();
 		ViewField(person, "DESCRIPTION", text(description));
@@ -584,6 +615,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	view->add(std::make_shared<Variable>("CHARACTERS", people));
 	view->add(std::make_shared<Variable>("OBJECTS", objects));
 	view->add(std::make_shared<Variable>("EXITS", exits));
+	view->add(std::make_shared<Variable>("DOORS", doors));
 	view->add(std::make_shared<Variable>("DOOR_AFFECTS", door_affects));
 	response = std::make_shared<Variable>(constants::ROOM_VIEW, view);
 }
