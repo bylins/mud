@@ -1,16 +1,26 @@
 #include <gtest/gtest.h>
 
+#include "engine/core/comm.h"
 #include "engine/core/iosystem.h"
+#include "engine/entities/char_data.h"
 #include "engine/network/descriptor_data.h"
 #include "engine/network/msdp/msdp_constants.h"
 #include "engine/network/telnet.h"
 #include "engine/structs/structs.h"
 
+#if defined(HAVE_ZLIB)
+#include <zlib.h>
+#endif
+
+#if defined(HAS_EPOLL)
+#include <sys/epoll.h>
+#endif
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 #include <fstream>
+#include <memory>
 #include <string>
 
 // Досылка хвоста против полного прохода -- на настоящем сокете. MSDP-отчёт не пишет в сокет
@@ -161,3 +171,203 @@ TEST(OutputTail, WhatTheSocketDidNotTakeStaysInOrder) {
 	ASSERT_EQ(lump.size(), received.size());
 	EXPECT_TRUE(lump == received);
 }
+
+TEST(OutputTail, TextAndMsdpShareOneOutputPass)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	const auto report = MsdpReport();
+	iosystem::write_to_output("before", &d);
+	iosystem::PrepareGameEvent(&d, "event");
+	ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, report.data(), report.size()));
+	iosystem::write_to_output("after", &d);
+	EXPECT_TRUE(sockets.Drain().empty());
+	ASSERT_GT(iosystem::process_output(&d), 0);
+	EXPECT_EQ(sockets.Drain(), "\r\nbefore" + report + "after");
+	EXPECT_FALSE(d.HasOutputTail());
+}
+
+TEST(OutputTail, GoAheadOnlyFollowsTheFinalPrompt)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	d.state = EConState::kPlaying;
+	d.character = std::make_shared<CharData>();
+	d.character->player_specials = std::make_shared<player_special_data>();
+	d.character->in_room = kNowhere;
+	d.character->desc = &d;
+	d.character->SetFlag(EPrf::kGoAhead);
+	const auto report = MsdpReport();
+	iosystem::write_to_output("before", &d);
+	iosystem::PrepareGameEvent(&d, "event");
+	ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, report.data(), report.size()));
+	iosystem::write_to_output("after", &d);
+	ASSERT_GT(iosystem::process_output(&d), 0);
+	EXPECT_EQ(sockets.Drain(), "\r\nbefore" + report + "after\r\n\xff\xf9");
+
+	d.character->UnsetFlag(EPrf::kGoAhead);
+	d.has_prompt = 0;
+	iosystem::write_to_output("next", &d);
+	ASSERT_GT(iosystem::process_output(&d), 0);
+	EXPECT_EQ(sockets.Drain(), "next\r\n");
+	d.character->desc = nullptr;
+}
+
+#if defined(HAVE_ZLIB)
+TEST(OutputTail, LargeMccpFlushIsCompleteBeforeTheStreamEnds)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	d.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&d), 1);
+	const auto offset = d.pending_output.size();
+	std::string payload;
+	for (int i = 0; i < 4096; ++i)
+	{
+		payload += static_cast<char>(i / 256);
+		payload += static_cast<char>(i % 256);
+	}
+	ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, payload.data(), payload.size()));
+	ASSERT_EQ(iosystem::FlushOutputTail(&d), 0);
+	const auto first = sockets.Drain();
+	ASSERT_GT(first.size(), offset + 2u * kSmallBufsize);
+	EXPECT_TRUE(first.ends_with(std::string("\0\0\xff\xff", 4)));
+	ASSERT_EQ(iosystem::toggle_compression(&d), 0);
+	ASSERT_EQ(iosystem::FlushOutputTail(&d), 0);
+	const auto bytes = first.substr(offset) + sockets.Drain();
+	std::string decoded(payload.size(), '\0');
+	uLongf size = static_cast<uLongf>(decoded.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(decoded.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	EXPECT_EQ(decoded, payload);
+}
+
+TEST(OutputTail, OneMccpFlushForInterleavedTextAndEvents)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	d.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&d), 1);
+	const auto report = MsdpReport();
+	for (int n = 0; n < 2; ++n)
+	{
+		iosystem::write_to_output("line", &d);
+		iosystem::PrepareGameEvent(&d, "event");
+		ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, report.data(), report.size()));
+	}
+	iosystem::write_to_output("last", &d);
+	ASSERT_GT(iosystem::process_output(&d), 0);
+	const auto first = sockets.Drain();
+	const std::string marker = "\xff\xfa\x56\xff\xf0";
+	const std::string flush("\0\0\xff\xff", 4);
+	ASSERT_TRUE(first.starts_with(marker));
+	EXPECT_TRUE(first.ends_with(flush));
+	EXPECT_EQ(first.find(flush), first.size() - flush.size());
+	ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, report.data(), report.size()));
+	EXPECT_TRUE(d.HasOutputTail());
+	ASSERT_EQ(iosystem::FlushOutputTail(&d), 0);
+	const auto second = sockets.Drain();
+	EXPECT_TRUE(second.ends_with(flush));
+	EXPECT_FALSE(d.HasOutputTail());
+	ASSERT_EQ(iosystem::toggle_compression(&d), 0);
+	ASSERT_EQ(iosystem::FlushOutputTail(&d), 0);
+	const auto compressed = first.substr(marker.size()) + second + sockets.Drain();
+	const auto expected = "\r\nline" + report + "line" + report + "last" + report;
+	std::string received(expected.size(), '\0');
+	uLongf size = static_cast<uLongf>(received.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(received.data()), &size,
+		reinterpret_cast<const Bytef*>(compressed.data()), static_cast<uLong>(compressed.size())), Z_OK);
+	EXPECT_EQ(received, expected);
+}
+#endif
+
+TEST(OutputTail, PromptRespectsLineEndingsAndSwitchedCharacters)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	d.state = EConState::kPlaying;
+	d.keytable = kCodePageUTF8;
+	d.character = std::make_shared<CharData>();
+	d.character->player_specials = std::make_shared<player_special_data>();
+	d.character->in_room = kNowhere;
+	d.character->desc = &d;
+	auto output = [&](const char* line)
+	{
+		d.has_prompt = 0;
+		iosystem::write_to_output(line, &d);
+		EXPECT_GT(iosystem::process_output(&d), 0);
+		return sockets.Drain();
+	};
+	EXPECT_EQ(output("line\r\n"), "line\r\n\r\n");
+	d.character->SetFlag(EPrf::kCompact);
+	EXPECT_EQ(output("line"), "line\r\n");
+	EXPECT_EQ(output("line\r"), "line\r");
+	EXPECT_EQ(output("line\r\n"), "line\r\n");
+	// При переключении исходный персонаж остаётся в original со своими настройками.
+	d.character->desc = nullptr;
+	d.original = d.character;
+	d.character = std::make_shared<CharData>();
+	d.character->SetNpcAttribute(true);
+	d.character->player_specials = player_special_data::s_for_mobiles;
+	d.character->SetFlag(EMobFlag::kNpc);
+	d.character->set_name("Wolf");
+	d.character->desc = &d;
+	EXPECT_EQ(output("line"), "lineWolf-> ");
+
+	d.character->desc = nullptr;
+	d.character = d.original;
+	d.original.reset();
+	d.character->desc = &d;
+	EXPECT_EQ(output("line\r\n"), "line\r\n");
+	d.character->desc = nullptr;
+}
+
+#if defined(HAS_EPOLL) && defined(HAVE_ZLIB)
+TEST(OutputTail, EpollSendsCompressedEventsWithoutAnotherPrompt)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	const int poller = epoll_create1(0);
+	ASSERT_GE(poller, 0);
+	epoll_event event{};
+	event.events = EPOLLOUT;
+	event.data.ptr = &d;
+	const auto registered = epoll_ctl(poller, EPOLL_CTL_ADD, sockets.server(), &event);
+	if (registered != 0)
+	{
+		close(poller);
+		FAIL() << "epoll_ctl";
+	}
+	d.mccp_version = 2;
+	EXPECT_EQ(iosystem::toggle_compression(&d), 1);
+	process_io(poller, -1, &event, 1);
+	EXPECT_EQ(sockets.Drain(), "\xff\xfa\x56\xff\xf0");
+
+	// После маркера в очереди остаётся только несжатый отчёт. Без нового текста его тоже надо отдать.
+	const auto report = MsdpReport();
+	iosystem::write_to_descriptor_with_options(&d, report.data(), report.size());
+	EXPECT_TRUE(d.pending_output.empty());
+	EXPECT_FALSE(d.mccp_output.empty());
+	process_io(poller, -1, &event, 1);
+	const auto first = sockets.Drain();
+	EXPECT_FALSE(first.empty());
+	EXPECT_FALSE(d.HasOutputTail());
+	EXPECT_EQ(d.has_prompt, 1);
+	EXPECT_EQ(iosystem::toggle_compression(&d), 0);
+	process_io(poller, -1, &event, 1);
+	close(poller);
+
+	const auto bytes = first + sockets.Drain();
+	std::string decoded(report.size(), '\0');
+	uLongf size = static_cast<uLongf>(decoded.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(decoded.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	EXPECT_EQ(decoded, report);
+}
+#endif

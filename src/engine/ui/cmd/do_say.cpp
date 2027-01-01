@@ -32,14 +32,14 @@ void do_say(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			if (ch == to || ignores(to, ch, EIgnore::kSay)) {
 				continue;
 			}
-			act(to_room, false, ch, nullptr, to, kToVict | DG_NO_TRIG | kToNotDeaf);
+			act(to_room.c_str(), false, ch, nullptr, to, kToVict | DG_NO_TRIG | kToNotDeaf, "", msdp::Category::kSpeech);
 		}
 
 		if (ch->IsFlagged(EPrf::kNoRepeat)) {
 			SendMsgToChar(CommonMsg(ECommonMsg::kOk) + "\r\n", ch);
 		} else {
 			delete_doubledollar(argument);
-			SendWrappedToChar(fmt::format("Вы сказали : '{}'\r\n", argument), ch);
+			SendWrappedToChar(fmt::format("Вы сказали : '{}'\r\n", argument), ch, msdp::Category::kSpeech);
 		}
 		speech_mtrigger(ch, argument);
 		speech_wtrigger(ch, argument);

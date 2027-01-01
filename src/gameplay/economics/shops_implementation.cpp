@@ -577,7 +577,8 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 	const std::string suffix = MUD::Currencies().FindAvailableItem(currency).GetNameWithAmount(total_money, grammar::ECase::kAcc);
 
 	tell_to_char(keeper, ch, fmt::format(fmt::runtime(ShopMsg(ESM::kPrice)),
-			fmt::arg("amount", total_money), fmt::arg("currency", suffix)).c_str());
+			fmt::arg("amount", total_money), fmt::arg("currency", suffix)).c_str(),
+			bought > 0 ? msdp::Category::kPayment : msdp::Category::kTell);
 	if (total_temp_glory > 0) {
 		SendMsgToChar(fmt::format(fmt::runtime(ShopMsg(ESM::kGloryPaid)),
 				fmt::arg("temp", total_temp_glory), fmt::arg("const", total_money - total_temp_glory)) + "\r\n", ch);

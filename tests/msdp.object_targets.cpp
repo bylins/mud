@@ -24,6 +24,13 @@
 #include "engine/ui/cmd/do_get.h"
 #include "engine/ui/cmd/do_put.h"
 #include "engine/ui/cmd/do_remove.h"
+#include "engine/entities/zone.h"
+#include "gameplay/ai/spec_procs.h"
+#include "gameplay/ai/special_messages.h"
+#include "gameplay/economics/auction.h"
+#include "gameplay/economics/currencies.h"
+#include "gameplay/economics/shops_implementation.h"
+#include "utils/parser_wrapper.h"
 #include "gameplay/mechanics/auto_bag.h"
 #include "gameplay/mechanics/doors.h"
 #include "gameplay/mechanics/inventory.h"
@@ -123,6 +130,151 @@ class MSDP_ObjectTargets : public ::testing::Test {
 		return "@" + desc.msdp_view_ids.object(obj, scope);
 	}
 };
+
+class MSDP_Sales : public MSDP_ObjectTargets {
+protected:
+	IndexData index{921057};
+	IndexData *saved_index = nullptr;
+	CharData merchant;
+	CharData seller;
+	int lot = -1;
+
+	void SetUp() override {
+		MSDP_ObjectTargets::SetUp();
+		saved_index = mob_index;
+		mob_index = &index;
+		merchant.SetNpcAttribute(true);
+		merchant.SetFlag(EMobFlag::kNpc);
+		merchant.player_specials = player_special_data::s_for_mobiles;
+		merchant.set_rnum(0);
+		merchant.set_name("Торговец");
+		merchant.in_room = player->in_room;
+		seller.player_specials = std::make_shared<player_special_data>();
+		seller.set_uid(921058);
+		seller.in_room = player->in_room;
+		player->set_uid(921059);
+		world[player->in_room]->zone_rn = static_cast<ZoneRnum>(zone_table.size());
+		zone_table.emplace_back();
+		zone_table.back().vnum = 40;
+		desc.msdp_support(true);
+		desc.msdp_add_report_variable("PAYMENT_EVENT");
+		if (currencies::FindByTextIdNoCase(currencies::kGold).GetId() < 0) {
+			currencies::CurrenciesLoader().Load(parser_wrapper::DataNode("cfg/economics/currencies.xml"));
+		}
+	}
+
+	void TearDown() override {
+		if (lot >= 0) {
+			clear_auction(lot);
+		}
+		seller.carrying = nullptr;
+		seller.in_room = merchant.in_room = kNowhere;
+		merchant.set_rnum(kNobody);
+		mob_index = saved_index;
+		zone_table.pop_back();
+		MSDP_ObjectTargets::TearDown();
+	}
+
+	ObjData *ListItem() {
+		auto *entry = free_auction(&lot);
+		if (!entry) {
+			return nullptr;
+		}
+		auto *item = Make("секира");
+		item->set_PName(grammar::ECase::kAcc, "секиру");
+		PlaceObjToInventory(item, &seller);
+		entry->item = item;
+		entry->item_id = item->get_uid();
+		entry->seller = &seller;
+		entry->seller_unique = seller.get_uid();
+		entry->buyer = entry->prefect = player.get();
+		entry->buyer_unique = entry->prefect_unique = player->get_uid();
+		entry->cost = 1000;
+		entry->tact = 0;
+		currencies::SetHand(*player, currencies::kGold, 1200, false);
+		return item;
+	}
+};
+
+TEST_F(MSDP_Sales, ShopReportsOnlyItemsActuallyPurchased) {
+	specials::ShopMessagesLoader().Reload(parser_wrapper::DataNode(std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/messages/ru/shop_msg.xml"));
+	ShopExt::shop_node shop;
+	shop.currency = currencies::kGold;
+	shop.add_item(bag->get_vnum(), 30);
+	currencies::SetHand(*player, currencies::kGold, 35, false);
+	auto proto = obj_proto[obj_proto.get_rnum(bag->get_vnum())];
+	const int limit = proto->get_max_in_world();
+	const int spent = ShopExt::spent_since_boot;
+	proto->set_max_in_world(0);
+	desc.msdp_add_report_variable("GAME_EVENT");
+	char first[] = "1";
+	shop.process_buy(player.get(), &merchant, first);
+	EXPECT_EQ(desc.pending_output.find("PAYMENT_EVENT"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("CATEGORY\2TELL"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("Это будет стоить 0 "), std::string::npos);
+	EXPECT_EQ(currencies::GetHand(*player, currencies::kGold), 35);
+	desc.pending_output.clear();
+	proto->set_max_in_world(-1);
+	char two[] = "2 1";
+	shop.process_buy(player.get(), &merchant, two);
+	proto->set_max_in_world(limit);
+	ShopExt::spent_since_boot = spent;
+	EXPECT_EQ(currencies::GetHand(*player, currencies::kGold), 5);
+	EXPECT_NE(desc.pending_output.find("CATEGORY\2PAYMENT"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("Это будет стоить 30 "), std::string::npos) << desc.pending_output;
+	EXPECT_NE(desc.pending_output.find("PAYMENT_EVENT"), std::string::npos);
+	EXPECT_EQ(player->GetCarryingQuantity(), 2);
+	while (player->carrying && player->carrying != bag) {
+		ExtractObjFromWorld(player->carrying);
+	}
+}
+
+TEST_F(MSDP_Sales, AuctionReceiptWaitsForTheHandover) {
+	auto *item = ListItem();
+	ASSERT_NE(item, nullptr);
+	sell_auction(lot);
+	EXPECT_TRUE(desc.pending_output.empty());
+	EXPECT_EQ(item->get_carried_by(), &seller);
+	world[player->in_room]->set_flag(ERoomFlag::kPeaceful);
+	sell_auction(lot);
+	EXPECT_EQ(item->get_carried_by(), player.get());
+	EXPECT_EQ(currencies::GetTotal(*player, currencies::kGold), 200);
+	EXPECT_EQ(currencies::GetTotal(seller, currencies::kGold), 1000);
+	EXPECT_NE(desc.pending_output.find("CATEGORY\2PAYMENT\1TEXT\2Вы купили секиру"), std::string::npos);
+	EXPECT_EQ(std::string(desc.output).find("купили"), std::string::npos);
+	EXPECT_EQ(desc.msdp_event_id, 1u);
+}
+
+TEST_F(MSDP_Sales, CourierChargesDeliveryAndReportsOnePurchase) {
+	auto *item = ListItem();
+	ASSERT_NE(item, nullptr);
+	auto *post = new RoomData();
+	post->zone_rn = world[player->in_room]->zone_rn;
+	post->light = 1;
+	world.push_back(post);
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+	seller.in_room = top_of_world;
+	CharData courier;
+	courier.SetNpcAttribute(true);
+	courier.SetFlag(EMobFlag::kNpc);
+	courier.player_specials = player_special_data::s_for_mobiles;
+	courier.set_rnum(0);
+	courier.in_room = top_of_world;
+	post->people.push_back(&courier);
+	world[player->in_room]->people.push_back(&merchant);
+	specials::RegisterMob(index.vnum, specials::ESpecial::kMail);
+	trans_auction(lot);
+	specials::UnregisterMob(index.vnum, specials::ESpecial::kMail);
+	world[player->in_room]->people.remove(&merchant);
+	post->people.remove(&courier);
+	courier.in_room = kNowhere;
+	courier.set_rnum(kNobody);
+	EXPECT_EQ(item->get_carried_by(), player.get());
+	EXPECT_EQ(currencies::GetTotal(*player, currencies::kGold), 100);
+	EXPECT_EQ(currencies::GetTotal(seller, currencies::kGold), 1000);
+	EXPECT_NE(desc.pending_output.find("CATEGORY\2PAYMENT\1TEXT\2Вы купили секиру"), std::string::npos);
+	EXPECT_EQ(desc.msdp_event_id, 1u);
+}
 
 TEST_F(MSDP_ObjectTargets, GetPutAndDropSelectOnlyTheIssuedItemAndBag) {
 	auto *other = Make("сундук", EObjType::kContainer);

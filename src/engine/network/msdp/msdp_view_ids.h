@@ -114,15 +114,19 @@ class ViewIds {
 		bags.clear();
 		std::erase_if(entries_, [](const auto &pair) { return pair.second.scope == Scope::kBags; });
 	}
-	// Membership check only. The caller walks the command's ordinary
-	// candidates. Looking up an ID must never issue or renew it.
-	bool matches(const CharData *viewer, int room, const void *key, std::string_view arg) const {
-		if (!viewer || viewer != viewer_ || room != room_ || !IsViewTarget(arg)) {
-			return false;
+	// Реплика и команда могут использовать только уже выданный номер из текущего снимка.
+	std::string_view current_id(const CharData *viewer, int room, const void *key) const {
+		if (!viewer || viewer != viewer_ || room != room_) {
+			return {};
 		}
 		const auto it = entries_.find(key);
-		return it != entries_.end() && it->second.seen && it->second.tracked
-			&& !it->second.owner.expired() && arg.substr(1) == it->second.id;
+		if (it == entries_.end() || !it->second.seen || !it->second.tracked || it->second.owner.expired()) {
+			return {};
+		}
+		return it->second.id;
+	}
+	bool matches(const CharData *viewer, int room, const void *key, std::string_view arg) const {
+		return IsViewTarget(arg) && arg.substr(1) == current_id(viewer, room, key);
 	}
 	void forget(const CharData *ch) { entries_.erase(ch); }
 	std::string character(CharData *ch);

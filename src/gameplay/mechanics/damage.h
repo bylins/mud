@@ -15,9 +15,14 @@
 
 #include <bitset>
 #include <list>
+#include <string>
 #include <vector>
 
 class CharData;
+
+// A configured message replaces the generic hit even when the recipient hides shield details.
+bool SendDamageMessages(CharData *ch, CharData *victim, const std::string &to_char,
+						const std::string &to_vict, const std::string &to_room, int flags);
 
 // issue.dot-death-exp: pick the character to credit for a self-inflicted death (DoT/poison tick or
 // suffering) among `people` (the victim's room). Author looked up by UID, so a dead author -> nullptr.

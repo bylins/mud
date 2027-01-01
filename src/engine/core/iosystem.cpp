@@ -8,6 +8,7 @@
 
 #include "engine/core/iosystem.h"
 #include "utils/native_text.h"
+#include <algorithm>
 #include <cstring>
 #include <string_view>
 #include "gameplay/core/experience.h"
@@ -767,7 +768,7 @@ static bool write_some(socket_t desc, const char *txt, size_t total, size_t &sen
 size_t PendingOutputTotal() {
 	size_t total = 0;
 	for (auto *d = descriptor_list; d; d = d->next) {
-		total += d->pending_output.size();
+		total += d->pending_output.size() + d->mccp_output.size();
 	}
 	return total;
 }
@@ -804,6 +805,34 @@ EOutputPass ChooseOutputPass(bool prompt_shown, bool has_output, bool has_tail) 
 	return EOutputPass::kNothing;
 }
 
+#if defined(HAVE_ZLIB)
+static bool CompressOutput(DescriptorData* t, int mode)
+{
+	auto& input = t->mccp_output;
+	auto* stream = t->deflate;
+	stream->avail_in = static_cast<uInt>(input.size());
+	stream->next_in = reinterpret_cast<Bytef*>(input.data());
+	Bytef compressed[kSmallBufsize];
+	// При завершении ждём конца потока. При синхронном сбросе нужен ещё один проход, если буфер заполнен.
+	int result;
+	do
+	{
+		stream->next_out = compressed;
+		stream->avail_out = sizeof(compressed);
+		result = deflate(stream, mode);
+		if (result != Z_OK && result != Z_STREAM_END)
+		{
+			log("SYSERR: process_output: deflate() returned %d.", result);
+			return false;
+		}
+		t->pending_output.append(reinterpret_cast<const char*>(compressed), sizeof(compressed) - stream->avail_out);
+	}
+	while (mode == Z_FINISH ? result != Z_STREAM_END : stream->avail_out == 0);
+	input.clear();
+	return true;
+}
+#endif
+
 // Досылает один хвост и ничего больше: ни вывода, ни промпта. Нужна там, где нового вывода нет,
 // а хвост остался, -- полный process_output в этом случае печатал бы промпт заново.
 // Возвращает -1, если дескриптор дальше не жилец, и 0 иначе.
@@ -814,6 +843,13 @@ int FlushOutputTail(DescriptorData *t) {
 		return -1;
 	}
 
+#if defined(HAVE_ZLIB)
+	// Даже если в такте были только события, клиент должен сразу суметь их распаковать.
+	if (!t->mccp_output.empty() && !CompressOutput(t, Z_SYNC_FLUSH))
+	{
+		return -1;
+	}
+#endif
 	if (!flush_pending_output(t)) {
 		return -1;    // сокет умер
 	}
@@ -832,42 +868,98 @@ int FlushOutputTail(DescriptorData *t) {
 	return 0;
 }
 
-// Кладёт готовый текст в хвост дескриптора. Сам в сокет не пишет: отправкой занимается
-// flush_pending_output, и только она решает, сколько ядро взяло. Поэтому и сказать, сколько
-// байт ушло, тут нечем -- прежний выходной параметр written всегда повторял длину буфера.
-bool write_to_descriptor_with_options(DescriptorData *t, const char *buffer, size_t buffer_size) {
-#if defined(HAVE_ZLIB)
-	if (t->deflate)    // Complex case: compress first, the stream must stay continuous.
-	{
-		Bytef compressed[kSmallBufsize];
-
-		t->deflate->avail_in = static_cast<uInt>(buffer_size);
-		t->deflate->next_in = (Bytef *) (buffer);
-		do {
-			t->deflate->next_out = compressed;
-			t->deflate->avail_out = kSmallBufsize;
-
-			const int df = deflate(t->deflate, Z_SYNC_FLUSH);
-			if (df != Z_OK) {
-				log("SYSERR: process_output: deflate() returned %d.", df);
-				return false;
-			}
-
-			const size_t produced = kSmallBufsize - t->deflate->avail_out;
-			if (produced > 0) {
-				t->pending_output.append(reinterpret_cast<const char *>(compressed), produced);
-			}
-			// Пока есть вход или пока очередной проход заполнил выход целиком -- может быть
-			// ещё, крутим дальше.
-		} while (t->deflate->avail_in || t->deflate->avail_out == 0);
-	} else {
-		t->pending_output.append(buffer, buffer_size);
-	}
-#else
-	t->pending_output.append(buffer, buffer_size);
-#endif
-
+bool write_to_descriptor_with_options(DescriptorData* t, const char* buffer, size_t buffer_size)
+{
+	auto& output = t->deflate ? t->mccp_output : t->pending_output;
+	output.append(buffer, buffer_size);
 	return true;
+}
+
+static void SnoopText(DescriptorData* t, const char* text)
+{
+	if (t->snoop_by && *text)
+	{
+		write_to_output("% ", t->snoop_by);
+		write_to_output(text, t->snoop_by);
+		write_to_output("%%", t->snoop_by);
+	}
+}
+
+static void AppendPrompt(DescriptorData* t, std::string& text)
+{
+	if (t->state == EConState::kPlaying && t->character)
+	{
+		if (!t->character->IsNpc())
+		{
+			// В сжатом режиме не добавляем вторую пустую строку перед приглашением.
+			const auto last = text.find_last_not_of(";\033m0123456789[&nRYQq");
+			if (!t->character->IsFlagged(EPrf::kCompact) || (text[last] != '\n' && text[last] != '\r'))
+			{
+				text += "\r\n";
+			}
+		}
+		t->msdp_report_changed_vars();
+	}
+	text.append(MakePrompt(t), 0, kMaxPromptLength);
+}
+
+static void QueueText(DescriptorData* t, bool final)
+{
+	const bool send_go_ahead = final && t->character && t->character->IsFlagged(EPrf::kGoAhead);
+	SnoopText(t, t->output);
+	std::string text = "\r\n";
+	text += t->output;
+	if (t->bufptr == static_cast<size_t>(~0ull))
+	{
+		text += "***ПЕРЕПОЛНЕНИЕ***\r\n";
+	}
+	if (final)
+	{
+		AppendPrompt(t, text);
+	}
+
+	// При раскрытии цветов строка может стать длиннее исходной.
+	char colored[kMaxSockBuf * 2];
+	std::copy_n(text.c_str(), text.size() + 1, colored);
+	if (t->character)
+	{
+		const int pos = proc_color(colored);
+		if (pos != 0)
+		{
+			log("SYSERR: proc_color: output truncated at byte %d for %s", pos, GET_NAME(t->character));
+		}
+	}
+
+	char encoded[kMaxSockBuf * 2 * 3];
+	t->string_to_client_encoding(colored, encoded);
+	const auto* start = encoded + (t->has_prompt ? 0 : 2);
+	write_to_descriptor_with_options(t, start, std::strlen(start));
+	if (send_go_ahead)
+	{
+		write_to_descriptor_with_options(t, str_goahead, sizeof(str_goahead) - 1);
+	}
+
+	if (t->large_outbuf)
+	{
+		t->large_outbuf->next = bufpool;
+		bufpool = t->large_outbuf;
+		t->large_outbuf = nullptr;
+		t->output = t->small_outbuf;
+	}
+	t->bufspace = kSmallBufsize - 1;
+	t->bufptr = 0;
+	*t->output = '\0';
+}
+
+void PrepareGameEvent(DescriptorData* descriptor, const char* text)
+{
+	if (descriptor->output && (*descriptor->output || descriptor->bufptr == static_cast<size_t>(~0ull)))
+	{
+		// Текст до события уходит перед ним. Приглашение добавим один раз в конце такта.
+		QueueText(descriptor, false);
+		descriptor->has_prompt = 0;
+	}
+	SnoopText(descriptor, text);
 }
 
 /*
@@ -877,9 +969,6 @@ bool write_to_descriptor_with_options(DescriptorData *t, const char *buffer, siz
 
 // \TODO Никакой чардаты тут быть не должно. Нужно сделать флаги/режимы для аккаунта или дескриптора
 int process_output(DescriptorData *t) {
-	char i[kMaxSockBuf * 2], o[kMaxSockBuf * 2 * 3], *pi, *po;
-	int offset;
-
 	// с переходом на ивенты это необходимо для предотвращения некоторых маловероятных крешей
 	if (t == nullptr) {
 		log("%s", fmt::format("SYSERR: NULL descriptor in {}() at {}:{}",
@@ -900,100 +989,10 @@ int process_output(DescriptorData *t) {
 	}
 #endif
 
-	// Отправляю данные снуперам
-	// handle snooping: prepend "% " and send to snooper
-	if (t->output && t->snoop_by) {
-	iosystem::write_to_output("% ", t->snoop_by);
-	iosystem::write_to_output(t->output, t->snoop_by);
-	iosystem::write_to_output("%%", t->snoop_by);
-	}
-
-	pi = i;
-	po = o;
-	// we may need this \r\n for later -- see below
-	strcpy(i, "\r\n");
-
-	// now, append the 'real' output
-	strcpy(i + 2, t->output);
-
-	// if we're in the overflow state, notify the user
-	if (t->bufptr == static_cast<size_t>(~0ull)) {
-		strcat(i, "***ПЕРЕПОЛНЕНИЕ***\r\n");
-	}
-
-	// add the extra CRLF if the person isn't in compact mode
-	if  (t->state == EConState::kPlaying && t->character && !t->character->IsNpc()
-		&& !t->character->IsFlagged(EPrf::kCompact)) {
-		strcat(i, "\r\n");
-	} else if  (t->state == EConState::kPlaying && t->character && !t->character->IsNpc()
-		&& t->character->IsFlagged(EPrf::kCompact)) {
-		// added by WorM (Видолюб)
-		//фикс сжатого режима добавляет в конец строки \r\n если его там нету, чтобы промпт был всегда на след. строке
-		for (size_t c = strlen(i) - 1; c > 0; c--) {
-			if (*(i + c) == '\n' || *(i + c) == '\r')
-				break;
-			else if (*(i + c) != ';' && *(i + c) != '\033' && *(i + c) != 'm' && !(*(i + c) >= '0' && *(i + c) <= '9')
-				&&
-					*(i + c) != '[' && *(i + c) != '&' && *(i + c) != 'n' && *(i + c) != 'R' && *(i + c) != 'Y'
-				&& *(i + c) != 'Q' && *(i + c) != 'q') {
-				strcat(i, "\r\n");
-				break;
-			}
-		}
-	}// end by WorM
-
-	if  (t->state == EConState::kPlaying && t->character)
-		t->msdp_report_changed_vars();
-
-	// add a prompt
-	strncat(i, MakePrompt(t).c_str(), kMaxPromptLength);
-
-	// easy color
-	int pos;
-	if ((t->character) && (pos = proc_color(i))) {
-		mudlog(fmt::format("SYSERR: {} pos:{} player:{} in proc_color!",
-						   (pos < 0 ? (pos == -1 ? "NULL buffer" : "zero length buffer") : "go out of buffer"),
-						   pos,
-						   GET_NAME(t->character)),
-			   BRF, kLvlGod, SYSLOG, true);
-	}
-
-	t->string_to_client_encoding(pi, po);
-
-	if (t->has_prompt)
-		offset = 0;
-	else
-		offset = 2;
-
-	if (t->character && t->character->IsFlagged(EPrf::kGoAhead))
-		strncat(o, str_goahead, kMaxPromptLength);
-
-	// Пустой проход бывает: промпт ещё не выведен, а показать нечего (меню, где приглашение
-	// пустое). Отправлять нечего -- но и дескриптор это не хоронит: прежний код звал запись
-	// с нулевой длиной, получал от неё ноль и трактовал его как мёртвый сокет.
-	const auto text_length = strlen(o + offset);
-	if (text_length > 0 && !write_to_descriptor_with_options(t, o + offset, text_length)) {
-		return -1;    // deflate сломался -- дальше поток всё равно не собрать
-	}
-
+	QueueText(t, true);
 	if (FlushOutputTail(t) < 0) {
 		return -1;    // сокет умер или хвост перестал сливаться
 	}
-
-	/*
-	 * if we were using a large buffer, put the large buffer on the buffer pool
-	 * and switch back to the small one
-	 */
-	if (t->large_outbuf) {
-		t->large_outbuf->next = bufpool;
-		bufpool = t->large_outbuf;
-		t->large_outbuf = nullptr;
-		t->output = t->small_outbuf;
-	}
-	// reset total bufspace back to that of a small buffer
-	t->bufspace = kSmallBufsize - 1;
-	t->bufptr = 0;
-	*(t->output) = '\0';
 
 	// Частичной записи тут больше не бывает: вывод кладётся в хвост целиком, а сколько из него
 	// взял сокет -- дело FlushOutputTail. Поэтому и ветки "восстановить неотправленное" не
@@ -1188,9 +1187,9 @@ int mccp_start(DescriptorData *t, int ver) {
 	}
 
 	if (ver != 2) {
-		iosystem::write_to_descriptor(t->descriptor, compress_start_v1, sizeof(compress_start_v1));
+		t->pending_output.append(compress_start_v1, sizeof(compress_start_v1));
 	} else {
-		iosystem::write_to_descriptor(t->descriptor, compress_start_v2, sizeof(compress_start_v2));
+		t->pending_output.append(compress_start_v2, sizeof(compress_start_v2));
 	}
 
 	t->mccp_version = ver;
@@ -1199,8 +1198,6 @@ int mccp_start(DescriptorData *t, int ver) {
 
 int mccp_end(DescriptorData *t, int ver) {
 	int derr;
-	int prevsize, pending;
-	unsigned char tmp[1];
 
 	if (t->deflate == nullptr)
 		return 1;
@@ -1208,20 +1205,10 @@ int mccp_end(DescriptorData *t, int ver) {
 	if (t->mccp_version != ver)
 		return 0;
 
-	t->deflate->avail_in = 0;
-	t->deflate->next_in = tmp;
-	prevsize = kSmallBufsize - t->deflate->avail_out;
-
-	if ((derr = deflate(t->deflate, Z_FINISH)) != Z_STREAM_END) {
-		log("SYSERR: deflate returned %d upon Z_FINISH. (in: %d, out: %d)",
-			derr, t->deflate->avail_in, t->deflate->avail_out);
+	if (!CompressOutput(t, Z_FINISH))
+	{
 		return 0;
 	}
-
-	pending = kSmallBufsize - t->deflate->avail_out - prevsize;
-
-	if (!iosystem::write_to_descriptor(t->descriptor, t->small_outbuf + prevsize, pending))
-		return 0;
 
 	if ((derr = deflateEnd(t->deflate)) != Z_OK)
 		log("SYSERR: deflateEnd returned %d. (in: %d, out: %d)", derr,
@@ -1402,8 +1389,8 @@ std::string MakePrompt(DescriptorData *d) {
 			fmt::format_to(std::back_inserter(out), "{}", show_state(ch.get(), ch->GetEnemy()));
 		};
 		fmt::format_to(std::back_inserter(out), "> ");
-	} else if (d->state == EConState::kPlaying && ch->IsNpc()) {
-		fmt::format_to(std::back_inserter(out), "{{}}-> ", ch->get_name());
+	} else if (d->state == EConState::kPlaying && ch && ch->IsNpc()) {
+		fmt::format_to(std::back_inserter(out), "{}-> ", ch->get_name());
 	}
 
 	return to_string(out);

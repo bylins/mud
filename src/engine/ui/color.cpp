@@ -9,6 +9,7 @@
 #include "utils/native_text.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
 
 #include "engine/ui/color.h"
@@ -106,7 +107,9 @@ int IsColor(char code) {
 	}
 }
 
-constexpr auto kMaxColorStringLength = kMaxSockBuf * 2 - kGarbageSpace;
+// Оставляем место для предупреждения в UTF-8, сброса цвета и последней последовательности ANSI.
+constexpr char kColorOverflow[] = "***ПЕРЕПОЛНЕНИЕ***";
+constexpr int kMaxColorStringLength = kMaxSockBuf * 2 - kGarbageSpace - sizeof(kColorOverflow);
 int proc_color(char *inbuf) {
 	int p = 0;
 	int c = 0, tmp = 0, nc = 0; // normal colour CNRM by default
@@ -124,10 +127,14 @@ int proc_color(char *inbuf) {
 
 	size_t j = 0;
 	while (j < len) {
-		if (p > kMaxColorStringLength) {
-			snprintf(&out_buf[p], kMaxSockBuf * 2 - p, "\r\n%s%s\r\n", kColorNormal, "***ПЕРЕПОЛНЕНИЕ***");
-			strcpy(inbuf, out_buf);
-			return 0;
+		if (p > kMaxColorStringLength)
+		{
+			// Обычный текст копируем по байту. Не оставляем перед предупреждением половину буквы.
+			const auto cut = native_text::truncate_offset({inbuf, len}, j);
+			p -= static_cast<int>(j - cut);
+			std::copy_n(out_buf, p, inbuf);
+			std::snprintf(inbuf + p, sizeof(out_buf) - p, "\r\n%s%s\r\n", kColorNormal, kColorOverflow);
+			return static_cast<int>(j);
 		}
 
 		// WorM: Добавил ключи &S и &s, начало и конец текста без обработки цветов и _

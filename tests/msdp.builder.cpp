@@ -1,8 +1,28 @@
 #include <gtest/gtest.h>
 
 #include "engine/db/db.h"
+#include "engine/core/comm.h"
+#include "engine/core/iosystem.h"
+#if defined(HAVE_ZLIB)
+#include <zlib.h>
+#endif
+#include "engine/db/world_characters.h"
+#include "engine/entities/zone.h"
+#include "engine/entities/char_player.h"
+#include "gameplay/affects/affect_data.h"
+#include "gameplay/affects/affect_messages.h"
+#include "gameplay/affects/affects_loader.h"
+#include "gameplay/core/experience.h"
+#include "gameplay/mechanics/damage.h"
+#include "gameplay/mechanics/mob_races.h"
+#include "gameplay/skills/skill_messages.h"
+#include "engine/network/msdp/msdp.h"
+#include "engine/ui/cmd/do_say.h"
+#include "gameplay/communication/talk.h"
+#include "gameplay/mechanics/sight.h"
 #include "gameplay/affects/room_affect_messages.h"
 #include "utils/parser_wrapper.h"
+#include "utils/utf8.h"
 #include "engine/db/global_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/network/telnet.h"
@@ -395,6 +415,1245 @@ class RoomView : public ::testing::Test {
 		return out.str();
 	}
 };
+
+class MSDP_Events : public RoomView {
+ protected:
+	void SetUp() override {
+		RoomView::SetUp();
+		descriptor.output = descriptor.small_outbuf;
+		descriptor.bufptr = 0;
+		descriptor.bufspace = kSmallBufsize - 1;
+		*descriptor.output = '\0';
+		descriptor.msdp_support(true);
+		world[viewer->in_room]->vnum = 4007;
+		character_list.push_front(npc);
+	}
+
+	void TearDown() override {
+		character_list.remove(npc);
+		RoomView::TearDown();
+	}
+
+	std::string Command(const std::string &action, const std::string &name) {
+		std::string wire{char(IAC), char(SB), msdp::constants::TELOPT_MSDP, msdp::MSDP_VAR};
+		wire += action;
+		wire += msdp::MSDP_VAL;
+		wire += name;
+		wire += char(IAC);
+		wire += char(SE);
+		descriptor.pending_output.clear();
+		EXPECT_EQ(msdp::handle_conversation(&descriptor, wire.data(), wire.size()), wire.size());
+		return descriptor.pending_output;
+	}
+};
+
+TEST_F(MSDP_Events, SendAndReportShareTheSameVisibleRevision) {
+	const auto first = Command("REPORT", "ROOM_VIEW");
+	EXPECT_NE(first.find("ROOM_ID\2" "4007\1"), std::string::npos);
+	EXPECT_NE(first.find("REV\2" "1\4"), std::string::npos);
+	EXPECT_EQ(Command("SEND", "ROOM_VIEW"), first);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_room_view();
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	const auto hidden = Command("SEND", "ROOM_VIEW");
+	EXPECT_NE(hidden.find("REV\2" "2\4"), std::string::npos);
+	EXPECT_EQ(hidden.find("Wolf"), std::string::npos);
+	npc->set_name("Скрытое изменение");
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_room_view();
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_EQ(Command("SEND", "ROOM_VIEW"), hidden);
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_room_view();
+	const auto updated = descriptor.pending_output;
+	EXPECT_NE(updated.find("REV\2" "3\4"), std::string::npos);
+	EXPECT_EQ(Command("SEND", "ROOM_VIEW"), updated);
+}
+
+TEST_F(MSDP_Events, MapNumberFollowsCopiedZoneAndDisappearsWhenBlind) {
+	auto *room = world[viewer->in_room];
+	const auto zone = room->zone_rn;
+	room->zone_rn = static_cast<ZoneRnum>(zone_table.size());
+	zone_table.emplace_back();
+	zone_table.back().copy_from_zone = 72;
+	EXPECT_NE(Snapshot().find("ROOM_ID\2" "7207\1"), std::string::npos);
+	room->zone_rn = zone;
+	zone_table.pop_back();
+	AFF_FLAGS(viewer.get()).set(EAffect::kBlind);
+	const auto blind = Snapshot();
+	EXPECT_NE(blind.find("ROOM_ID\2\1"), std::string::npos);
+	room->vnum = 4021;
+	EXPECT_EQ(Snapshot(), blind);
+	AFF_FLAGS(viewer.get()).unset(EAffect::kBlind);
+	EXPECT_NE(Snapshot().find("ROOM_ID\2" "4021\1"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, SameDescriptionInDifferentRoomsChangesTheRevision) {
+	auto *room = world[viewer->in_room];
+	room->people.remove(npc.get());
+	const auto first = Snapshot();
+	auto *next = new RoomData();
+	next->vnum = 4008;
+	next->description_num = room->description_num;
+	next->light = room->light;
+	next->sector_type = room->sector_type;
+	world.push_back(next);
+	top_of_world = static_cast<RoomRnum>(world.size() - 1);
+	viewer->in_room = top_of_world;
+	const auto second = Snapshot();
+	EXPECT_NE(first.find("ROOM_ID\2" "4007\1"), std::string::npos);
+	EXPECT_NE(second.find("ROOM_ID\2" "4008\1"), std::string::npos);
+	EXPECT_NE(second.find("REV\2" "2\4"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, ActivityChangesWithoutChangingPosition) {
+	npc->SetPosition(EPosition::kStand);
+	const auto first = Command("REPORT", "ROOM_VIEW");
+	ASSERT_NE(first.find("POSITION\2STANDING\1ACTIVITY\2\1"), std::string::npos);
+	descriptor.pending_output.clear();
+	AFF_FLAGS(npc.get()).set(EAffect::kFly);
+	descriptor.msdp_update_room_view();
+	EXPECT_NE(descriptor.pending_output.find("POSITION\2STANDING\1ACTIVITY\2FLYING\1"), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kFly);
+	world[viewer->in_room]->sector_type = ESector::kWaterSwim;
+	EXPECT_NE(Snapshot().find("ACTIVITY\2SWIMMING\1"), std::string::npos);
+	world[viewer->in_room]->sector_type = ESector::kCity;
+	EXPECT_NE(Snapshot().find("ACTIVITY\2\1"), std::string::npos);
+	npc->SetPosition(EPosition::kFight);
+	npc->SetEnemy(viewer.get());
+	EXPECT_NE(Snapshot().find("ACTIVITY\2FIGHTING\1"), std::string::npos);
+	npc->SetEnemy(nullptr);
+	EXPECT_EQ(Snapshot().find("ACTIVITY\2FIGHTING"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, LongDescriptionDoesNotDiscloseHiddenActivity) {
+	npc->SetPosition(EPosition::kStand);
+	GET_DEFAULT_POS(npc.get()) = EPosition::kStand;
+	npc->player_data.long_descr = "Ворожея шепчет над чашей.";
+	AFF_FLAGS(npc.get()).set(EAffect::kFly);
+	const auto wire = Snapshot();
+	EXPECT_NE(wire.find("Ворожея шепчет"), std::string::npos);
+	EXPECT_NE(wire.find("ACTIVITY\2\1"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, TextAndEventsStayInOrderAndSnoopGetsOneCopy)
+{
+	Command("REPORT", "GAME_EVENT");
+	Command("REPORT", "COMBAT_EVENT");
+	DescriptorData observer;
+	observer.output = observer.small_outbuf;
+	observer.bufspace = kSmallBufsize - 1;
+	descriptor.snoop_by = &observer;
+	descriptor.has_prompt = 1;
+	SendMsgToChar("&GЗаголовок&n\r\n", viewer.get());
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Описание\r\n");
+	SendMsgToChar("Выходы\r\n", viewer.get());
+	msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Первый удар\r\n");
+	descriptor.snoop_by = nullptr;
+
+	const auto& wire = descriptor.pending_output;
+	const auto title = wire.find("Заголовок");
+	const auto description = wire.find("Описание");
+	const auto exits = wire.find("Выходы");
+	const auto hit = wire.find("Первый удар");
+	ASSERT_NE(hit, std::string::npos);
+	EXPECT_LT(title, description);
+	EXPECT_LT(description, exits);
+	EXPECT_LT(exits, hit);
+	EXPECT_TRUE(wire.starts_with("\r\n"));
+	EXPECT_EQ(wire.find("&G"), std::string::npos);
+	EXPECT_NE(wire.find("COMBAT_EVENT", hit), std::string::npos);
+	EXPECT_EQ(descriptor.has_prompt, 0);
+	EXPECT_STREQ(descriptor.output, "");
+	EXPECT_STREQ(observer.output, "% &GЗаголовок&n\r\n%%% Описание\r\n%%% Выходы\r\n%%% Первый удар\r\n%%");
+}
+
+TEST_F(MSDP_Events, OnlyEventsDoNotRequestAnotherPrompt)
+{
+	Command("REPORT", "GAME_EVENT");
+	descriptor.has_prompt = 1;
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Реплика");
+	EXPECT_EQ(iosystem::ChooseOutputPass(descriptor.has_prompt != 0, *descriptor.output != '\0',
+		descriptor.HasOutputTail()), iosystem::EOutputPass::kTailOnly);
+	EXPECT_EQ(descriptor.pending_output.find("Реплика"), descriptor.pending_output.rfind("Реплика"));
+	EXPECT_NE(descriptor.pending_output.find("Реплика"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, OverflowBeforeEventIsReportedInOrder)
+{
+	Command("REPORT", "GAME_EVENT");
+	// Даже если первая же строка не поместилась, предупреждение должно прийти до события.
+	descriptor.bufptr = static_cast<size_t>(~0ull);
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Описание");
+	const auto& wire = descriptor.pending_output;
+	ASSERT_NE(wire.find("Описание"), std::string::npos);
+	EXPECT_LT(wire.find("***ПЕРЕПОЛНЕНИЕ***"), wire.find("Описание"));
+	EXPECT_EQ(descriptor.bufptr, 0u);
+	SendMsgToChar("Выходы", viewer.get());
+	EXPECT_STREQ(descriptor.output, "Выходы");
+}
+
+TEST_F(MSDP_Events, EventOnlyDescriptorDoesNotNeedATextBuffer)
+{
+	Command("REPORT", "GAME_EVENT");
+	descriptor.output = nullptr;
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Шёпот");
+	EXPECT_EQ(descriptor.output, nullptr);
+	EXPECT_NE(descriptor.pending_output.find("TEXT\2Шепот"), std::string::npos);
+	descriptor.output = descriptor.small_outbuf;
+}
+
+TEST_F(MSDP_Events, DetachedPlayerHasNoPromptOrEmptySnoopMessage)
+{
+	DescriptorData observer;
+	observer.output = observer.small_outbuf;
+	observer.bufspace = kSmallBufsize - 1;
+	descriptor.snoop_by = &observer;
+	descriptor.character.reset();
+	EXPECT_EQ(iosystem::process_output(&descriptor), 1);
+	descriptor.snoop_by = nullptr;
+	EXPECT_FALSE(descriptor.HasOutputTail());
+	EXPECT_STREQ(observer.output, "");
+}
+
+TEST_F(MSDP_Events, ExpandingColorsDoNotOverwriteTheNextEvent)
+{
+	Command("REPORT", "GAME_EVENT");
+	viewer->set_name("Читатель");
+	std::string colors;
+	for (int i = 0; i < 14000; ++i)
+	{
+		colors += "&G";
+	}
+	// Сдвигаем границу обрезки на байт, чтобы она попала и внутрь буквы, и между буквами.
+	for (const auto* prefix : {"", "x"})
+	{
+		std::string line = colors + prefix;
+		for (int i = 0; i < 1000; ++i)
+		{
+			line += "Я";
+		}
+		descriptor.pending_output.clear();
+		SendMsgToChar(line, viewer.get());
+		msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Двор");
+		const auto& wire = descriptor.pending_output;
+		const auto event = wire.find("GAME_EVENT");
+		const auto warning = wire.find("***ПЕРЕПОЛНЕНИЕ***\r\n");
+		ASSERT_NE(event, std::string::npos);
+		ASSERT_LT(warning, event);
+		EXPECT_EQ(utf8::find_invalid(std::string_view(wire).substr(0, warning)), std::string_view::npos);
+		EXPECT_NE(wire.find("TEXT\2Двор", event), std::string::npos);
+		EXPECT_EQ(descriptor.output, descriptor.small_outbuf);
+		EXPECT_EQ(descriptor.bufptr, 0u);
+	}
+}
+
+TEST_F(MSDP_Events, BrokenEscapeKeepsTheRestOfTheMessage)
+{
+	Command("REPORT", "GAME_EVENT");
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "[1]\033Голос\033[0m\033[31");
+	EXPECT_NE(descriptor.pending_output.find("TEXT\2[1]Голос[31\1"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find('\033'), std::string::npos);
+}
+
+TEST_F(MSDP_Events, TellDoesNotRevealAnIdWhenRoomNumberIsUnavailable)
+{
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "GAME_EVENT");
+	const auto id = std::string(descriptor.msdp_view_ids.current_id(viewer.get(), viewer->in_room, npc.get()));
+	ASSERT_FALSE(id.empty());
+	auto tell = [&]()
+	{
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kTell, "Привет", npc.get());
+		EXPECT_NE(descriptor.pending_output.find("TEXT\2Привет"), std::string::npos);
+		return descriptor.pending_output;
+	};
+
+	auto* room = world[viewer->in_room];
+	const auto number = room->vnum;
+	room->vnum = kNowhere;
+	// Персонаж по-прежнему виден, но у комнаты больше нет номера для карты.
+	EXPECT_TRUE(msdp::MatchesViewTarget(viewer.get(), npc.get(), "@" + id));
+	const auto hidden = tell();
+	EXPECT_EQ(hidden.find("ROOM_ID"), std::string::npos);
+	EXPECT_EQ(hidden.find("SOURCE_ID"), std::string::npos);
+	room->vnum = number;
+	EXPECT_NE(tell().find("ROOM_ID\2" + std::to_string(number) + "\1SOURCE_ID\2" + id + "\4"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, HiddenAttackerDoesNotBorrowAnIdenticalMobsId)
+{
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "COMBAT_EVENT");
+	const auto& ids = descriptor.msdp_view_ids;
+	const auto room = viewer->in_room;
+	const auto first = std::string(ids.current_id(viewer.get(), room, npc.get()));
+	ASSERT_FALSE(first.empty());
+	auto other = std::make_shared<CharData>();
+	other->SetNpcAttribute(true);
+	other->player_specials = player_special_data::s_for_mobiles;
+	other->SetFlag(EMobFlag::kNpc);
+	other->set_name("Wolf");
+	other->SetPosition(EPosition::kFight);
+	other->in_room = room;
+	character_list.push_front(other);
+	world[room]->people.push_front(other.get());
+
+	auto hit = [&](CharData* attacker)
+	{
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Удар", attacker);
+		EXPECT_NE(descriptor.pending_output.find("TEXT\2Удар"), std::string::npos);
+		return descriptor.pending_output;
+	};
+
+	// Второго волка игрок ещё не видел в списке комнаты.
+	EXPECT_EQ(hit(other.get()).find("SOURCE_ID"), std::string::npos);
+	descriptor.msdp_update_room_view();
+	const auto second = std::string(ids.current_id(viewer.get(), room, other.get()));
+	EXPECT_FALSE(second.empty());
+	EXPECT_NE(first, second);
+	EXPECT_NE(hit(npc.get()).find("SOURCE_ID\2" + first + "\4"), std::string::npos);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	EXPECT_EQ(hit(npc.get()).find("SOURCE_ID"), std::string::npos);
+	EXPECT_NE(hit(other.get()).find("SOURCE_ID\2" + second + "\4"), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	EXPECT_NE(hit(npc.get()).find("SOURCE_ID\2" + first + "\4"), std::string::npos);
+
+	world[room]->people.remove(other.get());
+	character_list.remove(other);
+	other->in_room = kNowhere;
+}
+
+TEST_F(MSDP_Events, BothCombatReportsRequireTheSameVisibleSource)
+{
+	Command("REPORT", "GAME_EVENT");
+	Command("REPORT", "COMBAT_EVENT");
+	auto check = [&](CharData* source, const std::string& expected)
+	{
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Удар", source);
+		const auto& wire = descriptor.pending_output;
+		const auto split = wire.find("COMBAT_EVENT");
+		ASSERT_LT(wire.find("GAME_EVENT"), split);
+		ASSERT_NE(split, std::string::npos);
+		for (const auto& packet : {wire.substr(0, split), wire.substr(split)})
+		{
+			EXPECT_NE(packet.find("TEXT\2Удар"), std::string::npos);
+			if (expected.empty())
+			{
+				EXPECT_EQ(packet.find("SOURCE_ID"), std::string::npos);
+			}
+			else
+			{
+				EXPECT_NE(packet.find("SOURCE_ID\2" + expected + "\4"), std::string::npos);
+			}
+		}
+	};
+
+	check(npc.get(), "");
+	Command("REPORT", "ROOM_VIEW");
+	const auto id = std::string(descriptor.msdp_view_ids.current_id(viewer.get(), viewer->in_room, npc.get()));
+	ASSERT_FALSE(id.empty());
+	check(npc.get(), id);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	check(npc.get(), "");
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	descriptor.msdp_view_ids.forget(npc.get());
+	check(npc.get(), "");
+	check(viewer.get(), "0");
+	check(nullptr, "");
+}
+
+TEST_F(MSDP_Events, SpeakerNeedsCurrentRoomAccessAfterChangingState)
+{
+	Command("REPORT", "GAME_EVENT");
+	auto speak = [&]()
+	{
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "\033[36mГолос\033[0m", npc.get());
+		EXPECT_NE(descriptor.pending_output.find("TEXT\2Голос"), std::string::npos);
+		EXPECT_EQ(descriptor.pending_output.find('\033'), std::string::npos);
+		return descriptor.pending_output.find("SOURCE_ID") != std::string::npos;
+	};
+	EXPECT_FALSE(speak());
+	Command("REPORT", "ROOM_VIEW");
+	EXPECT_TRUE(speak());
+	descriptor.state = EConState::kMenu;
+	descriptor.pending_output.clear();
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "В меню", npc.get());
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_STREQ(descriptor.output, "В меню");
+	descriptor.state = EConState::kPlaying;
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	EXPECT_FALSE(speak());
+	EXPECT_TRUE(descriptor.pending_output.starts_with("В меню"));
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	EXPECT_TRUE(speak());
+}
+
+#if defined(HAVE_ZLIB)
+TEST_F(MSDP_Events, FinishedStreamRejectsFurtherDataWithoutSendingItInPlainText)
+{
+	descriptor.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	// Завершаем поток средствами zlib, пока движок ещё считает сжатие включённым.
+	Bytef end[kSmallBufsize];
+	descriptor.deflate->next_out = end;
+	descriptor.deflate->avail_out = sizeof(end);
+	ASSERT_EQ(deflate(descriptor.deflate, Z_FINISH), Z_STREAM_END);
+	const auto marker = descriptor.pending_output;
+	const std::string message = "Личное сообщение";
+	iosystem::write_to_descriptor_with_options(&descriptor, message.data(), message.size());
+	EXPECT_EQ(iosystem::FlushOutputTail(&descriptor), -1);
+	EXPECT_EQ(descriptor.pending_output, marker);
+	EXPECT_EQ(descriptor.mccp_output, message);
+	EXPECT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	EXPECT_EQ(descriptor.pending_output, marker);
+	EXPECT_EQ(descriptor.mccp_output, message);
+	descriptor.mccp_output.clear();
+	EXPECT_EQ(iosystem::toggle_compression(&descriptor), 0);
+}
+
+TEST_F(MSDP_Events, MultipleCompressionBuffersPreserveBinaryPackets)
+{
+	descriptor.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	const auto offset = descriptor.pending_output.size();
+	std::string payload;
+	// Неповторяющиеся сочетания байтов заполняют несколько выходных буферов zlib.
+	for (int i = 0; i < 4096; ++i)
+	{
+		payload += static_cast<char>(i / 256);
+		payload += static_cast<char>(i % 256);
+	}
+	iosystem::write_to_descriptor_with_options(&descriptor, payload.data(), payload.size());
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 0);
+	const auto bytes = descriptor.pending_output.substr(offset);
+	ASSERT_GT(bytes.size(), kSmallBufsize * 2u);
+	std::string decoded(payload.size(), '\0');
+	uLongf size = static_cast<uLongf>(decoded.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(decoded.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	EXPECT_EQ(decoded, payload);
+}
+
+TEST_F(MSDP_Events, DisconnectDuringFlushKeepsOneCompressedCopy)
+{
+	Command("REPORT", "GAME_EVENT");
+	descriptor.descriptor = static_cast<socket_t>(-1);
+	descriptor.mccp_version = 1;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	const auto marker = descriptor.pending_output;
+	EXPECT_EQ(marker, "\xff\xfa\x55\xfb\xf0");
+	viewer->SetFlag(EPrf::kCompact);
+	viewer->SetFlag(EPrf::kGoAhead);
+	SendMsgToChar("Начало\r\n", viewer.get());
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Описание");
+	SendMsgToChar("Конец", viewer.get());
+
+	const auto previous = iosystem::PendingOutputTotal();
+	descriptor.next = descriptor_list;
+	descriptor_list = &descriptor;
+	EXPECT_EQ(iosystem::PendingOutputTotal(), previous + marker.size() + descriptor.mccp_output.size());
+	descriptor_list = descriptor.next;
+	descriptor.next = nullptr;
+
+	// Сокет уже закрыт. В очереди остаются байты сжатого потока, повторно сжимать их нельзя.
+	EXPECT_EQ(iosystem::process_output(&descriptor), -1);
+	EXPECT_TRUE(descriptor.mccp_output.empty());
+	EXPECT_STREQ(descriptor.output, "");
+	const auto& wire = descriptor.pending_output;
+	EXPECT_TRUE(wire.ends_with(std::string("\0\0\xff\xff", 4)));
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 0);
+	const auto bytes = wire.substr(marker.size());
+	std::string unpacked(kMaxSockBuf, '\0');
+	uLongf size = static_cast<uLongf>(unpacked.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(unpacked.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	unpacked.resize(size);
+	const auto event = unpacked.find("Описание");
+	ASSERT_NE(event, std::string::npos);
+	EXPECT_LT(unpacked.find("Начало"), event);
+	const auto last = unpacked.find("Конец\r\n");
+	ASSERT_NE(last, std::string::npos);
+	EXPECT_LT(event, last);
+	EXPECT_EQ(event, unpacked.rfind("Описание"));
+	EXPECT_TRUE(unpacked.ends_with("\xff\xf9"));
+	EXPECT_EQ(unpacked.find("\xff\xf9"), unpacked.size() - 2);
+}
+
+TEST_F(MSDP_Events, CompressionEndsAfterQueuedPackets)
+{
+	Command("REPORT", "GAME_EVENT");
+	descriptor.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	const std::string marker = "\xff\xfa\x56\xff\xf0";
+	EXPECT_EQ(descriptor.pending_output, marker);
+	descriptor.pending_output.clear();
+	const std::string line(kSmallBufsize + 1, 'a');
+	SendMsgToChar(line, viewer.get());
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Первая");
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Вторая");
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_TRUE(descriptor.HasOutputTail());
+	EXPECT_EQ(descriptor.output, descriptor.small_outbuf);
+	const auto expected = descriptor.mccp_output;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 0);
+	ASSERT_TRUE(descriptor.mccp_output.empty());
+	EXPECT_TRUE(expected.starts_with(line));
+	ASSERT_NE(expected.find("Вторая"), std::string::npos);
+	EXPECT_LT(expected.find("Первая"), expected.find("Вторая"));
+	std::string unpacked(expected.size(), '\0');
+	uLongf size = static_cast<uLongf>(unpacked.size());
+	const auto& bytes = descriptor.pending_output;
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(unpacked.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	EXPECT_EQ(unpacked, expected);
+}
+#endif
+
+TEST_F(MSDP_Events, RepeatedMessagesKeepOrderAndCannotBeReplayed) {
+	const auto list = Command("LIST", "REPORTABLE_VARIABLES");
+	for (const auto *name : {"GAME_EVENT", "COMBAT_EVENT", "PAYMENT_EVENT", "REWARD_EVENT"}) {
+		EXPECT_NE(list.find(name), std::string::npos);
+		EXPECT_TRUE(Command("REPORT", name).empty());
+	}
+	for (int i = 0; i < 2; ++i) {
+		msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Удар.");
+	}
+	msdp::SendGame(viewer.get(), msdp::Category::kPayment, "Оплата.");
+	msdp::SendGame(viewer.get(), msdp::Category::kReward, "Награда.");
+	const auto &wire = descriptor.pending_output;
+	size_t pos = 0;
+	int event = 0;
+	int seq = 0;
+	for (const auto *channel : {"COMBAT_EVENT", "COMBAT_EVENT", "PAYMENT_EVENT", "REWARD_EVENT"}) {
+		++event;
+		for (const auto *name : {"GAME_EVENT", channel}) {
+			const auto fields = std::string("\1") + name + "\2\3\1EVENT_ID\2" + std::to_string(event)
+				+ "\1SEQ\2" + std::to_string(++seq) + "\1";
+			const auto found = wire.find(fields, pos);
+			ASSERT_NE(found, std::string::npos);
+			pos = found + fields.size();
+		}
+	}
+	EXPECT_EQ(wire.find("\1EVENT_ID\2", pos), std::string::npos);
+	EXPECT_EQ(descriptor.bufptr, 0);
+	for (const auto *name : {"GAME_EVENT", "COMBAT_EVENT", "PAYMENT_EVENT", "REWARD_EVENT"}) {
+		EXPECT_TRUE(Command("SEND", name).empty());
+		EXPECT_TRUE(Command("UNREPORT", name).empty());
+	}
+	msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Обычный удар.");
+	EXPECT_TRUE(wire.empty());
+	EXPECT_NE(std::string(descriptor.output).find("Обычный удар."), std::string::npos);
+	EXPECT_TRUE(Command("REPORT", "COMBAT_EVENT").empty());
+	msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Удар.");
+	EXPECT_NE(wire.find("COMBAT_EVENT\2\3\1EVENT_ID\2" "5\1SEQ\2" "9\1"), std::string::npos);
+	EXPECT_EQ(wire.find("GAME_EVENT"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, CategoryComesFromTheSenderAndPlainTextIsPreserved) {
+	Command("REPORT", "GAME_EVENT");
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "&GВорожея шепчет.\1\2&n\r\n");
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2ROOM\1TEXT\2Ворожея шепчет.  \1"), std::string::npos);
+	descriptor.pending_output.clear();
+	msdp::SendGame(viewer.get(), msdp::Category::kPlain, "Обычная строка.\r\n");
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_EQ(std::string(descriptor.output), "Обычная строка.\r\n");
+	viewer->player_specials->saved.stringLength = 16;
+	SendWrappedToChar("Несколько длинных слов в сообщении.\r\n", viewer.get(), msdp::Category::kSpeech);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2SPEECH\1"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("\r\n"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, SourceMustAlreadyBeVisibleAndAddressable) {
+	Command("REPORT", "GAME_EVENT");
+	auto say = [&]() {
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Реплика.", npc.get());
+		return descriptor.pending_output;
+	};
+	EXPECT_EQ(say().find("SOURCE_ID"), std::string::npos);
+	Command("REPORT", "ROOM_VIEW");
+	EXPECT_NE(say().find("SOURCE_ID\2" "1\4"), std::string::npos);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	EXPECT_EQ(say().find("SOURCE_ID"), std::string::npos);
+	AFF_FLAGS(viewer.get()).set(EAffect::kBlind);
+	EXPECT_EQ(say().find("ROOM_ID"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, ActualSpeechRespectsDeafnessAndDoesNotEchoText) {
+	Command("REPORT", "GAME_EVENT");
+	std::string phrase = "шепчет";
+	do_say(npc.get(), phrase.data(), 0, 0);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2SPEECH\1"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("шепчет"), std::string::npos);
+	EXPECT_EQ(descriptor.bufptr, 0);
+	descriptor.pending_output.clear();
+	AFF_FLAGS(viewer.get()).set(EAffect::kDeafness);
+	do_say(npc.get(), phrase.data(), 0, 0);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+TEST_F(MSDP_Events, FirstSubscriptionAfterSendStillGetsCurrentState) {
+	const auto before = Command("SEND", "ROOM_VIEW");
+	ASSERT_FALSE(before.empty());
+	EXPECT_EQ(Command("REPORT", "ROOM_VIEW"), before);
+	EXPECT_TRUE(Command("REPORT", "ROOM_VIEW").empty());
+	EXPECT_TRUE(Command("UNREPORT", "ROOM_VIEW").empty());
+	EXPECT_FALSE(Command("REPORT", "ROOM_VIEW").empty());
+}
+
+TEST_F(MSDP_Events, TellIsPrivateAndColorsAreRemoved) {
+	Command("REPORT", "GAME_EVENT");
+	DescriptorData other;
+	auto sender = std::make_shared<CharData>();
+	sender->player_specials = std::make_shared<player_special_data>();
+	sender->set_name("Посланец");
+	sender->in_room = viewer->in_room;
+	sender->desc = &other;
+	other.character = sender;
+	other.state = EConState::kPlaying;
+	other.keytable = kCodePageUTF8;
+	other.msdp_support(true);
+	other.msdp_add_report_variable("GAME_EVENT");
+	other.output = other.small_outbuf;
+	other.bufspace = kSmallBufsize - 1;
+	other.bufptr = 0;
+	*other.output = '\0';
+	std::string private_text = "Тихая весть";
+	perform_tell(sender.get(), viewer.get(), private_text.data());
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2TELL\1"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("Тихая весть"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("[1;36m"), std::string::npos);
+	EXPECT_EQ(descriptor.bufptr, 0);
+	EXPECT_NE(other.pending_output.find("Тихая весть"), std::string::npos);
+	EXPECT_EQ(other.bufptr, 0);
+	descriptor.pending_output.clear();
+	tell_to_char(npc.get(), sender.get(), "Цена покупки.", msdp::Category::kPayment);
+	EXPECT_NE(other.pending_output.find("CATEGORY\2PAYMENT\1"), std::string::npos);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	sender->desc = nullptr;
+	sender->in_room = kNowhere;
+}
+
+TEST_F(MSDP_Events, RidingAndTetheringFollowTheVisibleMount) {
+	DescriptorData other;
+	auto rider = std::make_shared<CharData>();
+	rider->player_specials = std::make_shared<player_special_data>();
+	rider->set_name("Всадник");
+	rider->desc = &other;
+	rider->in_room = viewer->in_room;
+	rider->SetPosition(EPosition::kStand);
+	auto &people = world[viewer->in_room]->people;
+	people.push_front(rider.get());
+	npc->SetPosition(EPosition::kStand);
+	npc->set_master(rider.get());
+	rider->followers.push_front(npc.get());
+	AFF_FLAGS(npc.get()).set(EAffect::kHorse);
+	AFF_FLAGS(npc.get()).set(EAffect::kTethered);
+	EXPECT_NE(Snapshot().find("ACTIVITY\2TETHERED\1"), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kTethered);
+	AFF_FLAGS(rider.get()).set(EAffect::kHorse);
+	EXPECT_NE(Snapshot().find("ACTIVITY\2RIDING\1"), std::string::npos);
+	AFF_FLAGS(npc.get()).set(EAffect::kFly);
+	EXPECT_NE(Snapshot().find("ACTIVITY\2FLYING_MOUNT\1"), std::string::npos);
+	EXPECT_EQ(Snapshot().find("NAME\2Wolf"), std::string::npos);
+	const auto zone = world[viewer->in_room]->zone_rn;
+	world[viewer->in_room]->zone_rn = static_cast<ZoneRnum>(zone_table.size());
+	zone_table.emplace_back();
+	Command("REPORT", "GAME_EVENT");
+	sight::list_char_to_char(people, viewer.get());
+	EXPECT_NE(descriptor.pending_output.find("летает здесь верхом"), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kFly);
+	descriptor.pending_output.clear();
+	sight::list_char_to_char(people, viewer.get());
+	EXPECT_NE(descriptor.pending_output.find("сидит здесь верхом"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("летает"), std::string::npos);
+	AFF_FLAGS(rider.get()).unset(EAffect::kHorse);
+	descriptor.pending_output.clear();
+	sight::list_char_to_char(people, viewer.get());
+	EXPECT_EQ(descriptor.pending_output.find("верхом"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("привязан"), std::string::npos);
+	EXPECT_EQ(Snapshot().find("ACTIVITY\2TETHERED"), std::string::npos);
+	AFF_FLAGS(npc.get()).set(EAffect::kTethered);
+	descriptor.pending_output.clear();
+	sight::list_char_to_char(people, viewer.get());
+	EXPECT_NE(descriptor.pending_output.find("привязан"), std::string::npos);
+	world[viewer->in_room]->zone_rn = zone;
+	zone_table.pop_back();
+	people.remove(rider.get());
+	rider->followers.clear();
+	npc->set_master(nullptr);
+	rider->desc = nullptr;
+	rider->in_room = kNowhere;
+}
+
+TEST_F(MSDP_Events, ActualRoomLinesAndActivityAgree) {
+	Command("REPORT", "GAME_EVENT");
+	auto *room = world[viewer->in_room];
+	const auto zone = room->zone_rn;
+	room->zone_rn = static_cast<ZoneRnum>(zone_table.size());
+	zone_table.emplace_back();
+	zone_table.back().vnum = 40;
+	npc->SetPosition(EPosition::kStand);
+	auto describe = [&]() {
+		descriptor.pending_output.clear();
+		sight::list_char_to_char(room->people, viewer.get());
+		return descriptor.pending_output;
+	};
+	EXPECT_NE(describe().find("стоит"), std::string::npos);
+	room->sector_type = ESector::kUnderwater;
+	EXPECT_NE(describe().find("плавает"), std::string::npos);
+	EXPECT_NE(Snapshot().find("ACTIVITY\2SWIMMING"), std::string::npos);
+	room->sector_type = ESector::kOnlyFlying;
+	EXPECT_NE(describe().find("летает"), std::string::npos);
+	EXPECT_NE(Snapshot().find("ACTIVITY\2FLYING"), std::string::npos);
+	GET_DEFAULT_POS(npc.get()) = EPosition::kStand;
+	npc->player_data.long_descr = "Ворожея шепчет над чашей.\r\n";
+	const auto line = describe();
+	EXPECT_NE(line.find("CATEGORY\2ROOM\1"), std::string::npos);
+	EXPECT_NE(line.find("шепчет над чашей"), std::string::npos);
+	EXPECT_EQ(line.find("летает"), std::string::npos);
+	EXPECT_EQ(descriptor.bufptr, 0);
+	room->zone_rn = zone;
+	zone_table.pop_back();
+}
+
+TEST_F(MSDP_Events, CombatActUsesOnlyTheSubstitutedMessage) {
+	Command("REPORT", "GAME_EVENT");
+	act("$n ударил$g вас.", false, npc.get(), nullptr, viewer.get(), kToVict, "", msdp::Category::kCombat);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2COMBAT\1"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("ударил"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("$n"), std::string::npos);
+	EXPECT_EQ(descriptor.bufptr, 0);
+	descriptor.pending_output.clear();
+	act("$n промахнул$u.", false, npc.get(), nullptr, nullptr, kToRoom, "", msdp::Category::kCombat);
+	EXPECT_NE(descriptor.pending_output.find("промахнул"), std::string::npos);
+}
+
+class MSDP_ZoneEvents : public MSDP_Events {
+protected:
+	void SetUp() override {
+		viewer = std::make_shared<Player>();
+		MSDP_Events::SetUp();
+		auto *room = world[viewer->in_room];
+		room->set_name("Площадь");
+		room->zone_rn = static_cast<ZoneRnum>(zone_table.size());
+		zone_table.emplace_back();
+		zone_table.back().name = "Город";
+		zone_table.back().vnum = 40;
+		auto *next = new RoomData();
+		next->vnum = 4008;
+		next->zone_rn = room->zone_rn;
+		next->light = 1;
+		world.push_back(next);
+		top_of_world = static_cast<RoomRnum>(world.size() - 1);
+		viewer->set_from_room(top_of_world);
+	}
+
+	void TearDown() override {
+		zone_table.pop_back();
+		MSDP_Events::TearDown();
+	}
+};
+
+class MSDP_Damage : public MSDP_ZoneEvents {
+protected:
+	CharData::shared_ptr attacker = std::make_shared<Player>();
+
+	static void SetUpTestSuite() {
+		affects::AffectsLoader().Load(parser_wrapper::DataNode("cfg/affects/affects.xml"));
+		affects::AffectMessagesLoader().Reload(parser_wrapper::DataNode("cfg/messages/ru/affect_msg.xml"));
+	}
+
+	void SetUp() override {
+		MSDP_ZoneEvents::SetUp();
+		zone_table.back().under_construction = true;
+		attacker->player_specials = std::make_shared<player_special_data>();
+		attacker->in_room = viewer->in_room;
+		attacker->set_name("Воин");
+		attacker->set_pad(grammar::ECase::kGen, "воина");
+		world[viewer->in_room]->people.push_back(attacker.get());
+		viewer->set_class(ECharClass::kMagus);
+		for (auto *ch : {viewer.get(), attacker.get()}) {
+			ch->set_level(10);
+			ch->set_max_hit(500);
+			ch->set_hit(500);
+			ch->SetPosition(EPosition::kFight);
+		}
+		viewer->SetEnemy(attacker.get());
+		attacker->SetEnemy(viewer.get());
+		Command("REPORT", "COMBAT_EVENT");
+	}
+
+	void TearDown() override {
+		attacker->SetEnemy(nullptr);
+		viewer->SetEnemy(nullptr);
+		world[viewer->in_room]->people.remove(attacker.get());
+		attacker->in_room = kNowhere;
+		viewer->affected.clear();
+		MSDP_ZoneEvents::TearDown();
+	}
+
+	void Protect(EAffect type) {
+		auto effect = std::make_shared<Affect<EApply>>();
+		effect->affect_type = type;
+		effect->duration = 10;
+		viewer->affected.push_back(effect);
+		AFF_FLAGS(viewer.get()).set(type);
+	}
+
+	int Hit(CharData *source, int amount, fight::DmgType type) {
+		Damage hit(SimpleDmg(fight::EDamageSource::kSuffering), amount, type);
+		hit.SilenceGenericMsg();
+		descriptor.pending_output.clear();
+		return hit.Process(source, viewer.get());
+	}
+};
+
+TEST_F(MSDP_Damage, AirShieldReportsOnlyTheVictimsLine) {
+	Protect(EAffect::kAirShield);
+	const int damage = Hit(attacker.get(), 100, fight::kPhysDmg);
+	EXPECT_GE(damage, 50);
+	EXPECT_LE(damage, 70);
+	EXPECT_EQ(viewer->get_hit(), 500 - damage);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2COMBAT\1TEXT\2Воздушный щит смягчил удар"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
+
+TEST_F(MSDP_Damage, VeilPaysForIncomingDamageAndStopsWhenManaRunsOut) {
+	Protect(EAffect::kNavVeil);
+	viewer->mem_queue.stored = 40;
+	EXPECT_EQ(Hit(attacker.get(), 10, fight::kPhysDmg), 2);
+	EXPECT_EQ(viewer->mem_queue.stored, 0);
+	EXPECT_NE(descriptor.pending_output.find("Вуаль Нави поглотила часть удара"), std::string::npos);
+	EXPECT_EQ(Hit(attacker.get(), 10, fight::kPhysDmg), 10);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_EQ(viewer->get_hit(), 488);
+}
+
+TEST_F(MSDP_Damage, SelfDamageSpendsRemainingManaAndOnlyNotifiesTheBearer) {
+	Protect(EAffect::kNavVeil);
+	viewer->mem_queue.stored = 15;
+	EXPECT_EQ(Hit(viewer.get(), 10, fight::kPhysDmg), 7);
+	EXPECT_EQ(viewer->mem_queue.stored, 0);
+	EXPECT_NE(descriptor.pending_output.find("Вуаль Нави поглотила часть удара"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
+
+TEST_F(MSDP_Damage, MagicMirrorDoesNotReflectSelfDamage)
+{
+	Protect(EAffect::kMagicGlass);
+	EXPECT_EQ(Hit(viewer.get(), 100, fight::kMagicDmg), 100);
+	EXPECT_EQ(viewer->get_hit(), 400);
+	EXPECT_EQ(attacker->get_hit(), 500);
+	EXPECT_EQ(descriptor.msdp_event_id, 0u);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+TEST_F(MSDP_Damage, MagicMirrorNarratesOneReflectedHit) {
+	Protect(EAffect::kMagicGlass);
+	EXPECT_EQ(Hit(attacker.get(), 100, fight::kMagicDmg), 100);
+	EXPECT_EQ(attacker->get_hit(), 494);
+	EXPECT_EQ(viewer->get_hit(), 400);
+	EXPECT_NE(descriptor.pending_output.find("Ваше магическое зеркало отразило"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
+
+TEST_F(MSDP_Damage, AffectDamageUsesVictimLineOnceAndActorLineForSelfDamage) {
+	Damage tick(SimpleDmg(fight::EDamageSource::kSuffering), 5, fight::kUndefDmg);
+	tick.aff_msg_char_ = "Сила уходит.";
+	tick.aff_msg_vict_ = "Мороз обжигает вас.";
+	tick.aff_msg_room_ = "В воздухе кружится иней.";
+	auto self = tick;
+	EXPECT_EQ(tick.Process(attacker.get(), viewer.get()), 5);
+	EXPECT_NE(descriptor.pending_output.find("Мороз обжигает вас."), std::string::npos);
+	descriptor.pending_output.clear();
+	EXPECT_EQ(self.Process(viewer.get(), viewer.get()), 5);
+	EXPECT_NE(descriptor.pending_output.find("Сила уходит."), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("Мороз"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 2u);
+}
+
+TEST_F(MSDP_ZoneEvents, MapOmitsRemovedEntranceAndExitTogether) {
+	viewer->set_from_room(viewer->in_room);
+	EXPECT_TRUE(Command("SEND", "ROOM").empty());
+	zone_table.back().name.clear();
+	auto exit = std::make_shared<ExitData>();
+	world[viewer->in_room]->dir_option[EDirection::kEast] = exit;
+	world.push_back(nullptr);
+	++top_of_world;
+	for (auto missing : {top_of_world, top_of_world + 1, RoomRnum{kNowhere}}) {
+		exit->to_room(missing);
+		viewer->set_from_room(missing);
+		const auto map = Command("SEND", "ROOM");
+		EXPECT_NE(map.find("VNUM\2" "4007\1"), std::string::npos);
+		EXPECT_EQ(map.find("FROM_ROOM"), std::string::npos);
+		EXPECT_EQ(map.find("FROM_DIRECTION"), std::string::npos);
+		EXPECT_NE(map.find("AREA\2\1"), std::string::npos);
+		EXPECT_NE(map.find("EXITS\2\3\4"), std::string::npos);
+	}
+}
+
+TEST_F(MSDP_ZoneEvents, RoomWithNoZoneOrNumberDoesNotSendBrokenMap) {
+	auto *room = world[viewer->in_room];
+	const auto zone = room->zone_rn;
+	room->zone_rn = -1;
+	EXPECT_TRUE(Command("SEND", "ROOM").empty());
+	Command("REPORT", "GAME_EVENT");
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Площадь");
+	EXPECT_NE(descriptor.pending_output.find("ROOM_ID\2" "4007"), std::string::npos);
+	room->zone_rn = zone;
+	room->vnum = kNowhere;
+	EXPECT_TRUE(Command("SEND", "ROOM").empty());
+	EXPECT_NE(Snapshot().find("ROOM_ID\2\1"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, SleepingViewerCannotLocateSpeakerFromEventsOrSnapshot) {
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "GAME_EVENT");
+	viewer->SetPosition(EPosition::kSleep);
+	msdp::SendGame(viewer.get(), msdp::Category::kTell, "Привет", npc.get());
+	EXPECT_NE(descriptor.pending_output.find("TEXT\2Привет"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("ROOM_ID"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("SOURCE_ID"), std::string::npos);
+	EXPECT_NE(Snapshot().find("VISIBLE\2" "0\1ROOM_ID\2\1"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, DisabledOrSwitchedDescriptorKeepsTextWithoutConsumingEvents) {
+	Command("REPORT", "GAME_EVENT");
+	descriptor.character = npc;
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Первое.");
+	descriptor.character = viewer;
+	descriptor.msdp_support(false);
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Второе.");
+	EXPECT_EQ(std::string(descriptor.output), "Первое.Второе.");
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_EQ(descriptor.msdp_event_id, 0u);
+	EXPECT_EQ(descriptor.msdp_event_seq, 0u);
+}
+
+TEST_F(MSDP_Events, InvisibleTellHasNeitherNameNorLocation) {
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "GAME_EVENT");
+	CharData sender;
+	sender.player_specials = std::make_shared<player_special_data>();
+	sender.set_name("Посланец");
+	sender.in_room = viewer->in_room;
+	AFF_FLAGS(&sender).set(EAffect::kInvisible);
+	std::string words = "Слышишь меня?";
+	perform_tell(&sender, viewer.get(), words.data());
+	sender.in_room = kNowhere;
+	const auto &out = descriptor.pending_output;
+	EXPECT_NE(out.find("CATEGORY\2TELL\1TEXT\2Кто-то сказал вам"), std::string::npos);
+	EXPECT_NE(out.find(words), std::string::npos);
+	EXPECT_EQ(out.find("Посланец"), std::string::npos);
+	EXPECT_EQ(out.find("SOURCE_ID"), std::string::npos);
+	EXPECT_EQ(out.find("ROOM_ID"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, PreviouslyIssuedIdRequiresAVisibleLiveCharacter) {
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "GAME_EVENT");
+	const auto &ids = descriptor.msdp_view_ids;
+	const auto room = viewer->in_room;
+	const auto id = std::string(ids.current_id(viewer.get(), room, npc.get()));
+	ASSERT_FALSE(id.empty());
+	const auto target = "@" + id;
+	EXPECT_FALSE(ids.matches(nullptr, room, npc.get(), target));
+	EXPECT_FALSE(ids.matches(viewer.get(), room, npc.get(), id));
+	EXPECT_FALSE(msdp::MatchesViewTarget(viewer.get(), static_cast<CharData *>(nullptr), target));
+	auto check = [&](bool allowed) {
+		EXPECT_EQ(msdp::MatchesViewTarget(viewer.get(), npc.get(), target), allowed);
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Шорох", npc.get());
+		EXPECT_EQ(descriptor.pending_output.find("SOURCE_ID\2" + id + "\4") != std::string::npos, allowed);
+	};
+	check(true);
+	viewer->SetPosition(EPosition::kSleep);
+	check(false);
+	viewer->SetPosition(EPosition::kStand);
+	AFF_FLAGS(viewer.get()).set(EAffect::kBlind);
+	check(false);
+	AFF_FLAGS(viewer.get()).unset(EAffect::kBlind);
+	const auto race = GET_RACE(npc.get());
+	npc->set_race(ENpcRace::kConstruct);
+	check(false);
+	npc->set_race(race);
+	npc->set_purged(true);
+	check(false);
+	npc->set_purged(false);
+	check(true);
+}
+
+TEST_F(MSDP_ZoneEvents, SourceMustStillBelongToTheRecipientsCurrentSnapshot) {
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "GAME_EVENT");
+	auto speaks = [&]() {
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Голос", npc.get());
+		return descriptor.pending_output.find("SOURCE_ID") != std::string::npos;
+	};
+	EXPECT_TRUE(speaks());
+	npc->in_room = top_of_world;
+	EXPECT_FALSE(speaks());
+	auto &people = world[viewer->in_room]->people;
+	people.remove(npc.get());
+	people.remove(viewer.get());
+	viewer->in_room = top_of_world;
+	world[top_of_world]->people = {viewer.get(), npc.get()};
+	EXPECT_FALSE(speaks());
+	descriptor.msdp_update_room_view();
+	EXPECT_TRUE(speaks());
+	descriptor.msdp_view_ids.begin(msdp::ViewIds::Scope::kRoom);
+	EXPECT_FALSE(speaks());
+	descriptor.msdp_view_ids.finish(msdp::ViewIds::Scope::kRoom);
+	EXPECT_FALSE(speaks());
+}
+
+TEST_F(MSDP_Events, WrappedActOnlyIdentifiesAnExplicitSpeaker) {
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "GAME_EVENT");
+	viewer->player_specials->saved.stringLength = 12;
+	auto hear = [&](const char *line) {
+		descriptor.pending_output.clear();
+		act(line, false, npc.get(), nullptr, viewer.get(), kToVict, "", msdp::Category::kSpeech);
+		EXPECT_NE(descriptor.pending_output.find("\r\n"), std::string::npos);
+		return descriptor.pending_output;
+	};
+	EXPECT_EQ(hear("В лесу раздался громкий вой.").find("SOURCE_ID"), std::string::npos);
+	EXPECT_NE(hear("$n громко завыл в лесу.").find("SOURCE_ID\2" "1"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, EscapesAreRemovedWithoutLosingAdjacentText) {
+	Command("REPORT", "GAME_EVENT");
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "До\033[31m\033[1m и после\033[0m\033");
+	EXPECT_NE(descriptor.pending_output.find("TEXT\2До и после\1"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find('\033'), std::string::npos);
+}
+
+TEST_F(MSDP_ZoneEvents, WaterActivityMatchesLookAndFlightTakesPrecedence) {
+	auto *room = world[viewer->in_room];
+	npc->SetPosition(EPosition::kStand);
+	Command("REPORT", "GAME_EVENT");
+	for (auto sector : {ESector::kWaterSwim, ESector::kWaterNoswim}) {
+		room->sector_type = sector;
+		descriptor.pending_output.clear();
+		sight::list_char_to_char(room->people, viewer.get());
+		EXPECT_NE(descriptor.pending_output.find("плавает здесь"), std::string::npos);
+		EXPECT_NE(Snapshot().find("ACTIVITY\2SWIMMING"), std::string::npos);
+	}
+	AFF_FLAGS(npc.get()).set(EAffect::kFly);
+	EXPECT_NE(Snapshot().find("ACTIVITY\2FLYING"), std::string::npos);
+	npc->SetPosition(EPosition::kSleep);
+	EXPECT_EQ(Snapshot().find("ACTIVITY\2FLYING"), std::string::npos);
+}
+
+TEST_F(MSDP_ZoneEvents, MapAndSnapshotAgreeOnRoomEntranceAndExitInCopiedZone) {
+	zone_table.back().copy_from_zone = 72;
+	auto exit = std::make_shared<ExitData>();
+	exit->to_room(viewer->get_from_room());
+	world[viewer->in_room]->dir_option[EDirection::kEast] = exit;
+	const auto map = Command("SEND", "ROOM");
+	EXPECT_NE(map.find("VNUM\2" "7207\1"), std::string::npos);
+	EXPECT_NE(map.find("FROM_ROOM\2" "7208\1"), std::string::npos);
+	EXPECT_NE(map.find("FROM_DIRECTION\2e"), std::string::npos);
+	EXPECT_NE(map.find("EXITS\2\3\1e\2" "7208"), std::string::npos);
+	EXPECT_NE(Snapshot().find("ROOM_ID\2" "7207\1"), std::string::npos);
+	viewer->set_from_room(kNowhere);
+	EXPECT_EQ(Command("SEND", "ROOM").find("FROM_ROOM"), std::string::npos);
+}
+
+TEST_F(MSDP_ZoneEvents, LookSendsDescriptionOnlyWhenTextWouldBeShown) {
+	Command("REPORT", "GAME_EVENT");
+	viewer->SetFlag(EPrf::kBrief);
+	sight::look_at_room(viewer.get(), 0);
+	EXPECT_EQ(descriptor.pending_output.find("Forest"), std::string::npos);
+	descriptor.pending_output.clear();
+	sight::look_at_room(viewer.get(), 1);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2ROOM\1TEXT\2Forest"), std::string::npos);
+	EXPECT_EQ(std::string(descriptor.output).find("Forest"), std::string::npos);
+}
+
+TEST_F(MSDP_ZoneEvents, ArenaSpectatorGetsOnlyRoomMessageWithoutActorId) {
+	auto *arena = world[viewer->in_room];
+	auto *stands = world[top_of_world];
+	arena->set_flag(ERoomFlag::kArena);
+	arena->set_flag(ERoomFlag::kArenaSend);
+	stands->set_flag(ERoomFlag::kTribune);
+	arena->people.remove(viewer.get());
+	stands->people.push_back(viewer.get());
+	viewer->in_room = top_of_world;
+	auto *corridor = new RoomData();
+	corridor->vnum = 4009;
+	world.push_back(corridor);
+	++top_of_world;
+	auto *border = new RoomData();
+	border->vnum = 4100;
+	world.push_back(border);
+	++top_of_world;
+	Command("REPORT", "COMBAT_EVENT");
+	viewer->player_specials->saved.stringLength = 12;
+	act("$n ударил по щиту.", false, npc.get(), nullptr, nullptr, kToRoom | kToArenaListen, "", msdp::Category::kCombat);
+	EXPECT_NE(descriptor.pending_output.find("ударил"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("щиту"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("\r\n"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("SOURCE_ID"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
+
+TEST_F(MSDP_ZoneEvents, KillRewardDistinguishesOnePointFromSeveral) {
+	zone_table.back().under_construction = true;
+	IndexData index(4001);
+	index.zone = -1;
+	auto *saved = mob_index;
+	CharData victim;
+	victim.SetNpcAttribute(true);
+	victim.SetFlag(EMobFlag::kNpc);
+	victim.player_specials = player_special_data::s_for_mobiles;
+	victim.in_room = viewer->in_room;
+	mob_index = &index;
+	victim.set_rnum(0);
+	victim.SetFlag(ENpcFlag::kIgnoreRareKill);
+	viewer->set_level(kLvlImmortal + 1);
+	Command("REPORT", "REWARD_EVENT");
+	victim.set_exp(1);
+	experience::perform_group_gain(viewer.get(), &victim, 1, 100);
+	EXPECT_NE(descriptor.pending_output.find("маленькую единичку"), std::string::npos);
+	descriptor.pending_output.clear();
+	victim.set_exp(50);
+	experience::perform_group_gain(viewer.get(), &victim, 1, 100);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2REWARD\1TEXT\2Ваш опыт повысился на "), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 2u);
+	EXPECT_EQ(viewer->get_exp(), 0);
+	victim.set_rnum(kNobody);
+	victim.in_room = kNowhere;
+	mob_index = saved;
+}
+
+TEST_F(MSDP_Events, ReconnectingRestoresSnapshotWithoutRetainingOldAddresses) {
+	Command("REPORT", "ROOM_VIEW");
+	ASSERT_FALSE(descriptor.msdp_view_ids.current_id(viewer.get(), viewer->in_room, npc.get()).empty());
+	descriptor.pending_output.clear();
+	descriptor.character.reset();
+	descriptor.msdp_update_room_view();
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_TRUE(descriptor.msdp_view_ids.current_id(viewer.get(), viewer->in_room, npc.get()).empty());
+	descriptor.character = viewer;
+	descriptor.msdp_update_room_view();
+	EXPECT_NE(descriptor.pending_output.find("ROOM_VIEW"), std::string::npos);
+
+	// В пустой комнате новый номер моба не скроет пропуск снимка при возврате из меню.
+	world[viewer->in_room]->people.remove(npc.get());
+	descriptor.msdp_update_room_view();
+	const auto revision = descriptor.msdp_room.revision;
+	descriptor.pending_output.clear();
+	descriptor.state = EConState::kMenu;
+	descriptor.msdp_update_room_view();
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	descriptor.state = EConState::kPlaying;
+	descriptor.msdp_update_room_view();
+	EXPECT_NE(descriptor.pending_output.find("ROOM_VIEW"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_room.revision, revision);
+}
+
+TEST_F(MSDP_Events, WrappedSpeechKeepsCategoryAndSelfEcho) {
+	Command("REPORT", "GAME_EVENT");
+	viewer->player_specials->saved.stringLength = 16;
+	std::string words = "Один два три четыре пять шесть";
+	do_say(npc.get(), words.data(), 0, 0);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2SPEECH\1"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("\r\n"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find(words), std::string::npos);
+	descriptor.pending_output.clear();
+	do_say(viewer.get(), words.data(), 0, 0);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2SPEECH\1TEXT\2Вы сказали"), std::string::npos);
+	EXPECT_EQ(descriptor.bufptr, 0);
+}
+
+TEST_F(MSDP_Events, SensorMessagesRespectDetectionAndHolyLight) {
+	Command("REPORT", "GAME_EVENT");
+	auto arrive = [&]() {
+		descriptor.pending_output.clear();
+		act("Кто-то появился.", false, npc.get(), nullptr, nullptr, kToRoomSensors, "", msdp::Category::kRoom);
+		return descriptor.pending_output;
+	};
+	EXPECT_TRUE(arrive().empty());
+	AFF_FLAGS(viewer.get()).set(EAffect::kDetectLife);
+	EXPECT_NE(arrive().find("Кто-то"), std::string::npos);
+	viewer->SetFlag(EPrf::kHolylight);
+	EXPECT_NE(arrive().find("CATEGORY\2ROOM\1TEXT\2Wolf"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, RemoteTellsAndMissingMessagesDoNotLeakLocationOrConsumeNumbers) {
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "GAME_EVENT");
+	msdp::SendGame(nullptr, msdp::Category::kTell, "Нет адресата");
+	msdp::SendGame(npc.get(), msdp::Category::kTell, "Нет связи");
+	msdp::SendGame(viewer.get(), msdp::Category::kTell, nullptr);
+	msdp::SendGame(viewer.get(), msdp::Category::kTell, "");
+	EXPECT_EQ(descriptor.msdp_event_id, 0u);
+	npc->in_room = kNowhere;
+	msdp::SendGame(viewer.get(), msdp::Category::kTell, "\033[31mВесть\033[0m", npc.get());
+	EXPECT_NE(descriptor.pending_output.find("TEXT\2Весть\4"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("ROOM_ID"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("SOURCE_ID"), std::string::npos);
+	descriptor.pending_output.clear();
+	msdp::SendGame(viewer.get(), msdp::Category::kTell, "Ответ", viewer.get());
+	EXPECT_NE(descriptor.pending_output.find("SOURCE_ID\2" "0\4"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, ShieldLinesReachOnlyTheirIntendedRecipient) {
+	Command("REPORT", "COMBAT_EVENT");
+	auto hit = [&](CharData *attacker, CharData *victim) {
+		descriptor.pending_output.clear();
+		EXPECT_TRUE(SendDamageMessages(attacker, victim, "Нападение.", "Защита.", "Искры.", kToNoBriefShields));
+		return descriptor.pending_output;
+	};
+	EXPECT_NE(hit(viewer.get(), npc.get()).find("Нападение."), std::string::npos);
+	EXPECT_NE(hit(npc.get(), viewer.get()).find("Защита."), std::string::npos);
+	EXPECT_NE(hit(npc.get(), npc.get()).find("Искры."), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 3u);
+	viewer->SetFlag(EPrf::kBriefShields);
+	EXPECT_TRUE(hit(npc.get(), viewer.get()).empty());
+	EXPECT_TRUE(hit(viewer.get(), npc.get()).empty());
+	EXPECT_TRUE(hit(npc.get(), npc.get()).empty());
+	EXPECT_FALSE(SendDamageMessages(npc.get(), viewer.get(), "", "", "", 0));
+	EXPECT_TRUE(SendDamageMessages(npc.get(), viewer.get(), "", "Защита.", "", kToNoBriefShields));
+	EXPECT_TRUE(SendDamageMessages(npc.get(), npc.get(), "", "", "Искры.", kToNoBriefShields));
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_TRUE(SendDamageMessages(viewer.get(), viewer.get(), "Поглощение.", "", "", 0));
+	EXPECT_NE(descriptor.pending_output.find("Поглощение."), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 4u);
+}
+
+TEST_F(MSDP_Events, SkillHitsWithAndWithoutAWeaponProduceCombatEvents) {
+	skills::SkillMessagesLoader().Reload(parser_wrapper::DataNode(std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/messages/ru/skill_msg.xml"));
+	Command("REPORT", "COMBAT_EVENT");
+	ObjData blade{CObjectPrototype(4001)};
+	blade.set_PName(grammar::ECase::kAcc, "кинжал");
+	npc->set_pad(grammar::ECase::kGen, "волка");
+	npc->set_pad(grammar::ECase::kAcc, "волка");
+	blade.set_worn_by(viewer.get());
+	GET_EQ(viewer.get(), EEquipPos::kWield) = &blade;
+	EXPECT_TRUE(SendSkillMessages(5, viewer.get(), npc.get(), ESkill::kBackstab));
+	GET_EQ(viewer.get(), EEquipPos::kWield) = nullptr;
+	blade.set_worn_by(nullptr);
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2COMBAT"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("волка"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("$o"), std::string::npos);
+	descriptor.pending_output.clear();
+	EXPECT_TRUE(SendSkillMessages(5, viewer.get(), npc.get(), ESkill::kKick));
+	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2COMBAT"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("пнули волка"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("{intensity}"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 2u);
+}
 
 TEST(TradeView, NumberSelectsOnlyTheDisplayedPrimaryCopy) {
 	msdp::TradeSnapshot list;
