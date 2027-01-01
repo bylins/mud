@@ -9,6 +9,7 @@ class ObjData;
 namespace auto_bag {
 void SetMode(CharData *ch, std::string label);
 void Refresh(CharData *ch);
+bool IsBag(ObjData *obj);
 bool IsOpenBagOf(CharData *ch, ObjData *bag);
 ObjData *FindOpenBag(CharData *ch, const std::string &name);
 

@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 class CharData;
 class ObjData;
@@ -57,13 +58,31 @@ class CharacterViewLimit {
 // remembers NPC numbers, never permissions or strong references to mobs.
 class ViewIds {
  public:
-	enum class Scope { kRoom, kInspection, kInventory };
+	enum class Scope { kRoom, kInspection, kInventory, kBags };
 
 	// Keep recognizing stale selectors after a room change or unsubscribe.
 	// A plain text connection never issues IDs and keeps the old name parser.
 	bool has_issued_ids() const { return next_ != 1; }
 
+	// Cached wire snapshots belong to this observer and room, just like the IDs in them.
+	// Compare the visible inputs before building and encoding unchanged packets.
+	struct ItemState {
+		std::string id, parent, name, aliases, label;
+		std::string_view kind, state;
+		int slot, weight;
+		bool stacked, bag;
+		bool operator==(const ItemState &) const = default;
+	};
+	std::vector<ItemState> items;
+	int encoding = -1;
+	std::string inventory;
+	std::unordered_map<std::string, std::string> bags;
+
 	void leave_room() {
+		items.clear();
+		encoding = -1;
+		inventory.clear();
+		bags.clear();
 		entries_.clear();
 		room_ = -1;
 	}
@@ -82,10 +101,12 @@ class ViewIds {
 			}
 		}
 	}
-	void finish(Scope scope) {
-		std::erase_if(entries_, [scope](const auto &pair) {
-			return pair.second.scope == scope && !pair.second.seen;
-		});
+	void finish(Scope scope);
+	void forget_bags() {
+		items.clear();
+		encoding = -1;
+		bags.clear();
+		std::erase_if(entries_, [](const auto &pair) { return pair.second.scope == Scope::kBags; });
 	}
 	// Membership check only. The caller walks the command's ordinary
 	// candidates. Looking up an ID must never issue or renew it.
@@ -108,6 +129,7 @@ class ViewIds {
 		Scope scope;
 		bool seen;
 		bool tracked;
+		std::weak_ptr<ObjData> item;
 	};
 	std::string token(const void *key, const std::shared_ptr<const void> &owner, Scope scope, std::uint64_t remembered = 0);
 	struct RememberedMob {

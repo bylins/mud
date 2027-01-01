@@ -10,6 +10,7 @@
 class CharData;        // to avoid inclusion of "char.hpp"
 
 namespace msdp {
+void UpdateItems(DescriptorData *descriptor);
 Variable::shared_ptr CharacterView(DescriptorData *descriptor, const std::string &id);
 
 class AbstractReporter {

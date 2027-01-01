@@ -29,11 +29,6 @@ std::string Key(std::string name) {
 	return name;
 }
 
-bool IsBag(ObjData *obj) {
-	return obj->get_type() == EObjType::kContainer && !IS_CORPSE(obj) && !system_obj::is_purse(obj)
-		&& !Clan::is_clan_chest(obj) && !ClanSystem::is_ingr_chest(obj) && !Depot::is_depot(obj);
-}
-
 bool Closed(ObjData *bag) {
 	return IS_SET(GET_OBJ_VAL(bag, 1), EContainerFlag::kShutted);
 }
@@ -154,6 +149,11 @@ void SetMode(CharData *ch, std::string label) {
 	pc.auto_bag_state = found.state;
 	SendMsgToChar(fmt::format("Автосумка «{}» {}.{}\r\n", pc.auto_bag_label, Reason(found.state),
 		found.state == State::kReady ? "" : " Добыча пойдет в инвентарь, если там есть место."), ch);
+}
+
+bool IsBag(ObjData *obj) {
+	return obj->get_type() == EObjType::kContainer && !IS_CORPSE(obj) && !system_obj::is_purse(obj)
+		&& !Clan::is_clan_chest(obj) && !ClanSystem::is_ingr_chest(obj) && !Depot::is_depot(obj);
 }
 
 bool IsOpenBagOf(CharData *ch, ObjData *bag) {

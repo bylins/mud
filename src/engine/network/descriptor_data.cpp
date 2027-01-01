@@ -161,13 +161,19 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 	m_msdp_requested_report.insert(name);
 	if (name == msdp::constants::ROOM_VIEW) {
 		msdp_update_room_view();
-	} else if (name == msdp::constants::INVENTORY_VIEW) {
-		msdp_report(name);
+	} else if (name == msdp::constants::INVENTORY_VIEW || name == msdp::constants::CONTAINER_VIEW) {
+		msdp_update_items();
 	}
 }
 
 void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	m_msdp_requested_report.erase(name);
+	if (name == msdp::constants::INVENTORY_VIEW) {
+		msdp_view_ids.inventory.clear();
+	}
+	if (name == msdp::constants::INVENTORY_VIEW || name == msdp::constants::CONTAINER_VIEW) {
+		msdp_view_ids.forget_bags();
+	}
 	if (name == msdp::constants::TRADE_VIEW) {
 		msdp_trade = {};
 	}
@@ -178,6 +184,18 @@ void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	if (name == msdp::constants::ROOM_VIEW) {
 		m_msdp_last_room_view.clear();
 	}
+}
+
+void DescriptorData::msdp_update_items() {
+	if (!m_msdp_support || !msdp_need_report(msdp::constants::INVENTORY_VIEW)) {
+		return;
+	}
+	if (state != EConState::kPlaying || !character || character->desc != this || character->in_room == kNowhere) {
+		msdp_view_ids.reset();
+		return;
+	}
+	msdp_view_ids.observe(character.get(), character->in_room);
+	msdp::UpdateItems(this);
 }
 
 void DescriptorData::msdp_update_room_view() {

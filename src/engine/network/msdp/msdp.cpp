@@ -314,7 +314,14 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 		return;
 	}
 
-	sender.send(reporter);
+	if (name == constants::INVENTORY_VIEW && d->msdp_subscribed(name)) {
+		// Explicit SEND and text commands force a reply and refresh the comparison baseline.
+		d->msdp_view_ids.encoding = -1;
+		d->msdp_view_ids.inventory.clear();
+		sender.send_if_changed(reporter, d->msdp_view_ids.inventory);
+	} else {
+		sender.send(reporter);
+	}
 }
 
 Report report;
