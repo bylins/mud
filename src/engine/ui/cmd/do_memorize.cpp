@@ -40,15 +40,16 @@ int NextMemorizationSeconds(CharData* ch, int gain)
 	return std::max(0, 1 + cost - ch->mem_queue.stored) * 60 / gain;
 }
 
-void do_memorize(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
-	if (!argument || !(*argument)) {
+void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
+{
+	std::string arg_str(argument ? argument : "");
+	utils::Trim(arg_str);
+	if (arg_str.empty())
+	{
 		show_wizdom(ch, 0x07);
 		return;
 	}
-	std::string option(argument);
-	utils::Trim(option);
-	native_text::to_lower(option);
-	if (option == "очередь" || option == "queue")
+	if (native_text::compare_ci(arg_str, "очередь") == 0 || native_text::compare_ci(arg_str, "queue") == 0)
 	{
 		const auto order = MemorizationOrder(ch);
 		std::string out = order.empty() ? "Вы ничего не запоминаете.\r\n" : "Порядок заучивания:\r\n";
@@ -63,11 +64,6 @@ void do_memorize(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		SendMsgToChar("Господи, хоть ты не подкалывай!\r\n", ch);
 		return;
 	}
-	if (!*argument) {
-		SendMsgToChar("Какое заклинание вы хотите заучить?\r\n", ch);
-		return;
-	}
-	std::string arg_str(argument);
 	auto quote1 = arg_str.find_first_of("'*!");
 	if (quote1 == std::string::npos) {
 		SendMsgToChar("Название заклинания должно быть заключено в символы : * или !\r\n", ch);

@@ -38,15 +38,14 @@ SpellBlock VisibleSpellBlock(CharData* ch, ESpell id)
 static void ShowSpellBlocks(CharData* ch)
 {
 	std::string out = "Видимые ограничения на колдовство:\r\n";
-	for (const auto& spell : MUD::Spells())
+	for (auto id = ESpell::kFirst; id <= ESpell::kLast; ++id)
 	{
-		const auto id = spell.GetId();
 		if (!IS_SET(GET_SPELL_TYPE(ch, id), ESpellType::kKnow | ESpellType::kTemp)
 			|| GetSpellListing(ch, id, false) == SpellListing::kHidden)
 		{
 			continue;
 		}
-		out += spell.GetCName();
+		out += MUD::Spell(id).GetCName();
 		switch (VisibleSpellBlock(ch, id))
 		{
 			case SpellBlock::kPosition: out += " — неподходящее положение"; break;
@@ -67,8 +66,9 @@ void DoSpells(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
 	}
 	std::string option(argument);
 	utils::Trim(option);
-	native_text::to_lower(option);
-	if ((option == "доступность" || option == "availability")
+	const bool availability = native_text::compare_ci(option, "доступность") == 0
+		|| native_text::compare_ci(option, "availability") == 0;
+	if (availability
 		&& !IS_MANA_CASTER(ch) && ch->GetPosition() >= EPosition::kRest)
 	{
 		ShowSpellBlocks(ch);
@@ -94,7 +94,12 @@ const char *GetSpellColor(ESpell spell_id) {
 // Без рун заклинание видно только в «заклинания все».
 SpellListing GetSpellListing(CharData* ch, ESpell id, bool all)
 {
-	if ((!all && !GET_SPELL_TYPE(ch, id)) || MUD::Spell(id).IsInvalid() || MUD::Spell(id).IsFlagged(kMagWarcry))
+	if (!all && !GET_SPELL_TYPE(ch, id))
+	{
+		return SpellListing::kHidden;
+	}
+	const auto& spell = MUD::Spell(id);
+	if (spell.IsInvalid() || spell.IsFlagged(kMagWarcry))
 	{
 		return SpellListing::kHidden;
 	}
@@ -138,9 +143,8 @@ void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 
 	const auto& class_spells = MUD::Class(ch->GetClass()).spells;
 	const bool mana_caster = IS_MANA_CASTER(ch);
-	for (const auto& spl_info : MUD::Spells())
+	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id)
 	{
-		const auto spell_id = spl_info.GetId();
 		const auto listing = GetSpellListing(ch, spell_id, all);
 		if (listing == SpellListing::kHidden)
 		{
@@ -164,7 +168,7 @@ void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 			const auto cost = listing == SpellListing::kMissingRunes
 				? "+--------+" : fmt::format("<...{:4}.>", CalcSpellManacost(ch, spell_id));
 			const auto line = fmt::format("{}|{} {}{:<38}&n|", chars[slot_num] % 114 < 10 ? "\r\n" : "  ",
-				cost, GetSpellColor(spell_id), spl_info.GetCName());
+				cost, GetSpellColor(spell_id), MUD::Spell(spell_id).GetCName());
 			strcpy(names[slot_num] + slots[slot_num], line.c_str());
 			slots[slot_num] += static_cast<int>(line.size());
 			chars[slot_num] += static_cast<int>(native_text::char_count(line));

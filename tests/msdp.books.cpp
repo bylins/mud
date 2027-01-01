@@ -16,6 +16,7 @@
 #include "engine/network/telnet.h"
 #include "engine/ui/cmd/do_memorize.h"
 #include "engine/ui/cmd/do_spells.h"
+#include "gameplay/abilities/timed_abilities.h"
 #include "gameplay/mechanics/magic_item.h"
 #include "gameplay/mechanics/rune_spells.h"
 #include "utils/parser_wrapper.h"
@@ -490,6 +491,165 @@ TEST_F(MSDP_Books, OnlyDisplaysKnownChargesAndCooldowns)
 	EXPECT_NE(Tick().find("NO_CHARGES"), std::string::npos);
 }
 
+TEST_F(MSDP_Books, DeferredSnapshotUsesLatestStateAfterTheLimitExpires)
+{
+	ASSERT_FALSE(Request("REPORT").empty());
+	for (int i = 0; i < 3; ++i)
+	{
+		ASSERT_FALSE(Request("SEND").empty());
+	}
+	desc.keytable = kCodePageWin;
+	EXPECT_TRUE(Tick().empty());
+	GET_SPELL_MEM(ch, cure) = 2;
+	EXPECT_TRUE(Tick().empty());
+	ASSERT_FALSE(Request("REPORT", "SKILLS").empty());
+	const auto later = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+	msdp::UpdateBooks(&desc, later);
+	const auto fresh = std::exchange(desc.pending_output, {});
+	EXPECT_NE(fresh.find("FULL\2" "1"), std::string::npos);
+	EXPECT_NE(fresh.find("CASTS_LEFT\2" "2"), std::string::npos);
+	EXPECT_EQ(fresh.find("SKILLS"), std::string::npos);
+	msdp::UpdateBooks(&desc, later);
+	EXPECT_TRUE(desc.pending_output.empty());
+}
+
+TEST_F(MSDP_Books, PreviewRoundsPartialMinutesAndDoesNotExpireTimers)
+{
+	const auto now = time(nullptr);
+	const auto feat = EFeat::kLightWalk;
+	const auto skill = ESkill::kWarcry;
+	const auto charges = PreviewSkillCharges(ch, skill, now);
+	const auto hours = SkillChargeHours(ch, skill);
+	ASSERT_GT(charges, 0);
+	ch->timed_feat[feat] = now + 61;
+	ch->timed_skill[skill] = now + hours * 60;
+	EXPECT_EQ(PreviewFeatTime(ch, feat, now), 2);
+	EXPECT_EQ(PreviewFeatTime(ch, feat, now + 1), 1);
+	EXPECT_EQ(PreviewFeatTime(ch, feat, now + 61), 0);
+	EXPECT_EQ(PreviewSkillCharges(ch, skill, now), charges - 1);
+	EXPECT_EQ(PreviewSkillCharges(ch, skill, now + hours * 60), charges);
+	EXPECT_EQ(PreviewSkillCharges(ch, ESkill::kPunch, now), 0);
+	EXPECT_EQ(SkillChargesLeft(ch, ESkill::kPunch), 0);
+	EXPECT_EQ(SkillChargesLeft(ch, skill), charges - 1);
+	EXPECT_EQ(ch->timed_feat.at(feat), now + 61);
+	EXPECT_EQ(ch->timed_skill.at(skill), now + hours * 60);
+	EXPECT_GT(IsTimedByFeat(ch, feat), 0);
+	EXPECT_GT(IsTimedBySkill(ch, skill), 0);
+	ch->timed_feat[feat] = now - 1;
+	ch->timed_skill[skill] = now - 1;
+	EXPECT_EQ(IsTimedByFeat(ch, feat), 0);
+	EXPECT_EQ(IsTimedBySkill(ch, skill), 0);
+	EXPECT_FALSE(ch->timed_feat.contains(feat));
+	EXPECT_FALSE(ch->timed_skill.contains(skill));
+	EXPECT_EQ(IsTimedByFeat(ch, feat), 0);
+	EXPECT_EQ(IsTimedBySkill(ch, skill), 0);
+	EXPECT_EQ(PreviewSkillCharges(ch, skill, now), charges);
+	EXPECT_TRUE(ch->timed_feat.empty());
+	EXPECT_TRUE(ch->timed_skill.empty());
+}
+
+TEST_F(MSDP_Books, ReadingSkillsLeavesExpiredTimersForTheGame)
+{
+	ch->set_class(ECharClass::kMagus);
+	ch->real_abils.Feats.set(to_underlying(EFeat::kLightWalk));
+	ch->real_abils.Feats.set(to_underlying(EFeat::kNavVeil));
+	SetSkill(ch, ESkill::kWarcry, 50);
+	const auto ready = Request("REPORT", "SKILLS");
+	ASSERT_NE(ready.find("CHARGES_LEFT\2" "4"), std::string::npos);
+	ASSERT_NE(ready.find("KIND\2SKILL"), std::string::npos);
+	const auto expired = time(nullptr) - 60;
+	ch->timed_feat[EFeat::kLightWalk] = expired;
+	ch->timed_feat[EFeat::kNavVeil] = expired;
+	ch->timed_skill[ESkill::kWarcry] = expired;
+	const auto feats = ch->timed_feat;
+	const auto skills = ch->timed_skill;
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_EQ(ch->timed_feat, feats);
+	EXPECT_EQ(ch->timed_skill, skills);
+	EXPECT_EQ(Request("SEND", "SKILLS"), ready);
+	EXPECT_EQ(ch->timed_feat, feats);
+	EXPECT_EQ(ch->timed_skill, skills);
+}
+
+TEST_F(MSDP_Books, ExpiringCooldownRestoresAvailabilityOnce)
+{
+	ch->real_abils.Feats.set(to_underlying(EFeat::kLightWalk));
+	ch->timed_feat[EFeat::kLightWalk] = time(nullptr) + 120;
+	const auto blocked = Request("REPORT", "SKILLS");
+	ASSERT_NE(blocked.find("COOLDOWN"), std::string::npos);
+	const auto expired = time(nullptr) - 1;
+	ch->timed_feat[EFeat::kLightWalk] = expired;
+	const auto ready = Tick();
+	EXPECT_NE(ready.find("FULL\2" "0"), std::string::npos);
+	EXPECT_NE(ready.find("KIND\2FEAT"), std::string::npos);
+	EXPECT_EQ(ready.find("COOLDOWN"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+	ASSERT_TRUE(ch->timed_feat.contains(EFeat::kLightWalk));
+	EXPECT_EQ(ch->timed_feat.at(EFeat::kLightWalk), expired);
+}
+
+TEST_F(MSDP_Books, ClassChangeRemovesOnlyTheFeatOutsideTheNewClass)
+{
+	ch->real_abils.Feats.set(to_underlying(EFeat::kNavVeil));
+	ch->real_abils.Feats.set(to_underlying(EFeat::kLightWalk));
+	ch->set_class(ECharClass::kMagus);
+	const auto veil = "KIND\2FEAT\1ID\2" + std::to_string(to_underlying(EFeat::kNavVeil));
+	const auto walk = "KIND\2FEAT\1ID\2" + std::to_string(to_underlying(EFeat::kLightWalk));
+	const auto first = Request("REPORT", "SKILLS");
+	ASSERT_NE(first.find(veil + "\1"), std::string::npos);
+	ASSERT_NE(first.find(walk + "\1"), std::string::npos);
+	ch->set_class(ECharClass::kSorcerer);
+	const auto change = Tick();
+	EXPECT_NE(change.find(veil + "\4"), std::string::npos);
+	EXPECT_EQ(change.find(walk + "\4"), std::string::npos);
+	EXPECT_TRUE(ch->HaveFeat(EFeat::kNavVeil));
+	ch->set_class(ECharClass::kMagus);
+	EXPECT_NE(Tick().find(veil + "\1"), std::string::npos);
+}
+
+TEST_F(MSDP_Books, ArenaGrantsUntrainedSkillUntilThePlayerLeaves)
+{
+	const auto punch = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(ESkill::kPunch));
+	ASSERT_EQ(Request("REPORT", "SKILLS").find(punch + "\1"), std::string::npos);
+	world[ch->in_room]->set_flag(ERoomFlag::kDominationArena);
+	const auto gained = Tick();
+	EXPECT_NE(gained.find(punch + "\1"), std::string::npos);
+	EXPECT_GT(GetSkill(ch, ESkill::kPunch), 0);
+	world[ch->in_room]->unset_flag(ERoomFlag::kDominationArena);
+	EXPECT_NE(Tick().find(punch + "\4"), std::string::npos);
+	EXPECT_EQ(GetSkill(ch, ESkill::kPunch), 0);
+}
+
+TEST_F(MSDP_Books, ImmortalMayReadQueueButCannotEnqueueSpells)
+{
+	ch->set_name("Стрибог");
+	ch->set_level(kLvlGreatGod);
+	char queue[] = " Очередь ";
+	do_memorize(ch, queue, 0, 0);
+	EXPECT_NE(std::string(desc.output).find("ничего не запоминаете"), std::string::npos);
+	const auto start = desc.bufptr;
+	auto spell = "'" + MUD::Spell(cure).GetName() + "'";
+	do_memorize(ch, spell.data(), 0, 0);
+	EXPECT_NE(std::string(desc.output + start).find("Господи"), std::string::npos);
+	EXPECT_TRUE(ch->mem_queue.Empty());
+}
+
+TEST_F(MSDP_Books, WhitespaceShowsCurrentMemoryWithoutChangingQueue)
+{
+	MemQ_remember(ch, cure);
+	const auto order = MemorizationOrder(ch);
+	char blank[] = " \t  ";
+	do_memorize(ch, blank, 0, 0);
+	const std::string text(desc.output);
+	EXPECT_NE(text.find("Вы запоминаете"), std::string::npos);
+	EXPECT_EQ(text.find("в символы"), std::string::npos);
+	EXPECT_EQ(MemorizationOrder(ch), order);
+	const auto start = desc.bufptr;
+	do_memorize(ch, nullptr, 0, 0);
+	EXPECT_NE(std::string(desc.output + start).find("Вы запоминаете"), std::string::npos);
+	EXPECT_EQ(MemorizationOrder(ch), order);
+}
+
 TEST_F(MSDP_Books, ReadingRuneBookDoesNotUseRunes)
 {
 	using Key = ObjVal::EValueKey;
@@ -548,7 +708,27 @@ TEST_F(MSDP_Books, ReadingRuneBookDoesNotUseRunes)
 	EXPECT_EQ(ready.find("CASTS_LEFT"), std::string::npos);
 	const auto before_ready = desc.bufptr;
 	DoSpells(ch, empty, 0, 0);
-	EXPECT_NE(std::string(desc.output + before_ready).find(MUD::Spell(cure).GetName()), std::string::npos);
+	const std::string visible(desc.output + before_ready);
+	EXPECT_NE(visible.find(MUD::Spell(cure).GetName()), std::string::npos);
+	EXPECT_EQ(visible.find("+--------+"), std::string::npos);
+	const auto cost = std::to_string(PreviewSpellManacost(ch, cure));
+	EXPECT_NE(visible.find(cost + ".>"), std::string::npos);
+	GET_SPELL_TYPE(ch, light) = ESpellType::kRunes;
+	MUD::RuneSpells()[light] = {{vnum + 1}, 1};
+	spell_create[light].runes = {{vnum + 1, -1, -1}, -1, 1};
+	const auto start = desc.bufptr;
+	DoSpells(ch, all, 0, 0);
+	const std::string mixed(desc.output + start);
+	const auto price = mixed.find(cost + ".>");
+	const auto known = mixed.find(MUD::Spell(cure).GetName());
+	const auto missing = mixed.find("+--------+");
+	const auto other = mixed.find(MUD::Spell(light).GetName());
+	EXPECT_LT(price, known);
+	EXPECT_LT(known, missing);
+	EXPECT_LT(missing, other);
+	EXPECT_NE(other, std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_EQ(Request("SEND").find(SpellId(light)), std::string::npos);
 	EXPECT_EQ(rune.GetValue(Key::kIngredientLastUse), 12);
 	EXPECT_EQ(unrelated.GetValue(Key::kIngredientLastUse), 0);
 	unrelated.set_next_content(nullptr);

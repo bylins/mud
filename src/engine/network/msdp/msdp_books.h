@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
 #include <string>
 
@@ -12,7 +13,7 @@ inline const std::string kSkills = "SKILLS";
 
 bool IsBook(const std::string& name) noexcept;
 void ResetBooks(DescriptorData* d);
-void UpdateBooks(DescriptorData* d);
+void UpdateBooks(DescriptorData* d, std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now());
 void UpdateBooksForPulse(DescriptorData* first, int pulse);
 void SendBook(DescriptorData* d, const std::string& name);
 void ForgetBook(DescriptorData* d, const std::string& name);

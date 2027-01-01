@@ -60,16 +60,38 @@ void ExpireTimedFeat(CharData *ch, EFeat feat) {
 	ch->timed_feat.erase(feat);
 }
 
+namespace {
+// Неполная минута тоже стоит одного игрового часа.
+int TimerHoursLeft(std::time_t until, std::time_t now)
+{
+	return until <= now ? 0 : static_cast<int>((until - now - 1) / 60 + 1);
+}
+
+template <typename Timers, typename Id>
+int PreviewTimer(const Timers& timers, Id id, std::time_t now)
+{
+	const auto it = timers.find(id);
+	return it == timers.end() ? 0 : TimerHoursLeft(it->second, now);
+}
+}  // namespace
+
+int PreviewFeatTime(const CharData* ch, EFeat feat, std::time_t now)
+{
+	return PreviewTimer(ch->timed_feat, feat, now);
+}
+
 int IsTimedByFeat(CharData *ch, EFeat feat) {
-	auto it = ch->timed_feat.find(feat);
-	if (it != ch->timed_feat.end()) {
-		if (it->second <= time(0)) {
-			ch->timed_feat.erase(it);
-			return 0;
-		}
-		return (it->second - time(0) - 1) / 60 + 1;
+	const auto it = ch->timed_feat.find(feat);
+	if (it == ch->timed_feat.end())
+	{
+		return 0;
 	}
-	return 0;
+	const int left = TimerHoursLeft(it->second, time(nullptr));
+	if (!left)
+	{
+		ch->timed_feat.erase(it);
+	}
+	return left;
 }
 
 /**
@@ -91,15 +113,17 @@ void ExpireTimedSkill(CharData *ch, ESkill skill) {
 }
 
 int IsTimedBySkill(CharData *ch, ESkill id) {
-	auto it = ch->timed_skill.find(id);
-	if (it != ch->timed_skill.end()) {
-		if (it->second <= time(0)) {
-			ch->timed_skill.erase(it);
-			return 0;
-		}
-		return (it->second - time(0) - 1) / 60 + 1;
+	const auto it = ch->timed_skill.find(id);
+	if (it == ch->timed_skill.end())
+	{
+		return 0;
 	}
-	return 0;
+	const int left = TimerHoursLeft(it->second, time(nullptr));
+	if (!left)
+	{
+		ch->timed_skill.erase(it);
+	}
+	return left;
 }
 
 namespace {
@@ -173,12 +197,24 @@ int SkillChargeHours(CharData *ch, ESkill skill) {
 	}
 }
 
-int SkillChargesLeft(CharData *ch, ESkill skill) {
+static int ChargesForHours(int per_use, int hours)
+{
+	return per_use > 0 ? std::max(0, kHoursPerDay - hours) / per_use : 0;
+}
+
+int PreviewSkillCharges(CharData* ch, ESkill skill, std::time_t now)
+{
+	return ChargesForHours(SkillChargeHours(ch, skill), PreviewTimer(ch->timed_skill, skill, now));
+}
+
+int SkillChargesLeft(CharData* ch, ESkill skill)
+{
 	const int per_use = SkillChargeHours(ch, skill);
-	if (per_use <= 0) {
+	if (per_use <= 0)
+	{
 		return 0;
 	}
-	return std::max(0, kHoursPerDay - IsTimedBySkill(ch, skill)) / per_use;
+	return ChargesForHours(per_use, IsTimedBySkill(ch, skill));
 }
 
 int RestoreSkillCharges(CharData *ch, ESkill skill, int count) {

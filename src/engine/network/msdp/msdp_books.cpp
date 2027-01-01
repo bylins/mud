@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
+#include <ctime>
 #include <string_view>
 #include <vector>
 
@@ -72,13 +73,13 @@ struct Subscription
 	BookCache cache;
 };
 
-void ReadSkills(CharData* ch, Snapshot& book)
+void ReadFeats(CharData* ch, Snapshot& book, std::time_t now)
 {
+	const auto& learned = ch->real_abils.Feats;
 	const auto& feats = MUD::Class(ch->GetClass()).feats;
-	for (const auto& feat : feats)
+	for (auto id = EFeat::kFirst; id <= EFeat::kLast; ++id)
 	{
-		const auto id = feat.GetId();
-		if (!ch->HaveFeat(id))
+		if (!learned[to_underlying(id)] || !feats.IsKnown(id))
 		{
 			continue;
 		}
@@ -90,19 +91,27 @@ void ReadSkills(CharData* ch, Snapshot& book)
 		auto& row = book.Add("FEAT", to_underlying(id), info.GetCName());
 		row.reason = CanUseFeat(ch, id) ? "NONE" : "REQUIREMENTS";
 		const auto* timer = info.GetTimer();
+		const int left = PreviewFeatTime(ch, id, now);
 		if (timer && timer->charges > 1)
 		{
-			row.charges = FeatChargesLeft(ch, id);
+			row.charges = timer->ChargesLeft(remort::GetRealRemort(ch), left);
 			if (!row.charges)
 			{
 				row.reason = "NO_CHARGES";
 			}
 		}
-		else if (info.IsTimed() && IsTimedByFeat(ch, id) > 0)
+		else if (info.IsTimed() && left > 0)
 		{
 			row.reason = "COOLDOWN";
 		}
 	}
+}
+
+void ReadSkills(CharData* ch, Snapshot& book)
+{
+	const auto now = std::time(nullptr);
+	ReadFeats(ch, book, now);
+	// На арене игроку доступны и те умения, которым он не обучался.
 	const bool show_hidden = privilege::IsImmortal(ch);
 	for (const auto& skill : MUD::Skills())
 	{
@@ -118,7 +127,7 @@ void ReadSkills(CharData* ch, Snapshot& book)
 			row.rank = level;
 			if (id == ESkill::kWarcry || id == ESkill::kTurnUndead)
 			{
-				row.charges = SkillChargesLeft(ch, id);
+				row.charges = PreviewSkillCharges(ch, id, now);
 				row.reason = row.charges ? "NONE" : "NO_CHARGES";
 			}
 		}
@@ -186,9 +195,8 @@ void ReadSpells(CharData* ch, Snapshot& book)
 			OccupySlots(ch, book, id, count);
 		}
 	}
-	for (const auto& spell : MUD::Spells())
+	for (auto id = ESpell::kFirst; id <= ESpell::kLast; ++id)
 	{
-		const auto id = spell.GetId();
 		if (!GET_SPELL_TYPE(ch, id))
 		{
 			continue;
@@ -198,11 +206,12 @@ void ReadSpells(CharData* ch, Snapshot& book)
 		{
 			OccupySlots(ch, book, id, GET_SPELL_MEM(ch, id));
 		}
-		if (GetSpellListing(ch, id, false) == SpellListing::kHidden)
+		const auto listing = GetSpellListing(ch, id, false);
+		if (listing == SpellListing::kHidden)
 		{
 			continue;
 		}
-		auto& row = book.Add("SPELL", to_underlying(id), spell.GetCName());
+		auto& row = book.Add("SPELL", to_underlying(id), MUD::Spell(id).GetCName());
 		if (!mana_caster)
 		{
 			const auto& info = MUD::Class(ch->GetClass()).spells[id];
@@ -333,10 +342,9 @@ bool QueueChanged(const Snapshot& now, const BookCache& cache, Clock::time_point
 	return now.seconds >= 0 && std::abs(now.seconds - std::max<std::int64_t>(0, last.seconds - elapsed)) > tolerance;
 }
 
-void Publish(DescriptorData* d, const std::string& name, Subscription& sub, bool requested)
+void Publish(DescriptorData* d, const std::string& name, Subscription& sub, bool requested, Clock::time_point time)
 {
 	auto& cache = sub.cache;
-	const auto time = Clock::now();
 	const bool full = requested || cache.encoding != d->keytable;
 	if (full && sub.requests.consume(time) != CharacterViewLimit::Decision::kAllow)
 	{
@@ -443,7 +451,7 @@ static bool PrepareBooks(DescriptorData* d)
 	return true;
 }
 
-void UpdateBooks(DescriptorData* d)
+void UpdateBooks(DescriptorData* d, books::Clock::time_point now)
 {
 	const bool spells = d->msdp_subscribed(kSpellbook);
 	const bool skills = d->msdp_subscribed(kSkills);
@@ -459,11 +467,11 @@ void UpdateBooks(DescriptorData* d)
 	{
 		if (spells)
 		{
-			books::Publish(d, kSpellbook, d->msdp_books->spells, false);
+			books::Publish(d, kSpellbook, d->msdp_books->spells, false, now);
 		}
 		if (skills)
 		{
-			books::Publish(d, kSkills, d->msdp_books->skills, false);
+			books::Publish(d, kSkills, d->msdp_books->skills, false, now);
 		}
 	}
 }
@@ -471,11 +479,12 @@ void UpdateBooks(DescriptorData* d)
 void UpdateBooksForPulse(DescriptorData* first, int pulse)
 {
 	const auto group = pulse % kPassesPerSec;
+	const auto now = books::Clock::now();
 	for (auto* d = first; d; d = d->next)
 	{
 		if (d->desc_num % kPassesPerSec == group)
 		{
-			UpdateBooks(d);
+			UpdateBooks(d, now);
 		}
 	}
 }
@@ -485,7 +494,7 @@ void SendBook(DescriptorData* d, const std::string& name)
 	if (PrepareBooks(d))
 	{
 		auto& sub = name == kSpellbook ? d->msdp_books->spells : d->msdp_books->skills;
-		books::Publish(d, name, sub, true);
+		books::Publish(d, name, sub, true, books::Clock::now());
 	}
 }
 
