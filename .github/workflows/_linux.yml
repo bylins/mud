@@ -5,8 +5,8 @@ on:
 
 jobs:
   matrix:
-    name: GCC / ${{ matrix.config.name }}
-    runs-on: ubuntu-latest
+    name: ${{ matrix.config.compiler || 'GCC' }} / ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os || 'ubuntu-latest' }}
 
     strategy:
       fail-fast: false
@@ -15,6 +15,14 @@ jobs:
           - name: "YAML"
             meson_flags: "-Dbuild_profile=release -Dyaml=system -Dlua=disabled"
             packages: "libyaml-cpp-dev"
+
+          - name: "YAML"
+            compiler: "Clang 22"
+            cc: "clang-22"
+            cxx: "clang++-22"
+            os: "ubuntu-26.04"
+            meson_flags: "-Dbuild_profile=release -Dyaml=system -Dlua=disabled"
+            packages: "libyaml-cpp-dev clang-22"
 
           # -Dyaml=disabled so SQLite is the active world format (HAVE_YAML
           # would otherwise take precedence at runtime).
@@ -82,6 +90,9 @@ jobs:
         run: echo "PKG_CONFIG_PATH=/opt/opentelemetry-cpp/lib/pkgconfig:$PKG_CONFIG_PATH" >> $GITHUB_ENV
 
       - name: Configure meson
+        env:
+          CC: ${{ matrix.config.cc || 'gcc' }}
+          CXX: ${{ matrix.config.cxx || 'g++' }}
         run: |
           meson setup build --wipe ${{ matrix.config.meson_flags }} -Dunity_size=45
 
