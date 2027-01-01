@@ -587,8 +587,7 @@ static void ArmSwitchBlow(CharData *mob) {
 }
 
 static void SwitchTarget(CharData *mob, CharData *target) {
-	stop_fighting(mob, false);
-	SetFighting(mob, target);
+	SwitchEnemy(mob, target);
 	ArmSwitchBlow(mob);
 }
 
@@ -1148,8 +1147,7 @@ int perform_mob_switch(CharData *ch) {
 		return false;
 
 	// переключаюсь на best
-	stop_fighting(ch, false);
-	SetFighting(ch, best);
+	SwitchEnemy(ch, best);
 	SetWait(ch, 2, false);
 	ArmSwitchBlow(ch);
 
