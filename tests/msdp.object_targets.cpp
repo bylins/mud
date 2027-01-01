@@ -269,6 +269,119 @@ TEST_F(MSDP_ObjectTargets, TakeFromHandHeldBag) {
 	EXPECT_EQ(GET_EQ(player.get(), EEquipPos::kHold), bag);
 }
 
+TEST_F(MSDP_ObjectTargets, TransferKeepsBothIdsInEitherRefreshOrder) {
+	auto *first = Make("knife");
+	auto *second = Make("knife");
+	ASSERT_TRUE(PlaceObjToRoom(first, player->in_room));
+	ASSERT_TRUE(PlaceObjToRoom(second, player->in_room));
+	const auto a = Target(first, Scope::kRoom);
+	const auto b = Target(second, Scope::kRoom);
+	ASSERT_NE(a, b);
+	auto &ids = desc.msdp_view_ids;
+	RemoveObjFromRoom(second, false);
+	PlaceObjToInventory(second, player.get());
+	ids.begin(Scope::kRoom);
+	EXPECT_EQ(Target(first, Scope::kRoom), a);
+	ids.finish(Scope::kRoom);
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), second, b));
+	EXPECT_EQ(Target(second, Scope::kInventory), b);
+	RemoveObjFromRoom(first, false);
+	PlaceObjToInventory(first, player.get());
+	EXPECT_EQ(Target(first, Scope::kInventory), a);
+	ids.begin(Scope::kRoom);
+	ids.finish(Scope::kRoom);
+	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), first, a));
+	RemoveObjFromChar(second, false);
+	PlaceObjIntoObj(second, bag);
+	ids.begin(Scope::kInventory);
+	EXPECT_EQ(Target(first, Scope::kInventory), a);
+	ids.finish(Scope::kInventory);
+	EXPECT_EQ(Target(second, Scope::kBags), b);
+	RemoveObjFromObj(second, false);
+	PlaceObjToInventory(second, player.get());
+	EXPECT_EQ(Target(second, Scope::kInventory), b);
+	ids.begin(Scope::kBags);
+	ids.finish(Scope::kBags);
+	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), second, b));
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), first, b));
+}
+
+TEST_F(MSDP_ObjectTargets, LostItemDoesNotAuthorizeReplacement) {
+	auto *original = Make("knife");
+	PlaceObjToInventory(original, player.get());
+	const auto old = Target(original, Scope::kInventory);
+	RemoveObjFromChar(original, false);
+	auto *other = Make("knife");
+	PlaceObjToInventory(other, player.get());
+	desc.msdp_view_ids.begin(Scope::kInventory);
+	EXPECT_NE(Target(other, Scope::kInventory), old);
+	desc.msdp_view_ids.finish(Scope::kInventory);
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), original, old));
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), other, old));
+}
+
+TEST_F(MSDP_ObjectTargets, NestedBagsCloseReopenAndUnsubscribe) {
+	auto *inner = Make("pouch", EObjType::kContainer);
+	inner->set_val(1, 0);
+	inner->set_short_description("pouch");
+	PlaceObjIntoObj(inner, bag);
+	auto *item = Make("knife");
+	item->set_short_description("knife");
+	PlaceObjIntoObj(item, inner);
+	desc.msdp_support(true);
+	desc.msdp_add_report_variable("CONTAINER_VIEW");
+	auto &ids = desc.msdp_view_ids;
+	EXPECT_TRUE(ids.bags.empty());
+	desc.msdp_add_report_variable("INVENTORY_VIEW");
+	ASSERT_EQ(ids.bags.size(), 2u);
+	const auto outer_id = Target(bag, Scope::kInventory).substr(1);
+	const auto inner_id = Target(inner, Scope::kBags).substr(1);
+	const auto key = Target(item, Scope::kBags);
+	EXPECT_EQ(ids.bags.at(outer_id).find("knife"), std::string::npos);
+	EXPECT_NE(ids.bags.at(inner_id).find("knife"), std::string::npos);
+	EXPECT_NE(ids.bags.at(inner_id).find("PARENT_ID\2" + outer_id), std::string::npos);
+	for (const auto flag : {EContainerFlag::kShutted, EContainerFlag::kLockedUp}) {
+		bag->set_val(1, flag);
+		desc.msdp_update_items();
+		ASSERT_EQ(ids.bags.size(), 1u);
+		EXPECT_EQ(ids.bags.at(outer_id).find("pouch"), std::string::npos);
+		EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), item, key));
+		bag->set_val(1, 0);
+		desc.msdp_update_items();
+		ASSERT_EQ(ids.bags.size(), 2u);
+		EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), item, key));
+	}
+	desc.msdp_remove_report_variable("CONTAINER_VIEW");
+	EXPECT_TRUE(ids.bags.empty());
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), item, key));
+	EXPECT_FALSE(ids.inventory.empty());
+	desc.msdp_remove_report_variable("INVENTORY_VIEW");
+	EXPECT_TRUE(ids.inventory.empty());
+}
+
+TEST_F(MSDP_ObjectTargets, InventoryOnlyExposesVisibleAliasesAndPerItemWeights) {
+	for (int weight : {3, 3, 3, 5}) {
+		auto *blade = Make("blade private");
+		blade->set_short_description("steel blade");
+		blade->set_weight(weight);
+		PlaceObjToInventory(blade, player.get());
+	}
+	desc.msdp_support(true);
+	desc.msdp_add_report_variable("INVENTORY_VIEW");
+	const auto &wire = desc.msdp_view_ids.inventory;
+	EXPECT_NE(wire.find("COUNT\2" "3\1"), std::string::npos);
+	EXPECT_NE(wire.find("WEIGHT\2" "3\1"), std::string::npos);
+	EXPECT_EQ(wire.find("WEIGHT\2" "9\1"), std::string::npos);
+	EXPECT_NE(wire.find("WEIGHT\2" "5\1"), std::string::npos);
+	EXPECT_NE(wire.find("WEIGHT_UNIT\2GAME_UNIT"), std::string::npos);
+	EXPECT_NE(wire.find("ALIASES\2\5\2blade\6"), std::string::npos);
+	EXPECT_EQ(wire.find("private"), std::string::npos);
+	objects.back()->set_weight(3);
+	desc.msdp_update_items();
+	EXPECT_NE(wire.find("COUNT\2" "4\1"), std::string::npos);
+	EXPECT_EQ(wire.find("WEIGHT\2" "5\1"), std::string::npos);
+}
+
 TEST_F(MSDP_ObjectTargets, InventoryViewReportsUsableIdsAndSlotButNoBagContents) {
 	bag->set_short_description("bag");
 	auto *hidden = Make("inside");
@@ -299,6 +412,13 @@ TEST_F(MSDP_ObjectTargets, InventoryViewReportsUsableIdsAndSlotButNoBagContents)
 	EXPECT_EQ(wire.find("inside"), std::string::npos);
 	const auto carried = wire.substr(items, equipment - items);
 	const auto worn = wire.substr(equipment);
+	for (int slot = 0; slot < EEquipPos::kNumEquipPos; ++slot) {
+		const auto end = slot == EEquipPos::kWield ? msdp::MSDP_VAR : msdp::MSDP_TABLE_CLOSE;
+		const auto marker = field("SLOT") + std::to_string(slot) + end;
+		const auto pos = worn.find(marker);
+		ASSERT_NE(pos, std::string::npos) << slot;
+		EXPECT_EQ(worn.find(marker, pos + 1), std::string::npos);
+	}
 	EXPECT_NE(carried.find(field("NAME") + "bag"), std::string::npos);
 	EXPECT_NE(worn.find(field("NAME") + "blade"), std::string::npos);
 	EXPECT_NE(worn.find(field("SLOT") + std::to_string(EEquipPos::kWield) + msdp::MSDP_VAR), std::string::npos);
