@@ -8,12 +8,14 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'lib/help/**'
       - 'LICENSE'
   pull_request:
     branches: [ master ]
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'lib/help/**'
       - 'LICENSE'
   workflow_dispatch:
 
