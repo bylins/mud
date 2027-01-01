@@ -239,6 +239,7 @@ TEST(OutputTail, PromptRespectsLineEndingsAndSwitchedCharacters)
 	d.character = std::make_shared<CharData>();
 	d.character->player_specials = std::make_shared<player_special_data>();
 	d.character->in_room = kNowhere;
+	d.character->desc = &d;
 	auto output = [&](const char* line)
 	{
 		d.has_prompt = 0;
@@ -251,13 +252,23 @@ TEST(OutputTail, PromptRespectsLineEndingsAndSwitchedCharacters)
 	EXPECT_EQ(output("line"), "line\r\n");
 	EXPECT_EQ(output("line\r"), "line\r");
 	EXPECT_EQ(output("line\r\n"), "line\r\n");
+	// При переключении исходный персонаж остаётся в original со своими настройками.
+	d.character->desc = nullptr;
+	d.original = d.character;
+	d.character = std::make_shared<CharData>();
 	d.character->SetNpcAttribute(true);
+	d.character->player_specials = player_special_data::s_for_mobiles;
 	d.character->SetFlag(EMobFlag::kNpc);
 	d.character->set_name("Wolf");
-	const auto switched = output("line");
-	EXPECT_TRUE(switched.starts_with("line"));
-	EXPECT_TRUE(switched.ends_with("-> "));
-	EXPECT_EQ(switched.find("\r\n"), std::string::npos);
+	d.character->desc = &d;
+	EXPECT_EQ(output("line"), "lineWolf-> ");
+
+	d.character->desc = nullptr;
+	d.character = d.original;
+	d.original.reset();
+	d.character->desc = &d;
+	EXPECT_EQ(output("line\r\n"), "line\r\n");
+	d.character->desc = nullptr;
 }
 
 #if defined(HAS_EPOLL) && defined(HAVE_ZLIB)

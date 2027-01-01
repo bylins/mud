@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
 #include "engine/core/iosystem.h"
+#include "engine/entities/char_data.h"
+#include "engine/network/descriptor_data.h"
+
+#include <memory>
 
 // Фаза вывода решает, что сделать с дескриптором: полный проход (вывод плюс промпт) или
 // только досылку неотправленного хвоста. Спутать их дорого: полный проход всегда дописывает
@@ -44,4 +48,19 @@ TEST(OutputPass, OutputAndTailTogetherGetTheFullPass) {
 
 TEST(OutputPass, NothingWaitingIsNothingToDo) {
 	EXPECT_EQ(EOutputPass::kNothing, ChooseOutputPass(kPromptShown, kNoOutput, kNoTail));
+}
+
+TEST(OutputPass, ReleasingMobWithoutPrototypeAfterInvalidSwitch)
+{
+	DescriptorData d;
+	d.character = std::make_shared<CharData>();
+	d.character->SetNpcAttribute(true);
+	d.character->set_rnum(kNobody);
+	d.character->set_name("Wolf");
+	// Воспроизводим ошибочное состояние. При удалении моба диагностика должна пережить отсутствие прототипа.
+	d.character->player_specials = std::make_shared<player_special_data>();
+	const std::weak_ptr<player_special_data> settings = d.character->player_specials;
+	EXPECT_FALSE(settings.expired());
+	d.character.reset();
+	EXPECT_TRUE(settings.expired());
 }

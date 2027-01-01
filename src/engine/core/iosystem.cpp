@@ -1388,7 +1388,7 @@ std::string MakePrompt(DescriptorData *d) {
 		};
 		fmt::format_to(std::back_inserter(out), "> ");
 	} else if (d->state == EConState::kPlaying && ch && ch->IsNpc()) {
-		fmt::format_to(std::back_inserter(out), "{{}}-> ", ch->get_name());
+		fmt::format_to(std::back_inserter(out), "{}-> ", ch->get_name());
 	}
 
 	return to_string(out);

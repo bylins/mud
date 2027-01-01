@@ -17,6 +17,7 @@
 #include "gameplay/clans/house.h"
 #include "engine/network/msdp/msdp_constants.h"
 #include "utils/backtrace.h"
+#include "engine/db/db.h"
 #include "engine/db/global_objects.h"
 #include "engine/entities/mob_limits.h"
 #include "char_data.h"
@@ -380,7 +381,10 @@ void CharData::purge() {
 		this->player_specials.reset();
 
 		if (this->IsNpc()) {
-			log("SYSERR: Mob %s (#%d) had player_specials allocated!", GET_NAME(this), GET_MOB_VNUM(this));
+			// У моба без прототипа нет записи в таблице, даже для сообщения об ошибке.
+			const auto rnum = get_rnum();
+			const auto vnum = rnum >= 0 && rnum <= top_of_mobt && mob_index ? mob_index[rnum].vnum : kNobody;
+			log("SYSERR: Mob %s (#%d) had player_specials allocated!", GET_NAME(this), vnum);
 		}
 	}
 	name_.clear();
