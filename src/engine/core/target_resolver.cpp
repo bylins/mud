@@ -463,7 +463,7 @@ std::pair<std::optional<std::string>, int> NameAndOrdinal(const CharData *search
 	if (!q.name) return {std::nullopt, 1};
 	Ordinal o = ParseOrdinal(*q.name);
 	if (o.raw != *q.name && msdp::IsViewTarget(searcher, o.raw)) {
-		return {"@0", 0};  // Never reinterpret an ordinal as an exact ID.
+		return {"@0", 0};  // Порядковый номер нельзя использовать как ID.
 	}
 	return {o.raw, o.n};
 }

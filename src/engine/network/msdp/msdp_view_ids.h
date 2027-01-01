@@ -13,8 +13,8 @@ class CharData;
 class ObjData;
 
 namespace msdp {
-// Reserve numeric selectors, including malformed tails: never retry a stale
-// or invalid @ID as an alias, label, extra description or ordinal.
+// Если после @ стоит цифра, ищем только по номеру.
+// При ошибке не подставляем одноимённую вещь или персонажа.
 inline bool IsViewTarget(std::string_view arg) {
 	return arg.size() >= 2 && arg[0] == '@' && arg[1] >= '0' && arg[1] <= '9';
 }
@@ -24,10 +24,10 @@ inline bool IsViewTarget(const CharData *viewer, std::string_view arg) {
 }
 bool MatchesViewTarget(CharData *viewer, CharData *candidate, std::string_view arg);
 bool MatchesViewTarget(CharData *viewer, ObjData *candidate, std::string_view arg);
-// Only for the already authorized personal depot list.
+// Вызываем только после проверки доступа к личному хранилищу.
 bool MatchesDepotTarget(CharData *viewer, ObjData *candidate, std::string_view arg);
 
-// Per connection, independent of room changes and MSDP renegotiation.
+// Лимит действует на всё время подключения, включая смену комнаты и повторное включение MSDP.
 class CharacterViewLimit {
  public:
 	using Clock = std::chrono::steady_clock;
@@ -53,15 +53,14 @@ class CharacterViewLimit {
 	bool notified_ = false;
 };
 
-// Tokens are local to one observer. Never put an address, a vnum or a game UID on the wire.
-// Only entries in the current view can be selected. A separate zone cache
-// remembers NPC numbers, never permissions or strong references to mobs.
+// Каждый игрок получает свои номера целей. Адреса в памяти, vnum и игровые UID клиенту не передаём.
+// В пределах зоны помним номер моба, но выбрать его можно только когда игрок видит его в своей комнате.
 class ViewIds {
  public:
 	enum class Scope { kRoom, kInspection, kInventory, kBags };
 
-	// Keep recognizing stale selectors after a room change or unsubscribe.
-	// A plain text connection never issues IDs and keeps the old name parser.
+	// После первой выдачи номера распознаём устаревшие номера даже после отписки.
+	// До этого игрок может использовать @ с цифрами как обычное имя.
 	bool has_issued_ids() const { return next_ != 1; }
 
 	// Cached wire snapshots belong to this observer and room, just like the IDs in them.
