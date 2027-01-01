@@ -13,11 +13,6 @@
   short_desc: Кухонный нож лежит здесь.
   type: kWeapon
   material: 4  # СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 5
   cost: 50
   rent_off: 100
@@ -33,6 +28,10 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #5101
 1:
@@ -47,11 +46,6 @@
   short_desc: Пыльный сундук лежит среди мусора.
   type: kContainer
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 100  # макс. вместимый вес
-    - 13  # флаги контейнера
-    - 5103  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 100
   cost: 100
   rent_off: 100
@@ -63,6 +57,10 @@
   max_in_world: 1
   extra_flags:
     - kNodecay
+  extra_values:
+    CARRY_WEIGHT: 100  # макс. вместимый вес
+    CONTAINER_FLAGS: 13  # CLOSEABLE,CLOSED,LOCKED
+    KEY_VNUM: 5103  # vnum ключа (-1 или 0 нет)
   triggers:
     - 5102  # открсундук
 
@@ -79,11 +77,6 @@
   short_desc: Кучка монет лежит здесь.
   type: kMoney
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 50  # сумма
-    - 0  # куна
-    - 0
-    - 0
   weight: 1
   cost: 50
   rent_off: 50
@@ -95,6 +88,8 @@
   max_in_world: 1
   wear_flags:
     - kTake
+  extra_values:
+    MONEY_AMOUNT: 50  # сумма
 
 # Object #5103
 3:
@@ -111,11 +106,6 @@
     С трудом ключ провернулся в замке.
   type: kKey
   material: 4  # СТАЛЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -145,11 +135,6 @@
   short_desc: На полу лежит лестница.
   type: kOther
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -177,11 +162,6 @@
   short_desc: К балке приставлена лестница, ведущая на чердак.
   type: kOther
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -207,11 +187,6 @@
   short_desc: Драные сапоги лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 50
   rent_off: 100
@@ -224,6 +199,9 @@
   wear_flags:
     - kTake
     - kFeet
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #5107
 7:
@@ -238,11 +216,6 @@
   short_desc: Разбитый ящик лежит у стены.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 100  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 100
   cost: 100
   rent_off: 100
@@ -254,5 +227,8 @@
   max_in_world: 1
   extra_flags:
     - kNodecay
+  extra_values:
+    CARRY_WEIGHT: 100  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 5102  # открсундук

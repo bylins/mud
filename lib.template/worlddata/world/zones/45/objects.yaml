@@ -13,11 +13,6 @@
   short_desc: Сапоги с пряжкой лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 200
   rent_off: 200
@@ -30,3 +25,6 @@
   wear_flags:
     - kTake
     - kFeet
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню

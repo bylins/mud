@@ -78,7 +78,7 @@ void GoDazzle(CharData *ch, CharData *vict) {
 			&& i->GetPotionValueKey(ObjVal::EValueKey::kCurCharges) > 0) {
 			int charges = i->GetPotionValueKey(ObjVal::EValueKey::kCurCharges);
 			if (charges > 0) {
-				i->set_val(2, charges - 1);
+				i->SetPotionValueKey(ObjVal::EValueKey::kCurCharges, charges - 1);
 				has_pepper = true;
 				break;
 			}

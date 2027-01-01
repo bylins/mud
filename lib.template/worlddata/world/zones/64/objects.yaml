@@ -13,11 +13,6 @@
   short_desc: Поросший мхом валун с еле заметной надписью.
   type: kOther
   material: 12  # КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 200
   cost: 0
   rent_off: 0
@@ -51,11 +46,6 @@
   short_desc: Кошачья шкура - предмет вожделения любого чучельника.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 140
   rent_off: 140
@@ -72,6 +62,8 @@
   applies:
     - location: 25  # восст.жизни
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
 
 # Object #6402
 2:
@@ -86,11 +78,6 @@
   short_desc: Гланды жабаглота лучший подарок знахарям и прочим алхимикам.
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -147,11 +134,6 @@
   short_desc: Стрела с каленым наконечником лежит здесь.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 4  # число бросков кубика
-    - 3  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 1
   cost: 150
   rent_off: 150
@@ -168,6 +150,10 @@
     - kZonedecay
   wear_flags:
     - kTake
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #6405
 5:
@@ -182,11 +168,6 @@
   short_desc: Перстень с камушком красного цвета лежит тут.
   type: kWorm
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 300
   rent_off: 300
@@ -220,11 +201,6 @@
   short_desc: Шкура ондатры лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 340
   rent_off: 340
@@ -242,6 +218,9 @@
   applies:
     - location: 26  # восст.энергии
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #6407
 7:
@@ -256,11 +235,6 @@
   short_desc: Кривое копье брошено в панике хозяйкой.
   type: kWeapon
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # не используется
-    - 4  # число бросков кубика
-    - 4  # граней кубика
-    - 10  # тип атаки: пырнул
   weight: 12
   cost: 150
   rent_off: 150
@@ -276,6 +250,10 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 10  # тип атаки: пырнул
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #6408
 8:
@@ -290,11 +268,6 @@
   short_desc: Короткая записка лежит здесь.
   type: kWorm
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -364,11 +337,6 @@
   short_desc: Легкая обортка истрепалась от долго ношения.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 1  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 6
   cost: 240
   rent_off: 240
@@ -383,3 +351,5 @@
   applies:
     - location: 27  # слот.1
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC

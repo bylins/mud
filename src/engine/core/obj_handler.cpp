@@ -431,8 +431,10 @@ void UpdateCharObjects(CharData *ch) {
 	for (int wear_pos = 0; wear_pos < EEquipPos::kNumEquipPos; wear_pos++) {
 		if (GET_EQ(ch, wear_pos) != nullptr) {
 			if (GET_EQ(ch, wear_pos)->get_type() == EObjType::kLightSource) {
-				if (GET_OBJ_VAL(GET_EQ(ch, wear_pos), 2) > 0) {
-					const int i = GET_EQ(ch, wear_pos)->dec_val(2);
+				const auto light = GET_EQ(ch, wear_pos);
+				if (light->GetValue(ObjVal::EValueKey::kBurnHours) > 0) {
+					const int i = light->GetValue(ObjVal::EValueKey::kBurnHours) - 1;
+					light->SetValue(ObjVal::EValueKey::kBurnHours, i);
 					if (i == 1) {
 						act("$z $o замерцал$G и начал$G угасать.\r\n",
 							false, ch, GET_EQ(ch, wear_pos), nullptr, kToChar);

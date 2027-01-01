@@ -581,9 +581,11 @@ void skip_spaces(T string) {
 	for (; **string && a_isspace(**string); (*string)++);
 }
 
+// issue #4489: a corpse carries the CORPSE key. It used to be val3 == 1, the slot that is a lock
+// difficulty for any other container, so a chest with lock difficulty 1 counted as a corpse.
 #define IS_CORPSE(obj)     ((obj)->get_type() == EObjType::kContainer && \
-               GET_OBJ_VAL((obj), 3) == ObjData::CORPSE_INDICATOR)
-#define IS_MOB_CORPSE(obj) (IS_CORPSE(obj) &&  GET_OBJ_VAL((obj), 2) != -1)
+               (obj)->GetValue(ObjVal::EValueKey::kCorpse) == ObjData::CORPSE_INDICATOR)
+#define IS_MOB_CORPSE(obj) (IS_CORPSE(obj) && (obj)->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1) != -1)
 
 /// аналог sprintbitwd и производных
 /// \param bits - bitset|boost::dynamic_bitset

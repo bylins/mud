@@ -33,6 +33,7 @@
 #include "gameplay/mechanics/liquid.h"
 #include "gameplay/core/constants.h"
 #include "engine/entities/obj_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/entities/zone.h"
 #include "gameplay/skills/skills_info.h"
 #include "gameplay/magic/spells_info.h"
@@ -41,6 +42,11 @@
 #include <fmt/format.h>
 
 #include <array>
+#include <cctype>
+#include <cerrno>
+#include <cstdlib>
+#include <limits>
+#include <optional>
 #include <vector>
 
 // * External variable declarations.
@@ -64,15 +70,10 @@ void oedit_object_copy(ObjData *dst, CObjectPrototype *src);
 void oedit_save_internally(DescriptorData *d);
 void oedit_parse(DescriptorData *d, char *arg);
 void oedit_disp_spells_menu(DescriptorData *d);
-void oedit_liquid_type(DescriptorData *d);
 void oedit_disp_container_flags_menu(DescriptorData *d);
 void oedit_disp_extradesc_menu(DescriptorData *d);
 void oedit_disp_weapon_menu(DescriptorData *d);
-void oedit_disp_val1_menu(DescriptorData *d);
 void spellitem_values_menu(DescriptorData *d);   // issue.magic-items
-void oedit_disp_val2_menu(DescriptorData *d);
-void oedit_disp_val3_menu(DescriptorData *d);
-void oedit_disp_val4_menu(DescriptorData *d);
 void oedit_disp_type_menu(DescriptorData *d);
 void oedit_disp_extra_menu(DescriptorData *d);
 void oedit_disp_wear_menu(DescriptorData *d);
@@ -114,9 +115,7 @@ void oedit_setup(DescriptorData *d, int real_num)
 		obj->clone_olc_object_from_prototype(vnum);
 		obj->set_rnum(real_num);
 		if (obj->get_type() == EObjType::kLiquidContainer) {
-//			if (obj->get_val(1) > 0) {
-				name_from_drinkcon(obj);
-//			}
+			name_from_drinkcon(obj);
 		}
 	}
 
@@ -222,9 +221,9 @@ void olc_update_object(int robj_num, ObjData *obj, ObjData *olc_obj) {
 	// емкостям сохраняем жидкость и кол-во глотков, во избежание жалоб
 	if (tmp.get_type() == EObjType::kLiquidContainer
 		&& obj->get_type() == EObjType::kLiquidContainer) {
-		obj->set_val(1, GET_OBJ_VAL(&tmp, 1)); //кол-во глотков
+		obj->SetValue(ObjVal::EValueKey::kLiquidCurrent, tmp.GetValue(ObjVal::EValueKey::kLiquidCurrent)); //кол-во глотков
 		if (is_potion(&tmp)) {
-			obj->set_val(2, GET_OBJ_VAL(&tmp, 2)); //описание жидкости
+			obj->SetValue(ObjVal::EValueKey::kLiquidType, tmp.GetValue(ObjVal::EValueKey::kLiquidType)); //описание жидкости
 		}
 		// сохранение в случае перелитых заклов
 		// пока там ничего кроме заклов и нет - копируем весь values
@@ -245,17 +244,20 @@ void olc_update_object(int robj_num, ObjData *obj, ObjData *olc_obj) {
 		// custom_label is now a value-type with deep copy (issue #3568)
 		obj->set_custom_label(std::make_shared<custom_label>(*tmp.get_custom_label()));
 	}
-	// восстановим значения ингра. У магкомпонента (сердце и пр.) per-instance данные лежат в
-	// values: val[3] (IM_INDEX_SLOT) -- vnum моба-источника, из него при загрузке проставляется
-	// имя ("сердце @p1" -> "сердце дракона"). Полное обновление выше (*obj = *olc_obj) затирает
-	// values прототипными; val[3] раньше НЕ восстанавливали, из-за чего у держащихся сердец
-	// слетал моб (val[3] становился прототипной 1). Имя восстанавливает ветка is_rename выше --
+	// восстановим значения ингра. У магкомпонента (сердце и пр.) per-instance данные -- сила, тип и
+	// моб-источник (COMPONENT_MOB_VNUM), из него при загрузке проставляется имя ("сердце @p1" ->
+	// "сердце дракона"). Полное обновление выше (*obj = *olc_obj) затирает их прототипными; класс
+	// ингредиента берётся из нового прототипа. Имя восстанавливает ветка is_rename выше --
 	// im_assign_power ставит этот флаг при выпадении, а короткий формат его теперь сохраняет.
-	if (tmp.get_type() == EObjType::kMagicComponent) {
-		obj->set_val(0, tmp.get_val(0));
-		obj->set_val(1, tmp.get_val(1));
-		obj->set_val(2, tmp.get_val(2));
-		obj->set_val(3, tmp.get_val(3));
+	if (tmp.get_type() == EObjType::kMagicComponent && obj->get_type() == EObjType::kMagicComponent) {
+		for (const auto key : {ObjVal::EValueKey::kComponentPower, ObjVal::EValueKey::kComponentType,
+							   ObjVal::EValueKey::kComponentMobVnum}) {
+			if (const auto value = tmp.FindValue(key)) {
+				obj->SetValue(key, *value);
+			} else {
+				obj->RemoveValue(key);
+			}
+		}
 	}
 	// Пересчитываем deadline в ObjDecayManager на основании актуальных полей:
 	// *obj = *olc_obj выше затирает extra_flags значениями из прототипа
@@ -350,6 +352,9 @@ void oedit_save_to_disk(ZoneRnum zone_num, const LegacyFiles &files) {
 			const auto wear_flags = obj->get_wear_flags();
 			tascii(&wear_flags, 1, flags, sizeof(flags));
 			strncat(flags, "\n", sizeof(flags) - strlen(flags) - 1);
+			// issue #4489: the values are in V lines; the val0..val3 line is their copy for the engine
+			// before #4489, and the loader skips it.
+			const auto old_values = obj_values::ItemOldSlots(*obj);
 
 			fprintf(fp, "#%d\n"
 						"%s~\n"
@@ -381,9 +386,9 @@ void oedit_save_to_disk(ZoneRnum zone_num, const LegacyFiles &files) {
 					obj->get_spec_param(), obj->get_maximum_durability(), obj->get_current_durability(),
 					obj->get_material(), to_underlying(GET_OBJ_SEX(obj)),
 					obj->get_timer(), to_underlying(obj->get_spell()),
-					obj->get_level(), flags, GET_OBJ_VAL(obj, 0),
-					GET_OBJ_VAL(obj, 1), GET_OBJ_VAL(obj, 2),
-					GET_OBJ_VAL(obj, 3), obj->get_weight(),
+					obj->get_level(), flags, old_values[0].value_or(0), old_values[1].value_or(0),
+					old_values[2].value_or(0), old_values[3].value_or(0),
+					obj->get_weight(),
 					obj->get_cost(), obj->get_rent_off(), obj->get_rent_on());
 
 			script_save_to_disk(fp, obj.get(), OBJ_TRIGGER);
@@ -459,7 +464,7 @@ void oedit_disp_container_flags_menu(DescriptorData *d) {
 			 "{}4{}) Заперт\r\n"
 			 "Флаги контейнера: {}{}{}\r\n"
 			 "Выберите флаг, 0 - выход : ", grn, nrm, grn, nrm, grn, nrm, grn, nrm, cyn,
-			 sprintbit(GET_OBJ_VAL(OLC_OBJ(d), 1), container_bits), nrm), d->character.get());
+			 sprintbit(OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kContainerFlags), container_bits), nrm), d->character.get());
 }
 
 // * For extra descriptions.
@@ -504,21 +509,6 @@ void oedit_disp_prompt_apply_menu(DescriptorData *d) {
 	}
 	SendMsgToChar("\r\nВыберите изменяемый аффект (0 - выход) : ", d->character.get());
 	OLC_MODE(d) = OEDIT_PROMPT_APPLY;
-}
-
-// * Ask for liquid type.
-void oedit_liquid_type(DescriptorData *d) {
-	int counter, columns = 0;
-#if defined(CLEAR_SCREEN)
-	SendMsgToChar("[H[J", d->character);
-#endif
-	for (counter = 0; counter < NUM_LIQ_TYPES; counter++) {
-		SendMsgToChar(fmt::format(" {}{:2d}{}) {}{:<20.20} {}",
-									  grn, counter, nrm, yel, drinks[counter], !(++columns % 2) ? "\r\n" : ""),
-					  d->character.get());
-	}
-	SendMsgToChar(fmt::format("\r\n{}Выберите тип жидкости : ", nrm), d->character.get());
-	OLC_MODE(d) = OEDIT_VALUE_3;
 }
 
 void show_apply_olc(DescriptorData *d) {
@@ -643,281 +633,353 @@ void oedit_disp_skills_mod_menu(DescriptorData *d) {
 	SendMsgToChar("\r\nУкажите номер и уровень владения умением (0 - конец) : ", d->character.get());
 }
 
-// * Object value #1
-void oedit_disp_val1_menu(DescriptorData *d) {
-	OLC_MODE(d) = OEDIT_VALUE_1;
-	switch (OLC_OBJ(d)->get_type()) {
-		case EObjType::kLightSource:
-			// * values 0 and 1 are unused.. jump to 2
-			oedit_disp_val3_menu(d);
-			break;
+// issue #4489: the values of an object are named keys. The editor lists the keys of the object's type
+// (obj_values::FindLayout) that a builder sets; the ones the engine fills in itself (a corpse's marks,
+// a purse's owner, a rune's last use, an im ingredient's power, type and source mob) are not shown.
+// Drinks, fountains and potions, and scrolls, wands and staves keep their own menus.
+namespace {
 
-		case EObjType::kScroll:
-		case EObjType::kWand:
-		case EObjType::kStaff:
-		case EObjType::kPotion: SendMsgToChar("Уровень заклинания : ", d->character.get());
-			break;
+enum class EValueInput {
+	kNumber,
+	kContainerFlags,
+	kSpell,
+	kBookKind,
+	kBookContent,
+	kCurrency,
+	kAttackType,
+	kIngredientClass,
+};
 
-		case EObjType::kWeapon:
-			// val[0] у оружия в бою не читается (см. fight_hit.cpp), так что и спрашивать
-			// его незачем -- сразу к кубикам урона, как это сделано для источников света.
-			oedit_disp_val2_menu(d);
-			break;
+struct ValueSpec {
+	ObjVal::EValueKey key;
+	const char *label;
+	EValueInput input;
+	int min;
+	int max;
+};
 
-		case EObjType::kArmor:
-		case EObjType::kLightArmor:
-		case EObjType::kMediumArmor:
-		case EObjType::kHeavyArmor: SendMsgToChar("Изменяет АС на : ", d->character.get());
-			break;
+constexpr int kAnyValue = 999999;
 
-		case EObjType::kContainer: SendMsgToChar("Максимально вместимый вес : ", d->character.get());
-			break;
+const std::vector<ValueSpec> &ValueSpecs() {
+	using EKey = ObjVal::EValueKey;
+	using EInput = EValueInput;
+	static const std::vector<ValueSpec> specs = {
+		{EKey::kBurnHours, "Часов горения (0 - погас, -1 - вечный)", EInput::kNumber, -1, kAnyValue},
+		{EKey::kMoneyAmount, "Сумма", EInput::kNumber, 0, kAnyValue},
+		{EKey::kCurrency, "Валюта", EInput::kCurrency, 0, kAnyValue},
+		{EKey::kBandageHeal, "Хитов в секунду", EInput::kNumber, 0, kAnyValue},
+		{EKey::kEnchantWeight, "Изменяет вес", EInput::kNumber, -kAnyValue, kAnyValue},
+		{EKey::kFoodFullness, "Насыщает, часов", EInput::kNumber, 0, kAnyValue},
+		{EKey::kLiquidPoison, "Отравлено (0 - нет)", EInput::kNumber, 0, kAnyValue},
+		{EKey::kLiquidTimer, "Таймер порчи", EInput::kNumber, 0, kAnyValue},
+		{EKey::kSpell1Num, "Заклинание", EInput::kSpell, 0, kAnyValue},
+		{EKey::kArrowCapacity, "Объём колчана / размер пучка", EInput::kNumber, 0, kAnyValue},
+		{EKey::kArrowCount, "Количество стрел", EInput::kNumber, 0, kAnyValue},
+		{EKey::kArrowCharges, "Заряды", EInput::kNumber, 0, kAnyValue},
+		{EKey::kDiceCount, "Бросков кубика", EInput::kNumber, 0, 50},
+		{EKey::kDiceSides, "Граней кубика", EInput::kNumber, 0, 50},
+		{EKey::kAttackType, "Тип удара", EInput::kAttackType, 0, kAnyValue},
+		{EKey::kArmorClass, "Изменяет АС", EInput::kNumber, -kAnyValue, kAnyValue},
+		{EKey::kArmour, "Изменяет броню", EInput::kNumber, -kAnyValue, kAnyValue},
+		{EKey::kCarryWeight, "Макс. вместимый вес", EInput::kNumber, 0, kAnyValue},
+		{EKey::kContainerFlags, "Флаги контейнера", EInput::kContainerFlags, 0, kAnyValue},
+		{EKey::kKeyVnum, "Vnum ключа (-1 - нет ключа)", EInput::kNumber, -1, kAnyValue},
+		{EKey::kLockDifficulty, "Сложность замка", EInput::kNumber, 0, 1000},
+		{EKey::kBookKind, "Тип книги", EInput::kBookKind, 0, kAnyValue},
+		{EKey::kBookContent, "Содержимое книги", EInput::kBookContent, 0, kAnyValue},
+		{EKey::kBookLevel, "Уровень изучения (улучшение умения: прибавка)", EInput::kNumber, 0, kAnyValue},
+		{EKey::kBookSkillCap, "Предел умения (0 и меньше - предел перевоплощения)", EInput::kNumber, -kAnyValue,
+		 kAnyValue},
+		{EKey::kIngredientDelay, "Лаг применения, сек", EInput::kNumber, 0, kAnyValue},
+		{EKey::kIngredientLevel, "Уровень + морт для применения", EInput::kNumber, 0, kAnyValue},
+		{EKey::kIngredientProto, "Vnum прототипа, за который идёт в рецептах", EInput::kNumber, 0, kAnyValue},
+		{EKey::kIngredientUses, "Число использований", EInput::kNumber, -kAnyValue, kAnyValue},
+		{EKey::kComponentClass, "Класс ингредиента", EInput::kIngredientClass, 0, kAnyValue},
+		{EKey::kCraftLevel, "Уровень игрока + морт*2", EInput::kNumber, 0, kAnyValue},
+		{EKey::kCraftStrength, "Сила ингредиента", EInput::kNumber, 0, 1000},
+		{EKey::kCraftGrade, "Условный уровень", EInput::kNumber, 0, 100},
+	};
+	return specs;
+}
 
-		case EObjType::kLiquidContainer:
-		case EObjType::kFountain: SendMsgToChar("Количество глотков : ", d->character.get());
-			break;
-
-		case EObjType::kFood: SendMsgToChar("На сколько часов насыщает : ", d->character.get());
-			break;
-
-		case EObjType::kMoney: SendMsgToChar("Сумма : ", d->character.get());
-			break;
-
-		case EObjType::kNote:
-			// * This is supposed to be language, but it's unused.
-			break;
-
-		case EObjType::kBook: {
-			// названия типов книг -- из единого источника GetBookTypeName (enum EBook)
-			std::string menu;
-			for (int bt = EBook::kSpell; bt <= EBook::kFeat; ++bt) {
-				menu += fmt::format("{}{}{}) {}{}\r\n", grn, bt, nrm, yel, GetBookTypeName(static_cast<EBook>(bt)));
-			}
-			menu += fmt::format("{}Выберите тип книги : ", nrm);
-			SendMsgToChar(menu, d->character.get());
-			break;
+const ValueSpec *FindValueSpec(const ObjVal::EValueKey key) {
+	for (const auto &spec : ValueSpecs()) {
+		if (spec.key == key) {
+			return &spec;
 		}
+	}
+	return nullptr;
+}
 
-		case EObjType::kMagicIngredient:
-			SendMsgToChar("Первый байт - лаг после применения в сек, 6 бит - уровень : ",
-						 d->character.get());
-			break;
+// The keys of the object's type a builder edits, in the order of the type's layout.
+std::vector<const ValueSpec *> EditableValues(const CObjectPrototype *obj) {
+	std::vector<const ValueSpec *> result;
+	if (const auto *layout = obj_values::FindLayout(obj->get_type())) {
+		for (const auto key : layout->keys) {
+			if (const auto *spec = FindValueSpec(key)) {
+				result.push_back(spec);
+			}
+		}
+	}
+	return result;
+}
 
-		case EObjType::kMagicComponent: oedit_disp_val4_menu(d);
-			break;
-
-		case EObjType::kCraftMaterial: SendMsgToChar("Уровень игрока для использования + морт * 2: ", d->character.get());
-			break;
-
-		case EObjType::kBandage: SendMsgToChar("Хитов в секунду: ", d->character.get());
-			break;
-
-		case EObjType::kEnchant: SendMsgToChar("Изменяет вес: ", d->character.get());
-			break;
-		case EObjType::kMagicContaner:
-		case EObjType::kMagicArrow: oedit_disp_spells_menu(d);
-			break;
-
-		default: oedit_disp_menu(d);
+std::string DescribeValue(const CObjectPrototype *obj, const ValueSpec &spec) {
+	const int value = obj->GetValue(spec.key);
+	switch (spec.input) {
+		case EValueInput::kContainerFlags: return sprintbit(static_cast<Bitvector>(value), container_bits);
+		case EValueInput::kSpell: {
+			const auto spell_id = static_cast<ESpell>(value);
+			return value > 0 && MUD::Spell(spell_id).IsValid()
+				   ? fmt::format("{} ({})", value, MUD::Spell(spell_id).GetCName()) : std::to_string(value);
+		}
+		case EValueInput::kBookKind: return fmt::format("{} ({})", value, GetBookTypeName(static_cast<EBook>(value)));
+		case EValueInput::kCurrency: return fmt::format("{} ({})", value, MUD::Currency(value).GetName());
+		case EValueInput::kAttackType:
+			return fmt::format("{} ({})", value, fight::GetAttackTypeDescription(value));
+		case EValueInput::kIngredientClass:
+			return fmt::format("{} ({})", value, GetIngredientClassName(static_cast<EIngredientClass>(value)));
+		default: return std::to_string(value);
 	}
 }
 
-// * Object value #2
-void oedit_disp_val2_menu(DescriptorData *d) {
-	OLC_MODE(d) = OEDIT_VALUE_2;
-	switch (OLC_OBJ(d)->get_type()) {
-		case EObjType::kScroll:
-		case EObjType::kPotion: oedit_disp_spells_menu(d);
-			break;
-
-		case EObjType::kWand:
-		case EObjType::kStaff: SendMsgToChar("Количество зарядов : ", d->character.get());
-			break;
-
-		case EObjType::kWeapon: SendMsgToChar("Количество бросков кубика : ", d->character.get());
-			break;
-
-		case EObjType::kArmor:
-		case EObjType::kLightArmor:
-		case EObjType::kMediumArmor:
-		case EObjType::kHeavyArmor: SendMsgToChar("Изменяет броню на : ", d->character.get());
-			break;
-
-		case EObjType::kFood:
-			// * Values 2 and 3 are unused, jump to 4...Odd.
-			oedit_disp_val4_menu(d);
-			break;
-
-		case EObjType::kMoney: {
-			// В предмет пишется внум валюты из cfg/economics/currencies.xml, поэтому и список
-			// строится по нему, с внумами в качестве номеров. Раньше здесь были зашитые позиции
-			// 0-3, а под номером 3 в конфиге не снежинки, а бронзовые гривны (#4296).
-			std::string menu;
-			for (const auto &currency : MUD::Currencies()) {
-				if (currencies::CanBeMoneyObject(currency)) {
-					menu += fmt::format("{}{:>2}{}) {}{}\r\n", grn, currency.GetId(), nrm, yel, currency.GetName());
-				}
-			}
-			SendMsgToChar(menu + fmt::format("{}Выберите валюту : ", nrm), d->character.get());
-			break;
+// The "O) Значения" line of the main menu.
+std::string ValuesSummary(const CObjectPrototype *obj) {
+	std::string summary;
+	for (const auto *spec : EditableValues(obj)) {
+		if (obj->HasValue(spec->key)) {
+			summary += fmt::format("{}{}: {}", summary.empty() ? "" : ", ", spec->label, DescribeValue(obj, *spec));
 		}
+	}
+	return summary.empty() ? "нет" : summary;
+}
 
-		case EObjType::kContainer:
-			// * These are flags, needs a bit of special handling.
-			oedit_disp_container_flags_menu(d);
+void ShowValuesMenu(DescriptorData *d) {
+	const auto values = EditableValues(OLC_OBJ(d));
+	std::string menu = fmt::format("-- Значения предмета, тип: {}{}{}\r\n", cyn,
+		GetTypeName(OLC_OBJ(d)->get_type(), item_types), nrm);
+	for (size_t i = 0; i < values.size(); ++i) {
+		menu += fmt::format("{}{}{}) {} : {}{}{}\r\n", grn, i + 1, nrm, values[i]->label, cyn,
+			DescribeValue(OLC_OBJ(d), *values[i]), nrm);
+	}
+	menu += "Ваш выбор (0 - выход) : ";
+	SendMsgToChar(menu, d->character.get());
+	OLC_MODE(d) = OEDIT_VALUES_MENU;
+}
+
+void ShowBookKinds(DescriptorData *d) {
+	std::string menu;
+	for (int kind = EBook::kSpell; kind <= EBook::kFeat; ++kind) {
+		menu += fmt::format("{}{}{}) {}{}\r\n", grn, kind, nrm, yel, GetBookTypeName(static_cast<EBook>(kind)));
+	}
+	SendMsgToChar(menu + fmt::format("{}Выберите тип книги : ", nrm), d->character.get());
+}
+
+void ShowCurrencies(DescriptorData *d) {
+	// В предмет пишется внум валюты из cfg/economics/currencies.xml, поэтому и список строится по нему (#4296).
+	std::string menu;
+	for (const auto &currency : MUD::Currencies()) {
+		if (currencies::CanBeMoneyObject(currency)) {
+			menu += fmt::format("{}{:>2}{}) {}{}\r\n", grn, currency.GetId(), nrm, yel, currency.GetName());
+		}
+	}
+	SendMsgToChar(menu + fmt::format("{}Выберите валюту : ", nrm), d->character.get());
+}
+
+void PromptValue(DescriptorData *d, const ValueSpec &spec) {
+	switch (spec.input) {
+		case EValueInput::kContainerFlags: oedit_disp_container_flags_menu(d);
+			OLC_MODE(d) = OEDIT_VALUE_FLAGS;
+			return;
+		case EValueInput::kSpell: oedit_disp_spells_menu(d);
 			break;
-
-		case EObjType::kLiquidContainer:
-		case EObjType::kFountain: SendMsgToChar("Начальное количество глотков : ", d->character.get());
+		case EValueInput::kBookKind: ShowBookKinds(d);
 			break;
-
-		case EObjType::kBook:
-			switch (GET_OBJ_VAL(OLC_OBJ(d), 0)) {
+		case EValueInput::kBookContent:
+			switch (OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kBookKind)) {
 				case EBook::kSpell: oedit_disp_spells_menu(d);
 					break;
-
 				case EBook::kSkill:
 				case EBook::kSkillUpgrade: oedit_disp_skills2_menu(d);
 					break;
-
 				case EBook::kReceipt: oedit_disp_receipts_menu(d);
 					break;
-
 				case EBook::kFeat: oedit_disp_feats_menu(d);
 					break;
-
-				default: oedit_disp_val4_menu(d);
+				default: SendMsgToChar("Номер содержимого : ", d->character.get());
 			}
 			break;
-
-		case EObjType::kMagicIngredient: SendMsgToChar("Виртуальный номер прототипа  : ", d->character.get());
+		case EValueInput::kCurrency: ShowCurrencies(d);
 			break;
-
-		case EObjType::kCraftMaterial: SendMsgToChar("Введите VNUM прототипа: ", d->character.get());
+		case EValueInput::kAttackType: oedit_disp_weapon_menu(d);
 			break;
-
-		case EObjType::kMagicContaner: SendMsgToChar("Объем колчана: ", d->character.get());
+		case EValueInput::kIngredientClass:
+			SendMsgToChar(fmt::format("Класс ингредиента (0-{}, 1-{}, 2-{}) : ",
+				GetIngredientClassName(EIngredientClass::kRosl), GetIngredientClassName(EIngredientClass::kJiv),
+				GetIngredientClassName(EIngredientClass::kTverd)), d->character.get());
 			break;
-
-		case EObjType::kMagicArrow: SendMsgToChar("Размер пучка: ", d->character.get());
+		case EValueInput::kNumber:
+			SendMsgToChar(fmt::format("{} ({}..{}) : ", spec.label, spec.min, spec.max), d->character.get());
 			break;
+	}
+	OLC_MODE(d) = OEDIT_VALUE_INPUT;
+}
 
-		default: oedit_disp_menu(d);
+// Why NUMBER does not fit SPEC; empty -- it fits.
+std::string CheckValue(const CObjectPrototype *obj, const ValueSpec &spec, const int number) {
+	if (number == 0) {
+		return "";    // 0 -- no value
+	}
+	switch (spec.input) {
+		case EValueInput::kSpell:
+			return MUD::Spell(static_cast<ESpell>(number)).IsValid() ? "" : "Неизвестное заклинание.";
+		case EValueInput::kBookKind:
+			return number >= EBook::kSpell && number <= EBook::kFeat ? "" : "Неправильный тип книги.";
+		case EValueInput::kBookContent:
+			switch (obj->GetValue(ObjVal::EValueKey::kBookKind)) {
+				case EBook::kSpell:
+					return MUD::Spell(static_cast<ESpell>(number)).IsValid() ? "" : "Неизвестное заклинание.";
+				case EBook::kSkill:
+				case EBook::kSkillUpgrade: {
+					const auto skill_id = static_cast<ESkill>(number);
+					return skill_id <= ESkill::kLast && MUD::Skill(skill_id).GetName()
+						   && *MUD::Skill(skill_id).GetName() != '!' ? "" : "Неизвестное умение.";
+				}
+				case EBook::kReceipt:
+					return number > 0 && number <= top_imrecipes && imrecipes[number].name ? "" : "Неизвестный рецепт.";
+				case EBook::kFeat:
+					return MUD::Feat(static_cast<EFeat>(number)).IsValid() ? "" : "Неизвестная способность.";
+				default: return "";
+			}
+		case EValueInput::kCurrency:
+			return currencies::CanBeMoneyObject(MUD::Currency(number)) ? "" : "Такой валюты в предмете быть не может.";
+		case EValueInput::kAttackType:
+			return number > 0 && number < NUM_ATTACK_TYPES ? "" : "Неизвестный тип удара.";
+		case EValueInput::kIngredientClass:
+			return number > 0 && number <= static_cast<int>(EIngredientClass::kTverd) ? "" : "Неизвестный класс.";
+		case EValueInput::kNumber:
+			return number >= spec.min && number <= spec.max
+				   ? "" : fmt::format("Нужно число от {} до {}.", spec.min, spec.max);
+		default: return "";
 	}
 }
 
-// * Object value #3
-void oedit_disp_val3_menu(DescriptorData *d) {
-	OLC_MODE(d) = OEDIT_VALUE_3;
-	switch (OLC_OBJ(d)->get_type()) {
-		case EObjType::kLightSource:
-			SendMsgToChar("Длительность горения (0 = погасла, -1 - вечный свет) : ",
-						 d->character.get());
-			break;
-
-		case EObjType::kScroll:
-		case EObjType::kPotion: oedit_disp_spells_menu(d);
-			break;
-
-		case EObjType::kWand:
-		case EObjType::kStaff: SendMsgToChar("Осталось зарядов : ", d->character.get());
-			break;
-
-		case EObjType::kWeapon: SendMsgToChar("Количество граней кубика : ", d->character.get());
-			break;
-
-		case EObjType::kContainer:
-			SendMsgToChar("Vnum ключа для контейнера (-1 - нет ключа) : ",
-						 d->character.get());
-			break;
-
-		case EObjType::kLiquidContainer:
-		case EObjType::kFountain: oedit_liquid_type(d);
-			break;
-
-		case EObjType::kBook:
-//		SendMsgToChar("Уровень изучения (+ к умению если тип = 2 ) : ", d->character);
-			switch (GET_OBJ_VAL(OLC_OBJ(d), 0)) {
-				case EBook::kSkill: SendMsgToChar("Введите уровень изучения : ", d->character.get());
-					break;
-				case EBook::kSkillUpgrade: SendMsgToChar("На сколько увеличится умение : ", d->character.get());
-					break;
-				default: oedit_disp_val4_menu(d);
-			}
-			break;
-
-		case EObjType::kMagicIngredient: SendMsgToChar("Сколько раз можно использовать : ", d->character.get());
-			break;
-
-		case EObjType::kCraftMaterial: SendMsgToChar("Введите силу ингридиента: ", d->character.get());
-			break;
-
-		case EObjType::kMagicContaner:
-		case EObjType::kMagicArrow: SendMsgToChar("Количество стрел: ", d->character.get());
-			break;
-
-		default: oedit_disp_menu(d);
+void ParseValuesMenu(DescriptorData *d, char *arg) {
+	const auto values = EditableValues(OLC_OBJ(d));
+	const int choice = atoi(arg);
+	if (choice == 0) {
+		oedit_disp_menu(d);
+		return;
 	}
+	if (choice < 0 || static_cast<size_t>(choice) > values.size()) {
+		SendMsgToChar("Неверный выбор.\r\n", d->character.get());
+		ShowValuesMenu(d);
+		return;
+	}
+	d->olc->value_index = choice - 1;
+	PromptValue(d, *values[choice - 1]);
 }
 
-// * Object value #4
-void oedit_disp_val4_menu(DescriptorData *d) {
-	OLC_MODE(d) = OEDIT_VALUE_4;
-	switch (OLC_OBJ(d)->get_type()) {
-		case EObjType::kScroll:
-		case EObjType::kWand:
-		case EObjType::kStaff: oedit_disp_spells_menu(d);
-			break;
-
-		// issue.potion-potency: для зелья последнее значение (val3) -- это зашитая
-		// сила заклинания (potency), а не третье заклинание. Дизайнер задаёт либо число,
-		// либо "roll" -- бросок силы по формуле первого заклинания зелья.
-		case EObjType::kPotion:
-			SendMsgToChar("Сила зелья (potency) -- ей зелье кастует заклинания, не завися от статов выпившего.\r\n"
-						 "Введите число, либо \"roll\" -- бросить силу по формуле 1-го заклинания зелья (0 - без силы): ",
-						 d->character.get());
-			break;
-
-		case EObjType::kWeapon: oedit_disp_weapon_menu(d);
-			break;
-
-		case EObjType::kLiquidContainer:
-		case EObjType::kFountain:
-		case EObjType::kFood:
-			SendMsgToChar("Отравлено (0 - не отравлено, 1 - отравлено, >1 - таймер) : ",
-						 d->character.get());
-			break;
-
-		case EObjType::kBook:
-			switch (GET_OBJ_VAL(OLC_OBJ(d), 0)) {
-				case EBook::kSkillUpgrade:
-					SendMsgToChar("Максимальный % умения :\r\n"
-								 "Если <= 0, то учитывается только макс. возможный навык игрока на данном реморте.\r\n"
-								 "Если > 0, то учитывается только данное значение без учета макс. навыка игрока.\r\n",
-								 d->character.get());
-					break;
-
-				default: OLC_VAL(d) = 1;
-					oedit_disp_menu(d);
-			}
-			break;
-
-		case EObjType::kMagicComponent:
-			// названия классов -- из единого источника GetIngredientClassName
-			SendMsgToChar(fmt::format("Класс ингредиента (0-{}, 1-{}, 2-{}): ",
-										  GetIngredientClassName(EIngredientClass::kRosl), GetIngredientClassName(EIngredientClass::kJiv), GetIngredientClassName(EIngredientClass::kTverd)),
-						  d->character.get());
-			break;
-
-		case EObjType::kCraftMaterial: SendMsgToChar("Введите условный уровень: ", d->character.get());
-			break;
-
-		case EObjType::kContainer: SendMsgToChar("Введите сложность замка (0-1000): ", d->character.get());
-			break;
-
-		default: oedit_disp_menu(d);
+bool IsBlank(const char *arg) {
+	while (*arg && isspace(static_cast<unsigned char>(*arg))) {
+		++arg;
 	}
+	return *arg == '\0';
 }
+
+// The number a builder typed; nullopt -- not a number.
+std::optional<int> ParseNumber(const char *arg) {
+	char *end = nullptr;
+	errno = 0;
+	const long number = strtol(arg, &end, 10);
+	while (*end && isspace(static_cast<unsigned char>(*end))) {
+		++end;
+	}
+	if (end == arg || *end || errno == ERANGE
+		|| number < std::numeric_limits<int>::min() || number > std::numeric_limits<int>::max()) {
+		return std::nullopt;
+	}
+	return static_cast<int>(number);
+}
+
+// The spell, skill and feat menus offer 0 as "exit": there 0 leaves the value as it is.
+bool ZeroMeansExit(const ValueSpec &spec) {
+	return spec.input == EValueInput::kSpell || spec.input == EValueInput::kBookContent;
+}
+
+void ParseValueInput(DescriptorData *d, char *arg) {
+	const auto values = EditableValues(OLC_OBJ(d));
+	const int index = d->olc->value_index;
+	if (index < 0 || static_cast<size_t>(index) >= values.size()) {
+		ShowValuesMenu(d);
+		return;
+	}
+	const auto &spec = *values[index];
+	// An empty line leaves the value as it is.
+	const auto parsed = ParseNumber(arg);
+	if (IsBlank(arg) || (parsed == 0 && ZeroMeansExit(spec))) {
+		ShowValuesMenu(d);
+		return;
+	}
+	if (!parsed) {
+		SendMsgToChar("Нужно число.\r\n", d->character.get());
+		PromptValue(d, spec);
+		return;
+	}
+	const int number = *parsed;
+	if (const auto error = CheckValue(OLC_OBJ(d), spec, number); !error.empty()) {
+		SendMsgToChar(error + "\r\n", d->character.get());
+		PromptValue(d, spec);
+		return;
+	}
+	const bool book_kind_changed = spec.key == ObjVal::EValueKey::kBookKind
+		&& number != OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kBookKind);
+	if (number != 0) {
+		OLC_OBJ(d)->SetValue(spec.key, number);
+	} else {
+		OLC_OBJ(d)->RemoveValue(spec.key);
+	}
+	if (spec.key == ObjVal::EValueKey::kCurrency && !MUD::Currency(number).IsObjectable()) {
+		// Запрет obj="0" -- про игроков: такую валюту нельзя бросить на землю. Билдеру предмет из неё
+		// сделать можно, но пусть знает, что делает.
+		SendMsgToChar("Эту валюту запрещено бросать на землю. Будьте внимательны, "
+					  "надеемся, вы знаете, что делаете.\r\n", d->character.get());
+	}
+	OLC_VAL(d) = 1;    // something has been modified
+	if (book_kind_changed) {
+		// The content is a number of a spell, skill, recipe or feat by the kind: the old one means
+		// something else now.
+		OLC_OBJ(d)->RemoveValue(ObjVal::EValueKey::kBookContent);
+		for (size_t i = 0; i < values.size(); ++i) {
+			if (values[i]->key == ObjVal::EValueKey::kBookContent) {
+				d->olc->value_index = static_cast<int>(i);
+				PromptValue(d, *values[i]);
+				return;
+			}
+		}
+	}
+	ShowValuesMenu(d);
+}
+
+void ParseContainerFlags(DescriptorData *d, char *arg) {
+	const int number = atoi(arg);
+	if (number == 0) {
+		ShowValuesMenu(d);
+		return;
+	}
+	if (number > 0 && number <= 4) {
+		const int flags = OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kContainerFlags) ^ (1 << (number - 1));
+		if (flags != 0) {
+			OLC_OBJ(d)->SetValue(ObjVal::EValueKey::kContainerFlags, flags);
+		} else {
+			OLC_OBJ(d)->RemoveValue(ObjVal::EValueKey::kContainerFlags);
+		}
+		OLC_VAL(d) = 1;
+	}
+	oedit_disp_container_flags_menu(d);
+}
+
+}  // namespace
 
 // * Object type.
 void oedit_disp_type_menu(DescriptorData *d) {
@@ -1029,7 +1091,7 @@ std::string print_spell_value(ObjData *obj, const ObjVal::EValueKey key1,
 
 // A potion payload (spells + maker skill/stat) can live on a potion OR on a
 // drink container / fountain that holds a magic liquid -- all three share the
-// kPotion* ObjVal keys (see is_valid_drinkcon).
+// kPotion* ObjVal keys (see obj_values::FindLayout).
 static bool obj_has_potion_payload(EObjType t) {
 	return t == EObjType::kPotion
 		|| t == EObjType::kLiquidContainer
@@ -1087,15 +1149,15 @@ void drinkcon_values_menu(DescriptorData *d) {
 	// menu, not via the legacy val editor.
 	if (OLC_OBJ(d)->get_type() == EObjType::kLiquidContainer
 		|| OLC_OBJ(d)->get_type() == EObjType::kFountain) {
-		const int lt = GET_OBJ_VAL(OLC_OBJ(d), 2);
+		const int lt = OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kLiquidType);
 		const char *lname = (lt >= 0 && lt < NUM_LIQ_TYPES) ? drinks[lt] : "?";
 		char lbuf[512];
 		snprintf(lbuf, sizeof(lbuf),
 			"%s6%s) Ёмкость       : %s%d%s\r\n"
 			"%s7%s) Налито        : %s%d%s\r\n"
 			"%s8%s) Жидкость      : %s%d (%s)%s\r\n",
-			grn, nrm, cyn, GET_OBJ_VAL(OLC_OBJ(d), 0), nrm,
-			grn, nrm, cyn, GET_OBJ_VAL(OLC_OBJ(d), 1), nrm,
+			grn, nrm, cyn, OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kLiquidCapacity), nrm,
+			grn, nrm, cyn, OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kLiquidCurrent), nrm,
 			grn, nrm, cyn, lt, lname, nrm);
 		SendMsgToChar(lbuf, d->character.get());
 	}
@@ -1214,9 +1276,9 @@ std::string print_values2_menu(ObjData *obj) {
 	};
 	std::string s = "Спец. параметры:";
 	if (type == EObjType::kLiquidContainer || type == EObjType::kFountain) {
-		s += " ёмкость=" + std::to_string(GET_OBJ_VAL(obj, 0));
-		s += " налито=" + std::to_string(GET_OBJ_VAL(obj, 1));
-		const int lt = GET_OBJ_VAL(obj, 2);
+		s += " ёмкость=" + std::to_string(obj->GetValue(ObjVal::EValueKey::kLiquidCapacity));
+		s += " налито=" + std::to_string(obj->GetValue(ObjVal::EValueKey::kLiquidCurrent));
+		const int lt = obj->GetValue(ObjVal::EValueKey::kLiquidType);
 		s += " жидкость=";
 		s += (lt >= 0 && lt < NUM_LIQ_TYPES) ? std::string(drinks[lt]) : std::to_string(lt);
 		if (k(ObjVal::EValueKey::kLiquidPoison) > 0) { s += " (ядовитая)"; }
@@ -1246,17 +1308,14 @@ std::string print_values2_menu(ObjData *obj) {
 }
 
 // * Display main menu.
-// The "O) Values" summary: the raw val[0..3] for legacy types, or nothing for extended-value types.
+// The "O) Значения" summary: the named values of the type, or nothing for extended-value types.
 static std::string print_obj_values_line(ObjData *obj) {
 	// issue.magic-items-hotfix: migrated types show their payload on the N) line, so drop their legacy
 	// O) val[0..3] line entirely; legacy types still get a full "O) Values" line.
 	if (obj_uses_extended_values(obj->get_type())) {
 		return "";
 	}
-	char b[128];
-	snprintf(b, sizeof(b), "%sO%s) Values      : %s%d %d %d %d\r\n",
-			grn, nrm, cyn, GET_OBJ_VAL(obj, 0), GET_OBJ_VAL(obj, 1), GET_OBJ_VAL(obj, 2), GET_OBJ_VAL(obj, 3));
-	return b;
+	return fmt::format("{}O{}) Значения    : {}{}{}\r\n", grn, nrm, cyn, ValuesSummary(obj), nrm);
 }
 
 void oedit_disp_menu(DescriptorData *d) {
@@ -1425,8 +1484,7 @@ void oedit_disp_clone_menu(DescriptorData *d) {
 
 void oedit_parse(DescriptorData *d, char *arg) {
 	int number{};
-	int max_val, min_val, plane, bit;
-	bool need_break = false;
+	int plane, bit;
 	ESkill skill_id{};
 
 	switch (OLC_MODE(d)) {
@@ -1641,12 +1699,12 @@ void oedit_parse(DescriptorData *d, char *arg) {
 						OLC_MODE(d) = OEDIT_SPELLITEM_VALUES;
 						break;
 					}
-					// * Clear any old values
-					OLC_OBJ(d)->set_val(0, 0);
-					OLC_OBJ(d)->set_val(1, 0);
-					OLC_OBJ(d)->set_val(2, 0);
-					OLC_OBJ(d)->set_val(3, 0);
-					oedit_disp_val1_menu(d);
+					if (EditableValues(OLC_OBJ(d)).empty()) {
+						SendMsgToChar("У предметов этого типа нет значений.\r\n", d->character.get());
+						oedit_disp_menu(d);
+						break;
+					}
+					ShowValuesMenu(d);
 					break;
 
 				case 'p':
@@ -1747,6 +1805,9 @@ void oedit_parse(DescriptorData *d, char *arg) {
 				return;
 			} else {
 				OLC_OBJ(d)->set_type(static_cast<EObjType>(number));
+				// issue #4489: values of the old type mean nothing for the new one. Left behind, they were
+				// the leftovers the boot conversion found on a hundred objects.
+				OLC_OBJ(d)->remove_incorrect_values_keys(OLC_OBJ(d)->get_type());
 								mudlog(fmt::format("{}  меняет тип предмета для {}!!!", GET_NAME(d->character), OLC_NUM(d)),
 					   BRF, kLvlGod, SYSLOG, true);
 				if (number != EObjType::kWeapon && number != EObjType::kMagicIngredient) {
@@ -1895,235 +1956,14 @@ void oedit_parse(DescriptorData *d, char *arg) {
 			return;
 			break;
 
-		case OEDIT_VALUE_1:
-			// * Lucky, I don't need to check any of these for out of range values.
-			// * Hmm, I'm not so sure - Rv
-			number = atoi(arg);
-
-			if (OLC_OBJ(d)->get_type() == EObjType::kBook
-				&& (number < 0
-					|| number > 4)) {
-				SendMsgToChar("Неправильный тип книги, повторите.\r\n", d->character.get());
-				oedit_disp_val1_menu(d);
-				return;
-			}
-			// * proceed to menu 2
-			OLC_OBJ(d)->set_val(0, number);
-			OLC_VAL(d) = 1;
-			oedit_disp_val2_menu(d);
+		case OEDIT_VALUES_MENU: ParseValuesMenu(d, arg);
 			return;
 
-		case OEDIT_VALUE_2:
-			// * Here, I do need to check for out of range values.
-			number = atoi(arg);
-			switch (OLC_OBJ(d)->get_type()) {
-				case EObjType::kScroll:
-				case EObjType::kPotion: {
-					if (number == 0) {
-						need_break = true;
-						break;
-					}
-					auto spell_id = static_cast<ESpell>(number);
-					if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast) {
-						oedit_disp_val2_menu(d);
-					} else {
-						OLC_OBJ(d)->set_val(1, number);
-						oedit_disp_val3_menu(d);
-					}
-					return;
-				}
-				case EObjType::kContainer:
-					// Needs some special handling since we are dealing with flag values
-					// here.
-					if (number < 0
-						|| number > 4) {
-						oedit_disp_container_flags_menu(d);
-					} else if (number != 0) {
-						OLC_OBJ(d)->toggle_val_bit(1, 1 << (number - 1));
-						OLC_VAL(d) = 1;
-						oedit_disp_val2_menu(d);
-					} else {
-						oedit_disp_val3_menu(d);
-					}
-					return;
-
-				case EObjType::kBook:
-					switch (GET_OBJ_VAL(OLC_OBJ(d), 0)) {
-						case EBook::kSpell: {
-							if (number == 0) {
-								OLC_VAL(d) = 0;
-								oedit_disp_menu(d);
-								return;
-							}
-							auto spell_id = static_cast<ESpell>(number);
-							if (MUD::Spell(spell_id).IsInvalid()) {
-								SendMsgToChar("Неизвестное заклинание, повторите.\r\n", d->character.get());
-								oedit_disp_val2_menu(d);
-								return;
-							}
-							break;
-						}
-
-						case EBook::kSkill:
-						case EBook::kSkillUpgrade:
-							if (number == 0) {
-								OLC_VAL(d) = 0;
-								oedit_disp_menu(d);
-								return;
-							}
-							skill_id = static_cast<ESkill>(number);
-							if (skill_id > ESkill::kLast
-								|| !MUD::Skill(skill_id).GetName()
-								|| *MUD::Skill(skill_id).GetName() == '!') {
-								SendMsgToChar("Неизвестное умение, повторите.\r\n", d->character.get());
-								oedit_disp_val2_menu(d);
-								return;
-							}
-							break;
-
-						case EBook::kReceipt:
-							if (number > top_imrecipes || number < 0 || !imrecipes[number].name) {
-								SendMsgToChar("Неизвестный рецепт, повторите.\r\n", d->character.get());
-								oedit_disp_val2_menu(d);
-								return;
-							}
-							break;
-
-						case EBook::kFeat:
-							if (number == 0) {
-								OLC_VAL(d) = 0;
-								oedit_disp_menu(d);
-								return;
-							}
-							auto feat_id = static_cast<EFeat>(number);
-							if (MUD::Feat(feat_id).IsInvalid()) {
-								SendMsgToChar("Неизвестная способность, повторите.\r\n", d->character.get());
-								oedit_disp_val2_menu(d);
-								return;
-							}
-							break;
-					}
-					break;
-				case EObjType::kMoney: {
-					const auto &currency = MUD::Currency(number);
-					if (!currencies::CanBeMoneyObject(currency)) {
-						SendMsgToChar("Такой валюты в предмете быть не может, повторите.\r\n", d->character.get());
-						oedit_disp_val2_menu(d);
-						return;
-					}
-					// Запрет obj="0" -- про игроков: такую валюту нельзя бросить на землю, чтобы её
-					// не передавали другим (праздничные награды и т.п.). Билдеру предмет из неё
-					// сделать можно, но пусть знает, что делает.
-					if (!currency.IsObjectable()) {
-						SendMsgToChar("Эту валюту запрещено бросать на землю. Будьте внимательны, "
-									  "надеемся, вы знаете, что делаете.\r\n", d->character.get());
-					}
-					break;
-				}
-				default: break;
-			}
-			if (need_break)
-				break;
-			OLC_OBJ(d)->set_val(1, number);
-			OLC_VAL(d) = 1;
-			oedit_disp_val3_menu(d);
+		case OEDIT_VALUE_INPUT: ParseValueInput(d, arg);
 			return;
 
-		case OEDIT_VALUE_3: number = atoi(arg);
-						// * Quick'n'easy error checking.
-			switch (OLC_OBJ(d)->get_type()) {
-				case EObjType::kScroll:
-				case EObjType::kPotion: 
-					if (number == 0) {
-						need_break = true;
-						break;
-					}
-					min_val = -1;
-					max_val = to_underlying(ESpell::kLast);
-					break;
-
-				case EObjType::kWeapon: min_val = 1;
-					max_val = 50;
-					break;
-
-				case EObjType::kWand:
-				case EObjType::kStaff: min_val = 0;
-					max_val = 200;
-					break;
-
-				case EObjType::kLiquidContainer:
-				case EObjType::kFountain: min_val = 0;
-					max_val = NUM_LIQ_TYPES - 1;
-					break;
-
-				case EObjType::kCraftMaterial: min_val = 0;
-					max_val = 1000;
-					break;
-
-				default: min_val = -999999;
-					max_val = 999999;
-			}
-			if (need_break)
-				break;
-			OLC_OBJ(d)->set_val(2, MAX(min_val, MIN(number, max_val)));
-			OLC_VAL(d) = 1;
-			oedit_disp_val4_menu(d);
+		case OEDIT_VALUE_FLAGS: ParseContainerFlags(d, arg);
 			return;
-
-		case OEDIT_VALUE_4:
-			number = atoi(arg);
-			min_val = -999999;
-			max_val = 999999;
-			switch (OLC_OBJ(d)->get_type()) {
-				case EObjType::kScroll:
-					if (number == 0) {
-						break;
-					}
-					min_val = 1;
-					max_val = to_underlying(ESpell::kLast);
-					break;
-				case EObjType::kPotion:
-					// issue.potion-potency: val3 -- это зашитая сила каста зелья, а не третье
-					// заклинание. Принимаем число, либо "roll" -- бросок силы по формуле первого
-					// заклинания зелья (значение 2). 0 -- сила не задана (старый level-каст).
-					if (!str_cmp(arg, "roll") || !str_cmp(arg, "ролл")) {
-						const auto potion_spell = static_cast<ESpell>(GET_OBJ_VAL(OLC_OBJ(d), 1));
-						if (potion_spell < ESpell::kFirst
-							|| potion_spell > ESpell::kLast
-							|| MUD::Spell(potion_spell).IsInvalid()) {
-							SendMsgToChar("Сначала задайте первое заклинание зелья (значение 2), "
-										 "затем бросайте силу.\r\n", d->character.get());
-							oedit_disp_val4_menu(d);
-							return;
-						}
-						number = 0;  // issue.potency-noise: dice retired (potency is deterministic skill+stat)
-						SendMsgToChar(d->character.get(), "Брошена сила: %d.\r\n", number);
-					}
-					min_val = 0;
-					max_val = 1000;
-					break;
-				case EObjType::kWand:
-				case EObjType::kStaff: 
-					min_val = 1;
-					max_val = to_underlying(ESpell::kLast);
-					break;
-				case EObjType::kWeapon: 
-					min_val = 0;
-					max_val = NUM_ATTACK_TYPES - 1;
-					break;
-				case EObjType::kMagicComponent: 
-					min_val = 0;
-					max_val = 2;
-					break;
-				case EObjType::kCraftMaterial: 
-					min_val = 0;
-					max_val = 100;
-					break;
-				default:
-					break;
-			}
-			OLC_OBJ(d)->set_val(3, MAX(min_val, MIN(number, max_val)));
-			break;
 
 		case OEDIT_AFFECTS: number = planebit(arg, &plane, &bit);
 			if (number < 0) {
@@ -2340,17 +2180,18 @@ void oedit_parse(DescriptorData *d, char *arg) {
 			return;
 			// issue.magic-items-hotfix: drink-container/fountain liquid core (val[0..2]) edited via keys' menu.
 			case OEDIT_DRINKCON_CAPACITY: number = atoi(arg);
-				OLC_OBJ(d)->set_val(0, std::max(0, number));
+				OLC_OBJ(d)->SetValue(ObjVal::EValueKey::kLiquidCapacity, std::max(0, number));
 				OLC_MODE(d) = OEDIT_DRINKCON_VALUES;
 				drinkcon_values_menu(d);
 				return;
 			case OEDIT_DRINKCON_CURRENT: number = atoi(arg);
-				OLC_OBJ(d)->set_val(1, std::clamp(number, 0, std::max(0, GET_OBJ_VAL(OLC_OBJ(d), 0))));
+				OLC_OBJ(d)->SetValue(ObjVal::EValueKey::kLiquidCurrent,
+					std::clamp(number, 0, std::max(0, OLC_OBJ(d)->GetValue(ObjVal::EValueKey::kLiquidCapacity))));
 				OLC_MODE(d) = OEDIT_DRINKCON_VALUES;
 				drinkcon_values_menu(d);
 				return;
 			case OEDIT_DRINKCON_TYPE: number = atoi(arg);
-				OLC_OBJ(d)->set_val(2, std::clamp(number, 0, NUM_LIQ_TYPES - 1));
+				OLC_OBJ(d)->SetValue(ObjVal::EValueKey::kLiquidType, std::clamp(number, 0, NUM_LIQ_TYPES - 1));
 				OLC_MODE(d) = OEDIT_DRINKCON_VALUES;
 				drinkcon_values_menu(d);
 				return;

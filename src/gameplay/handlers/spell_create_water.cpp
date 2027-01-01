@@ -26,20 +26,20 @@ EStageResult SpellCreateWater(ActionContext &ctx) {
 
 	if (obj
 		&& obj->get_type() == EObjType::kLiquidContainer) {
-		if ((GET_OBJ_VAL(obj, 2) != LIQ_WATER) && (GET_OBJ_VAL(obj, 1) != 0)) {
+		if ((obj->GetValue(ObjVal::EValueKey::kLiquidType) != LIQ_WATER) && (obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) != 0)) {
 			// kCreateWater overrides kItemCreationFailToChar
 			// with "Прекратите, ради бога, химичить.".
 			SendMsgToChar(MUD::SpellMessages().GetMessage(
 					ESpell::kCreateWater, ESpellMsg::kItemCreationFailToChar) + "\r\n", ch);
 			return EStageResult::kSuccess;
 		} else {
-			water = std::max(GET_OBJ_VAL(obj, 0) - GET_OBJ_VAL(obj, 1), 0);
+			water = std::max(obj->GetValue(ObjVal::EValueKey::kLiquidCapacity) - obj->GetValue(ObjVal::EValueKey::kLiquidCurrent), 0);
 			if (water > 0) {
-				if (GET_OBJ_VAL(obj, 1) >= 0) {
+				if (obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) >= 0) {
 					name_from_drinkcon(obj);
 				}
-				obj->set_val(2, LIQ_WATER);
-				obj->add_val(1, water);
+				obj->SetValue(ObjVal::EValueKey::kLiquidType, LIQ_WATER);
+				obj->SetValue(ObjVal::EValueKey::kLiquidCurrent, obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) + water);
 				// kCreateWater overrides the generic "Вы создали $o3." (kItemCreatedToChar)
 				// with "Вы наполнили $o3 водой.".
 				const auto &filled_msg = MUD::SpellMessages().GetMessage(

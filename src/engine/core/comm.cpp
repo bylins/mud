@@ -41,6 +41,7 @@
 #include "gameplay/magic/magic.h"
 #include "engine/db/world_objects.h"
 #include "engine/db/world_characters.h"
+#include "engine/db/player_items_conversion.h"
 #include "engine/entities/entities_constants.h"
 #include "administration/shutdown_parameters.h"
 #include "engine/observability/provider.h"
@@ -633,6 +634,7 @@ int main_function(int argc, char **argv) {
 	const char *dir;
 	const char *save_target = nullptr;
 	const char *save_format = nullptr;
+	bool convert_player_items = false;
 	char cwd[256];
 
 	port = DFLT_PORT;
@@ -684,6 +686,10 @@ int main_function(int argc, char **argv) {
 		}
 		printf("Resave target format: '%s'.\n", save_format);
 		break;
+	case 'P':
+		convert_player_items = true;
+		puts("Player items conversion mode enabled (issue #4489): boot, convert and exit.");
+		break;
 	case 'W':
 		enable_world_checksum = true;
 		puts("World checksum calculation enabled.");
@@ -724,6 +730,8 @@ int main_function(int argc, char **argv) {
 					   "                 into <out_dir> and exit (round-trip diagnostic).\n"
 					   "  -T <format>   Override -S target format: legacy|yaml|sqlite\n"
 					   "                 (default = compile-time backend).\n"
+					   "  -P             Load the world, convert the player items to named values\n"
+					   "                 (issue #4489) once and exit.\n"
 					   "  -F <kind>     Force this boot to read from world source <kind> (e.g.\n"
 					   "                 sqlite) unconditionally, ignoring per-zone freshness, and\n"
 					   "                 rebuild every other configured source from it. Requires a\n"
@@ -743,6 +751,8 @@ int main_function(int argc, char **argv) {
 					   "                 into <out_dir> and exit (round-trip diagnostic).\n"
 					   "  -T <format>   Override -S target format: legacy|yaml|sqlite\n"
 					   "                 (default = compile-time backend).\n"
+					   "  -P             Load the world, convert the player items to named values\n"
+					   "                 (issue #4489) once and exit.\n"
 					   "  -F <kind>     Force this boot to read from world source <kind> (e.g.\n"
 					   "                 sqlite) unconditionally, ignoring per-zone freshness, and\n"
 					   "                 rebuild every other configured source from it. Requires a\n"
@@ -793,14 +803,34 @@ int main_function(int argc, char **argv) {
 	LogBuildInfo();
 	printf("[%s] %s %s, build from %s, revision: %s\r\nCompiler: %s\r\nEnabled features: %s\r\n",
 		utils::NowTs().c_str(), engine_name, engine_version, build_datetime, revision, build_compiler, build_features);
-	if (save_target) {
+	if (convert_player_items) {
+		// A full boot, not just the world: the conversion needs the player index, and the clan
+		// chests, the exchange and parcels must be in memory before they are saved again.
+		BootMudDataBase();
+		const int errors = player_items::ConvertAll();
+		int exit_code = 0;
+		if (errors < 0) {
+			puts("Player items are already converted (state/obj_values_converted), nothing done.");
+		} else {
+			printf("Player items conversion finished, errors=%d\n", errors);
+			exit_code = errors == 0 ? 0 : 2;
+		}
+		// Leave the way stop_game does: after a full boot the static destructors of the world
+		// run in the wrong order and crash. Everything is saved already.
+		GlobalObjects::stop_output_thread();
+		fflush(nullptr);
+		std::_Exit(exit_code);
+	} else if (save_target) {
 		GameLoader::BootWorld();
 		// target_dir is interpreted relative to the world data directory
 		// (we chdir'd there above), so callers see the path they passed.
 		int errors = GameLoader::ResaveWorld(save_target,
 			save_format ? std::string(save_format) : std::string());
 		printf("Resave finished, errors=%d\n", errors);
-		return errors == 0 ? 0 : 2;
+		// As after -P: the static destructors of a booted world run in the wrong order and crash.
+		GlobalObjects::stop_output_thread();
+		fflush(nullptr);
+		std::_Exit(errors == 0 ? 0 : 2);
 	} else if (scheck) {
 		GameLoader::BootWorld();
 		printf("Done.");

@@ -124,7 +124,7 @@ bool IsWearingLight(CharData *ch) {
 	for (int wear_pos = 0; wear_pos < EEquipPos::kNumEquipPos; wear_pos++) {
 		if (GET_EQ(ch, wear_pos)
 			&& GET_EQ(ch, wear_pos)->get_type() == EObjType::kLightSource
-			&& GET_OBJ_VAL(GET_EQ(ch, wear_pos), 2)) {
+			&& GET_EQ(ch, wear_pos)->GetValue(ObjVal::EValueKey::kBurnHours)) {
 			wear_light = true;
 		}
 	}

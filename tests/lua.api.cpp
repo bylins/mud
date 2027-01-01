@@ -11,11 +11,14 @@
 #include "gameplay/economics/currency_storage.h"
 #include "gameplay/mechanics/weather.h"
 #include "utils/parser_wrapper.h"
+#include "utils/utils_parse.h"
 
 #include <ctime>
 #include <string>
 
 // Lua API для переноса DG-триггеров: то, чего не хватало Lua по сравнению с DG.
+
+int script_driver(void *go, Trigger *trig, int type, int mode);
 
 namespace {
 
@@ -124,8 +127,8 @@ TEST_F(LuaApiTest, MoveToContainerRejectsCyclesAndTreatsSameTargetAsNoop) {
 	item->set_weight(0);
 	bag->set_weight(0);
 	box->set_weight(0);
-	bag->set_val(0, 100000);
-	box->set_val(0, 100000);
+	bag->SetValue(ObjVal::EValueKey::kCarryWeight, 100000);
+	box->SetValue(ObjVal::EValueKey::kCarryWeight, 100000);
 	const auto id = [](ObjData *obj) { return "mud.objById(" + std::to_string(obj->get_uid()) + ")"; };
 
 	EXPECT_EQ(RunScript("local item = " + id(item) + "\n"
@@ -141,6 +144,60 @@ TEST_F(LuaApiTest, MoveToContainerRejectsCyclesAndTreatsSameTargetAsNoop) {
 	EXPECT_EQ(RunScript("return " + id(bag) + ":moveTo(" + id(box) + ") and 1 or 0"), 0);
 	EXPECT_EQ(box->get_in_obj(), bag);
 	EXPECT_EQ(bag->get_in_obj(), nullptr);
+}
+
+// issue #4489: DG %obj.value(KEY)% / %obj.setvalue(KEY n)%.
+TEST_F(LuaApiTest, ObjectNamedValues) {
+	text_id::Init();    // key names; idempotent
+	auto *sword = MakeObject();
+	sword->set_type(EObjType::kWeapon);
+	sword->SetValue(ObjVal::EValueKey::kDiceCount, 3);
+	const auto obj = "mud.objById(" + std::to_string(sword->get_uid()) + ")";
+
+	EXPECT_EQ(RunScript("return " + obj + ":value('DICE_COUNT')"), 3);
+	EXPECT_EQ(RunScript("return " + obj + ":value('dice_sides')"), 0) << "a key of the type the object lacks reads 0";
+	EXPECT_EQ(RunScript("return " + obj + ":value('BOOK_KIND') == nil and 1 or 0"), 1) << "not a key of a weapon";
+	EXPECT_EQ(RunScript("return " + obj + ":value('NO_SUCH_KEY') == nil and 1 or 0"), 1);
+
+	EXPECT_EQ(RunScript("return " + obj + ":setValue('DICE_SIDES', 8) and 1 or 0"), 1);
+	EXPECT_EQ(sword->GetValue(ObjVal::EValueKey::kDiceSides), 8);
+	EXPECT_EQ(RunScript("return " + obj + ":setValue('ATTACK_TYPE', -1) and 1 or 0"), 1);
+	EXPECT_EQ(*sword->FindValue(ObjVal::EValueKey::kAttackType), -1) << "negatives are values";
+	EXPECT_EQ(RunScript("return " + obj + ":setValue('DICE_COUNT', 0) and 1 or 0"), 1);
+	EXPECT_FALSE(sword->HasValue(ObjVal::EValueKey::kDiceCount)) << "0 removes the key";
+	EXPECT_EQ(RunScript("return " + obj + ":setValue('BOOK_KIND', 1) and 1 or 0"), 0);
+	EXPECT_FALSE(sword->HasValue(ObjVal::EValueKey::kBookKind));
+}
+
+TEST_F(LuaApiTest, DgObjectNamedValues) {
+	text_id::Init();    // key names; idempotent
+	auto *sword = MakeObject();
+	sword->set_type(EObjType::kWeapon);
+	auto *trigger = AttachTo(sword->get_script().get(), OBJ_TRIGGER, 8091, OTRIG_RANDOM, 100,
+		"%self.setvalue(DICE_SIDES 7)%", TriggerScriptLanguage::Dg);
+	const std::vector<std::string> lines = {
+		"eval sides %self.value(dice_sides)%",
+		"%self.setvalue(DICE_COUNT %sides%)%",
+		"%self.setvalue(ATTACK_TYPE -1)%",
+		"%self.setvalue(BOOK_KIND 1)%",
+		"eval book %self.value(BOOK_KIND)%",
+		"%self.setvalue(ARMOUR %book%9)%",
+	};
+	auto tail = *trigger->cmdlist;
+	for (const auto &text : lines) {
+		auto line = std::make_shared<cmdlist_element>();
+		line->cmd = text;
+		line->line_num = tail->line_num + 1;
+		tail->next = line;
+		tail = line;
+	}
+	script_driver(sword, trigger, OBJ_TRIGGER, TRIG_NEW);
+
+	EXPECT_EQ(sword->GetValue(ObjVal::EValueKey::kDiceSides), 7);
+	EXPECT_EQ(sword->GetValue(ObjVal::EValueKey::kDiceCount), 7) << "value reads what setvalue wrote";
+	EXPECT_EQ(*sword->FindValue(ObjVal::EValueKey::kAttackType), -1);
+	EXPECT_FALSE(sword->HasValue(ObjVal::EValueKey::kBookKind)) << "a weapon carries no book kind";
+	EXPECT_FALSE(sword->HasValue(ObjVal::EValueKey::kArmour)) << "nor armour";
 }
 
 TEST_F(LuaApiTest, MoveToCharAndRoomUsesTakeFlag) {

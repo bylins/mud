@@ -3,6 +3,7 @@
 // Part of Bylins http://www.mud.ru
 
 #include "obj_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "utils/grammar/declensions.h"
 #include "gameplay/mechanics/minions.h"
 
@@ -127,8 +128,8 @@ const std::string ObjData::activate_obj(const activation &__act) {
 			__act.get_dices(ndices, nsides);
 			// Типа такая проверка на то, устанавливались ли эти параметры.
 			if (ndices > 0 && nsides > 0) {
-				set_val(1, ndices);
-				set_val(2, nsides);
+				SetValue(ObjVal::EValueKey::kDiceCount, ndices);
+				SetValue(ObjVal::EValueKey::kDiceSides, nsides);
 			}
 		}
 
@@ -159,8 +160,9 @@ const std::string ObjData::deactivate_obj(const activation &__act) {
 		set_weight(obj_proto[get_rnum()]->get_weight());
 
 		if (get_type() == kWeapon) {
-			set_val(1, obj_proto[get_rnum()]->get_val(1));
-			set_val(2, obj_proto[get_rnum()]->get_val(2));
+			const auto &proto = obj_proto[get_rnum()];
+			SetValue(ObjVal::EValueKey::kDiceCount, proto->GetValue(ObjVal::EValueKey::kDiceCount));
+			SetValue(ObjVal::EValueKey::kDiceSides, proto->GetValue(ObjVal::EValueKey::kDiceSides));
 		}
 
 		// Деактивируем умения.
@@ -217,10 +219,6 @@ void ObjData::set_unique_id(const long _) {
 
 void CObjectPrototype::toggle_skill(const uint32_t skill) {
 	TOGGLE_BIT(m_sparam, skill);
-}
-
-void CObjectPrototype::toggle_val_bit(const size_t index, const Bitvector bit) {
-	TOGGLE_BIT(m_vals[index], bit);
 }
 
 void CObjectPrototype::toggle_wear_flag(const Bitvector flag) {
@@ -327,7 +325,6 @@ void CObjectPrototype::MakeShallowCopy(const CObjectPrototype &from) {
 		*m_proto_script = *from.m_proto_script;
 		m_pnames = from.m_pnames;
 		m_max_in_world = from.m_max_in_world;
-		m_vals = from.m_vals;
 		m_values = from.m_values;
 		m_in_extracted_list = from.m_in_extracted_list;
 		m_destroyer = from.m_destroyer;
@@ -1083,11 +1080,11 @@ ObjData *create_purse(CharData *ch, int/* gold*/) {
 	obj->set_type(EObjType::kContainer);
 	obj->set_wear_flags(to_underlying(EWearFlag::kTake));
 
-	obj->set_val(0, 0);
+	obj->SetValue(ObjVal::EValueKey::kCarryWeight, 0);
 	// CLOSEABLE + CLOSED
-	obj->set_val(1, 5);
-	obj->set_val(2, -1);
-	obj->set_val(3, ch->get_uid());
+	obj->SetValue(ObjVal::EValueKey::kContainerFlags, 5);
+	obj->SetValue(ObjVal::EValueKey::kKeyVnum, -1);
+	obj->SetValue(ObjVal::EValueKey::kPurseOwner, ch->get_uid());
 
 	obj->set_rent_off(0);
 	obj->set_rent_on(0);
@@ -1105,9 +1102,9 @@ bool is_purse(ObjData *obj) {
 
 /// вываливаем и пуржим кошелек при попытке открыть или при взятии хозяином
 void process_open_purse(CharData *ch, ObjData *obj) {
-	auto value = obj->get_val(1);
+	auto value = obj->GetValue(ObjVal::EValueKey::kContainerFlags);
 	REMOVE_BIT(value, EContainerFlag::kShutted);
-	obj->set_val(1, value);
+	obj->SetValue(ObjVal::EValueKey::kContainerFlags, value);
 
 	char buf_[kMaxInputLength];
 	snprintf(buf_, sizeof(buf_), "all");
@@ -1124,6 +1121,14 @@ int ObjVal::get(const EValueKey key) const {
 		return i->second;
 	}
 	return -1;
+}
+
+std::optional<int> ObjVal::Find(const EValueKey key) const {
+	const auto i = m_values.find(key);
+	if (i == m_values.end()) {
+		return std::nullopt;
+	}
+	return i->second;
 }
 
 void ObjVal::set(const EValueKey key, int val) {
@@ -1152,21 +1157,32 @@ void ObjVal::inc(const ObjVal::EValueKey key, int val) {
 	i->second += val;
 }
 
-std::string ObjVal::print_to_file() const {
-	if (m_values.empty()) return "";
-
-	std::stringstream out;
-	out << "Vals:\n";
-
-	for (auto m_value : m_values) {
-		std::string key_str = text_id::ToStr(text_id::kObjVals, to_underlying(m_value.first));
+std::string ObjVal::PrintPairs() const {
+	// issue #4489: sorted by name, as in zones -- the same values always give the same text (the hash
+	// map's order depends on insertion, and the crash save tells a changed file by its text).
+	std::vector<std::pair<std::string, int>> sorted;
+	for (const auto &[key, value] : m_values) {
+		std::string key_str = text_id::ToStr(text_id::kObjVals, to_underlying(key));
 		if (!key_str.empty()) {
-			out << key_str << " " << m_value.second << "\n";
+			sorted.emplace_back(std::move(key_str), value);
 		}
 	}
-	out << "~\n";
+	std::sort(sorted.begin(), sorted.end());
 
+	std::stringstream out;
+	for (const auto &[key_str, value] : sorted) {
+		out << key_str << " " << value << "\n";
+	}
 	return out.str();
+}
+
+std::string ObjVal::print_to_file() const {
+	if (m_values.empty()) return "";
+	return "Vals:\n" + PrintPairs() + "~\n";
+}
+
+std::string ObjVal::PrintItemKeys() const {
+	return "Keys:\n" + PrintPairs() + "~\n";
 }
 
 bool ObjVal::init_from_file(const char *str) {
@@ -1174,17 +1190,15 @@ bool ObjVal::init_from_file(const char *str) {
 	std::stringstream text(str);
 	std::string key_str;
 	bool result = true;
-	int val = -1;
+	int val = 0;
 
+	// issue #4489: значение может быть отрицательным (-1 = "нет", "вечный" и т.п.).
 	while (text >> key_str >> val) {
 		const int key = text_id::ToNum(text_id::kObjVals, key_str);
-		if (key >= 0 && val >= 0) {
+		if (key >= 0) {
 			m_values.emplace(static_cast<EValueKey>(key), val);
-			key_str.clear();
-			val = -1;
 		} else {
-			err_log("invalid key=%d or val=%d (%s %s:%d)",
-					key, val, __func__, __FILE__, __LINE__);
+			err_log("invalid key '%s' (%s %s:%d)", key_str.c_str(), __func__, __FILE__, __LINE__);
 		}
 	}
 
@@ -1223,82 +1237,31 @@ std::string ObjVal::print_to_zone() const {
 void ObjVal::init_from_zone(const char *str) {
 	std::stringstream text(str);
 	std::string key_str;
-	int val = -1;
+	int val = 0;
 
+	// issue #4489: значение может быть отрицательным (-1 = "нет", "вечный" и т.п.). Ключ перекрывает
+	// уже выставленное: лоадеры читают extra_values после values, и значение из ключа главнее.
 	if (text >> key_str >> val) {
 		const int key = text_id::ToNum(text_id::kObjVals, key_str);
-		if (key >= 0 && val >= 0) {
-			m_values.emplace(static_cast<EValueKey>(key), val);
+		if (key >= 0) {
+			m_values[static_cast<EValueKey>(key)] = val;
 		} else {
-			err_log("invalid key=%d or val=%d (%s %s:%d)",
-					key, val, __func__, __FILE__, __LINE__);
+			err_log("invalid key '%s' (%s %s:%d)", key_str.c_str(), __func__, __FILE__, __LINE__);
 		}
 	}
 }
 
-bool is_valid_drinkcon(const ObjVal::EValueKey key) {
-	switch (key) {
-		case ObjVal::EValueKey::kSpell1Num:
-		case ObjVal::EValueKey::kPotionSpell1Lvl:
-		case ObjVal::EValueKey::kSpell2Num:
-		case ObjVal::EValueKey::kPotionSpell2Lvl:
-		case ObjVal::EValueKey::kSpell3Num:
-		case ObjVal::EValueKey::kPotionSpell3Lvl:
-		case ObjVal::EValueKey::kPotionProtoVnum:
-		case ObjVal::EValueKey::kPotionPotency:
-		case ObjVal::EValueKey::kPotionBrewRoll:
-		case ObjVal::EValueKey::kMakerSkill:
-		case ObjVal::EValueKey::kMakerStat:
-		case ObjVal::EValueKey::kLiquidTimer:
-		case ObjVal::EValueKey::kLiquidCapacity:
-		case ObjVal::EValueKey::kLiquidCurrent:
-		case ObjVal::EValueKey::kLiquidType:
-		case ObjVal::EValueKey::kLiquidPoison: return true;
-		default: return false;   // issue.magic-items: kSpellItem* keys are not drinkcon keys
-	}
-}
-
-// issue.magic-items: keys a scroll/wand/staff may legally carry (the kSpellItem* shared payload).
-bool is_valid_spell_item(const ObjVal::EValueKey key) {
-	switch (key) {
-		case ObjVal::EValueKey::kSpell1Num:
-		case ObjVal::EValueKey::kSpell2Num:
-		case ObjVal::EValueKey::kSpell3Num:
-		case ObjVal::EValueKey::kMakerSkill:
-		case ObjVal::EValueKey::kMakerStat:
-		case ObjVal::EValueKey::kMaxCharges:
-		case ObjVal::EValueKey::kCurCharges: return true;
-		default: return false;
-	}
-}
-
-void ObjVal::remove_incorrect_keys(int type) {
+int ObjVal::remove_incorrect_keys(const EObjType type) {
+	int removed = 0;
 	for (auto i = m_values.begin(); i != m_values.end(); /* empty */) {
-		bool erased = false;
-		switch (type) {
-			case EObjType::kPotion:
-			case EObjType::kLiquidContainer:
-			case EObjType::kFountain:
-				if (!is_valid_drinkcon(i->first)) {
-					i = m_values.erase(i);
-					erased = true;
-				}
-				break;
-			case EObjType::kScroll:
-			case EObjType::kWand:
-			case EObjType::kStaff:
-				if (!is_valid_spell_item(i->first)) {
-					i = m_values.erase(i);
-					erased = true;
-				}
-				break;
-			default: break;
-		} // switch
-
-		if (!erased) {
+		if (obj_values::IsAllowedKey(type, i->first)) {
 			++i;
+		} else {
+			i = m_values.erase(i);
+			++removed;
 		}
 	}
+	return removed;
 }
 
 namespace {

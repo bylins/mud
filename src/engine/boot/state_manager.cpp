@@ -47,6 +47,7 @@ StateManager::StateManager() {
 	put(EStateFile::kUniqueMobs, "unique_mobs.xml");
 	put(EStateFile::kDropTable, "sets_drop_generated_table.lst");
 	put(EStateFile::kWorldEdits, "world_edits.lst");
+	put(EStateFile::kObjValuesConverted, "obj_values_converted");
 }
 
 const std::string &StateManager::Path(EStateFile file) const {

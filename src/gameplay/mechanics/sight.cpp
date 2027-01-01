@@ -1217,18 +1217,18 @@ void look_in_obj(CharData *ch, char *arg) {
 		}
 
 		if (obj->get_type() == EObjType::kContainer) {
-			if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kShutted))) {
+			if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted))) {
 				msdp::NotifyContainer(ch, obj, msdp::Inspection::kClosed);
 				act("Закрыт$A.", false, ch, obj, nullptr, kToChar);
 				const int skill_pick = GetSkill(ch, ESkill::kPickLock);
 				std::string locked = fmt::format("Заперт{}.", grammar::ObjSexEnding((obj)->get_sex(), 6));
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockedUp)) && skill_pick) {
-					if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kUncrackable)))
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp)) && skill_pick) {
+					if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kUncrackable)))
 						locked += "&C Вы никогда не сможете ЭТО взломать!&w\r\n";
-					else if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockIsBroken)))
+					else if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockIsBroken)))
 						locked += "&r Замок сломан... &w\r\n";
 					else {
-						const PickProbabilityInformation &pbi = get_pick_probability(ch, GET_OBJ_VAL(obj, 3));
+						const PickProbabilityInformation &pbi = get_pick_probability(ch, obj->GetValue(ObjVal::EValueKey::kLockDifficulty));
 						locked += pbi.text + "\r\n";
 					}
 					SendMsgToChar(locked, ch);
@@ -1249,12 +1249,12 @@ void look_in_obj(CharData *ch, char *arg) {
 				if (!obj->get_contains())
 					SendMsgToChar(" Внутри ничего нет.\r\n", ch);
 				else {
-					if (GET_OBJ_VAL(obj, 0) > 0 && bits != EFind::kObjRoom) {
+					if (obj->GetValue(ObjVal::EValueKey::kCarryWeight) > 0 && bits != EFind::kObjRoom) {
 						/* amt - индекс массива из 6 элементов (0..5) с описанием наполненности
 						   с помощью нехитрых мат. преобразований мы получаем соотношение веса и максимального объема контейнера,
 						   выраженные числами от 0 до 5. (причем 5 будет лишь при полностью полном контейнере)
 						*/
-						amt = std::clamp((obj->get_weight() * 100) / (GET_OBJ_VAL(obj, 0) * 20), 0, 5);
+						amt = std::clamp((obj->get_weight() * 100) / (obj->GetValue(ObjVal::EValueKey::kCarryWeight) * 20), 0, 5);
 						SendMsgToChar(fmt::format("Заполнен{} содержимым {}:\r\n",
 												  grammar::ObjSexEnding((obj)->get_sex(), 6), fullness[amt]), ch);
 					}
@@ -1334,11 +1334,11 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 			return "";
 		} else if (object->get_type() == EObjType::kBandage) {
 			out = fmt::format("Бинты для перевязки ран ('перевязать').\r\nОсталось применений: {}, восстановление: {}",
-							  object->get_weight(), GET_OBJ_VAL(object, 0) * 10);
+							  object->get_weight(), object->GetValue(ObjVal::EValueKey::kBandageHeal) * 10);
 		} else if (object->get_type() == EObjType::kBook && !GetBookContents(object, ch).empty()) {
 			// issue #3877: осмотр книги не говорил о ней ничего -- что внутри, знало только
 			// опознание. Заголовок берём из общего справочника типов книг.
-			out = fmt::format("{}.\r\n{}", GetBookTypeName(static_cast<EBook>(GET_OBJ_VAL(object, 0))),
+			out = fmt::format("{}.\r\n{}", GetBookTypeName(static_cast<EBook>(object->GetValue(ObjVal::EValueKey::kBookKind))),
 							  GetBookContents(object, ch));
 		} else if (object->get_type() != EObjType::kLiquidContainer) {
 			out = "Вы не видите ничего необычного.";
@@ -1352,13 +1352,14 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 		std::string state;
 		if (mode == 1 && how <= 1) {
 			if (object->get_type() == EObjType::kLightSource) {
-				if (GET_OBJ_VAL(object, 2) == -1)
+				const int burn_hours = object->GetValue(ObjVal::EValueKey::kBurnHours);
+				if (burn_hours == -1)
 					state = " (вечный свет)";
-				else if (GET_OBJ_VAL(object, 2) == 0)
+				else if (burn_hours == 0)
 					state = fmt::format(" (погас{})", grammar::ObjSexEnding((object)->get_sex(), 4));
 				else
-					state = fmt::format(" ({} {})", GET_OBJ_VAL(object, 2),
-										grammar::GetDeclensionInNumber(GET_OBJ_VAL(object, 2), grammar::EWhat::kHour));
+					state = fmt::format(" ({} {})", burn_hours,
+										grammar::GetDeclensionInNumber(burn_hours, grammar::EWhat::kHour));
 			} else {
 				if (obj_affects::PoisonSpell(object) != ESpell::kUndefined) {
 					state = fmt::format(" &g*&w{}", diag_obj_to_char(object, 1));
@@ -1371,7 +1372,7 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 					// фраза ("наполнена меньше, чем на четверть черной вязкой жидкостью") удлиняла
 					// строку вдвое, а посмотреть её можно, осмотрев ёмкость.
 					if (object->get_type() == EObjType::kLiquidContainer
-						&& GET_OBJ_VAL(object, 1) <= 0) {
+						&& object->GetValue(ObjVal::EValueKey::kLiquidCurrent) <= 0) {
 						std::string tmp = drinkcon::daig_filling_drink(object, ch);
 						native_text::copy_lower_char(tmp.data(), tmp.data());
 						state += fmt::format(" ({})", tmp);
@@ -1379,12 +1380,13 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 				}
 			}
 			if ((object->get_type() == EObjType::kContainer)
-				&& !IS_SET(GET_OBJ_VAL((object), 1), (EContainerFlag::kShutted))) // если закрыто, содержимое не показываем
+				&& !IS_SET(object->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted))) // если закрыто, содержимое не показываем
 			{
 				if (object->get_contains()) {
 					state += " (есть содержимое)";
 				} else {
-					if (GET_OBJ_VAL(object, 3) < 1) // есть ключ для открытия, пустоту не показываем2
+					// Пустоту не показываем у запертого замком и у трупа: у трупа в этом слоте была метка 1.
+					if (!IS_CORPSE(object) && object->GetValue(ObjVal::EValueKey::kLockDifficulty) < 1)
 						state += fmt::format(" (пуст{})", grammar::ObjSexEnding((object)->get_sex(), 6));
 				}
 			}
@@ -1395,13 +1397,14 @@ std::string show_obj_to_char(ObjData *object, CharData *ch, int mode, int show_s
 			std::string obj_name = OBJN(object, ch, grammar::ECase::kNom);
 			native_text::capitalize_first(obj_name);
 			if (object->get_type() == EObjType::kLightSource) {
-				if (GET_OBJ_VAL(object, 2) == -1) {
+				const int burn_hours = object->GetValue(ObjVal::EValueKey::kBurnHours);
+				if (burn_hours == -1) {
 					state = fmt::format("\r\n{} дает вечный свет.", obj_name);
-				} else if (GET_OBJ_VAL(object, 2) == 0) {
+				} else if (burn_hours == 0) {
 					state = fmt::format("\r\n{} погас{}.", obj_name, grammar::ObjSexEnding((object)->get_sex(), 4));
 				} else {
-					state = fmt::format("\r\n{} будет светить {} {}.", obj_name, GET_OBJ_VAL(object, 2),
-										grammar::GetDeclensionInNumber(GET_OBJ_VAL(object, 2), grammar::EWhat::kHour));
+					state = fmt::format("\r\n{} будет светить {} {}.", obj_name, burn_hours,
+										grammar::GetDeclensionInNumber(burn_hours, grammar::EWhat::kHour));
 				}
 			} else if (object->get_current_durability() < object->get_maximum_durability()) {
 				state = fmt::format("\r\n{} {}.", obj_name, diag_obj_to_char(object, 2));
@@ -1638,11 +1641,11 @@ void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 	if (obj->get_type() == EObjType::kMagicComponent
 		&& (CanUseFeat(ch, EFeat::kHerbalist)
 			|| ch->IsFlagged(EPrf::kHolylight))) {
-		for (j = 0; imtypes[j].id != GET_OBJ_VAL(obj, IM_TYPE_SLOT) && j <= top_imtypes;) {
+		for (j = 0; imtypes[j].id != obj->GetValue(ObjVal::EValueKey::kComponentType) && j <= top_imtypes;) {
 			j++;
 		}
 		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Это ингредиент вида '%s'.\r\n", imtypes[j].name);
-		const int imquality = GET_OBJ_VAL(obj, IM_POWER_SLOT);
+		const int imquality = obj->GetValue(ObjVal::EValueKey::kComponentPower);
 		if (GetRealLevel(ch) >= imquality) {
 			buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Качество ингредиента ");
 			if (imquality > 25)
@@ -1694,7 +1697,7 @@ void obj_info(CharData *ch, ObjData *obj, char buf[kMaxStringLength]) {
 	}
 
 	if (((obj->get_type() == EObjType::kLiquidContainer)
-		&& (GET_OBJ_VAL(obj, 1) > 0))
+		&& (obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) > 0))
 		|| (obj->get_type() == EObjType::kFood)) {
 		buf_len += snprintf(buf + buf_len, buf_size - buf_len, "Качество: %s\r\n", drinkcon::diag_liquid_timer(obj));
 	}
@@ -2260,13 +2263,13 @@ char *diag_uses_to_char(ObjData *obj, CharData *ch) {
 		&& IS_SET(obj->get_spec_param(), kItemCheckUses)
 		&& IS_MANA_CASTER(ch)) {
 		int i = -1;
-		if ((i = GetObjRnum(GET_OBJ_VAL(obj, 1))) >= 0) {
+		if ((i = GetObjRnum(obj->GetValue(ObjVal::EValueKey::kIngredientProto))) >= 0) {
 			snprintf(out_str, sizeof(out_str), "Прототип: %s%s%s.\r\n",
 					kColorBoldCyn, obj_proto[i]->get_PName(grammar::ECase::kNom).c_str(), kColorNrm);
 		}
 		size_t str_len = strlen(out_str);
 		snprintf(out_str + str_len, sizeof(out_str) - str_len, "Осталось применений: %s%d&n.\r\n",
-				GET_OBJ_VAL(obj, 2) > 100 ? "&G" : "&R", GET_OBJ_VAL(obj, 2));
+				obj->GetValue(ObjVal::EValueKey::kIngredientUses) > 100 ? "&G" : "&R", obj->GetValue(ObjVal::EValueKey::kIngredientUses));
 	}
 	return (out_str);
 }
@@ -2278,7 +2281,8 @@ char *diag_shot_to_char(ObjData *obj, CharData *ch) {
 	if (obj->get_type() == EObjType::kMagicContaner
 		&& (ch->GetClass() == ECharClass::kRanger || ch->GetClass() == ECharClass::kCharmer || IS_MANA_CASTER(ch))) {
 		snprintf(out_str, sizeof(out_str), "Осталось стрел: %s%d&n.\r\n",
-				GET_OBJ_VAL(obj, 2) > 3 ? "&G" : "&R", GET_OBJ_VAL(obj, 2));
+				obj->GetValue(ObjVal::EValueKey::kArrowCount) > 3 ? "&G" : "&R",
+				obj->GetValue(ObjVal::EValueKey::kArrowCount));
 	}
 	return (out_str);
 }

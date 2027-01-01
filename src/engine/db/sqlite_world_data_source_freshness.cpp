@@ -358,6 +358,10 @@ CREATE TABLE obj_skills (
     PRIMARY KEY (obj_vnum, skill_id),
     FOREIGN KEY (obj_vnum) REFERENCES objects(vnum) ON DELETE CASCADE,
     FOREIGN KEY (skill_id) REFERENCES skills(id)
+);
+CREATE TABLE obj_extra_values (
+    obj_vnum INTEGER PRIMARY KEY,
+    vals TEXT NOT NULL
 );)SQL" R"SQL(
 CREATE TABLE rooms (
     vnum INTEGER PRIMARY KEY,

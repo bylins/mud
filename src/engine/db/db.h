@@ -221,10 +221,9 @@ void ShowMainMenu(DescriptorData *d);
 extern TimeInfoData time_info;
 
 extern int ConvertDrinkconSkillField(CObjectPrototype *obj, bool proto);
-extern int ConvertDrinkPoisonField(CObjectPrototype *obj, bool proto);
-extern int ConvertPotionToEValueKey(CObjectPrototype *obj, bool proto);
-extern int ConvertSpellItemToEValueKey(CObjectPrototype *obj, bool proto);   // issue.magic-items
-int ConvertDrinkconLiquidCore(CObjectPrototype *obj, bool proto);
+void RestoreDrinkCapacity(CObjectPrototype *obj);
+void RestorePurseOwner(CObjectPrototype *obj);
+void RestoreCorpse(CObjectPrototype *obj, const CObjectPrototype *proto);
 
 void PasteMobiles();
 

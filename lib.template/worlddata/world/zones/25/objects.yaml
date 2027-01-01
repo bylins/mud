@@ -13,11 +13,6 @@
   short_desc: '&RШ&Yа&Gр&Cи&Bк&M &Rд&Yл&Gя &Rн&Yо&Gво&Cго&Bдн&Mей &Rе&Yл&Gк&Cи&Y лежит здесь.'
   type: kOther
   material: 11  # СТЕКЛО
-  values:
-    - 1000
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 1
   rent_off: 0
@@ -95,11 +90,6 @@
   short_desc: Красивая коробка из под конфет лежит здесь.
   type: kContainer
   material: 17  # БЕРЕСТА
-  values:
-    - 25  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 0
   cost: 0
   rent_off: 10
@@ -118,6 +108,9 @@
     - kHold
   affect_flags:
     - kHaste
+  extra_values:
+    CARRY_WEIGHT: 25  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #2503
 3:
@@ -183,11 +176,6 @@
   short_desc: Тарелка с горячими пельменями стоит здесь,.. от тарелки исходит пар.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 20  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 0
   cost: 1000
   rent_off: 10
@@ -204,6 +192,8 @@
   applies:
     - location: 59  # бонус.ко.всем.умениям
       modifier: 20
+  extra_values:
+    FOOD_FULLNESS: 20  # насыщает, часов
 
 # Object #2505
 5:
@@ -218,11 +208,6 @@
   short_desc: Теплая шапка-ушанка лежит здесь. Хватай ее скорее!
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -260,6 +245,9 @@
     - keywords: шапка ушанка
       description: |2
         Теплая шапка-ушанка поможет сохранить вам голову в тепле во время новогодних гуляний.
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2506
 6:
@@ -274,11 +262,6 @@
   short_desc: '&gЛеденец в форме елочки&n притягивает взгляд.'
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 999  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 3000
   rent_off: 100
@@ -312,6 +295,8 @@
     - keywords: леденец форме елочки
       description: |2
         Сладкий, вкусный леденец на палочке сделан в форме елки. Хорошо что не со вкусом :)
+  extra_values:
+    FOOD_FULLNESS: 999  # насыщает, часов
 
 # Object #2507
 7:
@@ -326,11 +311,6 @@
   short_desc: Яркая &Gновогодняя &Yг&Rи&Yр&Rл&Yя&Rн&Yд&Rа&n радует взор.
   type: kOther
   material: 14  # ТКАНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 100
@@ -390,11 +370,6 @@
   short_desc: Маленькая &gелочка в горшке&n стоит посреди комнаты.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 100
@@ -445,11 +420,6 @@
   short_desc: '&WРога северного оленя&n лежат на земле, ожидая своего истинного владельца.'
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 4  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 3000
   rent_off: 100
@@ -483,6 +453,9 @@
     - keywords: рога северного оленя
       description: |2
         Большие, красивые ветвистые рога. Кажется, вы обронили? :)
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2510
 10:
@@ -497,11 +470,6 @@
   short_desc: '&RНовогодняя шапка с &Wзаячьими ушами&n валяется на земле.'
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -541,6 +509,9 @@
       description: |2
         Красная шапка с узкой меховой оторочкой, к которой прилажены длинные заячьи ушки.
         Игрушечные. :) 
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #2511
 11:
@@ -555,11 +526,6 @@
   short_desc: Вырезанный из дерева снеговик потешно улыбается.
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -604,6 +570,9 @@
       description: |2
         Маленький снеговик вырезан из дерева. У него есть все, что есть у каждого 
         уважающего себя снеговика - ведро на голове, нос-морковка и метла в оффе.
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #2512
 12:
@@ -618,11 +587,6 @@
   short_desc: Роскошная &Yкорона повелителя мира&n небрежно брошена своим царственным владельцем.
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 10
@@ -664,6 +628,9 @@
     - keywords: корона повелителя мира
       description: |2
         Что тут скажешь, такой подарочек на новый год каждый рад получить!
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2513
 13:
@@ -678,11 +645,6 @@
   short_desc: '&KТеплый свитер с вышитыми &Wоленями&n лежит здесь.'
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 6  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -725,6 +687,9 @@
     - keywords: теплый свитер с оленями
       description: |2
         Теплый свитер из мягкой шерсти, на котором вышит узор из оленей.
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2514
 14:
@@ -739,11 +704,6 @@
   short_desc: Теплый &rвязаный шарф с узором из &Cснежинок&n лежит здесь.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -778,6 +738,9 @@
     - keywords: вязаный шарф со снежинками
       description: |2
         Теплый вязаный шарфик, совсем как тот, который в детстве вам связала ваша мама.
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #2515
 15:
@@ -792,11 +755,6 @@
   short_desc: Высокие &Kунты с длинным мехом&n стоят на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -833,6 +791,9 @@
     - keywords: унты длинным мехом
       description: |2
         Теплые сапожки - шерсть внутри, шерсть снаружи - всю зиму в них проходить можно!
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #2516
 16:
@@ -847,11 +808,6 @@
   short_desc: Вязаный &rпояс с &gелочками&n лежит на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 30
   rent_off: 13
@@ -896,6 +852,9 @@
     - keywords: пояс елочками
       description: |2
         Вязаный поясок с узором из елочек и снеговиков.
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #2517
 17:
@@ -910,11 +869,6 @@
   short_desc: '&WОжерелье состоящее из снежинок&n лежит, источая холод.'
   type: kOther
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -968,11 +922,6 @@
   short_desc: '&CКруглая льдинка&n брошена на землю.'
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1018,6 +967,9 @@
       description: |2
         Круглая льдинка, бессмысленная (и беспощадная) на первый взгляд, может пригодиться
         в хозяйстве. Например, ей можно кинуть в ворога, или в вредного воеводу :)
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #2519
 19:
@@ -1032,11 +984,6 @@
   short_desc: Грозный змей, сделанный из сахара, оставлен кем-то.
   type: kFood
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 999  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 3003
   rent_off: 10
@@ -1076,6 +1023,8 @@
       description: |2
         Грозный змей! Три головы, скалятся-то как! А сам из сахара сделан, и на вкус, говорят,
         пальчики оближешь!
+  extra_values:
+    FOOD_FULLNESS: 999  # насыщает, часов
 
 # Object #2520
 20:
@@ -1090,11 +1039,6 @@
   short_desc: Большой красный мешок забыт кем-то.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 9999  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1131,6 +1075,9 @@
     - keywords: мешок деда мороза
       description: |2
         Большой, красный, мягкий, глубокий. 
+  extra_values:
+    CARRY_WEIGHT: 9999  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #2521
 21:
@@ -1145,11 +1092,6 @@
   short_desc: Свиной пяточек - символ нового года, лежит здесь, тихо похрюкивая.
   type: kOther
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1209,11 +1151,6 @@
   short_desc: Мудрая змея, символ года, с интересом поглядывает на вас.
   type: kOther
   material: 15  # КОЖА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1272,11 +1209,6 @@
   short_desc: Снежинка, вырезанная из дерева, лежит на полу - будто упала с неба.
   type: kArmor
   material: 8  # ДЕРЕВО
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1322,6 +1254,9 @@
     - keywords: вырезанная из дерева снежинка
       description: |2
         Снежинка, вырезанная из дерева с ювелирной точностью, восхищает своей красотой.
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #2524
 24:
@@ -1336,11 +1271,6 @@
   short_desc: Соломенная снежинка лежит на земле, будто упала с неба, как настоящая.
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1394,11 +1324,6 @@
   short_desc: '&KВязаные носки с &yмишками&n, подарок бабушки!'
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 300
   rent_off: 10
@@ -1442,6 +1367,9 @@
     - keywords: вязаные носки мишками
       description: |2
         Теплые шерстяные носки, с узором из мишек. Точно такие же, как были у вас в детстве!
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2526
 26:
@@ -1456,11 +1384,6 @@
   short_desc: '&yТеплый &Rк&gл&Rе&gт&Rч&gа&Rт&gы&Rй &yплед&n лежит на полу.'
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1508,6 +1431,9 @@
     - keywords: теплый клетчатый плед
       description: |2
         Мягкий шерстяной плед согреет вас в любой мороз.
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2527
 27:
@@ -1692,11 +1618,6 @@
   short_desc: Вкусный пряничный домик выронен кем-то.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 999  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1723,6 +1644,8 @@
     - keywords: пряничный домик
       description: |2
         Сладкий, с повидлом внутри пряник в виде домика.
+  extra_values:
+    FOOD_FULLNESS: 999  # насыщает, часов
 
 # Object #2531
 31:
@@ -1737,11 +1660,6 @@
   short_desc: '&CНовогодний колокольчик&n валяется здесь.'
   type: kOther
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1788,11 +1706,6 @@
   short_desc: Красивый &Mелочный шарик&n лежит на полу.
   type: kOther
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1838,11 +1751,6 @@
   short_desc: Гирлянда плетеная из пшеницы лежит на земле. Украшает ее, наверное.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1902,11 +1810,6 @@
   short_desc: Несгорающая &Yсвеча&n стоит на полу.
   type: kLightSource
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - -1  # длительность горения (0=погасла, -1=вечный)
-    - 0
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1951,6 +1854,8 @@
       description: |2
         Витая свеча горит удивительно долго - сколько вы ее не используете - похоже она не
         уменьшается.
+  extra_values:
+    BURN_HOURS: -1  # вечный
 
 # Object #2535
 35:
@@ -1965,11 +1870,6 @@
   short_desc: Большой вкусный мандарин лежит на земле, вкусно пахнет и зовет к себе.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 999  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 3000
   rent_off: 10
@@ -1993,6 +1893,8 @@
       modifier: 1
     - location: 13  # макс.жизнь
       modifier: 50
+  extra_values:
+    FOOD_FULLNESS: 999  # насыщает, часов
 
 # Object #2536
 36:
@@ -2007,11 +1909,6 @@
   short_desc: '&gВенок из еловых лап, &Yукрашенный &rсвечами &Yи &rлентами,&Y висит на стене.'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2055,11 +1952,6 @@
   short_desc: '&CОгромная ледяная фигура змеи стоит здесь, на радость детворе.&Y'
   type: kOther
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2092,11 +1984,6 @@
   short_desc: '&WБелый искрящийся снег, устилающий землю, хрустит под ногами.&Y'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2127,11 +2014,6 @@
   short_desc: '&RЯ&Mр&Yк&Gа&Cя &cг&mи&yр&rл&gя&Kн&Wд&Gа&n, плетеная из разноцветных лент, украшает стену.'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2162,11 +2044,6 @@
   short_desc: '&yТряпичная кукла, изображающая &RДеда Мороза, &Yприкреплена на видное место.'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2197,11 +2074,6 @@
   short_desc: '&CПричудливый ледяной узор украшает окно.&Y'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2231,11 +2103,6 @@
   short_desc: '&yВ доме на подоконнике стоит &Wстеклянный шар&Y, в котором горит &rсвеча.&Y'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2267,11 +2134,6 @@
   short_desc: '&yСоломенная голова Змея Горыныча &Yвоткнута на палку и стоит посреди дороги на радость детворе.'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2301,11 +2163,6 @@
   short_desc: '&yС довольными лицами стоят &Wснеговик и снежная баба. &Y(держатся за руки)'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2335,11 +2192,6 @@
   short_desc: '&gЕлочные иголки&n рассыпаны по земле.'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2369,11 +2221,6 @@
   short_desc: '&yГроздья шишек,&Y украшенные &rбантами &Yи &Cлентами, &Yукрашают дорогу.'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2403,11 +2250,6 @@
   short_desc: '&yБольшие &Cсосульки &Yсвисают здесь, готовясь упасть на прохожих.'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2438,11 +2280,6 @@
   short_desc: '&gПушистая елочка &Yпротянула во все стороны свои &gлапы, &Yукрашенные всевозможными &Rигрушками &Yи &Wгирляндами.&Y'
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2476,11 +2313,6 @@
   short_desc: Ледяной кокон лежит здесь, блестит и переливается.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -2517,11 +2349,6 @@
   short_desc: Обруч из снега лежит на земле в ожидании хозяина.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2544,6 +2371,9 @@
     - keywords: обруч теплого снега
       description: |2
         Обруч создан из снега, но если его отважиться одеть окажется, что он вовсе не холодный.
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2551
 51:
@@ -2558,11 +2388,6 @@
   short_desc: Куртка из снега небрежно брошена на землю.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2585,6 +2410,9 @@
     - keywords: куртка теплого снега
       description: |2
         Куртка из снега кажется неожиданно теплой на ощупь и смотрится довольно неплохо.
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #2552
 52:
@@ -2599,11 +2427,6 @@
   short_desc: Сумка из снега оставлена тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2627,6 +2450,9 @@
       description: |2
         Сумка, сделанная из снега, не разваливается при ходьбе и в нее вмещается огромное 
         количество вещей, хотя размера она и небольшого. Чудеса!
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #2553
 53:
@@ -2641,11 +2467,6 @@
   short_desc: Амулет из снега лежит посреди дороги.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2669,6 +2490,9 @@
       description: |2
         Кажется, снег падая на вас, принял форму амулета - он покрыт чудесными узорами, и 
         даже греет.
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2554
 54:
@@ -2683,11 +2507,6 @@
   short_desc: Сотканный из снега оберег лежит на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2706,6 +2525,9 @@
     - kNeck
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2555
 55:
@@ -2720,11 +2542,6 @@
   short_desc: Снежная повязка лежит под ногами.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2743,6 +2560,9 @@
     - kWaist
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2556
 56:
@@ -2757,11 +2577,6 @@
   short_desc: Плащ сотканный из снега небрежно брошен здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2780,6 +2595,9 @@
     - kShoulders
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2557
 57:
@@ -2794,11 +2612,6 @@
   short_desc: Снежный посох воткнут в землю.
   type: kWeapon
   material: 15  # КОЖА
-  values:
-    - 3  # не используется
-    - 5  # число бросков кубика
-    - 5  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2819,6 +2632,10 @@
     - kWield
   no_flags:
     - kBattle
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #2558
 58:
@@ -2833,11 +2650,6 @@
   short_desc: 'Ледяное кольцо блестит на земле. '
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2856,6 +2668,9 @@
     - kFinger
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2559
 59:
@@ -2870,11 +2685,6 @@
   short_desc: Маленький перстенек из синего льда лежит на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2893,6 +2703,9 @@
     - kFinger
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #2560
 60:
@@ -2907,11 +2720,6 @@
   short_desc: Сапожки изо льда светятся синим светом здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 40
   cost: 3000
   rent_off: 100
@@ -2930,6 +2738,9 @@
     - kFeet
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2561
 61:
@@ -2944,11 +2755,6 @@
   short_desc: Осколки льда в виде грубых наручей брошены на землю.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -2967,6 +2773,9 @@
     - kArms
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2562
 62:
@@ -2981,11 +2790,6 @@
   short_desc: Изящный ошейник принесен и брошен здесь зимней вьюгой.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3004,6 +2808,9 @@
     - kNeck
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2563
 63:
@@ -3018,11 +2825,6 @@
   short_desc: Жезл, воткнутый в землю острым концом, трепещет на ветру.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3041,6 +2843,9 @@
     - kHold
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2564
 64:
@@ -3055,11 +2860,6 @@
   short_desc: Снег на земле образует что-то похожее на поножи.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3079,6 +2879,9 @@
     - kLegs
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2565
 65:
@@ -3093,11 +2896,6 @@
   short_desc: Из снега на земле проступают контуры перчаток.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3116,6 +2914,9 @@
     - kHands
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2566
 66:
@@ -3130,11 +2931,6 @@
   short_desc: Причудливые поножи лежат на земле, распространяя холодное сияние.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3153,6 +2949,9 @@
     - kLegs
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2567
 67:
@@ -3167,11 +2966,6 @@
   short_desc: Перчатки вырисовываются в сиянии зимнего солнца и совершенно не видны без него.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 14
   cost: 3000
   rent_off: 100
@@ -3190,6 +2984,9 @@
     - kHands
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2568
 68:
@@ -3204,11 +3001,6 @@
   short_desc: Теплый плащ, дар самого зимнего солнца, лежит на полу.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3227,6 +3019,9 @@
     - kShoulders
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2569
 69:
@@ -3241,11 +3036,6 @@
   short_desc: Блестящий обруч, контур солнца, лежит на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3264,6 +3054,9 @@
     - kWaist
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2570
 70:
@@ -3278,11 +3071,6 @@
   short_desc: Амулет распространяющий дивное сияние лежит на земле.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3301,6 +3089,9 @@
     - kNeck
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2571
 71:
@@ -3315,11 +3106,6 @@
   short_desc: Доспех достойный героев древности лежит позабытый.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3339,6 +3125,9 @@
     - kBody
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2572
 72:
@@ -3353,11 +3142,6 @@
   short_desc: Корона лежит на земле, сияя невыразимо прекрасным светом.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3376,6 +3160,9 @@
     - kHead
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2573
 73:
@@ -3390,11 +3177,6 @@
   short_desc: Изящный браслет лежит здесь, сияя синим пламенем.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 100
@@ -3413,6 +3195,9 @@
     - kWrist
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2574
 74:
@@ -3427,11 +3212,6 @@
   short_desc: Теплый плащ лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 5
   rent_off: 10
@@ -3466,6 +3246,9 @@
       description: |2
         Изящный женский плащ, покрытый причудливой вышивкой,
         надежно скрывает свою владелицу от посторонних глаз.
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #2575
 75:
@@ -3480,11 +3263,6 @@
   short_desc: '&RНовогодние перчатки &Wбогатыря&n лежат на земле.'
   type: kArmor
   material: 4  # СТАЛЬ
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 14
   cost: 3000
   rent_off: 10
@@ -3510,6 +3288,9 @@
       modifier: 2
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #2576
 76:
@@ -3524,11 +3305,6 @@
   short_desc: '&RНовогоднее кольцо &Wкузнеца&n ускло блестит в пыли.'
   type: kArmor
   material: 12  # КАМЕНЬ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 8
   cost: 3000
   rent_off: 5
@@ -3560,6 +3336,9 @@
       value: 30
     - skill_id: 177  # ювелир
       value: 30
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #2577
 77:
@@ -3574,11 +3353,6 @@
   short_desc: '&WУдивительное сияние&n витает в воздухе.'
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 0
   cost: 3000
   rent_off: 5
@@ -3613,6 +3387,9 @@
       modifier: 2
     - location: 24  # стойкость
       modifier: -8
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #2578
 78:
@@ -3627,11 +3404,6 @@
   short_desc: '&WСвязка черепов &Kмультеров, ботеров и читеров&n лежит здесь, забытая Бальдром после общения с морталами.'
   type: kTreasure
   material: 1  # БУЛАТ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 100
   cost: 50000
   rent_off: 0
@@ -3666,11 +3438,6 @@
   short_desc: Петарда я яркой красной бумаге лежит тут.
   type: kOther
   material: 14  # ТКАНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 500
   rent_off: 10
@@ -3705,11 +3472,6 @@
   short_desc: Крепко слепленный &Cснежок&Y лежит под ногами.
   type: kWeapon
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # не используется
-    - 1  # число бросков кубика
-    - 3  # граней кубика
-    - 0  # тип атаки: ударил
   weight: 1
   cost: 20
   rent_off: 1
@@ -3730,6 +3492,9 @@
       description: |2
         Это крепко слепленный плотный шарик снега.
         Можно &Gкинуть&n им в кого-нибудь.
+  extra_values:
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
   triggers:
     - 2513  # [o80] кинуть снежок
 
@@ -3746,11 +3511,6 @@
   short_desc: Крошечная лазурная пентаграмма переливается, ярко сверкает здесь.
   type: kOther
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 5000
   rent_off: 1
@@ -3786,11 +3546,6 @@
   short_desc: Лист беленого пергамента приколот к стене над столом.
   type: kOther
   material: 15  # КОЖА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 50
   rent_off: 100
@@ -3828,11 +3583,6 @@
   short_desc: На старой заскорузлой бересте что-то написано.
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -3899,11 +3649,6 @@
   short_desc: К стенке прибит видавший виды писчий сверток
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -3957,11 +3702,6 @@
   short_desc: От ветра слегка колышется какая-то потрепанная записка
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -3997,11 +3737,6 @@
   short_desc: Совсем крошечная &Wснежинка&n ярко переливается, освещая все вокруг приятным светом.
   type: kOther
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -4052,11 +3787,6 @@
   short_desc: Перед вами сверкает маленькая &Wснежинка&n, освещая все вокруг мягкий белым светом.
   type: kOther
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -4113,11 +3843,6 @@
   short_desc: Небольшая &Wснежинка&n ярко переливается, освещая все вокруг мягким светом.
   type: kOther
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -4177,11 +3902,6 @@
   short_desc: Прекрасная &Wснежинка&n ярко переливается на свету.
   type: kOther
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -4244,11 +3964,6 @@
   short_desc: Большая &Wснежинка&n ярко переливается всеми цветами радуги.
   type: kOther
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -4312,11 +4027,6 @@
   short_desc: Крошечный осколок волшебного льда излучает приятный свет.
   type: kTreasure
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 1
@@ -4354,11 +4064,6 @@
   short_desc: Шар из волшебного льда мягко светится тут.
   type: kTreasure
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 1
@@ -4398,11 +4103,6 @@
   short_desc: Гроздь испускающих мягкий свет ледяных шаров парит в воздухе.
   type: kTreasure
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 1
@@ -4442,11 +4142,6 @@
   short_desc: Красивая новогодняя сумка для подарков лежит здесь.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 1000  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 0
@@ -4465,6 +4160,9 @@
     - kNoalter
   wear_flags:
     - kTake
+  extra_values:
+    CARRY_WEIGHT: 1000  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #2595
 95:
@@ -4479,11 +4177,6 @@
   short_desc: Неказистые с виду пара перчаток лежат здесь
   type: kWorm
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 4
   cost: 1
   rent_off: 1000
@@ -4515,11 +4208,6 @@
   short_desc: Стеклянный шас с парящими внутри снежинками летает тут.
   type: kTreasure
   material: 11  # СТЕКЛО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1
@@ -4587,11 +4275,6 @@
   short_desc: Веревочная лестница свисает здесь с борта летучего корабля.
   type: kOther
   material: 14  # ТКАНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 100
@@ -4625,11 +4308,6 @@
   short_desc: Крошечная лазурная пентаграмма переливается, ярко сверкает здесь.
   type: kOther
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 5000
   rent_off: 1

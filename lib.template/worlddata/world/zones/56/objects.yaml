@@ -13,11 +13,6 @@
   short_desc: Лакомый кусочек щуки лежит здесь.
   type: kFood
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 24  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 5
   cost: 0
   rent_off: 0
@@ -36,6 +31,8 @@
     - kRepopDecay
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 24  # насыщает, часов
 
 # Object #5601
 1:
@@ -50,11 +47,6 @@
   short_desc: Рыбья кость лежит здесь.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 3  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 2
   cost: 30
   rent_off: 30
@@ -68,3 +60,7 @@
     - kTake
     - kWield
     - kHold
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика

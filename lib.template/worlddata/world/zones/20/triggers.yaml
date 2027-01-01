@@ -15,9 +15,13 @@
     end
     osend %actor% Вы лизнули леденец. Вку-усно!
     echoaround %actor%   %actor.iname% с аппетитом лизнул%actor.g% леденец и сладко причмокнул%actor.g%.
-    eval count %self.val1%+1
-    %self.val1(%count%)%
-    if (%self.val1% > 4)
+    set licks 0
+    if %self.SavedInfo%
+      %self.loadvar(licks)%
+    end
+    eval licks %licks%+1
+    %self.savevar(licks)%
+    if (%licks% > 4)
       echoaround %actor%   %actor.iname% доел%actor.g% леденец и со вздохом отбросил%actor.g% пустую палочку.
       osend %actor% Вы доели леденец. В ваших руках осталась лишь палочка.
       load obj 2099

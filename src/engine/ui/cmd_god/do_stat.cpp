@@ -25,6 +25,7 @@
 #include "gameplay/clans/house.h"
 #include "gameplay/mechanics/liquid.h"
 #include "engine/db/obj_prototypes.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/ui/color.h"
 #include "engine/ui/table_wrapper.h"   // issue #3980: аффекты печатаются таблицей
 #include "gameplay/statistics/mob_stat.h"
@@ -913,9 +914,9 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 	switch (j->get_type()) {
 		case EObjType::kBook:
 
-			switch (GET_OBJ_VAL(j, 0)) {
+			switch (j->GetValue(ObjVal::EValueKey::kBookKind)) {
 				case EBook::kSpell: {
-					auto spell_id = static_cast<ESpell>(GET_OBJ_VAL(j, 1));
+					auto spell_id = static_cast<ESpell>(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (spell_id >= ESpell::kFirst && spell_id <= ESpell::kLast) {
 						line = fmt::format("содержит заклинание        : \"{}\"", MUD::Spell(spell_id).GetCName());
 					} else
@@ -923,7 +924,7 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 					break;
 				}
 				case EBook::kSkill: {
-					auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(j, 1));
+					auto skill_id = static_cast<ESkill>(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (MUD::Skill(skill_id).IsValid()) {
 						line = fmt::format("содержит секрет умения     : \"{}\"", MUD::Skill(skill_id).GetName());
 					} else
@@ -931,10 +932,10 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 					break;
 				}
 				case EBook::kSkillUpgrade: {
-					auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(j, 1));
+					auto skill_id = static_cast<ESkill>(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (MUD::Skills().IsValid(skill_id)) {
-						if (GET_OBJ_VAL(j, 3) > 0) {
-							line = fmt::format("повышает умение \"{}\" (максимум {})", MUD::Skill(skill_id).GetName(), GET_OBJ_VAL(j, 3));
+						if (j->GetValue(ObjVal::EValueKey::kBookSkillCap) > 0) {
+							line = fmt::format("повышает умение \"{}\" (максимум {})", MUD::Skill(skill_id).GetName(), j->GetValue(ObjVal::EValueKey::kBookSkillCap));
 						} else {
 							line = fmt::format("повышает умение \"{}\" (не больше максимума текущего перевоплощения)", MUD::Skill(skill_id).GetName());
 						}
@@ -944,7 +945,7 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 				}
 					break;
 				case EBook::kFeat: {
-					const auto feat_id = static_cast<EFeat>(GET_OBJ_VAL(j, 1));
+					const auto feat_id = static_cast<EFeat>(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (MUD::Feat(feat_id).IsValid()) {
 						line = fmt::format("содержит секрет способности : \"{}\"", MUD::Feat(feat_id).GetCName());
 					} else {
@@ -953,13 +954,13 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 				}
 					break;
 				case EBook::kReceipt: {
-					const auto recipe = im_get_recipe(GET_OBJ_VAL(j, 1));
+					const auto recipe = im_get_recipe(j->GetValue(ObjVal::EValueKey::kBookContent));
 					if (recipe >= 0) {
 						// issue.class-recipes: требования теперь per-class; класса тут нет, поэтому
 						// показываем минимальные уровень/реморт среди владеющих классов.
 						const auto [minlevel, minremort] = classes::GetRecipeMinRequirements(imrecipes[recipe].str_id);
 						if ((minlevel >= 0) && (minremort >= 0)) {
-							const auto recipelevel = std::max(GET_OBJ_VAL(j, 2), minlevel);
+							const auto recipelevel = std::max(j->GetValue(ObjVal::EValueKey::kBookLevel), minlevel);
 							line = fmt::format("содержит рецепт отвара     : \"{}\", мин. уровень изучения: {}, мин. количество ремортов: {}", imrecipes[recipe].name, recipelevel, minremort);
 						} else {
 							line = fmt::format("содержит рецепт отвара     : \"{}\" (не доступен ни одному классу)", imrecipes[recipe].name);
@@ -973,10 +974,10 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			}
 			break;
 		case EObjType::kLightSource:
-			if (GET_OBJ_VAL(j, 2) < 0) {
+			if (j->GetValue(ObjVal::EValueKey::kBurnHours) < 0) {
 				line = fmt::format("Вечный свет!");
 			} else {
-				line = fmt::format("Осталось светить: [{}]", GET_OBJ_VAL(j, 2));
+				line = fmt::format("Осталось светить: [{}]", j->GetValue(ObjVal::EValueKey::kBurnHours));
 			}
 			break;
 
@@ -1002,24 +1003,31 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 			break;
 
 		case EObjType::kWeapon:
-			line = fmt::format("Повреждения: {}d{}, Тип повреждения: {}", GET_OBJ_VAL(j, 1), GET_OBJ_VAL(j, 2), GET_OBJ_VAL(j, 3));
+			line = fmt::format("Повреждения: {}d{}, Тип повреждения: {}",
+				j->GetValue(ObjVal::EValueKey::kDiceCount), j->GetValue(ObjVal::EValueKey::kDiceSides),
+				j->GetValue(ObjVal::EValueKey::kAttackType));
 			break;
 
 		case EObjType::kArmor:
 		case EObjType::kLightArmor:
 		case EObjType::kMediumArmor:
-		case EObjType::kHeavyArmor:line = fmt::format("AC: [{}]  Броня: [{}]", GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1));
+		case EObjType::kHeavyArmor:line = fmt::format("AC: [{}]  Броня: [{}]",
+				j->GetValue(ObjVal::EValueKey::kArmorClass), j->GetValue(ObjVal::EValueKey::kArmour));
 			break;
 
-		case EObjType::kTrap:line = fmt::format("Spell: {}, - Hitpoints: {}", GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1));
-			break;
 
 		case EObjType::kContainer: {
-			const std::string key_type = sprintbit(GET_OBJ_VAL(j, 1), container_bits);
+			const std::string key_type = sprintbit(j->GetValue(ObjVal::EValueKey::kContainerFlags), container_bits);
+			const int carry_weight = j->GetValue(ObjVal::EValueKey::kCarryWeight);
 			if (IS_CORPSE(j)) {
-				line = fmt::format("Объем: {}, Тип ключа: {}, VNUM моба: {}, Труп: да", GET_OBJ_VAL(j, 0), key_type, GET_OBJ_VAL(j, 2));
+				line = fmt::format("Объем: {}, Тип ключа: {}, VNUM моба: {}, Труп: да", carry_weight, key_type,
+					j->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1));
+			} else if (j->HasValue(ObjVal::EValueKey::kPurseOwner)) {
+				line = fmt::format("Объем: {}, Тип ключа: {}, Кошелек: {}", carry_weight, key_type,
+					GetPlayerNameByUnique(j->GetValue(ObjVal::EValueKey::kPurseOwner)));
 			} else {
-				line = fmt::format("Объем: {}, Тип ключа: {}, Номер ключа: {}, Сложность замка: {}", GET_OBJ_VAL(j, 0), key_type, GET_OBJ_VAL(j, 2), GET_OBJ_VAL(j, 3));
+				line = fmt::format("Объем: {}, Тип ключа: {}, Номер ключа: {}, Сложность замка: {}", carry_weight, key_type,
+					j->GetValue(ObjVal::EValueKey::kKeyVnum), j->GetValue(ObjVal::EValueKey::kLockDifficulty));
 			}
 			break;
 		}
@@ -1030,62 +1038,73 @@ void do_stat_object(CharData *ch, ObjData *j, const int virt = 0) {
 				std::string spells = drinkcon::print_spells(j);
 				utils::Trim(spells);
 				line = fmt::format("Объем: {}, Содержит: {}, Свежесть: {}, Отрава: {}, Жидкость: {}\r\n{}",
-								   GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1),
+								   j->GetValue(ObjVal::EValueKey::kLiquidCapacity), j->GetValue(ObjVal::EValueKey::kLiquidCurrent),
 								   j->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer),
 								   j->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison),
-								   GetTypeName(GET_OBJ_VAL(j, 2), drinks), spells);
+								   GetTypeName(j->GetValue(ObjVal::EValueKey::kLiquidType), drinks), spells);
 			}
 			break;
 
-		case EObjType::kNote:line = fmt::format("Tongue: {}", GET_OBJ_VAL(j, 0));
-			break;
 
 		case EObjType::kKey:line.clear();
 			break;
 
 		case EObjType::kFood:
-			line = fmt::format("Насыщает(час): {}, Свежесть: {}, Отрава: {}", GET_OBJ_VAL(j, 0), j->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer), j->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison));
+			line = fmt::format("Насыщает(час): {}, Свежесть: {}, Отрава: {}", j->GetValue(ObjVal::EValueKey::kFoodFullness), j->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer), j->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison));
 			break;
 
 		case EObjType::kMoney:
-			line = fmt::format("Сумма: {}\r\nВалюта: {}", GET_OBJ_VAL(j, 0), MUD::Currency(GET_OBJ_VAL(j, 1)).GetCName(grammar::ECase::kNom));
+			line = fmt::format("Сумма: {}\r\nВалюта: {}", j->GetValue(ObjVal::EValueKey::kMoneyAmount),
+				MUD::Currency(j->GetValue(ObjVal::EValueKey::kCurrency)).GetCName(grammar::ECase::kNom));
 			break;
 
 		case EObjType::kMagicIngredient:
 			line = fmt::format("ingr bits {}", sprintbit(j->get_spec_param(), ingradient_bits));
 
 			if (IS_SET(j->get_spec_param(), kItemCheckUses)) {
-				line += fmt::format("\r\nможно применить {} раз", GET_OBJ_VAL(j, 2));
+				line += fmt::format("\r\nможно применить {} раз", j->GetValue(ObjVal::EValueKey::kIngredientUses));
 			}
 
 			if (IS_SET(j->get_spec_param(), kItemCheckLag)) {
-				line += fmt::format("\r\nможно применить 1 раз в {} сек", (i = GET_OBJ_VAL(j, 0) & 0xFF));
-				if (GET_OBJ_VAL(j, 3) == 0 || GET_OBJ_VAL(j, 3) + i < time(nullptr)) {
+				line += fmt::format("\r\nможно применить 1 раз в {} сек", (i = j->GetValue(ObjVal::EValueKey::kIngredientDelay)));
+				if (j->GetValue(ObjVal::EValueKey::kIngredientLastUse) == 0 || j->GetValue(ObjVal::EValueKey::kIngredientLastUse) + i < time(nullptr)) {
 					line += fmt::format("(можно применять).");
 				} else {
-					li = GET_OBJ_VAL(j, 3) + i - time(nullptr);
+					li = j->GetValue(ObjVal::EValueKey::kIngredientLastUse) + i - time(nullptr);
 					line += fmt::format("(осталось {} сек).", li);
 				}
 			}
 
 			if (IS_SET(j->get_spec_param(), kItemCheckLevel)) {
-				line += fmt::format("\r\nможно применить с {} уровня.", (GET_OBJ_VAL(j, 0) >> 8) & 0x1F);
+				line += fmt::format("\r\nможно применить с {} уровня.", j->GetValue(ObjVal::EValueKey::kIngredientLevel));
 			}
 
-			if ((i = GetObjRnum(GET_OBJ_VAL(j, 1))) >= 0) {
+			if ((i = GetObjRnum(j->GetValue(ObjVal::EValueKey::kIngredientProto))) >= 0) {
 				line += fmt::format("\r\nпрототип {}{}{}.", kColorBoldCyn, obj_proto[i]->get_PName(grammar::ECase::kNom), kColorNrm);
 			}
 			break;
 		case EObjType::kMagicContaner:
 		case EObjType::kMagicArrow:
-			line = fmt::format("Заклинание: [{}]. Объем [{}]. Осталось стрел[{}].", MUD::Spell(static_cast<ESpell>(GET_OBJ_VAL(j, 0))).GetCName(), GET_OBJ_VAL(j, 1), GET_OBJ_VAL(j, 2));
+			line = fmt::format("Заклинание: [{}]. Объем [{}]. Осталось стрел[{}].",
+				MUD::Spell(static_cast<ESpell>(j->GetValue(ObjVal::EValueKey::kSpell1Num))).GetCName(),
+				j->GetValue(ObjVal::EValueKey::kArrowCapacity), j->GetValue(ObjVal::EValueKey::kArrowCount));
 			break;
 
 		default:
-			line = fmt::format("Values 0-3: [{}] [{}] [{}] [{}]", GET_OBJ_VAL(j, 0), GET_OBJ_VAL(j, 1), GET_OBJ_VAL(j, 2), GET_OBJ_VAL(j, 3));
+			// issue #4489: a type with no case of its own (bandage, enchant, craft material, magic
+			// component) shows the keys it has by name, in the order of its layout.
+			if (const auto *layout = obj_values::FindLayout(j->get_type())) {
+				for (const auto key : layout->keys) {
+					if (const auto value = j->FindValue(key)) {
+						line += fmt::format("{}{}: [{}]", line.empty() ? "" : " ", obj_values::KeyName(key), *value);
+					}
+				}
+			}
 			break;
 	}
-	SendMsgToChar(line + "\r\n", ch);
+	if (!line.empty()) {
+		SendMsgToChar(line + "\r\n", ch);
+	}
 
 	// * I deleted the "equipment status" code from here because it seemed
 	// * more or less useless and just takes up valuable screen space.

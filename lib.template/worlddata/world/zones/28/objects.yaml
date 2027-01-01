@@ -13,11 +13,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0

@@ -525,8 +525,8 @@ void go_create_weapon(CharData *ch, ObjData *obj, int obj_type, ESkill skill) {
 					prob = CalcCurrentSkill(ch, skill, nullptr);
 					sdice = MAX(2, MIN(5, prob / percent));
 					sdice += tobj->get_weight() / 10;
-					tobj->set_val(1, ndice);
-					tobj->set_val(2, sdice);
+					tobj->SetValue(ObjVal::EValueKey::kDiceCount, ndice);
+					tobj->SetValue(ObjVal::EValueKey::kDiceSides, sdice);
 					//			tobj->set_wear_flags(created_item[obj_type].wear); пусть wear флаги будут из прототипа
 					if (skill != ESkill::kCreateBow) {
 						if (tobj->get_weight() < 14 && percent * 4 > prob) {
@@ -556,8 +556,8 @@ void go_create_weapon(CharData *ch, ObjData *obj, int obj_type, ESkill skill) {
 					ndice += (tobj->get_weight() / 10);
 					sdice = MAX(2, MIN(5, GetRealLevel(ch) / number(4, 5)));
 					sdice += (tobj->get_weight() / 10);
-					tobj->set_val(1, ndice);
-					tobj->set_val(2, sdice);
+					tobj->SetValue(ObjVal::EValueKey::kDiceCount, ndice);
+					tobj->SetValue(ObjVal::EValueKey::kDiceSides, sdice);
 					tobj->set_extra_flag(EObjFlag::kNorent);
 					tobj->set_extra_flag(EObjFlag::kDecay);
 					tobj->set_extra_flag(EObjFlag::kNosell);
@@ -593,8 +593,8 @@ void go_create_weapon(CharData *ch, ObjData *obj, int obj_type, ESkill skill) {
 					percent = number(1, MUD::Skill(skill).difficulty);
 					prob = CalcCurrentSkill(ch, skill, nullptr);
 					sdice = MAX(1, MIN((105 - material_value[tobj->get_material()]) / 15, prob / percent));
-					tobj->set_val(0, ndice);
-					tobj->set_val(1, sdice);
+					tobj->SetValue(ObjVal::EValueKey::kArmorClass, ndice);
+					tobj->SetValue(ObjVal::EValueKey::kArmour, sdice);
 					tobj->set_wear_flags(created_item[obj_type].wear);
 					to_room = "$n выковал$g $o3.";
 					to_char = "Вы выковали $o3.";
@@ -702,7 +702,7 @@ void do_transform_weapon(CharData *ch, char *argument, int/* cmd*/, int subcmd) 
 	}
 	if (obj->get_type() == EObjType::kMagicIngredient) {
 		for (i = 0, found = false; i < MAX_PROTO; i++) {
-			if (GET_OBJ_VAL(obj, 1) == created_item[obj_type].proto[i]) {
+			if (obj->GetValue(ObjVal::EValueKey::kIngredientProto) == created_item[obj_type].proto[i]) {
 				if (proto[i]) {
 					found = true;
 				} else {
@@ -747,7 +747,7 @@ void do_transform_weapon(CharData *ch, char *argument, int/* cmd*/, int subcmd) 
 							if (proto[i] == coal) {
 								break;
 							} else if (!proto[i]
-								&& GET_OBJ_VAL(coal, 1) == created_item[obj_type].proto[i]) {
+								&& coal->GetValue(ObjVal::EValueKey::kIngredientProto) == created_item[obj_type].proto[i]) {
 								proto[i] = coal;
 								break;
 							}
@@ -786,7 +786,7 @@ void do_transform_weapon(CharData *ch, char *argument, int/* cmd*/, int subcmd) 
 						if (proto[i] == coal) {
 							break;
 						} else if (!proto[i]
-							&& GET_OBJ_VAL(coal, 1) == created_item[obj_type].proto[i]) {
+							&& coal->GetValue(ObjVal::EValueKey::kIngredientProto) == created_item[obj_type].proto[i]) {
 							proto[i] = coal;
 							break;
 						}
@@ -932,10 +932,10 @@ ObjData *get_obj_in_list_ingr(int num,
 		if (GET_OBJ_VNUM(i) == num) {
 			return i;
 		}
-		if ((GET_OBJ_VAL(i, 1) == num)
-			&& (i->get_type() == EObjType::kMagicIngredient
-				|| i->get_type() == EObjType::kMagicComponent
-				|| i->get_type() == EObjType::kCraftMaterial)) {
+		// issue #4489: магкомпонент (im) сюда больше не попадает -- в его val1 была сила, а не внум.
+		if ((i->get_type() == EObjType::kMagicIngredient
+				|| i->get_type() == EObjType::kCraftMaterial)
+			&& i->GetValue(ObjVal::EValueKey::kIngredientProto) == num) {
 			return i;
 		}
 	}
@@ -994,13 +994,12 @@ int MakeRecept::can_make(CharData *ch) {
 int MakeRecept::get_ingr_lev(ObjData *ingrobj) {
 	// Получаем уровень ингредиента ...
 	if (ingrobj->get_type() == EObjType::kMagicIngredient) {
-		// Получаем уровень игредиента до 128
-		return (GET_OBJ_VAL(ingrobj, 0) >> 8);
+		return ingrobj->GetValue(ObjVal::EValueKey::kIngredientLevel);
 	} else if (ingrobj->get_type() == EObjType::kMagicComponent) {
 		// У ингров типа 26 совпадает уровень и сила.
-		return GET_OBJ_VAL(ingrobj, IM_POWER_SLOT);
+		return ingrobj->GetValue(ObjVal::EValueKey::kComponentPower);
 	} else if (ingrobj->get_type() == EObjType::kCraftMaterial) {
-		return GET_OBJ_VAL(ingrobj, 0);
+		return ingrobj->GetValue(ObjVal::EValueKey::kCraftLevel);
 	} else {
 		return -1;
 	}
@@ -1008,11 +1007,12 @@ int MakeRecept::get_ingr_lev(ObjData *ingrobj) {
 
 int MakeRecept::get_ingr_pow(ObjData *ingrobj) {
 	// Получаем силу ингредиента ...
-	if (ingrobj->get_type() == EObjType::kMagicIngredient
-		|| ingrobj->get_type() == EObjType::kCraftMaterial) {
-		return GET_OBJ_VAL(ingrobj, 2);
+	if (ingrobj->get_type() == EObjType::kMagicIngredient) {
+		return ingrobj->GetValue(ObjVal::EValueKey::kIngredientUses);
+	} else if (ingrobj->get_type() == EObjType::kCraftMaterial) {
+		return ingrobj->GetValue(ObjVal::EValueKey::kCraftStrength);
 	} else if (ingrobj->get_type() == EObjType::kMagicComponent) {
-		return GET_OBJ_VAL(ingrobj, IM_POWER_SLOT);
+		return ingrobj->GetValue(ObjVal::EValueKey::kComponentPower);
 	} else {
 		return -1;
 	}
@@ -1047,9 +1047,9 @@ void MakeRecept::make_value_wear(CharData *ch, ObjData *obj, ObjData *ingrs[MAX_
 	{
 		wearkoeff = 45;
 	}
-	obj->set_val(0,
+	obj->SetValue(ObjVal::EValueKey::kArmorClass,
 				 ((GetRealInt(ch) * GetRealInt(ch) / 10 + GetSkill(ch, ESkill::kMakeWear)) / 100
-					 + (GET_OBJ_VAL(ingrs[0], 3) + 1)) * wearkoeff
+					 + (ingrs[0]->GetValue(ObjVal::EValueKey::kCraftGrade) + 1)) * wearkoeff
 					 / 100); //АС=((инта*инта/10+умелка)/100+левл.шкуры)*коэф.части тела
 	if (CAN_WEAR(obj, EWearFlag::kBody)) //0.9
 	{
@@ -1079,8 +1079,8 @@ void MakeRecept::make_value_wear(CharData *ch, ObjData *obj, ObjData *ingrs[MAX_
 	{
 		wearkoeff = 31;
 	}
-	obj->set_val(1,
-				 (GetSkill(ch, ESkill::kMakeWear) / 25 + (GET_OBJ_VAL(ingrs[0], 3) + 1)) * wearkoeff
+	obj->SetValue(ObjVal::EValueKey::kArmour,
+				 (GetSkill(ch, ESkill::kMakeWear) / 25 + (ingrs[0]->GetValue(ObjVal::EValueKey::kCraftGrade) + 1)) * wearkoeff
 					 / 100); //броня=(%умелки/25+левл.шкуры)*коэф.части тела
 }
 float MakeRecept::count_mort_requred(ObjData *obj) {
@@ -1268,7 +1268,7 @@ void MakeRecept::make_object(CharData *ch, ObjData *obj, ObjData *ingrs[MAX_PART
 	obj->set_all_affected(temp_affected);
 	add_rnd_skills(ch, ingrs[0], obj); //переносим случайную умелку со шкуры
 	obj->set_extra_flag(EObjFlag::kNoalter);  // нельзя сфрешить черным свитком
-	obj->set_timer((GET_OBJ_VAL(ingrs[0], 3) + 1) * 1000
+	obj->set_timer((ingrs[0]->GetValue(ObjVal::EValueKey::kCraftGrade) + 1) * 1000
 					   + GetSkill(ch, ESkill::kMakeWear) / 2 * number(160, 220)); // таймер зависит в основном от умелки
 	obj->set_craft_timer(obj->get_timer()); // запомним таймер созданной вещи для правильного отображения при осм для ее сост.
 	for (j = 1; j < ingr_cnt; j++) {
@@ -1294,7 +1294,7 @@ void MakeRecept::make_object(CharData *ch, ObjData *obj, ObjData *ingrs[MAX_PART
 				}
 				if (obj->get_affected(i).location == EApply::kNone) // добавляем афф на свободное место
 				{
-					if (number(1, 100) > GET_OBJ_VAL(ingrs[j], 2)) // проверим фейл на силу ингра
+					if (number(1, 100) > get_ingr_pow(ingrs[j])) // проверим фейл на силу ингра
 					{
 						break;
 					}
@@ -1697,8 +1697,9 @@ int MakeRecept::make(CharData *ch) {
 	switch (obj->get_type()) {
 		case EObjType::kLightSource:
 			// Считаем длительность свечения.
-			if (GET_OBJ_VAL(obj, 2) != -1) {
-				obj->set_val(2, stat_modify(ch, GET_OBJ_VAL(obj, 2), 1));
+			if (obj->GetValue(ObjVal::EValueKey::kBurnHours) != -1) {
+				obj->SetValue(ObjVal::EValueKey::kBurnHours,
+					stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kBurnHours), 1));
 			}
 			break;
 		case EObjType::kWand:
@@ -1719,10 +1720,12 @@ int MakeRecept::make(CharData *ch) {
 		case EObjType::kWeapon:
 			// Считаем число xdy
 			// модифицируем XdY
-			if (GET_OBJ_VAL(obj, 1) > GET_OBJ_VAL(obj, 2)) {
-				obj->set_val(1, stat_modify(ch, GET_OBJ_VAL(obj, 1), 1));
+			if (const int dice_count = obj->GetValue(ObjVal::EValueKey::kDiceCount),
+					dice_sides = obj->GetValue(ObjVal::EValueKey::kDiceSides);
+				dice_count > dice_sides) {
+				obj->SetValue(ObjVal::EValueKey::kDiceCount, stat_modify(ch, dice_count, 1));
 			} else {
-				obj->set_val(2, stat_modify(ch, GET_OBJ_VAL(obj, 2) - 1, 1) + 1);
+				obj->SetValue(ObjVal::EValueKey::kDiceSides, stat_modify(ch, dice_sides - 1, 1) + 1);
 			}
 			break;
 		case EObjType::kArmor:
@@ -1730,17 +1733,17 @@ int MakeRecept::make(CharData *ch) {
 		case EObjType::kMediumArmor:
 		case EObjType::kHeavyArmor:
 			// Считаем + АС
-			obj->set_val(0, stat_modify(ch, GET_OBJ_VAL(obj, 0), 1));
+			obj->SetValue(ObjVal::EValueKey::kArmorClass, stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kArmorClass), 1));
 			// Считаем поглощение.
-			obj->set_val(1, stat_modify(ch, GET_OBJ_VAL(obj, 1), 1));
+			obj->SetValue(ObjVal::EValueKey::kArmour, stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kArmour), 1));
 			break;
 		case EObjType::kContainer:
 			// Считаем объем контейнера.
-			obj->set_val(0, stat_modify(ch, GET_OBJ_VAL(obj, 0), 1));
+			obj->SetValue(ObjVal::EValueKey::kCarryWeight, stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kCarryWeight), 1));
 			break;
 		case EObjType::kLiquidContainer:
 			// Считаем объем контейнера.
-			obj->set_val(0, stat_modify(ch, GET_OBJ_VAL(obj, 0), 1));
+			obj->SetValue(ObjVal::EValueKey::kLiquidCapacity, stat_modify(ch, obj->GetValue(ObjVal::EValueKey::kLiquidCapacity), 1));
 			break;
 		case EObjType::kMagicIngredient:
 			// Для ингров ничего не трогаем ... ибо опасно. :)

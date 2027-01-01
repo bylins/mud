@@ -26,7 +26,7 @@ class AlreadyKnown : public std::runtime_error {
 
 bool IsLearningFailed(CharData *ch, ObjData *obj) {
 	auto addchance = LIKE_ROOM(ch) ? 10 : 0;
-	addchance += (GET_OBJ_VAL(obj, 0) == EBook::kSpell) ? 0 : 10;
+	addchance += (obj->GetValue(ObjVal::EValueKey::kBookKind) == EBook::kSpell) ? 0 : 10;
 
 	if (!obj->has_flag(EObjFlag::kNofail)
 		&& number(1, 100) > IntApp(Posi(GetRealInt(ch))).spell_aknowlege + addchance) {
@@ -43,8 +43,8 @@ void SendSuccessLearningMessage(CharData *ch, ObjData *book, const std::string &
 	out << "Вы взяли в руки " << book->get_PName(grammar::ECase::kAcc) << " и начали изучать." << "\r\n" <<
 		"Постепенно, незнакомые доселе, буквы стали складываться в понятные слова и фразы." << "\r\n" <<
 		"Буквально через несколько минут вы узнали " <<
-		((GET_OBJ_VAL(book, 0) == EBook::kSkillUpgrade) ? stype0[0] : stype0[1]) <<
-		" " << stype2[GET_OBJ_VAL(book, 0)] << " \"" << talent_name << "\"." << "\r\n";
+		((book->GetValue(ObjVal::EValueKey::kBookKind) == EBook::kSkillUpgrade) ? stype0[0] : stype0[1]) <<
+		" " << stype2[book->GetValue(ObjVal::EValueKey::kBookKind)] << " \"" << talent_name << "\"." << "\r\n";
 	SendMsgToChar(out.str(), ch);
 	out.str(std::string());
 
@@ -54,8 +54,8 @@ void SendSuccessLearningMessage(CharData *ch, ObjData *book, const std::string &
 		false, ch, book, nullptr, kToRoom);
 
 	out << "LEARN: Игрок" << ch->get_name() << "выучил " <<
-		((GET_OBJ_VAL(book, 0) == EBook::kSkillUpgrade) ? stype0[1] : stype0[0]) << " " <<
-		stype2[GET_OBJ_VAL(book, 0)] << " \"" << talent_name << "\"";
+		((book->GetValue(ObjVal::EValueKey::kBookKind) == EBook::kSkillUpgrade) ? stype0[1] : stype0[0]) << " " <<
+		stype2[book->GetValue(ObjVal::EValueKey::kBookKind)] << " \"" << talent_name << "\"";
 	log("%s", out.str().c_str());
 }
 
@@ -64,13 +64,13 @@ void LearnSpellBook(CharData *ch, ObjData *obj) {
 		SendMsgToChar("Далась вам эта магия! Пошли бы, водочки выпили...\r\n", ch);
 		throw LearningError();
 	}
-	auto spell_id = static_cast<ESpell>(GET_OBJ_VAL(obj, 1));
+	auto spell_id = static_cast<ESpell>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 	if (spell_id <= ESpell::kUndefined || spell_id > ESpell::kLast) {
 		SendMsgToChar("МАГИЯ НЕ ОПРЕДЕЛЕНА - сообщите Богам!\r\n", ch);
 		throw LearningError();
 	}
 
-	if (!CanGetSpell(ch, spell_id, GET_OBJ_VAL(obj, 2))) {
+	if (!CanGetSpell(ch, spell_id, obj->GetValue(ObjVal::EValueKey::kBookLevel))) {
 		throw LowRemortOrLvl();
 	}
 	auto spell_name = MUD::Spell(spell_id).GetName();
@@ -86,12 +86,12 @@ void LearnSpellBook(CharData *ch, ObjData *obj) {
 }
 
 void LearnSkillBook(CharData *ch, ObjData *obj) {
-	if (GET_OBJ_VAL(obj, 2) < 1) {
+	if (obj->GetValue(ObjVal::EValueKey::kBookLevel) < 1) {
 		SendMsgToChar("НЕКОРРЕКТНЫЙ УРОВЕНЬ - сообщите Богам!\r\n", ch);
 		throw LearningError();
 	}
 
-	auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(obj, 1));
+	auto skill_id = static_cast<ESkill>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 	if (MUD::Skills().IsInvalid(skill_id)) {
 		SendMsgToChar("УМЕНИЕ НЕ ОПРЕДЕЛЕНО - сообщите Богам!\r\n", ch);
 		throw LearningError();
@@ -101,7 +101,7 @@ void LearnSkillBook(CharData *ch, ObjData *obj) {
 	if (GetSkill(ch, skill_id)) {
 		throw AlreadyKnown(skill_name);
 	}
-	if (!CanGetSkill(ch, skill_id, GET_OBJ_VAL(obj, 2))) {
+	if (!CanGetSkill(ch, skill_id, obj->GetValue(ObjVal::EValueKey::kBookLevel))) {
 		throw LowRemortOrLvl();
 	}
 	if (IsLearningFailed(ch, obj)) {
@@ -113,19 +113,19 @@ void LearnSkillBook(CharData *ch, ObjData *obj) {
 }
 
 void LearnSkillUpgradeBook(CharData *ch, ObjData *obj) {
-	auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(obj, 1));
+	auto skill_id = static_cast<ESkill>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 	if (MUD::Skills().IsInvalid(skill_id)) {
 		SendMsgToChar("УМЕНИЕ НЕ ОПРЕДЕЛЕНО - сообщите Богам!\r\n", ch);
 		throw LearningError();
 	}
 
-	const auto book_skill_cap = GET_OBJ_VAL(obj, 3);
+	const auto book_skill_cap = obj->GetValue(ObjVal::EValueKey::kBookSkillCap);
 	auto skill_name = MUD::Skill(skill_id).GetName();
 	if ((book_skill_cap > 0 && GetSkillBonus(ch, skill_id) >= book_skill_cap) ||
 		(book_skill_cap <= 0 && GetSkillBonus(ch, skill_id) >= CalcSkillRemortCap(ch))) {
 		throw AlreadyKnown(skill_name);
 	}
-	if (!CanGetSkill(ch, skill_id, GET_OBJ_VAL(obj, 2))) {
+	if (!CanGetSkill(ch, skill_id, obj->GetValue(ObjVal::EValueKey::kBookLevel))) {
 		throw LowRemortOrLvl();
 	}
 	if (IsLearningFailed(ch, obj)) {
@@ -133,9 +133,9 @@ void LearnSkillUpgradeBook(CharData *ch, ObjData *obj) {
 	}
 
 	SendSuccessLearningMessage(ch, obj, skill_name);
-	const auto left_skill_level = GetSkillBonus(ch, skill_id) + GET_OBJ_VAL(obj, 2);
+	const auto left_skill_level = GetSkillBonus(ch, skill_id) + obj->GetValue(ObjVal::EValueKey::kBookLevel);
 	if (book_skill_cap > 0) {
-		SetSkill(ch, skill_id, std::min(left_skill_level, GET_OBJ_VAL(obj, 3)));
+		SetSkill(ch, skill_id, std::min(left_skill_level, obj->GetValue(ObjVal::EValueKey::kBookSkillCap)));
 	} else {
 		SetSkill(ch, skill_id, std::min(left_skill_level, CalcSkillRemortCap(ch)));
 	}
@@ -143,7 +143,7 @@ void LearnSkillUpgradeBook(CharData *ch, ObjData *obj) {
 
 void ProcessLearningNotAvailable(CharData *ch, ObjData *book);
 void LearnReceiptBook(CharData *ch, ObjData *obj) {
-	auto receipt_id = im_get_recipe(GET_OBJ_VAL(obj, 1));
+	auto receipt_id = im_get_recipe(obj->GetValue(ObjVal::EValueKey::kBookContent));
 	auto receipt_name = imrecipes[receipt_id].name;
 
 	if (receipt_id < 0) {
@@ -172,7 +172,7 @@ void LearnReceiptBook(CharData *ch, ObjData *obj) {
 }
 
 void LearnFeatBook(CharData *ch, ObjData *obj) {
-	auto feat_id = static_cast<EFeat>(GET_OBJ_VAL(obj, 1));
+	auto feat_id = static_cast<EFeat>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 	if (MUD::Feat(feat_id).IsUnavailable()) {
 		SendMsgToChar("СПОСОБНОСТЬ НЕ ОПРЕДЕЛЕНА - сообщите Богам!\r\n", ch);
 		throw LearningError();
@@ -196,7 +196,7 @@ void LearnFeatBook(CharData *ch, ObjData *obj) {
 }
 
 void LearnBook(CharData *ch, ObjData *obj) {
-	switch (GET_OBJ_VAL(obj, 0)) {
+	switch (obj->GetValue(ObjVal::EValueKey::kBookKind)) {
 		case EBook::kSpell: {
 			LearnSpellBook(ch, obj);
 			break;
@@ -222,7 +222,7 @@ void LearnBook(CharData *ch, ObjData *obj) {
 }
 
 bool IncorrectBookType(ObjData *obj) {
-	auto book_type = GET_OBJ_VAL(obj, 0);
+	auto book_type = obj->GetValue(ObjVal::EValueKey::kBookKind);
 	return (book_type != EBook::kSpell &&
 		book_type != EBook::kSkill &&
 		book_type != EBook::kSkillUpgrade &&
@@ -303,12 +303,12 @@ void ProcessAlreadyKnownException(CharData *ch, ObjData *book, const AlreadyKnow
 	std::ostringstream out;
 	out << "Вы открыли " << book->get_PName(grammar::ECase::kAcc) << " и принялись с интересом изучать." << "\r\n" <<
 		"Каким же было разочарование, когда ";
-	if (GET_OBJ_VAL(book, 0) == EBook::kSkillUpgrade) {
+	if (book->GetValue(ObjVal::EValueKey::kBookKind) == EBook::kSkillUpgrade) {
 		out << "изучив " << book->get_PName(grammar::ECase::kAcc).c_str() << " от корки до корки вы так и не узнали ничего нового.";
 	} else {
 		out << "прочитав " <<
 			(number(0, 1) ? "несколько страниц, " : number(0, 1) ? "пару строк," : "почти до конца,") <<
-			"\r\n" << "вы поняли, что это " << talent_type[GET_OBJ_VAL(book, 0)] <<
+			"\r\n" << "вы поняли, что это " << talent_type[book->GetValue(ObjVal::EValueKey::kBookKind)] <<
 			" \"" << exception.what() << "\".";
 	}
 	out << "\r\n";

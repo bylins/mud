@@ -7,11 +7,11 @@
 #   staff  (kStaff) : same as wand
 #
 # The maker skill/stat are left ABSENT (the engine then uses the authored-maker potency default, exactly
-# like a builder-made potion); a builder can set them per item in OLC. val[] is left in place -- the
-# engine reads the keys, and the legacy array stays as a harmless fallback until a later cleanup. This is
-# the offline counterpart of the load-time ConvertSpellItemToEValueKey() in src/engine/db/db.cpp.
+# like a builder-made potion); a builder can set them per item in OLC. val[] is left in place: since
+# issue #4489 the engine moves any old val0..val3 into keys at load (obj_values::ConvertOldSlots in
+# src/engine/entities/obj_values_layout.cpp), and this script is its offline counterpart.
 #
-# Idempotent: an object that already has any SPELLITEM_ key is skipped. World files are KOI8-R.
+# Idempotent: an object that already has any SPELLITEM_ key is skipped. World files are UTF-8.
 #
 # Usage:
 #   tools/convert_magic_items.py <world_dir> [--dry-run]
@@ -23,7 +23,7 @@ import os
 import re
 import sys
 
-ENC = "koi8-r"
+ENC = "utf-8"
 TYPE_RE = re.compile(r"^  type:\s*(kScroll|kWand|kStaff)\b", re.M)
 VALUES_RE = re.compile(r"^  values:\n((?:    - -?\d+\n)+)", re.M)
 EXTRA_RE = re.compile(r"^  extra_values:\n((?:    \S.*\n)+)", re.M)

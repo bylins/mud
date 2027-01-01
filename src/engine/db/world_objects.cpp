@@ -147,9 +147,9 @@ ObjData::shared_ptr WorldObjects::create_from_prototype_by_rnum(ObjRnum rnum) {
 		}
 		new_object->clear_proto_script();
 		if (new_object->get_type() == EObjType::kLiquidContainer) {
-			if (new_object->get_val(1) > 0) {
+			if (new_object->GetValue(ObjVal::EValueKey::kLiquidCurrent) > 0) {
 				name_from_drinkcon(new_object.get());
-				name_to_drinkcon(new_object.get(), new_object->get_val(2));
+				name_to_drinkcon(new_object.get(), new_object->GetValue(ObjVal::EValueKey::kLiquidType));
 				}
 		}
 

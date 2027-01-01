@@ -565,12 +565,11 @@ COPY-слоя — тогда `build --no-cache web-admin`.
       "timer": 0,
       "quantity": 1
     },
-    "type_specific": {
-      "value0": 0,
-      "value1": 0,
-      "value2": 0,
-      "value3": 0
+    "values": {
+      "DICE_COUNT": 3,
+      "DICE_SIDES": 4
     },
+    "value_keys": ["DICE_COUNT", "DICE_SIDES", "ATTACK_TYPE"],
     "affects": [],
     "extra_descriptions": [],
     "skills": {},
@@ -632,9 +631,11 @@ COPY-слоя — тогда `build --no-cache web-admin`.
 - `timer` (int) - Таймер распада
 - `quantity` (int) - Размер стака
 
-**type_specific:** Значения, зависящие от типа объекта
-- `value0`, `value1`, `value2`, `value3` (int)
-- Значение варьируется в зависимости от типа объекта (например, для оружия: умение, dice_count, dice_size)
+**values:** Значения, зависящие от типа объекта, — именованные ключи (`{"DICE_COUNT": 3}`)
+- `get_object` отдаёт в `values` заданные ключи, а в `value_keys` — все ключи типа. Ключи по типам — в [OBJ_VALUES_RU.md](OBJ_VALUES_RU.md)
+- Перечисленные ключи ставятся, `0` или `null` убирает ключ, остальные не меняются
+- Неизвестный ключ или ключ, которого у типа нет, — ошибка запроса
+- Если в том же запросе меняется `type`, ключи проверяются по новому типу; значения прежнего типа при смене типа стираются
 
 **affects:** Применяемые модификаторы характеристик
 - Массив пар `{location: int, modifier: int}`

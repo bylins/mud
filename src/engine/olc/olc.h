@@ -118,6 +118,7 @@ struct olc_data {
 	ObjData *obj;
 	ZoneData *zone;
 	int desc{-1};   // индекс редактируемого экстра-описания в векторе сущности (-1 = нет)
+	int value_index{-1};   // oedit: номер редактируемого значения в меню значений (issue #4489)
 
 	MakeRecept *mrec;
 
@@ -209,10 +210,6 @@ extern struct olc_save_info *olc_save_list;
 #define OEDIT_MATER                     22
 #define OEDIT_TIMER                    23
 #define OEDIT_SKILL                     24
-#define OEDIT_VALUE_1                   25
-#define OEDIT_VALUE_2                   26
-#define OEDIT_VALUE_3                   27
-#define OEDIT_VALUE_4                   28
 #define OEDIT_AFFECTS                   29
 #define OEDIT_APPLY                     30
 #define OEDIT_APPLYMOD                  31
@@ -251,6 +248,9 @@ extern struct olc_save_info *olc_save_list;
 #define OEDIT_DRINKCON_CAPACITY                 63
 #define OEDIT_DRINKCON_CURRENT                  64
 #define OEDIT_DRINKCON_TYPE                     65
+#define OEDIT_VALUES_MENU                       66    // issue #4489: the named values of the type
+#define OEDIT_VALUE_INPUT                       67
+#define OEDIT_VALUE_FLAGS                       68
 
 // * Submodes of REDIT connectedness.
 #define REDIT_MAIN_MENU        1

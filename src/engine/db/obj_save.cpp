@@ -14,6 +14,7 @@
 #include "utils/native_text.h"
 #include "gameplay/mechanics/equipment.h"
 #include "obj_save.h"
+#include "engine/entities/obj_values_layout.h"
 #include "gameplay/mechanics/groups.h"
 #include "administration/privilege.h"
 #include "engine/db/global_objects.h"
@@ -43,7 +44,9 @@
 #include <fmt/format.h>
 #include "engine/observability/metrics.h"
 #include "utils/tracing/trace_manager.h"
+#include "utils/utils_parse.h"
 
+#include <algorithm>
 #include <unordered_map>
 
 // #3440: кэш хешей содержимого файла объектов по uid игрока. Для периодического
@@ -292,6 +295,12 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 			return nullptr;
 		}
 	}
+	// issue #4489: старые ValN переводятся в ключи после всей записи: блок Vals заменяет весь набор
+	// ключей, и прочитанные до него они бы им затёрлись.
+	obj_values::OldSlots vals_read;
+	bool vals_block_read = false;
+	// Блок Keys пишет только движок после #4489: в нём весь набор ключей, а ValN и Vals -- от старых.
+	bool keys_block_read = false;
 	// Далее найденные параметры присваиваем к прототипу
 	while (get_buf_lines(data, buffer)) {
 		ExtractTagFromArgument(buffer, read_line);
@@ -401,16 +410,16 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 				object->set_type(static_cast<EObjType>(atoi(buffer)));
 			} else if (!strcmp(read_line, "Val0")) {
 				*error = 29;
-				object->set_val(0, atoi(buffer));
+				vals_read[0] = atoi(buffer);
 			} else if (!strcmp(read_line, "Val1")) {
 				*error = 30;
-				object->set_val(1, atoi(buffer));
+				vals_read[1] = atoi(buffer);
 			} else if (!strcmp(read_line, "Val2")) {
 				*error = 31;
-				object->set_val(2, atoi(buffer));
+				vals_read[2] = atoi(buffer);
 			} else if (!strcmp(read_line, "Val3")) {
 				*error = 32;
-				object->set_val(3, atoi(buffer));
+				vals_read[3] = atoi(buffer);
 			} else if (!strcmp(read_line, "Weig")) {
 				*error = 33;
 				int wt = atoi(buffer);
@@ -665,8 +674,17 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 					object->set_custom_label(new custom_label());
 				}
 				object->get_custom_label()->clan_abbrev = buffer;
+			} else if (!strcmp(read_line, "Vals") && keys_block_read) {
+				// issue #4489: the copy of the values for the engine before #4489; Keys already gave them.
 			} else if (!strcmp(read_line, "Vals")) {
 				*error = 63;
+				vals_block_read = true;
+				if (!object->init_values_from_file(buffer)) {
+					return object;
+				}
+			} else if (!strcmp(read_line, "Keys")) {
+				*error = 67;
+				keys_block_read = true;
 				if (!object->init_values_from_file(buffer)) {
 					return object;
 				}
@@ -688,19 +706,47 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		}
 	}
 	*error = 0;
-
-	// Проверить вес фляг и т.п.
-	if (object->get_type() == EObjType::kLiquidContainer
-		|| object->get_type() == EObjType::kFountain) {
-		if (object->get_weight() < GET_OBJ_VAL(object, 1)) {
-			object->set_weight(GET_OBJ_VAL(object, 1) + 5);
+	// issue #4489: a record with Keys has the values in it; its ValN and Vals are only the copy for the
+	// engine before #4489.
+	if (keys_block_read) {
+		vals_read = {};
+		vals_block_read = false;
+	}
+	// issue #4489: магкомпонент из файла писал в Val3 моба-источника, а у прототипа там класс.
+	if (object->get_type() == EObjType::kMagicComponent && vals_read[3]) {
+		object->SetValue(ObjVal::EValueKey::kComponentMobVnum, *vals_read[3]);
+		vals_read[3].reset();
+	}
+	// issue #4489: an old record wrote only the slots that differed from the prototype's, and the old
+	// reader took the rest from the prototype. A new record carries all its keys in Keys and no ValN.
+	if (rnum >= 0 && !keys_block_read) {
+		if (object->get_type() != obj_proto[rnum]->get_type()) {
+			// An item of another type (the stand-in #100 of corpses, money and old crafted armour and
+			// weapons): the prototype's slots sit in keys of another type and are pruned below.
+			const auto proto_slots = obj_values::OldSlotsOf(*obj_proto[rnum]);
+			for (size_t i = 0; i < vals_read.size(); ++i) {
+				if (!vals_read[i]) {
+					vals_read[i] = proto_slots[i];
+				}
+			}
+		} else if (vals_block_read) {
+			// The Vals block cleared the keys the item copied from its prototype, slot keys too.
+			obj_values::RestoreSlotKeys(*object, *obj_proto[rnum]);
 		}
 	}
+	const auto slots = obj_values::ConvertOldSlots(*object, vals_read, rnum >= 0 ? obj_proto[rnum].get() : nullptr);
+	for (const auto &drop : slots.dropped) {
+		log("Item #%d (uid %ld): val%zu=%d means nothing for its type and is dropped",
+			object->get_vnum(), object->get_unique_id(), drop.slot, drop.value);
+	}
+
+	// Проверить вес фляг и т.п.
+	obj_values::FitLiquidWeight(*object);
 	// проставляем имя жидкости
 	if (object->get_type() == EObjType::kLiquidContainer) {
 		name_from_drinkcon(object.get());
-		if (GET_OBJ_VAL(object, 1) && GET_OBJ_VAL(object, 2)) {
-			name_to_drinkcon(object.get(), GET_OBJ_VAL(object, 2));
+		if (object->GetValue(ObjVal::EValueKey::kLiquidCurrent) && object->GetValue(ObjVal::EValueKey::kLiquidType)) {
+			name_to_drinkcon(object.get(), object->GetValue(ObjVal::EValueKey::kLiquidType));
 		}
 	}
 	// Проверка на ингры
@@ -715,10 +761,9 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		object->cleanup_script();
 	}
 	ConvertDrinkconSkillField(object.get(), false);
-	ConvertDrinkPoisonField(object.get(), false);   // issue.potion-hotfix: migrate player-held drink val[3]
-	ConvertPotionToEValueKey(object.get(), false);
-	ConvertSpellItemToEValueKey(object.get(), false);   // issue.magic-items: migrate held scroll/wand/staff
-	ConvertDrinkconLiquidCore(object.get(), false);   // issue.magic-items-hotfix: reconcile held drink liquid core
+	RestoreDrinkCapacity(object.get());   // issue #3691: a held drink from an old save gets its capacity back
+	RestorePurseOwner(object.get());   // issue #4489: an old purse's owner was read as a lock difficulty
+	RestoreCorpse(object.get(), rnum >= 0 ? obj_proto[rnum].get() : nullptr);   // and a corpse's mark
 	object->remove_incorrect_values_keys(object->get_type());
 	object->set_extra_flag(EObjFlag::kTicktimer);
 	// ВРЕМЕННЫЙ КОСТЫЛЬ (2026-06-19, issue #3459/#3490): краш-баг крафта (#3486) вешал
@@ -757,6 +802,41 @@ inline bool proto_has_descr(const ExtraDescription &odesc, const std::vector<Ext
 	return false;
 }
 
+// issue #4489, a way back: OBJ's values in the fields the engine before #4489 reads -- Val0..Val3 and
+// a Vals block of the keys older than the slot ones. The block is written even empty: reading it, the
+// old engine drops the keys copied from the prototype, as Keys makes this one do. This reader skips
+// both when the record has Keys.
+namespace {
+
+std::string SerializeOldItemValues(const ObjData &object) {
+	std::stringstream out;
+	const auto slots = obj_values::ItemOldSlots(object);
+	for (size_t slot = 0; slot < slots.size(); ++slot) {
+		if (slots[slot]) {
+			out << "Val" << slot << ": " << *slots[slot] << "~\n";
+		}
+	}
+	std::vector<std::pair<std::string, int>> older_keys;
+	for (const auto &[key, value] : object.get_all_values()) {
+		if (to_underlying(key) >= to_underlying(obj_values::kFirstSlotKey)) {
+			continue;
+		}
+		auto name = text_id::ToStr(text_id::kObjVals, to_underlying(key));
+		if (!name.empty()) {
+			older_keys.emplace_back(std::move(name), value);
+		}
+	}
+	std::sort(older_keys.begin(), older_keys.end());
+	out << "Vals:\n";
+	for (const auto &[name, value] : older_keys) {
+		out << name << " " << value << "\n";
+	}
+	out << "~\n";
+	return out.str();
+}
+
+}  // namespace
+
 void WriteMagicComponentItem(std::stringstream &out, ObjData *object, int location) {
 	out << "#" << object->get_vnum() << "\n";
 	// Положение в экипировке/контейнере: без него ингредиент из сумки
@@ -766,9 +846,9 @@ void WriteMagicComponentItem(std::stringstream &out, ObjData *object, int locati
 	}
 	out << "Ouid: " << object->get_unique_id() << "~\n";
 	out << "Tmer: " << object->CObjectPrototype::get_timer() << "~\n";
-	out << "Val1: " << GET_OBJ_VAL(object, 1) << "~\n";
-	out << "Val2: " << GET_OBJ_VAL(object, 2) << "~\n";
-	out << "Val3: " << GET_OBJ_VAL(object, 3) << "~\n";
+	// Все ключи целиком: блок Keys при чтении заменяет набор ключей прототипа (issue #4489).
+	out << SerializeOldItemValues(*object);
+	out << object->SerializeItemKeys();
 	// Имя магкомпонента заполнено моба-источником (im_assign_power ставит is_rename), а короткий
 	// формат его раньше не сохранял -- после ребута флаг терялся, и правка прототипа в olc
 	// затирала имя шаблоном "@p1". Пишем флаг, чтобы olc_update_object восстановил имя.
@@ -911,11 +991,7 @@ void write_one_object(std::stringstream &out, ObjData *object, int location) {
 		if (object->get_type() != p->get_type()) {
 			out << "Type: " << object->get_type() << "~\n";
 		}
-		for (int i = 0; i < 4; ++i) {
-			if (GET_OBJ_VAL(object, i) != GET_OBJ_VAL(p, i)) {
-				out << "Val" << i << ": " << GET_OBJ_VAL(object, i) << "~\n";
-			}
-		}
+		// issue #4489: the values are in the Keys block below; the old ValN and Vals are only read.
 		if (object->get_weight() != p->get_weight()) {
 			out << "Weig: " << object->get_weight() << "~\n";
 		}
@@ -959,8 +1035,11 @@ void write_one_object(std::stringstream &out, ObjData *object, int location) {
 		if (!object->get_dgscript_field().empty()) {
 			out << "DGsc: " << object->get_dgscript_field() << "~\n";
 		}
-		if (object->get_all_values() != p->get_all_values()) {
-			out << object->serialize_values();
+		// issue #4489: Keys is written even when empty, and for an item of another type always: with no
+		// Keys the reader takes the record for an old one and fills its values from the prototype.
+		if (object->get_all_values() != p->get_all_values() || object->get_type() != p->get_type()) {
+			out << SerializeOldItemValues(*object);
+			out << object->SerializeItemKeys();
 		}
 	}
 	if (object->has_obj_affects()) {

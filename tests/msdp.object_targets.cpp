@@ -90,8 +90,8 @@ class MSDP_ObjectTargets : public ::testing::Test {
 		*desc.output = '\0';
 		desc.msdp_view_ids.observe(player.get(), player->in_room);
 		bag = Make("сундук", EObjType::kContainer);
-		bag->set_val(0, 100);
-		bag->set_val(1, 0);
+		bag->SetValue(ObjVal::EValueKey::kCarryWeight, 100);
+		bag->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 		PlaceObjToInventory(bag, player.get());
 	}
 
@@ -278,7 +278,7 @@ TEST_F(MSDP_Sales, CourierChargesDeliveryAndReportsOnePurchase) {
 
 TEST_F(MSDP_ObjectTargets, GetPutAndDropSelectOnlyTheIssuedItemAndBag) {
 	auto *other = Make("сундук", EObjType::kContainer);
-	other->set_val(1, 0);
+	other->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 	PlaceObjToInventory(other, player.get());
 	const auto dest = Target(bag, Scope::kInventory);
 	ASSERT_EQ(auto_bag::FindOpenBag(player.get(), dest), bag);
@@ -370,9 +370,9 @@ TEST_F(MSDP_ObjectTargets, ClosedContainerAndRetiredTokensDoNotFallBackToAnAlias
 	const auto source = Target(bag, Scope::kInventory);
 	auto *decoy = Make(id.c_str());
 	PlaceObjIntoObj(decoy, bag);
-	bag->set_val(1, EContainerFlag::kShutted);
+	bag->SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kShutted);
 	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), item, id));
-	bag->set_val(1, 0);
+	bag->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), item, id));
 	desc.msdp_view_ids.begin(Scope::kInspection);
 	desc.msdp_view_ids.finish(Scope::kInspection);
@@ -717,7 +717,7 @@ TEST_F(MSDP_ObjectTargets, LostItemDoesNotAuthorizeReplacement) {
 
 TEST_F(MSDP_ObjectTargets, NestedBagsCloseReopenAndUnsubscribe) {
 	auto *inner = Make("pouch", EObjType::kContainer);
-	inner->set_val(1, 0);
+	inner->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 	inner->set_short_description("pouch");
 	PlaceObjIntoObj(inner, bag);
 	auto *item = Make("knife");
@@ -736,12 +736,12 @@ TEST_F(MSDP_ObjectTargets, NestedBagsCloseReopenAndUnsubscribe) {
 	EXPECT_NE(ids.bags.at(inner_id).find("knife"), std::string::npos);
 	EXPECT_NE(ids.bags.at(inner_id).find("PARENT_ID\2" + outer_id), std::string::npos);
 	for (const auto flag : {EContainerFlag::kShutted, EContainerFlag::kLockedUp}) {
-		bag->set_val(1, flag);
+		bag->SetValue(ObjVal::EValueKey::kContainerFlags, flag);
 		desc.msdp_update_items();
 		ASSERT_EQ(ids.bags.size(), 1u);
 		EXPECT_EQ(ids.bags.at(outer_id).find("pouch"), std::string::npos);
 		EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), item, key));
-		bag->set_val(1, 0);
+		bag->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 		desc.msdp_update_items();
 		ASSERT_EQ(ids.bags.size(), 2u);
 		EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), item, key));

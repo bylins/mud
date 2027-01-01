@@ -13,11 +13,6 @@
   short_desc: Гриб (@n0) растет здесь.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0  # класс ингредиента: РОСЛЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -48,11 +43,6 @@
   short_desc: Клочок шерсти @p1 лежит здесь.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -68,6 +58,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ
 
 # Object #702
 2:
@@ -82,11 +74,6 @@
   short_desc: Вы заметили @n3.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0  # класс ингредиента: РОСЛЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -117,11 +104,6 @@
   short_desc: Приглядевшись, вы видите ягоду @n1.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0  # класс ингредиента: РОСЛЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -152,11 +134,6 @@
   short_desc: Здесь лежит @n0.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0  # класс ингредиента: РОСЛЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -187,11 +164,6 @@
   short_desc: Немного @n1 просыпано здесь.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0  # класс ингредиента: РОСЛЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -219,11 +191,6 @@
   short_desc: Отломанная ветка @n1 сохнет здесь.
   type: kMagicComponent
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0  # класс ингредиента: РОСЛЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -251,11 +218,6 @@
   short_desc: Осколок @n1 наполовину утоплен в почву.
   type: kMagicComponent
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 2  # класс ингредиента: ТВЕРДЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -268,6 +230,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 2  # класс ингредиента: ТВЕРДЬ
 
 # Object #722
 22:
@@ -282,11 +246,6 @@
   short_desc: Маленький кусочек @n1 валяется в пыли.
   type: kMagicComponent
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 2  # класс ингредиента: ТВЕРДЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -300,6 +259,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 2  # класс ингредиента: ТВЕРДЬ
 
 # Object #723
 23:
@@ -314,11 +275,6 @@
   short_desc: У ваших ног лежит @n0.
   type: kMagicComponent
   material: 10  # КЕРАМИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 2  # класс ингредиента: ТВЕРДЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -332,6 +288,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 2  # класс ингредиента: ТВЕРДЬ
 
 # Object #724
 24:
@@ -346,11 +304,6 @@
   short_desc: Лужица @n1 разлита у ваших ног.
   type: kMagicComponent
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 2  # класс ингредиента: ТВЕРДЬ
   weight: 1
   cost: 3
   rent_off: 1
@@ -364,6 +317,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 2  # класс ингредиента: ТВЕРДЬ
 
 # Object #730
 30:
@@ -378,11 +333,6 @@
   short_desc: Среди разнотравья вы заметили @n3.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0  # класс ингредиента: РОСЛЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -448,11 +398,6 @@
   short_desc: Вырванный из челюсти @p1 зуб валяется здесь.
   type: kMagicComponent
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -467,6 +412,8 @@
     - kAppearsAutumn
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ
 
 # Object #752
 52:
@@ -481,11 +428,6 @@
   short_desc: С мясом вырванный коготь @p1 лежит у ваших ног.
   type: kMagicComponent
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -501,6 +443,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ
 
 # Object #753
 53:
@@ -515,11 +459,6 @@
   short_desc: Чудом уцелевший глаз @p1 плавает в лужице слизи.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -535,6 +474,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ
 
 # Object #754
 54:
@@ -549,11 +490,6 @@
   short_desc: Вырванная печень @p1 сочится кровью.
   type: kMagicComponent
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -569,6 +505,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ
 
 # Object #755
 55:
@@ -583,11 +521,6 @@
   short_desc: Срезанная прядь волос @p1 лежит здесь.
   type: kMagicComponent
   material: 15  # КОЖА
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -602,6 +535,8 @@
     - kAppearsAutumn
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ
 
 # Object #756
 56:
@@ -616,11 +551,6 @@
   short_desc: Вырванное сердце @p1 слабо пульсирует в лужице крови.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -636,6 +566,8 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ
 
 # Object #757
 57:
@@ -650,11 +582,6 @@
   short_desc: Чешуйка @p1 валяется здесь.
   type: kMagicComponent
   material: 15  # КОЖА
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -669,6 +596,8 @@
     - kAppearsAutumn
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ
 
 # Object #758
 58:
@@ -683,11 +612,6 @@
   short_desc: Отрубленное крыло @p1 лежит здесь в луже крови.
   type: kMagicComponent
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 1  # класс ингредиента: ЖИВЬ
   weight: 1
   cost: 5
   rent_off: 1
@@ -703,3 +627,5 @@
     - kNolocate
   wear_flags:
     - kTake
+  extra_values:
+    COMPONENT_CLASS: 1  # класс ингредиента: ЖИВЬ

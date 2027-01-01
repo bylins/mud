@@ -22,7 +22,8 @@ void do_refill(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		SendMsgToChar("И как вы себе это представляете?\r\n", ch);
 		return;
 	}
-	if (GET_OBJ_VAL(from_obj, 1) == 0) {
+	using EKey = ObjVal::EValueKey;
+	if (from_obj->GetValue(EKey::kArrowCapacity) == 0) {
 		act("Пусто.", false, ch, from_obj, nullptr, kToChar);
 		return;
 	}
@@ -45,28 +46,30 @@ void do_refill(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
-	if (GET_OBJ_VAL(to_obj, 2) >= GET_OBJ_VAL(to_obj, 1)) {
+	if (to_obj->GetValue(EKey::kArrowCount) >= to_obj->GetValue(EKey::kArrowCapacity)) {
 		SendMsgToChar("Там нет места.\r\n", ch);
 		return;
 	} else //вроде прошли все проверки. начинаем перекладывать
 	{
-		if (GET_OBJ_VAL(from_obj, 0) != GET_OBJ_VAL(to_obj, 0)) {
+		if (from_obj->GetValue(EKey::kSpell1Num) != to_obj->GetValue(EKey::kSpell1Num)) {
 			SendMsgToChar("Хамово ремесло еще не известно на руси.\r\n", ch);
 			return;
 		}
-		int t1 = GET_OBJ_VAL(from_obj, 3);  // количество зарядов
-		int t2 = GET_OBJ_VAL(to_obj, 3);
-		int delta = (GET_OBJ_VAL(to_obj, 2) - GET_OBJ_VAL(to_obj, 3));
+		int t1 = from_obj->GetValue(EKey::kArrowCharges);  // количество зарядов
+		int t2 = to_obj->GetValue(EKey::kArrowCharges);
+		int delta = (to_obj->GetValue(EKey::kArrowCount) - to_obj->GetValue(EKey::kArrowCharges));
 		if (delta >= t1) //объем колчана больше пучка
 		{
-			to_obj->add_val(2, t1);
+			to_obj->SetValue(EKey::kArrowCount, to_obj->GetValue(EKey::kArrowCount) + t1);
 			SendMsgToChar("Вы аккуратно сложили стрелы в колчан.\r\n", ch);
 			ExtractObjFromWorld(from_obj);
 			return;
 		} else {
-			to_obj->add_val(2, (t2 - GET_OBJ_VAL(to_obj, 2)));
+			to_obj->SetValue(EKey::kArrowCount,
+				to_obj->GetValue(EKey::kArrowCount) + (t2 - to_obj->GetValue(EKey::kArrowCount)));
 			SendMsgToChar("Вы аккуратно переложили несколько стрел в колчан.\r\n", ch);
-			from_obj->add_val(2, (GET_OBJ_VAL(to_obj, 2) - t2));
+			from_obj->SetValue(EKey::kArrowCount,
+				from_obj->GetValue(EKey::kArrowCount) + (to_obj->GetValue(EKey::kArrowCount) - t2));
 			return;
 		}
 	}

@@ -17,17 +17,14 @@ namespace handlers {
 
 // issue #4173: знак зачарования не ингредиент, а предмет глобального дропа (kOther с внумом
 // 1930/1931/1932), поэтому через <components><material> он не ищется и трату знака держим
-// здесь, где знак и берется -- из руки. Заряд в val(2): списываем один, при исчерпании знак
-// уничтожается. Отвязка от слота перед удалением -- как в ConsumeMatComponent: освобождение
+// здесь, где знак и берется -- из руки. Знак одноразовый: зарядов ему никто не ставил (val2 был 0
+// у всех трех прототипов, и списание сразу его исчерпывало), а у типа kOther значений нет вовсе
+// (issue #4489). Отвязка от слота перед удалением -- как в ConsumeMatComponent: освобождение
 // отложенное (AddToExtractedList), чтобы предмет не висел битой ссылкой до конца каста.
 static void ConsumeEnchantSign(CharData *ch, ObjData *sign, ESpell spell_id) {
 	const std::string &use = MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kComponentUse);
 	if (!use.empty()) {
 		act(use.c_str(), false, ch, sign, nullptr, kToChar);
-	}
-	sign->dec_val(2);
-	if (GET_OBJ_VAL(sign, 2) >= 1) {
-		return;
 	}
 	const std::string &exhausted =
 			MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kComponentExhausted);

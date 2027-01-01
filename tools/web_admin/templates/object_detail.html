@@ -479,27 +479,18 @@
             Параметры по типу (type-specific values)
         </div>
 
+        {% if obj.value_keys %}
         <div class="detail-grid detail-grid-4">
+            {% for key in obj.value_keys %}
             <div class="detail-field">
-                <div class="detail-field-label">Значение 0 (value 0)</div>
-                <div class="detail-field-value">{{ obj.type_specific.value0 if obj.type_specific else '--' }}</div>
+                <div class="detail-field-label">{{ key }}</div>
+                <div class="detail-field-value">{{ obj["values"][key] if obj["values"] and key in obj["values"] else 0 }}</div>
             </div>
-
-            <div class="detail-field">
-                <div class="detail-field-label">Значение 1 (value 1)</div>
-                <div class="detail-field-value">{{ obj.type_specific.value1 if obj.type_specific else '--' }}</div>
-            </div>
-
-            <div class="detail-field">
-                <div class="detail-field-label">Значение 2 (value 2)</div>
-                <div class="detail-field-value">{{ obj.type_specific.value2 if obj.type_specific else '--' }}</div>
-            </div>
-
-            <div class="detail-field">
-                <div class="detail-field-label">Значение 3 (value 3)</div>
-                <div class="detail-field-value">{{ obj.type_specific.value3 if obj.type_specific else '--' }}</div>
-            </div>
+            {% endfor %}
         </div>
+        {% else %}
+        <p style="font-family: 'Inter', sans-serif; font-size: 13px; color: #8a7b6b;">У предметов этого типа нет параметров.</p>
+        {% endif %}
     </div>
 
     <!-- SECTION 6: Affects -->

@@ -308,11 +308,11 @@ void draw_objs(const CharData *ch, int room_rnum, int next_y, int next_x) {
 		int cnt = 0;
 
 		for (auto obj : world[room_rnum]->contents) {
-			if (IS_CORPSE(obj) && GET_OBJ_VAL(obj, 2) >= 0
+			if (IS_CORPSE(obj) && obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1) >= 0
 				&& !ch->map_check_option(MAP_MODE_MOBS_CORPSES)) {
 				continue;
 			}
-			if (IS_CORPSE(obj) && GET_OBJ_VAL(obj, 2) < 0
+			if (IS_CORPSE(obj) && obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1) < 0
 				&& !ch->map_check_option(MAP_MODE_PLAYER_CORPSES)) {
 				continue;
 			}

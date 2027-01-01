@@ -1022,7 +1022,7 @@ void set_bloody_flag(ObjData *list, const CharData *ch) {
 			|| t == EObjType::kWeapon
 			|| t == EObjType::kArmor
 			|| (t == EObjType::kContainer
-				&& GET_OBJ_VAL(list, 0))
+				&& list->GetValue(ObjVal::EValueKey::kCarryWeight))
 			|| t == EObjType::kLightArmor
 			|| t == EObjType::kMediumArmor
 			|| t == EObjType::kHeavyArmor

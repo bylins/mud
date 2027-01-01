@@ -811,8 +811,8 @@ CharData *find_best_stupidmob_victim(CharData *ch, int extmode) {
 			victim = vict;
 
 		if (IsDefaultDark(ch->in_room)
-			&& ((GET_EQ(vict, EObjType::kLightSource)
-				&& GET_OBJ_VAL(GET_EQ(vict, EObjType::kLightSource), 2))
+			&& ((GET_EQ(vict, EEquipPos::kLight)
+				&& GET_EQ(vict, EEquipPos::kLight)->GetValue(ObjVal::EValueKey::kBurnHours))
 				|| (!AFF_FLAGGED(vict, EAffect::kHolyDark)
 					&& (AFF_FLAGGED(vict, EAffect::kSingleLight)
 						|| AFF_FLAGGED(vict, EAffect::kHolyLight))))

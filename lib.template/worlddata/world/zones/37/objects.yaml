@@ -13,11 +13,6 @@
   short_desc: Чужой рваный рот лежит тут.
   type: kContainer
   material: 13  # КОСТЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 2
   cost: 1
   rent_off: 1
@@ -46,6 +41,10 @@
         Постоянно широко открытый рот.
         У Вас появилось странное желание туда что-нибудь положить.
         Вам вдруг послышалось напоминание Богов о цене, которую Вам придется заплатить за каждое изменение.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3700  # Именной стафф - Ронари
     - 3799  # Форс-триггер
@@ -63,11 +62,6 @@
   short_desc: Дорожная сума с вышитым бисером на боку белым соколом лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -89,6 +83,10 @@
     - kShoulders
     - kWaist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3701  # Именной стафф - Коннор
     - 3799  # Форс-триггер
@@ -106,11 +104,6 @@
   short_desc: Горящая жирным коптящим пламенем сума лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -133,6 +126,10 @@
     - kShoulders
     - kWaist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3702  # Именной стаф - Огнезара
     - 3799  # Форс-триггер
@@ -150,11 +147,6 @@
   short_desc: Сумка со внутренностями мертвецов лежит здесь на земле.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -176,6 +168,10 @@
     - kShoulders
     - kWaist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3703  # Именной стаф - Васса
     - 3799  # Форс-триггер
@@ -193,11 +189,6 @@
   short_desc: Огромная и разноцветная &Rт&Yо&Gр&Cб&Bа &Mд&Rл&Yя &Gп&Gл&Bю&Mш&Rе&Yк&n просто поражает своей красотой.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -220,6 +211,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3704  # Именной шмот - Мортыфан (бывш. хоз. Еска)
 
@@ -236,11 +231,6 @@
   short_desc: Высушеный желудок мелкой рыбешки валяется тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 3  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -262,6 +252,10 @@
     - kShoulders
     - kWaist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 3  # CLOSEABLE,PICKPROOF
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3705  # Именной шмот - Эрфис
     - 3799  # Форс-триггер
@@ -279,11 +273,6 @@
   short_desc: Сумка из черной блестящей шкуры лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -305,6 +294,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3706  # Именной шмот -- Ведрусса
     - 3799  # Форс-триггер
@@ -322,11 +315,6 @@
   short_desc: Невзрачная черная торба лежит на земле.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -348,6 +336,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3708
 8:
@@ -362,11 +354,6 @@
   short_desc: Большое пребольшое зеркало стоит здесь.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -389,6 +376,10 @@
     - kShoulders
     - kWaist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3708  # Именной стаф - Херуба
     - 58102  # зеркало
@@ -406,11 +397,6 @@
   short_desc: Кожа огромной змеи лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -432,6 +418,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3709  # Именной стафф - Кудряш
     - 3799  # Форс-триггер
@@ -449,11 +439,6 @@
   short_desc: '&RКроваво&n-&Mмертвенная&n сума лежит здесь &cм&Cе&cр&Cц&cа&Cя &Cл&cу&Cн&cн&Cы&cм&n цветом всех &Mмертвых&n.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 7  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -477,6 +462,10 @@
     - kWaist
     - kHold
     - kBoth
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 7  # CLOSEABLE,PICKPROOF,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3710  # Именной стаф - Иттарио
     - 3799  # Форс-триггер
@@ -494,11 +483,6 @@
   short_desc: Переливающаяся солнечным светом сумка лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -518,6 +502,10 @@
   wear_flags:
     - kTake
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3711  # Именной стафф - Ранерий
     - 3799  # Форс-триггер
@@ -535,11 +523,6 @@
   short_desc: Покрытая кровью сума медленно ползет по земле.
   type: kContainer
   material: 1  # БУЛАТ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -560,6 +543,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3712  # Именной стафф  - Вултор
     - 3799  # Форс-триггер
@@ -577,11 +564,6 @@
   short_desc: Кто-то потерял здесь плетеное лукошко.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -603,6 +585,10 @@
     - kWaist
     - kWrist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3713  # Именной стафф - Татиана
     - 3799  # Форс-триггер
@@ -620,11 +606,6 @@
   short_desc: Испускающая травянистый запах сумка лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -646,6 +627,10 @@
     - kShoulders
     - kWaist
     - kWield
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3714  # Именной стафф - Эйнар
     - 3799  # Форс-триггер
@@ -663,11 +648,6 @@
   short_desc: Полосний позабыл тут свои боты.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 15  # флаги контейнера
-    - 12354  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -688,6 +668,10 @@
     - kNeck
     - kFeet
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 15  # CLOSEABLE,PICKPROOF,CLOSED,LOCKED
+    KEY_VNUM: 12354  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3799  # Форс-триггер
     - 3715  # Именной стафф -- Полосний
@@ -705,11 +689,6 @@
   short_desc: Румяный бублик лежит здесь.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 2000  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -730,6 +709,10 @@
     - kNeck
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3716  # Именной стафф - Альмир
     - 3799  # Форс-триггер
@@ -747,11 +730,6 @@
   short_desc: Расшитый лоскутками ткани зеленый халат пылится на земле.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -773,6 +751,10 @@
     - kBody
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3717  # Именной стаф - Козька
     - 3799  # Форс-триггер
@@ -790,11 +772,6 @@
   short_desc: Сумка мастера дожидается своего хозяина.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -816,6 +793,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3799  # Форс-триггер
     - 3718  # Именной стафф - Тешигнев
@@ -833,11 +814,6 @@
   short_desc: Красивая сумка из пушистого зверя лежит здесь.
   type: kContainer
   material: 13  # КОСТЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 2
   cost: 1
   rent_off: 1
@@ -864,6 +840,10 @@
       description: |2
         Изящная сумка на изготовление которой ушло много пушистых зверюшек.
         На одной из тесемок сумки серебром вышито "скажи что у нее глаза красивые".
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3719  # Именной стаф - Витрир
 
@@ -880,11 +860,6 @@
   short_desc: Тайник Асгарда притягивает Ваш взор.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 2
   cost: 1
   rent_off: 1
@@ -906,6 +881,10 @@
     - kShoulders
     - kWaist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3720  # Именной шмот -- Асгард
     - 3799  # Форс-триггер
@@ -923,11 +902,6 @@
   short_desc: Сплетенная из листьев котомка лежит тут.
   type: kContainer
   material: 16  # ОРГАНИКА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -948,6 +922,10 @@
     - kShoulders
     - kWaist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3721  # Именной стафф -- Кронгнир
     - 3799  # Форс-триггер
@@ -965,11 +943,6 @@
   short_desc: Кто-то потерял тут футляр для гитары.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -989,6 +962,10 @@
     - kTake
     - kNeck
     - kShoulders
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3722  # Именной стафф -- Хрон
     - 3799  # Форс-триггер
@@ -1006,11 +983,6 @@
   short_desc: Вышитый гарусом охотничий ягдташ лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 50
@@ -1032,6 +1004,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3723  # Именной стафф  -- Алькира
     - 3799  # Форс-триггер
@@ -1049,11 +1025,6 @@
   short_desc: Окровавленная лекарская сумка лежит тут.
   type: kContainer
   material: 4  # СТАЛЬ
-  values:
-    - 500  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1076,6 +1047,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 500  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3724  # Именной стафф -- Воян
     - 3799  # Форс-триггер
@@ -1093,11 +1068,6 @@
   short_desc: Черный кошель лежит здесь.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1120,6 +1090,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3799  # Форс-триггер
     - 3725  # Именной стафф -- Улук
@@ -1137,11 +1111,6 @@
   short_desc: '&KЧерная дыра летает здесь.&n'
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 2000  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1164,6 +1133,8 @@
     - kWaist
     - kWrist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
   triggers:
     - 3799  # Форс-триггер
     - 3726  # Именной стафф -- Эстери
@@ -1181,11 +1152,6 @@
   short_desc: Какой-то неряха обранил здесь свою торбу.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 1000  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1207,6 +1173,8 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 1000  # макс. вместимый вес
   triggers:
     - 3799  # Форс-триггер
     - 3727  # Именной стафф -- Тикен
@@ -1224,11 +1192,6 @@
   short_desc: Кто-то потерял здесь ручного крокодила.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1249,6 +1212,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3799  # Форс-триггер
     - 3728  # Именной стафф --  Сариус
@@ -1266,11 +1233,6 @@
   short_desc: Вздрагивая боками, помахивая пумпонами, тут колбасится сумка Мачо.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1289,6 +1251,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3729  # Именной стафф -- Ромес
 
@@ -1305,11 +1271,6 @@
   short_desc: '&YОг&yром&Yный &Yба&yул&Y лежит здесь.'
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1329,6 +1290,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3730  # Именной шмот - Ахмед
     - 3799  # Форс-триггер
@@ -1346,11 +1311,6 @@
   short_desc: Сумка, с изображением схемы алхимического преобразования говна в золото, лежит тут и не тонет.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1370,6 +1330,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3731  # Именной шмот - Лобан
 
@@ -1386,11 +1350,6 @@
   short_desc: Авоська вышитая странным узором, расплывающимся перед глазами, лежит здесь.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1411,6 +1370,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3732  # Именной шмот - Лешко
 
@@ -1427,11 +1390,6 @@
   short_desc: Медленно по земле растекается кровавая сумочка.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1452,6 +1410,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3733  # Именной шмот - Милина
 
@@ -1468,11 +1430,6 @@
   short_desc: Сума бродячего Хулигана лежит здесь.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1492,6 +1449,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3734  # Именной шмот - Надир
 
@@ -1508,11 +1469,6 @@
   short_desc: Сумка набитая колбасными обрезками лежит здесь.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 2000  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1532,6 +1488,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3735  # Именной шмот - Полиграф
 
@@ -1548,11 +1508,6 @@
   short_desc: Сумка со священными письменами так и манит ее взять.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1577,6 +1532,10 @@
     - kWaist
     - kWield
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3736  # Именной шмот -- Севиль
     - 3799  # Форс-триггер
@@ -1594,11 +1553,6 @@
   short_desc: Небольшой рюкзачок с вышитым крылатым сапожком небрежно валяется в пыли.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1618,6 +1572,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3737  # Именной шмот - Гиран
 
@@ -1634,11 +1592,6 @@
   short_desc: '&MРоза&Y, заключенная в магический &Cкристалл льда&Y, лежит здесь.'
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1658,6 +1611,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3738  # Именной шмот - Лиана
 
@@ -1674,11 +1631,6 @@
   short_desc: Покрытая кровавыми разводами мясорубка стоит тут.
   type: kContainer
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1697,6 +1649,10 @@
     - kShoulders
     - kWaist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3739  # Именной шмот - Саний
     - 3797  # Форс-триггер #2
@@ -1714,11 +1670,6 @@
   short_desc: Неприметная сума пылится в углу.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1738,6 +1689,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3740  # Именной шмот - Рене
 
@@ -1754,11 +1709,6 @@
   short_desc: Колчан из призрачно-светящейся кожи лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1779,6 +1729,10 @@
     - kWaist
     - kWrist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3741  # Именной стафф -- Вадиар
 
@@ -1795,11 +1749,6 @@
   short_desc: Брелок в виде кошки ждет тут своего хозяина.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1819,6 +1768,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3742  # Именной шмот - Йорико
 
@@ -1835,11 +1788,6 @@
   short_desc: Сеточка из тончайших лепестков серебристо-белого цвета предстала перед Вашим взором.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1859,6 +1807,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3743  # Именной шмот - Скифша
 
@@ -1875,11 +1827,6 @@
   short_desc: Большая &Kсетка&n с &gпродуктами&n забыта хозяином.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1899,6 +1846,10 @@
     - kFinger
     - kNeck
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3744  # Именной стаф - Карл
 
@@ -1915,11 +1866,6 @@
   short_desc: Монгольский тулун оставлен здесь своим владельцем.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1938,6 +1884,10 @@
     - kTake
     - kNeck
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3745  # Именной шмот - Талгат
     - 3797  # Форс-триггер #2
@@ -1955,11 +1905,6 @@
   short_desc: '&CМаленькая &Kсерая &Wтучка&n парит над землей.'
   type: kContainer
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1980,6 +1925,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3746  # Именной шмот - Римелика
     - 3797  # Форс-триггер #2
@@ -1997,11 +1946,6 @@
   short_desc: Нити лунного света причудливо сплелись здесь.
   type: kContainer
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2029,6 +1973,10 @@
         Вот и эту сумку старательно мастерила купеческая дочь Ежика. И далеко не
         всякому дозволено после лицезреть красоту лунного сияния на своем 
         запястье.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3747  # Именной шмот - Чира
     - 3797  # Форс-триггер #2
@@ -2046,11 +1994,6 @@
   short_desc: Какая-то старушка забыла свой ридикюль здесь.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2070,6 +2013,10 @@
     - kNeck
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3748  # Именной шмот - Дельфа
     - 3797  # Форс-триггер #2
@@ -2087,11 +2034,6 @@
   short_desc: Волшебная сума парит над землей.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2111,6 +2053,10 @@
     - kNeck
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3749  # Именной стаф - Сиррон
     - 3797  # Форс-триггер #2
@@ -2128,11 +2074,6 @@
   short_desc: '&yСтаринный кожаный сундук&n стоит в пыли.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2157,6 +2098,10 @@
       description: |2
         Почерневший от времени кожаный сундук с лямками и ремешками.
         Чудные рельефные узоры покрывают его со всех сторон.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3750  # Именной стаф - Вимор
     - 3797  # Форс-триггер #2
@@ -2174,11 +2119,6 @@
   short_desc: Большая сума, с изображением маленького зеленого человечка с крыльями.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2199,6 +2139,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3751  # Именной шмот - Сивух
 
@@ -2215,11 +2159,6 @@
   short_desc: '&mКарамельный &Mкармашек&n тает на солнце.'
   type: kContainer
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2238,6 +2177,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3752  # Именной стаф - Кьяра
     - 3797  # Форс-триггер #2
@@ -2255,11 +2198,6 @@
   short_desc: '&KБездонная&n сумка &Wжадного волхва&n брошена здесь.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2279,6 +2217,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3753  # Именной стаф - Сигвард
     - 3797  # Форс-триггер #2
@@ -2296,11 +2238,6 @@
   short_desc: Мерцающий магическим светом мешочек лежит тут.
   type: kContainer
   material: 8  # ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2321,6 +2258,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3754  # Именной стафф - Штайн
     - 3797  # Форс-триггер #2
@@ -2338,11 +2279,6 @@
   short_desc: '&WПояс&n &YВеликого Хана&n лежит здесь.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2360,6 +2296,10 @@
     - kTake
     - kNeck
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3755  # Именной стаф - Баюр
     - 3797  # Форс-триггер #2
@@ -2377,11 +2317,6 @@
   short_desc: Музыкальная шкатулка ждет своего хозяина.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2401,6 +2336,10 @@
     - kNeck
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3756  # Именной стаф - Гуслис
     - 3797  # Форс-триггер #2
@@ -2418,11 +2357,6 @@
   short_desc: Кто-то забыл свой мешок здесь.
   type: kContainer
   material: 8  # ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2442,6 +2376,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3757  # Именной стаф - Гразий
     - 3797  # Форс-триггер #2
@@ -2459,11 +2397,6 @@
   short_desc: '&KПи&nто&Wмз&nа с &Kна&nче&Wрт&nан&Kной&n &Yру&yно&gй с&Gча&Cст&cья&n лежит у Ваших ног.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2486,6 +2419,10 @@
     - keywords: питомза начертанной руной счастья
       description: |2
         Большая заплечная сума сделана лучшими мастерами по заказу одного уважаемого волхва.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3759
 59:
@@ -2500,11 +2437,6 @@
   short_desc: '&KТрепещущая &Wсума из живых &Kмышек&n расползается перед Вами.'
   type: kContainer
   material: 16  # ОРГАНИКА
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2523,6 +2455,10 @@
     - kNeck
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3760
 60:
@@ -2537,11 +2473,6 @@
   short_desc: '&gДуп&cло &Cсви&cреп&gого &Gлуня&n каким-то неведомым образом оказалось здесь.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2560,6 +2491,10 @@
     - kNeck
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3760  # Именной стаф - Есугей
 
@@ -2576,11 +2511,6 @@
   short_desc: '&RА&Yв&Rо&Yс&Rь&Yк&Rа &Wс &gбутылками&n валяется на земле.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 2000  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2601,6 +2531,10 @@
     - kWaist
     - kWrist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3761  # Именной стафф - Вяхорь
     - 3797  # Форс-триггер #2
@@ -2618,11 +2552,6 @@
   short_desc: Невзрачная старческая сумка валяется в пыли.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2642,6 +2571,10 @@
     - kWaist
     - kWrist
     - kHold
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3762  # Именной стафф - Алексей
     - 3797  # Форс-триггер #2
@@ -2659,11 +2592,6 @@
   short_desc: Какой-то лекарь забыл здесь свою аптечку.
   type: kContainer
   material: 17  # БЕРЕСТА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2677,6 +2605,10 @@
     - kNeck
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3763  # Именной стафф - Лорелея
     - 3797  # Форс-триггер #2
@@ -2694,11 +2626,6 @@
   short_desc: '&YСума &KПлесецкого &RПатруля&n забыта здесь хозяином.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2718,6 +2645,10 @@
     - kNeck
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3764  # Именной стафф - Одерон
     - 3797  # Форс-триггер #2
@@ -2735,11 +2666,6 @@
   short_desc: Внушительных размеров череп лежит здесь глядя на вас пустыми глазницами.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2760,6 +2686,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3765  # Именной шмот - Бойко
 
@@ -2776,11 +2706,6 @@
   short_desc: Черная аки тьма &Kметка&Y, с изображением &Wбелки&Y, грызущей &yорехи&Y, лежит у Ваших ног.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 2000  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2801,6 +2726,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3767
 67:
@@ -2815,11 +2744,6 @@
   short_desc: Богатенький мещанин выкинул здесь свою &yкотомку&n.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2844,6 +2768,10 @@
         Красивая &Yяркая &yкотомка&n сделана лучшими заморскими мастерами.
         Не каждый мещанин может себе такую позволить.
         Котомка украшена &Cса&cмо&gцв&Gет&gны&cми &Cка&Bме&bнья&Bми&n.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3767  # Именной стафф - Шелди
     - 3797  # Форс-триггер #2
@@ -2861,11 +2789,6 @@
   short_desc: '&rСтранный кусочек льда &Yнеестественного красноватого оттенка лежит посреди дороги.'
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2886,6 +2809,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3768  # Именной шмот - Эйко
 
@@ -2902,11 +2829,6 @@
   short_desc: '&KНепонятный сгусток &Cэнергии&K клубится здесь!&Y'
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 1500  # макс. вместимый вес
-    - 3  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2927,6 +2849,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 1500  # макс. вместимый вес
+    CONTAINER_FLAGS: 3  # CLOSEABLE,PICKPROOF
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3770
 70:
@@ -2941,11 +2867,6 @@
   short_desc: '&cС&CИ&cН&CЕ&n-&yЖ&YЕ&yЛ&YТ&YЫ&yЙ&W флаг Украины&Y развевается здесь на шесте.'
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 1999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -2968,6 +2889,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 1999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3770  # Именной шмот - Пилатий
 
@@ -2984,11 +2909,6 @@
   short_desc: Вы зачарованно смотрите, как &Cсу&cма &yс в&Yыш&yит&cым &Cге&cрб&yом &RВольных стрелков&n плавно парит над землей.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3009,6 +2929,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3771  # Именной стафф Рольт
 
@@ -3025,11 +2949,6 @@
   short_desc: '&YПр&yич&Yуд&yли&Yво&yе у&Yст&yро&Yйс&yтво &Kо &wс&Wе&wм&Wи &wн&Wог&wа&Kх &Rв&rа&Rр&rи&Rт &Gво&gлш&Gеб&gны&Gй н&gап&Gит&gок&Y.'
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 1500  # макс. вместимый вес
-    - 3  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3050,6 +2969,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 1500  # макс. вместимый вес
+    CONTAINER_FLAGS: 3  # CLOSEABLE,PICKPROOF
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3772  # Именной шмот - Дагомир
 
@@ -3066,11 +2989,6 @@
   short_desc: Вырванный &Yхвост &yбобра&n лежит перед Вами!
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3088,6 +3006,10 @@
     - kTake
     - kNeck
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3773  # Именной стафф - Бобр
 
@@ -3104,11 +3026,6 @@
   short_desc: '&RХи&rщн&mая &rсу&Rма &rду&mше&rгу&Rба&n скалится на Вас.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3129,6 +3046,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3774  # Именной стаф - Дрегвий
     - 3797  # Форс-триггер #2
@@ -3146,11 +3067,6 @@
   short_desc: '&WКолчан удалого стрельца&n лежит перед Вами.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3170,6 +3086,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3775  # именной стафф - федяш
 
@@ -3186,11 +3106,6 @@
   short_desc: '&CУ Ваших ног лежит &Mс&Gу&Bм&Yк&Cа &Gв которой что-то активно шевелится и время от времени раздается истошный кошачий &Mвопль&n.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 2000  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3215,6 +3130,9 @@
       description: |2
         Красивая Разноцветная сумка в которой все время что-то двигается, шевелиться, прыгает.
         Из сумки раздаются громкое шипение и мяуканье : "Отдай мне мой хвоссст, МЯ-Я-Яу, говорю отда-а-ай"!
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
   triggers:
     - 3776  # Именной стаф - Младин
     - 3797  # Форс-триггер #2
@@ -3232,11 +3150,6 @@
   short_desc: Какая-то непонятная требуха валяется под ногами, издавая странные приглушенные звуки.
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - 99999  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3263,6 +3176,10 @@
         С виду довольно-таки небольшая плетеная крошня,
         на которой серебром вышита какая-то дивная
         закорючка - не руна, не буква, а бог знает что.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: 99999  # vnum ключа (-1 или 0 нет)
 
 # Object #3778
 78:
@@ -3277,11 +3194,6 @@
   short_desc: Неумело скроенная сумка из лоскутов кожи лежит здесь.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3307,6 +3219,10 @@
         Жутко скроенная сумка из лоскутов кожи, которые по-видимому
         остались от более ценной вещи. Она явно была сшита человеком,
         абсолютно ничего несмыслящем в портном деле.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3778  # Именная сумка - Векомир
 
@@ -3323,11 +3239,6 @@
   short_desc: '&YНепривлекательная &Kс&nт&cран&nна&Wя &nба&Rн&rк&Kа &Yлежит здесь.'
   type: kContainer
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3348,6 +3259,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3779  # Именной шмот - Шышок
 
@@ -3364,11 +3279,6 @@
   short_desc: '&YМ&Wе&Yш&Wо&Yк &Wс &Yр&Wи&Yс&Wо&Yм&n стоит на земле.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3388,6 +3298,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3780  # Именная сумка - Мангас
     - 3797  # Форс-триггер #2
@@ -3405,11 +3319,6 @@
   short_desc: Небольшой &Wослепительно белый&n рюкзачок позабыт здесь хозяином.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3435,6 +3344,10 @@
         что в него можно вместить полцарства и незаметно оставить на память.
         На верхней части рюкзачка &Rохрой&n нарисован волчонок, задумчиво чешущий
         лапой за ухом.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3781  # Именной стафф - Гранислав
     - 3797  # Форс-триггер #2
@@ -3452,11 +3365,6 @@
   short_desc: '&yРыжий баул&n смиренно ждет своего хозяина.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3475,6 +3383,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3782  # Именной стафф - Сагудор
 
@@ -3491,11 +3403,6 @@
   short_desc: '&YЯр&yка&gя с&Gум&Cа ф&cок&Bус&bни&Kка&n парит над землей.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3515,6 +3422,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3783  # Именной стаф -- Завлада
 
@@ -3531,11 +3442,6 @@
   short_desc: '&KНеприметный пояс &nс инкрустированным &Gгл&Kаз&Gом &cдр&gако&cна&n лежит перед Вами.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3552,6 +3458,10 @@
   wear_flags:
     - kTake
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3784  # Именной стафф -- Ольгерд
 
@@ -3568,11 +3478,6 @@
   short_desc: '&RОкр&rов&Rавл&rен&Rная &Wсума &Kживодера&n брошена на земле.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3592,6 +3497,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3785  # Именной стаф - омельян
 
@@ -3608,11 +3517,6 @@
   short_desc: Вместительная калита &Wиз белого шелка&n лежит здесь.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3632,6 +3536,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3786  # именной стафф - Кайнур
 
@@ -3648,11 +3556,6 @@
   short_desc: Большая кожаная сумка, изготовленная заморскими мастерами, лежит здесь.
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3672,6 +3575,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3787  # Именной стафф - Блажена
 
@@ -3688,11 +3595,6 @@
   short_desc: На кожаном кармане стоит клеймо в виде серого енота.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3716,6 +3618,10 @@
     - keywords: карман
       description: |2
         Удобный кожаный карман с клеймом в виде серого енота.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3788  # Именной стафф - Благомир
 
@@ -3732,11 +3638,6 @@
   short_desc: '&WСфера &RИстор&Yии &cМиро&Cздания&Y парит над Землей.&n'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3757,6 +3658,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3790
 90:
@@ -3771,11 +3676,6 @@
   short_desc: '&KЗамшевый карман &cс ч&Cеш&cуй&Cка&cми &Rкрасного &Kд&nр&Wа&nк&Kо&nн&Wа&n прячет руны и терпеливо ждет своего хозяина.'
   type: kContainer
   material: 14  # ТКАНЬ
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3801,6 +3701,10 @@
       description: |2
         Вы видите перед собой парящий в воздухе карман, сплошь усеянный чешуйками красного 
         дракона. Каждая из чешуек хаотично движется, создавая иллюзию переливчатых огненных волн.
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3790  # Именной стафф - дарсия
 
@@ -3858,11 +3762,6 @@
   short_desc: '&YЧемоданчик &Bиз тушки &Rконя&n жалобно звенит упряжкой.'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3882,6 +3781,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3792  # Именной стаф - Азалия
 
@@ -3898,11 +3801,6 @@
   short_desc: '&KСеребряный гроб &Rс таинственными росписями&n стоит здесь.'
   type: kContainer
   material: 8  # ДЕРЕВО
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3921,6 +3819,10 @@
     - kNeck
     - kShoulders
     - kWaist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3793  # Именной стаф - Неруб
 
@@ -3937,11 +3839,6 @@
   short_desc: '&RСумка &Kб&nо&Wл&nь&Kш&nо&Wг&nо &cкр&Cоли&cка&n &Yлежит перед Вами.&n'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -3961,6 +3858,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3794  # именной стафф - Пулана
 
@@ -3977,11 +3878,6 @@
   short_desc: '&GТо&gрб&Gа д&gля &Gши&gш&Gек&Y лежит на земле.&n'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 0
   rent_off: 1
@@ -4000,6 +3896,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3796
 96:
@@ -4014,11 +3914,6 @@
   short_desc: '&bСине&K-&rгранатовая &bсумка&n &Yлежит на земле.&n'
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -4038,6 +3933,10 @@
     - kShoulders
     - kWaist
     - kWrist
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 3796  # Именной стаф - Дэлмин
 
@@ -4054,11 +3953,6 @@
   short_desc: Ваш собственный карман валяется тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 1000  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -4073,6 +3967,9 @@
     - keywords: ваш карман
       description: |2
         Кармаааашек!
+  extra_values:
+    CARRY_WEIGHT: 1000  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #3798
 98:
@@ -4087,11 +3984,6 @@
   short_desc: Кольчатая сума воина лежит здесь.
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 2000  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -4111,6 +4003,10 @@
         Тяжелая сума воина, повидавшего не мало кровопролитных боев.
         Кольца сумы очень качественно сплавлены друг с другом объемным количеством металла,
         от чего звенья такие массивные и громоздкие.
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
   triggers:
     - 10606  # Именная сумка - нисон
 
@@ -4127,11 +4023,6 @@
   short_desc: Комок из лоскутков тени валяется под ногами.
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 2000  # макс. вместимый вес
-    - 1  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 0
   rent_off: 0
@@ -4156,3 +4047,7 @@
     - keywords: сумка лоскутков тени
       description: |2
         Это сотканая из невесомых кусочков тени сумка.
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
+    CONTAINER_FLAGS: 1  # CLOSEABLE
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)

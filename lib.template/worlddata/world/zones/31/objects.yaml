@@ -13,11 +13,6 @@
   short_desc: Совершенно недоделанный шаблон дубины кувыркается в воздухе! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -31,6 +26,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3101
 1:
@@ -45,11 +44,6 @@
   short_desc: Совершенно недоделанный шаблон секиры воткнут тут в воздух! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -63,6 +57,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3102
 2:
@@ -77,11 +75,6 @@
   short_desc: Совершенно недоделанный шаблон длинного лезвия воткнут тут! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -95,6 +88,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3103
 3:
@@ -109,11 +106,6 @@
   short_desc: Совершенно недоделанный шаблон короткого лезвиря норовит кольнуть вас пониже спины! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -127,6 +119,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3104
 4:
@@ -141,11 +137,6 @@
   short_desc: Совершенно недоделанный шаблон иного оружия пытается совершить над вами нетчо противоестественное! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -159,6 +150,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3105
 5:
@@ -173,11 +168,6 @@
   short_desc: Совершенно недоделанный шаблон двуручника грозит порвать ткань Мироздания! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -190,6 +180,10 @@
   minimum_remorts: -1
   wear_flags:
     - kTake
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3106
 6:
@@ -204,11 +198,6 @@
   short_desc: Совершенно недоделанный шаблон проникающего оружия пытается куда-то проникнуть! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -222,6 +211,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3107
 7:
@@ -236,11 +229,6 @@
   short_desc: Совершенно недоделанный шаблон копья выглядит крайне угрожающе! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -254,6 +242,10 @@
   wear_flags:
     - kTake
     - kWield
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3108
 8:
@@ -268,11 +260,6 @@
   short_desc: Совершенно недоделанный шаблон лук выгнут крайне противоестественно! СООБЩИТЕ БОГАМ!
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 10
   cost: 100
   rent_off: 10
@@ -286,6 +273,10 @@
   wear_flags:
     - kTake
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3109
 9:
@@ -300,11 +291,6 @@
   short_desc: Совершенно недоделанный шаблон жуковинья лежит тут. СООБЩИТЕ БОГАМ!
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 10
@@ -331,11 +317,6 @@
   short_desc: Совершенно недоделанный шаблон ожерелья лежит тут. СООБЩИТЕ БОГАМ!
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 10
@@ -362,11 +343,6 @@
   short_desc: Совершенно недоделанный шаблон доспеха ползает тут. СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 30
   cost: 100
   rent_off: 0
@@ -379,6 +355,9 @@
   wear_flags:
     - kTake
     - kBody
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3112
 12:
@@ -393,11 +372,6 @@
   short_desc: Совершенно недоделанный шаблон шлема сам норовить нахлобучиться на голову! СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 100
   rent_off: 0
@@ -410,6 +384,9 @@
   wear_flags:
     - kTake
     - kHead
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3113
 13:
@@ -424,11 +401,6 @@
   short_desc: Совершенно недоделанный шаблон поножей едва ковыляет тут! СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 100
   rent_off: 0
@@ -441,6 +413,9 @@
   wear_flags:
     - kTake
     - kLegs
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3114
 14:
@@ -455,11 +430,6 @@
   short_desc: Совершенно недоделанный шаблон латных сапог пытается дать вам пинка! СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 100
   rent_off: 0
@@ -472,6 +442,9 @@
   wear_flags:
     - kTake
     - kFeet
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3115
 15:
@@ -486,11 +459,6 @@
   short_desc: Совершенно недоделанный шаблон рукавицы пытается ухватить вас за чувствительное место! СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 100
   rent_off: 0
@@ -503,6 +471,9 @@
   wear_flags:
     - kTake
     - kHands
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3116
 16:
@@ -517,11 +488,6 @@
   short_desc: Совершенно недоделанный шаблон наручей крутится волчком! СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 8
   cost: 100
   rent_off: 0
@@ -534,6 +500,9 @@
   wear_flags:
     - kTake
     - kArms
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3117
 17:
@@ -548,11 +517,6 @@
   short_desc: Совершенно недоделанный шаблон плаща пытается сгрести вас в охапку! СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 100
   rent_off: 0
@@ -565,6 +529,9 @@
   wear_flags:
     - kTake
     - kShoulders
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3118
 18:
@@ -579,11 +546,6 @@
   short_desc: Совершенно недоделанный шаблон латного пояса пытается удавить вас! СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 100
   rent_off: 0
@@ -596,6 +558,9 @@
   wear_flags:
     - kTake
     - kWaist
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3119
 19:
@@ -610,11 +575,6 @@
   short_desc: Совершенно недоделанный шаблон запястья катается тут кругами! СООБЩИТЕ БОГАМ!
   type: kTreasure
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 10
@@ -641,11 +601,6 @@
   short_desc: Совершенно недоделанный шаблон щита громко лязгает и дребезжит! СООБЩИТЕ БОГАМ!
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 20
   cost: 100
   rent_off: 10
@@ -658,6 +613,9 @@
   wear_flags:
     - kTake
     - kShield
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #3151
 51:
@@ -672,11 +630,6 @@
   short_desc: Совершенное недоделанный шаблом материала лежит тут. СООБЩИТЕ БОГАМ!
   type: kCraftMaterial
   material: 15  # КОЖА
-  values:
-    - 10  # уровень игрока + морт*2
-    - 61500  # vnum прототипа
-    - 30  # сила ингредиента
-    - 30  # условный уровень
   weight: 2
   cost: 100
   rent_off: 10
@@ -687,6 +640,11 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    CRAFT_GRADE: 30  # условный уровень
+    CRAFT_LEVEL: 10  # уровень игрока + морт*2
+    CRAFT_STRENGTH: 30  # сила ингредиента
+    INGREDIENT_PROTO: 61500  # vnum прототипа, за который идёт в рецептах
 
 # Object #3152
 52:
@@ -701,11 +659,6 @@
   short_desc: Совершенное недоделанный шаблом материала лежит тут. СООБЩИТЕ БОГАМ!
   type: kCraftMaterial
   material: 15  # КОЖА
-  values:
-    - 10  # уровень игрока + морт*2
-    - 61500  # vnum прототипа
-    - 30  # сила ингредиента
-    - 30  # условный уровень
   weight: 2
   cost: 100
   rent_off: 10
@@ -716,3 +669,8 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    CRAFT_GRADE: 30  # условный уровень
+    CRAFT_LEVEL: 10  # уровень игрока + морт*2
+    CRAFT_STRENGTH: 30  # сила ингредиента
+    INGREDIENT_PROTO: 61500  # vnum прототипа, за который идёт в рецептах

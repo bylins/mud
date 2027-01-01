@@ -75,7 +75,9 @@ int CalcStrCondensationDamage(CharData *ch, ObjData * /*wielded*/, int damage) {
 int CalcNoparryhitDmg(CharData *ch, ObjData *wielded) {
 	if (!GetSkill(ch, ESkill::kNoParryHit)) return 0;
 
-	double weap_dmg = (((GET_OBJ_VAL(wielded, 2) + 1) / 2.0) * GET_OBJ_VAL(wielded, 1));
+	const int dice_count = wielded->GetValue(ObjVal::EValueKey::kDiceCount);
+	const int dice_sides = wielded->GetValue(ObjVal::EValueKey::kDiceSides);
+	double weap_dmg = ((dice_sides + 1) / 2.0) * dice_count;
 	double weap_mod = weap_dmg / (10.0 + weap_dmg / 2.0);
 	double level_mod = static_cast<double>(GetRealLevel(ch)) / 30.0;
 	double skill_mod = static_cast<double>(GetSkill(ch, ESkill::kNoParryHit)) / 5.0;
@@ -343,7 +345,7 @@ void HitData::Init(CharData *ch, CharData *victim) {
 	}
 
 	if (wielded && wielded->get_type() == EObjType::kWeapon) {
-		hit_type = GET_OBJ_VAL(wielded, 3);
+		hit_type = wielded->GetValue(ObjVal::EValueKey::kAttackType);
 	} else {
 		weapon_pos = 0;
 		if (ch->IsNpc()) {
@@ -610,14 +612,16 @@ void HitData::ProcessDefensiveAbilities(CharData *ch, CharData *victim) {
  */
 void HitData::AddWeaponDmg(CharData *ch, bool need_dice) {
 	int damroll;
+	const int dice_count = wielded->GetValue(ObjVal::EValueKey::kDiceCount);
+	const int dice_sides = wielded->GetValue(ObjVal::EValueKey::kDiceSides);
  	if (need_dice) {
 		if (GetFlags()[fight::kCritLuck]) {
-			damroll = GET_OBJ_VAL(wielded, 1) *  GET_OBJ_VAL(wielded, 2);
+			damroll = dice_count * dice_sides;
 		} else {
-			damroll = RollDices(GET_OBJ_VAL(wielded, 1), GET_OBJ_VAL(wielded, 2));
+			damroll = RollDices(dice_count, dice_sides);
 		}
 	} else {
-		damroll = (GET_OBJ_VAL(wielded, 1) * GET_OBJ_VAL(wielded, 2) + GET_OBJ_VAL(wielded, 1)) / 2;
+		damroll = (dice_count * dice_sides + dice_count) / 2;
 	}
 	if (ch->IsNpc()
 		&& !ch->IsFlagged(EMobFlag::kCompanion)) {

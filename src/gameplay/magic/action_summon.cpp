@@ -176,7 +176,7 @@ static EStageResult CorpseSummon(ActionContext &ctx, bool resurrection) {
 			false, ch, nullptr, nullptr, kToChar);
 		return EStageResult::kSuccess;
 	}
-	MobVnum mob_num = GET_OBJ_VAL(obj, 2);
+	MobVnum mob_num = obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1);
 	int pfail = 0;
 	if (resurrection) {
 		if (mob_num <= 0) {
@@ -275,7 +275,7 @@ EStageResult SpellAnimateSkeleton(ActionContext &ctx) {
 
 	// Труп помнит, чей он: по прототипу берём уровень (порог вида), расу (человекоподобие) и
 	// телосложение (шанс провала) -- так же, как это делает "поднять труп".
-	const MobVnum corpse_mob = GET_OBJ_VAL(obj, 2);
+	const MobVnum corpse_mob = obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1);
 	int corpse_level = 0;
 	bool humanoid = false;
 	int pfail = 0;

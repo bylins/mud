@@ -20,13 +20,8 @@ struct RoomData;    //
 // Классы ингредиентов (росль/живь/твердь) -- см. enum EIngredientClass в
 // entities_constants.h (заменил старые #define IM_CLASS_*).
 
-// Слоты значений магингредиента (индексы в values). Plain enum: имена
-// по-прежнему используются как int-индексы в GET_OBJ_VAL/set_val.
-enum EIngredientSlot {
-	IM_POWER_SLOT = 1,   // val[1] -- уровень (сила) ингредиента
-	IM_TYPE_SLOT = 2,    // val[2] -- номер типа (из im.lst)
-	IM_INDEX_SLOT = 3    // val[3] -- уровень ингредиента или VNUM моба
-};
+// Значения магингредиента живут в ключах (issue #4489): COMPONENT_POWER (бывший val[1]),
+// COMPONENT_TYPE (val[2]), COMPONENT_CLASS у прототипа и COMPONENT_MOB_VNUM у экземпляра (val[3]).
 
 #define        IM_NPARAM            3
 

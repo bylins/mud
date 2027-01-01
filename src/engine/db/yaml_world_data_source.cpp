@@ -23,6 +23,7 @@
 #include "engine/entities/zone.h"
 #include "engine/entities/room_data.h"
 #include "engine/entities/char_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/entities/entities_constants.h"
 #include "engine/entities/mob_limits.h"
 #include "engine/scripting/dg_scripts.h"
@@ -32,6 +33,7 @@
 #include "gameplay/mechanics/dead_load.h"
 #include "gameplay/mechanics/dungeons.h"
 #include "gameplay/mechanics/liquid.h"          // issue #3593: drinks[]/NUM_LIQ_TYPES
+#include "gameplay/core/constants.h"            // issue #4489: container_bits[]
 #include "gameplay/economics/currencies.h"       // issue #3593: MUD::Currency().GetName()
 #include "gameplay/fight/fight_messages.h"        // issue #3593: GetAttackTypeDescription
 #include "gameplay/affects/affect_contants.h"
@@ -40,10 +42,12 @@
 
 #include <yaml-cpp/yaml.h>
 #include <algorithm>
+#include <optional>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <iomanip>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include <filesystem>
@@ -145,156 +149,6 @@ std::string GetFeatNameComment(int feat_id) {
 	return MUD::Feat(static_cast<EFeat>(feat_id)).GetName();
 }
 
-// issue #3593 (расширяет #3583): подпись values-слота по типу предмета -- смысл
-// слота и, где уместно, расшифровка enum-значения (заклинание/тип атаки/жидкость/
-// валюта/книга/класс компонента). Смысл слотов взят из OLC-меню
-// (oedit_disp_val1..4_menu). slot 0-индексный (= val[0..3]); "" -- нет осмысленной
-// подписи для данного типа/слота.
-std::string GetObjValueComment(EObjType type, int slot, int value) {
-	// заклинание по номеру (для спелл-слотов свитков/палочек/посохов/зелий)
-	auto spell = [](int v) -> std::string {
-		return (v > 0 && v <= to_underlying(ESpell::kLast)) ? GetSpellNameComment(static_cast<ESpell>(v)) : "";
-	};
-	switch (type) {
-		case EObjType::kLightSource:
-			return slot == 2 ? "длительность горения (0=погасла, -1=вечный)" : "";
-
-		case EObjType::kScroll:
-			return slot == 0 ? "уровень заклинания" : spell(value);   // val[1..3] -- заклинания
-
-		case EObjType::kPotion:
-			if (slot == 0) return "уровень заклинания";
-			if (slot == 3) return "сила зелья (potency)";
-			return spell(value);   // val[1..2] -- заклинания
-
-		case EObjType::kWand:
-		case EObjType::kStaff:
-			switch (slot) {
-				case 0: return "уровень заклинания";
-				case 1: return "всего зарядов";
-				case 2: return "осталось зарядов";
-				case 3: return spell(value);
-			}
-			return "";
-
-		case EObjType::kWeapon:
-			switch (slot) {
-				case 0: return "не используется";
-				case 1: return "число бросков кубика";
-				case 2: return "граней кубика";
-				case 3: {
-					// тип удара -- из кода (fight-сообщения); в oedit save all они загружены
-					const std::string &n = fight::GetAttackTypeDescription(value);
-					return n.empty() ? "тип атаки" : "тип атаки: " + n;
-				}
-			}
-			return "";
-
-		case EObjType::kArmor:
-		case EObjType::kLightArmor:
-		case EObjType::kMediumArmor:
-		case EObjType::kHeavyArmor:
-			if (slot == 0) return "изменяет AC";
-			if (slot == 1) return "изменяет броню";
-			return "";
-
-		case EObjType::kContainer:
-			switch (slot) {
-				case 0: return "макс. вместимый вес";
-				case 1: return "флаги контейнера";
-				case 2: return "vnum ключа (-1 нет)";
-				case 3: return "сложность замка (0-1000)";
-			}
-			return "";
-
-		case EObjType::kLiquidContainer:
-		case EObjType::kFountain:
-			switch (slot) {
-				case 0: return "объём, глотков";
-				case 1: return "налито, глотков";
-				case 2:
-					return (value >= 0 && value < NUM_LIQ_TYPES)
-						? "тип жидкости: " + std::string(drinks[value]) : "тип жидкости";
-				case 3: return "отравлено (0 нет, 1 да, >1 таймер)";
-			}
-			return "";
-
-		case EObjType::kFood:
-			if (slot == 0) return "насыщает, часов";
-			if (slot == 3) return "отравлено (0 нет, 1 да, >1 таймер)";
-			return "";
-
-		case EObjType::kMoney:
-			if (slot == 0) return "сумма";
-			if (slot == 1) {
-				// валюта -- из кода: money val[1] == vnum валюты (kGoldVnum=0 и т.д.).
-				const std::string &n = MUD::Currency(value).GetName();
-				return (n.empty() || n == "!undefined!") ? "тип валюты" : n;
-			}
-			return "";
-
-		case EObjType::kBook:
-			// название типа книги -- из единого источника GetBookTypeName (enum EBook).
-			if (slot == 0) {
-				const char *n = GetBookTypeName(static_cast<EBook>(value));
-				return (n && *n) ? n : "тип книги";
-			}
-			return "";
-
-		case EObjType::kMagicIngredient:
-			switch (slot) {
-				case 0: return "лаг применения, сек + уровень (6 бит)";
-				case 1: return "vnum прототипа";
-				case 2: return "число использований";
-			}
-			return "";
-
-		case EObjType::kMagicComponent:
-			// Единственное авторское значение -- класс ингредиента; OLC пишет его в
-			// val[3] (set_val(3) через меню класса), im.cpp читает GET_OBJ_VAL(...,3).
-			// val[0..2] заполняются при загрузке из lib/misc/im.lst -- их не подписываем.
-			if (slot == 3) {
-				const char *n = GetIngredientClassName(static_cast<EIngredientClass>(value));
-				return (n && *n) ? std::string("класс ингредиента: ") + n : "класс ингредиента";
-			}
-			return "";
-
-		case EObjType::kCraftMaterial:
-			switch (slot) {
-				case 0: return "уровень игрока + морт*2";
-				case 1: return "vnum прототипа";
-				case 2: return "сила ингредиента";
-				case 3: return "условный уровень";
-			}
-			return "";
-
-		case EObjType::kBandage:
-			return slot == 0 ? "хитов в секунду" : "";
-
-		case EObjType::kEnchant:
-			return slot == 0 ? "изменяет вес" : "";
-
-		case EObjType::kMagicContaner:
-			switch (slot) {
-				case 0: return spell(value);
-				case 1: return "объём колчана";
-				case 2: return "количество стрел";
-			}
-			return "";
-
-		case EObjType::kMagicArrow:
-			switch (slot) {
-				case 0: return spell(value);
-				case 1: return "размер пучка";
-				case 2: return "количество стрел";
-			}
-			return "";
-
-		default:
-			return "";
-	}
-}
-
 // issue #3583: имя спелла для потионных ключей extra_values вида POTION_SPELL<n>_NUM
 // (у зелий заклинания лежат в ObjVal-ключах, а не в val[]). Ключи *_LVL не трогаем.
 std::string GetExtraValueSpellComment(const std::string &key, int value) {
@@ -319,6 +173,65 @@ std::string GetExtraValueSpellComment(const std::string &key, int value) {
 std::string GetExtraValueComment(const std::string &key, int value) {
 	if (key == "LIQUID_TYPE") {
 		return (value >= 0 && value < NUM_LIQ_TYPES) ? std::string(drinks[value]) : "";
+	}
+	// issue #4489: former slots of the simple types
+	if (key == "BURN_HOURS") {
+		return value < 0 ? "вечный" : "часов горения";
+	}
+	if (key == "CURRENCY") {
+		const std::string &n = MUD::Currency(value).GetName();
+		return (n.empty() || n == "!undefined!") ? "тип валюты" : n;
+	}
+	if (key == "CONTAINER_FLAGS") {
+		return sprintbit(static_cast<Bitvector>(value), container_bits);
+	}
+	if (key == "COMPONENT_CLASS") {
+		const char *n = GetIngredientClassName(static_cast<EIngredientClass>(value));
+		return (n && *n) ? std::string("класс ингредиента: ") + n : "класс ингредиента";
+	}
+	if (key == "BOOK_KIND") {
+		const char *n = GetBookTypeName(static_cast<EBook>(value));
+		return (n && *n) ? n : "тип книги";
+	}
+	if (key == "ATTACK_TYPE") {
+		const std::string &n = fight::GetAttackTypeDescription(value);
+		return n.empty() ? "тип атаки" : "тип атаки: " + n;
+	}
+	static const std::unordered_map<std::string, std::string> kSimpleComments = {
+		{"MONEY_AMOUNT", "сумма"},
+		{"BANDAGE_HEAL", "хитов в секунду"},
+		{"ENCHANT_WEIGHT", "изменяет вес"},
+		{"FOOD_FULLNESS", "насыщает, часов"},
+		{"ARROW_CAPACITY", "объём колчана / размер пучка"},
+		{"ARROW_COUNT", "количество стрел"},
+		{"ARROW_CHARGES", "заряды"},
+		{"DICE_COUNT", "число бросков кубика"},
+		{"DICE_SIDES", "граней кубика"},
+		{"ARMOR_CLASS", "изменяет AC"},
+		{"ARMOUR", "изменяет броню"},
+		{"BOOK_CONTENT", "номер заклинания, умения, рецепта или способности"},
+		{"BOOK_LEVEL", "уровень изучения (улучшение умения: и прибавка)"},
+		{"CARRY_WEIGHT", "макс. вместимый вес"},
+		{"KEY_VNUM", "vnum ключа (-1 или 0 нет)"},
+		{"LOCK_DIFFICULTY", "сложность замка (0-1000)"},
+		{"CORPSE", "труп"},
+		{"CORPSE_MOB_VNUM", "vnum моба (-1 игрок)"},
+		{"PURSE_OWNER", "uid владельца кошелька"},
+		{"INGREDIENT_DELAY", "лаг применения, сек"},
+		{"INGREDIENT_LEVEL", "мин. уровень + морт"},
+		{"INGREDIENT_PROTO", "vnum прототипа, за который идёт в рецептах"},
+		{"INGREDIENT_USES", "число использований"},
+		{"INGREDIENT_LAST_USE", "время последнего применения"},
+		{"COMPONENT_POWER", "сила ингредиента"},
+		{"COMPONENT_TYPE", "номер типа ингредиента (im.lst)"},
+		{"COMPONENT_MOB_VNUM", "vnum моба-источника (-1 нет)"},
+		{"CRAFT_LEVEL", "уровень игрока + морт*2"},
+		{"CRAFT_STRENGTH", "сила ингредиента"},
+		{"CRAFT_GRADE", "условный уровень"},
+		{"BOOK_SKILL_CAP", "предел умения (0 и меньше: предел перевоплощения)"},
+	};
+	if (const auto it = kSimpleComments.find(key); it != kSimpleComments.end()) {
+		return it->second;
 	}
 	return GetExtraValueSpellComment(key, value);
 }
@@ -2362,31 +2275,19 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 			// Material
 			obj_ptr->set_material(static_cast<EObjMaterial>(GetInt(root, "material", 0)));
 
-			// Values
+			// issue #4489: old values: list, val0..val3. They are moved into keys below, after
+			// extra_values, unless they are only the copy of the keys this engine writes.
+			std::optional<std::array<int, obj_values::kOldSlotCount>> old_values;
 			YAML::Node values = root["values"];
 			if (values && values.IsSequence() && values.size() >= 4)
 			{
-			// Match Legacy: negative val[0] becomes 0
-			long val0 = values[0].as<long>(0);
-			if (val0 < 0)
-			{
-				val0 = 0;
-			}
-			obj_ptr->set_val(0, val0);
-				obj_ptr->set_val(1, values[1].as<long>(0));
-				obj_ptr->set_val(2, values[2].as<long>(0));
-				obj_ptr->set_val(3, values[3].as<long>(0));
+				// Match Legacy: negative val[0] becomes 0
+				old_values = {std::max(0, values[0].as<int>(0)), values[1].as<int>(0), values[2].as<int>(0),
+					values[3].as<int>(0)};
 			}
 
 			// Physical properties
 			obj_ptr->set_weight(GetInt(root, "weight", 0));
-			if (obj_ptr->get_type() == EObjType::kLiquidContainer || obj_ptr->get_type() == EObjType::kFountain)
-			{
-				if (obj_ptr->get_weight() < obj_ptr->get_val(1))
-				{
-					obj_ptr->set_weight(obj_ptr->get_val(1) + 5);
-				}
-			}
 			obj_ptr->set_cost(GetInt(root, "cost", 0));
 			obj_ptr->set_rent_off(GetInt(root, "rent_off", 0));
 			obj_ptr->set_rent_on(GetInt(root, "rent_on", 0));
@@ -2588,6 +2489,16 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 					obj_ptr->init_values_from_zone(line.c_str());
 				}
 			}
+			if (old_values && !obj_values::RepeatsKeys(*obj_ptr, *old_values))
+			{
+				const auto &v = *old_values;
+				auto conversion = obj_values::ConvertOldSlots(*obj_ptr,
+					obj_values::PrototypeSlots(v[0], v[1], v[2], v[3]), nullptr);
+				// The zone is saved with the list made from the keys.
+				conversion.changed = true;
+				obj_values::NoteLoadedConversion(vnum, conversion);
+			}
+			obj_values::FitLiquidWeight(*obj_ptr);
 
 			// Extra descriptions
 			if (root["extra_descriptions"] && root["extra_descriptions"].IsSequence())
@@ -4509,21 +4420,17 @@ void YamlWorldDataSource::EmitObjectBody(YamlScalarSafeEmitter &yaml, std::ostre
 	yaml.Key("material");
 	yaml.Value(material_id, GetMaterialNameComment(material_id));
 
-	// issue.magic-items-hotfix (point 5): scrolls/wands/staves/potions/drink-containers/fountains keep
-	// their payload in extra_values; the raw val[0..3] just duplicate it, so skip them (YAML). Loaders
-	// reconstruct val[] from the keys (ConvertObjValues / obj_save).
-	const auto obj_type = obj->get_type();
-	const bool hotfix_extended = obj_type == EObjType::kScroll || obj_type == EObjType::kWand
-		|| obj_type == EObjType::kStaff || obj_type == EObjType::kPotion
-		|| obj_type == EObjType::kLiquidContainer || obj_type == EObjType::kFountain;
-	if (!hotfix_extended) {
+	// issue #4489: values live in extra_values. The old values: list (val0..val3) is only their copy
+	// for the engine before #4489, so it can still load the zone; the loader skips it.
+	if (obj_values::WorldHasOldSlots(obj->get_type()))
+	{
 		yaml.Key("values");
 		yaml.BeginSequence();
 		yaml.IncreaseIndent();
-		yaml.SequenceItem(obj->get_val(0), GetObjValueComment(obj_type, 0, obj->get_val(0)));
-		yaml.SequenceItem(obj->get_val(1), GetObjValueComment(obj_type, 1, obj->get_val(1)));
-		yaml.SequenceItem(obj->get_val(2), GetObjValueComment(obj_type, 2, obj->get_val(2)));
-		yaml.SequenceItem(obj->get_val(3), GetObjValueComment(obj_type, 3, obj->get_val(3)));
+		for (const auto value : obj_values::ItemOldSlots(*obj))
+		{
+			yaml.SequenceItem(value.value_or(0));
+		}
 		yaml.DecreaseIndent();
 	}
 

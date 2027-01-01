@@ -33,8 +33,8 @@ void feed_charmice(CharData *ch, char *local_arg) {
 	// heals + extends the charm -- no budget gate / cull here.
 	int mob_level = 1;
 	// труп не игрока
-	if (GET_OBJ_VAL(obj, 2) != -1) {
-		mob_level = GetRealLevel(mob_proto + GetMobRnum(GET_OBJ_VAL(obj, 2)));
+	if (obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1) != -1) {
+		mob_level = GetRealLevel(mob_proto + GetMobRnum(obj->GetValue(ObjVal::EValueKey::kCorpseMobVnum, -1)));
 	}
 	const int max_heal_hp = 3 * mob_level;
 	chance_to_eat = (100 - 2 * mob_level) / 2;
@@ -173,7 +173,7 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	}
 
 	amount = ((subcmd == kScmdEat && food->get_type() != EObjType::kNote)
-			  ? GET_OBJ_VAL(food, 0)
+			  ? food->GetValue(ObjVal::EValueKey::kFoodFullness)
 			  : 1);
 
 	gain_condition(ch, condition::kFull, -2 * amount);
@@ -198,7 +198,10 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 
 	}
 
-	if ((GET_OBJ_VAL(food, 3) == 1) && !privilege::IsImmortal(ch))    // The shit was poisoned !
+	// Отрава лежит в kLiquidPoison: старое val[3] переносится туда при загрузке (obj_values::ConvertOldSlots).
+	if (food->get_type() == EObjType::kFood
+			&& food->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison) > 0
+			&& !privilege::IsImmortal(ch))    // The shit was poisoned !
 	{
 		SendMsgToChar("Однако, какой странный вкус!\r\n", ch);
 		act("$n закашлял$u и начал$g отплевываться.",
@@ -209,13 +212,13 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		af.modifier = 0;
 		af.location = EApply::kStr;
 		af.affect_type = EAffect::kPoisoned;
-		af.battleflag = {kAfSameTime};
+		af.battleflag = {kAfSameTime, kAfCurable};   // как у отравленного питья: "удалить яд" снимает
 		ImposeAffect(ch, af, false, false, false, false);
 		af.duration = CalcDuration(ch, ch, ESkill::kUndefined, amount == 1 ? amount : amount * 2, 0, 0, 0);
 		af.modifier = amount * 3;
 		af.location = EApply::kPoison;
 		af.affect_type = EAffect::kPoisoned;
-		af.battleflag = {kAfSameTime};
+		af.battleflag = {kAfSameTime, kAfCurable};
 		ImposeAffect(ch, af, false, false, false, false);
 		// отравленная еда -- сам виноват: у аффекта нет автора (caster_id остаётся 0)
 	}
@@ -223,9 +226,12 @@ void do_eat(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		|| (subcmd == kScmdTaste
 			&& food->get_type() == EObjType::kNote)) {
 		ExtractObjFromWorld(food);
-	} else {
-		food->set_val(0, food->get_val(0) - 1);
-		if (!food->get_val(0)) {
+	} else if (food->get_type() == EObjType::kFood) {
+		// Укусы считаются только у еды: бессмертный может пробовать что угодно, и у прочих типов
+		// счётчика укусов нет.
+		const int bites_left = food->GetValue(ObjVal::EValueKey::kFoodFullness) - 1;
+		food->SetValue(ObjVal::EValueKey::kFoodFullness, bites_left);
+		if (!bites_left) {
 			SendMsgToChar("Вы доели все!\r\n", ch);
 			ExtractObjFromWorld(food);
 		}

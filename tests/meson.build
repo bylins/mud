@@ -68,6 +68,10 @@ test_sources = files(
     'char.morph.copy.cpp',
     'obj.copy.cpp',
     'obj.liquid_core.cpp',
+    'obj.poison_key.cpp',
+    'obj.values_layout.cpp',
+    'olc.obj_values.cpp',
+    'player_items.conversion.cpp',
     'liquid.name_roundtrip.cpp',
     'spell_item_convert.cpp',
     'password.encoding.cpp',
@@ -202,6 +206,7 @@ endif
 # Admin API sources are built only with -Dadmin_api=true.
 if admin_api_opt
     test_sources += files('admin_api.zone_cmd_trigger.cpp')
+    test_sources += files('admin_api.obj_values.cpp')
 endif
 
 # scenario_loader parses YAML -- test + source only when yaml is enabled.

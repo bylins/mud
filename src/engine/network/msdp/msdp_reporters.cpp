@@ -413,8 +413,9 @@ const char *ContainerState(ObjData *obj) {
 	if (!obj || obj->get_type() != EObjType::kContainer) {
 		return "";
 	}
-	const bool locked = IS_SET(GET_OBJ_VAL(obj, 1), EContainerFlag::kLockedUp);
-	return LockState(locked || IS_SET(GET_OBJ_VAL(obj, 1), EContainerFlag::kShutted), locked);
+	const auto flags = obj->GetValue(ObjVal::EValueKey::kContainerFlags);
+	const bool locked = IS_SET(flags, EContainerFlag::kLockedUp);
+	return LockState(locked || IS_SET(flags, EContainerFlag::kShutted), locked);
 }
 
 void ObjectFields(const DescriptorData *d, ObjData *obj, const ViewTable &item) {
@@ -737,8 +738,8 @@ bool MatchesViewTarget(CharData *viewer, ObjData *candidate, std::string_view ar
 	while (auto *parent = root->get_in_obj()) {
 		if (parent->get_extracted_list() || !sight::CanSeeObj(viewer, parent)
 			|| parent->get_type() != EObjType::kContainer
-			|| IS_SET(GET_OBJ_VAL(parent, 1), EContainerFlag::kShutted)
-			|| IS_SET(GET_OBJ_VAL(parent, 1), EContainerFlag::kLockedUp)) {
+			|| IS_SET(parent->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kShutted)
+			|| IS_SET(parent->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kLockedUp)) {
 			return false;
 		}
 		root = parent;
@@ -1486,7 +1487,7 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 	if (AFF_FLAGGED(character, EAffect::kSingleLight)
 		|| AFF_FLAGGED(character, EAffect::kHolyLight)
 		|| (GET_EQ(character, EEquipPos::kLight)
-			&& GET_OBJ_VAL(GET_EQ(character, EEquipPos::kLight), 2))) {
+			&& GET_EQ(character, EEquipPos::kLight)->GetValue(ObjVal::EValueKey::kBurnHours))) {
 		affects += "С";
 	}
 

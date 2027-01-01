@@ -73,7 +73,7 @@ void UnlockTreasureCase(CharData *ch, ObjData *obj) {
 				return;
 			}
 			// сначала удалим ключ из инвентаря
-			int vnum_key = GET_OBJ_VAL(obj, 2);
+			int vnum_key = obj->GetValue(ObjVal::EValueKey::kKeyVnum);
 			// первый предмет в инвентаре
 			ObjData *obj_inv = ch->carrying;
 			for (auto p_obj_data = obj_inv; p_obj_data; p_obj_data = p_obj_data->get_next_content()) {

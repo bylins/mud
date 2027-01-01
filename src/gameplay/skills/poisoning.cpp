@@ -45,24 +45,24 @@ void DoPoisoning(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	} else if (cont->get_type() != EObjType::kLiquidContainer) {
 		SendMsgToChar(ch, "%s не является емкостью.\r\n", cont->get_PName(grammar::ECase::kNom).c_str());
 		return;
-	} else if (GET_OBJ_VAL(cont, 1) <= 0) {
+	} else if (cont->GetValue(ObjVal::EValueKey::kLiquidCurrent) <= 0) {
 		SendMsgToChar(ch, "В %s нет никакой жидкости.\r\n", cont->get_PName(grammar::ECase::kPre).c_str());
 		return;
-	} else if (!poison_in_vessel(GET_OBJ_VAL(cont, 2))) {
+	} else if (!poison_in_vessel(cont->GetValue(ObjVal::EValueKey::kLiquidType))) {
 		SendMsgToChar(ch, "В %s нет подходящего яда.\r\n", cont->get_PName(grammar::ECase::kPre).c_str());
 		return;
 	}
 
-	auto cost = std::min(GET_OBJ_VAL(cont, 1), GetRealLevel(ch) <= 10 ? 1 : GetRealLevel(ch) <= 20 ? 2 : 3);
-	cont->set_val(1, cont->get_val(1) - cost);
+	auto cost = std::min(cont->GetValue(ObjVal::EValueKey::kLiquidCurrent), GetRealLevel(ch) <= 10 ? 1 : GetRealLevel(ch) <= 20 ? 2 : 3);
+	cont->SetValue(ObjVal::EValueKey::kLiquidCurrent, cont->GetValue(ObjVal::EValueKey::kLiquidCurrent) - cost);
 	weight_change_object(cont, -cost);
-	if (!GET_OBJ_VAL(cont, 1)) {
+	if (!cont->GetValue(ObjVal::EValueKey::kLiquidCurrent)) {
 		name_from_drinkcon(cont);
 	}
 
-	set_weap_poison(weapon, cont->get_val(2));
+	set_weap_poison(weapon, cont->GetValue(ObjVal::EValueKey::kLiquidType));
 
-	act(fmt::format("Вы осторожно нанесли немного {} на $o3.", drinks[cont->get_val(2)]),
+	act(fmt::format("Вы осторожно нанесли немного {} на $o3.", drinks[cont->GetValue(ObjVal::EValueKey::kLiquidType)]),
 		false, ch, weapon, nullptr, kToChar);
 	act("$n осторожно нанес$q яд на $o3.",
 		false, ch, weapon, nullptr, kToRoom | kToArenaListen);
