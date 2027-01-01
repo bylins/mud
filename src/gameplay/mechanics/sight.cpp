@@ -227,7 +227,7 @@ void look_at_room(CharData *ch, int ignore_brief) {
 	if (is_dark(ch->in_room) && !ch->IsFlagged(EPrf::kHolylight)) {
 		SendMsgToChar("Слишком темно...\r\n", ch);
 	} else if ((!ch->IsNpc() && !ch->IsFlagged(EPrf::kBrief)) || ignore_brief || ROOM_FLAGGED(ch->in_room, ERoomFlag::kDeathTrap)) {
-		SendMsgToChar(RoomDescription(ch), ch);
+		msdp::SendGame(ch, msdp::Category::kRoom, RoomDescription(ch));
 	}
 
 	if (ch->IsFlagged(EPrf::kAutoexit) && !ch->IsFlagged(EPlrFlag::kScriptWriter)) {
@@ -1792,6 +1792,34 @@ static void ShowAffectAuras(CharData *i, CharData *ch) {
 	}
 }
 
+// Длинное описание моба заменяет строку с его занятием.
+CharacterActivity VisibleActivity(CharData *target) {
+	if (UsesLongDescription(target)) {
+		return {Activity::kNone};
+	}
+	if (target->GetPosition() == EPosition::kFight) {
+		return {target->GetEnemy() ? Activity::kFighting : Activity::kNone};
+	}
+	if (auto *horse = mount::IsOnHorse(target) ? mount::GetHorse(target) : nullptr) {
+		return {AFF_FLAGGED(horse, EAffect::kFly) ? Activity::kFlyingMount : Activity::kRiding, horse};
+	}
+	if (mount::IsHorse(target) && AFF_FLAGGED(target, EAffect::kTethered)) {
+		return {Activity::kTethered};
+	}
+	const auto sector = real_sector(target->in_room);
+	if (sector == ESector::kUnderwater) {
+		return {Activity::kSwimming};
+	}
+	if (sector == ESector::kOnlyFlying
+		|| (target->GetPosition() > EPosition::kSleep && AFF_FLAGGED(target, EAffect::kFly))) {
+		return {Activity::kFlying};
+	}
+	if (sector == ESector::kWaterSwim || sector == ESector::kWaterNoswim) {
+		return {Activity::kSwimming};
+	}
+	return {Activity::kNone};
+}
+
 bool UsesLongDescription(CharData *i) {
 	return i->IsNpc()
 		&& !i->player_data.long_descr.empty()
@@ -1861,7 +1889,6 @@ std::vector<std::string> VisibleCharacterAffects(CharData *viewer, CharData *tar
 }
 
 void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
-	int sector = ESector::kCity;
 	char aura_txt[128];
 	const char *positions[] =
 		{
@@ -1989,7 +2016,7 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 
 		line += i->player_data.long_descr;
 		AppendCompactShieldSuffix(line, ch, i);
-		SendMsgToChar(line, ch);
+		msdp::SendGame(ch, msdp::Category::kRoom, line, i);
 
 		ShowAffectAuras(i, ch);
 
@@ -2021,26 +2048,19 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 		line += "(пишет) ";
 
 	if (i->GetPosition() != EPosition::kFight) {
-		if (mount::IsOnHorse(i)) {
-			CharData *horse = mount::GetHorse(i);
-			if (horse) {
-				const char *msg =
-					AFF_FLAGGED(horse, EAffect::kFly) ? "летает" : "сидит";
-				line += fmt::format("{} здесь верхом на {}. ",
-						msg, PersonName(horse, ch, 5));
-			}
-		} else if (mount::IsHorse(i) && AFF_FLAGGED(i, EAffect::kTethered))
+		const auto [activity, horse] = VisibleActivity(i);
+		if (horse) {
+			line += fmt::format("{} здесь верхом на {}. ",
+					activity == Activity::kFlyingMount ? "летает" : "сидит", PersonName(horse, ch, 5));
+		} else if (activity == Activity::kTethered) {
 			line += fmt::format("привязан{} здесь. ", grammar::SexEnding((i)->get_sex(), 6));
-		else if ((sector = real_sector(i->in_room)) == ESector::kOnlyFlying)
+		} else if (activity == Activity::kFlying) {
 			line += IsPoly(i) ? "летают здесь. " : "летает здесь. ";
-		else if (sector == ESector::kUnderwater)
+		} else if (activity == Activity::kSwimming) {
 			line += IsPoly(i) ? "плавают здесь. " : "плавает здесь. ";
-		else if (i->GetPosition() > EPosition::kSleep && AFF_FLAGGED(i, EAffect::kFly))
-			line += IsPoly(i) ? "летают здесь. " : "летает здесь. ";
-		else if (sector == ESector::kWaterSwim || sector == ESector::kWaterNoswim)
-			line += IsPoly(i) ? "плавают здесь. " : "плавает здесь. ";
-		else
+		} else {
 			line += IsPoly(i) ? poly_positions[static_cast<int>(i->GetPosition())] : positions[static_cast<int>(i->GetPosition())];
+		}
 		if (AFF_FLAGGED(ch, EAffect::kDetectMagic) && i->IsNpc() && IsAffected(i, EAffect::kCapable))
 			line += "(аура магии) ";
 	} else {
@@ -2103,7 +2123,7 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 
 	AppendCompactShieldSuffix(line, ch, i);
 	line += "\r\n";
-	SendMsgToChar(line, ch);
+	msdp::SendGame(ch, msdp::Category::kRoom, line, i);
 
 	ShowAffectAuras(i, ch);
 }

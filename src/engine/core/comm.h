@@ -17,6 +17,7 @@
 
 #include "engine/structs/structs.h"
 #include "engine/network/descriptor_data.h"
+#include "engine/network/msdp/msdp_notifications.h"
 #include <string>
 #include <sstream>
 #include "utils/printf_format.h"
@@ -36,7 +37,7 @@ void SendMsgToChar(const std::string &msg, const CharData *ch);
 std::size_t LineWrapWidth(const CharData *ch);
 // Отправить текст, перенеся длинные строки по ширине экрана ch (режим "перенос строк").
 // Многострочный текст переносится построчно, авторские переводы строк сохраняются.
-void SendWrappedToChar(const std::string &msg, const CharData *ch);
+void SendWrappedToChar(const std::string &msg, const CharData *ch, msdp::Category category = msdp::Category::kPlain);
 void send_stat_char(const CharData *ch);
 void SendMsgToRoom(const char *msg, RoomRnum room, int to_awake);
 void SendMsgToOutdoor(const char *msg, int control);
@@ -55,7 +56,7 @@ void perform_act(const char *orig,
 				 const void *vict_obj,
 				 CharData *to,
 				 const int arena,
-				 const std::string &kick_type);
+				 const std::string &kick_type, msdp::Category category = msdp::Category::kPlain);
 
 inline void perform_act(const char *orig,
 						CharData *ch,
@@ -83,7 +84,7 @@ void act(const char *str,
 		 const ObjData *obj,
 		 const void *vict_obj,
 		 int type,
-		 const std::string &kick_type);
+		 const std::string &kick_type, msdp::Category category = msdp::Category::kPlain);
 
 inline void act(const char *str,
 				int hide_invisible,

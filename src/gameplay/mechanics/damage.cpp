@@ -175,6 +175,22 @@ void Damage::SendCritHitMsg(CharData *ch, CharData *victim) {
 	//act("Меткое попадание $N1 заставило $n3 пошатнуться.", true, victim, nullptr, ch, TO_NOTVICT);
 }
 
+static const std::string kNoDamageMessage;
+
+bool SendDamageMessages(CharData *ch, CharData *victim, const std::string &to_char,
+						const std::string &to_vict, const std::string &to_room, int flags) {
+	if (!to_char.empty()) {
+		act(to_char.c_str(), false, ch, nullptr, victim, kToChar | flags, "", msdp::Category::kCombat);
+	}
+	if (!to_vict.empty()) {
+		act(to_vict.c_str(), false, ch, nullptr, victim, kToVict | flags, "", msdp::Category::kCombat);
+	}
+	if (!to_room.empty()) {
+		act(to_room.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | flags, "", msdp::Category::kCombat);
+	}
+	return !to_char.empty() || !to_vict.empty() || !to_room.empty();
+}
+
 // issue.damage-change: apply the victim's data-driven incoming-damage modifiers. Each kWardDamage
 // <damage_change> whose <conditions> match this Damage (type/element/flags) rolls its prob, then scales
 // `dam` by the variation and edits `flags`. Replaces the hardcoded per-affect blocks (kSanctuary,
@@ -294,11 +310,7 @@ void Damage::ApplyAffectDamageChangesOf(CharData *ch, CharData *victim, EAffect 
 			const std::string &mc = affects::AffectMsgRaw(at, sc);
 			const std::string &mv = affects::AffectMsgRaw(at, sv);
 			const std::string &mr = affects::AffectMsgRaw(at, sr);
-			if (!mc.empty()) { act(mc.c_str(), false, ch, nullptr, victim, kToChar | brief); }
-			if (!mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | brief); }
-			if (!mr.empty()) {
-				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | brief);
-			}
+			SendDamageMessages(ch, victim, mc, mv, mr, brief);
 		}
 	}
 }
@@ -352,19 +364,9 @@ void Damage::ApplyResourceAbsorbs(CharData *ch, CharData *victim) {
 			const std::string &mr = affects::AffectMsgRaw(at, EAMT::kTransformToRoom);
 			if (ch == victim) {
 				// Self-inflicted: only the bearer's own line, addressed to them.
-				if (!mv.empty()) {
-					act(mv.c_str(), false, victim, nullptr, victim, kToChar | kToNoBriefShields);
-				}
-				continue;
-			}
-			if (!mc.empty()) {
-				act(mc.c_str(), false, ch, nullptr, victim, kToChar | kToNoBriefShields);
-			}
-			if (!mv.empty()) {
-				act(mv.c_str(), false, ch, nullptr, victim, kToVict | kToNoBriefShields);
-			}
-			if (!mr.empty()) {
-				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | kToNoBriefShields);
+				SendDamageMessages(victim, victim, mv, kNoDamageMessage, kNoDamageMessage, kToNoBriefShields);
+			} else {
+				SendDamageMessages(ch, victim, mc, mv, mr, kToNoBriefShields);
 			}
 		}
 	}
@@ -474,12 +476,7 @@ void Damage::DealReflectPool(CharData *ch, CharData *victim, bool passive) {
 			// kToNoBriefShields: in brief magic-shields mode the shield collapses to a "(*)" on the triggering
 			// hit, so suppress the full ward line for those players (narrated stays true, so the generic combat
 			// line is still suppressed -- a brief-mode player sees only the "(*)", not the full text nor a hit).
-			if (!mc.empty()) { act(mc.c_str(), false, ch, nullptr, victim, kToChar | kToNoBriefShields); narrated = true; }
-			if (ch != victim && !mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | kToNoBriefShields); narrated = true; }
-			if (!mr.empty()) {
-				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | kToNoBriefShields);
-				narrated = true;
-			}
+			narrated = SendDamageMessages(ch, victim, mc, ch == victim ? kNoDamageMessage : mv, mr, kToNoBriefShields);
 		}
 		// The reflect still deals its damage (the attacker's own defenses transform it); when the ward
 		// narrated above, suppress the reflected Damage's generic combat/severity line -- a mirror reflect
@@ -1052,15 +1049,7 @@ int Damage::Process(CharData *ch, CharData *victim) {
 	// replaces the generic combat message AND the char_dam_message severity line -- the affect speaks
 	// for itself. $n = ch, $N = victim; a self-damage affect (ch == victim) uses only ToChar/ToRoom.
 	if (!aff_msg_char_.empty() || !aff_msg_vict_.empty() || !aff_msg_room_.empty()) {
-		if (!aff_msg_char_.empty()) {
-			act(aff_msg_char_.c_str(), false, ch, nullptr, victim, kToChar);
-		}
-		if (ch != victim && !aff_msg_vict_.empty()) {
-			act(aff_msg_vict_.c_str(), false, ch, nullptr, victim, kToVict);
-		}
-		if (!aff_msg_room_.empty()) {
-			act(aff_msg_room_.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen);
-		}
+		SendDamageMessages(ch, victim, aff_msg_char_, ch == victim ? kNoDamageMessage : aff_msg_vict_, aff_msg_room_, 0);
 	} else if (!no_generic_msg_) {
 		if (MUD::Skills().IsValid(skill_id)) {
 			SendSkillMessages(dam, ch, victim, skill_id, brief_shields_);

@@ -9,8 +9,11 @@
 #ifndef BYLINS_SRC_GAMEPLAY_COMMUNICATION_TALK_H_
 #define BYLINS_SRC_GAMEPLAY_COMMUNICATION_TALK_H_
 
+#include "engine/network/msdp/msdp_notifications.h"
+
 class CharData;
-void tell_to_char(CharData *keeper, CharData *ch, const char *argument);
+void tell_to_char(CharData *keeper, CharData *ch, const char *argument,
+				  msdp::Category category = msdp::Category::kTell);
 bool tell_can_see(CharData *ch, CharData *vict);
 int is_tell_ok(CharData *ch, CharData *vict);
 void perform_tell(CharData *ch, CharData *vict, char *arg);
