@@ -51,6 +51,7 @@ test_sources = files(
     'affect.duration.cpp',
     'appear.equipment.stealth.cpp',
     'fight.switch_on_leave.cpp',
+    'fight.keep_queued_cast.cpp',
     'room_capacity.cpp',
     'olc.medit_ability_preview.cpp',
     'register.by_email.cpp',

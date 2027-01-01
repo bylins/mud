@@ -353,6 +353,15 @@ void stop_fighting(CharData *ch, int switch_others) {
 	}
 }
 
+// Боец переводит атаку на другую цель, не выходя из боя. stop_fighting в режиме 2 сбрасывает
+// только его собственное боевое состояние; то, что другие нацелили на него (поставленное в очередь
+// заклинание, доп. атака, перехват), остается -- он по-прежнему в бою и в той же клетке. В обычном
+// режиме очереди на него стирались молча при каждой смене цели (#4529).
+void SwitchEnemy(CharData *ch, CharData *victim) {
+	stop_fighting(ch, 2);
+	SetFighting(ch, victim);
+}
+
 int GET_MAXDAMAGE(CharData *ch) {
 	if (AFF_FLAGGED(ch, EAffect::kHold)) {
 		return 0;

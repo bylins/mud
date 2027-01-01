@@ -66,8 +66,10 @@ static void ForceReposition(CharData *victim, ESpell spell_id, EPosition pos, bo
 	if (reposition && victim->GetPosition() < pos) {
 		return;
 	}
+	// Оглушенный или уснувший бросает бой, но остается целью: кто бьет и колдует на него, продолжает
+	// бой, и их очереди на него не трогаем (режим 2, #4529). Усмиренный -- бой прекращается для всех.
 	if (((reposition && pos < EPosition::kSit) || force_stopfight) && victim->GetEnemy()) {
-		stop_fighting(victim, force_stopfight);
+		stop_fighting(victim, force_stopfight ? 1 : 2);
 	}
 	if (force_stopfight) {
 		ChangeFighting(victim, force_stopfight);
