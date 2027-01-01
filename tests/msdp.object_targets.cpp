@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "engine/core/heartbeat.h"
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
 #include "engine/db/db.h"
@@ -8,6 +9,9 @@
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
 #include "engine/network/descriptor_data.h"
+#include "engine/network/msdp/msdp.h"
+#include "engine/network/msdp/msdp_constants.h"
+#include "engine/network/msdp/msdp_notifications.h"
 #include "engine/network/msdp/msdp_reporters.h"
 #include "engine/network/msdp/msdp_view_ids.h"
 #include "engine/network/telnet.h"
@@ -267,6 +271,234 @@ TEST_F(MSDP_ObjectTargets, TakeFromHandHeldBag) {
 	EXPECT_EQ(item->get_carried_by(), player.get());
 	EXPECT_EQ(bag->get_contains(), nullptr);
 	EXPECT_EQ(GET_EQ(player.get(), EEquipPos::kHold), bag);
+}
+
+TEST_F(MSDP_ObjectTargets, ExplicitSendRepliesOnceWithAndWithoutSubscription) {
+	bag->set_short_description("сундук");
+	desc.msdp_support(true);
+	std::string request{char(IAC), char(SB), msdp::constants::TELOPT_MSDP, msdp::MSDP_VAR};
+	request += "SEND";
+	request += msdp::MSDP_VAL;
+	request += msdp::constants::INVENTORY_VIEW;
+	request += char(IAC);
+	request += char(SE);
+	ASSERT_EQ(msdp::handle_conversation(&desc, request.data(), request.size()), request.size());
+	const auto first = desc.pending_output;
+	ASSERT_NE(first.find("сундук"), std::string::npos);
+	EXPECT_FALSE(desc.msdp_subscribed(msdp::constants::INVENTORY_VIEW));
+
+	desc.pending_output.clear();
+	desc.msdp_add_report_variable(msdp::constants::INVENTORY_VIEW);
+	EXPECT_EQ(desc.pending_output, first);
+	desc.pending_output.clear();
+	ASSERT_EQ(msdp::handle_conversation(&desc, request.data(), request.size()), request.size());
+	EXPECT_EQ(desc.pending_output, first);
+
+	desc.pending_output.clear();
+	bag->set_weight(17);
+	desc.msdp_report(msdp::constants::INVENTORY_VIEW);
+	EXPECT_NE(desc.pending_output.find("WEIGHT\2" "17\1"), std::string::npos);
+	desc.pending_output.clear();
+	desc.msdp_update_items();
+	desc.msdp_update_items();
+	EXPECT_TRUE(desc.pending_output.empty());
+}
+
+TEST_F(MSDP_ObjectTargets, ManualInspectionUsesRoomIdAndClearsMissingContainer) {
+	auto *chest = Make("ларь", EObjType::kContainer);
+	chest->set_short_description("ларь");
+	chest->set_val(1, 0);
+	ASSERT_TRUE(PlaceObjToRoom(chest, player->in_room));
+	auto *item = Make("кубок");
+	item->set_short_description("кубок");
+	PlaceObjIntoObj(item, chest);
+	desc.msdp_support(true);
+	desc.msdp_add_report_variable(msdp::constants::ROOM_VIEW);
+	const auto id = Target(chest, Scope::kRoom).substr(1);
+	desc.pending_output.clear();
+	msdp::NotifyContainer(player.get(), chest, msdp::Inspection::kOpen);
+	EXPECT_TRUE(desc.pending_output.empty());
+	desc.msdp_add_report_variable(msdp::constants::CONTAINER_VIEW);
+	EXPECT_TRUE(desc.pending_output.empty());
+	msdp::NotifyContainer(player.get(), chest, msdp::Inspection::kOpen);
+	EXPECT_NE(desc.pending_output.find("STATUS\2OPEN\1ID\2" + id + "\1"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("кубок"), std::string::npos);
+	const auto key = Target(item, Scope::kInspection);
+
+	desc.pending_output.clear();
+	msdp::NotifyContainer(player.get(), nullptr, msdp::Inspection::kMissing);
+	EXPECT_NE(desc.pending_output.find("STATUS\2MISSING\1ID\2\1"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("ITEMS\2\5\6"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("кубок"), std::string::npos);
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), item, key));
+	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), chest, "@" + id));
+}
+
+TEST_F(MSDP_ObjectTargets, InspectingAnotherBagKeepsOnlySubscribedContentsAvailable) {
+	auto *knife = Make("нож");
+	knife->set_short_description("нож");
+	PlaceObjIntoObj(knife, bag);
+	auto *other = Make("мешок", EObjType::kContainer);
+	other->set_val(1, 0);
+	PlaceObjToInventory(other, player.get());
+	desc.msdp_support(true);
+	desc.msdp_add_report_variable(msdp::constants::CONTAINER_VIEW);
+	msdp::NotifyContainer(player.get(), bag, msdp::Inspection::kOpen);
+	ASSERT_NE(desc.pending_output.find("нож"), std::string::npos);
+	const auto key = Target(knife, Scope::kInspection);
+	msdp::NotifyContainer(player.get(), other, msdp::Inspection::kOpen);
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), knife, key));
+
+	desc.msdp_add_report_variable(msdp::constants::INVENTORY_VIEW);
+	const auto id = Target(bag, Scope::kInventory).substr(1);
+	ASSERT_EQ(desc.msdp_view_ids.bags.size(), 2u);
+	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), knife, key));
+	desc.pending_output.clear();
+	msdp::NotifyContainer(player.get(), bag, msdp::Inspection::kOpen);
+	EXPECT_EQ(desc.pending_output, desc.msdp_view_ids.bags.at(id));
+	msdp::NotifyContainer(player.get(), other, msdp::Inspection::kOpen);
+	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), knife, key));
+}
+
+TEST_F(MSDP_ObjectTargets, TransferOnlyRefreshesTheTwoAffectedBags) {
+	auto *other = Make("мешок", EObjType::kContainer);
+	auto *spare = Make("запас", EObjType::kContainer);
+	for (auto *container : {other, spare}) {
+		container->set_val(1, 0);
+		PlaceObjToInventory(container, player.get());
+	}
+	auto *knife = Make("нож");
+	knife->set_short_description("нож");
+	PlaceObjIntoObj(knife, bag);
+	desc.msdp_support(true);
+	desc.msdp_add_report_variable(msdp::constants::INVENTORY_VIEW);
+	desc.msdp_add_report_variable(msdp::constants::CONTAINER_VIEW);
+	const auto &bags = desc.msdp_view_ids.bags;
+	ASSERT_EQ(bags.size(), 3u);
+	const auto from = Target(bag, Scope::kInventory).substr(1);
+	const auto to = Target(other, Scope::kInventory).substr(1);
+	const auto untouched = Target(spare, Scope::kInventory).substr(1);
+	const auto key = Target(knife, Scope::kBags);
+	const auto item_id = "ID\2" + key.substr(1) + "\1";
+	ASSERT_NE(bags.at(from).find(item_id), std::string::npos);
+
+	desc.pending_output.clear();
+	RemoveObjFromObj(knife, false);
+	PlaceObjIntoObj(knife, other);
+	desc.msdp_update_items();
+	ASSERT_EQ(bags.size(), 3u);
+	EXPECT_NE(bags.at(from).find("ITEMS\2\5\6"), std::string::npos);
+	EXPECT_NE(bags.at(to).find(item_id), std::string::npos);
+	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), knife, key));
+	EXPECT_NE(desc.pending_output.find(bags.at(from)), std::string::npos);
+	EXPECT_NE(desc.pending_output.find(bags.at(to)), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find(bags.at(untouched)), std::string::npos);
+}
+
+TEST_F(MSDP_ObjectTargets, InventoryOnlyReportsLabelsTheOwnerCanUse) {
+	player->set_uid(912341);
+	player->set_level(20);
+	bag->set_short_description("сундук");
+	auto label = std::make_shared<custom_label>();
+	label->author = player->get_uid() + 1;
+	label->text_label = "запас";
+	bag->set_custom_label(label);
+	desc.msdp_support(true);
+	desc.msdp_add_report_variable(msdp::constants::INVENTORY_VIEW);
+	ASSERT_NE(desc.pending_output.find("сундук"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("запас"), std::string::npos);
+
+	desc.pending_output.clear();
+	label->author = player->get_uid();
+	desc.msdp_update_items();
+	EXPECT_NE(desc.pending_output.find("ALIASES\2\5\2сундук\2запас\6"), std::string::npos);
+	desc.pending_output.clear();
+	bag->remove_custom_label();
+	desc.msdp_update_items();
+	EXPECT_NE(desc.pending_output.find("ALIASES\2\5\2сундук\6"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("запас"), std::string::npos);
+}
+
+TEST_F(MSDP_ObjectTargets, LeavingWorldForgetsBagsAndLoginRefreshesThem) {
+	auto *knife = Make("нож");
+	knife->set_short_description("нож");
+	PlaceObjIntoObj(knife, bag);
+	desc.msdp_support(true);
+	desc.state = EConState::kMenu;
+	desc.msdp_add_report_variable(msdp::constants::INVENTORY_VIEW);
+	desc.msdp_add_report_variable(msdp::constants::CONTAINER_VIEW);
+	EXPECT_TRUE(desc.pending_output.empty());
+	desc.state = EConState::kPlaying;
+	desc.msdp_update_items();
+	ASSERT_NE(desc.pending_output.find("нож"), std::string::npos);
+	const auto key = Target(knife, Scope::kBags);
+	desc.pending_output.clear();
+	desc.state = EConState::kMenu;
+	desc.msdp_update_items();
+	EXPECT_TRUE(desc.pending_output.empty());
+	EXPECT_TRUE(desc.msdp_view_ids.bags.empty());
+	EXPECT_TRUE(desc.msdp_view_ids.inventory.empty());
+	desc.state = EConState::kPlaying;
+	desc.msdp_update_items();
+	EXPECT_NE(desc.pending_output.find("INVENTORY_VIEW"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("CONTAINER_VIEW"), std::string::npos);
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), knife, key));
+	EXPECT_NE(Target(knife, Scope::kBags), key);
+}
+
+TEST_F(MSDP_ObjectTargets, BlindnessHidesDeeplyNestedItemsUntilVisibleAgain) {
+	auto *inner = Make("кошель", EObjType::kContainer);
+	inner->set_val(1, 0);
+	PlaceObjIntoObj(inner, bag);
+	auto *item = Make("слиток");
+	item->set_short_description("слиток");
+	item->set_extra_flag(EObjFlag::kGlow);
+	PlaceObjIntoObj(item, inner);
+	desc.msdp_support(true);
+	desc.msdp_add_report_variable(msdp::constants::INVENTORY_VIEW);
+	desc.msdp_add_report_variable(msdp::constants::CONTAINER_VIEW);
+	ASSERT_NE(desc.pending_output.find("слиток"), std::string::npos);
+	const auto key = Target(item, Scope::kBags);
+	desc.pending_output.clear();
+	AFF_FLAGS(player.get()).set(EAffect::kBlind);
+	desc.msdp_update_items();
+	EXPECT_NE(desc.pending_output.find("ITEMS\2\5\6"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("слиток"), std::string::npos);
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), item, key));
+	desc.pending_output.clear();
+	AFF_FLAGS(player.get()).unset(EAffect::kBlind);
+	desc.msdp_update_items();
+	EXPECT_NE(desc.pending_output.find("слиток"), std::string::npos);
+	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), item, key));
+}
+
+TEST_F(MSDP_ObjectTargets, HeartbeatReportsBagLossOnceWithoutPlayerInput) {
+	desc.msdp_support(true);
+	desc.msdp_add_report_variable(msdp::constants::INVENTORY_VIEW);
+	desc.msdp_add_report_variable(msdp::constants::CONTAINER_VIEW);
+	const auto id = Target(bag, Scope::kInventory).substr(1);
+	desc.pending_output.clear();
+	RemoveObjFromChar(bag, false);
+	Heartbeat heartbeat;
+	for (const auto &step : heartbeat.steps()) {
+		if (step.name() != "MSDP room view") {
+			continue;
+		}
+		auto *saved = descriptor_list;
+		desc.next = nullptr;
+		descriptor_list = &desc;
+		step.action()->perform(step.modulo(), 0);
+		const auto first = desc.pending_output;
+		desc.pending_output.clear();
+		step.action()->perform(2 * step.modulo(), 0);
+		descriptor_list = saved;
+		EXPECT_NE(first.find("INVENTORY_VIEW"), std::string::npos);
+		EXPECT_NE(first.find("STATUS\2MISSING\1ID\2" + id + "\1"), std::string::npos);
+		EXPECT_TRUE(desc.msdp_view_ids.bags.empty());
+		EXPECT_TRUE(desc.pending_output.empty());
+		return;
+	}
+	FAIL() << "Не найдено обновление MSDP в игровом цикле";
 }
 
 TEST_F(MSDP_ObjectTargets, TransferKeepsBothIdsInEitherRefreshOrder) {
