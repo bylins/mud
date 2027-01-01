@@ -565,22 +565,29 @@ std::string EventText(const DescriptorData* descriptor, const char* text)
 }
 
 // Номер из снимка действителен только пока игрок видит и комнату, и источник сообщения.
-std::string EventSourceId(CharData* viewer, CharData* source, bool room_visible)
+std::string_view EventSourceId(CharData* viewer, CharData* source, bool room_visible)
 {
 	if (source == viewer)
 	{
 		return "0";
 	}
-	if (!source || !room_visible || source->in_room != viewer->in_room || !ViewTargetsEnabled(viewer))
+	if (!source || !room_visible || source->in_room != viewer->in_room)
+	{
+		return {};
+	}
+	const bool targets_enabled = ViewTargetsEnabled(viewer);
+	if (!targets_enabled)
 	{
 		return {};
 	}
 	const auto id = viewer->desc->msdp_view_ids.current_id(viewer, viewer->in_room, source);
-	if (id.empty() || !CanAddressCharacter(viewer, source))
+	if (id.empty())
 	{
 		return {};
 	}
-	return std::string(id);
+	// После осмотра персонаж мог стать невидимым.
+	const bool still_visible = CanAddressCharacter(viewer, source);
+	return still_visible ? id : std::string_view{};
 }
 
 struct EventChannel {
@@ -621,7 +628,7 @@ void SendGame(const CharData *recipient, Category category, const char *text, Ch
 	auto *viewer = d->character.get();
 	const auto room_id = category == Category::kTell && (!source || source->in_room != viewer->in_room)
 		? std::string{} : VisibleRoomId(viewer);
-	const auto source_id = EventSourceId(viewer, source, !room_id.empty());
+	const std::string source_id(EventSourceId(viewer, source, !room_id.empty()));
 
 	iosystem::PrepareGameEvent(d, text);
 	// Обе подписки получают один номер сообщения. Нумеруем только доставки этому игроку.

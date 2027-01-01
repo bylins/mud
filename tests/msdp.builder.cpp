@@ -658,6 +658,76 @@ TEST_F(MSDP_Events, BrokenEscapeKeepsTheRestOfTheMessage)
 	EXPECT_EQ(descriptor.pending_output.find('\033'), std::string::npos);
 }
 
+TEST_F(MSDP_Events, TellDoesNotRevealAnIdWhenRoomNumberIsUnavailable)
+{
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "GAME_EVENT");
+	const auto id = std::string(descriptor.msdp_view_ids.current_id(viewer.get(), viewer->in_room, npc.get()));
+	ASSERT_FALSE(id.empty());
+	auto tell = [&]()
+	{
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kTell, "Привет", npc.get());
+		EXPECT_NE(descriptor.pending_output.find("TEXT\2Привет"), std::string::npos);
+		return descriptor.pending_output;
+	};
+
+	auto* room = world[viewer->in_room];
+	const auto number = room->vnum;
+	room->vnum = kNowhere;
+	// Персонаж по-прежнему виден, но у комнаты больше нет номера для карты.
+	EXPECT_TRUE(msdp::MatchesViewTarget(viewer.get(), npc.get(), "@" + id));
+	const auto hidden = tell();
+	EXPECT_EQ(hidden.find("ROOM_ID"), std::string::npos);
+	EXPECT_EQ(hidden.find("SOURCE_ID"), std::string::npos);
+	room->vnum = number;
+	EXPECT_NE(tell().find("ROOM_ID\2" + std::to_string(number) + "\1SOURCE_ID\2" + id + "\4"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, HiddenAttackerDoesNotBorrowAnIdenticalMobsId)
+{
+	Command("REPORT", "ROOM_VIEW");
+	Command("REPORT", "COMBAT_EVENT");
+	const auto& ids = descriptor.msdp_view_ids;
+	const auto room = viewer->in_room;
+	const auto first = std::string(ids.current_id(viewer.get(), room, npc.get()));
+	ASSERT_FALSE(first.empty());
+	auto other = std::make_shared<CharData>();
+	other->SetNpcAttribute(true);
+	other->player_specials = player_special_data::s_for_mobiles;
+	other->SetFlag(EMobFlag::kNpc);
+	other->set_name("Wolf");
+	other->SetPosition(EPosition::kFight);
+	other->in_room = room;
+	character_list.push_front(other);
+	world[room]->people.push_front(other.get());
+
+	auto hit = [&](CharData* attacker)
+	{
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Удар", attacker);
+		EXPECT_NE(descriptor.pending_output.find("TEXT\2Удар"), std::string::npos);
+		return descriptor.pending_output;
+	};
+
+	// Второго волка игрок ещё не видел в списке комнаты.
+	EXPECT_EQ(hit(other.get()).find("SOURCE_ID"), std::string::npos);
+	descriptor.msdp_update_room_view();
+	const auto second = std::string(ids.current_id(viewer.get(), room, other.get()));
+	EXPECT_FALSE(second.empty());
+	EXPECT_NE(first, second);
+	EXPECT_NE(hit(npc.get()).find("SOURCE_ID\2" + first + "\4"), std::string::npos);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	EXPECT_EQ(hit(npc.get()).find("SOURCE_ID"), std::string::npos);
+	EXPECT_NE(hit(other.get()).find("SOURCE_ID\2" + second + "\4"), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	EXPECT_NE(hit(npc.get()).find("SOURCE_ID\2" + first + "\4"), std::string::npos);
+
+	world[room]->people.remove(other.get());
+	character_list.remove(other);
+	other->in_room = kNowhere;
+}
+
 TEST_F(MSDP_Events, BothCombatReportsRequireTheSameVisibleSource)
 {
 	Command("REPORT", "GAME_EVENT");
