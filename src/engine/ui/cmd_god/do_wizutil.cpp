@@ -11,6 +11,7 @@
 #include <fmt/format.h>
 
 #include "administration/punishments.h"
+#include "administration/privilege.h"
 #include "engine/entities/char_data.h"
 #include "engine/core/target_resolver.h"
 #include "gameplay/core/genchar.h"
@@ -30,7 +31,7 @@ void DoWizutil(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		SendMsgToChar("Для кого?\r\n", ch);
 	else if (!(vict = target_resolver::FindPlayer(ch, name)))
 		SendMsgToChar("Нет такого игрока.\r\n", ch);
-	else if (GetRealLevel(vict) > GetRealLevel(ch) && !GET_GOD_FLAG(ch, EGf::kDemigod)
+	else if (privilege::GodLevel(vict) > privilege::GodLevel(ch) && !GET_GOD_FLAG(ch, EGf::kDemigod)
 		&& !ch->IsFlagged(EPrf::kCoderinfo))
 		SendMsgToChar("А он ведь старше вас....\r\n", ch);
 	else if (GetRealLevel(vict) >= kLvlImmortal && GET_GOD_FLAG(ch, EGf::kDemigod))

@@ -253,6 +253,8 @@ bool IsImpl(const CharData *ch) { return AtLeastTier(ch, EGodTier::kImplementato
 
 bool IsOwner(const CharData *ch) { return ModernIsOwner(ch); }
 
+int GodLevel(const CharData *ch) { return IsOwner(ch) ? kLvlImplementator + 1 : GetRealLevel(ch); }
+
 bool CanEditVedun(const CharData *ch, const std::string &what) {
 	return ModernCanEditVedun(ch, what);
 }
