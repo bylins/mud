@@ -1,4 +1,5 @@
 #include "do_spells.h"
+#include "do_cast.h"
 #include <fmt/format.h>
 #include "administration/privilege.h"
 #include "gameplay/mechanics/magic_item.h"
@@ -15,10 +16,58 @@
 
 #include <cmath>
 
+// Здесь нет выбора цели, броска на успех или проверки скрытых задержек.
+SpellBlock VisibleSpellBlock(CharData* ch, ESpell id)
+{
+	if (ch->GetPosition() < EPosition::kSit || ch->GetPosition() < MUD::Spell(id).GetMinPos())
+	{
+		return SpellBlock::kPosition;
+	}
+	if (AFF_FLAGGED(ch, EAffect::kSilence) && MUD::Spell(id).IsVerbal())
+	{
+		return SpellBlock::kSilence;
+	}
+	if (!GET_SPELL_MEM(ch, id) && !privilege::IsImmortal(ch)
+		&& FindSubstituteSpellId(ch, id) == ESpell::kUndefined)
+	{
+		return SpellBlock::kNoCasts;
+	}
+	return SpellBlock::kNone;
+}
+
+static void ShowSpellBlocks(CharData* ch)
+{
+	std::string out = "Видимые ограничения на колдовство:\r\n";
+	for (const auto& spell : MUD::Spells())
+	{
+		const auto id = spell.GetId();
+		if (!IS_SET(GET_SPELL_TYPE(ch, id), ESpellType::kKnow | ESpellType::kTemp) || !ListedSpell(ch, id, false))
+		{
+			continue;
+		}
+		out += spell.GetCName();
+		switch (VisibleSpellBlock(ch, id))
+		{
+			case SpellBlock::kPosition: out += " — неподходящее положение"; break;
+			case SpellBlock::kSilence: out += " — молчание"; break;
+			case SpellBlock::kNoCasts: out += " — нет запаса"; break;
+			case SpellBlock::kNone: out += " — видимых ограничений нет"; break;
+		}
+		out += "\r\n";
+	}
+	SendMsgToChar(out, ch);
+}
+
 void DoSpells(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	if (ch->IsNpc())
 		return;
 	skip_spaces(&argument);
+	if (!IS_MANA_CASTER(ch) && ch->GetPosition() >= EPosition::kRest
+		&& (std::string_view(argument) == "доступность" || std::string_view(argument) == "availability"))
+	{
+		ShowSpellBlocks(ch);
+		return;
+	}
 	if (utils::IsAbbr(argument, "все") || utils::IsAbbr(argument, "all"))
 		DisplaySpells(ch, ch, true);
 	else
@@ -37,6 +86,21 @@ const char *GetSpellColor(ESpell spell_id) {
 		case EElement::kLife: return "&G";
 		default: return "&n";
 	}
+}
+
+bool ListedSpell(CharData* ch, ESpell spell_id, bool all)
+{
+	if ((!all && !GET_SPELL_TYPE(ch, spell_id)) || MUD::Spell(spell_id).IsInvalid()
+		|| MUD::Spell(spell_id).IsFlagged(kMagWarcry))
+	{
+		return false;
+	}
+	if (IS_MANA_CASTER(ch))
+	{
+		return spell_create.contains(spell_id) && PreviewSpellManacost(ch, spell_id) <= Mana(GetRealWis(ch));
+	}
+	return all || privilege::IsGod(ch) || !ROOM_FLAGGED(ch->in_room, ERoomFlag::kDominationArena)
+		|| IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kTemp);
 }
 
 /* Параметр all введен для того чтобы предметные кастеры
@@ -65,17 +129,9 @@ void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 	for (const auto &spl_info : MUD::Spells()) {
 		auto spell_id = spl_info.GetId();
 		const auto &class_spell = MUD::Class(ch->GetClass()).spells[spell_id];
-		if (!GET_SPELL_TYPE(ch, spell_id) && !all)
+		if (!ListedSpell(ch, spell_id, all))
+		{
 			continue;
-		if (MUD::Spell(spell_id).IsInvalid())
-			continue;
-		if (MUD::Spell(spell_id).IsFlagged(kMagWarcry))
-			continue;
-		if (IS_MANA_CASTER(ch) && !spell_create.contains(spell_id))
-			continue;
-		if (!IS_MANA_CASTER(ch) && !privilege::IsGod(ch) && ROOM_FLAGGED(ch->in_room, ERoomFlag::kDominationArena)) {
-			if (!IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kTemp) && !all)
-				continue;
 		}
 		if ((CalcMinSpellLvl(ch, spell_id) > GetRealLevel(ch) ||
 			class_spell.GetMinRemort() > remort::GetRealRemort(ch) ||
@@ -90,11 +146,8 @@ void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 		}
 		max_slot = std::max(slot_num + 1, max_slot);
 		if (IS_MANA_CASTER(ch)) {
-			if (!spell_create.contains(spell_id))
-				continue;
-			if (CalcSpellManacost(ch, spell_id) > Mana(GetRealWis(ch)))
-				continue;
-			if (CheckRecipeItems(ch, spell_id, ESpellType::kRunes, false)) {
+			if (HasRunesForSpell(ch, spell_id))
+			{
 				const auto line = fmt::format("{}|<...{:4}.> {}{:<38}&n|",
 										   chars[slot_num] % 114 < 10 ? "\r\n" : "  ",
 										   CalcSpellManacost(ch, spell_id), GetSpellColor(spell_id),

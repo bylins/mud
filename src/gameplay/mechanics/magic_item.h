@@ -16,6 +16,7 @@ class ObjData;
 
 int CheckRecipeValues(CharData *ch, ESpell spell_id, ESpellType spell_type, int showrecipe);
 int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int extract, CharData *tch = nullptr);
+bool HasRunesForSpell(CharData* ch, ESpell spell_id);
 void print_rune_stats(CharData *ch);
 void print_rune_log();
 // Min caster level for a rune spell (rune/magic-item system); 999 if not a rune spell.

@@ -1,4 +1,5 @@
 #include "msdp.h"
+#include "engine/network/msdp/msdp_books.h"
 
 #include "engine/entities/char_data.h"
 #include "engine/network/telnet.h"
@@ -77,6 +78,8 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::MAX_MOVE),
 		std::make_shared<StringValue>(constants::STATE),
 		std::make_shared<StringValue>(constants::COMBAT_STATE),
+		std::make_shared<StringValue>(kSpellbook),
+		std::make_shared<StringValue>(kSkills),
 		std::make_shared<StringValue>(constants::GROUP),
 		// Клиент, который читает этот список, увидит и принятые имена -- иначе он про них не
 		// узнает и будет просить вслепую, как сейчас.
@@ -309,6 +312,11 @@ size_t handle_conversation(DescriptorData *t, const char *buffer, const size_t l
 }
 
 void Report::operator()(DescriptorData *d, const std::string &name) {
+	if (IsBook(name))
+	{
+		SendBook(d, name);
+		return;
+	}
 	// По SEND нельзя повторить событие или заглянуть в сумку без осмотра.
 	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW || name == constants::TRADE_VIEW) {
 		return;

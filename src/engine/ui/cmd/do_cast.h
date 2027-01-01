@@ -2,6 +2,9 @@
 #define BYLINS_CAST_H
 
 class CharData;
+enum class ESpell;
+
+ESpell FindSubstituteSpellId(CharData* ch, ESpell spell_id);
 
 void DoCast(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/);
 

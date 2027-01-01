@@ -194,6 +194,7 @@ test_sources = files(
     # CharacterBuilder simulator source compiled straight into the test
     # binary (it is not in circle_lib -- it is part of mud-sim).
     '../src/simulator/character_builder.cpp',
+    'msdp.books.cpp',
 )
 
 # output.tail.cpp говорит с настоящим сокетом через socketpair(2) и <sys/socket.h>; в

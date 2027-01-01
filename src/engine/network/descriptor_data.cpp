@@ -6,6 +6,7 @@
 */
 
 #include "descriptor_data.h"
+#include "engine/network/msdp/msdp_books.h"
 
 #include <algorithm>
 #include <atomic>
@@ -152,6 +153,7 @@ DescriptorData::DescriptorData() : bad_pws(0),
 void DescriptorData::msdp_support(bool on) {
 	log("INFO: MSDP support enabled for client %s.\n", host);
 	m_msdp_support = on;
+	msdp_books.reset();
 	msdp_last_combat.clear();
 	msdp_last_group.clear();
 	msdp_trade = {};
@@ -161,6 +163,11 @@ void DescriptorData::msdp_support(bool on) {
 
 void DescriptorData::msdp_add_report_variable(const std::string &name) {
 	const bool first = m_msdp_requested_report.insert(name).second;
+	if (first && msdp::IsBook(name))
+	{
+		msdp::SendBook(this, name);
+		return;
+	}
 	if (name == msdp::constants::ROOM_VIEW) {
 		if (first) {
 			msdp_room.delivered = 0;
@@ -177,6 +184,11 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 
 void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	m_msdp_requested_report.erase(name);
+	if (msdp::IsBook(name))
+	{
+		msdp::ForgetBook(this, name);
+		return;
+	}
 	if (name == msdp::constants::COMBAT_STATE)
 	{
 		msdp_last_combat.clear();

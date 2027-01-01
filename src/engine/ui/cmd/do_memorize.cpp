@@ -18,9 +18,42 @@ using classes::CalcCircleSlotsAmount;
 
 void show_wizdom(CharData *ch, int bitset);
 
+// Склеиваем только соседние повторы, иначе потеряется порядок заучивания.
+std::vector<std::pair<ESpell, int>> MemorizationOrder(const CharData* ch)
+{
+	std::vector<std::pair<ESpell, int>> order;
+	for (auto* item = ch->mem_queue.queue; item; item = item->next)
+	{
+		if (order.empty() || order.back().first != item->spell_id)
+		{
+			order.emplace_back(item->spell_id, 0);
+		}
+		++order.back().second;
+	}
+	return order;
+}
+
+int NextMemorizationSeconds(CharData* ch, int gain)
+{
+	const auto cost = PreviewSpellManacost(ch, ch->mem_queue.queue->spell_id);
+	return std::max(0, 1 + cost - ch->mem_queue.stored) * 60 / gain;
+}
+
 void do_memorize(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	if (!argument || !(*argument)) {
 		show_wizdom(ch, 0x07);
+		return;
+	}
+	std::string option(argument);
+	utils::TrimLeft(option);
+	if (option == "очередь" || option == "queue")
+	{
+		std::string out = ch->mem_queue.Empty() ? "Вы ничего не запоминаете.\r\n" : "Порядок заучивания:\r\n";
+		for (const auto& [id, count] : MemorizationOrder(ch))
+		{
+			out += fmt::format("[{:>2}] {}\r\n", count, MUD::Spell(id).GetCName());
+		}
+		SendMsgToChar(out, ch);
 		return;
 	}
 	if (privilege::IsImmortal(ch)) {
@@ -116,8 +149,7 @@ void show_wizdom(CharData *ch, int bitset) {
 				int div, min, sec;
 				div = CalcManaGain(ch);
 				if (div > 0) {
-					sec = std::max(0, 1 + (ch->mem_queue.Empty() ? 0 : CalcSpellManacost(ch, ch->mem_queue.queue->spell_id)) - ch->mem_queue.stored);    // sec/div -- время мема в мин
-					sec = sec * 60 / div;    // время мема в сек
+					sec = NextMemorizationSeconds(ch, div);
 					min = sec / 60;
 					sec %= 60;
 					if (min > 99)

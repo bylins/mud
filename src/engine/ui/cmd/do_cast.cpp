@@ -14,7 +14,8 @@
 #include "engine/db/global_objects.h"
 #include "gameplay/core/remort.h"
 
-auto FindSubstituteSpellId(CharData *ch, ESpell spell_id) {
+ESpell FindSubstituteSpellId(CharData* ch, ESpell spell_id)
+{
 	static const std::set<ESpell> healing_spells{
 		ESpell::kCureLight,
 		ESpell::kCureSerious,
