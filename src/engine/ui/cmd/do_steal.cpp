@@ -181,7 +181,7 @@ void go_steal(CharData *ch, CharData *vict, char *obj_name) {
 				if (gold > 0) {
 					if (gold > 1) {
 						SendMsgToChar(fmt::format("УР-Р-Р-А! Вы таки сперли {} {}.\r\n", gold,
-												  MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(gold, grammar::ECase::kNom)), ch);
+												  MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(gold, grammar::ECase::kAcc)), ch);
 					} else {
 						SendMsgToChar("УРА-А-А ! Вы сперли :) 1 (одну) куну :(.\r\n", ch);
 					}
