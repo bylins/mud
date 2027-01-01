@@ -265,7 +265,8 @@ enum EPrf : Bitvector {
 	kDispCooldowns = kIntTwo | 1 << 17,        // Показывать кулдауны скиллов в промпте
 	kTelegram = kIntTwo | 1 << 18,           // Активирует телеграм-канал у персонажа
 	kPerformSerratedBlade = kIntTwo | 1 << 19, // Активирована "воровская заточка".
-	kNoLineWrap = kIntTwo | 1 << 20          // НЕ переносить длинные строки по ширине экрана
+	kNoLineWrap = kIntTwo | 1 << 20,          // НЕ переносить длинные строки по ширине экрана
+	kNoMobChannel = kIntTwo | 1 << 21        // Не слышит канал мобов (их "орать" и "болтать")
 };
 
 template<>

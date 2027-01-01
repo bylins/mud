@@ -96,6 +96,10 @@ void do_gen_comm(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			 EPrf::kNoAuction},
 		};
 
+	// Мобы орут и болтают в свой канал: его слышат все, кто не отключил "режим мобы", и он
+	// попадает во "вспомнить мобы". Игрокам в него не написать.
+	const bool mob_channel = ch->IsNpc() && (subcmd == kScmdGossip || subcmd == kScmdHoller);
+
 	// to keep pets, etc. from being ordered to shout
 //  if (!ch->desc)
 	if (AFF_FLAGGED(ch, EAffect::kCharmed))
@@ -228,6 +232,13 @@ void do_gen_comm(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			default: ign_flag = 0;
 		}
 		snprintf(out_str, kMaxStringLength, "$n %s : '%s'", com_msgs[subcmd].hi_action, argument);
+		if (mob_channel) {
+			std::string name = GET_NAME(ch);
+			native_text::capitalize_first(name);
+			Remember::add_mob_message(fmt::format("{}{} {}{} : '{}'{}\r\n", color_on, name,
+				subcmd == kScmdGossip ? "заметил" : "заорал",
+				grammar::VisSexEnding(true, ch->get_sex(), 1), argument, "&w"));
+		}
 		if (!ch->IsNpc() && (subcmd == kScmdGossip || subcmd == kScmdHoller)) {
 			// Четыре почти одинаковые ветки (пол x канал) свёрнуты в одну: различаются
 			// только глагол и окончание.
@@ -240,7 +251,7 @@ void do_gen_comm(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 	// now send all the strings out
 	for (i = descriptor_list; i; i = i->next) {
 		if  (i->state == EConState::kPlaying && i != ch->desc && i->character &&
-			!i->character->IsFlagged(com_msgs[subcmd].noflag) &&
+			!i->character->IsFlagged(mob_channel ? EPrf::kNoMobChannel : com_msgs[subcmd].noflag) &&
 			!i->character->IsFlagged(EPlrFlag::kWriting) &&
 			!ROOM_FLAGGED(i->character->in_room, ERoomFlag::kSoundproof)
 			&& i->character->GetPosition() > EPosition::kSleep) {
