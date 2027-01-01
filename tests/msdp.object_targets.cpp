@@ -63,6 +63,7 @@ class MSDP_ObjectTargets : public ::testing::Test {
 		player->set_hit(100);
 		player->SetPosition(EPosition::kStand);
 		player->set_level(kLvlImmortal);
+		player->set_str(25);
 		player->desc = &desc;
 		desc.state = EConState::kPlaying;
 		desc.keytable = kCodePageUTF8;
