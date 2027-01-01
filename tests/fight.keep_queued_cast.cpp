@@ -8,6 +8,7 @@
 #include "engine/db/db.h"
 #include "gameplay/fight/fight.h"
 #include "gameplay/magic/spells_constants.h"
+#include "gameplay/skills/resque.h"
 
 #include <list>
 #include <memory>
@@ -134,6 +135,46 @@ TEST(Fight_KeepQueuedCast, RealStopDropsQueue) {
 
 	EXPECT_EQ(caster->GetCastSpell(), ESpell::kUndefined);
 	EXPECT_EQ(caster->GetCastChar(), nullptr);
+}
+
+// The tank rescues the caster: a heal queued on the caster stays, the caster's own queue goes with
+// him out of the fight, the guard turns to the tank.
+TEST(Fight_KeepQueuedCast, RescueKeepsQueueOnRescued) {
+	WorldFixture fixture;
+	auto healer = fixture.MakeMob();
+	auto tank = fixture.MakeMob();
+	auto caster = fixture.MakeMob();
+	auto guard = fixture.MakeMob();
+	SetFighting(healer.get(), guard.get());
+	SetFighting(caster.get(), guard.get());
+	SetFighting(guard.get(), caster.get());
+	healer->SetCast(ESpell::kHeal, ESpell::kHeal, caster.get(), nullptr, nullptr);
+	caster->SetCast(ESpell::kSacrifice, ESpell::kSacrifice, guard.get(), nullptr, nullptr);
+
+	fighting_rescue(tank.get(), caster.get(), guard.get());
+
+	EXPECT_EQ(guard->GetEnemy(), tank.get());
+	EXPECT_EQ(caster->GetEnemy(), nullptr);
+	EXPECT_EQ(caster->GetCastSpell(), ESpell::kUndefined);
+	EXPECT_EQ(healer->GetCastSpell(), ESpell::kHeal);
+	EXPECT_EQ(healer->GetCastChar(), caster.get());
+}
+
+// One mob rescues another: the caster keeps fighting the rescued mob and keeps the spell queued on it.
+TEST(Fight_KeepQueuedCast, MobRescueKeepsQueueOnRescuedMob) {
+	WorldFixture fixture;
+	auto caster = fixture.MakeMob();
+	auto guard = fixture.MakeMob();
+	auto helper = fixture.MakeMob();
+	SetFighting(caster.get(), guard.get());
+	SetFighting(guard.get(), caster.get());
+	caster->SetCast(ESpell::kSacrifice, ESpell::kSacrifice, guard.get(), nullptr, nullptr);
+
+	fighting_rescue(helper.get(), guard.get(), caster.get());
+
+	EXPECT_EQ(caster->GetEnemy(), helper.get());
+	EXPECT_EQ(caster->GetCastSpell(), ESpell::kSacrifice);
+	EXPECT_EQ(caster->GetCastChar(), guard.get());
 }
 
 }  // namespace fight_keep_queued_cast_test
