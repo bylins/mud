@@ -796,6 +796,91 @@ TEST_F(MSDP_Books, ArenaGrantsUntrainedSkillUntilThePlayerLeaves)
 	EXPECT_EQ(GetSkill(ch, ESkill::kPunch), 0);
 }
 
+TEST_F(MSDP_Books, LeavingArenaKeepsInbornMagicAndRemovesOnlyArenaSkills)
+{
+	const auto school = ESkill::kLightMagic;
+	const auto magic = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(school));
+	const auto punch = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(ESkill::kPunch));
+	ch->real_abils.Feats.set(to_underlying(EFeat::kInbornMagic));
+	world[ch->in_room]->set_flag(ERoomFlag::kDominationArena);
+	const auto arena = Request("REPORT", "SKILLS");
+	ASSERT_NE(arena.find(punch + "\1"), std::string::npos);
+	ASSERT_NE(arena.find(magic + "\1"), std::string::npos);
+	world[ch->in_room]->unset_flag(ERoomFlag::kDominationArena);
+	const auto outside = Tick();
+	EXPECT_NE(outside.find(punch + "\4"), std::string::npos);
+	EXPECT_EQ(outside.find(magic + "\4"), std::string::npos);
+	const auto rank = GetSkill(ch, school);
+	ASSERT_GT(rank, 0);
+	const auto full = Request("SEND", "SKILLS");
+	EXPECT_NE(full.find(magic + "\1NAME\2" + MUD::Skill(school).GetName() + "\1RANK\2" + std::to_string(rank)), std::string::npos);
+	EXPECT_EQ(full.find(punch + "\1"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, LosingInbornMagicRestoresTrainingWithoutRemovingTheSkill)
+{
+	const auto school = ESkill::kLightMagic;
+	const auto id = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(school));
+	const auto row = id + "\1NAME\2" + MUD::Skill(school).GetName() + "\1RANK\2";
+	SetSkill(ch, school, 25);
+	ch->real_abils.Feats.set(to_underlying(EFeat::kInbornMagic));
+	const auto rank = GetSkill(ch, school);
+	ASSERT_GT(rank, 25);
+	const auto first = Request("REPORT", "SKILLS");
+	ASSERT_NE(first.find(row + std::to_string(rank)), std::string::npos);
+	EXPECT_EQ(first.find(row), first.rfind(row));
+	ch->real_abils.Feats.reset(to_underlying(EFeat::kInbornMagic));
+	const auto trained = Tick();
+	EXPECT_NE(trained.find(row + "25\4"), std::string::npos);
+	EXPECT_EQ(trained.find(id + "\4"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, ImmortalMemoryDisplayLeavesActualSpellCountsIntact)
+{
+	GET_SPELL_TYPE(ch, light) = ESpellType::kKnow;
+	ch->set_name("Стрибог");
+	ch->set_level(kLvlGreatGod);
+	char empty[] = "";
+	do_memorize(ch, empty, 0, 0);
+	const std::string shown(desc.output);
+	EXPECT_NE(shown.find(std::string("[ 1] ") + MUD::Spell(cure).GetName()), std::string::npos);
+	EXPECT_NE(shown.find(std::string("[ 0] ") + MUD::Spell(light).GetName()), std::string::npos);
+	EXPECT_EQ(GET_SPELL_MEM(ch, cure), 1);
+	EXPECT_EQ(GET_SPELL_MEM(ch, light), 0);
+	ch->set_name("Ученик");
+	ch->set_level(30);
+	const auto start = desc.bufptr;
+	do_memorize(ch, empty, 0, 0);
+	const std::string ordinary(desc.output + start);
+	EXPECT_NE(ordinary.find(std::string("[ 1] ") + MUD::Spell(cure).GetName()), std::string::npos);
+	EXPECT_EQ(ordinary.find(MUD::Spell(light).GetName()), std::string::npos);
+}
+
+TEST_F(MSDP_Books, MemorizationPermissionChangesWithoutReconnecting)
+{
+	auto spell = "'" + MUD::Spell(cure).GetName() + "'";
+	ch->set_name("Стрибог");
+	ch->set_level(kLvlGreatGod);
+	ASSERT_FALSE(Request("REPORT").empty());
+	do_memorize(ch, spell.data(), 0, 0);
+	EXPECT_TRUE(ch->mem_queue.Empty());
+	EXPECT_TRUE(Tick().empty());
+	ch->set_name("Ученик");
+	ch->set_level(30);
+	do_memorize(ch, spell.data(), 0, 0);
+	const auto order = MemorizationOrder(ch);
+	ASSERT_EQ(order.size(), 1u);
+	EXPECT_EQ(order.front().first, cure);
+	EXPECT_EQ(order.front().second, 1);
+	EXPECT_NE(Tick().find("QUEUE\2\5\2\3\1" + SpellId(cure)), std::string::npos);
+	ch->set_name("Стрибог");
+	ch->set_level(kLvlGreatGod);
+	do_memorize(ch, spell.data(), 0, 0);
+	EXPECT_EQ(MemorizationOrder(ch), order);
+}
+
 TEST_F(MSDP_Books, EmptySpellNameCannotSelectTheFirstSpell)
 {
 	ch->set_class(ECharClass::kWizard);

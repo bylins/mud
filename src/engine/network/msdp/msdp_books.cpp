@@ -118,6 +118,8 @@ void ReadSkills(CharData* ch, Snapshot& book)
 	const auto now = std::time(nullptr);
 	ReadFeats(ch, book, now);
 	const bool show_hidden = privilege::IsImmortal(ch);
+	const bool on_arena = ROOM_FLAGGED(ch->in_room, ERoomFlag::kDominationArena);
+	const bool inborn_magic = ch->HaveFeat(EFeat::kInbornMagic);
 	const auto append = [&](const SkillInfo& skill)
 	{
 		const int level = VisibleSkillRank(ch, skill, show_hidden);
@@ -136,7 +138,7 @@ void ReadSkills(CharData* ch, Snapshot& book)
 
 	const auto& skills = MUD::Skills();
 	// На арене и при врождённой магии доступны и неизученные умения.
-	if (ROOM_FLAGGED(ch->in_room, ERoomFlag::kDominationArena) || ch->HaveFeat(EFeat::kInbornMagic))
+	if (on_arena || inborn_magic)
 	{
 		std::for_each(skills.begin(), skills.end(), append);
 		return;

@@ -18,7 +18,7 @@
 
 using classes::CalcCircleSlotsAmount;
 
-void show_wizdom(CharData *ch, int bitset);
+static void show_wizdom(CharData* ch, int bitset, bool immortal);
 
 // Склеиваем только соседние повторы, иначе потеряется порядок заучивания.
 std::vector<std::pair<ESpell, int>> MemorizationOrder(const CharData* ch)
@@ -91,12 +91,13 @@ static void MemorizeSpell(CharData* ch, std::string_view input)
 
 void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
 {
+	const bool immortal = privilege::IsImmortal(ch);
 	constexpr std::string_view spaces = " \t\r\n\f\v";
 	std::string_view input(argument ? argument : "");
 	const auto start = input.find_first_not_of(spaces);
 	if (start == std::string_view::npos)
 	{
-		show_wizdom(ch, 0x07);
+		show_wizdom(ch, 0x07, immortal);
 		return;
 	}
 	input = input.substr(start, input.find_last_not_of(spaces) - start + 1);
@@ -113,7 +114,7 @@ void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
 		ShowMemorizationQueue(ch);
 		return;
 	}
-	if (privilege::IsImmortal(ch))
+	if (immortal)
 	{
 		SendMsgToChar("Господи, хоть ты не подкалывай!\r\n", ch);
 		return;
@@ -121,14 +122,13 @@ void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
 	MemorizeSpell(ch, input);
 }
 
-void show_wizdom(CharData *ch, int bitset) {
+static void show_wizdom(CharData* ch, int bitset, bool immortal)
+{
 	int slot_num;
 	std::map<int, std::list<ESpell>> list_spell;
 	std::stringstream ss;
 
 	if (bitset & 0x01) {
-		int count = 0;
-
 		for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
 			if (!GET_SPELL_TYPE(ch, spell_id)) {
 				continue;
@@ -136,11 +136,12 @@ void show_wizdom(CharData *ch, int bitset) {
 			if (MUD::Spell(spell_id).IsInvalid()) {
 				continue;
 			}
-			count = GET_SPELL_MEM(ch, spell_id);
-			if (privilege::IsImmortal(ch))
-				count = 10;
-			if (!count)
+			// Бессмертным показываем и заклинания с нулевым запасом.
+			const int count = GET_SPELL_MEM(ch, spell_id);
+			if (!immortal && !count)
+			{
 				continue;
+			}
 			slot_num = MUD::Class(ch->GetClass()).spells[spell_id].GetCircle() - 1;
 			list_spell[slot_num].push_back(spell_id);
 		}
