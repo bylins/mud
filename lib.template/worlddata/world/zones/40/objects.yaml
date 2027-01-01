@@ -13,11 +13,6 @@
   short_desc: Деревянное изваяние языческого бога стоит здесь посередине капища.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 50
   cost: 0
   rent_off: 0
@@ -46,11 +41,6 @@
     Вы можете набрать воды отсюда.
   type: kFountain
   material: 8  # ДЕРЕВО
-  values:
-    - 999  # объём, глотков
-    - 999  # налито, глотков
-    - 0  # тип жидкости: воды
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1004
   cost: 0
   rent_off: 0
@@ -64,6 +54,9 @@
     - kNoinvis
     - kMagic
     - kNodecay
+  extra_values:
+    LIQUID_CAPACITY: 999
+    LIQUID_CURRENT: 999
 
 # Object #4002
 2:
@@ -78,11 +71,6 @@
   short_desc: Вы видите прибитое к доске около прилавка объявление.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -118,11 +106,6 @@
   short_desc: Тяжелая решетка с замком закрывает что-то здесь.
   type: kOther
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0
-    - 1
-    - 5
-    - 11
   weight: 200
   cost: 1000
   rent_off: 1000
@@ -152,11 +135,6 @@
   short_desc: Карта окрестностей лесной деревни лежит здесь.
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10
   rent_off: 0
@@ -225,11 +203,6 @@
   short_desc: Испускающая крепкий запах браги пухлая книга лежит тут.
   type: kBook
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # Книга заклинаний
-    - 32
-    - 0
-    - 0
   weight: 1
   cost: 5000
   rent_off: 10
@@ -251,6 +224,8 @@
         Толстая засаленая книга испускающая
         запах крепкой браги и медовухи.
         Можно попробовать ее &Yпрочитать&n
+  extra_values:
+    BOOK_CONTENT: 32  # номер заклинания, умения, рецепта или способности
   triggers:
     - 4010  # Подключение ПЬЯНКИ
     - 4012  # Подобрали книжку
@@ -268,11 +243,6 @@
   short_desc: Рунный камень вкопан десь в землю.
   type: kOther
   material: 12  # КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1000
   cost: 1000
   rent_off: 1
@@ -308,11 +278,6 @@
   short_desc: Баночка оставлена здесь кем-то.
   type: kLiquidContainer
   material: 11  # СТЕКЛО
-  values:
-    - 30  # объём, глотков
-    - 30  # налито, глотков
-    - 24  # тип жидкости: розового колдовского зелья
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 31
   cost: 100
   rent_off: 1
@@ -324,7 +289,10 @@
   wear_flags:
     - kTake
   extra_values:
+    LIQUID_CAPACITY: 30
+    LIQUID_CURRENT: 30
     LIQUID_POISON: 1
+    LIQUID_TYPE: 24  # розового колдовского зелья
 
 # Object #4008
 8:
@@ -339,11 +307,6 @@
   short_desc: Деревянная табличка с каким-то объявлением приколочена на видном месте.
   type: kOther
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -382,11 +345,6 @@
     Странный туман окутал вас с ног до головы.
   type: kScroll
   material: 17  # БЕРЕСТА
-  values:
-    - 0  # уровень заклинания
-    - 42  # слово возврата
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -424,11 +382,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -453,11 +406,6 @@
   short_desc: Красивый кулон с ледяным узором лежит здесь.
   type: kWorm
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 10000
@@ -487,11 +435,6 @@
   short_desc: Кулон с огненным узором лежит здесь.
   type: kWorm
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 10000
@@ -525,11 +468,6 @@
   short_desc: Странное зелье лежит здесь.
   type: kPotion
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # уровень заклинания
-    - 0
-    - 0
-    - 0  # сила зелья (potency)
   weight: 1
   cost: 10000
   rent_off: 1000
@@ -559,11 +497,6 @@
   short_desc: Перстень, дающий невероятную мощь, лежит здесь.
   type: kWorm
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 10000
@@ -603,11 +536,6 @@
   short_desc: Красивый кулон с ледяным узором лежит здесь.
   type: kWorm
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 10000
@@ -640,11 +568,6 @@
   short_desc: Неведома шкатулка оставлена здесь нерадивым божеством.
   type: kContainer
   material: 12  # КАМЕНЬ
-  values:
-    - 1  # макс. вместимый вес
-    - 15  # флаги контейнера
-    - 4071  # vnum ключа (-1 нет)
-    - 255  # сложность замка (0-1000)
   weight: 1
   cost: 0
   rent_off: 0
@@ -658,6 +581,11 @@
     - kGlow
   wear_flags:
     - kTake
+  extra_values:
+    CARRY_WEIGHT: 1  # макс. вместимый вес
+    CONTAINER_FLAGS: 15  # CLOSEABLE,PICKPROOF,CLOSED,LOCKED
+    KEY_VNUM: 4071  # vnum ключа (-1 или 0 нет)
+    LOCK_DIFFICULTY: 255  # сложность замка (0-1000)
 
 # Object #4071
 71:
@@ -672,11 +600,6 @@
   short_desc: Неприметный ключик оставлен здесь кем-то.
   type: kKey
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -702,11 +625,6 @@
   short_desc: Доска, рассказывающая о работе казино, висит здесь.
   type: kOther
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5000
   cost: 0
   rent_off: 0
@@ -736,11 +654,6 @@
   short_desc: Красивый кулон с ледяным узором лежит здесь.
   type: kWorm
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10000
   rent_off: 10000
@@ -776,11 +689,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -823,11 +731,6 @@
   short_desc: Очаровательный букет цветов так и просится вам в руки.
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 10
@@ -875,11 +778,6 @@
     
   type: kTrap
   material: 10  # КЕРАМИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 2
   cost: 1
   rent_off: 1
@@ -917,11 +815,6 @@
   short_desc: Свиток &Kбезграничного опыта&n лежит на земле.
   type: kScroll
   material: 15  # КОЖА
-  values:
-    - 1  # уровень заклинания
-    - 116  # внимательность
-    - 0
-    - 0
   weight: 1
   cost: 50000
   rent_off: 1000
@@ -959,11 +852,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1002,11 +890,6 @@
     Ядовито-зеленая вспышка озарила все вокруг.
   type: kPotion
   material: 11  # СТЕКЛО
-  values:
-    - 30  # уровень заклинания
-    - 58  # разбитые оковы
-    - 0
-    - 0  # сила зелья (potency)
   weight: 1
   cost: 10
   rent_off: 10
@@ -1035,11 +918,6 @@
   short_desc: Маленький ключик лежит здесь.
   type: kKey
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 50000
   rent_off: 1000
@@ -1064,11 +942,6 @@
   short_desc: Золотое колечко лежит тут
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 5000
   rent_off: 250
@@ -1099,6 +972,9 @@
       modifier: 7
     - location: 1  # сила
       modifier: 4
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #4096
 96:
@@ -1113,11 +989,6 @@
   short_desc: Маленькая шкатулка из меди лежит здесь.
   type: kContainer
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 100  # макс. вместимый вес
-    - 15  # флаги контейнера
-    - 4094  # vnum ключа (-1 нет)
-    - 255  # сложность замка (0-1000)
   weight: 10
   cost: 3000
   rent_off: 1000
@@ -1130,6 +1001,11 @@
     - kNodecay
   wear_flags:
     - kTake
+  extra_values:
+    CARRY_WEIGHT: 100  # макс. вместимый вес
+    CONTAINER_FLAGS: 15  # CLOSEABLE,PICKPROOF,CLOSED,LOCKED
+    KEY_VNUM: 4094  # vnum ключа (-1 или 0 нет)
+    LOCK_DIFFICULTY: 255  # сложность замка (0-1000)
   triggers:
     - 4099  # Открытие шкатулки
 
@@ -1148,11 +1024,6 @@
     В воздухе запахло проклятьем и смертью...
   type: kWand
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 28  # уровень заклинания
-    - 1  # всего зарядов
-    - 1  # осталось зарядов
-    - 98  # каменное проклятие
   weight: 1
   cost: 1
   rent_off: 1
@@ -1189,11 +1060,6 @@
   short_desc: Здоровенный булыжник лежит тут.
   type: kWeapon
   material: 12  # КАМЕНЬ
-  values:
-    - 5  # не используется
-    - 5  # число бросков кубика
-    - 5  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 1
   cost: 5
   rent_off: 5
@@ -1216,6 +1082,10 @@
         Это здрованный крепкий булыжник, мало похожий на известняковые
         стены пещеры. Одна сторона его гладко отколота, так что при
         некоторой сноровки его можно использовать как грубый молот.
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
   triggers:
     - 4098  # Тестовый триггер для предметов
 
@@ -1232,11 +1102,6 @@
   short_desc: Что-то новое лежит здесь
   type: kWeapon
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0  # не используется
-    - 0  # число бросков кубика
-    - 0  # граней кубика
-    - 1  # тип атаки: ободрал
   weight: 30
   cost: 0
   rent_off: 0
@@ -1255,3 +1120,5 @@
       modifier: 500
     - location: 40  # успех.колдовства
       modifier: 100
+  extra_values:
+    ATTACK_TYPE: 1  # тип атаки: ободрал

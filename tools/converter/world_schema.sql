@@ -336,6 +336,12 @@ CREATE TABLE obj_skills (
     FOREIGN KEY (skill_id) REFERENCES skills(id)
 );
 
+-- Named object values (ObjVal keys) as the "Vals:" text block ("KEY value" lines). Issue #4489.
+CREATE TABLE obj_extra_values (
+    obj_vnum INTEGER PRIMARY KEY,
+    vals TEXT NOT NULL
+);
+
 -- Rooms
 CREATE TABLE rooms (
     vnum INTEGER PRIMARY KEY,

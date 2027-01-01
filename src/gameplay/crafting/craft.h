@@ -76,12 +76,9 @@ class CObject : public CObjectPrototype {
 	ObjData *build_object() const;
 
  private:
-	constexpr static int VALS_COUNT = 4;
-
 	const static std::string KIND;
 
 	using skills_t = std::map<ESkill, int>;
-	using vals_t = std::array<int, VALS_COUNT>;
 	using applies_t = std::list<obj_affected_type>;
 
 	bool load_item_parameters(const pugi::xml_node *node);

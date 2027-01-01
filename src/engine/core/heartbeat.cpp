@@ -275,6 +275,7 @@ Heartbeat::steps_t &pulse_steps() {
 		Heartbeat::PulseStep("MSDP room view", kPassesPerSec, 0, std::make_shared<SimpleCall>([]() {
 			for (auto *d = descriptor_list; d; d = d->next) {
 				d->msdp_update_room_view();
+				d->msdp_update_combat();
 				d->msdp_update_items();
 			}
 		})),

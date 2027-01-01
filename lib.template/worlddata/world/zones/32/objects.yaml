@@ -13,11 +13,6 @@
   short_desc: '&WЧудо чудное Диво дивное лежит здесь.&n'
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 7  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 0
@@ -60,6 +55,9 @@
       modifier: 10
     - location: 44  # поглощение
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3202
 2:
@@ -74,11 +72,6 @@
   short_desc: Чудо чудное Диво дивное лежит здесь.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 15  # изменяет AC
-    - 15  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 1000
   rent_off: 0
@@ -115,6 +108,9 @@
       modifier: 30
     - location: 40  # успех.колдовства
       modifier: 30
+  extra_values:
+    ARMOR_CLASS: 15  # изменяет AC
+    ARMOUR: 15  # изменяет броню
 
 # Object #3203
 3:
@@ -129,11 +125,6 @@
   short_desc: Чудо чудное Диво дивное лежит здесь.
   type: kWeapon
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # не используется
-    - 35  # число бросков кубика
-    - 4  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 3
   cost: 1000
   rent_off: 0
@@ -177,6 +168,10 @@
       modifier: 45
     - location: 44  # поглощение
       modifier: 50
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 35  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #3204
 4:
@@ -191,11 +186,6 @@
   short_desc: Чудо чудное Диво дивное лежит здесь.
   type: kWeapon
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # не используется
-    - 17  # число бросков кубика
-    - 10  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 70
   cost: 1000
   rent_off: 0
@@ -236,6 +226,10 @@
       modifier: 50
     - location: 42  # инициатива
       modifier: 50
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 17  # число бросков кубика
+    DICE_SIDES: 10  # граней кубика
 
 # Object #3205
 5:
@@ -250,11 +244,6 @@
   short_desc: Чудо чудное Диво дивное лежит здесь.
   type: kWeapon
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # не используется
-    - 12  # число бросков кубика
-    - 5  # граней кубика
-    - 2  # тип атаки: хлестнул
   weight: 10
   cost: 1000
   rent_off: 0
@@ -296,6 +285,10 @@
       modifier: 200
     - location: 44  # поглощение
       modifier: 50
+  extra_values:
+    ATTACK_TYPE: 2  # тип атаки: хлестнул
+    DICE_COUNT: 12  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3206
 6:
@@ -310,11 +303,6 @@
   short_desc: Чудо чудное Диво дивное лежит здесь.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 0
@@ -343,11 +331,6 @@
   short_desc: Чудо чудное Диво дивное лежит здесь.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 0
@@ -397,11 +380,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0

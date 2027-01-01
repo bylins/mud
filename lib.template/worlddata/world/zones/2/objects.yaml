@@ -13,11 +13,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 200  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -30,6 +25,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 200  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #201
 1:
@@ -44,11 +42,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 201  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -61,6 +54,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 201  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #202
 2:
@@ -75,11 +71,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 202  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 200
   rent_off: 20
@@ -92,6 +83,9 @@
   max_in_world: 100
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 202  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #203
 3:
@@ -106,11 +100,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 203  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -122,6 +111,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 203  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #204
 4:
@@ -136,11 +128,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 204  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -152,6 +139,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 204  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #205
 5:
@@ -166,11 +156,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 205  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -183,6 +168,9 @@
   max_in_world: 30
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 205  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #206
 6:
@@ -197,11 +185,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 206  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -214,6 +197,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 206  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #207
 7:
@@ -228,11 +214,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 207  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -245,6 +226,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 207  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #208
 8:
@@ -259,11 +243,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 208  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -275,6 +254,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 208  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #209
 9:
@@ -289,11 +271,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 209  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -306,6 +283,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 209  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #210
 10:
@@ -320,11 +300,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 210  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -336,6 +311,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 210  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #211
 11:
@@ -350,11 +328,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 211  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -367,6 +340,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 211  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #212
 12:
@@ -381,11 +357,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 212  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -398,6 +369,9 @@
   max_in_world: 20
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 212  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #213
 13:
@@ -412,11 +386,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 213  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -429,6 +398,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 213  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #214
 14:
@@ -443,11 +415,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 214  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -460,6 +427,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 214  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #215
 15:
@@ -474,11 +444,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 215  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -491,6 +456,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 215  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #216
 16:
@@ -505,11 +473,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 216  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -522,6 +485,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 216  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #217
 17:
@@ -536,11 +502,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 217  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -553,6 +514,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 217  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #218
 18:
@@ -567,11 +531,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 218  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -584,6 +543,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 218  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #219
 19:
@@ -598,11 +560,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 219  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -614,6 +571,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 219  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #220
 20:
@@ -628,11 +588,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 220  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -645,6 +600,9 @@
   max_in_world: 20
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 220  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #221
 21:
@@ -659,11 +617,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 221  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -676,6 +629,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 221  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #222
 22:
@@ -690,11 +646,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 222  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -706,6 +657,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 222  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #223
 23:
@@ -720,11 +674,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 223  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -736,6 +685,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 223  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #224
 24:
@@ -750,11 +702,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 224  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -766,6 +713,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 224  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #225
 25:
@@ -780,11 +730,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 225  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -796,6 +741,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 225  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #226
 26:
@@ -810,11 +758,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 226  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -827,6 +770,9 @@
   max_in_world: 20
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 226  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #227
 27:
@@ -841,11 +787,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 227  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -857,6 +798,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 227  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #228
 28:
@@ -871,11 +815,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 228  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -888,6 +827,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 228  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #229
 29:
@@ -902,11 +844,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 229  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -919,6 +856,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 229  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #230
 30:
@@ -933,11 +873,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 230  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -950,6 +885,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 230  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #231
 31:
@@ -964,11 +902,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 231  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -980,6 +913,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 231  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #232
 32:
@@ -994,11 +930,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 232  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1011,6 +942,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 232  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #234
 34:
@@ -1025,11 +959,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 234  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1042,6 +971,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 234  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #235
 35:
@@ -1056,11 +988,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 235  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1073,6 +1000,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 235  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #236
 36:
@@ -1087,11 +1017,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 236  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1104,6 +1029,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 236  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #238
 38:
@@ -1118,11 +1046,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 238  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1135,6 +1058,9 @@
   max_in_world: 10
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 238  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #239
 39:
@@ -1149,11 +1075,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 239  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1166,6 +1087,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 239  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #240
 40:
@@ -1180,11 +1104,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 240  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1196,6 +1115,9 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 240  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #241
 41:
@@ -1210,11 +1132,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 241  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1227,6 +1144,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 241  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #242
 42:
@@ -1241,11 +1161,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 242  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1258,6 +1173,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 242  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #243
 43:
@@ -1272,11 +1190,6 @@
   short_desc: Магическая руна лежит тут на земле.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 243  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1289,6 +1202,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 243  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #244
 44:
@@ -1331,11 +1247,6 @@
   short_desc: Магическая руна лежит на земле.
   type: kMagicIngredient
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # лаг применения, сек + уровень (6 бит)
-    - 245  # vnum прототипа
-    - 1000  # число использований
-    - 0
   weight: 2
   cost: 100
   rent_off: 20
@@ -1348,6 +1259,9 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_PROTO: 245  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 1000  # число использований
 
 # Object #250
 50:
@@ -1362,11 +1276,6 @@
   short_desc: Доска для сообщений богов летает тут
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1394,11 +1303,6 @@
   short_desc: Доска для различных заметок и объявлений прибита тут
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1427,11 +1331,6 @@
   short_desc: Доска для различных заметок и объявлений прибита тут
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1459,11 +1358,6 @@
   short_desc: На этой доске пишем известные баги
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1491,11 +1385,6 @@
   short_desc: Доска для различных заметок и объявлений прибита тут
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1523,11 +1412,6 @@
   short_desc: Сияющая доска для мортальных сообщений парит в воздухе
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1554,11 +1438,6 @@
   short_desc: Доска для различных заметок и объявлений прибита тут
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1585,11 +1464,6 @@
   short_desc: Доска для сообщений об наказаниях вырезанна тут
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1617,11 +1491,6 @@
   short_desc: Доска для различных заметок и объявлений прибита тут
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1648,11 +1517,6 @@
   short_desc: Доска для написания сообщений билдеров прибита тут
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1680,11 +1544,6 @@
   short_desc: Доска наказаний стоит тут
   type: kNote
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1709,11 +1568,6 @@
   short_desc: Красивое янтарное колечко сверкает на земле.
   type: kWorm
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 10
@@ -1743,11 +1597,6 @@
   short_desc: Грязная бумажка валяется в пыли.
   type: kTrash
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 1
   rent_off: 0
@@ -1773,11 +1622,6 @@
   short_desc: Длинное описание
   type: kWorm
   material: 4  # СТАЛЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10
   rent_off: 100
@@ -1806,11 +1650,6 @@
   short_desc: Доска для записей покачивается в пространстве между колоннами.
   type: kNote
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1838,11 +1677,6 @@
   short_desc: Доска объявлений от Бессмертных стоит здесь.
   type: kNote
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -1870,11 +1704,6 @@
   short_desc: '&rПурпурная роза&n лежит здесь.'
   type: kLightSource
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0  # длительность горения (0=погасла, -1=вечный)
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -1899,11 +1728,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0

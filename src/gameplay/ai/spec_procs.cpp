@@ -160,7 +160,7 @@ int horse_keeper(CharData *ch, void *me, int /*cmd*/, char *argument) {
 bool item_nouse(ObjData *obj) {
 	switch (obj->get_type()) {
 		case EObjType::kLightSource:
-			if (GET_OBJ_VAL(obj, 2) == 0) {
+			if (obj->GetValue(ObjVal::EValueKey::kBurnHours) == 0) {
 				return true;
 			}
 			break;
@@ -249,27 +249,27 @@ int npc_scavenge(CharData *ch) {
 				}
 
 				// Заперто, открываем, если есть ключ
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockedUp))
-					&& HasKey(ch, GET_OBJ_VAL(obj, 2))) {
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
+					&& HasKey(ch, obj->GetValue(ObjVal::EValueKey::kKeyVnum))) {
 					do_doorcmd(ch, obj, 0, kScmdUnlock);
 				}
 
 				// Заперто, взламываем, если умеем
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockedUp))
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
 					&& GetSkill(ch, ESkill::kPickLock)
 					&& IsPickLockSucessdul(ch, 0, obj, EDirection::kUndefinedDir, kScmdPick)) {
 					do_doorcmd(ch, obj, EDirection::kUndefinedDir, kScmdPick);
 				}
 				// Все равно заперто, ну тогда фиг с ним
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kLockedUp))) {
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))) {
 					continue;
 				}
 
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kShutted))) {
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted))) {
 					do_doorcmd(ch, obj, 0, kScmdOpen);
 				}
 
-				if (IS_SET(GET_OBJ_VAL((obj), 1), (EContainerFlag::kShutted))) {
+				if (IS_SET(obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kShutted))) {
 					continue;
 				}
 
@@ -290,7 +290,7 @@ int npc_scavenge(CharData *ch) {
 			if (best_obj != best_cont) {
 				act("$n поднял$g $o3.", false, ch, best_obj, 0, kToRoom);
 				if (best_obj->get_type() == EObjType::kMoney) {
-					currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(best_obj, 0));
+					currencies::AddHand(*ch, currencies::kGold, best_obj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 					ExtractObjFromWorld(best_obj);
 				} else {
 					RemoveObjFromRoom(best_obj);
@@ -300,7 +300,7 @@ int npc_scavenge(CharData *ch) {
 				act(fmt::format("$n достал$g $o3 из {}.", cont->get_PName(grammar::ECase::kGen)),
 					false, ch, best_obj, 0, kToRoom);
 				if (best_obj->get_type() == EObjType::kMoney) {
-					currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(best_obj, 0));
+					currencies::AddHand(*ch, currencies::kGold, best_obj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 					ExtractObjFromWorld(best_obj);
 				} else {
 					RemoveObjFromObj(best_obj);
@@ -334,7 +334,7 @@ int npc_loot(CharData *ch) {
 						act(fmt::format("$n вытащил$g $o3 из {}.", obj->get_PName(grammar::ECase::kGen)),
 							false, ch, loot_obj, 0, kToRoom);
 						if (loot_obj->get_type() == EObjType::kMoney) {
-							currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(loot_obj, 0));
+							currencies::AddHand(*ch, currencies::kGold, loot_obj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 							ExtractObjFromWorld(loot_obj);
 						} else {
 							RemoveObjFromObj(loot_obj);
@@ -348,20 +348,20 @@ int npc_loot(CharData *ch) {
 					next_loot = loot_obj->get_next_content();
 					if (loot_obj->get_type() == EObjType::kContainer) {
 						if (IS_CORPSE(loot_obj)
-							|| IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))
+							|| IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
 							|| system_obj::is_purse(loot_obj)) {
 							continue;
 						}
-						auto value = loot_obj->get_val(1); //откроем контейнер
+						auto value = loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags); //откроем контейнер
 						REMOVE_BIT(value, EContainerFlag::kShutted);
-						loot_obj->set_val(1, value);
+						loot_obj->SetValue(ObjVal::EValueKey::kContainerFlags, value);
 						for (cobj = loot_obj->get_contains(); cobj; cobj = cnext_obj) {
 							cnext_obj = cobj->get_next_content();
 							if (CAN_GET_OBJ(ch, cobj) && !item_nouse(cobj)) {
 								act(fmt::format("$n вытащил$g $o3 из {}.", obj->get_PName(grammar::ECase::kGen)),
 									false, ch, cobj, 0, kToRoom);
 								if (cobj->get_type() == EObjType::kMoney) {
-									currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(cobj, 0));
+									currencies::AddHand(*ch, currencies::kGold, cobj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 									ExtractObjFromWorld(cobj);
 								} else {
 									RemoveObjFromObj(cobj);
@@ -377,37 +377,37 @@ int npc_loot(CharData *ch) {
 					next_loot = loot_obj->get_next_content();
 					if (loot_obj->get_type() == EObjType::kContainer) {
 						if (IS_CORPSE(loot_obj)
-							|| !IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))
+							|| !IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
 							|| system_obj::is_purse(loot_obj)) {
 							continue;
 						}
 
 						// Есть ключ?
-						if (IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))
-							&& HasKey(ch, GET_OBJ_VAL(loot_obj, 2))) {
-							loot_obj->toggle_val_bit(1, EContainerFlag::kLockedUp);
+						if (IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
+							&& HasKey(ch, loot_obj->GetValue(ObjVal::EValueKey::kKeyVnum))) {
+							loot_obj->SetValue(ObjVal::EValueKey::kContainerFlags, loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags) ^ EContainerFlag::kLockedUp);
 						}
 
 						// ...или взломаем?
-						if (IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))
+						if (IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))
 							&& GetSkill(ch, ESkill::kPickLock)
 							&& IsPickLockSucessdul(ch, 0, loot_obj, EDirection::kUndefinedDir, kScmdPick)) {
-							loot_obj->toggle_val_bit(1, EContainerFlag::kLockedUp);
+							loot_obj->SetValue(ObjVal::EValueKey::kContainerFlags, loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags) ^ EContainerFlag::kLockedUp);
 						}
 
 						// Эх, не открыть. Ну ладно.
-						if (IS_SET(GET_OBJ_VAL((loot_obj), 1), (EContainerFlag::kLockedUp))) {
+						if (IS_SET(loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags), (EContainerFlag::kLockedUp))) {
 							continue;
 						}
 
-						loot_obj->toggle_val_bit(1, EContainerFlag::kShutted);
+						loot_obj->SetValue(ObjVal::EValueKey::kContainerFlags, loot_obj->GetValue(ObjVal::EValueKey::kContainerFlags) ^ EContainerFlag::kShutted);
 						for (cobj = loot_obj->get_contains(); cobj; cobj = cnext_obj) {
 							cnext_obj = cobj->get_next_content();
 							if (CAN_GET_OBJ(ch, cobj) && !item_nouse(cobj)) {
 								act(fmt::format("$n вытащил$g $o3 из {}.", obj->get_PName(grammar::ECase::kGen)),
 									false, ch, cobj, 0, kToRoom);
 								if (cobj->get_type() == EObjType::kMoney) {
-									currencies::AddHand(*ch, currencies::kGold, GET_OBJ_VAL(cobj, 0));
+									currencies::AddHand(*ch, currencies::kGold, cobj->GetValue(ObjVal::EValueKey::kMoneyAmount));
 									ExtractObjFromWorld(cobj);
 								} else {
 									RemoveObjFromObj(cobj);
@@ -510,7 +510,7 @@ int calculate_weapon_class(CharData *ch, ObjData *weapon) {
 	}
 
 	hits = CalcCurrentSkill(ch, static_cast<ESkill>(weapon->get_spec_param()), 0);
-	damage = (GET_OBJ_VAL(weapon, 1) + 1) * (GET_OBJ_VAL(weapon, 2)) / 2;
+	damage = (weapon->GetValue(ObjVal::EValueKey::kDiceCount) + 1) * weapon->GetValue(ObjVal::EValueKey::kDiceSides) / 2;
 	for (i = 0; i < kMaxObjAffect; i++) {
 		auto &affected = weapon->get_affected(i);
 		if (affected.location == EApply::kDamroll) {
@@ -734,8 +734,11 @@ void npc_armor(CharData *ch) {
 				continue;
 			}
 
-			if (GET_OBJ_VAL(obj, 0) + GET_OBJ_VAL(obj, 1) * 3
-				<= GET_OBJ_VAL(GET_EQ(ch, where), 0) + GET_OBJ_VAL(GET_EQ(ch, where), 1) * 3
+			// Надетое в этом месте может быть и не броней: тогда у него нет ни AC, ни брони.
+			const auto protection = [](const ObjData *armour) {
+				return armour->GetValue(ObjVal::EValueKey::kArmorClass) + armour->GetValue(ObjVal::EValueKey::kArmour) * 3;
+			};
+			if (protection(obj) <= protection(GET_EQ(ch, where))
 				|| has_curse(obj)) {
 				continue;
 			}
@@ -757,7 +760,7 @@ void npc_light(CharData *ch) {
 	if (AFF_FLAGGED(ch, EAffect::kInfravision))
 		return;
 
-	if ((obj = GET_EQ(ch, EEquipPos::kLight)) && (GET_OBJ_VAL(obj, 2) == 0 || !is_dark(ch->in_room))) {
+	if ((obj = GET_EQ(ch, EEquipPos::kLight)) && (obj->GetValue(ObjVal::EValueKey::kBurnHours) == 0 || !is_dark(ch->in_room))) {
 		act("$n прекратил$g использовать $o3.", false, ch, obj, 0, kToRoom);
 		PlaceObjToInventory(UnequipChar(ch, EEquipPos::kLight, CharEquipFlag::show_msg), ch);
 	}
@@ -768,7 +771,7 @@ void npc_light(CharData *ch) {
 			if (obj->get_type() != EObjType::kLightSource) {
 				continue;
 			}
-			if (GET_OBJ_VAL(obj, 2) == 0) {
+			if (obj->GetValue(ObjVal::EValueKey::kBurnHours) == 0) {
 				act("$n выбросил$g $o3.", false, ch, obj, 0, kToRoom);
 				RemoveObjFromChar(obj);
 				PlaceObjToRoom(obj, ch->in_room);

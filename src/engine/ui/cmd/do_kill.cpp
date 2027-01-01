@@ -46,8 +46,7 @@ void DoHit(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			return;
 		}
 		vict = TryToFindProtector(vict, ch);
-		stop_fighting(ch, 2);
-		SetFighting(ch, vict);
+		SwitchEnemy(ch, vict);
 		SetWait(ch, 2, true);
 		//ch->setSkillCooldown(kGlobalCooldown, 2);
 		return;

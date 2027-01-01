@@ -2302,7 +2302,7 @@ bool Clan::PutChest(CharData *ch, ObjData *obj, ObjData *chest) {
 
 	if (obj->get_type() == EObjType::kMoney) {
 		const auto &cur = currencies::MoneyObjCurrency(*obj);
-		long gold = GET_OBJ_VAL(obj, 0);
+		long gold = obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
 		if (privilege::IsImmortal(ch)) {
 			RemoveObjFromChar(obj);
 			ExtractObjFromWorld(obj);
@@ -4345,7 +4345,7 @@ bool Clan::put_ingr_chest(CharData *ch, ObjData *obj, ObjData *chest) {
 
 		if (obj->get_type() == EObjType::kMoney) {
 			const auto &cur = currencies::MoneyObjCurrency(*obj);
-			int howmany = GET_OBJ_VAL(obj, 0);
+			int howmany = obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
 			RemoveObjFromChar(obj);
 			ExtractObjFromWorld(obj);
 			currencies::AddHand(*ch, cur.GetId(), howmany);

@@ -260,8 +260,9 @@ int AbilityRoll::CalcAddDamage() {
 int TechniqueRoll::CalcAddDamage() {
 	ObjData *weapon = actor_->equipment[weapon_equip_position_];
 	if (weapon) {
-		int dice_num = MUD::Ability(ability_).GetEffectParameter(actor_) + GET_OBJ_VAL(weapon, 1);
-		int dice_size = GET_OBJ_VAL(weapon, 2);
+		int dice_num = MUD::Ability(ability_).GetEffectParameter(actor_)
+			+ weapon->GetValue(ObjVal::EValueKey::kDiceCount);
+		int dice_size = weapon->GetValue(ObjVal::EValueKey::kDiceSides);
 		return RollDices(dice_num, dice_size);
 	}
 

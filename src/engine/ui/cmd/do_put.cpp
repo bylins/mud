@@ -108,7 +108,7 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont, ObjData *s
 		// чтобы там по 1 куне гор не было, чару тож возвращается на счет, а не в инвентарь кучкой
 		if (obj->get_type() == EObjType::kMoney && obj->get_rnum() == 0) {
 			ObjData *obj_next;
-			int money = GET_OBJ_VAL(obj, 0);
+			int money = obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
 			const int vnum = currencies::MoneyObjCurrency(*obj).GetId();
 
 			for (temp = cont->get_contains(); temp; temp = obj_next) {
@@ -117,7 +117,7 @@ int perform_put(CharData *ch, ObjData::shared_ptr obj, ObjData *cont, ObjData *s
 				if (temp->get_type() == EObjType::kMoney
 					&& currencies::MoneyObjCurrency(*temp).GetId() == vnum) {
 					// тут можно просто в поле прибавить, но там описание для кун разное от кол-ва
-					money += GET_OBJ_VAL(temp, 0);
+					money += temp->GetValue(ObjVal::EValueKey::kMoneyAmount);
 					ExtractObjFromWorld(temp);
 					temp = MakeMoneyObj(money, vnum).get();
 					break;
@@ -248,7 +248,7 @@ void do_put(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		act("В $o3 нельзя ничего положить.", false, ch, cont, nullptr, kToChar);
 		return;
 	}
-	if (IS_SET(GET_OBJ_VAL(cont, 1), EContainerFlag::kShutted)) {
+	if (IS_SET(cont->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kShutted)) {
 		act("$o0 закрыт$A!", false, ch, cont, nullptr, kToChar);
 		return;
 	}
@@ -355,8 +355,8 @@ ObjData::shared_ptr CreateCurrencyObj(long quantity, int currency_vnum) {
 	obj->set_type(EObjType::kMoney);
 	obj->set_wear_flags(to_underlying(EWearFlag::kTake));
 	obj->set_sex(cur.GetGender());
-	obj->set_val(0, quantity);
-	obj->set_val(1, currency_vnum);
+	obj->SetValue(ObjVal::EValueKey::kMoneyAmount, quantity);
+	obj->SetValue(ObjVal::EValueKey::kCurrency, currency_vnum);
 	obj->set_cost(quantity);
 	obj->set_maximum_durability(ObjData::DEFAULT_MAXIMUM_DURABILITY);
 	obj->set_current_durability(ObjData::DEFAULT_CURRENT_DURABILITY);
@@ -408,7 +408,7 @@ ObjData::shared_ptr CreateCurrencyObj(long quantity) {
 	obj->set_type(EObjType::kMoney);
 	obj->set_wear_flags(to_underlying(EWearFlag::kTake));
 	obj->set_sex(EGender::kFemale);
-	obj->set_val(0, quantity);
+	obj->SetValue(ObjVal::EValueKey::kMoneyAmount, quantity);
 	obj->set_cost(quantity);
 	obj->set_maximum_durability(ObjData::DEFAULT_MAXIMUM_DURABILITY);
 	obj->set_current_durability(ObjData::DEFAULT_CURRENT_DURABILITY);

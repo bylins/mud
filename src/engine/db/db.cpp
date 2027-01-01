@@ -42,6 +42,7 @@
 #include "engine/core/char_movement.h"
 #include "engine/core/obj_handler.h"
 #include "engine/entities/char_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
 #include "engine/core/target_resolver.h"
@@ -307,164 +308,92 @@ int ConvertDrinkconSkillField(CObjectPrototype *obj, bool proto) {
 	return 0;
 }
 
-// issue.potion-hotfix P2: migrate a kPotion's legacy m_vals payload into the ObjVal
-// EValueKey map so it no longer relies on the old array. val[1..3] were the three spells;
-// the pre-P1 brew overwrote val[3] with the potency, so an INSTANCE whose val[3] differs
-// from its prototype's is treated as brewed (val[3] -> kPotionPotency; its 3rd spell was
-// already lost -- the rare old 3-spell brew is a hand-fix). Prototypes always keep val[3]
-// as the real 3rd spell. Idempotent: a potion that already has any potion key is skipped
-// (P1 brews and prior converter runs). m_vals is left in place for the fallback until P3.
-int ConvertPotionToEValueKey(CObjectPrototype *obj, bool proto) {
-	if (obj->get_type() != EObjType::kPotion) {
-		return 0;
-	}
-	if (obj->GetPotionValueKey(ObjVal::EValueKey::kSpell1Num) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kSpell2Num) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kSpell3Num) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kPotionPotency) >= 0) {
-		return 0;  // already migrated
-	}
-	const int v1 = obj->get_val(1);
-	const int v2 = obj->get_val(2);
-	const int v3 = obj->get_val(3);
-	// A potion spell is any positive value; -1/0 is the "no spell" sentinel. We must NOT call
-	// MUD::Spell().IsValid() here -- ConvertObjValues runs before the spell registry is populated, so
-	// it would reject every spell. It isn't needed either: an out-of-range/undefined spell number is
-	// silently ignored at cast, exactly as the m_vals path already does.
-	// Помечать зону на сохранение имеет смысл, только если ключи действительно появились:
-	// у предмета с нулевыми val[] писать нечего, guard выше на следующем буте снова окажется
-	// ложным, и зона переписывалась бы вхолостую каждый старт (issue #3749).
-	bool migrated = false;
-	const auto set_spell = [obj, &migrated](ObjVal::EValueKey key, int num) {
-		if (num > 0) {
-			obj->SetPotionValueKey(key, num);
-			migrated = true;
-		}
-	};
-	set_spell(ObjVal::EValueKey::kSpell1Num, v1);
-	set_spell(ObjVal::EValueKey::kSpell2Num, v2);
-
-	bool brewed = false;
-	if (!proto && v3 > 0) {
-		const auto rnum = obj->get_rnum();
-		if (rnum >= 0 && static_cast<size_t>(rnum) < obj_proto.size()) {
-			brewed = (v3 != obj_proto[rnum]->get_val(3));  // differs from proto -> brewed potency
-		}
-	}
-	if (brewed) {
-		obj->SetPotionValueKey(ObjVal::EValueKey::kPotionPotency, v3);
-		migrated = true;
-	} else {
-		set_spell(ObjVal::EValueKey::kSpell3Num, v3);
-	}
-	return migrated ? 1 : 0;
-}
-
-/// конверт параметров прототипов ПОСЛЕ лоада всех файлов с прототипами
-// issue.potion-hotfix: split the historically overloaded drink/food val[3] into named keys. val[3]
-// classically meant "poisoned" at exactly 1; the (revived) freshness code also counted it DOWN, so a
-// value > 1 was a freshness countdown. Move poison -> kLiquidPoison, any countdown -> kLiquidTimer, and
-// zero val[3] (now unused for drinks). Idempotent: once val[3] is 0 there is nothing left to migrate.
-// Runs AFTER ConvertDrinkconSkillField (which may reset the liquid keys while planting a potion).
-int ConvertDrinkPoisonField(CObjectPrototype *obj, bool /*proto*/) {
-	const auto type = obj->get_type();
-	if (type != EObjType::kLiquidContainer && type != EObjType::kFountain && type != EObjType::kFood) {
-		return 0;
-	}
-	const int v3 = obj->get_val(3);
-	if (v3 == 1) {
-		obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidPoison, 1);
-		obj->set_val(3, 0);
-		return 1;
-	}
-	if (v3 > 1) {
-		obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidTimer, v3);
-		obj->set_val(3, 0);
-		return 1;
-	}
-	return 0;
-}
-
-// issue.magic-items: migrate a scroll/wand/staff's legacy val[] payload into the kSpellItem* ObjVal
-// keys. Scroll: val[1..3] = up to 3 spells. Wand/staff: val[1]=max charges, val[2]=cur charges,
-// val[3]=spell. Skill/stat are left ABSENT (-> the authored-maker potency default), like a builder
-// potion; a builder can tune them in OLC. Idempotent: skipped once any kSpellItem* key is present.
-// val[] is left in place as a read-fallback until a later cleanup. This is the load-time counterpart
-// of the tools/convert_magic_items.py on-disk converter.
-int ConvertSpellItemToEValueKey(CObjectPrototype *obj, bool /*proto*/) {
-	const auto type = obj->get_type();
-	if (type != EObjType::kScroll && type != EObjType::kWand && type != EObjType::kStaff) {
-		return 0;
-	}
-	if (obj->GetPotionValueKey(ObjVal::EValueKey::kSpell1Num) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kSpell2Num) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kSpell3Num) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kMaxCharges) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kMakerSkill) >= 0) {
-		return 0;  // already migrated
-	}
-	// Как и у зелий: без единого выставленного ключа сохранять нечего (issue #3749).
-	bool migrated = false;
-	const auto set_pos = [obj, &migrated](ObjVal::EValueKey key, int num) {
-		if (num > 0) { obj->SetPotionValueKey(key, num); migrated = true; }
-	};
-	if (type == EObjType::kScroll) {
-		set_pos(ObjVal::EValueKey::kSpell1Num, obj->get_val(1));
-		set_pos(ObjVal::EValueKey::kSpell2Num, obj->get_val(2));
-		set_pos(ObjVal::EValueKey::kSpell3Num, obj->get_val(3));
-	} else {
-		set_pos(ObjVal::EValueKey::kSpell1Num, obj->get_val(3));
-		set_pos(ObjVal::EValueKey::kMaxCharges, obj->get_val(1));
-		set_pos(ObjVal::EValueKey::kCurCharges, obj->get_val(2));
-	}
-	return migrated ? 1 : 0;
-}
-
-// issue.magic-items-hotfix: the liquid core is stored in the kLiquid* keys (get_val/set_val redirect
-// val[0..2] to them for drink containers/fountains). Safety net for a load path that filled the raw
-// val[] array without going through set_val: seed the keys from it. Idempotent -- keys present -> skip.
-int ConvertDrinkconLiquidCore(CObjectPrototype *obj, bool proto) {
+// issue.magic-items-hotfix, issue #4489: the liquid core lives in the kLiquid* keys; ConvertOldSlots
+// moves any old val0..val2 into them. Left here is one case of a held item. A player file written before
+// issue #3691 carries a Vals block without the liquid keys (the core lived in val[] then), and the
+// block replaces the whole key set, so the item has no capacity. It takes its prototype's: without it
+// nothing could ever be poured in. The contents and the liquid are not taken: a full prototype would
+// fill the player's container for free. Runs after ConvertOldSlots.
+void RestoreDrinkCapacity(CObjectPrototype *obj) {
 	const auto type = obj->get_type();
 	if (type != EObjType::kLiquidContainer && type != EObjType::kFountain) {
-		return 0;
+		return;
 	}
-	if (obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidCapacity) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidCurrent) >= 0
-		|| obj->GetPotionValueKey(ObjVal::EValueKey::kLiquidType) >= 0) {
-		return 0;
+	if (obj->GetValue(ObjVal::EValueKey::kLiquidCapacity) > 0) {
+		return;
 	}
-	int capacity = obj->get_val(0);
-	// issue #3691: у прототипа, чье жидкостное ядро переехало в extra_values, сырой val[] нулевой.
-	// Пфайл, записанный до того переезда, несет блок Vals без жидкостных ключей (тогда объем жил
-	// в val[]), init_values_from_file заменяет им весь набор ключей -- и ядро у экземпляра
-	// пропадает. Засев из пустого val[] давал объем 0, а guard выше делал это необратимым: ни
-	// налить, ни перелить в такую емкость больше нельзя. Берем объем у прототипа.
-	// Текущее содержимое и тип жидкости при этом НЕ подтягиваем: непустой прототип налил бы
-	// игроку полную емкость даром.
-	if (!proto && capacity <= 0) {
-		const auto rnum = obj->get_rnum();
-		if (rnum >= 0 && static_cast<size_t>(rnum) < obj_proto.size()) {
-			capacity = obj_proto[rnum]->get_val(0);
+	const auto rnum = obj->get_rnum();
+	if (rnum >= 0 && static_cast<size_t>(rnum) < obj_proto.size()) {
+		const int capacity = obj_proto[rnum]->GetValue(ObjVal::EValueKey::kLiquidCapacity);
+		if (capacity > 0) {
+			obj->SetValue(ObjVal::EValueKey::kLiquidCapacity, capacity);
 		}
 	}
-	obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidCapacity, capacity);
-	obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidCurrent, obj->get_val(1));
-	obj->SetPotionValueKey(ObjVal::EValueKey::kLiquidType, obj->get_val(2));
-	// Зону не помечаем. Жидкостное ядро уходит на диск как обычные values (get_val/set_val
-	// перенаправлены в эти же ключи), нового на диске не появляется, а сам засев по замыслу
-	// повторяется на каждой загрузке -- иначе зона переписывалась бы вечно (issue #3749).
-	return 0;
+}
+
+// issue #4489: a purse from an old item file read its owner's uid out of val3 into the lock difficulty,
+// the key a plain container's val3 maps to. The purse is told by its prototype, so the uid moves to
+// PURSE_OWNER here. Runs after ConvertOldSlots.
+void RestorePurseOwner(CObjectPrototype *obj) {
+	if (obj->get_type() != EObjType::kContainer
+		|| obj->get_rnum() < 0
+		|| obj->get_rnum() != system_obj::PURSE_RNUM
+		|| obj->HasValue(ObjVal::EValueKey::kPurseOwner)) {
+		return;
+	}
+	if (const auto owner = obj->FindValue(ObjVal::EValueKey::kLockDifficulty)) {
+		obj->SetValue(ObjVal::EValueKey::kPurseOwner, *owner);
+		obj->RemoveValue(ObjVal::EValueKey::kLockDifficulty);
+	}
+}
+
+// issue #4489: a corpse a player carried was saved as a container on the stand-in prototype (or on
+// none) with its mob in val2 and the corpse mark 1 in val3. ConvertOldSlots reads those as a key and a
+// lock difficulty, so the corpse would become a locked chest. A real chest keeps its own container
+// prototype, so a container without one and with lock difficulty 1 is a corpse. Runs after ConvertOldSlots.
+void RestoreCorpse(CObjectPrototype *obj, const CObjectPrototype *proto) {
+	if (obj->get_type() != EObjType::kContainer
+		|| (proto && proto->get_type() == EObjType::kContainer)
+		|| obj->HasValue(ObjVal::EValueKey::kCorpse)
+		|| obj->GetValue(ObjVal::EValueKey::kLockDifficulty) != ObjData::CORPSE_INDICATOR) {
+		return;
+	}
+	obj->SetValue(ObjVal::EValueKey::kCorpse, ObjData::CORPSE_INDICATOR);
+	obj->SetValue(ObjVal::EValueKey::kCorpseMobVnum, obj->GetValue(ObjVal::EValueKey::kKeyVnum, -1));
+	obj->RemoveValue(ObjVal::EValueKey::kKeyVnum);
+	obj->RemoveValue(ObjVal::EValueKey::kLockDifficulty);
 }
 
 void ConvertObjValues() {
 	int save = 0;
 	std::set<int> marked;
+	// issue #4489: the loaders moved the old val slots into keys as they read them; here their drops are
+	// logged and their zones are saved with keys.
+	std::set<ObjVnum> converted;
+	for (const auto &[vnum, conversion] : obj_values::TakeLoadedConversions()) {
+		if (conversion.changed) {
+			converted.insert(vnum);
+		}
+		const auto rnum = GetObjRnum(vnum);
+		const auto type = rnum >= 0 ? obj_proto[rnum]->get_type() : EObjType::kItemUndefined;
+		// The name table has no entry for the undefined type, and the world has objects of it.
+		const std::string type_name = type == EObjType::kItemUndefined
+			? "type 0" : NAME_BY_ITEM<EObjType>(type);
+		for (const auto &dropped : conversion.dropped) {
+			log("Obj #%d (%s): val%zu=%d means nothing for its type and is dropped (left from an earlier type?)",
+				vnum, type_name.c_str(), dropped.slot, dropped.value);
+		}
+	}
 	for (const auto &i : obj_proto) {
 		save = std::max(save, ConvertDrinkconSkillField(i.get(), true));
-		save = std::max(save, ConvertDrinkPoisonField(i.get(), true));
-		save = std::max(save, ConvertPotionToEValueKey(i.get(), true));
-		save = std::max(save, ConvertSpellItemToEValueKey(i.get(), true));
-		save = std::max(save, ConvertDrinkconLiquidCore(i.get(), true));
+		if (converted.count(i->get_vnum())) {
+			save = 1;
+		}
+		// The YAML and SQLite loaders never pruned, so leftovers (potion keys on wands etc.) are dropped
+		// here once and the zone is saved without them.
+		if (i->remove_incorrect_values_keys(i->get_type()) > 0) {
+			save = 1;
+		}
 		if (i->has_flag(EObjFlag::k2inlaid)) {
 			i->unset_extraflag(EObjFlag::k2inlaid);
 			save = 1;

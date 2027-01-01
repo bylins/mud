@@ -1515,9 +1515,9 @@
     - kGreet
   script: |-2
     wait 1
-    echo val1 = %self.val1%
-    echo set val1 = %self.val1(30)%
-    echo val1 = %self.val1%
+    echo DICE_COUNT = %self.value(DICE_COUNT)%
+    %self.setvalue(DICE_COUNT 30)%
+    echo DICE_COUNT = %self.value(DICE_COUNT)%
 
 # Trigger #4099
 99:

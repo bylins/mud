@@ -480,28 +480,21 @@
             Значения зависят от типа предмета (оружие, броня, контейнер и т.д.)
         </p>
 
+        <p style="font-family: 'Inter', sans-serif; font-size: 13px; color: #8a7b6b; margin-bottom: 16px;">
+            Список ключей -- для текущего типа. Сменили тип -- сохраните предмет, и здесь появятся ключи нового типа.
+            0 -- значение не задано.
+        </p>
+        {% if obj.value_keys %}
         <div class="form-row form-row-4">
+            {% for key in obj.value_keys %}
             <div class="field-group">
-                <label for="value0">Значение 0 (value 0)</label>
-                <input type="number" id="value0" name="type_specific.value0"
-                       value="{{ obj.type_specific.value0 if obj.type_specific else 0 }}">
+                <label for="value_{{ key }}">{{ key }}</label>
+                <input type="number" id="value_{{ key }}" name="values.{{ key }}"
+                       value="{{ obj["values"][key] if obj["values"] and key in obj["values"] else 0 }}">
             </div>
-            <div class="field-group">
-                <label for="value1">Значение 1 (value 1)</label>
-                <input type="number" id="value1" name="type_specific.value1"
-                       value="{{ obj.type_specific.value1 if obj.type_specific else 0 }}">
-            </div>
-            <div class="field-group">
-                <label for="value2">Значение 2 (value 2)</label>
-                <input type="number" id="value2" name="type_specific.value2"
-                       value="{{ obj.type_specific.value2 if obj.type_specific else 0 }}">
-            </div>
-            <div class="field-group">
-                <label for="value3">Значение 3 (value 3)</label>
-                <input type="number" id="value3" name="type_specific.value3"
-                       value="{{ obj.type_specific.value3 if obj.type_specific else 0 }}">
-            </div>
+            {% endfor %}
         </div>
+        {% endif %}
     </div>
 
     <!-- ===== SECTION 6: Affects ===== -->
@@ -1042,13 +1035,16 @@
             };
         }
 
-        // --- Type-specific values ---
-        var typeSpecific = {};
-        for (var v = 0; v < 4; v++) {
-            var valEl = form.querySelector('[name="type_specific.value' + v + '"]');
-            if (valEl) typeSpecific['value' + v] = parseInt(valEl.value) || 0;
+        // --- Named values (issue #4489): {KEY: n}. The fields are the keys of the type the object was
+        // loaded with; after a type change they belong to the old type, so they are not sent.
+        var typeSelect = form.querySelector('[name="type"]');
+        if (!typeSelect || typeSelect.value === '{{ obj.type }}') {
+            var values = {};
+            form.querySelectorAll('[name^="values."]').forEach(function(el) {
+                values[el.name.substring('values.'.length)] = parseInt(el.value) || 0;
+            });
+            data.values = values;
         }
-        data.type_specific = typeSpecific;
 
         // --- Affects (collect from DOM) ---
         var affects = [];

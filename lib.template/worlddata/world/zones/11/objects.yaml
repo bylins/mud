@@ -13,11 +13,6 @@
   short_desc: Меч для турнира лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 20
   cost: 0
   rent_off: 10000
@@ -38,6 +33,10 @@
     - kMage
     - kSorcerer
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #1101
 1:
@@ -52,11 +51,6 @@
   short_desc: Топор для турнира лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 20
   cost: 0
   rent_off: 10000
@@ -77,6 +71,10 @@
     - kMage
     - kSorcerer
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #1102
 2:
@@ -91,11 +89,6 @@
   short_desc: Лук для турнира лежит здесь.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 9  # число бросков кубика
-    - 8  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 15
   cost: 0
   rent_off: 10000
@@ -115,6 +108,10 @@
     - kMage
     - kMagus
     - UNUSED_29
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 9  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #1103
 3:
@@ -129,11 +126,6 @@
   short_desc: Нож для турнира лежит здесь.
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 10
   cost: 0
   rent_off: 10000
@@ -155,6 +147,10 @@
     - kMage
     - kSorcerer
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #1104
 4:
@@ -169,11 +165,6 @@
   short_desc: Кинжал для турнира лежит здесь.
   type: kWeapon
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 10
   cost: 0
   rent_off: 10000
@@ -195,6 +186,10 @@
     - kMage
     - kSorcerer
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #1105
 5:
@@ -209,11 +204,6 @@
   short_desc: Крюк для турнира лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 1  # тип атаки: ободрал
   weight: 10
   cost: 0
   rent_off: 10000
@@ -234,6 +224,10 @@
     - kMage
     - kSorcerer
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 1  # тип атаки: ободрал
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #1106
 6:
@@ -248,11 +242,6 @@
   short_desc: Дубинка для турнира лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 20
   cost: 0
   rent_off: 10000
@@ -274,6 +263,10 @@
     - kMage
     - kSorcerer
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #1107
 7:
@@ -288,11 +281,6 @@
   short_desc: Двуручник для турнира лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 8  # число бросков кубика
-    - 8  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 50
   cost: 0
   rent_off: 10000
@@ -312,6 +300,10 @@
     - kMage
     - kSorcerer
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 8  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #1108
 8:
@@ -326,11 +318,6 @@
   short_desc: Копье для турнира лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 15
   cost: 0
   rent_off: 10000
@@ -353,6 +340,10 @@
     - kMage
     - kSorcerer
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #1109
 9:
@@ -367,11 +358,6 @@
   short_desc: Доспех для турнира лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 30  # изменяет AC
-    - 13  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 0
   rent_off: 10000
@@ -386,6 +372,9 @@
   wear_flags:
     - kTake
     - kBody
+  extra_values:
+    ARMOR_CLASS: 30  # изменяет AC
+    ARMOUR: 13  # изменяет броню
 
 # Object #1110
 10:
@@ -400,11 +389,6 @@
   short_desc: Доска с правилами турнира прибита здесь.
   type: kOther
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 500
   cost: 0
   rent_off: 0
@@ -498,11 +482,6 @@
   short_desc: Плащ для турнира лежит на земле.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 60  # изменяет AC
-    - 25  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 300
   rent_off: 300
@@ -517,6 +496,9 @@
   wear_flags:
     - kTake
     - kShoulders
+  extra_values:
+    ARMOR_CLASS: 60  # изменяет AC
+    ARMOUR: 25  # изменяет броню
 
 # Object #1112
 12:
@@ -531,11 +513,6 @@
   short_desc: Посох для турнира лежит здесь.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 5  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 5
   cost: 300
   rent_off: 300
@@ -558,6 +535,10 @@
       modifier: 100
     - location: 4  # мудрость
       modifier: 10
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #1113
 13:
@@ -572,11 +553,6 @@
   short_desc: Деревяный шест висит в воздухе.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 50  # число бросков кубика
-    - 50  # граней кубика
-    - 14  # тип атаки: боднул
   weight: 20
   cost: 5000
   rent_off: 5000
@@ -599,6 +575,10 @@
       modifier: 30
     - location: 6  # обаяние
       modifier: 30
+  extra_values:
+    ATTACK_TYPE: 14  # тип атаки: боднул
+    DICE_COUNT: 50  # число бросков кубика
+    DICE_SIDES: 50  # граней кубика
 
 # Object #1114
 14:
@@ -613,11 +593,6 @@
   short_desc: Знамя Киева вывешено здесь, призывая Вас участвовать в отражении набега на Русь
   type: kOther
   material: 14  # ТКАНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 100
   cost: 0
   rent_off: 1
@@ -651,11 +626,6 @@
   short_desc: Стилет для турнира лежит здесь.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 10  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 10
   cost: 0
   rent_off: 10000
@@ -682,6 +652,10 @@
     - kVigilant
     - kMerchant
     - kMagus
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 10  # граней кубика
 
 # Object #1116
 16:
@@ -696,11 +670,6 @@
   short_desc: Перчатки для турнира лежал здесь.
   type: kWorm
   material: 15  # КОЖА
-  values:
-    - 0
-    - 2
-    - 10
-    - 11
   weight: 14
   cost: 0
   rent_off: 10000
@@ -740,11 +709,6 @@
   short_desc: Секира для турнира лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 24
   cost: 0
   rent_off: 10000
@@ -761,6 +725,10 @@
     - kTake
     - kWield
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #1118
 18:
@@ -775,11 +743,6 @@
   short_desc: Щит для турнира лежит здесь.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # изменяет AC
-    - 5  # изменяет броню
-    - 4
-    - 10
   weight: 35
   cost: 0
   rent_off: 10000
@@ -794,6 +757,8 @@
   wear_flags:
     - kTake
     - kShield
+  extra_values:
+    ARMOUR: 5  # изменяет броню
 
 # Object #1119
 19:
@@ -808,11 +773,6 @@
   short_desc: План зала для подготовки висит на стене.
   type: kOther
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 500
   cost: 0
   rent_off: 0
@@ -869,11 +829,6 @@
   short_desc: План турнирной арены висит на стене.
   type: kOther
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 500
   cost: 0
   rent_off: 0
@@ -924,11 +879,6 @@
   short_desc: '&YСвиток с &bсиней&Y лентой лежит здесь.'
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -980,11 +930,6 @@
   short_desc: Табличка для &Rимморталов&Y с хелпой по тригам арены установлена здесь.
   type: kOther
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -1042,11 +987,6 @@
   short_desc: Молот для турнира лежит здесь.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 8  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 22
   cost: 0
   rent_off: 10000
@@ -1074,6 +1014,10 @@
     - kMerchant
     - kMagus
     - kCharmice
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #1124
 24:
@@ -1088,11 +1032,6 @@
   short_desc: Булава для турнира лежит здесь.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 4  # число бросков кубика
-    - 7  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 24
   cost: 0
   rent_off: 10000
@@ -1120,6 +1059,10 @@
     - kMerchant
     - kMagus
     - kCharmice
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #1125
 25:
@@ -1134,11 +1077,6 @@
   short_desc: Алебарда для турнира лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 7  # число бросков кубика
-    - 4  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 26
   cost: 0
   rent_off: 10000
@@ -1167,6 +1105,10 @@
     - kMerchant
     - kMagus
     - kCharmice
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 7  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #1126
 26:
@@ -1181,11 +1123,6 @@
   short_desc: Сапоги для турнира лежат здесь
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 35
   cost: 1000
   rent_off: 100
@@ -1200,6 +1137,8 @@
   wear_flags:
     - kTake
     - kFeet
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
 
 # Object #1127
 27:
@@ -1214,11 +1153,6 @@
   short_desc: Свиток с результатами турнира 12.05.04 лежит здесь.
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 100
@@ -1271,11 +1205,6 @@
   short_desc: Свиток с результатами турнира 23.05.04 лежит здесь.
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 100
@@ -1333,11 +1262,6 @@
   short_desc: Свиток с результатами турнира 08.08.04 лежит здесь.
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 100
@@ -1366,11 +1290,6 @@
   short_desc: Браслет повелителя волн лежит здесь.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 500
   rent_off: 500
@@ -1396,6 +1315,9 @@
     - keywords: кираса повелителя волн
       description: |2
         Кираса &Wповелителя&b волн&n - награда лучшему из лучших, победителю большого турнира - сияет перед Вами.
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1131
 31:
@@ -1410,11 +1332,6 @@
   short_desc: Нагрудник &Wповелителя&K ночи&Y лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 25
   cost: 1000
   rent_off: 1000
@@ -1431,6 +1348,9 @@
   wear_flags:
     - kTake
     - kBody
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #1132
 32:
@@ -1445,11 +1365,6 @@
   short_desc: Шлем повелителя ветра лежит здесь.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 6  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 25
   cost: 1000
   rent_off: 1000
@@ -1477,6 +1392,9 @@
     - keywords: доспех повелителя ветра
       description: |2
         Доспех &Wповелителя ветра&n - награда лучшему из лучших, победителю большого турнира - парит в воздухе прямо перед Вами.
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #1133
 33:
@@ -1491,11 +1409,6 @@
   short_desc: Щит повелителя недр лежит здесь.
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 1  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 1000
   rent_off: 1000
@@ -1512,6 +1425,9 @@
   wear_flags:
     - kTake
     - kShield
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #1134
 34:
@@ -1526,11 +1442,6 @@
   short_desc: Кираса &Wповелителя&R пламени&Y лежит здесь.
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 25
   cost: 1000
   rent_off: 1000
@@ -1564,6 +1475,9 @@
     - keywords: кираса повелителя пламени
       description: |2
         Кираса &Wповелителя&R пламени&n - награда лучшему из лучших, победителю большого турнира - пылает перед Вами.
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #1135
 35:
@@ -1578,11 +1492,6 @@
   short_desc: Нагрудник &Wповелителя &Yсолнца&Y лежит здесь.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 8  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 1000
@@ -1612,6 +1521,9 @@
     - keywords: нагрудник повелителя света
       description: |2
         Нагрудник &Wповелителя &Yсолнца&n - награда лучшему из лучших, победителю большого туринира - сияет перед Вами.
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #1136
 36:
@@ -1626,11 +1538,6 @@
   short_desc: '&WПолный доспех Созидания&Y лежит здесь.'
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 10  # изменяет AC
-    - 10  # изменяет броню
-    - 0
-    - 0
   weight: 25
   cost: 1000
   rent_off: 1000
@@ -1656,6 +1563,9 @@
     - keywords: полный доспех Созидания
       description: |2
         &WПолный доспех Созидания&n - награда лучшему из лучших, победителю большого турнира - сияет перед Вами.
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 10  # изменяет броню
 
 # Object #1137
 37:
@@ -1670,11 +1580,6 @@
   short_desc: Бронзовый значок на тонкой веревке лежит здесь.
   type: kWorm
   material: 2  # БРОНЗА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 1000
@@ -1710,11 +1615,6 @@
   short_desc: Вместительная сумка лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 999  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1
   rent_off: 1
@@ -1730,6 +1630,9 @@
     - kZonedecay
   wear_flags:
     - kTake
+  extra_values:
+    CARRY_WEIGHT: 999  # макс. вместимый вес
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
 
 # Object #1139
 39:
@@ -1744,11 +1647,6 @@
   short_desc: Яркий золотой перстенек сверкает у Вас под ногами.
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 20
   cost: 100
   rent_off: 10
@@ -1772,6 +1670,9 @@
       modifier: 20
     - location: 40  # успех.колдовства
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #1140
 40:
@@ -1786,11 +1687,6 @@
   short_desc: Резной дубовый посох с навершием из прозрачного желтого камня оставлен тут.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 8  # число бросков кубика
-    - 9  # граней кубика
-    - 0  # тип атаки: ударил
   weight: 35
   cost: 1
   rent_off: 500
@@ -1820,6 +1716,9 @@
         покрытый изображением трав и зверей.
         Навершие из куска янтаря, размером почти в кулак,
         переливается мягким светом.
+  extra_values:
+    DICE_COUNT: 8  # число бросков кубика
+    DICE_SIDES: 9  # граней кубика
 
 # Object #1141
 41:
@@ -1834,11 +1733,6 @@
   short_desc: Длинное ожерелье из зубов потеряно тут кем-то... Э, а зубы-то - человечьи!
   type: kTreasure
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 500
@@ -1884,11 +1778,6 @@
   short_desc: Самострел для турнира лежит здесь.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 4  # число бросков кубика
-    - 3  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 15
   cost: 0
   rent_off: 10000
@@ -1917,6 +1806,10 @@
     - kMerchant
     - kMagus
     - kCharmice
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #1143
 43:
@@ -1931,11 +1824,6 @@
   short_desc: Огромные &rязыки пламени&n &Yпоглощают все на своем пути.&n
   type: kWorm
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -1975,11 +1863,6 @@
   short_desc: '&RКрасивая &Wно&Bво&Gго&rдн&Mяя&n &yмандаринка&n катится по &Kземле&n.'
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 1  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 1000
   rent_off: 1
@@ -1998,6 +1881,8 @@
       description: |2
         
         Вкусный спелый фрукт
+  extra_values:
+    FOOD_FULLNESS: 1  # насыщает, часов
 
 # Object #1145
 45:
@@ -2012,11 +1897,6 @@
   short_desc: '&WВеличественное сооружение из стекла стоит здесь.&n'
   type: kContainer
   material: 11  # СТЕКЛО
-  values:
-    - 0  # макс. вместимый вес
-    - 13  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 255  # сложность замка (0-1000)
   weight: 100
   cost: 5000
   rent_off: 0
@@ -2028,6 +1908,10 @@
   max_in_world: 3
   extra_flags:
     - kNodecay
+  extra_values:
+    CONTAINER_FLAGS: 13  # CLOSEABLE,CLOSED,LOCKED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
+    LOCK_DIFFICULTY: 255  # сложность замка (0-1000)
   triggers:
     - 1162  # (свободен) решаю что с пирамидой
 
@@ -2044,11 +1928,6 @@
   short_desc: Теплое белоснежное одеяло валяется прямо на земле!
   type: kOther
   material: 14  # ТКАНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 20
   cost: 5000
   rent_off: 0
@@ -2079,11 +1958,6 @@
   short_desc: Большая мягкая кровать стоит здесь... Ну прямо для Вас, еще бы подушку!
   type: kOther
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 100
   cost: 5000
   rent_off: 0
@@ -2114,11 +1988,6 @@
   short_desc: Памятник Аватаре Игвоведу парит в воздухе.
   type: kTrap
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1000
   cost: 0
   rent_off: 0
@@ -2147,11 +2016,6 @@
   short_desc: Табличка со списком команд для бога проводящего бои висит тут.
   type: kOther
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 0
   rent_off: 1
@@ -2194,11 +2058,6 @@
   short_desc: '&YКрепеньки&Wй &Yпене&Wк&Y ждет здесь уставшего путника.'
   type: kWeapon
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 200  # число бросков кубика
-    - 20  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 15
   cost: 0
   rent_off: 0
@@ -2223,6 +2082,10 @@
   affect_flags:
     - kNoTrack
     - kMagicGlass
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 200  # число бросков кубика
+    DICE_SIDES: 20  # граней кубика
   triggers:
     - 1150  # присесть на пенек переплута
     - 1151  # нельзя взять пенек переплута
@@ -2242,11 +2105,6 @@
   short_desc: Браслет волшебника лежит тут.
   type: kWorm
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 100
@@ -2276,11 +2134,6 @@
   short_desc: Браслет купца лежит тут.
   type: kWorm
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 100
@@ -2312,11 +2165,6 @@
   short_desc: Браслет волхва лежит тут.
   type: kWorm
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 100
@@ -2348,11 +2196,6 @@
   short_desc: Браслет охотника лежит тут.
   type: kWorm
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 100
@@ -2384,11 +2227,6 @@
   short_desc: Браслет дружиника лежит тут.
   type: kWorm
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 100
@@ -2420,11 +2258,6 @@
   short_desc: 'Колода &W"Аделаида Ивановна"&Y валяется на земле! О, ужас!'
   type: kTreasure
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -2484,11 +2317,6 @@
   short_desc: Сверкающий нестерпимым блеском громадный меч воткнут тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 200  # число бросков кубика
-    - 20  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 30
   cost: 1000000
   rent_off: 1
@@ -2520,6 +2348,10 @@
         Громадный клинок, сверкающий ярким блеском.
         По всей длине лезвия идут узоры из древних рун, а рукоять
         украшеная гроздьями невиданных камней.
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 200  # число бросков кубика
+    DICE_SIDES: 20  # граней кубика
 
 # Object #1159
 59:
@@ -2534,11 +2366,6 @@
   short_desc: Громадный доспех из черного металла парит в воздухе.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 50  # изменяет AC
-    - 50  # изменяет броню
-    - 0
-    - 0
   weight: 20
   cost: 10000000
   rent_off: 1
@@ -2581,6 +2408,9 @@
       description: |2
         Громадный доспех, словно выкованный из самой Тьмы,
         поглощает каждый луч света, упавший на его поверхность.
+  extra_values:
+    ARMOR_CLASS: 50  # изменяет AC
+    ARMOUR: 50  # изменяет броню
 
 # Object #1160
 60:
@@ -2595,11 +2425,6 @@
   short_desc: Шлем последней обороны брошен тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 7  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 500
@@ -2628,6 +2453,9 @@
       modifier: -5
     - location: 24  # стойкость
       modifier: -5
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #1161
 61:
@@ -2642,11 +2470,6 @@
   short_desc: Какой-то чемпион бросил тут свою нагрудную медаль.
   type: kArmor
   material: 12  # КАМЕНЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 500
@@ -2676,6 +2499,9 @@
       modifier: 30
     - location: 39  # реакция
       modifier: -10
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1162
 62:
@@ -2690,11 +2516,6 @@
   short_desc: Защитный амулет брошен здесь кем-то.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 1000
   rent_off: 500
@@ -2730,6 +2551,9 @@
       modifier: -10
     - location: 39  # реакция
       modifier: -10
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1163
 63:
@@ -2744,11 +2568,6 @@
   short_desc: Гудящее от магии кольцо упало тут с чьего-то пальца.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 500
@@ -2773,6 +2592,9 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 40
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #1164
 64:
@@ -2787,11 +2609,6 @@
   short_desc: '&WБелое платье с &Rцветочками&Y лежит здесь.'
   type: kWorm
   material: 14  # ТКАНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 1000
   rent_off: 1000
@@ -2818,11 +2635,6 @@
   short_desc: Оффигительный наклювник валяется не при делах.
   type: kWorm
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -2856,11 +2668,6 @@
   short_desc: '&WСнежинка&Y лежит на земле и не тает.'
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 100
   rent_off: 10
@@ -2876,6 +2683,9 @@
   wear_flags:
     - kTake
     - kNeck
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #1167
 67:
@@ -2890,11 +2700,6 @@
   short_desc: Черная накидка лежит здесь.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 10
   rent_off: 10
@@ -2914,6 +2719,9 @@
       modifier: 15
     - location: 39  # реакция
       modifier: -10
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #1168
 68:
@@ -2928,11 +2736,6 @@
   short_desc: Ослепительно белая &Wснежинка&n с пятью лучами кружится над самой землей.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 0
@@ -2976,11 +2779,6 @@
   short_desc: Роскошная перевязь охотника за тушканчиками валяется тут никому не нужная.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 10
   rent_off: 10
@@ -2996,6 +2794,9 @@
     - kWrist
   affect_flags:
     - kBless
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #1170
 70:
@@ -3010,11 +2811,6 @@
   short_desc: Витая золотая гривна лежит здесь, поблескивая.
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 2000
   rent_off: 50
@@ -3042,6 +2838,9 @@
     - keywords: золотая гривна защитника Киева
       description: |2
         Витая в три прута золотая гривна, украшеная серебряной насечкой.
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1171
 71:
@@ -3056,11 +2855,6 @@
   short_desc: Тонкая серебряная гривна лежит здесь.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 1700
   rent_off: 50
@@ -3089,6 +2883,9 @@
     - keywords: серебряная гривна защитника Киева
       description: |2
         Тонкий изящный шейный обруч, плетеный из серебряной проволоки.
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #1172
 72:
@@ -3103,11 +2900,6 @@
   short_desc: Тяжелая бронзовая гривна пылится здесь.
   type: kArmor
   material: 2  # БРОНЗА
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 1400
   rent_off: 50
@@ -3136,6 +2928,9 @@
     - keywords: бронзовая гривна защитника Киева
       description: |2
         Блестящая бронзовая гривна, покрытая узором из насечек и зарубок.
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1173
 73:
@@ -3150,11 +2945,6 @@
   short_desc: Большой скипетре с &Cлазурным&Y набалдашником валяется на земле.
   type: kWeapon
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 6  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 15
   cost: 1000
   rent_off: 1000
@@ -3175,6 +2965,10 @@
     - kSingleLight
     - kHaste
     - kAirAura
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
   triggers:
     - 1127  # тригер на турнирных посохах
 
@@ -3191,11 +2985,6 @@
   short_desc: Средний скипетр с &Cлазурным&Y набалдашником валяется на земле.
   type: kWeapon
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 5  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 15
   cost: 1000
   rent_off: 1000
@@ -3215,6 +3004,10 @@
     - kBless
     - kSingleLight
     - kHaste
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
   triggers:
     - 1127  # тригер на турнирных посохах
 
@@ -3231,11 +3024,6 @@
   short_desc: Малый скипетр с &Cлазурным&Y набалдашником валяется на земле.
   type: kWeapon
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 4  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 15
   cost: 1000
   rent_off: 1000
@@ -3254,6 +3042,10 @@
   affect_flags:
     - kBless
     - kHaste
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
   triggers:
     - 1127  # тригер на турнирных посохах
 
@@ -3270,11 +3062,6 @@
   short_desc: Лапка испуганного тушканчика в &Rк&nр&Rа&nс&Rн&nу&Rю &nп&Rо&nл&Rо&nс&Rо&nч&Rк&nу&Y лежит здесь.
   type: kWorm
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 200
   rent_off: 100
@@ -3310,11 +3097,6 @@
   short_desc: Пара нефиговых размеров волосатых яиц лежит тут.
   type: kOther
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 10
   rent_off: 10
@@ -3349,11 +3131,6 @@
   short_desc: '&YЗолотое кольцо с &Gмалахитом&Y лежит здесь.'
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 2  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 300
   rent_off: 300
@@ -3376,6 +3153,9 @@
       modifier: -15
     - location: 12  # запоминание
       modifier: 30
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1179
 79:
@@ -3390,11 +3170,6 @@
   short_desc: '&KСеребряная&Y печатка с &yсердоликом&Y лежит здесь.'
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 300
   rent_off: 300
@@ -3425,6 +3200,9 @@
       modifier: 3
     - location: 5  # телосложение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #1180
 80:
@@ -3439,11 +3217,6 @@
   short_desc: '&yБронзовом&Y перстнем с камнем &Rтиг&Yровый г&Rлаз&Y лежит здесь.'
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 0  # изменяет AC
-    - 0  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 300
   rent_off: 300
@@ -3477,11 +3250,6 @@
   short_desc: '&YЗолотой&n браслет с &Gмалахитом&Y лежит здесь.'
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 300
   rent_off: 300
@@ -3505,6 +3273,9 @@
       modifier: 2
     - location: 51  # защита.от.чар
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1182
 82:
@@ -3519,11 +3290,6 @@
   short_desc: '&KСеребряное&Y обручье с &yсердоликом&Y лежит здесь.'
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 300
   rent_off: 300
@@ -3549,6 +3315,9 @@
       modifier: 15
     - location: 20  # воля
       modifier: -15
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1183
 83:
@@ -3563,11 +3332,6 @@
   short_desc: '&YБронзовый&Y браслетик с камнем &Rтигро&Yвый &Rглаз&Y лежит здесь.'
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 3  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 300
   rent_off: 300
@@ -3589,6 +3353,9 @@
       modifier: 6
     - location: 18  # попадание
       modifier: 4
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #1184
 84:
@@ -3603,11 +3370,6 @@
   short_desc: Большая красивая коробка лежит тут.
   type: kContainer
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 1000000
   rent_off: 1
@@ -3645,11 +3407,6 @@
   short_desc: Офигительный БАЯН лежит тут!
   type: kOther
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 10
@@ -3677,11 +3434,6 @@
   short_desc: Полупрозрачные наручи покачиваются в воздухе.
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -3704,6 +3456,9 @@
   applies:
     - location: 5  # телосложение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1187
 87:
@@ -3718,11 +3473,6 @@
   short_desc: Облако тьмы окутало небольшой клочек земли.
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 1000
   rent_off: 1000
@@ -3751,6 +3501,9 @@
       modifier: 30
     - location: 4  # мудрость
       modifier: 3
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1188
 88:
@@ -3765,11 +3518,6 @@
   short_desc: Черные штаны брошены кем-то здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 1
@@ -3796,6 +3544,9 @@
       modifier: 40
     - location: 12  # запоминание
       modifier: 40
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #1189
 89:
@@ -3810,11 +3561,6 @@
   short_desc: Переливающийся оттенками темно-синего и зеленого цветов щит лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 33
   cost: 1000
   rent_off: 1000
@@ -3837,6 +3583,9 @@
   applies:
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1190
 90:
@@ -3851,11 +3600,6 @@
   short_desc: Полупрозрачные поножи переливаются здесь.
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 1
@@ -3881,6 +3625,9 @@
       modifier: 50
     - location: 4  # мудрость
       modifier: 1
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #1191
 91:
@@ -3895,11 +3642,6 @@
   short_desc: '&GВысоченная новогодняя ёлка&Y, украшенная &Rкрасными, &Cголубыми &Yи &Wбелыми&Y гирляндами, стоит здесь.'
   type: kOther
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 200
   cost: 1
   rent_off: 100000
@@ -3938,11 +3680,6 @@
   short_desc: '&GЗеленая лягуха&Y сидит здесь.'
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 100
   rent_off: 100
@@ -3971,11 +3708,6 @@
   short_desc: Изящный брелок из белой кости лежит тут.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 1
@@ -4009,6 +3741,9 @@
     - keywords: брелок виде черепа
       description: |2
         Весьма натурально выполненый брелок в виде человеческого черепа.
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #1194
 94:
@@ -4023,11 +3758,6 @@
   short_desc: Дллинный обоюдоострый меч ярко блестит на земле.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 15  # число бросков кубика
-    - 19  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 30
   cost: 100000
   rent_off: 1
@@ -4069,6 +3799,10 @@
         Он ярко сверкает на свету, а по его клинку вьются
         руны, невиданные звери и деревья. Рукоять его сделана
         из цельного куска серебра и покрыта дивным узором.
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 15  # число бросков кубика
+    DICE_SIDES: 19  # граней кубика
 
 # Object #1195
 95:
@@ -4083,11 +3817,6 @@
   short_desc: Широкий пояс с подвешенными к нему семью тяжелыми клинками лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 1000
@@ -4118,6 +3847,9 @@
       description: |2
         Широкий пояс, украшенный золотым шитьем.
         К нему подвешены семь великолепных сверкающих клинков с серебряными рукоятьями.
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #1196
 96:
@@ -4132,11 +3864,6 @@
   short_desc: Что-то непонятное лежит тут
   type: kWeapon
   material: 12  # КАМЕНЬ
-  values:
-    - 10  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 1
   cost: 1
   rent_off: 1
@@ -4158,6 +3885,10 @@
     - kInvisibility
     - kNoTrack
     - kFly
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
   triggers:
     - 1156  # бросить бяку
     - 1198  # Плащик-антидиктофилин
@@ -4175,11 +3906,6 @@
   short_desc: Большой, мягкий и очень-очень плюшевый мишка лежит тут.
   type: kTreasure
   material: 14  # ТКАНЬ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -4215,11 +3941,6 @@
   short_desc: '&nСвежий ветер треплет на вас одежду.&n'
   type: kArmor
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 20  # изменяет AC
-    - 20  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -4242,6 +3963,9 @@
     - kCharmice
   affect_flags:
     - kAirAura
+  extra_values:
+    ARMOR_CLASS: 20  # изменяет AC
+    ARMOUR: 20  # изменяет броню
   triggers:
     - 1152  # Сообщения пенька переплута
 

@@ -1,5 +1,7 @@
 #include "engine/network/msdp/msdp_notifications.h"
 #include "msdp_reporters.h"
+#include "engine/core/iosystem.h"
+#include "engine/core/comm.h"
 #include "msdp_senders.h"
 #include "msdp_trade.h"
 #include "engine/db/global_objects.h"
@@ -103,8 +105,8 @@ void ViewIds::finish(Scope scope) {
 		if (entry.scope != scope || entry.seen) {
 			return false;
 		}
-		// The source list may refresh before the destination. Keep only the number
-		// while the item remains local. matches() still requires a fresh sighting.
+		// При переносе вещь может исчезнуть из одного списка раньше, чем появится в другом.
+		// Сохраняем номер, но выбрать вещь можно лишь тогда, когда игрок снова её увидит.
 		auto item = entry.item.lock();
 		if (!item || item->get_extracted_list()) {
 			return true;
@@ -131,6 +133,28 @@ bool CanReportRoom(const CharData *viewer) {
 		&& !viewer->IsFlagged(EPlrFlag::kScriptWriter) && !ROOM_FLAGGED(room, ERoomFlag::kNoMapper)
 		&& (!is_dark(room) || sight::CanSeeInDark(viewer));
 }
+
+// В копии зоны показываем номер комнаты оригинала, как на карте.
+RoomVnum MapRoomNumber(RoomRnum room) {
+	// После обновления мира прежняя комната или выход могут уже не существовать.
+	if (!ValidRnum(room) || !world[room]) {
+		return kNowhere;
+	}
+	const auto *location = world[room];
+	const auto zone = static_cast<size_t>(location->zone_rn);
+	if (zone < zone_table.size() && zone_table[zone].copy_from_zone > 0) {
+		return zone_table[zone].copy_from_zone * 100 + location->vnum % 100;
+	}
+	return location->vnum;
+}
+
+std::string VisibleRoomId(const CharData *viewer) {
+	if (!CanReportRoom(viewer) || viewer->GetPosition() <= EPosition::kSleep) {
+		return {};
+	}
+	const auto number = MapRoomNumber(viewer->in_room);
+	return number == kNowhere ? "" : std::to_string(number);
+}
 }  // namespace
 
 void RoomReporter::get(Variable::shared_ptr &response) {
@@ -138,13 +162,7 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 		return;
 	}
 	const auto rnum = descriptor()->character->in_room;
-	RoomVnum vnum, to_vnum, from_vnum;
-
-	if (zone_table[world[rnum]->zone_rn].copy_from_zone > 0) {
-		vnum = zone_table[world[rnum]->zone_rn].copy_from_zone * 100 + world[rnum]->vnum % 100;
-	} else {
-		vnum = GET_ROOM_VNUM(rnum);
-	}
+	const auto vnum = MapRoomNumber(rnum);
 	const auto from_rnum = descriptor()->character->get_from_room();
 	// Сравниваем рнум с рнумом. Раньше тут стоял рнум прежней комнаты против внума новой, а они
 	// не равны ни в одной зоне: смещение «внум минус рнум» внутри блока зон постоянно, но
@@ -152,7 +170,7 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 	// написана -- «комната та же, карту заново не слать», -- не срабатывал никогда, и карта
 	// уходила клиенту каждый такт. Сработать могло только по совпадению, когда рнум прежней
 	// комнаты случайно равен внуму новой: тогда наоборот, обновление карты терялось.
-	if ((from_rnum == rnum) || (kNowhere == vnum)) {
+	if (from_rnum == rnum || vnum == kNowhere || static_cast<size_t>(world[rnum]->zone_rn) >= zone_table.size()) {
 		//добавил проверку если перемещаемся из неоткуда
 		return;
 	}
@@ -167,22 +185,15 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 		if (directions[i]
 			&& !EXIT_FLAGGED(directions[i], EExitFlag::kHidden)) {
 			const auto to_rnum = directions[i]->to_room();
-			if (to_rnum == kNowhere) {
+			const auto to_vnum = MapRoomNumber(to_rnum);
+			if (to_vnum == kNowhere) {
 				continue;
 			}
 			if (to_rnum == from_rnum) {
 				from_direction = kRoomDirections[i];
 			}
-			if (zone_table[world[to_rnum]->zone_rn].copy_from_zone > 0) {
-				to_vnum = zone_table[world[to_rnum]->zone_rn].copy_from_zone * 100 + world[to_rnum]->vnum % 100;
-			} else {
-				to_vnum = GET_ROOM_VNUM(to_rnum);
-			}
-			if (kNowhere != to_vnum)    // Anton Gorev (2016-05-01): Some rooms has exits that  lead to nowhere. It is a workaround.
-			{
-				exits->add(std::make_shared<Variable>(kRoomDirections[i],
-						std::make_shared<StringValue>(std::to_string(to_vnum))));
-			}
+			exits->add(std::make_shared<Variable>(kRoomDirections[i],
+					std::make_shared<StringValue>(std::to_string(to_vnum))));
 		}
 	}
 
@@ -193,7 +204,7 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 
 	// output might be more than input up to 4 times (in case of utf-8) plus NULL terminator.
 	std::shared_ptr<char>
-		zone_name(new char[4 * zone_table[world[rnum]->zone_rn].name.size()], std::default_delete<char[]>());
+		zone_name(new char[1 + 4 * zone_table[world[rnum]->zone_rn].name.size()], std::default_delete<char[]>());
 	descriptor()->string_to_client_encoding(zone_table[world[rnum]->zone_rn].name.c_str(), zone_name.get());
 
 	room_descriptor->add(std::make_shared<Variable>("VNUM", std::make_shared<StringValue>(std::to_string(vnum))));
@@ -202,11 +213,7 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 	room_descriptor->add(std::make_shared<Variable>("ZONE", std::make_shared<StringValue>(std::to_string(vnum / 100))));
 
 
-	if (zone_table[world[from_rnum]->zone_rn].copy_from_zone > 0) {
-		from_vnum = zone_table[world[from_rnum]->zone_rn].copy_from_zone * 100 + world[from_rnum]->vnum % 100;
-	} else {
-		from_vnum = GET_ROOM_VNUM(from_rnum);
-	}
+	const auto from_vnum = MapRoomNumber(from_rnum);
 
 	if (from_vnum != kNowhere) {
 		room_descriptor->add(std::make_shared<Variable>("FROM_ROOM",
@@ -288,9 +295,45 @@ const char *ViewPosition(EPosition pos) {
 	}
 }
 
+const char *ViewActivity(CharData *ch) {
+	switch (sight::VisibleActivity(ch).kind) {
+		case sight::Activity::kRiding: return "RIDING";
+		case sight::Activity::kFlyingMount: return "FLYING_MOUNT";
+		case sight::Activity::kTethered: return "TETHERED";
+		case sight::Activity::kFlying: return "FLYING";
+		case sight::Activity::kSwimming: return "SWIMMING";
+		case sight::Activity::kFighting: return "FIGHTING";
+		default: return "";
+	}
+}
+
 bool VisibleRoomCharacter(CharData *viewer, CharData *ch) {
 	return ch == viewer || (ch->in_room == viewer->in_room && HERE(ch) && sight::CanSee(viewer, ch)
 		&& !(mount::IsHorse(ch) && mount::IsOnHorse(ch->get_master())));
+}
+
+bool CanViewRoom(CharData* viewer)
+{
+	return viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer);
+}
+
+std::string RoomCharacterId(const DescriptorData* descriptor, const CharData* candidate)
+{
+	auto* viewer = descriptor->character.get();
+	if (!candidate || !CanViewRoom(viewer))
+	{
+		return {};
+	}
+	// Цель могла покинуть комнату до смены противника. Сначала ищем ее среди присутствующих.
+	const auto& people = world[viewer->in_room]->people;
+	const auto it = std::find(people.begin(), people.end(), candidate);
+	if (it == people.end() || !VisibleRoomCharacter(viewer, *it) || GET_RACE(*it) == ENpcRace::kConstruct)
+	{
+		return {};
+	}
+	auto& ids = descriptor->msdp_view_ids;
+	ids.observe(viewer, viewer->in_room);
+	return ids.character(*it);
 }
 
 bool VisibleGroupMember(CharData *viewer, CharData *ch) {
@@ -369,8 +412,9 @@ const char *ContainerState(ObjData *obj) {
 	if (!obj || obj->get_type() != EObjType::kContainer) {
 		return "";
 	}
-	const bool locked = IS_SET(GET_OBJ_VAL(obj, 1), EContainerFlag::kLockedUp);
-	return LockState(locked || IS_SET(GET_OBJ_VAL(obj, 1), EContainerFlag::kShutted), locked);
+	const auto flags = obj->GetValue(ObjVal::EValueKey::kContainerFlags);
+	const bool locked = IS_SET(flags, EContainerFlag::kLockedUp);
+	return LockState(locked || IS_SET(flags, EContainerFlag::kShutted), locked);
 }
 
 void ObjectFields(const DescriptorData *d, ObjData *obj, const ViewTable &item) {
@@ -380,8 +424,8 @@ void ObjectFields(const DescriptorData *d, ObjData *obj, const ViewTable &item) 
 	ViewField(item, "CONTAINER_STATE", ContainerState(obj));
 }
 
-// Only expose words the observer can already see and use. Prototype aliases
-// may include internal search keys that are absent from the displayed name.
+// В названии вещи ищем слова, которые игрок может использовать в командах.
+// Служебные имена из прототипа ему не показываем.
 void InventoryFields(const DescriptorData *d, ObjData *obj, const ViewTable &row) {
 	ViewField(row, "WEIGHT", std::to_string(obj->get_weight()));
 	ViewField(row, "WEIGHT_UNIT", "GAME_UNIT");
@@ -511,12 +555,130 @@ bool CurrentViewTarget(CharData *viewer, const void *candidate, std::string_view
 	return ViewTargetsEnabled(viewer) && viewer->in_room != kNowhere
 		&& viewer->desc->msdp_view_ids.matches(viewer, viewer->in_room, candidate, arg);
 }
+
+bool CanAddressCharacter(CharData *viewer, CharData *candidate) {
+	return !candidate->purged() && viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer)
+		&& GET_RACE(candidate) != ENpcRace::kConstruct && VisibleRoomCharacter(viewer, candidate);
+}
 }  // namespace
 
 bool MatchesViewTarget(CharData *viewer, CharData *candidate, std::string_view arg) {
-	return candidate && CurrentViewTarget(viewer, candidate, arg) && !candidate->purged()
-		&& viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer)
-		&& GET_RACE(candidate) != ENpcRace::kConstruct && VisibleRoomCharacter(viewer, candidate);
+	return candidate && CurrentViewTarget(viewer, candidate, arg) && CanAddressCharacter(viewer, candidate);
+}
+
+namespace {
+// Личные сообщения и ответы торговцев могут содержать уже раскрытые цвета ANSI.
+std::string EventText(const DescriptorData* descriptor, const char* text)
+{
+	const auto length = std::strlen(text);
+	const auto* end = text + length;
+	std::string plain;
+	plain.reserve(length);
+	while (text != end)
+	{
+		if (*text == '\033')
+		{
+			text += utils::AnsiEscapeLength(text, end);
+		}
+		else
+		{
+			plain += *text++;
+		}
+	}
+	return ViewText(descriptor, std::move(plain));
+}
+
+// Номер из снимка действителен только пока игрок видит и комнату, и источник сообщения.
+std::string_view EventSourceId(CharData* viewer, CharData* source, bool room_visible)
+{
+	if (source == viewer)
+	{
+		return "0";
+	}
+	if (!source || !room_visible || source->in_room != viewer->in_room)
+	{
+		return {};
+	}
+	const bool targets_enabled = ViewTargetsEnabled(viewer);
+	if (!targets_enabled)
+	{
+		return {};
+	}
+	const auto id = viewer->desc->msdp_view_ids.current_id(viewer, viewer->in_room, source);
+	if (id.empty())
+	{
+		return {};
+	}
+	// После осмотра персонаж мог стать невидимым.
+	const bool still_visible = CanAddressCharacter(viewer, source);
+	return still_visible ? id : std::string_view{};
+}
+
+struct EventChannel {
+	const char *category;
+	const std::string *specialized;
+};
+
+EventChannel ChannelFor(Category category) {
+	switch (category) {
+		case Category::kRoom: return {"ROOM", nullptr};
+		case Category::kSpeech: return {"SPEECH", nullptr};
+		case Category::kTell: return {"TELL", nullptr};
+		case Category::kCombat: return {"COMBAT", &constants::COMBAT_EVENT};
+		case Category::kPayment: return {"PAYMENT", &constants::PAYMENT_EVENT};
+		case Category::kReward: return {"REWARD", &constants::REWARD_EVENT};
+		default: return {nullptr, nullptr};
+	}
+}
+}  // namespace
+
+void SendGame(const CharData *recipient, Category category, const char *text, CharData *source) {
+	if (!recipient || !recipient->desc || !text || !*text) {
+		return;
+	}
+	auto *d = recipient->desc;
+	const auto channel = ChannelFor(category);
+	if (!channel.category || !d->msdp_enabled() || d->character.get() != recipient) {
+		SendMsgToChar(text, recipient);
+		return;
+	}
+	const bool general = d->msdp_subscribed(constants::GAME_EVENT);
+	const bool specialized = channel.specialized && d->msdp_subscribed(*channel.specialized);
+	if (!general && !specialized) {
+		SendMsgToChar(text, recipient);
+		return;
+	}
+
+	auto *viewer = d->character.get();
+	const auto room_id = category == Category::kTell && (!source || source->in_room != viewer->in_room)
+		? std::string{} : VisibleRoomId(viewer);
+	const std::string source_id(EventSourceId(viewer, source, !room_id.empty()));
+
+	iosystem::PrepareGameEvent(d, text);
+	// Обе подписки получают один номер сообщения. Нумеруем только доставки этому игроку.
+	const auto event_id = std::to_string(++d->msdp_event_id);
+	const auto body = EventText(d, text);
+	auto deliver = [&](const std::string &name) {
+		auto fields = std::make_shared<TableValue>();
+		ViewField(fields, "EVENT_ID", event_id);
+		ViewField(fields, "SEQ", std::to_string(++d->msdp_event_seq));
+		ViewField(fields, "CATEGORY", channel.category);
+		ViewField(fields, "TEXT", body);
+		if (!room_id.empty()) {
+			ViewField(fields, "ROOM_ID", room_id);
+		}
+		if (!source_id.empty()) {
+			ViewField(fields, "SOURCE_ID", source_id);
+		}
+		// Отправитель ставит пакет в очередь соединения без сравнения с предыдущим.
+		ReportSender(d).send(std::make_shared<Notification>(name, fields));
+	};
+	if (general) {
+		deliver(constants::GAME_EVENT);
+	}
+	if (specialized) {
+		deliver(*channel.specialized);
+	}
 }
 
 Variable::shared_ptr CharacterView(DescriptorData *descriptor, const std::string &id) {
@@ -575,8 +737,8 @@ bool MatchesViewTarget(CharData *viewer, ObjData *candidate, std::string_view ar
 	while (auto *parent = root->get_in_obj()) {
 		if (parent->get_extracted_list() || !sight::CanSeeObj(viewer, parent)
 			|| parent->get_type() != EObjType::kContainer
-			|| IS_SET(GET_OBJ_VAL(parent, 1), EContainerFlag::kShutted)
-			|| IS_SET(GET_OBJ_VAL(parent, 1), EContainerFlag::kLockedUp)) {
+			|| IS_SET(parent->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kShutted)
+			|| IS_SET(parent->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kLockedUp)) {
 			return false;
 		}
 		root = parent;
@@ -721,8 +883,7 @@ void TradeList::send() {
 	ReportSender(d).send(std::make_shared<Notification>(constants::TRADE_VIEW, view));
 }
 
-// Automatic views cover personal bags only. Room containers, clan chests
-// and depots must still pass the access checks of their inspection command.
+// Автоматически обновляем только личные сумки. Доступ к сундукам и хранилищам проверяем при осмотре.
 static void UpdateBags(DescriptorData *descriptor) {
 	auto *viewer = descriptor->character.get();
 	auto &ids = descriptor->msdp_view_ids;
@@ -776,7 +937,7 @@ static void UpdateBags(DescriptorData *descriptor) {
 void UpdateItems(DescriptorData *descriptor) {
 	auto *viewer = descriptor->character.get();
 	auto &ids = descriptor->msdp_view_ids;
-	// CONTAINER_VIEW alone remains an explicit inspection subscription.
+	// Без подписки на инвентарь игрок получает содержимое сумки только при осмотре.
 	const bool bags = descriptor->msdp_subscribed(constants::CONTAINER_VIEW);
 	std::vector<ViewIds::ItemState> current;
 	current.reserve(ids.items.size());
@@ -938,7 +1099,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	}
 	const auto room = viewer->in_room;
 	// Если игрок перестал видеть комнату, очищаем прежние данные у клиента.
-	const bool visible = viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer);
+	const bool visible = CanViewRoom(viewer);
 	auto view = std::make_shared<TableValue>();
 	auto people = std::make_shared<ArrayValue>();
 	auto &tokens = descriptor()->msdp_view_ids;
@@ -951,6 +1112,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	auto door_affects = std::make_shared<TableValue>();
 	auto text = [this](const std::string &str) { return ViewText(descriptor(), str); };
 	ViewField(view, "VISIBLE", visible ? "1" : "0");
+	ViewField(view, "ROOM_ID", VisibleRoomId(viewer));
 	ViewField(view, "NAME", visible && world[room]->name ? text(world[room]->name) : "");
 	ViewField(view, "DESCRIPTION", visible ? text(sight::RoomDescription(viewer)) : "");
 	ViewField(view, "ROOM_AFFECTS", visible ? text(sight::RoomAffectsText(viewer, false)) : "");
@@ -1028,6 +1190,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 											 : ch->race_or_title();
 		ViewField(person, "DESCRIPTION", text(description));
 		ViewField(person, "POSITION", ViewPosition(ch->GetPosition()));
+		ViewField(person, "ACTIVITY", ViewActivity(ch));
 		ViewField(person, "HEALTH", CombatHealth(ch));
 		ViewField(person, "HEALTH_TEXT", text(sight::HealthDescription(ch)));
 		const bool grouped = VisibleGroupMember(viewer, ch);
@@ -1055,7 +1218,35 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	view->add(std::make_shared<Variable>("EXITS", exits));
 	view->add(std::make_shared<Variable>("DOORS", doors));
 	view->add(std::make_shared<Variable>("DOOR_AFFECTS", door_affects));
+	// Сравниваем только видимые поля до добавления REV. У SEND и подписки одна версия.
+	auto &room_state = descriptor()->msdp_room;
+	std::string payload(view->required_size(), '\0');
+	view->serialize(payload.data(), payload.size());
+	if (room_state.payload != payload) {
+		room_state.payload = std::move(payload);
+		++room_state.revision;
+	}
+	if (changes_only_ && room_state.delivered == room_state.revision) {
+		return;
+	}
+	ViewField(view, "REV", std::to_string(room_state.revision));
+	room_state.delivered = room_state.revision;
 	response = std::make_shared<Variable>(constants::ROOM_VIEW, view);
+}
+
+void CombatStateReporter::get(Variable::shared_ptr& response)
+{
+	const auto* viewer = descriptor()->character.get();
+	if (!viewer || descriptor()->state != EConState::kPlaying)
+	{
+		return;
+	}
+	auto state = std::make_shared<TableValue>();
+	const auto id = viewer->GetFightId();
+	ViewField(state, "FIGHT_ID", id == 0 ? "" : std::to_string(id));
+	ViewField(state, "ACTIVE", viewer->GetEnemy() ? "1" : "0");
+	ViewField(state, "TARGET_ID", RoomCharacterId(descriptor(), viewer->GetEnemy()));
+	response = std::make_shared<Variable>(constants::COMBAT_STATE, state);
 }
 
 void GoldReporter::get(Variable::shared_ptr &response) {
@@ -1256,6 +1447,10 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 		return;
 	}
 	const auto member = std::make_shared<TableValue>();
+	const auto member_id = RoomCharacterId(descriptor(), character);
+	const bool shows_target = !member_id.empty() && (character == ch || character->GetPosition() == EPosition::kFight);
+	ViewField(member, "MEMBER_ID", member_id);
+	ViewField(member, "TARGET_ID", shows_target ? RoomCharacterId(descriptor(), character->GetEnemy()) : "");
 
 	char buffer[kMaxInputLength] = {0};
 	descriptor()->string_to_client_encoding(GET_NAME(character), buffer);
@@ -1290,7 +1485,7 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 	if (AFF_FLAGGED(character, EAffect::kSingleLight)
 		|| AFF_FLAGGED(character, EAffect::kHolyLight)
 		|| (GET_EQ(character, EEquipPos::kLight)
-			&& GET_OBJ_VAL(GET_EQ(character, EEquipPos::kLight), 2))) {
+			&& GET_EQ(character, EEquipPos::kLight)->GetValue(ObjVal::EValueKey::kBurnHours))) {
 		affects += "С";
 	}
 
@@ -1347,6 +1542,8 @@ void GroupReporter::get(Variable::shared_ptr &response) {
 	/*
 	format: array of tables of
 	{
+	"MEMBER_ID" : <номер участника в комнате>;
+	"TARGET_ID" : <номер видимой цели>;
 	"NAME" : <name>;
 	"HEALTH" : <hit_percent>;
 	"MOVE" : <move_percent>;
@@ -1357,6 +1554,7 @@ void GroupReporter::get(Variable::shared_ptr &response) {
 	"POSITION" : <position>
 	}
 	*/
+	RoomDarknessScope darkness;
 	const auto group_descriptor = std::make_shared<ArrayValue>();
 	const auto ch = descriptor()->character.get();
 	// issue #3586: не раскрывать группу того, за кем персонаж просто следует.

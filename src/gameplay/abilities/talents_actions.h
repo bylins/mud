@@ -411,9 +411,9 @@ struct Material {
 	static constexpr int kCostNone = 0;
 	// Destroy the matched item in this single cast regardless of its remaining charges.
 	static constexpr int kCostConsumeWhole = -1;
-	// Charge cost per cast (cost="N" on <material>), applied to each matched item's m_vals[2] -- the
-	// "charges remaining" field of magic ingredients. A positive cost is subtracted and the item is
-	// destroyed when val[2] < 1; kCostNone and kCostConsumeWhole are the special values above.
+	// Charge cost per cast (cost="N" on <material>), applied to each matched item's INGREDIENT_USES --
+	// the "uses remaining" of magic ingredients. A positive cost is subtracted and the item is
+	// destroyed when fewer than 1 is left; kCostNone and kCostConsumeWhole are the special values above.
 	int cost{1};
 };
 

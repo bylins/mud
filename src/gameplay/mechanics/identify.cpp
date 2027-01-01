@@ -71,9 +71,9 @@ std::string GetBookContents(const CObjectPrototype *obj, CharData *ch) {
 	if (!obj || obj->get_type() != EObjType::kBook) {
 		return "";
 	}
-	switch (GET_OBJ_VAL(obj, 0)) {
+	switch (obj->GetValue(ObjVal::EValueKey::kBookKind)) {
 		case EBook::kSpell: {
-			const auto spell_id = static_cast<ESpell>(GET_OBJ_VAL(obj, 1));
+			const auto spell_id = static_cast<ESpell>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast) {
 				return "";
 			}
@@ -82,7 +82,7 @@ std::string GetBookContents(const CObjectPrototype *obj, CharData *ch) {
 							   MUD::Spell(spell_id).GetName(), UnavailableTail(unavailable));
 		}
 		case EBook::kSkill: {
-			const auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(obj, 1));
+			const auto skill_id = static_cast<ESkill>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (MUD::Skills().IsInvalid(skill_id)) {
 				return "";
 			}
@@ -91,21 +91,21 @@ std::string GetBookContents(const CObjectPrototype *obj, CharData *ch) {
 							   MUD::Skill(skill_id).GetName(), UnavailableTail(unavailable));
 		}
 		case EBook::kSkillUpgrade: {
-			const auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(obj, 1));
+			const auto skill_id = static_cast<ESkill>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (MUD::Skills().IsInvalid(skill_id)) {
 				return "";
 			}
 			const bool unavailable = ch && MUD::Class(ch->GetClass()).skills.IsUnavailable(skill_id);
-			if (GET_OBJ_VAL(obj, 3) > 0) {
+			if (obj->GetValue(ObjVal::EValueKey::kBookSkillCap) > 0) {
 				return fmt::format("повышает умение            : \"{}\" (максимум {}){}",
-								   MUD::Skill(skill_id).GetName(), GET_OBJ_VAL(obj, 3),
+								   MUD::Skill(skill_id).GetName(), obj->GetValue(ObjVal::EValueKey::kBookSkillCap),
 								   UnavailableTail(unavailable));
 			}
 			return fmt::format("повышает умение            : \"{}\" (не больше максимума текущего перевоплощения){}",
 							   MUD::Skill(skill_id).GetName(), UnavailableTail(unavailable));
 		}
 		case EBook::kReceipt: {
-			const int recipe = im_get_recipe(GET_OBJ_VAL(obj, 1));
+			const int recipe = im_get_recipe(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (recipe < 0) {
 				return "";
 			}
@@ -115,7 +115,7 @@ std::string GetBookContents(const CObjectPrototype *obj, CharData *ch) {
 							   imrecipes[recipe].name, UnavailableTail(unavailable));
 		}
 		case EBook::kFeat: {
-			const auto feat_id = static_cast<EFeat>(GET_OBJ_VAL(obj, 1));
+			const auto feat_id = static_cast<EFeat>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (!MUD::Feat(feat_id).IsValid()) {
 				return "";
 			}
@@ -138,9 +138,9 @@ std::string GetBookLearnLevel(const CObjectPrototype *obj, CharData *ch) {
 		return "";
 	}
 	static const char *kNever = "--";
-	switch (GET_OBJ_VAL(obj, 0)) {
+	switch (obj->GetValue(ObjVal::EValueKey::kBookKind)) {
 		case EBook::kSpell: {
-			const auto spell_id = static_cast<ESpell>(GET_OBJ_VAL(obj, 1));
+			const auto spell_id = static_cast<ESpell>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (spell_id < ESpell::kFirst || spell_id > ESpell::kLast) {
 				return "";
 			}
@@ -148,11 +148,11 @@ std::string GetBookLearnLevel(const CObjectPrototype *obj, CharData *ch) {
 				return fmt::format("уровень изучения (для вас) : {}", kNever);
 			}
 			return fmt::format("уровень изучения (для вас) : {}",
-							   CalcMinSpellLvl(ch, spell_id, GET_OBJ_VAL(obj, 2)));
+							   CalcMinSpellLvl(ch, spell_id, obj->GetValue(ObjVal::EValueKey::kBookLevel)));
 		}
 		case EBook::kSkill:
 		case EBook::kSkillUpgrade: {
-			const auto skill_id = static_cast<ESkill>(GET_OBJ_VAL(obj, 1));
+			const auto skill_id = static_cast<ESkill>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (MUD::Skills().IsInvalid(skill_id)) {
 				return "";
 			}
@@ -160,10 +160,10 @@ std::string GetBookLearnLevel(const CObjectPrototype *obj, CharData *ch) {
 				return fmt::format("уровень изучения (для вас) : {}", kNever);
 			}
 			return fmt::format("уровень изучения (для вас) : {}",
-							   GetSkillMinLevel(ch, skill_id, GET_OBJ_VAL(obj, 2)));
+							   GetSkillMinLevel(ch, skill_id, obj->GetValue(ObjVal::EValueKey::kBookLevel)));
 		}
 		case EBook::kReceipt: {
-			const int recipe = im_get_recipe(GET_OBJ_VAL(obj, 1));
+			const int recipe = im_get_recipe(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (recipe < 0) {
 				return "";
 			}
@@ -173,10 +173,10 @@ std::string GetBookLearnLevel(const CObjectPrototype *obj, CharData *ch) {
 				return fmt::format("уровень изучения (количество ремортов) : {} (--)", kNever);
 			}
 			return fmt::format("уровень изучения (количество ремортов) : {} ({})",
-							   std::max(GET_OBJ_VAL(obj, 2), req->level), req->remort);
+							   std::max(obj->GetValue(ObjVal::EValueKey::kBookLevel), req->level), req->remort);
 		}
 		case EBook::kFeat: {
-			const auto feat_id = static_cast<EFeat>(GET_OBJ_VAL(obj, 1));
+			const auto feat_id = static_cast<EFeat>(obj->GetValue(ObjVal::EValueKey::kBookContent));
 			if (!MUD::Feat(feat_id).IsValid()) {
 				return "";
 			}
@@ -217,8 +217,8 @@ switch (obj->get_type()) {
 		SendMsgToChar(line, ch);
 		break;
 
-	case EObjType::kWeapon: drndice = GET_OBJ_VAL(obj, 1);
-		drsdice = GET_OBJ_VAL(obj, 2);
+	case EObjType::kWeapon: drndice = obj->GetValue(ObjVal::EValueKey::kDiceCount);
+		drsdice = obj->GetValue(ObjVal::EValueKey::kDiceSides);
 		line = fmt::format("Наносимые повреждения '{}D{}'", drndice, drsdice);
 		line += fmt::format(" среднее {:.1f}.\r\n", ((drsdice + 1) * drndice / 2.0));
 		SendMsgToChar(line, ch);
@@ -227,8 +227,8 @@ switch (obj->get_type()) {
 	case EObjType::kArmor:
 	case EObjType::kLightArmor:
 	case EObjType::kMediumArmor:
-	case EObjType::kHeavyArmor: drndice = GET_OBJ_VAL(obj, 0);
-		drsdice = GET_OBJ_VAL(obj, 1);
+	case EObjType::kHeavyArmor: drndice = obj->GetValue(ObjVal::EValueKey::kArmorClass);
+		drsdice = obj->GetValue(ObjVal::EValueKey::kArmour);
 		SendMsgToChar(fmt::format("защита (AC) : {}\r\n", drndice), ch);
 		SendMsgToChar(fmt::format("броня       : {}\r\n", drsdice), ch);
 		break;
@@ -242,9 +242,10 @@ switch (obj->get_type()) {
 			// Пустая строка значит одно из двух: тип книги вне списка либо содержимое битое
 			// (заклинание с номером 0, рецепт, которого нет в таблице). Раньше про первое
 			// говорили игроку, а про второе молча писали в syslog -- и то, и другое нужно.
-			const int book_type = GET_OBJ_VAL(obj, 0);
+			const int book_type = obj->GetValue(ObjVal::EValueKey::kBookKind);
 			const bool known_type = book_type >= EBook::kSpell && book_type <= EBook::kFeat;
-			log("SYSERR: broken book #%d: type=%d val1=%d", GET_OBJ_VNUM(obj), book_type, GET_OBJ_VAL(obj, 1));
+			log("SYSERR: broken book #%d: type=%d content=%d", GET_OBJ_VNUM(obj), book_type,
+				obj->GetValue(ObjVal::EValueKey::kBookContent));
 			SendMsgToChar(kColorBoldRed, ch);
 			SendMsgToChar(known_type ? "СОДЕРЖИМОЕ КНИГИ НЕ ОПРЕДЕЛЕНО - сообщите Богам\r\n"
 									 : "НЕВЕРНО УКАЗАН ТИП КНИГИ - сообщите Богам\r\n", ch);
@@ -263,35 +264,35 @@ switch (obj->get_type()) {
 		SendMsgToChar(sprintbit(obj->get_spec_param(), ingradient_bits) + "\r\n", ch);
 
 		if (IS_SET(obj->get_spec_param(), kItemCheckUses)) {
-			SendMsgToChar(fmt::format("можно применить {} раз\r\n", GET_OBJ_VAL(obj, 2)), ch);
+			SendMsgToChar(fmt::format("можно применить {} раз\r\n", obj->GetValue(ObjVal::EValueKey::kIngredientUses)), ch);
 		}
 
 		if (IS_SET(obj->get_spec_param(), kItemCheckLag)) {
-			line = fmt::format("можно применить 1 раз в {} сек", (i = GET_OBJ_VAL(obj, 0) & 0xFF));
-			if (GET_OBJ_VAL(obj, 3) == 0 || GET_OBJ_VAL(obj, 3) + i < time(nullptr)) {
+			line = fmt::format("можно применить 1 раз в {} сек", (i = obj->GetValue(ObjVal::EValueKey::kIngredientDelay)));
+			if (obj->GetValue(ObjVal::EValueKey::kIngredientLastUse) == 0 || obj->GetValue(ObjVal::EValueKey::kIngredientLastUse) + i < time(nullptr)) {
 				line += "(можно применять).\r\n";
 			} else {
-				li = GET_OBJ_VAL(obj, 3) + i - time(nullptr);
+				li = obj->GetValue(ObjVal::EValueKey::kIngredientLastUse) + i - time(nullptr);
 				line += fmt::format("(осталось {} сек).\r\n", li);
 			}
 			SendMsgToChar(line, ch);
 		}
 
 		if (IS_SET(obj->get_spec_param(), kItemCheckLevel)) {
-			SendMsgToChar(fmt::format("можно применить с {} уровня.\r\n", (GET_OBJ_VAL(obj, 0) >> 8) & 0x1F), ch);
+			SendMsgToChar(fmt::format("можно применить с {} уровня.\r\n", obj->GetValue(ObjVal::EValueKey::kIngredientLevel)), ch);
 		}
 
-		if ((i = GetObjRnum(GET_OBJ_VAL(obj, 1))) >= 0) {
+		if ((i = GetObjRnum(obj->GetValue(ObjVal::EValueKey::kIngredientProto))) >= 0) {
 			SendMsgToChar(fmt::format("прототип {}{}{}.\r\n", kColorBoldCyn, obj_proto[i]->get_PName(grammar::ECase::kNom), kColorNrm), ch);
 		}
 		break;
 
 	case EObjType::kMagicComponent:
-		for (j = 0; imtypes[j].id != GET_OBJ_VAL(obj, IM_TYPE_SLOT) && j <= top_imtypes;) {
+		for (j = 0; imtypes[j].id != obj->GetValue(ObjVal::EValueKey::kComponentType) && j <= top_imtypes;) {
 			j++;
 		}
 		SendMsgToChar(fmt::format("Это ингредиент вида '{}{}{}'\r\n", kColorCyn, imtypes[j].name, kColorNrm), ch);
-		i = GET_OBJ_VAL(obj, IM_POWER_SLOT);
+		i = obj->GetValue(ObjVal::EValueKey::kComponentPower);
 		if (i > 45) { // тут явно опечатка была, кроме того у нас мобы и выше 40лвл
 			SendMsgToChar("Вы не в состоянии определить качество этого ингредиента.\r\n", ch);
 		} else {
@@ -316,7 +317,7 @@ switch (obj->get_type()) {
 		break;
 
 		//Информация о контейнерах (Купала)
-	case EObjType::kContainer: line = fmt::format("Максимально вместимый вес: {}.\r\n", GET_OBJ_VAL(obj, 0));
+	case EObjType::kContainer: line = fmt::format("Максимально вместимый вес: {}.\r\n", obj->GetValue(ObjVal::EValueKey::kCarryWeight));
 		SendMsgToChar(line, ch);
 		break;
 
@@ -325,9 +326,9 @@ switch (obj->get_type()) {
 		break;
 
 	case EObjType::kMoney: {
-		// Номинал -- внум валюты в values[1]. Валюту берём так же, как подбор (do_get): если
+		// Номинал -- внум валюты в ключе CURRENCY. Валюту берём так же, как подбор (do_get): если
 		// такой валюты нет, сумма зачисляется кунами -- значит, и показываем куны (#4296).
-		const int amount = GET_OBJ_VAL(obj, 0);
+		const int amount = obj->GetValue(ObjVal::EValueKey::kMoneyAmount);
 		const auto &currency = currencies::MoneyObjCurrency(*obj);
 		SendMsgToChar(fmt::format("Сумма: {}{} {}{}.\r\n", kColorBoldCyn, amount,
 								  currency.GetNameWithAmount(amount, grammar::ECase::kNom), kColorNrm), ch);
@@ -335,9 +336,12 @@ switch (obj->get_type()) {
 	}
 
 	case EObjType::kMagicArrow:
-	case EObjType::kMagicContaner: line = fmt::format("Может вместить стрел: {}.\r\n", GET_OBJ_VAL(obj, 1));
-		SendMsgToChar(fmt::format("Осталось стрел: {}{}&n.\r\n", GET_OBJ_VAL(obj, 2) > 3 ? "&G" : "&R", GET_OBJ_VAL(obj, 2)), ch);
+	case EObjType::kMagicContaner: {
+		SendMsgToChar(fmt::format("Может вместить стрел: {}.\r\n", obj->GetValue(ObjVal::EValueKey::kArrowCapacity)), ch);
+		const int arrows = obj->GetValue(ObjVal::EValueKey::kArrowCount);
+		SendMsgToChar(fmt::format("Осталось стрел: {}{}&n.\r\n", arrows > 3 ? "&G" : "&R", arrows), ch);
 		break;
+	}
 
 	default: break;
 } // switch
@@ -481,15 +485,16 @@ void MortShowObjValues(const ObjData *obj, CharData *ch, int fullness) {
 		}
 	}
 
+	const int enchant_weight = obj->GetValue(ObjVal::EValueKey::kEnchantWeight);
 	if (obj->get_type() == EObjType::kEnchant
-		&& GET_OBJ_VAL(obj, 0) != 0) {
+		&& enchant_weight != 0) {
 		if (!found) {
 			SendMsgToChar("Дополнительные свойства :\r\n", ch);
 			found = true;
 		}
 		SendMsgToChar(ch, "%s   %s вес предмета на %d%s\r\n", kColorCyn,
-					  GET_OBJ_VAL(obj, 0) > 0 ? "увеличивает" : "уменьшает",
-					  abs(GET_OBJ_VAL(obj, 0)), kColorNrm);
+					  enchant_weight > 0 ? "увеличивает" : "уменьшает",
+					  abs(enchant_weight), kColorNrm);
 	}
 
 	if (obj->has_skills()) {

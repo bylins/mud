@@ -30,7 +30,7 @@ std::string Key(std::string name) {
 }
 
 bool Closed(ObjData *bag) {
-	return IS_SET(GET_OBJ_VAL(bag, 1), EContainerFlag::kShutted);
+	return IS_SET(bag->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kShutted);
 }
 
 struct Match {
@@ -143,7 +143,7 @@ void SetMode(CharData *ch, std::string label) {
 		return;
 	}
 	auto found = Find(ch, pc.auto_bag_label);
-	if (found.state == State::kReady && found.bag->get_weight() >= GET_OBJ_VAL(found.bag, 0)) {
+	if (found.state == State::kReady && found.bag->get_weight() >= found.bag->GetValue(ObjVal::EValueKey::kCarryWeight)) {
 		found.state = State::kFull;
 	}
 	pc.auto_bag_state = found.state;

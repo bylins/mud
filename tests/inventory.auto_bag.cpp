@@ -27,7 +27,7 @@ class AutoBagTest : public ::testing::Test {
 		for (auto *obj : {&bag, &spare}) {
 			obj->set_rnum(911050);
 			obj->set_type(EObjType::kContainer);
-			obj->set_val(0, 10);
+			obj->SetValue(ObjVal::EValueKey::kCarryWeight, 10);
 			obj->set_weight(2);
 			obj->set_aliases("сумка");
 			obj->set_carried_by(&player);
@@ -103,7 +103,7 @@ TEST_F(AutoBagTest, ExactPersonalLabelWinsEvenWhenSeenLastOrClosed) {
 	bag.set_next_content(&spare);
 	Mark(spare, "Моя сумка");
 	EXPECT_EQ(&spare, auto_bag::FindOpenBag(&player, "моя.сумка"));
-	spare.set_val(1, EContainerFlag::kShutted);
+	spare.SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kShutted);
 	EXPECT_EQ(Pickup::kInventory, Attempt());
 	EXPECT_EQ(State::kClosed, player.player_specials->auto_bag_state);
 	EXPECT_EQ(nullptr, auto_bag::FindOpenBag(&player, "моя.сумка"));
@@ -129,7 +129,7 @@ TEST_F(AutoBagTest, AmbiguousOrClosedNeverSelectsAnotherBag) {
 	EXPECT_EQ(State::kAmbiguous, player.player_specials->auto_bag_state);
 	EXPECT_EQ(nullptr, auto_bag::FindOpenBag(&player, "моя.сумка"));
 	bag.set_next_content(nullptr);
-	bag.set_val(1, EContainerFlag::kShutted);
+	bag.SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kShutted);
 	EXPECT_EQ(Pickup::kInventory, Attempt());
 	EXPECT_EQ(State::kClosed, player.player_specials->auto_bag_state);
 	EXPECT_EQ(Pickup::kDenied, Attempt("моя.сумка"));

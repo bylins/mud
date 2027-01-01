@@ -924,7 +924,7 @@
     - kCommand
   script: |-2
     osend %actor% cmd:%cmd%, arg.car:%arg.car%
-    osend %actor% arg.words:%arg.words%, val0:%self.val0%
+    osend %actor% arg.words:%arg.words%
     osend %actor% words(1):%arg.words(1)%, words(2):%arg.words(2)%, words(3):%arg.words(3)%, words(4):%arg.words(4)%.
     if !(%arg.car% == чарка)
       osend %actor% Что же вы хотите распить?!

@@ -121,10 +121,21 @@ struct DescriptorData {
 	void msdp_report(const std::string &name);
 	void msdp_report_changed_vars();
 	void msdp_update_room_view();
+	void msdp_update_combat();
+	std::string msdp_last_combat;
+	std::string msdp_last_group;
 	void msdp_update_items();
 	bool msdp_enabled() const { return m_msdp_support; }
 	msdp::CharacterViewLimit msdp_character_view_limit;
 	mutable msdp::ViewIds msdp_view_ids;
+	struct RoomSnapshot {
+		std::string payload;
+		std::uint64_t revision{};
+		std::uint64_t delivered{};
+	};
+	mutable RoomSnapshot msdp_room;
+	std::uint64_t msdp_event_id{};
+	std::uint64_t msdp_event_seq{};
 	msdp::TradeViews msdp_trade;
 
 	void string_to_client_encoding(const char *in_str, char *out_str) const;
@@ -160,6 +171,12 @@ struct DescriptorData {
 	// первыми, когда сокет снова готов. При включённом MCCP тут лежат УЖЕ СЖАТЫЕ байты --
 	// пересжать их нельзя, поток deflate продолжается с того места, где остановился.
 	std::string pending_output;
+	// До конца такта копим текст и пакеты MSDP вместе, чтобы сжать их за один проход.
+	std::string mccp_output;
+	bool HasOutputTail() const
+	{
+		return !pending_output.empty() || !mccp_output.empty();
+	}
 	struct iosystem::TextBlocksQueue input;            // q of unprocessed input     //
 
 	std::shared_ptr<CharData> character;    // linked to char       //
@@ -206,7 +223,7 @@ struct DescriptorData {
 
  private:
 	bool m_msdp_support;
-	std::string m_msdp_last_room_view;
+
 	std::unordered_set<std::string> m_msdp_requested_report;
 	int m_msdp_last_max_hit, m_msdp_last_max_move;
 };

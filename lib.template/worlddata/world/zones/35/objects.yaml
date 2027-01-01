@@ -13,11 +13,6 @@
   short_desc: Темный меч с зеркальной кромкой валяется тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 7  # не используется
-    - 7  # число бросков кубика
-    - 6  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 25
   cost: 3000
   rent_off: 1000
@@ -46,6 +41,10 @@
       modifier: 2
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 7  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #3501
 1:
@@ -60,11 +59,6 @@
   short_desc: Пиратский флаг развивается тут.
   type: kWeapon
   material: 14  # ТКАНЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 3  # граней кубика
-    - 2  # тип атаки: хлестнул
   weight: 7
   cost: 1000
   rent_off: 1000
@@ -91,6 +85,10 @@
       modifier: 20
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ATTACK_TYPE: 2  # тип атаки: хлестнул
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3502
 2:
@@ -105,11 +103,6 @@
   short_desc: Острый нож со сверкающим клинком воткнут тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 5  # граней кубика
-    - 0  # тип атаки: ударил
   weight: 13
   cost: 2000
   rent_off: 200
@@ -141,6 +134,9 @@
       modifier: 2
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3503
 3:
@@ -155,11 +151,6 @@
   short_desc: Стеклянная жаба на шелковой веревке валяется тут.
   type: kArmor
   material: 11  # СТЕКЛО
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 500
@@ -185,6 +176,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3504
 4:
@@ -199,11 +193,6 @@
   short_desc: Тяжелые снегоступы валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 36
   cost: 1000
   rent_off: 500
@@ -227,6 +216,9 @@
       modifier: -10
     - location: 24  # стойкость
       modifier: -10
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3505
 5:
@@ -241,11 +233,6 @@
   short_desc: Огарок волшебной свечи валяется тут.
   type: kLightSource
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0  # длительность горения (0=погасла, -1=вечный)
-    - 0
   weight: 3
   cost: 200
   rent_off: 100
@@ -286,11 +273,6 @@
   short_desc: Браслет магии воздуха валяется тут.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 3000
   rent_off: 1500
@@ -315,6 +297,9 @@
   skills:
     - skill_id: 182  # магия воздуха
       value: 5
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3507
 7:
@@ -329,11 +314,6 @@
   short_desc: Посох магии огня пылает ярким пламенем.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 6  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 15
   cost: 3000
   rent_off: 1000
@@ -363,6 +343,10 @@
   skills:
     - skill_id: 183  # магия огня
       value: 5
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #3508
 8:
@@ -425,11 +409,6 @@
   short_desc: Перчатки магии земли валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 1000
@@ -457,6 +436,9 @@
   skills:
     - skill_id: 185  # магия земли
       value: 5
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3510
 10:
@@ -471,11 +453,6 @@
   short_desc: Перстень магии света блестит под ногами.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 2000
   rent_off: 500
@@ -502,6 +479,9 @@
   skills:
     - skill_id: 186  # магия света
       value: 5
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3511
 11:
@@ -516,11 +496,6 @@
   short_desc: Бусы магии тьмы валяются тут.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 3000
   rent_off: 1000
@@ -548,6 +523,9 @@
   skills:
     - skill_id: 187  # магия тьмы
       value: 5
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3512
 12:
@@ -562,11 +540,6 @@
   short_desc: Белая повязка магии разума валяется тут.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 3000
   rent_off: 1000
@@ -596,6 +569,9 @@
   skills:
     - skill_id: 188  # магия разума
       value: 5
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3513
 13:
@@ -610,11 +586,6 @@
   short_desc: Черные кулаки валяются тут.
   type: kArmor
   material: 12  # КАМЕНЬ
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 3000
   rent_off: 1000
@@ -641,6 +612,9 @@
       modifier: 2
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3514
 14:
@@ -655,11 +629,6 @@
   short_desc: Темный серп валяется тут.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 5  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 13
   cost: 1000
   rent_off: 500
@@ -689,6 +658,10 @@
       modifier: 5
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3515
 15:
@@ -703,11 +676,6 @@
   short_desc: 'Огромный колун "крушитель голов" валяется тут.'
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 9  # число бросков кубика
-    - 7  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 43
   cost: 3000
   rent_off: 1200
@@ -737,6 +705,10 @@
       modifier: 4
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 9  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3516
 16:
@@ -751,11 +723,6 @@
   short_desc: Острый топор опытного палача валяется тут.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 29
   cost: 2000
   rent_off: 1200
@@ -790,6 +757,10 @@
       modifier: 2
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3517
 17:
@@ -804,11 +775,6 @@
   short_desc: Защитный панцирь доблестного воина валяется тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 6  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 2000
   rent_off: 1000
@@ -838,6 +804,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3518
 18:
@@ -852,11 +821,6 @@
   short_desc: Жаростойкие рукава кузнеца валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 1000
   rent_off: 500
@@ -886,6 +850,9 @@
       modifier: 5
     - location: 44  # поглощение
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3519
 19:
@@ -900,11 +867,6 @@
   short_desc: Маска из сушеной тыквы валяется тут.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 100
   rent_off: 100
@@ -926,6 +888,9 @@
       modifier: 1
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3520
 20:
@@ -940,11 +905,6 @@
   short_desc: Клыки свирепого волка на бронзовой цепочке валяются тут.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 2  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 300
   rent_off: 300
@@ -970,6 +930,9 @@
       modifier: 5
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3521
 21:
@@ -984,11 +947,6 @@
   short_desc: '&RСвернутая в кольцо бронзовая змейка лежит тут.&n'
   type: kArmor
   material: 2  # БРОНЗА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 300
   rent_off: 300
@@ -1013,6 +971,9 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3522
 22:
@@ -1027,11 +988,6 @@
   short_desc: Светящийся жук ползает тут.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 100
@@ -1058,6 +1014,9 @@
       modifier: -5
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3523
 23:
@@ -1072,11 +1031,6 @@
   short_desc: Засохший лист подорожника валяется тут.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 50
@@ -1099,6 +1053,9 @@
       modifier: 25
     - location: 26  # восст.энергии
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3524
 24:
@@ -1113,11 +1070,6 @@
   short_desc: Выцветшая на солнце куртка валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 7  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 1000
   rent_off: 300
@@ -1143,6 +1095,9 @@
       modifier: 10
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #3525
 25:
@@ -1157,11 +1112,6 @@
   short_desc: Выцветший на солнце плащ валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 6
   cost: 1000
   rent_off: 300
@@ -1187,6 +1137,9 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 30
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3526
 26:
@@ -1201,11 +1154,6 @@
   short_desc: Выцветшая на солнце шапка валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 300
@@ -1231,6 +1179,9 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3527
 27:
@@ -1245,11 +1196,6 @@
   short_desc: Выцветшие на солнце рукава валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 300
@@ -1275,6 +1221,9 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3528
 28:
@@ -1289,11 +1238,6 @@
   short_desc: Выцветшие на солнце перчатки валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 300
@@ -1319,6 +1263,9 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3529
 29:
@@ -1333,11 +1280,6 @@
   short_desc: Выцветший на солнце пояс валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 300
@@ -1363,6 +1305,9 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3530
 30:
@@ -1377,11 +1322,6 @@
   short_desc: Выцветшие на солнце ботинки стоят тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 34
   cost: 1000
   rent_off: 300
@@ -1409,6 +1349,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3531
 31:
@@ -1423,11 +1366,6 @@
   short_desc: Выцветшие на солнце штаны валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 300
@@ -1452,6 +1390,9 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3532
 32:
@@ -1466,11 +1407,6 @@
   short_desc: Куртка Бесстрашного воина валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 300
@@ -1500,6 +1436,9 @@
       modifier: -6
     - location: 42  # инициатива
       modifier: 6
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3533
 33:
@@ -1514,11 +1453,6 @@
   short_desc: Плащ бесстрашного воина валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 1000
   rent_off: 300
@@ -1546,6 +1480,9 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3534
 34:
@@ -1560,11 +1497,6 @@
   short_desc: Шапка бесстрашного воина лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 300
@@ -1590,6 +1522,9 @@
       modifier: 2
     - location: 44  # поглощение
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3535
 35:
@@ -1604,11 +1539,6 @@
   short_desc: Рукава бесстрашного воина валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 300
@@ -1635,6 +1565,9 @@
       modifier: 2
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3536
 36:
@@ -1649,11 +1582,6 @@
   short_desc: Перчатки бесстрашного воина валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 11
   cost: 1000
   rent_off: 300
@@ -1683,6 +1611,9 @@
       modifier: 5
     - location: 2  # ловкость
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3537
 37:
@@ -1697,11 +1628,6 @@
   short_desc: Пояс бесстрашного воина валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 1000
   rent_off: 300
@@ -1730,6 +1656,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3538
 38:
@@ -1744,11 +1673,6 @@
   short_desc: Сапоги бесстрашного воина стоят тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 32
   cost: 1000
   rent_off: 300
@@ -1775,6 +1699,9 @@
       modifier: 2
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3539
 39:
@@ -1789,11 +1716,6 @@
   short_desc: Штаны бесстрашного воина валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 300
@@ -1818,6 +1740,9 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3540
 40:
@@ -1832,11 +1757,6 @@
   short_desc: Сапоги беглеца стоят тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 500
   rent_off: 200
@@ -1859,6 +1779,9 @@
       modifier: 50
     - location: 26  # восст.энергии
       modifier: 40
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3541
 41:
@@ -1873,11 +1796,6 @@
   short_desc: 'Меч "свист ветра" воткнут тут.'
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 6  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 20
   cost: 1000
   rent_off: 500
@@ -1906,6 +1824,10 @@
       modifier: 2
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #3542
 42:
@@ -1920,11 +1842,6 @@
   short_desc: Нож скотобойца блестит под ногами.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 5  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 10
   cost: 1000
   rent_off: 300
@@ -1953,6 +1870,10 @@
       modifier: 3
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3543
 43:
@@ -1967,11 +1888,6 @@
   short_desc: Щит ловкого гридня валяется тут.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 4  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 27
   cost: 1000
   rent_off: 300
@@ -1995,6 +1911,9 @@
       modifier: -10
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3544
 44:
@@ -2009,11 +1928,6 @@
   short_desc: Трофейный топор жестокой битвы валяется тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 20
   cost: 1000
   rent_off: 300
@@ -2043,6 +1957,10 @@
       modifier: 3
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3545
 45:
@@ -2057,11 +1975,6 @@
   short_desc: Темный кокон валяется тут.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 7  # изменяет AC
-    - 11  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 300
@@ -2096,6 +2009,9 @@
       modifier: 3
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 11  # изменяет броню
 
 # Object #3546
 46:
@@ -2110,11 +2026,6 @@
   short_desc: Резной браслет из дерева жизни валяется тут.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 2  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 300
@@ -2138,6 +2049,9 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 30
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3547
 47:
@@ -2152,11 +2066,6 @@
   short_desc: Резное кольцо из дерева жизни валяется тут.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 300
@@ -2175,6 +2084,9 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3548
 48:
@@ -2189,11 +2101,6 @@
   short_desc: Резной амулет из дерева жизни валяется тут.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 300
@@ -2217,6 +2124,9 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3549
 49:
@@ -2231,11 +2141,6 @@
   short_desc: Трость из красного дерева с золотым орнаментом валяется тут.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 4  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 6
   cost: 1000
   rent_off: 300
@@ -2260,6 +2165,10 @@
       modifier: 10
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #3550
 50:
@@ -2274,11 +2183,6 @@
   short_desc: Грубо заточенный клинок валяется тут.
   type: kWeapon
   material: 4  # СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 5  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 6
   cost: 200
   rent_off: 100
@@ -2309,6 +2213,10 @@
       modifier: 4
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3551
 51:
@@ -2323,11 +2231,6 @@
   short_desc: 'Кольцо "отражение души" валяется тут.'
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 3000
   rent_off: 3000
@@ -2351,6 +2254,9 @@
       modifier: 30
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3552
 52:
@@ -2365,11 +2271,6 @@
   short_desc: Тяжелый эсток с ребром жесткости валяется тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 7  # число бросков кубика
-    - 8  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 30
   cost: 1000
   rent_off: 300
@@ -2402,6 +2303,10 @@
       modifier: -5
     - location: 24  # стойкость
       modifier: -5
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 7  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #3553
 53:
@@ -2416,11 +2321,6 @@
   short_desc: Старый наджак валяется тут.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 20
   cost: 500
   rent_off: 200
@@ -2450,6 +2350,10 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 30
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3554
 54:
@@ -2464,11 +2368,6 @@
   short_desc: Череп жадного купца валяется тут.
   type: kLightSource
   material: 13  # КОСТЬ
-  values:
-    - 0
-    - 0
-    - -1  # длительность горения (0=погасла, -1=вечный)
-    - 0
   weight: 4
   cost: 1000
   rent_off: 1000
@@ -2490,6 +2389,8 @@
       modifier: 5
     - location: 12  # запоминание
       modifier: 30
+  extra_values:
+    BURN_HOURS: -1  # вечный
 
 # Object #3555
 55:
@@ -2504,11 +2405,6 @@
   short_desc: Щит из толстой шкуры дракона валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 7  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 1000
   rent_off: 1000
@@ -2533,6 +2429,9 @@
       modifier: 30
     - location: 40  # успех.колдовства
       modifier: 7
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3556
 56:
@@ -2547,11 +2446,6 @@
   short_desc: Клеймо дурака валяется тут.
   type: kArmor
   material: 2  # БРОНЗА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 500
   rent_off: 200
@@ -2573,6 +2467,9 @@
       modifier: 2
     - location: 40  # успех.колдовства
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3557
 57:
@@ -2587,11 +2484,6 @@
   short_desc: Кожаная шляпа валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 7  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 300
   rent_off: 100
@@ -2619,6 +2511,9 @@
       modifier: 2
     - location: 13  # макс.жизнь
       modifier: 30
+  extra_values:
+    ARMOR_CLASS: 7  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #3558
 58:
@@ -2633,11 +2528,6 @@
   short_desc: Кушак из красного шелка валяется тут.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 300
   rent_off: 150
@@ -2662,6 +2552,9 @@
       modifier: 6
     - location: 12  # запоминание
       modifier: 29
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3559
 59:
@@ -2676,11 +2569,6 @@
   short_desc: Перчатки со стальными когтями валяются тут.
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 4  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 11
   cost: 500
   rent_off: 300
@@ -2701,6 +2589,9 @@
       modifier: 5
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3560
 60:
@@ -2715,11 +2606,6 @@
   short_desc: Защитный плащ из черной чешуи валяется тут.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 6  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 3000
   rent_off: 3000
@@ -2743,6 +2629,9 @@
       modifier: 3
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3561
 61:
@@ -2757,11 +2646,6 @@
   short_desc: Обожженая бамбуковая трость воляется тут
   type: kWeapon
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 3  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 7
   cost: 300
   rent_off: 300
@@ -2785,6 +2669,10 @@
       modifier: 8
     - location: 12  # запоминание
       modifier: 30
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3562
 62:
@@ -2799,11 +2687,6 @@
   short_desc: Зеленый лист волшебного дерева сохнет у Ваших ног.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 300
   rent_off: 300
@@ -2824,6 +2707,9 @@
       modifier: 30
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3563
 63:
@@ -2838,11 +2724,6 @@
   short_desc: Золотая нитка валяется тут.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 1000
   rent_off: 500
@@ -2863,6 +2744,9 @@
       modifier: 2
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3564
 64:
@@ -2877,11 +2761,6 @@
   short_desc: Кольцо из сталактита валяется тут.
   type: kArmor
   material: 12  # КАМЕНЬ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 1000
   rent_off: 1000
@@ -2902,6 +2781,9 @@
       modifier: 3
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3565
 65:
@@ -2916,11 +2798,6 @@
   short_desc: Черная лента с белыми узорами валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 500
   rent_off: 300
@@ -2942,6 +2819,9 @@
       modifier: 5
     - location: 13  # макс.жизнь
       modifier: 27
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3566
 66:
@@ -2956,11 +2836,6 @@
   short_desc: Острый штырь с ребром жесткости валяется тут.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 15
   cost: 1000
   rent_off: 300
@@ -2989,6 +2864,10 @@
       modifier: 7
     - location: 13  # макс.жизнь
       modifier: 35
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3567
 67:
@@ -3003,11 +2882,6 @@
   short_desc: Ржавые ножницы валяются тут.
   type: kWeapon
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 0  # не используется
-    - 7  # число бросков кубика
-    - 3  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 8
   cost: 200
   rent_off: 200
@@ -3033,6 +2907,10 @@
       modifier: 1
     - location: 13  # макс.жизнь
       modifier: 40
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 7  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3568
 68:
@@ -3047,11 +2925,6 @@
   short_desc: Волшебный бинт валяется тут.
   type: kBandage
   material: 14  # ТКАНЬ
-  values:
-    - 120  # хитов в секунду
-    - 0
-    - 0
-    - 0
   weight: 10
   cost: 100
   rent_off: 100
@@ -3062,6 +2935,8 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    BANDAGE_HEAL: 120  # хитов в секунду
 
 # Object #3569
 69:
@@ -3076,11 +2951,6 @@
   short_desc: Четки сожженной заживо ведьмы валяются тут.
   type: kArmor
   material: 8  # ДЕРЕВО
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 300
   rent_off: 300
@@ -3103,6 +2973,9 @@
       modifier: 20
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3570
 70:
@@ -3117,11 +2990,6 @@
   short_desc: Черная шляпа с белым крестом валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 8
   cost: 200
   rent_off: 200
@@ -3148,6 +3016,9 @@
       modifier: 25
     - location: 44  # поглощение
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3571
 71:
@@ -3162,11 +3033,6 @@
   short_desc: Теплая куртка на медвежьем меху лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 300
   rent_off: 250
@@ -3193,6 +3059,9 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 30
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #3572
 72:
@@ -3207,11 +3076,6 @@
   short_desc: Шляпа с длинными красными перьями валяется тут.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 666
   rent_off: 333
@@ -3237,6 +3101,9 @@
       modifier: 25
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3573
 73:
@@ -3251,11 +3118,6 @@
   short_desc: Штаны суровых зим валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 1000
   rent_off: 500
@@ -3282,6 +3144,9 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3574
 74:
@@ -3296,11 +3161,6 @@
   short_desc: Накидка отличившихся в бою валяется тут.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 4  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 300
   rent_off: 200
@@ -3326,6 +3186,9 @@
       modifier: 3
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3575
 75:
@@ -3340,11 +3203,6 @@
   short_desc: Черные рукава со стальными шипами валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 200
   rent_off: 100
@@ -3367,6 +3225,9 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3576
 76:
@@ -3381,11 +3242,6 @@
   short_desc: Штаны пастуха валяются тут.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 300
   rent_off: 200
@@ -3411,6 +3267,9 @@
       modifier: 3
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3577
 77:
@@ -3425,11 +3284,6 @@
   short_desc: Сапоги небесных троп валяются тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 500
   rent_off: 300
@@ -3459,6 +3313,9 @@
       modifier: 3
     - location: 19  # повреждение
       modifier: 3
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3578
 78:
@@ -3473,11 +3330,6 @@
   short_desc: Деревянные ботинки стоят тут.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 17
   cost: 100
   rent_off: 100
@@ -3499,6 +3351,9 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 30
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3579
 79:
@@ -3513,11 +3368,6 @@
   short_desc: Черные ботинки на массивном каблуке стоят тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 8  # изменяет броню
-    - 0
-    - 0
   weight: 33
   cost: 2500
   rent_off: 2000
@@ -3544,6 +3394,9 @@
       modifier: -15
     - location: 39  # реакция
       modifier: -15
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 8  # изменяет броню
 
 # Object #3580
 80:
@@ -3558,11 +3411,6 @@
   short_desc: Ножка от стула валяется тут.
   type: kWeapon
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 5  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 8
   cost: 120
   rent_off: 120
@@ -3589,6 +3437,10 @@
       modifier: 4
     - location: 13  # макс.жизнь
       modifier: 20
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3581
 81:
@@ -3603,11 +3455,6 @@
   short_desc: Черное лезвие валяется тут.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 6  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 10
   cost: 300
   rent_off: 300
@@ -3636,6 +3483,10 @@
       modifier: 2
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #3582
 82:
@@ -3650,11 +3501,6 @@
   short_desc: Кривая клюка кровавой расправы валяется тут.
   type: kWeapon
   material: 8  # ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 10
   cost: 400
   rent_off: 200
@@ -3684,6 +3530,10 @@
       modifier: 20
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3583
 83:
@@ -3698,11 +3548,6 @@
   short_desc: Самострел однорукого лучника валяется тут.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 5  # не используется
-    - 5  # число бросков кубика
-    - 7  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 10
   cost: 300
   rent_off: 300
@@ -3731,6 +3576,10 @@
       modifier: -7
     - location: 39  # реакция
       modifier: -7
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3584
 84:
@@ -3745,11 +3594,6 @@
   short_desc: Крепкие наручи в виде клешней краба валяются тут.
   type: kArmor
   material: 13  # КОСТЬ
-  values:
-    - 3  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 8
   cost: 1200
   rent_off: 600
@@ -3779,6 +3623,9 @@
       modifier: 2
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3585
 85:
@@ -3793,11 +3640,6 @@
   short_desc: Железный старый пояс валяется тут.
   type: kArmor
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 200
   rent_off: 200
@@ -3826,6 +3668,9 @@
       modifier: -8
     - location: 41  # удача
       modifier: 5
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3586
 86:
@@ -3840,11 +3685,6 @@
   short_desc: Широкий пояс погонщика оленей валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 1200
   rent_off: 600
@@ -3870,6 +3710,9 @@
       modifier: -10
     - location: 24  # стойкость
       modifier: -10
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3587
 87:
@@ -3884,11 +3727,6 @@
   short_desc: Шерстяной шарф исцеляющего тепла валяется тут.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 300
   rent_off: 300
@@ -3918,6 +3756,9 @@
       modifier: -5
     - location: 24  # стойкость
       modifier: -5
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3588
 88:
@@ -3932,11 +3773,6 @@
   short_desc: Старая куртка бездомного валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 0  # изменяет AC
-    - -5  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 10
   rent_off: 100
@@ -3966,6 +3802,8 @@
       modifier: -10
     - location: 13  # макс.жизнь
       modifier: 40
+  extra_values:
+    ARMOUR: -5  # изменяет броню
 
 # Object #3589
 89:
@@ -3980,11 +3818,6 @@
   short_desc: Амулет в виде капельки воды валяется тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 350
   rent_off: 350
@@ -4007,6 +3840,9 @@
       modifier: 20
     - location: 13  # макс.жизнь
       modifier: 25
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3590
 90:
@@ -4021,11 +3857,6 @@
   short_desc: Золотой скорпион на черной веревке валяется тут.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 3000
   rent_off: 1000
@@ -4047,6 +3878,9 @@
       modifier: -10
     - location: 48  # защита.от.тяжелых.ран
       modifier: 10
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3591
 91:
@@ -4061,11 +3895,6 @@
   short_desc: Наручи из металлической сетки валяются тут.
   type: kArmor
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 700
   rent_off: 300
@@ -4095,6 +3924,9 @@
       modifier: -5
     - location: 39  # реакция
       modifier: -5
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3592
 92:
@@ -4109,11 +3941,6 @@
   short_desc: Высокогорный цветок растет тут.
   type: kOther
   material: 16  # ОРГАНИКА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 100
   rent_off: 100
@@ -4151,11 +3978,6 @@
   short_desc: Застывшее пламя освещает все вокруг.
   type: kLightSource
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0
-    - 0
-    - -1  # длительность горения (0=погасла, -1=вечный)
-    - 0
   weight: 1
   cost: 500
   rent_off: 500
@@ -4176,6 +3998,8 @@
       modifier: 20
     - location: 44  # поглощение
       modifier: 10
+  extra_values:
+    BURN_HOURS: -1  # вечный
 
 # Object #3594
 94:
@@ -4190,11 +4014,6 @@
   short_desc: Закопченная крышка от чугунка валяется тут.
   type: kArmor
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 2  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 10
   cost: 200
   rent_off: 100
@@ -4213,6 +4032,9 @@
       modifier: 25
     - location: 20  # воля
       modifier: -10
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3595
 95:
@@ -4227,11 +4049,6 @@
   short_desc: Веер из перьев железной птицы валяется тут.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 5  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 15
   cost: 1500
   rent_off: 500
@@ -4256,6 +4073,10 @@
       modifier: 8
     - location: 24  # стойкость
       modifier: -10
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3596
 96:
@@ -4270,11 +4091,6 @@
   short_desc: Золотой крест поклонения лежит тут.
   type: kOther
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 5
   cost: 5000
   rent_off: 5000
@@ -4313,11 +4129,6 @@
   short_desc: Золотая звезда валяется тут.
   type: kWeapon
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 0  # не используется
-    - 4  # число бросков кубика
-    - 5  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 10
   cost: 5000
   rent_off: 5000
@@ -4341,6 +4152,10 @@
       modifier: 8
     - location: 12  # запоминание
       modifier: 20
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3598
 98:
@@ -4355,11 +4170,6 @@
   short_desc: Шапка погребенного заживо валяется тут.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 2  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 250
   rent_off: 200
@@ -4384,6 +4194,9 @@
       modifier: 3
     - location: 48  # защита.от.тяжелых.ран
       modifier: 4
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3599
 99:
@@ -4398,11 +4211,6 @@
   short_desc: Пояс из усов дракона валяется тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 3000
   rent_off: 3000
@@ -4425,3 +4233,6 @@
       modifier: 3
     - location: 19  # повреждение
       modifier: 3
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню

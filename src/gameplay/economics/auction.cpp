@@ -614,6 +614,12 @@ int check_sell(int lot) {
 	return (true);
 }
 
+static void SendAuctionReceipt(CharData *seller, CharData *buyer, const ObjData &item) {
+	const auto &name = item.get_PName(grammar::ECase::kAcc);
+	SendMsgToChar("Вы продали " + name + " с аукциона.\r\n", seller);
+	msdp::SendGame(buyer, msdp::Category::kPayment, "Вы купили " + name + " на аукционе.\r\n");
+}
+
 void trans_auction(int lot) {
 	CharData *ch, *tch;
 	ObjData *obj;
@@ -741,10 +747,7 @@ void trans_auction(int lot) {
 
 	// Фонить закончили осуществляем обмен.
 
-	tmpstr = "Вы продали " + obj->get_PName(grammar::ECase::kAcc) + " с аукциона.\r\n";
-	SendMsgToChar(tmpstr.c_str(), ch);
-	tmpstr = "Вы купили " + obj->get_PName(grammar::ECase::kAcc) + " на аукционе.\r\n";
-	SendMsgToChar(tmpstr.c_str(), tch);
+	SendAuctionReceipt(ch, tch, *obj);
 
 	RemoveObjFromChar(obj);
 	PlaceObjToInventory(obj, tch);
@@ -801,11 +804,7 @@ void sell_auction(int lot) {
 		return;
 	}
 
-	tmpstr = "Вы продали " + obj->get_PName(grammar::ECase::kAcc) + " с аукциона.\r\n";
-	SendMsgToChar(tmpstr.c_str(), ch);
-
-	tmpstr = "Вы купили " + obj->get_PName(grammar::ECase::kAcc) + " на аукционе.\r\n";
-	SendMsgToChar(tmpstr.c_str(), tch);
+	SendAuctionReceipt(ch, tch, *obj);
 
 	RemoveObjFromChar(obj);
 	PlaceObjToInventory(obj, tch);

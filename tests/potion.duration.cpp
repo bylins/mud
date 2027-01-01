@@ -7,11 +7,11 @@
 #include "gameplay/classes/classes_constants.h"
 #include "gameplay/mechanics/liquid.h"
 #include "engine/entities/obj_data.h"
+#include "engine/entities/obj_values_layout.h"
 #include "simulator/character_builder.h"
 
 // issue.potion-hotfix: forward-declared rather than pulling the heavy engine/db/db.h into this
 // unity-built test TU (it drags in descriptor_data.h / player_i.h / weather.h ...). Defined in db.cpp.
-extern int ConvertDrinkPoisonField(CObjectPrototype *obj, bool proto);
 
 // issue.potion-hotfix: a potion buff's DURATION scales off the potion MAKER's skill (stored on the
 // potion, brew skill or the authored default), NEVER the drinker's -- a potion acts on its own.
@@ -106,36 +106,27 @@ TEST(PotionSpoilage, TimerZeroHalvesPowerInputsDownToZero) {
 	EXPECT_EQ(o->GetPotionValueKey(ObjVal::EValueKey::kMakerStat), 0);
 }
 
-// issue.potion-hotfix: the boot/load converter that migrates the historically overloaded drink/food
-// val[3] into the named keys, for BOTH prototype objects (ConvertObjValues at boot) and player-held
-// items (read_one_object_new on load from inventory/depot/mail/auction/clan house). val[3]==1 was
-// "poisoned"; a value > 1 was a freshness countdown; a kPotion's val[3] is a spell id and must be left
-// alone.
+// issue.potion-hotfix, issue #4489: the historically overloaded drink/food val3, read from an old zone or
+// an old item file, splits into the named keys. val3==1 was "poisoned"; a value > 1 was a freshness
+// countdown; a kPotion's val3 is a spell id, not poison.
 TEST(DrinkPoisonMigration, Val3SplitsIntoNamedKeys) {
-	// poisoned drink (val[3]==1) -> kLiquidPoison=1, val[3] cleared
 	auto poisoned = std::make_shared<ObjData>(CObjectPrototype(42));
 	poisoned->set_type(EObjType::kLiquidContainer);
-	poisoned->set_val(3, 1);
-	EXPECT_EQ(ConvertDrinkPoisonField(poisoned.get(), false), 1);
+	obj_values::ConvertOldSlots(*poisoned, {std::nullopt, std::nullopt, std::nullopt, 1}, nullptr);
 	EXPECT_EQ(poisoned->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison), 1);
 	EXPECT_EQ(poisoned->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer), -1);  // absent
-	EXPECT_EQ(poisoned->get_val(3), 0);
-	EXPECT_EQ(ConvertDrinkPoisonField(poisoned.get(), false), 0);                 // idempotent
 
-	// a freshness countdown (val[3] > 1) -> kLiquidTimer, val[3] cleared
 	auto fresh = std::make_shared<ObjData>(CObjectPrototype(42));
 	fresh->set_type(EObjType::kFood);
-	fresh->set_val(3, 500);
-	EXPECT_EQ(ConvertDrinkPoisonField(fresh.get(), false), 1);
+	obj_values::ConvertOldSlots(*fresh, {std::nullopt, std::nullopt, std::nullopt, 500}, nullptr);
 	EXPECT_EQ(fresh->GetPotionValueKey(ObjVal::EValueKey::kLiquidTimer), 500);
-	EXPECT_EQ(fresh->get_val(3), 0);
+	EXPECT_EQ(fresh->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison), -1);
 
-	// a kPotion's val[3] is a spell id, NOT poison -- the drink converter must leave it alone
 	auto potion = std::make_shared<ObjData>(CObjectPrototype(42));
 	potion->set_type(EObjType::kPotion);
-	potion->set_val(3, 1);
-	EXPECT_EQ(ConvertDrinkPoisonField(potion.get(), false), 0);
-	EXPECT_EQ(potion->get_val(3), 1);
+	obj_values::ConvertOldSlots(*potion, {std::nullopt, std::nullopt, std::nullopt, 1}, nullptr);
+	EXPECT_EQ(potion->GetPotionValueKey(ObjVal::EValueKey::kLiquidPoison), -1);
+	EXPECT_EQ(potion->GetPotionValueKey(ObjVal::EValueKey::kSpell3Num), 1);
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

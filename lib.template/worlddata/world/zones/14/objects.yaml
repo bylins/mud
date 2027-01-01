@@ -13,11 +13,6 @@
   short_desc: Срубленный ствол можжевельника толщиной в три пальца лежит здесь.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 4608  # лаг применения, сек + уровень (6 бит)
-    - 1400  # vnum прототипа
-    - 5  # число использований
-    - 0
   weight: 15
   cost: 6
   rent_off: 5
@@ -28,6 +23,10 @@
   sex: kMale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 18  # мин. уровень + морт
+    INGREDIENT_PROTO: 1400  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 5  # число использований
 
 # Object #1401
 1:
@@ -42,11 +41,6 @@
   short_desc: Крепкая упругая ветвь тиса лежит здесь.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 3840  # лаг применения, сек + уровень (6 бит)
-    - 1401  # vnum прототипа
-    - 11  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -58,6 +52,10 @@
   max_in_world: 75
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 15  # мин. уровень + морт
+    INGREDIENT_PROTO: 1401  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 11  # число использований
 
 # Object #1402
 2:
@@ -72,11 +70,6 @@
   short_desc: Тонкий, очищенный от веток стволик молодой березки лежит здесь.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1402  # vnum прототипа
-    - 10  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -91,6 +84,10 @@
   applies:
     - location: 19  # повреждение
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1402  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 10  # число использований
 
 # Object #1403
 3:
@@ -105,11 +102,6 @@
   short_desc: Планка из склееных рыбьим клеем деревяшек лежит тут.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1403  # vnum прототипа
-    - 10  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -124,6 +116,10 @@
   applies:
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1403  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 10  # число использований
 
 # Object #1404
 4:
@@ -138,11 +134,6 @@
   short_desc: Очищенная от коры гибкая ивовая жердина лежит тут.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1404  # vnum прототипа
-    - 20  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -156,6 +147,10 @@
     - kBless
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1404  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 20  # число использований
 
 # Object #1405
 5:
@@ -170,11 +165,6 @@
   short_desc: Крепкая ветвь бука лежит здесь.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1405  # vnum прототипа
-    - 20  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -199,6 +189,10 @@
     - kVigilant
     - kMerchant
     - kMagus
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1405  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 20  # число использований
 
 # Object #1406
 6:
@@ -213,11 +207,6 @@
   short_desc: Длинная толстая ветвь боярышника лежит здесь.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1406  # vnum прототипа
-    - 20  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -229,6 +218,10 @@
   max_in_world: 75
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1406  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 20  # число использований
 
 # Object #1407
 7:
@@ -243,11 +236,6 @@
   short_desc: Очищенный от коры ствол орешника лежит здесь.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 4608  # лаг применения, сек + уровень (6 бит)
-    - 1407  # vnum прототипа
-    - 24  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -259,6 +247,10 @@
   max_in_world: 75
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 18  # мин. уровень + морт
+    INGREDIENT_PROTO: 1407  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 24  # число использований
 
 # Object #1408
 8:
@@ -273,11 +265,6 @@
   short_desc: Крепкая упругая ветвь дуба лежит здесь.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 4608  # лаг применения, сек + уровень (6 бит)
-    - 1408  # vnum прототипа
-    - 28  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -289,6 +276,10 @@
   max_in_world: 75
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 18  # мин. уровень + морт
+    INGREDIENT_PROTO: 1408  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 28  # число использований
 
 # Object #1409
 9:
@@ -303,11 +294,6 @@
   short_desc: Кусок гладко отесаной вязовой дощечки лежит здесь.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 4608  # лаг применения, сек + уровень (6 бит)
-    - 1409  # vnum прототипа
-    - 25  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -319,6 +305,10 @@
   max_in_world: 75
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 18  # мин. уровень + морт
+    INGREDIENT_PROTO: 1409  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 25  # число использований
 
 # Object #1410
 10:
@@ -333,11 +323,6 @@
   short_desc: Гладко отполированная кленовая планка лежит тут.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 4864  # лаг применения, сек + уровень (6 бит)
-    - 1410  # vnum прототипа
-    - 22  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -352,6 +337,10 @@
   applies:
     - location: 41  # удача
       modifier: 3
+  extra_values:
+    INGREDIENT_LEVEL: 19  # мин. уровень + морт
+    INGREDIENT_PROTO: 1410  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 22  # число использований
 
 # Object #1411
 11:
@@ -366,11 +355,6 @@
   short_desc: Плоское гибкое ребро гигантского огнедышащего змея лежит тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 6144  # лаг применения, сек + уровень (6 бит)
-    - 1411  # vnum прототипа
-    - 35  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -389,6 +373,10 @@
       modifier: 1
     - location: 46  # защита.от.стихии.воды
       modifier: 7
+  extra_values:
+    INGREDIENT_LEVEL: 24  # мин. уровень + морт
+    INGREDIENT_PROTO: 1411  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 35  # число использований
 
 # Object #1412
 12:
@@ -403,11 +391,6 @@
   short_desc: Огромное, угольно-черное перо лежит здесь.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 6144  # лаг применения, сек + уровень (6 бит)
-    - 1412  # vnum прототипа
-    - 53  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -427,6 +410,10 @@
       modifier: 2
     - location: 47  # защита.от.стихии.земли
       modifier: 10
+  extra_values:
+    INGREDIENT_LEVEL: 24  # мин. уровень + морт
+    INGREDIENT_PROTO: 1412  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 53  # число использований
 
 # Object #1413
 13:
@@ -441,11 +428,6 @@
   short_desc: Черная на изломе упругая ветвь лежит здесь.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 6144  # лаг применения, сек + уровень (6 бит)
-    - 1413  # vnum прототипа
-    - 37  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -462,6 +444,10 @@
   applies:
     - location: 44  # поглощение
       modifier: 4
+  extra_values:
+    INGREDIENT_LEVEL: 24  # мин. уровень + морт
+    INGREDIENT_PROTO: 1413  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 37  # число использований
 
 # Object #1414
 14:
@@ -476,11 +462,6 @@
   short_desc: Покрытая кожистыми листками крепкая дубовая ветвь лежит тут.
   type: kMagicIngredient
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 5888  # лаг применения, сек + уровень (6 бит)
-    - 1414  # vnum прототипа
-    - 39  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -497,6 +478,10 @@
     - kMerchant
   affect_flags:
     - kSanctuary
+  extra_values:
+    INGREDIENT_LEVEL: 23  # мин. уровень + морт
+    INGREDIENT_PROTO: 1414  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 39  # число использований
 
 # Object #1415
 15:
@@ -511,11 +496,6 @@
   short_desc: Горсть пластинок из рога неведомого зверя лежит тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 5632  # лаг применения, сек + уровень (6 бит)
-    - 1415  # vnum прототипа
-    - 38  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -532,6 +512,10 @@
   applies:
     - location: 18  # попадание
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 22  # мин. уровень + морт
+    INGREDIENT_PROTO: 1415  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 38  # число использований
 
 # Object #1416
 16:
@@ -546,11 +530,6 @@
   short_desc: Горсть стальных пластинок рассыпана тут.
   type: kMagicIngredient
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 5632  # лаг применения, сек + уровень (6 бит)
-    - 1416  # vnum прототипа
-    - 38  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -565,6 +544,10 @@
   applies:
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 22  # мин. уровень + морт
+    INGREDIENT_PROTO: 1416  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 38  # число использований
 
 # Object #1417
 17:
@@ -579,11 +562,6 @@
   short_desc: Гладкая полупрозрачная полоса висит в воздухе.
   type: kMagicIngredient
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1417  # vnum прототипа
-    - 89  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -605,6 +583,10 @@
       modifier: 20
     - location: 47  # защита.от.стихии.земли
       modifier: 13
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1417  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 89  # число использований
 
 # Object #1418
 18:
@@ -619,11 +601,6 @@
   short_desc: Изогнутый черный рог длиной в косую сажень валяется под ногами.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1418  # vnum прототипа
-    - 70  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -646,6 +623,10 @@
       modifier: 2
     - location: 21  # защита.от.стихии.огня
       modifier: 10
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1418  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 70  # число использований
 
 # Object #1419
 19:
@@ -660,11 +641,6 @@
   short_desc: Здоровенная чешуйка из черного железа лежит тут.
   type: kMagicIngredient
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1419  # vnum прототипа
-    - 90  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -683,6 +659,10 @@
   applies:
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1419  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 90  # число использований
 
 # Object #1420
 20:
@@ -697,11 +677,6 @@
   short_desc: Огромное белоснежное перо воткнулось тут в землю.
   type: kMagicIngredient
   material: 2  # БРОНЗА
-  values:
-    - 6656  # лаг применения, сек + уровень (6 бит)
-    - 1420  # vnum прототипа
-    - 90  # число использований
-    - 0
   weight: 15
   cost: 20
   rent_off: 5
@@ -723,6 +698,10 @@
       modifier: 2
     - location: 23  # здоровье
       modifier: -5
+  extra_values:
+    INGREDIENT_LEVEL: 26  # мин. уровень + морт
+    INGREDIENT_PROTO: 1420  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 90  # число использований
 
 # Object #1421
 21:
@@ -737,11 +716,6 @@
   short_desc: Окруженная языками пламени узкая тонкая пластинка лежит тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1421  # vnum прототипа
-    - 90  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -763,6 +737,10 @@
       modifier: 2
     - location: 46  # защита.от.стихии.воды
       modifier: 13
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1421  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 90  # число использований
 
 # Object #1422
 22:
@@ -777,11 +755,6 @@
   short_desc: Тонкий длинный рог неведомого чудища лежит тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1422  # vnum прототипа
-    - 67  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -800,6 +773,10 @@
       modifier: -5
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1422  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 67  # число использований
 
 # Object #1423
 23:
@@ -814,11 +791,6 @@
   short_desc: Здоровенная кость зеленоватого цвета лежит тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1423  # vnum прототипа
-    - 60  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -835,6 +807,10 @@
       modifier: 10
     - location: 1  # сила
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1423  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 60  # число использований
 
 # Object #1424
 24:
@@ -849,11 +825,6 @@
   short_desc: Несколько изогнутых шипастых костей лежат тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 6656  # лаг применения, сек + уровень (6 бит)
-    - 1424  # vnum прототипа
-    - 45  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -868,6 +839,10 @@
   affect_flags:
     - kBless
     - kWaterBreath
+  extra_values:
+    INGREDIENT_LEVEL: 26  # мин. уровень + морт
+    INGREDIENT_PROTO: 1424  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 45  # число использований
 
 # Object #1425
 25:
@@ -882,11 +857,6 @@
   short_desc: Упругая заготовка из склеенных рыбьим клеем деревяшек лежит тут.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1425  # vnum прототипа
-    - 10  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -903,6 +873,10 @@
       modifier: 1
     - location: 13  # макс.жизнь
       modifier: 16
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1425  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 10  # число использований
 
 # Object #1426
 26:
@@ -917,11 +891,6 @@
   short_desc: Упругая заготовка из склееных рыбьим клеем деревяшек лежит тут.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1426  # vnum прототипа
-    - 10  # число использований
-    - 0
   weight: 15
   cost: 15
   rent_off: 5
@@ -938,6 +907,10 @@
       modifier: 2
     - location: 18  # попадание
       modifier: 3
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1426  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 10  # число использований
 
 # Object #1427
 27:
@@ -952,11 +925,6 @@
   short_desc: Упругая заготовка из склееных рыбьим клеем деревяшек лежит тут.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1427  # vnum прототипа
-    - 30  # число использований
-    - 0
   weight: 15
   cost: 14
   rent_off: 5
@@ -973,6 +941,10 @@
       modifier: 1
     - location: 14  # макс.энергия
       modifier: 16
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1427  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 30  # число использований
 
 # Object #1428
 28:
@@ -987,11 +959,6 @@
   short_desc: Кусок растрепаной пеньковой веревки лежит тут.
   type: kMagicIngredient
   material: 14  # ТКАНЬ
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1428  # vnum прототипа
-    - 5  # число использований
-    - 0
   weight: 8
   cost: 3
   rent_off: 5
@@ -1002,6 +969,10 @@
   sex: kFemale
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1428  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 5  # число использований
 
 # Object #1429
 29:
@@ -1016,11 +987,6 @@
   short_desc: Длинный кусок выделаной кожи лежит тут.
   type: kMagicIngredient
   material: 15  # КОЖА
-  values:
-    - 4864  # лаг применения, сек + уровень (6 бит)
-    - 1429  # vnum прототипа
-    - 11  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1032,6 +998,10 @@
   max_in_world: 50
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 19  # мин. уровень + морт
+    INGREDIENT_PROTO: 1429  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 11  # число использований
 
 # Object #1430
 30:
@@ -1046,11 +1016,6 @@
   short_desc: Длинный кусок толстой кожи лежит тут.
   type: kMagicIngredient
   material: 15  # КОЖА
-  values:
-    - 5120  # лаг применения, сек + уровень (6 бит)
-    - 1430  # vnum прототипа
-    - 12  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1065,6 +1030,10 @@
   applies:
     - location: 19  # повреждение
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 20  # мин. уровень + морт
+    INGREDIENT_PROTO: 1430  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 12  # число использований
 
 # Object #1431
 31:
@@ -1079,11 +1048,6 @@
   short_desc: Кусок высушенной бараньей кишки лежит тут.
   type: kMagicIngredient
   material: 15  # КОЖА
-  values:
-    - 5888  # лаг применения, сек + уровень (6 бит)
-    - 1431  # vnum прототипа
-    - 15  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1098,6 +1062,10 @@
   applies:
     - location: 2  # ловкость
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 23  # мин. уровень + морт
+    INGREDIENT_PROTO: 1431  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 15  # число использований
 
 # Object #1432
 32:
@@ -1112,11 +1080,6 @@
   short_desc: Намотанная на веретено нить заморского шелка лежит тут.
   type: kMagicIngredient
   material: 14  # ТКАНЬ
-  values:
-    - 6400  # лаг применения, сек + уровень (6 бит)
-    - 1432  # vnum прототипа
-    - 17  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1134,6 +1097,10 @@
   applies:
     - location: 6  # обаяние
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 25  # мин. уровень + морт
+    INGREDIENT_PROTO: 1432  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 17  # число использований
 
 # Object #1433
 33:
@@ -1148,11 +1115,6 @@
   short_desc: Прядь очень длинных золотистых волос лежит тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 6656  # лаг применения, сек + уровень (6 бит)
-    - 1433  # vnum прототипа
-    - 17  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1169,6 +1131,10 @@
       modifier: -1
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 26  # мин. уровень + морт
+    INGREDIENT_PROTO: 1433  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 17  # число использований
 
 # Object #1434
 34:
@@ -1183,11 +1149,6 @@
   short_desc: Связка жесткого конского волоса лежит тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 6144  # лаг применения, сек + уровень (6 бит)
-    - 1434  # vnum прототипа
-    - 23  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1202,6 +1163,10 @@
   applies:
     - location: 17  # защита
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 24  # мин. уровень + морт
+    INGREDIENT_PROTO: 1434  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 23  # число использований
 
 # Object #1435
 35:
@@ -1216,11 +1181,6 @@
   short_desc: Тетива из свитых жил лежит тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 6400  # лаг применения, сек + уровень (6 бит)
-    - 1435  # vnum прототипа
-    - 34  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1237,6 +1197,10 @@
       modifier: 1
     - location: 19  # повреждение
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 25  # мин. уровень + морт
+    INGREDIENT_PROTO: 1435  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 34  # число использований
 
 # Object #1436
 36:
@@ -1251,11 +1215,6 @@
   short_desc: Гусляр потерял здесь звонкую серебряную струночку.
   type: kMagicIngredient
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 6912  # лаг применения, сек + уровень (6 бит)
-    - 1436  # vnum прототипа
-    - 35  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1276,6 +1235,10 @@
       modifier: -3
     - location: 39  # реакция
       modifier: -3
+  extra_values:
+    INGREDIENT_LEVEL: 27  # мин. уровень + морт
+    INGREDIENT_PROTO: 1436  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 35  # число использований
 
 # Object #1437
 37:
@@ -1290,11 +1253,6 @@
   short_desc: Навощеная от сырости кожаная тетива лежит здесь.
   type: kMagicIngredient
   material: 15  # КОЖА
-  values:
-    - 6656  # лаг применения, сек + уровень (6 бит)
-    - 1437  # vnum прототипа
-    - 25  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1311,6 +1269,10 @@
       modifier: 1
     - location: 18  # попадание
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 26  # мин. уровень + морт
+    INGREDIENT_PROTO: 1437  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 25  # число использований
 
 # Object #1438
 38:
@@ -1325,11 +1287,6 @@
   short_desc: Гибкая стальная жилка позабыта тут.
   type: kMagicIngredient
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 6144  # лаг применения, сек + уровень (6 бит)
-    - 1438  # vnum прототипа
-    - 30  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1346,6 +1303,10 @@
       modifier: 2
     - location: 18  # попадание
       modifier: -1
+  extra_values:
+    INGREDIENT_LEVEL: 24  # мин. уровень + морт
+    INGREDIENT_PROTO: 1438  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 30  # число использований
 
 # Object #1439
 39:
@@ -1360,11 +1321,6 @@
   short_desc: Полоска сыромятной кожи валяется тут.
   type: kMagicIngredient
   material: 15  # КОЖА
-  values:
-    - 5632  # лаг применения, сек + уровень (6 бит)
-    - 1439  # vnum прототипа
-    - 18  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1379,6 +1335,10 @@
   applies:
     - location: 2  # ловкость
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 22  # мин. уровень + морт
+    INGREDIENT_PROTO: 1439  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 18  # число использований
 
 # Object #1440
 40:
@@ -1393,11 +1353,6 @@
   short_desc: Блестящий гибкий ус лежит тут.
   type: kMagicIngredient
   material: 3  # ЖЕЛЕЗО
-  values:
-    - 6400  # лаг применения, сек + уровень (6 бит)
-    - 1440  # vnum прототипа
-    - 46  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1414,6 +1369,10 @@
       modifier: 1
     - location: 21  # защита.от.стихии.огня
       modifier: 10
+  extra_values:
+    INGREDIENT_LEVEL: 25  # мин. уровень + морт
+    INGREDIENT_PROTO: 1440  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 46  # число использований
 
 # Object #1441
 41:
@@ -1428,11 +1387,6 @@
   short_desc: Тонкий золотой рыбий плавник лежит здесь.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 6656  # лаг применения, сек + уровень (6 бит)
-    - 1441  # vnum прототипа
-    - 52  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1455,6 +1409,10 @@
       modifier: 1
     - location: 41  # удача
       modifier: 3
+  extra_values:
+    INGREDIENT_LEVEL: 26  # мин. уровень + морт
+    INGREDIENT_PROTO: 1441  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 52  # число использований
 
 # Object #1442
 42:
@@ -1469,11 +1427,6 @@
   short_desc: Мерцающий красным светом тонкий гибкий ус лежит тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 6656  # лаг применения, сек + уровень (6 бит)
-    - 1441  # vnum прототипа
-    - 55  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1494,6 +1447,10 @@
       modifier: 2
     - location: 46  # защита.от.стихии.воды
       modifier: 12
+  extra_values:
+    INGREDIENT_LEVEL: 26  # мин. уровень + морт
+    INGREDIENT_PROTO: 1441  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 55  # число использований
 
 # Object #1443
 43:
@@ -1508,11 +1465,6 @@
   short_desc: Мерцающая синим светом тетива свернута тут.
   type: kMagicIngredient
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1443  # vnum прототипа
-    - 90  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1536,6 +1488,10 @@
       modifier: 2
     - location: 18  # попадание
       modifier: 3
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1443  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 90  # число использований
 
 # Object #1444
 44:
@@ -1550,11 +1506,6 @@
   short_desc: Тонкий лучик мерцает на земле.
   type: kMagicIngredient
   material: 7  # КРИСТАЛЛ
-  values:
-    - 7168  # лаг применения, сек + уровень (6 бит)
-    - 1444  # vnum прототипа
-    - 70  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1577,6 +1528,10 @@
       modifier: 1
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 28  # мин. уровень + морт
+    INGREDIENT_PROTO: 1444  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 70  # число использований
 
 # Object #1445
 45:
@@ -1591,11 +1546,6 @@
   short_desc: Свитая из шелковых нитей тетива лежит под ногами.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 6400  # лаг применения, сек + уровень (6 бит)
-    - 1445  # vnum прототипа
-    - 48  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1612,6 +1562,10 @@
   applies:
     - location: 25  # восст.жизни
       modifier: 10
+  extra_values:
+    INGREDIENT_LEVEL: 25  # мин. уровень + морт
+    INGREDIENT_PROTO: 1445  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 48  # число использований
 
 # Object #1446
 46:
@@ -1626,11 +1580,6 @@
   short_desc: Пышный пучок длинных, переливающихся радужными цветами волос лежит тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 6912  # лаг применения, сек + уровень (6 бит)
-    - 1446  # vnum прототипа
-    - 40  # число использований
-    - 0
   weight: 8
   cost: 10
   rent_off: 5
@@ -1657,6 +1606,10 @@
       modifier: 2
     - location: 21  # защита.от.стихии.огня
       modifier: 13
+  extra_values:
+    INGREDIENT_LEVEL: 27  # мин. уровень + морт
+    INGREDIENT_PROTO: 1446  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 40  # число использований
 
 # Object #1447
 47:
@@ -1671,11 +1624,6 @@
   short_desc: Горсть гибких стальных пластинок рассыпана тут.
   type: kMagicIngredient
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 5632  # лаг применения, сек + уровень (6 бит)
-    - 1447  # vnum прототипа
-    - 38  # число использований
-    - 0
   weight: 12
   cost: 15
   rent_off: 5
@@ -1690,6 +1638,10 @@
   applies:
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 22  # мин. уровень + морт
+    INGREDIENT_PROTO: 1447  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 38  # число использований
 
 # Object #1448
 48:
@@ -1704,11 +1656,6 @@
   short_desc: Длинный кусок шкуры неведомого чудовища лежит здесь.
   type: kMagicIngredient
   material: 15  # КОЖА
-  values:
-    - 5120  # лаг применения, сек + уровень (6 бит)
-    - 1448  # vnum прототипа
-    - 20  # число использований
-    - 0
   weight: 7
   cost: 10
   rent_off: 5
@@ -1729,6 +1676,10 @@
       modifier: 2
     - location: 24  # стойкость
       modifier: -4
+  extra_values:
+    INGREDIENT_LEVEL: 20  # мин. уровень + морт
+    INGREDIENT_PROTO: 1448  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 20  # число использований
 
 # Object #1450
 50:
@@ -1743,11 +1694,6 @@
   short_desc: Переливающаяся золотистым светом витая струна лежит тут.
   type: kMagicIngredient
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1450  # vnum прототипа
-    - 50  # число использований
-    - 0
   weight: 5
   cost: 10
   rent_off: 5
@@ -1765,6 +1711,10 @@
   applies:
     - location: 2  # ловкость
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1450  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 50  # число использований
 
 # Object #1470
 70:
@@ -1779,11 +1729,6 @@
   short_desc: Отрубленый рог лежит здесь.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 4608  # лаг применения, сек + уровень (6 бит)
-    - 1470  # vnum прототипа
-    - 14  # число использований
-    - 0
   weight: 6
   cost: 10
   rent_off: 3
@@ -1800,6 +1745,10 @@
   applies:
     - location: 19  # повреждение
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 18  # мин. уровень + морт
+    INGREDIENT_PROTO: 1470  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 14  # число использований
 
 # Object #1471
 71:
@@ -1814,11 +1763,6 @@
   short_desc: Черный, блестящий как стекло клюв лежит здесь.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7168  # лаг применения, сек + уровень (6 бит)
-    - 1479  # vnum прототипа
-    - 80  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -1837,6 +1781,10 @@
   applies:
     - location: 3  # интеллект
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 28  # мин. уровень + морт
+    INGREDIENT_PROTO: 1479  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 80  # число использований
 
 # Object #1472
 72:
@@ -1851,11 +1799,6 @@
   short_desc: Большой, тускло-зеленый камень лежит здесь.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 7168  # лаг применения, сек + уровень (6 бит)
-    - 1472  # vnum прототипа
-    - 80  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -1870,6 +1813,10 @@
   applies:
     - location: 41  # удача
       modifier: 3
+  extra_values:
+    INGREDIENT_LEVEL: 28  # мин. уровень + морт
+    INGREDIENT_PROTO: 1472  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 80  # число использований
 
 # Object #1473
 73:
@@ -1884,11 +1831,6 @@
   short_desc: Длинный кусок бересты свился здесь.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 6144  # лаг применения, сек + уровень (6 бит)
-    - 1473  # vnum прототипа
-    - 19  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -1902,6 +1844,10 @@
     - kNodisarm
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 24  # мин. уровень + морт
+    INGREDIENT_PROTO: 1473  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 19  # число использований
 
 # Object #1474
 74:
@@ -1916,11 +1862,6 @@
   short_desc: Туесок клея из разваренной древесины стоит тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 3840  # лаг применения, сек + уровень (6 бит)
-    - 1496  # vnum прототипа
-    - 5  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -1934,6 +1875,10 @@
     - kBless
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 15  # мин. уровень + морт
+    INGREDIENT_PROTO: 1496  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 5  # число использований
 
 # Object #1475
 75:
@@ -1948,11 +1893,6 @@
   short_desc: Небольшой золотистый кусочек янтаря лежит тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 7168  # лаг применения, сек + уровень (6 бит)
-    - 1475  # vnum прототипа
-    - 45  # число использований
-    - 0
   weight: 8
   cost: 20
   rent_off: 5
@@ -1969,6 +1909,10 @@
   applies:
     - location: 44  # поглощение
       modifier: 5
+  extra_values:
+    INGREDIENT_LEVEL: 28  # мин. уровень + морт
+    INGREDIENT_PROTO: 1475  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 45  # число использований
 
 # Object #1476
 76:
@@ -1983,11 +1927,6 @@
   short_desc: Покрытый крупными зелеными чешуйками кусок змеиной шкуры лежит тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1476  # vnum прототипа
-    - 75  # число использований
-    - 0
   weight: 7
   cost: 20
   rent_off: 5
@@ -2012,6 +1951,10 @@
       modifier: 12
     - location: 21  # защита.от.стихии.огня
       modifier: 10
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1476  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 75  # число использований
 
 # Object #1477
 77:
@@ -2026,11 +1969,6 @@
   short_desc: Мерцающий янтарным светом кусок застывшей смолы лежит здесь.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 6912  # лаг применения, сек + уровень (6 бит)
-    - 1477  # vnum прототипа
-    - 64  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2045,6 +1983,10 @@
   affect_flags:
     - kSanctuary
     - kBlink
+  extra_values:
+    INGREDIENT_LEVEL: 27  # мин. уровень + морт
+    INGREDIENT_PROTO: 1477  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 64  # число использований
 
 # Object #1478
 78:
@@ -2059,11 +2001,6 @@
   short_desc: Выбеленный солнцем осколок громадной кости лежит тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7424  # лаг применения, сек + уровень (6 бит)
-    - 1478  # vnum прототипа
-    - 75  # число использований
-    - 0
   weight: 9
   cost: 20
   rent_off: 5
@@ -2080,6 +2017,10 @@
       modifier: 1
     - location: 39  # реакция
       modifier: -2
+  extra_values:
+    INGREDIENT_LEVEL: 29  # мин. уровень + морт
+    INGREDIENT_PROTO: 1478  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 75  # число использований
 
 # Object #1479
 79:
@@ -2094,11 +2035,6 @@
   short_desc: Острый как бритва клюв грифона лежит тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7168  # лаг применения, сек + уровень (6 бит)
-    - 1479  # vnum прототипа
-    - 80  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2117,6 +2053,10 @@
       modifier: 15
     - location: 41  # удача
       modifier: 3
+  extra_values:
+    INGREDIENT_LEVEL: 28  # мин. уровень + морт
+    INGREDIENT_PROTO: 1479  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 80  # число использований
 
 # Object #1480
 80:
@@ -2131,11 +2071,6 @@
   short_desc: Пучок длинных пестрых иголок лежит здесь.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 6400  # лаг применения, сек + уровень (6 бит)
-    - 1480  # vnum прототипа
-    - 78  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2159,6 +2094,10 @@
       modifier: 4
     - location: 4  # мудрость
       modifier: 1
+  extra_values:
+    INGREDIENT_LEVEL: 25  # мин. уровень + морт
+    INGREDIENT_PROTO: 1480  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 78  # число использований
 
 # Object #1481
 81:
@@ -2173,11 +2112,6 @@
   short_desc: Связка устрашающих волчьих клыков лежит здесь.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 5120  # лаг применения, сек + уровень (6 бит)
-    - 1481  # vnum прототипа
-    - 60  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2191,6 +2125,10 @@
     - kNodisarm
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 20  # мин. уровень + морт
+    INGREDIENT_PROTO: 1481  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 60  # число использований
 
 # Object #1482
 82:
@@ -2205,11 +2143,6 @@
   short_desc: Кисть прозрачно-блестящих цветов лежит здесь.
   type: kMagicIngredient
   material: 7  # КРИСТАЛЛ
-  values:
-    - 7424  # лаг применения, сек + уровень (6 бит)
-    - 1482  # vnum прототипа
-    - 72  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2234,6 +2167,10 @@
   applies:
     - location: 5  # телосложение
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 29  # мин. уровень + морт
+    INGREDIENT_PROTO: 1482  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 72  # число использований
 
 # Object #1483
 83:
@@ -2248,11 +2185,6 @@
   short_desc: Усеяный мелкими белесыми цветами длинный побег неприятного бледно-зеленого цвета лежит здесь.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 7168  # лаг применения, сек + уровень (6 бит)
-    - 1483  # vnum прототипа
-    - 75  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2277,6 +2209,10 @@
       modifier: 10
     - location: 20  # воля
       modifier: -4
+  extra_values:
+    INGREDIENT_LEVEL: 28  # мин. уровень + морт
+    INGREDIENT_PROTO: 1483  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 75  # число использований
 
 # Object #1484
 84:
@@ -2291,11 +2227,6 @@
   short_desc: Испускающие нестерпимый жар острые когти лежат тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 7680  # лаг применения, сек + уровень (6 бит)
-    - 1484  # vnum прототипа
-    - 95  # число использований
-    - 0
   weight: 8
   cost: 20
   rent_off: 5
@@ -2324,6 +2255,10 @@
       modifier: 3
     - location: 46  # защита.от.стихии.воды
       modifier: 10
+  extra_values:
+    INGREDIENT_LEVEL: 30  # мин. уровень + морт
+    INGREDIENT_PROTO: 1484  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 95  # число использований
 
 # Object #1485
 85:
@@ -2338,11 +2273,6 @@
   short_desc: Дымчато-черный камень тускло блестит на полу.
   type: kMagicIngredient
   material: 12  # КАМЕНЬ
-  values:
-    - 7424  # лаг применения, сек + уровень (6 бит)
-    - 1485  # vnum прототипа
-    - 63  # число использований
-    - 0
   weight: 8
   cost: 20
   rent_off: 5
@@ -2361,6 +2291,10 @@
       modifier: 15
     - location: 5  # телосложение
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 29  # мин. уровень + морт
+    INGREDIENT_PROTO: 1485  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 63  # число использований
 
 # Object #1486
 86:
@@ -2375,11 +2309,6 @@
   short_desc: Кристалл прозрачного горного хрусталя лежит под ногами.
   type: kMagicIngredient
   material: 11  # СТЕКЛО
-  values:
-    - 7168  # лаг применения, сек + уровень (6 бит)
-    - 1486  # vnum прототипа
-    - 58  # число использований
-    - 0
   weight: 2
   cost: 20
   rent_off: 5
@@ -2399,6 +2328,10 @@
   applies:
     - location: 42  # инициатива
       modifier: 3
+  extra_values:
+    INGREDIENT_LEVEL: 28  # мин. уровень + морт
+    INGREDIENT_PROTO: 1486  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 58  # число использований
 
 # Object #1487
 87:
@@ -2413,11 +2346,6 @@
   short_desc: Тяжелое птичье перо из красноватой меди воткнулось в землю.
   type: kMagicIngredient
   material: 2  # БРОНЗА
-  values:
-    - 7168  # лаг применения, сек + уровень (6 бит)
-    - 1487  # vnum прототипа
-    - 51  # число использований
-    - 0
   weight: 4
   cost: 20
   rent_off: 5
@@ -2438,6 +2366,10 @@
       modifier: 1
     - location: 36  # размер
       modifier: 10
+  extra_values:
+    INGREDIENT_LEVEL: 28  # мин. уровень + морт
+    INGREDIENT_PROTO: 1487  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 51  # число использований
 
 # Object #1488
 88:
@@ -2452,11 +2384,6 @@
   short_desc: Толстые крепкие бычьи сухожилия лежат тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 5632  # лаг применения, сек + уровень (6 бит)
-    - 1488  # vnum прототипа
-    - 37  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2471,6 +2398,10 @@
   applies:
     - location: 19  # повреждение
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 22  # мин. уровень + морт
+    INGREDIENT_PROTO: 1488  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 37  # число использований
 
 # Object #1489
 89:
@@ -2485,11 +2416,6 @@
   short_desc: Рог неведомого чудища валяется тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 6400  # лаг применения, сек + уровень (6 бит)
-    - 1489  # vnum прототипа
-    - 46  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2504,6 +2430,10 @@
   applies:
     - location: 13  # макс.жизнь
       modifier: 15
+  extra_values:
+    INGREDIENT_LEVEL: 25  # мин. уровень + морт
+    INGREDIENT_PROTO: 1489  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 46  # число использований
 
 # Object #1490
 90:
@@ -2518,11 +2448,6 @@
   short_desc: Чешуйчатая змеиная кожа лежит здесь.
   type: kMagicIngredient
   material: 15  # КОЖА
-  values:
-    - 5120  # лаг применения, сек + уровень (6 бит)
-    - 1490  # vnum прототипа
-    - 27  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2536,6 +2461,10 @@
     - kNodisarm
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 20  # мин. уровень + морт
+    INGREDIENT_PROTO: 1490  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 27  # число использований
 
 # Object #1491
 91:
@@ -2550,11 +2479,6 @@
   short_desc: Пушистые кусочки меха неведомого зверя лежат здесь.
   type: kMagicIngredient
   material: 14  # ТКАНЬ
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1491  # vnum прототипа
-    - 22  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2569,6 +2493,10 @@
   applies:
     - location: 42  # инициатива
       modifier: 3
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1491  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 22  # число использований
 
 # Object #1492
 92:
@@ -2583,11 +2511,6 @@
   short_desc: Обрезки хорошо выделанной толстой кожи лежат тут.
   type: kMagicIngredient
   material: 15  # КОЖА
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1492  # vnum прототипа
-    - 23  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2602,6 +2525,10 @@
     - kNodisarm
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1492  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 23  # число использований
 
 # Object #1493
 93:
@@ -2616,11 +2543,6 @@
   short_desc: Комок пчелиного воска лежит здесь.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1493  # vnum прототипа
-    - 25  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2634,6 +2556,10 @@
     - kTake
   affect_flags:
     - kHaste
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1493  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 25  # число использований
 
 # Object #1494
 94:
@@ -2648,11 +2574,6 @@
   short_desc: Ветвистый рог оленя лежит здесь.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 5120  # лаг применения, сек + уровень (6 бит)
-    - 1494  # vnum прототипа
-    - 26  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2667,6 +2588,10 @@
   applies:
     - location: 20  # воля
       modifier: -4
+  extra_values:
+    INGREDIENT_LEVEL: 20  # мин. уровень + морт
+    INGREDIENT_PROTO: 1494  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 26  # число использований
 
 # Object #1495
 95:
@@ -2681,11 +2606,6 @@
   short_desc: Снежно-белый клык моржа лежит здесь.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 5888  # лаг применения, сек + уровень (6 бит)
-    - 1495  # vnum прототипа
-    - 34  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2702,6 +2622,10 @@
       modifier: 3
     - location: 20  # воля
       modifier: -3
+  extra_values:
+    INGREDIENT_LEVEL: 23  # мин. уровень + морт
+    INGREDIENT_PROTO: 1495  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 34  # число использований
 
 # Object #1496
 96:
@@ -2716,11 +2640,6 @@
   short_desc: Источающий мерзкое зловоние туесок рыбьего клея стоит здесь.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 5632  # лаг применения, сек + уровень (6 бит)
-    - 1496  # vnum прототипа
-    - 5  # число использований
-    - 0
   weight: 6
   cost: 5
   rent_off: 5
@@ -2734,6 +2653,10 @@
     - kNodisarm
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 22  # мин. уровень + морт
+    INGREDIENT_PROTO: 1496  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 5  # число использований
 
 # Object #1497
 97:
@@ -2748,11 +2671,6 @@
   short_desc: Полоска пропитаной воском бересты лежит здесь.
   type: kMagicIngredient
   material: 8  # ДЕРЕВО
-  values:
-    - 6144  # лаг применения, сек + уровень (6 бит)
-    - 1497  # vnum прототипа
-    - 19  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2771,6 +2689,10 @@
   applies:
     - location: 41  # удача
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 24  # мин. уровень + морт
+    INGREDIENT_PROTO: 1497  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 19  # число использований
 
 # Object #1498
 98:
@@ -2785,11 +2707,6 @@
   short_desc: Связанные в пучок высушенные жилы лося лежат тут.
   type: kMagicIngredient
   material: 16  # ОРГАНИКА
-  values:
-    - 5632  # лаг применения, сек + уровень (6 бит)
-    - 1498  # vnum прототипа
-    - 18  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2804,6 +2721,10 @@
   applies:
     - location: 18  # попадание
       modifier: 2
+  extra_values:
+    INGREDIENT_LEVEL: 22  # мин. уровень + морт
+    INGREDIENT_PROTO: 1498  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 18  # число использований
 
 # Object #1499
 99:
@@ -2818,11 +2739,6 @@
   short_desc: Спиленый коровий рог валяется тут.
   type: kMagicIngredient
   material: 13  # КОСТЬ
-  values:
-    - 4096  # лаг применения, сек + уровень (6 бит)
-    - 1499  # vnum прототипа
-    - 12  # число использований
-    - 0
   weight: 6
   cost: 20
   rent_off: 5
@@ -2836,3 +2752,7 @@
     - kNodisarm
   wear_flags:
     - kTake
+  extra_values:
+    INGREDIENT_LEVEL: 16  # мин. уровень + морт
+    INGREDIENT_PROTO: 1499  # vnum прототипа, за который идёт в рецептах
+    INGREDIENT_USES: 12  # число использований

@@ -152,22 +152,39 @@ DescriptorData::DescriptorData() : bad_pws(0),
 void DescriptorData::msdp_support(bool on) {
 	log("INFO: MSDP support enabled for client %s.\n", host);
 	m_msdp_support = on;
+	msdp_last_combat.clear();
+	msdp_last_group.clear();
 	msdp_trade = {};
 	msdp_view_ids.reset();
-	m_msdp_last_room_view.clear();
+	msdp_room.delivered = 0;
 }
 
 void DescriptorData::msdp_add_report_variable(const std::string &name) {
-	m_msdp_requested_report.insert(name);
+	const bool first = m_msdp_requested_report.insert(name).second;
 	if (name == msdp::constants::ROOM_VIEW) {
+		if (first) {
+			msdp_room.delivered = 0;
+		}
 		msdp_update_room_view();
 	} else if (name == msdp::constants::INVENTORY_VIEW || name == msdp::constants::CONTAINER_VIEW) {
 		msdp_update_items();
+	}
+	else if (name == msdp::constants::COMBAT_STATE || name == msdp::constants::GROUP)
+	{
+		msdp_update_combat();
 	}
 }
 
 void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	m_msdp_requested_report.erase(name);
+	if (name == msdp::constants::COMBAT_STATE)
+	{
+		msdp_last_combat.clear();
+	}
+	if (name == msdp::constants::GROUP)
+	{
+		msdp_last_group.clear();
+	}
 	if (name == msdp::constants::INVENTORY_VIEW) {
 		msdp_view_ids.inventory.clear();
 	}
@@ -177,12 +194,25 @@ void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	if (name == msdp::constants::TRADE_VIEW) {
 		msdp_trade = {};
 	}
-	if (!msdp_need_report(msdp::constants::ROOM_VIEW) && !msdp_need_report(msdp::constants::ROOM_EVENT)
+	if (!msdp_need_report(msdp::constants::COMBAT_STATE) && !msdp_need_report(msdp::constants::GROUP)
+		&& !msdp_need_report(msdp::constants::ROOM_VIEW) && !msdp_need_report(msdp::constants::ROOM_EVENT)
 		&& !msdp_need_report(msdp::constants::CONTAINER_VIEW) && !msdp_need_report(msdp::constants::INVENTORY_VIEW)) {
 		msdp_view_ids.reset();
 	}
 	if (name == msdp::constants::ROOM_VIEW) {
-		m_msdp_last_room_view.clear();
+		msdp_room.delivered = 0;
+	}
+}
+
+void DescriptorData::msdp_update_combat()
+{
+	if (msdp_subscribed(msdp::constants::COMBAT_STATE))
+	{
+		msdp::ReportSender(this).send_if_changed(msdp::CombatStateReporter::create(this), msdp_last_combat);
+	}
+	if (msdp_subscribed(msdp::constants::GROUP))
+	{
+		msdp::ReportSender(this).send_if_changed(msdp::GroupReporter::create(this), msdp_last_group);
 	}
 }
 
@@ -205,10 +235,10 @@ void DescriptorData::msdp_update_room_view() {
 	}
 	if (state != EConState::kPlaying || !character) {
 		msdp_view_ids.reset();
-		m_msdp_last_room_view.clear();
+		msdp_room.delivered = 0;
 		return;
 	}
-	msdp::ReportSender(this).send_if_changed(msdp::RoomViewReporter::create(this), m_msdp_last_room_view);
+	msdp::ReportSender(this).send(std::make_shared<msdp::RoomViewReporter>(this, true));
 }
 
 void DescriptorData::msdp_report(const std::string &name) {

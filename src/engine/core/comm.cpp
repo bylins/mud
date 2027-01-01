@@ -41,6 +41,7 @@
 #include "gameplay/magic/magic.h"
 #include "engine/db/world_objects.h"
 #include "engine/db/world_characters.h"
+#include "engine/db/player_items_conversion.h"
 #include "engine/entities/entities_constants.h"
 #include "administration/shutdown_parameters.h"
 #include "engine/observability/provider.h"
@@ -633,6 +634,7 @@ int main_function(int argc, char **argv) {
 	const char *dir;
 	const char *save_target = nullptr;
 	const char *save_format = nullptr;
+	bool convert_player_items = false;
 	char cwd[256];
 
 	port = DFLT_PORT;
@@ -684,6 +686,10 @@ int main_function(int argc, char **argv) {
 		}
 		printf("Resave target format: '%s'.\n", save_format);
 		break;
+	case 'P':
+		convert_player_items = true;
+		puts("Player items conversion mode enabled (issue #4489): boot, convert and exit.");
+		break;
 	case 'W':
 		enable_world_checksum = true;
 		puts("World checksum calculation enabled.");
@@ -724,6 +730,8 @@ int main_function(int argc, char **argv) {
 					   "                 into <out_dir> and exit (round-trip diagnostic).\n"
 					   "  -T <format>   Override -S target format: legacy|yaml|sqlite\n"
 					   "                 (default = compile-time backend).\n"
+					   "  -P             Load the world, convert the player items to named values\n"
+					   "                 (issue #4489) once and exit.\n"
 					   "  -F <kind>     Force this boot to read from world source <kind> (e.g.\n"
 					   "                 sqlite) unconditionally, ignoring per-zone freshness, and\n"
 					   "                 rebuild every other configured source from it. Requires a\n"
@@ -743,6 +751,8 @@ int main_function(int argc, char **argv) {
 					   "                 into <out_dir> and exit (round-trip diagnostic).\n"
 					   "  -T <format>   Override -S target format: legacy|yaml|sqlite\n"
 					   "                 (default = compile-time backend).\n"
+					   "  -P             Load the world, convert the player items to named values\n"
+					   "                 (issue #4489) once and exit.\n"
 					   "  -F <kind>     Force this boot to read from world source <kind> (e.g.\n"
 					   "                 sqlite) unconditionally, ignoring per-zone freshness, and\n"
 					   "                 rebuild every other configured source from it. Requires a\n"
@@ -793,14 +803,34 @@ int main_function(int argc, char **argv) {
 	LogBuildInfo();
 	printf("[%s] %s %s, build from %s, revision: %s\r\nCompiler: %s\r\nEnabled features: %s\r\n",
 		utils::NowTs().c_str(), engine_name, engine_version, build_datetime, revision, build_compiler, build_features);
-	if (save_target) {
+	if (convert_player_items) {
+		// A full boot, not just the world: the conversion needs the player index, and the clan
+		// chests, the exchange and parcels must be in memory before they are saved again.
+		BootMudDataBase();
+		const int errors = player_items::ConvertAll();
+		int exit_code = 0;
+		if (errors < 0) {
+			puts("Player items are already converted (state/obj_values_converted), nothing done.");
+		} else {
+			printf("Player items conversion finished, errors=%d\n", errors);
+			exit_code = errors == 0 ? 0 : 2;
+		}
+		// Leave the way stop_game does: after a full boot the static destructors of the world
+		// run in the wrong order and crash. Everything is saved already.
+		GlobalObjects::stop_output_thread();
+		fflush(nullptr);
+		std::_Exit(exit_code);
+	} else if (save_target) {
 		GameLoader::BootWorld();
 		// target_dir is interpreted relative to the world data directory
 		// (we chdir'd there above), so callers see the path they passed.
 		int errors = GameLoader::ResaveWorld(save_target,
 			save_format ? std::string(save_format) : std::string());
 		printf("Resave finished, errors=%d\n", errors);
-		return errors == 0 ? 0 : 2;
+		// As after -P: the static destructors of a booted world run in the wrong order and crash.
+		GlobalObjects::stop_output_thread();
+		fflush(nullptr);
+		std::_Exit(errors == 0 ? 0 : 2);
 	} else if (scheck) {
 		GameLoader::BootWorld();
 		printf("Done.");
@@ -1282,7 +1312,7 @@ void log_zone_count_reset() {
 }
 
 #ifdef HAS_EPOLL
-inline void process_io(int epoll, socket_t mother_desc, struct epoll_event *events)
+void process_io(int epoll, socket_t mother_desc, struct epoll_event* events, int capacity = MAXEVENTS)
 #else
 inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_set,
 					   socket_t mother_desc, int maxdesc)
@@ -1296,7 +1326,7 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 	int n, i;
 
 	// неблокирующе получаем новые события
-	n = epoll_wait(epoll, events, MAXEVENTS, 0);
+	n = epoll_wait(epoll, events, capacity, 0);
 	if (n == -1) {
 		perror(fmt::format("EPOLL: epoll_ctl() failed on EPOLL_CTL_ADD mother_desc in {}() at {}:{}",
 						   __func__, __FILE__, __LINE__).c_str());
@@ -1457,7 +1487,7 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 			continue;
 		if (events[i].events & EPOLLOUT) {
 			switch (iosystem::ChooseOutputPass(d->has_prompt, *(d->output) != '\0',
-											   !d->pending_output.empty())) {
+											   d->HasOutputTail())) {
 				case iosystem::EOutputPass::kFull:
 					if (iosystem::process_output(d) < 0) // сокет умер
 						close_socket(d, false, epoll, events, n);
@@ -1488,7 +1518,7 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 		if (FD_ISSET(d->descriptor, &output_set))
 		{
 			switch (iosystem::ChooseOutputPass(d->has_prompt, *(d->output) != '\0',
-											   !d->pending_output.empty()))
+											   d->HasOutputTail()))
 			{
 				case iosystem::EOutputPass::kFull:
 					if (iosystem::process_output(d) < 0)
@@ -2421,10 +2451,10 @@ std::size_t LineWrapWidth(const CharData *ch) {
 	return ch->player_specials->saved.stringLength;
 }
 
-void SendWrappedToChar(const std::string &msg, const CharData *ch) {
+void SendWrappedToChar(const std::string &msg, const CharData *ch, msdp::Category category) {
 	const std::size_t width = LineWrapWidth(ch);
 	if (width == 0 || msg.empty()) {
-		SendMsgToChar(msg, ch);
+		msdp::SendGame(ch, category, msg);
 		return;
 	}
 	// WrapText съедает хвостовой перевод строки -- возвращаем его
@@ -2432,7 +2462,7 @@ void SendWrappedToChar(const std::string &msg, const CharData *ch) {
 	if (msg.back() == '\n') {
 		wrapped += "\r\n";
 	}
-	SendMsgToChar(wrapped, ch);
+	msdp::SendGame(ch, category, wrapped);
 }
 
 void SendMsgToAll(const char *msg) {
@@ -2528,7 +2558,7 @@ void perform_act(const char *orig,
 				 const void *vict_obj,
 				 CharData *to,
 				 const int arena,
-				 const std::string &kick_type) {
+				 const std::string &kick_type, msdp::Category category) {
 	const char *i = nullptr;
 	char nbuf[256];
 	char lbuf[kMaxStringLength], *out;
@@ -2540,6 +2570,7 @@ void perform_act(const char *orig,
 
 	// Видит ли получатель ch, жертву и предметы -- считаем один раз на получателя, при первой
 	// подстановке. Раньше CanSee звался на каждую $n, $a, $g... в строке (issue #4412).
+	bool names_actor = false;
 	int see_ch = -1;
 	int see_vict = -1;
 	int see_obj = -1;
@@ -2590,6 +2621,7 @@ void perform_act(const char *orig,
 		if (*orig == '$') {
 			switch (*(++orig)) {
 				case 'n':
+					names_actor = true;
 					if (*(orig + 1) < '0' || *(orig + 1) > '5') {
 						snprintf(nbuf,
 								 sizeof(nbuf),
@@ -2864,6 +2896,7 @@ void perform_act(const char *orig,
 		// строка просто уезжала за край окна -- так терялись хвосты болтовни и криков, где
 		// текст пишет игрок и длина ничем не ограничена. Флаг kNoLineWrap -- выключатель,
 		// поэтому режим работает у всех, кто его не снимал, включая старых персонажей.
+		auto *source = names_actor && !arena ? ch : nullptr;
 		char *text = utils::CAP(lbuf);
 		// Строка без внутренних переводов и не шире экрана выходит из WrapText как есть -- такой
 		// (а это почти весь бой) поток и копии WrapText не нужны (issue #4412).
@@ -2872,9 +2905,9 @@ void perform_act(const char *orig,
 			width > 0 && (body.find('\n') != std::string_view::npos || utils::VisibleWidth(body) > width)) {
 			// WrapText съедает хвостовой \r\n -- возвращаем его обратно
 			const std::string wrapped = utils::WrapText(text, width) + "\r\n";
-			iosystem::write_to_output(wrapped.c_str(), to->desc);
+			msdp::SendGame(to, category, wrapped, source);
 		} else {
-			iosystem::write_to_output(text, to->desc);
+			msdp::SendGame(to, category, text, source);
 		}
 	}
 
@@ -2894,7 +2927,7 @@ void act(const char *str,
 		 const ObjData *obj,
 		 const void *vict_obj,
 		 int type,
-		 const std::string &kick_type) {
+		 const std::string &kick_type, msdp::Category category) {
 	int to_sleeping, check_deaf, check_nodeaf, to_arena = 0, arena_room_rnum;
 	int to_brief_shields = 0, to_no_brief_shields = 0;
 	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "act");
@@ -2941,7 +2974,7 @@ void act(const char *str,
 			&& (!check_nodeaf || AFF_FLAGGED(ch, EAffect::kDeafness))
 			&& (!to_brief_shields || ch->IsFlagged(EPrf::kBriefShields))
 			&& (!to_no_brief_shields || !ch->IsFlagged(EPrf::kBriefShields))) {
-			perform_act(str, ch, obj, vict_obj, ch, kick_type);
+			perform_act(str, ch, obj, vict_obj, ch, 0, kick_type, category);
 		}
 		return;
 	}
@@ -2955,7 +2988,7 @@ void act(const char *str,
 			&& (!check_nodeaf || AFF_FLAGGED(to, EAffect::kDeafness))
 			&& (!to_brief_shields || to->IsFlagged(EPrf::kBriefShields))
 			&& (!to_no_brief_shields || !to->IsFlagged(EPrf::kBriefShields))) {
-			perform_act(str, ch, obj, vict_obj, to, kick_type);
+			perform_act(str, ch, obj, vict_obj, to, 0, kick_type, category);
 		}
 
 		return;
@@ -3006,9 +3039,9 @@ void act(const char *str,
 					utils::ReplaceFirst(buffer, "ся", grammar::SexEnding((ch)->get_sex(), 2));
 				}
 				utils::ReplaceFirst(buffer, "Кто-то", ch->get_name());
-				perform_act(buffer.c_str(), ch, obj, vict_obj, to, kick_type);
+				perform_act(buffer.c_str(), ch, obj, vict_obj, to, 0, kick_type, category);
 			} else {
-				perform_act(str, ch, obj, vict_obj, to, kick_type);
+				perform_act(str, ch, obj, vict_obj, to, 0, kick_type, category);
 			}
 		}
 	}
@@ -3031,7 +3064,7 @@ void act(const char *str,
 					++stop_count;
 
 					if (!to->IsNpc()) {
-						perform_act(str, ch, obj, vict_obj, to, to_arena, kick_type);
+						perform_act(str, ch, obj, vict_obj, to, to_arena, kick_type, category);
 					}
 				}
 			}

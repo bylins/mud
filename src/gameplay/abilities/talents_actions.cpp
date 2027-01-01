@@ -490,8 +490,8 @@ Components::Components(parser_wrapper::DataNode &node) {
 		} else {
 			mat.where = kDefaultComponentWhere;
 		}
-		// cost: optional, default 1 (single-charge consumption, matching the
-		// legacy dec_val(2) behaviour). 0 = presence-only focus; -1 = consumed
+		// cost: optional, default 1 (one use of INGREDIENT_USES, as the legacy
+		// single-charge consumption). 0 = presence-only focus; -1 = consumed
 		// whole in one cast. Parsed via ReadAsInt -- any other integer is a
 		// charge cost.
 		const char *cost = child.GetValue("cost");

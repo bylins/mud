@@ -61,7 +61,7 @@
     done
     calcuid chest 6203 obj
     %book.put(%chest%)%
-    %chest.val1(1)%
+    %chest.setvalue(CONTAINER_FLAGS 1)%
 
 # Trigger #6203
 3:

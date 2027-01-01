@@ -118,11 +118,6 @@ TEST(Object_Copy, Assignment_Operator)
 		ASSERT_NE(object->get_PName(static_cast<grammar::ECase>(i)), prototype->get_PName(static_cast<grammar::ECase>(i)));
 	}
 
-	//for (auto i = 0u; i < CObjectPrototype::VALS_COUNT; ++i)
-	//{
-	//	ASSERT_NE(object->get_val(i), prototype->get_val(i));
-	//}
-
 	*object = *prototype;
 
 	// Commented out lines should be uncommented when they are initialized in prototype.
@@ -164,11 +159,6 @@ TEST(Object_Copy, Assignment_Operator)
 	{
 		EXPECT_EQ(object->get_PName(static_cast<grammar::ECase>(i)), prototype->get_PName(static_cast<grammar::ECase>(i)));
 	}
-
-	//for (auto i = 0u; i < CObjectPrototype::VALS_COUNT; ++i)
-	//{
-	//	EXPECT_EQ(object->get_val(i), prototype->get_val(i));
-	//}
 }
 
 TEST(Object_Copy, Swap)

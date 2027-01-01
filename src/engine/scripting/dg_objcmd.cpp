@@ -722,25 +722,6 @@ void do_odoor(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 	}
 }
 
-void do_osetval(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigger *trig) {
-	char arg1[kMaxInputLength], arg2[kMaxInputLength];
-	int position, new_value;
-
-	two_arguments(argument, arg1, arg2);
-	if (!*arg1 || !*arg2 || !is_number(arg1) || !is_number(arg2)) {
-		obj_log(obj, trig, "osetval: bad syntax");
-		return;
-	}
-
-	position = atoi(arg1);
-	new_value = atoi(arg2);
-	if (position >= 0 && position < ObjData::VALS_COUNT) {
-		obj->set_val(position, new_value);
-	} else {
-		obj_log(obj, trig, "osetval: position out of bounds!");
-	}
-}
-
 void do_ofeatturn(ObjData *obj, char *argument, int/* cmd*/, int/* subcmd*/, Trigger *trig) {
 	int isFeat = 0;
 	CharData *ch;
@@ -1044,7 +1025,6 @@ const struct obj_command_info obj_cmd_info[] =
 		{"oload", do_dgoload, 0},
 		{"opurge", do_opurge, 0},
 		{"osend", do_osend, SCMD_OSEND},
-		{"osetval", do_osetval, 0},
 		{"oteleport", do_oteleport, 0},
 		{"odamage", do_odamage, 0},
 		{"otimer", do_otimer, 0},
@@ -1067,7 +1047,6 @@ const struct obj_command_info obj_cmd_info[] =
 		{"load", do_dgoload, 0},
 		{"purge", do_opurge, 0},
 		{"send", do_osend, SCMD_OSEND},
-		{"setval", do_osetval, 0},
 		{"teleport", do_oteleport, 0},
 		{"damage", do_odamage, 0},
 		{"timer", do_otimer, 0},

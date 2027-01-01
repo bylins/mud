@@ -51,7 +51,7 @@ The live world is edited through the **web admin panel** (`tools/web_admin/`), w
 - **MOB-AS-ITEM trick** (a mob that looks like an object/item to players — talking statue, sacred tree, idol, sign): (1) set `stats.race` = **109** (`kConstruct`, displayed «Предмет» — the item NPC type; `ENpcRace` is 100+, so race = 100 + `npc_race_types[]` index); (2) set `descriptions.short_desc` (the long_descr line) to an item-like sentence — the mob then renders among "things" (`list_char_to_char_thing`, sight.cpp:1677) instead of the red people-list, **but only while position == default_position** (just standing); the red list explicitly excludes race==kConstruct; (3) make it `kSentinel`+`kNoFight`, non-aggressive, big HP; (4) put the room on **`kPeaceful`/«мирная»** (room_flags plane0 bit4 = 16) so it can't be attacked. It then catches speech via MTRIG_SPEECH — **this is the only way to make a speech-reacting "item"** (objects can't do speech).
 
 **Objects**
-- `type`: 8 = treasure/valuable (sells to shop, no stats); 20 = money (`type_specific.value0` = amount of куны, `value1`=0 for kuna); 5 weapon, 9 armor, etc.
+- `type`: 8 = treasure/valuable (sells to shop, no stats); 20 = money (`values: {"MONEY_AMOUNT": n, "CURRENCY": vnum}`; type values are named keys, see `docs/OBJ_VALUES_RU.md`); 5 weapon, 9 armor, etc.
 - `material`: 6 = precious metal (gold/silver), 15 = skin/leather, 14 = cloth, 13 = bone, 8 = wood… (no separate gold vs silver).
 - `sex` (grammatical gender): 0 neuter, 1 masculine, 2 feminine.
 - `wear_flags`: bitmask, `1` = TAKE (carryable). `affects: []` = no stat bonuses.

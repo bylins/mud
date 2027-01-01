@@ -315,6 +315,8 @@ class CharData;   // for FightTargets below
 // CharData's combat-relationship targets, grouped: each must be cleared when its target is
 // extracted. Reached through get/set_protecting, get/set_touching and Get/SetEnemy.
 struct FightTargets {
+	unsigned long long fight_id{};
+	bool switching{};
 	CharData *enemy{nullptr};         // current fight target
 	unsigned long long enemy_since{0};  // when 'enemy' became the target: a running order, not time
 	CharData *protecting{nullptr};    // target of 'прикрыть' (cover)
@@ -337,6 +339,7 @@ class CharData : public ProtectedCharData {
 	CharData();
 	~CharData() override;
 
+	friend void SwitchEnemy(CharData* ch, CharData* victim);
 	friend void do_mtransform(CharData *ch, char *argument, int cmd, int subcmd);
 	friend void medit_mobile_copy(CharData *dst, CharData *src);
 
@@ -378,6 +381,10 @@ class CharData : public ProtectedCharData {
 	// Порядок, в котором персонаж взял нынешнюю цель: меньше -- раньше. Хватка строя по нему
 	// решает, кто держится первым ("кто дерется дольше").
 	unsigned long long GetEnemySince() const;
+	unsigned long long GetFightId() const
+	{
+		return fight_targets_.fight_id;
+	}
 
 	void SetCast(ESpell spell_id, ESpell spell_subst, CharData *tch, ObjData *tobj, RoomData *troom,
 				 const CastArgs &args = {});

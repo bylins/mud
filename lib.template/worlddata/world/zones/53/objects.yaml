@@ -13,11 +13,6 @@
   short_desc: Бледная поганка растет тут.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 2  # насыщает, часов
-    - 1
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 0
   rent_off: 0
@@ -36,6 +31,7 @@
   wear_flags:
     - kTake
   extra_values:
+    FOOD_FULLNESS: 2  # насыщает, часов
     LIQUID_POISON: 1
 
 # Object #5301
@@ -51,11 +47,6 @@
   short_desc: Белый гриб растет тут.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 4  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 20
   rent_off: 10
@@ -73,6 +64,8 @@
     - kAppearsAutumn
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 4  # насыщает, часов
 
 # Object #5302
 2:
@@ -158,11 +151,6 @@
   short_desc: Земляника спеет здесь.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 3  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 3
   rent_off: 3
@@ -181,6 +169,8 @@
     - kAppearsSummer
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 3  # насыщает, часов
 
 # Object #5305
 5:
@@ -197,11 +187,6 @@
        Тонкий ус легко гнется, но сломать его совсем не просто.
   type: kWeapon
   material: 15  # КОЖА
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 4  # граней кубика
-    - 12  # тип атаки: ткнул
   weight: 5
   cost: 100
   rent_off: 20
@@ -224,6 +209,10 @@
       modifier: 5
     - location: 2  # ловкость
       modifier: 1
+  extra_values:
+    ATTACK_TYPE: 12  # тип атаки: ткнул
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #5306
 6:
@@ -238,11 +227,6 @@
   short_desc: Шкура медведя лежит здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 0
   cost: 240
   rent_off: 240
@@ -255,6 +239,9 @@
   wear_flags:
     - kTake
     - kShoulders
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #5307
 7:
@@ -269,11 +256,6 @@
   short_desc: Брюхо паука лежит здесь.
   type: kArmor
   material: 16  # ОРГАНИКА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 50
   rent_off: 50
@@ -286,6 +268,9 @@
   wear_flags:
     - kTake
     - kHead
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #5308
 8:
@@ -300,11 +285,6 @@
   short_desc: Клюв дятла лежит здесь.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 5  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 10
   cost: 50
   rent_off: 50
@@ -323,3 +303,7 @@
   applies:
     - location: 4  # мудрость
       modifier: 1
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика

@@ -19,7 +19,7 @@ EStageResult AlterRemoveCurse(ActionContext &ctx) {
 			obj->unset_extraflag(EObjFlag::kNodrop);  // legacy flag-only curse (pre-obj-affects saves)
 		}
 		if (obj->get_type() == EObjType::kWeapon) {
-			obj->inc_val(2);
+			obj->SetValue(ObjVal::EValueKey::kDiceSides, obj->GetValue(ObjVal::EValueKey::kDiceSides) + 1);
 		}
 		// issue #3618: kNodrop снимается и с вещи, которая была проклята в самом прототипе, --
 		// после этого она от прототипа отличается.

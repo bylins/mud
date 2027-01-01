@@ -45,8 +45,24 @@ class RoomReporter : public DescriptorBasedReporter {
 class RoomViewReporter : public DescriptorBasedReporter {
  public:
 	using DescriptorBasedReporter::DescriptorBasedReporter;
+	RoomViewReporter(const DescriptorData *descriptor, bool changes_only)
+		: DescriptorBasedReporter(descriptor), changes_only_(changes_only) {}
 	void get(Variable::shared_ptr &response) override;
 	static shared_ptr create(const DescriptorData *descriptor) { return std::make_shared<RoomViewReporter>(descriptor); }
+
+ private:
+	bool changes_only_ = false;
+};
+
+class CombatStateReporter : public DescriptorBasedReporter
+{
+public:
+	using DescriptorBasedReporter::DescriptorBasedReporter;
+	void get(Variable::shared_ptr& response) override;
+	static shared_ptr create(const DescriptorData* descriptor)
+	{
+		return std::make_shared<CombatStateReporter>(descriptor);
+	}
 };
 
 class InventoryViewReporter : public DescriptorBasedReporter {

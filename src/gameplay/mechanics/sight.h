@@ -33,6 +33,12 @@ std::string RoomAffectsText(CharData *ch, bool include_debug);
 std::string RoomEnvironmentText(CharData *ch);
 bool quest_item(ObjData *obj);
 std::string ObjectAppearance(ObjData *object, CharData *ch);
+enum class Activity { kNone, kRiding, kFlyingMount, kTethered, kFlying, kSwimming, kFighting };
+struct CharacterActivity {
+	Activity kind;
+	CharData *horse = nullptr;
+};
+CharacterActivity VisibleActivity(CharData *target);
 bool UsesLongDescription(CharData *target);
 std::vector<std::string> VisibleCharacterAffects(CharData *viewer, CharData *target);
 void skip_hide_on_look(CharData *ch);

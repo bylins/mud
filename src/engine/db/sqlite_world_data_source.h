@@ -10,6 +10,7 @@
 #ifdef HAVE_SQLITE
 
 #include <sqlite3.h>
+#include <array>
 #include <string>
 #include <map>
 #include <set>
@@ -93,6 +94,9 @@ private:
 	// permissive rather than silently skipping every child sub-loader.
 	bool IsZoneProcessed(int vnum) const;
 	std::set<int> m_processed_zone_vnums;
+	// issue #4489: value0..value3 of the object rows that held anything, by vnum, until
+	// ConvertObjectOldSlots.
+	std::map<int, std::array<int, 4>> m_old_object_slots;
 	// Create the zone_sync / world_meta bookkeeping tables if absent, so an
 	// older world.db produced before this feature still works (it just reports
 	// freshness 0 until the first sync repopulates it).
@@ -152,6 +156,9 @@ private:
 	void LoadObjectApplies();
 	void LoadObjectSkills();
 	void LoadObjectExtraValues();
+	// issue #4489: moves the old value0..value3 of the rows into keys; after LoadObjectExtraValues,
+	// whose key sets replace the whole set.
+	void ConvertObjectOldSlots();
 	void LoadObjectTriggers();
 	void LoadObjectExtraDescriptions();
 

@@ -13,11 +13,6 @@
   short_desc: Куст малины растет здесь.
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 20  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 200
   cost: 0
   rent_off: 0
@@ -31,6 +26,8 @@
     - kNoinvis
     - kZonedecay
     - kNodecay
+  extra_values:
+    CARRY_WEIGHT: 20  # макс. вместимый вес
 
 # Object #4801
 1:
@@ -45,11 +42,6 @@
   short_desc: Ягода малина растет здесь.
   type: kFood
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 6  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 10
   rent_off: 2
@@ -65,6 +57,8 @@
     - kAppearsAutumn
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 6  # насыщает, часов
 
 # Object #4899
 99:
@@ -79,11 +73,6 @@
   short_desc: Плюмбус лежит здесь.
   type: kWeapon
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 10  # не используется
-    - 10  # число бросков кубика
-    - 10  # граней кубика
-    - 12  # тип атаки: ткнул
   weight: 30
   cost: 1000
   rent_off: 100000
@@ -119,3 +108,7 @@
       modifier: 25
     - location: 19  # повреждение
       modifier: 20
+  extra_values:
+    ATTACK_TYPE: 12  # тип атаки: ткнул
+    DICE_COUNT: 10  # число бросков кубика
+    DICE_SIDES: 10  # граней кубика

@@ -74,6 +74,44 @@ void InitObjVals() {
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kLiquidCapacity), "LIQUID_CAPACITY");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kLiquidCurrent), "LIQUID_CURRENT");
 	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kLiquidType), "LIQUID_TYPE");
+	// issue #4489: former val[] slots of the simple types
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBurnHours), "BURN_HOURS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kMoneyAmount), "MONEY_AMOUNT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCurrency), "CURRENCY");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBandageHeal), "BANDAGE_HEAL");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kEnchantWeight), "ENCHANT_WEIGHT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kFoodFullness), "FOOD_FULLNESS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCapacity), "ARROW_CAPACITY");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCount), "ARROW_COUNT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArrowCharges), "ARROW_CHARGES");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kDiceCount), "DICE_COUNT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kDiceSides), "DICE_SIDES");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kAttackType), "ATTACK_TYPE");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArmorClass), "ARMOR_CLASS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kArmour), "ARMOUR");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookKind), "BOOK_KIND");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookContent), "BOOK_CONTENT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookLevel), "BOOK_LEVEL");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kBookSkillCap), "BOOK_SKILL_CAP");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCarryWeight), "CARRY_WEIGHT");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kContainerFlags), "CONTAINER_FLAGS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kKeyVnum), "KEY_VNUM");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kLockDifficulty), "LOCK_DIFFICULTY");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCorpse), "CORPSE");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCorpseMobVnum), "CORPSE_MOB_VNUM");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kPurseOwner), "PURSE_OWNER");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientDelay), "INGREDIENT_DELAY");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientLevel), "INGREDIENT_LEVEL");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientProto), "INGREDIENT_PROTO");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientUses), "INGREDIENT_USES");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kIngredientLastUse), "INGREDIENT_LAST_USE");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kComponentPower), "COMPONENT_POWER");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kComponentType), "COMPONENT_TYPE");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kComponentClass), "COMPONENT_CLASS");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kComponentMobVnum), "COMPONENT_MOB_VNUM");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCraftLevel), "CRAFT_LEVEL");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCraftStrength), "CRAFT_STRENGTH");
+	text_id_list.at(kObjVals).Add(to_underlying(ObjVal::EValueKey::kCraftGrade), "CRAFT_GRADE");
 }
 
 ///

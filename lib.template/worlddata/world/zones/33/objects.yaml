@@ -13,11 +13,6 @@
   short_desc: Окруженные светлой аурой наручи лежат тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -41,6 +36,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3301
 1:
@@ -55,11 +53,6 @@
   short_desc: Окруженные сиянием латные рукавицы лежат тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 4  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 75000
   rent_off: 15000
@@ -83,6 +76,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3302
 2:
@@ -97,11 +93,6 @@
   short_desc: Окруженные светлой аурой поножи лежат тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 6
   cost: 75000
   rent_off: 15000
@@ -125,6 +116,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3303
 3:
@@ -139,11 +133,6 @@
   short_desc: Окруженные светлой аурой сапоги стоят тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -167,6 +156,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3304
 4:
@@ -181,11 +173,6 @@
   short_desc: Окруженный светлой аурой пояс лежит тут.
   type: kContainer
   material: 7  # КРИСТАЛЛ
-  values:
-    - 700  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -209,6 +196,8 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    CARRY_WEIGHT: 700  # макс. вместимый вес
 
 # Object #3305
 5:
@@ -223,11 +212,6 @@
   short_desc: Окруженный светлой аурой перстень лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -251,6 +235,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3306
 6:
@@ -265,11 +252,6 @@
   short_desc: Окруженный светлой аурой амулет лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -293,6 +275,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3307
 7:
@@ -307,11 +292,6 @@
   short_desc: Окруженный светлой аурой браслет лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -335,6 +315,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3308
 8:
@@ -349,11 +332,6 @@
   short_desc: Окруженный светлой аурой доспех лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 6  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 75000
   rent_off: 15000
@@ -377,6 +355,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3309
 9:
@@ -391,11 +372,6 @@
   short_desc: Окруженный светлой аурой шлем лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -419,6 +395,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3310
 10:
@@ -433,11 +412,6 @@
   short_desc: Окруженный светлой аурой посох лежит тут.
   type: kWeapon
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # не используется
-    - 8  # число бросков кубика
-    - 13  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 15
   cost: 75000
   rent_off: 15000
@@ -463,6 +437,10 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 8  # число бросков кубика
+    DICE_SIDES: 13  # граней кубика
 
 # Object #3311
 11:
@@ -477,11 +455,6 @@
   short_desc: Окруженный светлой аурой меч лежит тут.
   type: kWeapon
   material: 7  # КРИСТАЛЛ
-  values:
-    - 2  # не используется
-    - 4  # число бросков кубика
-    - 6  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 21
   cost: 75000
   rent_off: 15000
@@ -507,6 +480,10 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #3312
 12:
@@ -521,11 +498,6 @@
   short_desc: Окруженный светлой аурой щит лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 6
-    - 5
   weight: 30
   cost: 75000
   rent_off: 15000
@@ -549,6 +521,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3313
 13:
@@ -563,11 +538,6 @@
   short_desc: Окруженный светлой аурой плащ лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 8  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -591,6 +561,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3314
 14:
@@ -605,11 +578,6 @@
   short_desc: Окруженный светлой аурой кольчужный воротник лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 1  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -633,6 +601,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3315
 15:
@@ -647,11 +618,6 @@
   short_desc: Добротные булатные наручи лежат тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -674,6 +640,9 @@
     - kArms
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3316
 16:
@@ -688,11 +657,6 @@
   short_desc: Добротные булатные сапоги лежат тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 30
   cost: 75000
   rent_off: 15000
@@ -715,6 +679,9 @@
     - kFeet
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3317
 17:
@@ -729,11 +696,6 @@
   short_desc: Добротные булатные поножи лежат тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 75000
   rent_off: 15000
@@ -756,6 +718,9 @@
     - kLegs
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3318
 18:
@@ -770,11 +735,6 @@
   short_desc: Добротный воротник из булатных колец лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 3  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 75000
   rent_off: 15000
@@ -797,6 +757,9 @@
     - kNeck
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3319
 19:
@@ -811,11 +774,6 @@
   short_desc: Добротный плащ, из шкуры змея, лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 8  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -838,6 +796,9 @@
     - kShoulders
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3320
 20:
@@ -852,11 +813,6 @@
   short_desc: Широкий кожаный браслет лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -879,6 +835,9 @@
     - kWrist
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3321
 21:
@@ -893,11 +852,6 @@
   short_desc: Темное железное колечко лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -920,6 +874,9 @@
     - kFinger
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3322
 22:
@@ -934,11 +891,6 @@
   short_desc: Добротные булатные рукавицы лежат тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -961,6 +913,9 @@
     - kHands
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3323
 23:
@@ -975,11 +930,6 @@
   short_desc: Добротный булатный шишак лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -1002,6 +952,9 @@
     - kHead
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3324
 24:
@@ -1016,11 +969,6 @@
   short_desc: Тяжелый кожаный пояс, с стальными бляхами, лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -1043,6 +991,9 @@
     - kWaist
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3325
 25:
@@ -1057,11 +1008,6 @@
   short_desc: Кольчуга тройного плетения, сотканная из булатных колец, лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 9  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 75000
   rent_off: 15000
@@ -1084,6 +1030,9 @@
     - kBody
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 9  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3326
 26:
@@ -1098,11 +1047,6 @@
   short_desc: Тяжелый двуручный меч, с волнистым узором на булатном лезвии, лежит здесь.
   type: kWeapon
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # не используется
-    - 8  # число бросков кубика
-    - 7  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 36
   cost: 75000
   rent_off: 15000
@@ -1127,6 +1071,10 @@
     - kBoth
   no_flags:
     - kBattle
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 8  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3327
 27:
@@ -1141,11 +1089,6 @@
   short_desc: Тяжелая обюдоострая секира лежит здесь.
   type: kWeapon
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # не используется
-    - 8  # число бросков кубика
-    - 5  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 24
   cost: 75000
   rent_off: 15000
@@ -1170,6 +1113,10 @@
     - kWield
   no_flags:
     - kBattle
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 8  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #3328
 28:
@@ -1184,11 +1131,6 @@
   short_desc: Красивая сабля, с волнистым узором на булатном лезвии, лежит здесь.
   type: kWeapon
   material: 7  # КРИСТАЛЛ
-  values:
-    - 0  # не используется
-    - 7  # число бросков кубика
-    - 3  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 14
   cost: 75000
   rent_off: 15000
@@ -1213,6 +1155,10 @@
     - kHold
   no_flags:
     - kBattle
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 7  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3329
 29:
@@ -1227,11 +1173,6 @@
   short_desc: Окруженные мягким белым светом наручи привлекают взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -1255,6 +1196,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3330
 30:
@@ -1269,11 +1213,6 @@
   short_desc: Окруженные мягким белым светом сапоги привлекают взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -1297,6 +1236,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3331
 31:
@@ -1311,11 +1253,6 @@
   short_desc: Окруженные мягким белым светом поножи привлекают взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 75000
   rent_off: 15000
@@ -1339,6 +1276,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3332
 32:
@@ -1353,11 +1293,6 @@
   short_desc: Окруженная мягким белым светом кольчуга, сотканная из булатных колец, лежит тут.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 10  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 75000
   rent_off: 15000
@@ -1381,6 +1316,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3333
 33:
@@ -1395,11 +1333,6 @@
   short_desc: Окруженный мягким белым светом авентайл привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 3  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -1423,6 +1356,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3334
 34:
@@ -1437,11 +1373,6 @@
   short_desc: Окруженное мягким белым светом кольцо привлекает взгляд.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -1465,6 +1396,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3335
 35:
@@ -1479,11 +1413,6 @@
   short_desc: Окруженный мягким белым светом браслет привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -1507,6 +1436,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3336
 36:
@@ -1521,11 +1453,6 @@
   short_desc: Окруженные мягким белым светом перчатки привлекают взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 5  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 75000
   rent_off: 15000
@@ -1549,6 +1476,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3337
 37:
@@ -1563,11 +1493,6 @@
   short_desc: Окруженный мягким белым светом плащ привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 8  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -1591,6 +1516,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3338
 38:
@@ -1605,11 +1533,6 @@
   short_desc: Окруженный мягким белым светом пояс привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -1633,6 +1556,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3339
 39:
@@ -1647,11 +1573,6 @@
   short_desc: Окруженный мягким белым светом шлем привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 75000
   rent_off: 15000
@@ -1675,6 +1596,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3340
 40:
@@ -1689,11 +1613,6 @@
   short_desc: Окруженный мягким белым светом лук привлекает взгляд.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 30
   cost: 75000
   rent_off: 15000
@@ -1719,6 +1638,10 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #3341
 41:
@@ -1733,11 +1656,6 @@
   short_desc: Красивая сабля, с клетчатым узором на булатном лезвии, светится мягким белым светом.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 7  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 20
   cost: 75000
   rent_off: 15000
@@ -1763,6 +1681,10 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3342
 42:
@@ -1777,11 +1699,6 @@
   short_desc: Красивый кинжал, с клетчатым узором на булатном лезвии, светится мягким белым светом.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 4  # граней кубика
-    - 10  # тип атаки: пырнул
   weight: 10
   cost: 75000
   rent_off: 15000
@@ -1807,6 +1724,10 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ATTACK_TYPE: 10  # тип атаки: пырнул
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика
 
 # Object #3343
 43:
@@ -1821,11 +1742,6 @@
   short_desc: Потемневшие от дорожной пыли наручи лежат тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -1848,6 +1764,9 @@
     - kArms
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3344
 44:
@@ -1862,11 +1781,6 @@
   short_desc: Стоптанные от долгого пути, но все еще крепкие сапоги, стоят тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -1889,6 +1803,9 @@
     - kFeet
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3345
 45:
@@ -1903,11 +1820,6 @@
   short_desc: Потемневшие от дорожной пыли поножи лежат тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -1930,6 +1842,9 @@
     - kLegs
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3346
 46:
@@ -1944,11 +1859,6 @@
   short_desc: Потертая дорожная куртка лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 10  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 75000
   rent_off: 15000
@@ -1971,6 +1881,9 @@
     - kBody
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3347
 47:
@@ -1985,11 +1898,6 @@
   short_desc: Маленький амулетик лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 3  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 2
   cost: 75000
   rent_off: 15000
@@ -2012,6 +1920,9 @@
     - kNeck
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3348
 48:
@@ -2026,11 +1937,6 @@
   short_desc: Потемневший от дорожной пыли браслет лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -2053,6 +1959,9 @@
     - kWrist
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3349
 49:
@@ -2067,11 +1976,6 @@
   short_desc: Потемневшие от дорожной пыли перчатки лежат тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 5  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 75000
   rent_off: 15000
@@ -2094,6 +1998,9 @@
     - kHands
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3350
 50:
@@ -2108,11 +2015,6 @@
   short_desc: Выцвевший на солнце плащ лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 8  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -2135,6 +2037,9 @@
     - kShoulders
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3351
 51:
@@ -2149,11 +2054,6 @@
   short_desc: Потемневший от дорожной пыли пояс лежит тут.
   type: kContainer
   material: 15  # КОЖА
-  values:
-    - 2000  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -2176,6 +2076,9 @@
     - kWaist
   no_flags:
     - kBattle
+  extra_values:
+    CARRY_WEIGHT: 2000  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
 
 # Object #3352
 52:
@@ -2190,11 +2093,6 @@
   short_desc: Потемневший серебряный обруч лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -2217,6 +2115,9 @@
     - kHead
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3353
 53:
@@ -2231,11 +2132,6 @@
   short_desc: Невзрачный затертый посох лежит тут.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 8  # число бросков кубика
-    - 7  # граней кубика
-    - 5  # тип атаки: огрел
   weight: 16
   cost: 75000
   rent_off: 15000
@@ -2260,6 +2156,10 @@
     - kBoth
   no_flags:
     - kBattle
+  extra_values:
+    ATTACK_TYPE: 5  # тип атаки: огрел
+    DICE_COUNT: 8  # число бросков кубика
+    DICE_SIDES: 7  # граней кубика
 
 # Object #3354
 54:
@@ -2274,11 +2174,6 @@
   short_desc: Темное железное колечко лежит тут.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -2301,6 +2196,9 @@
     - kFinger
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3355
 55:
@@ -2315,11 +2213,6 @@
   short_desc: Кинжал, с лезвием из дамасской стали, лежит тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 7  # число бросков кубика
-    - 3  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 14
   cost: 75000
   rent_off: 15000
@@ -2344,6 +2237,10 @@
     - kWield
   no_flags:
     - kBattle
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 7  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3356
 56:
@@ -2358,11 +2255,6 @@
   short_desc: Широкий походный нож лежит тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 8  # число бросков кубика
-    - 2  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 14
   cost: 75000
   rent_off: 15000
@@ -2387,6 +2279,10 @@
     - kHold
   no_flags:
     - kBattle
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 8  # число бросков кубика
+    DICE_SIDES: 2  # граней кубика
 
 # Object #3357
 57:
@@ -2401,11 +2297,6 @@
   short_desc: Красивое копье, с клетчатым узором на булатном наконечнике, светится мягким белым светом.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 1  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 12  # тип атаки: ткнул
   weight: 18
   cost: 75000
   rent_off: 15000
@@ -2431,6 +2322,10 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ATTACK_TYPE: 12  # тип атаки: ткнул
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #3358
 58:
@@ -2445,11 +2340,6 @@
   short_desc: Красивый щит, светится мягким белым светом.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 6  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -2475,6 +2365,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3359
 59:
@@ -2489,11 +2382,6 @@
   short_desc: Добротный щит, из неведомой стали, лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 10  # изменяет AC
-    - 10  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -2516,6 +2404,9 @@
     - kShield
   no_flags:
     - kBattle
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 10  # изменяет броню
 
 # Object #3360
 60:
@@ -2530,11 +2421,6 @@
   short_desc: Окруженные светлой аурой наручи лежат тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 5  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -2558,6 +2444,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3361
 61:
@@ -2572,11 +2461,6 @@
   short_desc: Окруженные сиянием боевые рукавицы лежат тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 4  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -2600,6 +2484,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3362
 62:
@@ -2614,11 +2501,6 @@
   short_desc: Окруженные светлой аурой поножи лежат тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 5  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 6
   cost: 75000
   rent_off: 15000
@@ -2642,6 +2524,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3363
 63:
@@ -2656,11 +2541,6 @@
   short_desc: Окруженные светлой аурой сапоги стоят тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -2684,6 +2564,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3364
 64:
@@ -2698,11 +2581,6 @@
   short_desc: Окруженный светлой аурой пояс лежит тут.
   type: kContainer
   material: 1  # БУЛАТ
-  values:
-    - 700  # макс. вместимый вес
-    - 0  # флаги контейнера
-    - 0  # vnum ключа (-1 нет)
-    - 0  # сложность замка (0-1000)
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -2726,6 +2604,8 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    CARRY_WEIGHT: 700  # макс. вместимый вес
 
 # Object #3365
 65:
@@ -2740,11 +2620,6 @@
   short_desc: Окруженный светлой аурой перстень лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -2768,6 +2643,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3366
 66:
@@ -2782,11 +2660,6 @@
   short_desc: Окруженный светлой аурой амулет лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 1  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -2810,6 +2683,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3367
 67:
@@ -2824,11 +2700,6 @@
   short_desc: Окруженный светлой аурой браслет лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -2852,6 +2723,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3368
 68:
@@ -2866,11 +2740,6 @@
   short_desc: Окруженный светлой аурой доспех лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 6  # изменяет AC
-    - 7  # изменяет броню
-    - 0
-    - 0
   weight: 15
   cost: 75000
   rent_off: 15000
@@ -2894,6 +2763,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 7  # изменяет броню
 
 # Object #3369
 69:
@@ -2908,11 +2780,6 @@
   short_desc: Окруженный светлой аурой шлем лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -2936,6 +2803,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3370
 70:
@@ -2950,11 +2820,6 @@
   short_desc: Окруженный светлой аурой посох лежит тут.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 1  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 15
   cost: 75000
   rent_off: 15000
@@ -2980,6 +2845,10 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #3371
 71:
@@ -2994,11 +2863,6 @@
   short_desc: Окруженный светлой аурой меч лежит тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 2  # не используется
-    - 4  # число бросков кубика
-    - 6  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 21
   cost: 75000
   rent_off: 15000
@@ -3024,6 +2888,10 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 4  # число бросков кубика
+    DICE_SIDES: 6  # граней кубика
 
 # Object #3372
 72:
@@ -3038,11 +2906,6 @@
   short_desc: Окруженный светлой аурой щит лежит тут.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 6
-    - 5
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -3066,6 +2929,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3373
 73:
@@ -3080,11 +2946,6 @@
   short_desc: Окруженный светлой аурой плащ лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 8  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -3108,6 +2969,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3374
 74:
@@ -3122,11 +2986,6 @@
   short_desc: Окруженный светлой аурой кольчужный воротник лежит тут.
   type: kArmor
   material: 1  # БУЛАТ
-  values:
-    - 1  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -3150,6 +3009,9 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ARMOR_CLASS: 1  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3375
 75:
@@ -3164,11 +3026,6 @@
   short_desc: Окруженные мягким белым светом наручи привлекают взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -3192,6 +3049,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3376
 76:
@@ -3206,11 +3066,6 @@
   short_desc: Окруженные мягким белым светом сапоги привлекают взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 5  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -3234,6 +3089,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3377
 77:
@@ -3248,11 +3106,6 @@
   short_desc: Окруженные мягким белым светом поножи привлекают взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 6  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 7
   cost: 75000
   rent_off: 15000
@@ -3276,6 +3129,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3378
 78:
@@ -3290,11 +3146,6 @@
   short_desc: Окруженная мягким белым светом кольчуга, сотканная из булатных колец, лежит тут.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 10  # изменяет AC
-    - 6  # изменяет броню
-    - 0
-    - 0
   weight: 12
   cost: 75000
   rent_off: 15000
@@ -3318,6 +3169,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 10  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #3379
 79:
@@ -3332,11 +3186,6 @@
   short_desc: Окруженный мягким белым светом горжет привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 3  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -3360,6 +3209,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 3  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3380
 80:
@@ -3374,11 +3226,6 @@
   short_desc: Окруженное мягким белым светом кольцо привлекает взгляд.
   type: kArmor
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 2  # изменяет AC
-    - 1  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -3402,6 +3249,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 1  # изменяет броню
 
 # Object #3381
 81:
@@ -3416,11 +3266,6 @@
   short_desc: Окруженный мягким белым светом браслет привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 1
   cost: 75000
   rent_off: 15000
@@ -3444,6 +3289,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3382
 82:
@@ -3458,11 +3306,6 @@
   short_desc: Окруженные мягким белым светом перчатки привлекают взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 5  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 75000
   rent_off: 15000
@@ -3486,6 +3329,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 5  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3383
 83:
@@ -3500,11 +3346,6 @@
   short_desc: Окруженный мягким белым светом плащ привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 8  # изменяет AC
-    - 5  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -3528,6 +3369,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 8  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #3384
 84:
@@ -3542,11 +3386,6 @@
   short_desc: Окруженный мягким белым светом пояс привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 0
-    - 0
   weight: 4
   cost: 75000
   rent_off: 15000
@@ -3570,6 +3409,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #3385
 85:
@@ -3584,11 +3426,6 @@
   short_desc: Окруженный мягким белым светом шелом привлекает взгляд.
   type: kArmor
   material: 10  # КЕРАМИКА
-  values:
-    - 4  # изменяет AC
-    - 3  # изменяет броню
-    - 0
-    - 0
   weight: 3
   cost: 75000
   rent_off: 15000
@@ -3612,6 +3449,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 3  # изменяет броню
 
 # Object #3386
 86:
@@ -3626,11 +3466,6 @@
   short_desc: Окруженный мягким белым светом лук привлекает взгляд.
   type: kWeapon
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0  # не используется
-    - 6  # число бросков кубика
-    - 3  # граней кубика
-    - 9  # тип атаки: подстрелил
   weight: 30
   cost: 75000
   rent_off: 15000
@@ -3656,6 +3491,10 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ATTACK_TYPE: 9  # тип атаки: подстрелил
+    DICE_COUNT: 6  # число бросков кубика
+    DICE_SIDES: 3  # граней кубика
 
 # Object #3387
 87:
@@ -3670,11 +3509,6 @@
   short_desc: Красивая сабля, с клетчатым узором на булатном лезвии, светится мягким белым светом.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 20
   cost: 75000
   rent_off: 15000
@@ -3700,6 +3534,10 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #3388
 88:
@@ -3714,11 +3552,6 @@
   short_desc: Красивый кинжал, с клетчатым узором на булатном лезвии, светится мягким белым светом.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 10  # тип атаки: пырнул
   weight: 10
   cost: 75000
   rent_off: 15000
@@ -3744,6 +3577,10 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ATTACK_TYPE: 10  # тип атаки: пырнул
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #3389
 89:
@@ -3758,11 +3595,6 @@
   short_desc: Красивое копье, с клетчатым узором на булатном наконечнике, светится мягким белым светом.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 1  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 12  # тип атаки: ткнул
   weight: 18
   cost: 75000
   rent_off: 15000
@@ -3788,6 +3620,10 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ATTACK_TYPE: 12  # тип атаки: ткнул
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #3390
 90:
@@ -3802,11 +3638,6 @@
   short_desc: Красивый щит светится мягким белым светом.
   type: kArmor
   material: 7  # КРИСТАЛЛ
-  values:
-    - 6  # изменяет AC
-    - 4  # изменяет броню
-    - 0
-    - 0
   weight: 5
   cost: 75000
   rent_off: 15000
@@ -3832,6 +3663,9 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #3391
 91:
@@ -3846,11 +3680,6 @@
   short_desc: Окруженная светлой аурой сабля лежит тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 10
   cost: 75000
   rent_off: 15000
@@ -3876,6 +3705,10 @@
   no_flags:
     - kBattle
     - kFemale
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #3392
 92:
@@ -3890,11 +3723,6 @@
   short_desc: Окруженный светлой аурой клинок лежит тут.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 1  # не используется
-    - 1  # число бросков кубика
-    - 1  # граней кубика
-    - 3  # тип атаки: рубанул
   weight: 20
   cost: 75000
   rent_off: 15000
@@ -3920,6 +3748,10 @@
   no_flags:
     - kBattle
     - kMale
+  extra_values:
+    ATTACK_TYPE: 3  # тип атаки: рубанул
+    DICE_COUNT: 1  # число бросков кубика
+    DICE_SIDES: 1  # граней кубика
 
 # Object #3393
 93:
@@ -3934,11 +3766,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0
@@ -3965,11 +3792,6 @@
   short_desc: Что-то новое лежит здесь
   type: kItemUndefined
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 0
   cost: 0
   rent_off: 0

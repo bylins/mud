@@ -13,11 +13,6 @@
   short_desc: Клюква спряталась среди мха.
   type: kFood
   material: 16  # ОРГАНИКА
-  values:
-    - 2  # насыщает, часов
-    - 0
-    - 0
-    - 0  # отравлено (0 нет, 1 да, >1 таймер)
   weight: 1
   cost: 0
   rent_off: 5
@@ -31,6 +26,8 @@
     - kNodecay
   wear_flags:
     - kTake
+  extra_values:
+    FOOD_FULLNESS: 2  # насыщает, часов
 
 # Object #5201
 1:
@@ -47,11 +44,6 @@
        Поваленная сильным ветром или ударом грозы осина.
   type: kOther
   material: 8  # ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 100
   cost: 100
   rent_off: 100
@@ -275,11 +267,6 @@
   short_desc: Ежовая иголка лежит здесь.
   type: kWeapon
   material: 13  # КОСТЬ
-  values:
-    - 0  # не используется
-    - 2  # число бросков кубика
-    - 4  # граней кубика
-    - 11  # тип атаки: уколол
   weight: 5
   cost: 50
   rent_off: 50
@@ -297,3 +284,7 @@
     - kWield
     - kHold
     - kBoth
+  extra_values:
+    ATTACK_TYPE: 11  # тип атаки: уколол
+    DICE_COUNT: 2  # число бросков кубика
+    DICE_SIDES: 4  # граней кубика

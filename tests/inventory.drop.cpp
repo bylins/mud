@@ -64,7 +64,7 @@ class DropFromBagTest : public ::testing::Test {
 		player.in_room = top_of_world;
 		player.player_specials = std::make_shared<player_special_data>();
 		bag = Make("дорожный сундук", EObjType::kContainer);
-		bag->set_val(1, 0);
+		bag->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 		bag->set_carried_by(&player);
 		player.carrying = bag;
 		IS_CARRYING_W(&player) = bag->get_weight();
@@ -173,10 +173,10 @@ TEST_F(DropFromBagTest, ClosedBagAndNoDropItemsStayPut) {
 	auto *item = Pack();
 	auto *bound = Pack("яблоко");
 	bound->set_extra_flag(EObjFlag::kNodrop);
-	bag->set_val(1, EContainerFlag::kShutted);
+	bag->SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kShutted);
 	Drop("все из сундук");
 	EXPECT_TRUE(world.back()->contents.empty());
-	bag->set_val(1, 0);
+	bag->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 	Drop("all from сундук");
 	EXPECT_EQ(bound, bag->get_contains());
 	EXPECT_EQ(bag, bound->get_in_obj());
@@ -186,7 +186,7 @@ TEST_F(DropFromBagTest, ClosedBagAndNoDropItemsStayPut) {
 TEST_F(DropFromBagTest, AmbiguousSourceAndForbiddenRoomDoNotRemoveAnything) {
 	auto *item = Pack();
 	auto *other = Make("старый сундук", EObjType::kContainer);
-	other->set_val(1, 0);
+	other->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 	other->set_carried_by(&player);
 	bag->set_next_content(other);
 	Drop("все из сундук");
@@ -228,10 +228,10 @@ class BagTransferTest : public DropFromBagTest {
 	void SetUp() override {
 		DropFromBagTest::SetUp();
 		bag->set_aliases("кожаный дорожный сундук");
-		bag->set_val(0, 100);
+		bag->SetValue(ObjVal::EValueKey::kCarryWeight, 100);
 		target = Make("холщовый мешок котомка", EObjType::kContainer);
-		target->set_val(0, 100);
-		target->set_val(1, 0);
+		target->SetValue(ObjVal::EValueKey::kCarryWeight, 100);
+		target->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 		target->set_carried_by(&player);
 		bag->set_next_content(target);
 		IS_CARRYING_N(&player) = 2;
@@ -284,7 +284,7 @@ TEST_F(BagTransferTest, RepackLeavesOverflowAndRestrictedItemsInSource) {
 	Pack();
 	auto *bound = Pack("кольцо");
 	bound->set_extra_flag(EObjFlag::kNodrop);
-	target->set_val(0, 4);
+	target->SetValue(ObjVal::EValueKey::kCarryWeight, 4);
 	Repack("все из сундук в мешок");
 	ASSERT_NE(nullptr, target->get_contains());
 	EXPECT_EQ(nullptr, target->get_contains()->get_next_content());
@@ -302,7 +302,7 @@ TEST_F(BagTransferTest, InvalidRepackLeavesBothBagsUnchanged) {
 		EXPECT_EQ(item, bag->get_contains()) << args;
 		EXPECT_EQ(nullptr, target->get_contains()) << args;
 	}
-	target->set_val(1, EContainerFlag::kShutted);
+	target->SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kShutted);
 	Repack("нож из сундук в запас");
 	EXPECT_EQ(item, bag->get_contains());
 }
@@ -394,7 +394,7 @@ TEST_F(BagActionsTest, InvalidBagSuffixHasNoInventoryFallback) {
 	for (const auto *cmd : {"хлеб в", "хлеб в неизвестная", "хлеб из мешок", "хлеб в запас ещё", "хлеб в мешок в запас"}) {
 		EXPECT_FALSE(arg.Parse(&player, cmd, auto_bag::Direction::kInto, 2)) << cmd;
 	}
-	target->set_val(1, EContainerFlag::kShutted);
+	target->SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kShutted);
 	EXPECT_FALSE(arg.Parse(&player, "2 хлеб в запас", auto_bag::Direction::kInto, 2));
 }
 
@@ -418,11 +418,11 @@ TEST_F(BagActionsTest, FullOrClosedDestinationLeavesItemEquipped) {
 	auto *helmet = Helmet();
 	Wear("шлем из дорожный.сундук");
 	ASSERT_EQ(helmet, GET_EQ(&player, EEquipPos::kHead));
-	target->set_val(0, 3);
+	target->SetValue(ObjVal::EValueKey::kCarryWeight, 3);
 	Remove("шлем в мешок");
 	EXPECT_EQ(helmet, GET_EQ(&player, EEquipPos::kHead));
-	target->set_val(0, 100);
-	target->set_val(1, EContainerFlag::kShutted);
+	target->SetValue(ObjVal::EValueKey::kCarryWeight, 100);
+	target->SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kShutted);
 	Remove("все в запас");
 	EXPECT_EQ(helmet, GET_EQ(&player, EEquipPos::kHead));
 	Remove("все в сундук");

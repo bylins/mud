@@ -51,6 +51,7 @@ inline void write_to_output(const std::string &txt, DescriptorData *d) { write_t
 void string_add(DescriptorData *d, char *str);
 int toggle_compression(DescriptorData *d);
 int process_input(DescriptorData *t);
+void PrepareGameEvent(DescriptorData* descriptor, const char* text);
 int process_output(DescriptorData *t);
 // Досылает только неотправленный хвост (pending_output), не трогая вывод и промпт.
 int FlushOutputTail(DescriptorData *t);

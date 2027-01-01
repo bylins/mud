@@ -236,9 +236,9 @@ void ItemNode::replace_descs(ObjData *obj, const int vnum) const {
 	obj->ex_descriptions().clear(); //Пока в конфиге нельзя указать экстраописания - убираем нафиг
 
 	if ((obj->get_type() == EObjType::kLiquidContainer)
-		&& (GET_OBJ_VAL(obj, 1) > 0)) //Если работаем с непустой емкостью...
+		&& (obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) > 0)) //Если работаем с непустой емкостью...
 	{
-		name_to_drinkcon(obj, GET_OBJ_VAL(obj, 2)); //...Следует указать содержимое емкости
+		name_to_drinkcon(obj, obj->GetValue(ObjVal::EValueKey::kLiquidType)); //...Следует указать содержимое емкости
 	}
 }
 
@@ -577,7 +577,8 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 	const std::string suffix = MUD::Currencies().FindAvailableItem(currency).GetNameWithAmount(total_money, grammar::ECase::kAcc);
 
 	tell_to_char(keeper, ch, fmt::format(fmt::runtime(ShopMsg(ESM::kPrice)),
-			fmt::arg("amount", total_money), fmt::arg("currency", suffix)).c_str());
+			fmt::arg("amount", total_money), fmt::arg("currency", suffix)).c_str(),
+			bought > 0 ? msdp::Category::kPayment : msdp::Category::kTell);
 	if (total_temp_glory > 0) {
 		SendMsgToChar(fmt::format(fmt::runtime(ShopMsg(ESM::kGloryPaid)),
 				fmt::arg("temp", total_temp_glory), fmt::arg("const", total_money - total_temp_glory)) + "\r\n", ch);
@@ -635,7 +636,7 @@ void shop_node::print_shop_list(CharData *ch, const std::string &arg, CharData *
 			print_value = item->get_item_name(keeper_vnum);
 			const auto rnum = obj_proto.get_rnum(item->vnum());
 			if (obj_proto[rnum]->get_type() == EObjType::kLiquidContainer) {
-				print_value += " с " + std::string(drinknames[GET_OBJ_VAL(obj_proto[rnum], 2)]);
+				print_value += " с " + std::string(drinknames[obj_proto[rnum]->GetValue(ObjVal::EValueKey::kLiquidType)]);
 			}
 		} else {
 			const ObjData *tmp_obj = get_from_shelve(k);
@@ -705,7 +706,7 @@ void shop_node::filter_shop_list(CharData *ch, char *argument, CharData *keeper)
 			print_value = item->get_item_name(keeper_vnum);
 			const auto rnum = obj_proto.get_rnum(item->vnum());
 			if (obj_proto[rnum]->get_type() == EObjType::kLiquidContainer) {
-				print_value += " с " + std::string(drinknames[GET_OBJ_VAL(obj_proto[rnum], 2)]);
+				print_value += " с " + std::string(drinknames[obj_proto[rnum]->GetValue(ObjVal::EValueKey::kLiquidType)]);
 			}
 			auto tmp_obj = world_objects.create_from_prototype_by_rnum(rnum);
 			if (tmp_obj && filter.check(tmp_obj.get(), ch)) {
@@ -1084,7 +1085,7 @@ unsigned shop_node::get_item_num(std::string &item_name, int keeper_vnum) const 
 			name_value = utils::RemoveColors(item->get_item_name(keeper_vnum));
 			const auto rnum = obj_proto.get_rnum(item->vnum());
 			if (obj_proto[rnum]->get_type() == EObjType::kLiquidContainer) {
-				name_value += " " + std::string(drinknames[GET_OBJ_VAL(obj_proto[rnum], 2)]);
+				name_value += " " + std::string(drinknames[obj_proto[rnum]->GetValue(ObjVal::EValueKey::kLiquidType)]);
 			}
 		} else {
 			ObjData *tmp_obj = get_from_shelve(i);

@@ -358,8 +358,15 @@ void stop_fighting(CharData *ch, int switch_others) {
 // заклинание, доп. атака, перехват), остается -- он по-прежнему в бою и в той же клетке. В обычном
 // режиме очереди на него стирались молча при каждой смене цели (#4529).
 void SwitchEnemy(CharData *ch, CharData *victim) {
+	// Между двумя целями боец на миг остается без противника. Бой при этом один.
+	ch->fight_targets_.switching = ch->GetEnemy() != nullptr;
 	stop_fighting(ch, 2);
 	SetFighting(ch, victim);
+	if (ch->fight_targets_.switching)
+	{
+		ch->fight_targets_.switching = false;
+		ch->msdp_report(msdp::constants::COMBAT_STATE);
+	}
 }
 
 int GET_MAXDAMAGE(CharData *ch) {

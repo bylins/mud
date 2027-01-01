@@ -9,12 +9,16 @@
 #include "gameplay/fight/fight.h"
 #include "gameplay/magic/spells_constants.h"
 #include "gameplay/skills/resque.h"
+#include "engine/ui/cmd/do_kill.h"
+#include "gameplay/skills/mighthit.h"
+#include "engine/network/descriptor_data.h"
 
 #include <list>
 #include <memory>
 #include <vector>
 
 extern std::list<combat_list_element> combat_list;
+void do_mkill(CharData* ch, char* argument, int cmd, int subcmd, Trigger* trig);
 
 namespace fight_keep_queued_cast_test {
 
@@ -78,12 +82,60 @@ TEST(Fight_KeepQueuedCast, MobSwitchKeepsQueueOnIt) {
 	SetFighting(guard.get(), caster.get());
 	caster->SetCast(ESpell::kSacrifice, ESpell::kSacrifice, guard.get(), nullptr, nullptr);
 
+	const auto fight_id = guard->GetFightId();
+	EXPECT_NE(fight_id, 0u);
 	SwitchEnemy(guard.get(), tank.get());
+	EXPECT_EQ(guard->GetFightId(), fight_id);
 
 	EXPECT_EQ(guard->GetEnemy(), tank.get());
 	EXPECT_EQ(caster->GetEnemy(), guard.get());
 	EXPECT_EQ(caster->GetCastSpell(), ESpell::kSacrifice);
 	EXPECT_EQ(caster->GetCastChar(), guard.get());
+}
+
+TEST(Fight_KeepQueuedCast, TargetCommandsPreserveOneCombatState)
+{
+	WorldFixture fixture;
+	auto fighter = fixture.MakeMob();
+	auto first = fixture.MakeMob();
+	auto second = fixture.MakeMob();
+	first->SetCharAliases("first");
+	second->SetCharAliases("second");
+	first->set_name("first");
+	second->set_name("second");
+	world[fixture.here]->light = 1;
+	DescriptorData descriptor;
+	descriptor.character = fighter;
+	descriptor.state = EConState::kPlaying;
+	descriptor.output = descriptor.small_outbuf;
+	descriptor.bufspace = kSmallBufsize - 1;
+	fighter->desc = &descriptor;
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("COMBAT_STATE");
+	SetFighting(first.get(), fighter.get());
+	SetFighting(second.get(), fighter.get());
+	SetFighting(fighter.get(), first.get());
+	const auto id = fighter->GetFightId();
+	descriptor.pending_output.clear();
+	char target[] = "second";
+	DoHit(fighter.get(), target, 0, 0);
+	EXPECT_EQ(fighter->GetEnemy(), second.get());
+	EXPECT_EQ(fighter->GetFightId(), id);
+	EXPECT_NE(descriptor.pending_output.find("ACTIVE\2" "1\1TARGET_ID\2" "2\4"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("ACTIVE\2" "0"), std::string::npos);
+	fighter->set_wait(0);
+	GoMighthit(fighter.get(), first.get());
+	EXPECT_EQ(fighter->GetEnemy(), first.get());
+	EXPECT_EQ(fighter->GetFightId(), id);
+	do_mkill(fighter.get(), target, 0, 0, nullptr);
+	EXPECT_EQ(fighter->GetEnemy(), second.get());
+	EXPECT_EQ(fighter->GetFightId(), id);
+	EXPECT_EQ(descriptor.pending_output.find("ACTIVE\2" "0"), std::string::npos);
+	stop_fighting(fighter.get(), 2);
+	EXPECT_NE(descriptor.pending_output.find("ACTIVE\2" "0\1TARGET_ID\2\4"), std::string::npos);
+	SwitchEnemy(fighter.get(), first.get());
+	EXPECT_NE(fighter->GetFightId(), id);
+	fighter->desc = nullptr;
 }
 
 // A heal queued on the tank stays when a mob turns away from him.

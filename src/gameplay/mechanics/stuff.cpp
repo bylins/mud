@@ -14,6 +14,7 @@
 #include <fmt/format.h>
 
 #include "engine/db/world_objects.h"
+#include "engine/entities/obj_values_layout.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/core/char_equip_flags.h"
 #include "engine/core/obj_handler.h"
@@ -62,10 +63,14 @@ void LoadRandomObj(ObjData *obj) {
 			obj->set_weight(number(robj.min_weight, robj.max_weight));
 			obj->set_cost(number(robj.min_price, robj.max_price));
 			obj->set_maximum_durability(number(robj.min_stability, robj.max_stability));
-			obj->set_val(0, number(robj.value0_min, robj.value0_max));
-			obj->set_val(1, number(robj.value1_min, robj.value1_max));
-			obj->set_val(2, number(robj.value2_min, robj.value2_max));
-			obj->set_val(3, number(robj.value3_min, robj.value3_max));
+			// issue #4489: the ranges are given as the old val0..val3 of the object's type.
+			const obj_values::OldSlots slots = {number(robj.value0_min, robj.value0_max),
+				number(robj.value1_min, robj.value1_max), number(robj.value2_min, robj.value2_max),
+				number(robj.value3_min, robj.value3_max)};
+			for (const auto &dropped : obj_values::ConvertOldSlots(*obj, slots, nullptr).dropped) {
+				log("SYSERR: random object #%d: val%zu=%d means nothing for its type and is dropped.",
+					GET_OBJ_VNUM(obj), dropped.slot, dropped.value);
+			}
 			for (auto nw : robj.not_wear) {
 				if (nw.second < number(0, 1000)) {
 					int numb = planebit(nw.first.c_str(), &plane, &bit);
@@ -231,7 +236,7 @@ void generate_book_upgrd(ObjData *obj) {
 	auto skill_id = skill_list[number(0, static_cast<int>(skill_list.size()) - 1)];
 	std::string book_name = MUD::Skill(skill_id).name;
 
-	obj->set_val(1, to_underlying(skill_id));
+	obj->SetValue(ObjVal::EValueKey::kBookContent, to_underlying(skill_id));
 	obj->set_aliases("книга секретов умения: " + book_name);
 	obj->set_short_description("книга секретов умения: " + book_name);
 	obj->set_description("Книга секретов умения: " + book_name + " лежит здесь.");
@@ -427,10 +432,7 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 	obj->set_PName(grammar::ECase::kPre, "острых когтях");
 	obj->set_sex(EGender::kPoly);
 //	obj->set_type(EObjType::kWeapon);
-	// среднее оружки
-	obj->set_val(1, floorf(diff/18.0)); // при 100 скила куб. = 5  	при 200 скила = 11
-	obj->set_val(2, floorf(diff/27.0)); // при 100 скила граней = d4  при 200 скила = d7
-	//подсчет среднего оружия	// итог средне при 100 скила = 12,5  при 200 скила = 44
+	// Дайсы оружия ставятся после switch, когда тип уже известен.
 	obj->set_cost(1);
 	obj->set_rent_off(1);
 	obj->set_rent_on(1);
@@ -458,7 +460,7 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 	switch (skill_id) {
 	case ESkill::kClubs: // дубины
 		obj->set_type(EObjType::kWeapon);
-		obj->set_val(3, 12);
+		obj->SetValue(ObjVal::EValueKey::kAttackType, 12);
 		obj->set_spec_param(141);
 		obj->set_extra_flag(EObjFlag::kThrowing);
 		obj->set_affected(0, EApply::kSavingStability, -floorf(diff/4.0));
@@ -467,7 +469,7 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 		break;
 	case ESkill::kSpades: // копья
 		obj->set_type(EObjType::kWeapon);
-		obj->set_val(3, 11);
+		obj->SetValue(ObjVal::EValueKey::kAttackType, 11);
 		obj->set_spec_param(148);
 		obj->set_extra_flag(EObjFlag::kThrowing);
 		create_charmice_stuff(ch, ESkill::kShieldBlock, diff);
@@ -476,14 +478,14 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 		break;
 	case ESkill::kPicks: // стабер
 		obj->set_type(EObjType::kWeapon);
-		obj->set_val(3, 11);
+		obj->SetValue(ObjVal::EValueKey::kAttackType, 11);
 		obj->set_spec_param(147);
 		create_charmice_stuff(ch, ESkill::kUndefined, diff);
 		position = 16;
 		break;
 	case ESkill::kAxes: // секиры
 		obj->set_type(EObjType::kWeapon);
-		obj->set_val(3, 8);
+		obj->SetValue(ObjVal::EValueKey::kAttackType, 8);
 		obj->set_spec_param(142);
 		obj->set_affected(0, EApply::kDamroll, floorf(diff/10.0));
 		obj->set_affected(1, EApply::kHp, 5*(diff));
@@ -493,14 +495,14 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 		break;
 	case ESkill::kBows: // луки
 		obj->set_type(EObjType::kWeapon);
-		obj->set_val(3, 2);
+		obj->SetValue(ObjVal::EValueKey::kAttackType, 2);
 		obj->set_spec_param(154);
 		create_charmice_stuff(ch, ESkill::kUndefined, diff);
 		position = 18;
 		break;
 	case ESkill::kTwohands: // двуруч
 		obj->set_type(EObjType::kWeapon);
-		obj->set_val(3, 1);
+		obj->SetValue(ObjVal::EValueKey::kAttackType, 1);
 		obj->set_spec_param(146);
 		obj->set_weight(std::min(70, int(floorf(diff/4.0)))); // 50 вес при 200% скила
 		obj->set_affected(0, EApply::kDamroll, floorf(diff/13.0));
@@ -509,13 +511,14 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 		break;
 	case ESkill::kPunch: // кулачка
 		obj->set_type(EObjType::kArmor);
+		obj->SetValue(ObjVal::EValueKey::kArmour, floorf(diff/18.0));
 		obj->set_affected(0, EApply::kDamroll, floorf(diff/10.0));
 		create_charmice_stuff(ch, ESkill::kUndefined, diff);
 		position = 9;
 		break;
 	case ESkill::kLongBlades: // длинные
 		obj->set_type(EObjType::kWeapon);
-		obj->set_val(3, 10);
+		obj->SetValue(ObjVal::EValueKey::kAttackType, 10);
 		obj->set_spec_param(143);
 		obj->set_affected(0, EApply::kSavingReflex, -floorf(diff/3.5));
 		create_charmice_stuff(ch, ESkill::kUndefined, -1); // так изощренно создаем обувку(-1), итак кэйсов наплодил
@@ -534,8 +537,8 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 		obj->set_PName(grammar::ECase::kAcc, "роговые пластины");
 		obj->set_PName(grammar::ECase::kIns, "роговыми пластинами");
 		obj->set_PName(grammar::ECase::kPre, "роговых пластинах");
-		obj->set_val(1, floorf(diff/13.0));
-		obj->set_val(2, floorf(diff/8.0));
+		// Здесь писались и val2 = diff/8, как дайсы оружия, но у брони этот слот ничего не значит.
+		obj->SetValue(ObjVal::EValueKey::kArmour, floorf(diff/13.0));
 		obj->set_affected(0, EApply::kSavingStability, -floorf(diff/3.0));
 		obj->set_affected(1, EApply::kSavingCritical, -floorf(diff/3.5));
 		obj->set_affected(2, EApply::kSavingReflex, -floorf(diff/3.0));
@@ -571,14 +574,19 @@ void create_charmice_stuff(CharData *ch, const ESkill skill_id, int diff) {
 		obj->set_PName(grammar::ECase::kAcc, "прочную шкуру");
 		obj->set_PName(grammar::ECase::kIns, "прочной шкурой");
 		obj->set_PName(grammar::ECase::kPre, "прочной шкуре");
-		obj->set_val(1, floorf(diff/11.0));
-		obj->set_val(2, floorf(diff/7.0));
+		// Здесь писались и val2 = diff/7, как дайсы оружия, но у брони этот слот ничего не значит.
+		obj->SetValue(ObjVal::EValueKey::kArmour, floorf(diff/11.0));
 		obj->set_affected(0, EApply::kSavingStability, -floorf(diff*0.7));
 		obj->set_affected(1, EApply::kSavingCritical, -floorf(diff*0.7));
 		obj->set_affected(2, EApply::kSavingReflex, -floorf(diff*0.7));
 		obj->set_affected(3, EApply::kSavingWill, -floorf(diff*0.6));
 		position = 5; // слот тело
 		break;
+	}
+	if (obj->get_type() == EObjType::kWeapon) {
+		// среднее оружки: при 100 скила 5d4, итого 12,5; при 200 скила 11d7, итого 44
+		obj->SetValue(ObjVal::EValueKey::kDiceCount, floorf(diff/18.0));
+		obj->SetValue(ObjVal::EValueKey::kDiceSides, floorf(diff/27.0));
 	}
 	// Повторный каст подчинения на своего же маг-зверя снова приходит сюда, а свое снаряжение
 	// маг-зверь не снимает: слот уже занят вещью с прошлого раза. EquipObj тогда только пишет

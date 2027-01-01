@@ -13,11 +13,6 @@
   short_desc: Деревянное изваяние языческого бога стоит здесь посередине капища.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 50
   cost: 0
   rent_off: 0
@@ -74,11 +69,6 @@
   short_desc: Бумага приколота к доске здесь.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -113,11 +103,6 @@
   short_desc: Объявление находится здесь.
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -152,11 +137,6 @@
   short_desc: Большой молот лежит здесь.
   type: kWeapon
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 0  # не используется
-    - 3  # число бросков кубика
-    - 8  # граней кубика
-    - 6  # тип атаки: сокрушил
   weight: 30
   cost: 1000
   rent_off: 1000
@@ -183,6 +163,10 @@
   applies:
     - location: 1  # сила
       modifier: 2
+  extra_values:
+    ATTACK_TYPE: 6  # тип атаки: сокрушил
+    DICE_COUNT: 3  # число бросков кубика
+    DICE_SIDES: 8  # граней кубика
 
 # Object #5005
 5:
@@ -197,11 +181,6 @@
   short_desc: Серебряный шлем лежит здесь.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 6  # изменяет броню
-    - 5
-    - 3
   weight: 3
   cost: 1000
   rent_off: 1000
@@ -215,6 +194,9 @@
     - kHead
   affect_flags:
     - kDetectAlign
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #5006
 6:
@@ -229,11 +211,6 @@
   short_desc: Серебряные перчатки лежат здесь.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 3
-    - 10
   weight: 5
   cost: 200
   rent_off: 200
@@ -247,6 +224,9 @@
     - kHands
   affect_flags:
     - kBless
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #5007
 7:
@@ -261,11 +241,6 @@
   short_desc: Амулет всесильных богов лежит здесь.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 4  # изменяет AC
-    - 4  # изменяет броню
-    - 6
-    - 9
   weight: 1
   cost: 1000
   rent_off: 200
@@ -277,6 +252,9 @@
   wear_flags:
     - kTake
     - kNeck
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #5008
 8:
@@ -291,11 +269,6 @@
   short_desc: Ослепительной яркости доспехи лежат здесь.
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 9  # изменяет AC
-    - 9  # изменяет броню
-    - 5
-    - 3
   weight: 10
   cost: 2000
   rent_off: 2000
@@ -307,6 +280,9 @@
   wear_flags:
     - kTake
     - kBody
+  extra_values:
+    ARMOR_CLASS: 9  # изменяет AC
+    ARMOUR: 9  # изменяет броню
 
 # Object #5009
 9:
@@ -321,11 +297,6 @@
   short_desc: Сапоги со шпорами лежат здесь.
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 2  # изменяет AC
-    - 6  # изменяет броню
-    - 5
-    - 7
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -337,6 +308,9 @@
   wear_flags:
     - kTake
     - kFeet
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #5010
 10:
@@ -351,11 +325,6 @@
   short_desc: Поножи сделанные из кожи летающего змея лежат здесь.
   type: kArmor
   material: 15  # КОЖА
-  values:
-    - 6  # изменяет AC
-    - 2  # изменяет броню
-    - 4
-    - 6
   weight: 1
   cost: 1000
   rent_off: 1000
@@ -370,6 +339,9 @@
     - kWield
   affect_flags:
     - kNoFlee
+  extra_values:
+    ARMOR_CLASS: 6  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #5011
 11:
@@ -384,11 +356,6 @@
   short_desc: Серебряные наручи лежат здесь.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 5  # изменяет броню
-    - 4
-    - 6
   weight: 2
   cost: 1000
   rent_off: 1000
@@ -402,6 +369,9 @@
     - kArms
   affect_flags:
     - kHold
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 5  # изменяет броню
 
 # Object #5012
 12:
@@ -416,11 +386,6 @@
   short_desc: Щит с изображением солнца лежит здесь.
   type: kArmor
   material: 5  # КОВАНАЯ.СТАЛЬ
-  values:
-    - 4  # изменяет AC
-    - 6  # изменяет броню
-    - 7
-    - 3
   weight: 10
   cost: 1000
   rent_off: 1000
@@ -435,6 +400,9 @@
     - kHold
   affect_flags:
     - kHolyLight
+  extra_values:
+    ARMOR_CLASS: 4  # изменяет AC
+    ARMOUR: 6  # изменяет броню
 
 # Object #5013
 13:
@@ -449,11 +417,6 @@
   short_desc: Царский кушак лежит здесь.
   type: kArmor
   material: 14  # ТКАНЬ
-  values:
-    - 2  # изменяет AC
-    - 4  # изменяет броню
-    - 3
-    - 5
   weight: 1
   cost: 200
   rent_off: 200
@@ -468,6 +431,9 @@
     - kWield
   affect_flags:
     - kIceAura
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 4  # изменяет броню
 
 # Object #5014
 14:
@@ -482,11 +448,6 @@
   short_desc: Кольцо власти лежит здесь.
   type: kArmor
   material: 6  # ДРАГ.МЕТАЛЛ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 4
-    - 2
   weight: 1
   cost: 500
   rent_off: 500
@@ -498,6 +459,9 @@
   wear_flags:
     - kTake
     - kFinger
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #5015
 15:
@@ -512,11 +476,6 @@
   short_desc: Кольцо справедливости лежит здесь.
   type: kArmor
   material: 18  # ДРАГ.КАМЕНЬ
-  values:
-    - 2  # изменяет AC
-    - 2  # изменяет броню
-    - 4
-    - 9
   weight: 1
   cost: 500
   rent_off: 500
@@ -528,6 +487,9 @@
   wear_flags:
     - kTake
     - kFinger
+  extra_values:
+    ARMOR_CLASS: 2  # изменяет AC
+    ARMOUR: 2  # изменяет броню
 
 # Object #5016
 16:
@@ -542,11 +504,6 @@
   short_desc: Меч инкрустированный золотом лежит здесь.
   type: kWeapon
   material: 1  # БУЛАТ
-  values:
-    - 0  # не используется
-    - 5  # число бросков кубика
-    - 5  # граней кубика
-    - 7  # тип атаки: резанул
   weight: 30
   cost: 10000
   rent_off: 10000
@@ -566,6 +523,10 @@
   affect_flags:
     - kDetectInvisibility
     - kInfravision
+  extra_values:
+    ATTACK_TYPE: 7  # тип атаки: резанул
+    DICE_COUNT: 5  # число бросков кубика
+    DICE_SIDES: 5  # граней кубика
 
 # Object #5017
 17:
@@ -580,11 +541,6 @@
   short_desc: Карта окрестностей речной деревни лежит здесь.
   type: kOther
   material: 17  # БЕРЕСТА
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 10
   rent_off: 0
@@ -643,11 +599,6 @@
   short_desc: Небольшая деревянная табличка с какой-то надписью закреплена у входа.
   type: kOther
   material: 9  # ПРОЧНОЕ.ДЕРЕВО
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 0
   rent_off: 0
@@ -683,11 +634,6 @@
   short_desc: Невзрачный каменный осколок лежит здесь.
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 1
@@ -721,11 +667,6 @@
     Даже предположить нельзя что здесб написано
   type: kOther
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 0
-    - 0
-    - 0
-    - 0
   weight: 1
   cost: 1
   rent_off: 0
@@ -758,11 +699,6 @@
   short_desc: Что-то новое лежит здесь
   type: kContainer
   material: 0  # НЕИЗВЕСТЕН
-  values:
-    - 1  # макс. вместимый вес
-    - 5  # флаги контейнера
-    - -1  # vnum ключа (-1 нет)
-    - 255  # сложность замка (0-1000)
   weight: 0
   cost: 0
   rent_off: 0
@@ -773,3 +709,8 @@
   sex: kNeutral
   wear_flags:
     - kTake
+  extra_values:
+    CARRY_WEIGHT: 1  # макс. вместимый вес
+    CONTAINER_FLAGS: 5  # CLOSEABLE,CLOSED
+    KEY_VNUM: -1  # vnum ключа (-1 или 0 нет)
+    LOCK_DIFFICULTY: 255  # сложность замка (0-1000)

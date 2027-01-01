@@ -68,6 +68,10 @@ test_sources = files(
     'char.morph.copy.cpp',
     'obj.copy.cpp',
     'obj.liquid_core.cpp',
+    'obj.poison_key.cpp',
+    'obj.values_layout.cpp',
+    'olc.obj_values.cpp',
+    'player_items.conversion.cpp',
     'liquid.name_roundtrip.cpp',
     'spell_item_convert.cpp',
     'password.encoding.cpp',
@@ -143,10 +147,13 @@ test_sources = files(
     'world_objects.unique_id_index.cpp',
     'illumination.darkness_scope.cpp',
     'dg_string_matching.cpp',
+    'dg_held_mob_command.cpp',
     'dg_apply_names.cpp',
     'affect_short_desc_lookup.cpp',
     'jewelry.effect_lookup.cpp',
     'dg_var_context.cpp',
+    'dg_foreach.cpp',
+    'privilege.duplicate_entry.cpp',
     'trigger_type_names.cpp',
     'lua.trigger.exec.cpp',
     'lua.trigger.mob_events.cpp',
@@ -199,6 +206,7 @@ endif
 # Admin API sources are built only with -Dadmin_api=true.
 if admin_api_opt
     test_sources += files('admin_api.zone_cmd_trigger.cpp')
+    test_sources += files('admin_api.obj_values.cpp')
 endif
 
 # scenario_loader parses YAML -- test + source only when yaml is enabled.

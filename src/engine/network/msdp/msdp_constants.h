@@ -8,6 +8,10 @@ namespace constants {
 extern const std::string ROOM;
 extern const std::string ROOM_VIEW;
 extern const std::string ROOM_EVENT;
+extern const std::string GAME_EVENT;
+extern const std::string COMBAT_EVENT;
+extern const std::string PAYMENT_EVENT;
+extern const std::string REWARD_EVENT;
 extern const std::string CHARACTER_VIEW;
 extern const std::string CONTAINER_VIEW;
 extern const std::string INVENTORY_VIEW;
@@ -18,6 +22,7 @@ extern const std::string LEVEL;
 extern const std::string MAX_HIT;
 extern const std::string MAX_MOVE;
 extern const std::string STATE;
+extern const std::string COMBAT_STATE;
 extern const std::string GROUP;
 
 // Имена, принятые в MSDP у остальных мадов. Это договорённость, а не стандарт, и выполнять

@@ -82,12 +82,12 @@ void do_drunkoff(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
-	if (!GET_OBJ_VAL(obj, 1)) {
+	if (!obj->GetValue(ObjVal::EValueKey::kLiquidCurrent)) {
 		SendMsgToChar("Пусто.\r\n", ch);
 		return;
 	}
 
-	switch (GET_OBJ_VAL(obj, 2)) {
+	switch (obj->GetValue(ObjVal::EValueKey::kLiquidType)) {
 		case LIQ_BEER:
 		case LIQ_WINE:
 		case LIQ_ALE:
@@ -100,7 +100,7 @@ void do_drunkoff(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	}
 
 	amount = std::max(1, GET_WEIGHT(ch) / 50);
-	if (amount > GET_OBJ_VAL(obj, 1)) {
+	if (amount > obj->GetValue(ObjVal::EValueKey::kLiquidCurrent)) {
 		SendMsgToChar("Вам точно не хватит этого количества для опохмела...\r\n", ch);
 		return;
 	}
@@ -112,20 +112,21 @@ void do_drunkoff(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	percent = number(1, MUD::Skill(ESkill::kHangovering).difficulty);
 	prob = CalcCurrentSkill(ch, ESkill::kHangovering, nullptr);
 	TrainSkill(ch, ESkill::kHangovering, percent <= prob, nullptr);
-	amount = MIN(amount, GET_OBJ_VAL(obj, 1));
+	amount = MIN(amount, obj->GetValue(ObjVal::EValueKey::kLiquidCurrent));
 	weight = MIN(amount, obj->get_weight());
 	weight_change_object(obj, -weight);    // Subtract amount //
-	obj->sub_val(1, amount);
-	if (!GET_OBJ_VAL(obj, 1))    // The last bit //
+	obj->SetValue(ObjVal::EValueKey::kLiquidCurrent, obj->GetValue(ObjVal::EValueKey::kLiquidCurrent) - amount);
+	if (!obj->GetValue(ObjVal::EValueKey::kLiquidCurrent))    // The last bit //
 	{
-		obj->set_val(2, 0);
-		obj->set_val(3, 0);
+		obj->SetValue(ObjVal::EValueKey::kLiquidType, 0);
 		name_from_drinkcon(obj);
+		// Отрава и свежесть опустевшего сосуда -- как в do_drink.
+		drinkcon::reset_potion_values(obj);
 	}
 
 	if (percent > prob) {
 		act(fmt::format("Вы отхлебнули {} из $o1, но ваша голова стала еще тяжелее...",
-						drinks[GET_OBJ_VAL(obj, 2)]), false, ch, obj, 0, kToChar);
+						drinks[obj->GetValue(ObjVal::EValueKey::kLiquidType)]), false, ch, obj, 0, kToChar);
 		duration = std::max(1, amount / 3);
 		Affect<EApply> af[3];
 		af[0].duration = CalcDuration(ch, ch, ESkill::kHangovering, duration, 15, 0, 0);
@@ -163,7 +164,7 @@ void do_drunkoff(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		EmitAffectImpose(ch, nullptr, EAffect::kAbstinent, false);
 	} else {
 		act(fmt::format("Вы отхлебнули {} из $o1 и почувствовали приятную легкость во всем теле...",
-						drinks[GET_OBJ_VAL(obj, 2)]), false, ch, obj, 0, kToChar);
+						drinks[obj->GetValue(ObjVal::EValueKey::kLiquidType)]), false, ch, obj, 0, kToChar);
 		act("$n похмелил$u и расцвел$g прям на глазах.", false, ch, nullptr, nullptr, kToRoom);
 		RemoveAffectFromCharAndRecalculate(ch, EAffect::kAbstinent);
 	}

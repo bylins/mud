@@ -227,7 +227,7 @@ void group::print_one_line(CharData *ch, CharData *k, int leader, int header) {
 	  affects += (AFF_FLAGGED(k, EAffect::kSingleLight)
 		  || AFF_FLAGGED(k, EAffect::kHolyLight)
 		  || (GET_EQ(k, EEquipPos::kLight)
-			  && GET_OBJ_VAL(GET_EQ(k, EEquipPos::kLight), 2))) ? "&YС" : " ";
+			  && GET_EQ(k, EEquipPos::kLight)->GetValue(ObjVal::EValueKey::kBurnHours))) ? "&YС" : " ";
 	  affects += AFF_FLAGGED(k, EAffect::kFly) ? "&BЛ" : " ";
 	  affects += mount::IsOnHorse(k) ? "&YВ" : " ";
 

@@ -22,6 +22,8 @@
 #include "../../../gameplay/core/constants.h"
 #include "gameplay/classes/mob_autobalance.h"
 
+#include <memory>
+
 // External declarations
 extern MobRnum top_of_mobt;
 extern IndexData *mob_index;
@@ -490,18 +492,18 @@ void HandleUpdateObject(DescriptorData* d, int obj_vnum, const char* json_data)
 		int zone_vnum = obj_vnum / 100;
 		ZoneRnum zone_rnum = GetZoneRnum(zone_vnum);
 
+		// Apply the JSON to a copy before the descriptor is made: a rejected request (a wrong value key
+		// throws) frees the copy and leaks nothing.
+		auto edited = std::make_unique<ObjData>(*obj_proto[rnum]);
+		edited->set_rnum(rnum);
+		ParseObjectUpdate(edited.get(), data);
+
 		// Create temporary OLC descriptor
 		auto *temp_d = new DescriptorData();
 		temp_d->olc = new olc_data();
 		temp_d->olc->number = obj_vnum;
 		temp_d->olc->zone_num = zone_rnum;
-
-		// Create a copy of the object for editing
-		temp_d->olc->obj = new ObjData(*obj_proto[rnum]);
-		temp_d->olc->obj->set_rnum(rnum);
-
-		// Use parser to apply JSON updates
-		ParseObjectUpdate(temp_d->olc->obj, data);
+		temp_d->olc->obj = edited.release();
 
 		// Save changes using OLC
 		oedit_save_internally(temp_d);
@@ -582,6 +584,23 @@ void HandleCreateObject(DescriptorData* d, int zone_vnum, const char* json_data)
 			}
 		}
 
+		// Initialize new object with defaults (like oedit_setup with real_num == -1). The JSON is applied
+		// before the descriptor is made: a rejected request (a wrong value key throws) leaks nothing.
+		auto obj = std::make_unique<ObjData>(vnum);
+		obj->set_aliases("new object");
+		obj->set_description("Something new lies here.");
+		obj->set_short_description("new object");
+		obj->set_PName(grammar::ECase::kNom, "new object");
+		obj->set_PName(grammar::ECase::kGen, "new object");
+		obj->set_PName(grammar::ECase::kDat, "new object");
+		obj->set_PName(grammar::ECase::kAcc, "new object");
+		obj->set_PName(grammar::ECase::kIns, "new object");
+		obj->set_PName(grammar::ECase::kPre, "new object");
+		obj->set_wear_flags(to_underlying(EWearFlag::kTake));
+
+		// Apply JSON fields
+		ParseObjectUpdate(obj.get(), data);
+
 		// Create temporary OLC descriptor
 		auto *temp_d = new DescriptorData();
 		temp_d->olc = new olc_data();
@@ -596,24 +615,7 @@ void HandleCreateObject(DescriptorData* d, int zone_vnum, const char* json_data)
 		temp_d->character = std::make_shared<CharData>();
 		temp_d->character->desc = temp_d;
 
-		// Initialize new object with defaults (like oedit_setup with real_num == -1)
-		ObjData *obj;
-		NEWCREATE(obj, vnum);
-		obj->set_aliases("new object");
-		obj->set_description("Something new lies here.");
-		obj->set_short_description("new object");
-		obj->set_PName(grammar::ECase::kNom, "new object");
-		obj->set_PName(grammar::ECase::kGen, "new object");
-		obj->set_PName(grammar::ECase::kDat, "new object");
-		obj->set_PName(grammar::ECase::kAcc, "new object");
-		obj->set_PName(grammar::ECase::kIns, "new object");
-		obj->set_PName(grammar::ECase::kPre, "new object");
-		obj->set_wear_flags(to_underlying(EWearFlag::kTake));
-
-		// Apply JSON fields
-		ParseObjectUpdate(obj, data);
-
-		OLC_OBJ(temp_d) = obj;
+		OLC_OBJ(temp_d) = obj.release();
 
 		// Save via OLC (handles index expansion, disk save)
 		oedit_save_internally(temp_d);

@@ -700,7 +700,7 @@ std::map<std::string, OwnerCurrencyInfo> HeldByChar(const CharData &ch) {
 }
 
 const CurrencyInfo &MoneyObjCurrency(const ObjData &obj) {
-	const auto &stored = MUD::Currency(obj.get_val(1));
+	const auto &stored = MUD::Currency(obj.GetValue(ObjVal::EValueKey::kCurrency));
 	return stored.GetId() >= 0 ? stored : MUD::Currency(kGoldVnum);
 }
 
@@ -723,8 +723,8 @@ void CheckMoneyPrototypes() {
 		if (!proto || proto->get_type() != EObjType::kMoney) {
 			continue;
 		}
-		const int amount = proto->get_val(0);
-		const int curr_vnum = proto->get_val(1);
+		const int amount = proto->GetValue(ObjVal::EValueKey::kMoneyAmount);
+		const int curr_vnum = proto->GetValue(ObjVal::EValueKey::kCurrency);
 		const auto &info = MUD::Currency(curr_vnum);
 		if (info.GetId() < 0) {
 			++unknown;

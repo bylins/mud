@@ -19,6 +19,7 @@
 #include "utils/grammar/cases.h"
 
 #include <array>
+#include <optional>
 #include <vector>
 #include <string>
 #include <map>
@@ -29,9 +30,9 @@ void print_obj_affects(CharData *ch, const obj_affected_type &affect);
 void set_obj_eff(ObjData *itemobj, EApply type, int mod);
 void set_obj_aff(ObjData *itemobj, EAffect bitv);
 
-/// Чуть более гибкий, но не менее упоротый аналог GET_OBJ_VAL полей
-/// Если поле нужно сохранять в обж-файл - вписываем в TextId::init_obj_vals()
-/// Соответствие полей и типов предметов смотреть/обновлять в remove_incorrect_keys()
+/// Именованные значения предмета, зависящие от его типа (issue #4489: прежние слоты val0..val3).
+/// Имя ключа для файлов, зон и скриптов -- в text_id::InitObjVals(); какие ключи у какого типа
+/// законны -- в таблице obj_values::FindLayout (obj_values_layout.h).
 class ObjVal {
  public:
 	enum class EValueKey : uint32_t {
@@ -62,7 +63,45 @@ class ObjVal {
 		// val[] stays the runtime store; these keys are the on-disk (YAML) + OLC/display form.
 		kLiquidCapacity = 15,  // drink/fountain-only: total volume (was val[0])
 		kLiquidCurrent = 16,   // drink/fountain-only: current contents (was val[1])
-		kLiquidType = 17       // drink/fountain-only: liquid kind (was val[2])
+		kLiquidType = 17,      // drink/fountain-only: liquid kind (was val[2])
+		// issue #4489: former val[] slots of the simple types (see obj_values_layout.cpp).
+		kBurnHours = 18,       // light: hours left to burn (0 out, -1 eternal) (was val[2])
+		kMoneyAmount = 19,     // money: amount (was val[0])
+		kCurrency = 20,        // money: currency vnum (was val[1])
+		kBandageHeal = 21,     // bandage: hit points healed per second (was val[0])
+		kEnchantWeight = 22,   // enchant: weight change of the enchanted item, signed (was val[0])
+		kFoodFullness = 23,    // food: fullness hours / bites left (was val[0])
+		kArrowCapacity = 24,   // quiver: capacity; arrow bundle: bundle size (was val[1])
+		kArrowCount = 25,      // quiver / arrow bundle: arrows left (was val[2])
+		kArrowCharges = 26,    // quiver / arrow bundle: charges (was val[3])
+		kDiceCount = 27,       // weapon: number of damage dice (was val[1])
+		kDiceSides = 28,       // weapon: sides of each damage die (was val[2])
+		kAttackType = 29,      // weapon: attack type, fight message and damage source (was val[3])
+		kArmorClass = 30,      // armour: AC change (was val[0])
+		kArmour = 31,          // armour: armour (damage absorption) (was val[1])
+		kBookKind = 32,        // book: EBook kind (was val[0])
+		kBookContent = 33,     // book: spell, skill, recipe or feat number, by kind (was val[1])
+		kBookLevel = 34,       // book: level to learn; an upgrade book also adds this much skill (was val[2])
+		kBookSkillCap = 35,    // upgrade book: skill cap, 0 or less means the remort cap (was val[3])
+		kCarryWeight = 36,     // container: the weight it holds (was val[0])
+		kContainerFlags = 37,  // container: EContainerFlag bits (was val[1])
+		kKeyVnum = 38,         // container: vnum of its key, -1 or 0 none (was val[2])
+		kLockDifficulty = 39,  // container: lock difficulty, 0..1000 (was val[3])
+		kCorpse = 40,          // corpse: 1 (was val[3] == 1, which a lock difficulty of 1 also matched)
+		kCorpseMobVnum = 41,   // corpse: vnum of the mob, -1 for a player (was val[2])
+		kPurseOwner = 42,      // purse: uid of the owner (was val[3])
+		kIngredientDelay = 43, // magic ingredient: seconds between uses (was bits 0-7 of val[0])
+		kIngredientLevel = 44, // magic ingredient: min level + remort to use it (was bits 8-13 of val[0])
+		kIngredientProto = 45, // magic ingredient, craft material: the prototype it counts as in recipes (was val[1])
+		kIngredientUses = 46,  // magic ingredient: uses left (was val[2])
+		kIngredientLastUse = 47, // magic ingredient: time of the last use, unix seconds (was val[3])
+		kComponentPower = 48,  // magic component: power (was val[1])
+		kComponentType = 49,   // magic component: ingredient type id from im.lst (was val[2])
+		kComponentClass = 50,  // magic component prototype: EIngredientClass (was val[3])
+		kComponentMobVnum = 51, // magic component instance: vnum of the source mob, -1 none (was val[3])
+		kCraftLevel = 52,      // craft material: level + 2 * remort required (was val[0])
+		kCraftStrength = 53,   // craft material: chance in % to pass its affects on (was val[2])
+		kCraftGrade = 54       // craft material: conditional level, the grade of a skin (was val[3])
 	};
 
 	// issue.potion-hotfix: fixed-point scale for kPotionBrewRoll. The stored int is
@@ -90,11 +129,23 @@ class ObjVal {
 	// сет новой записи/обновление существующей
 	// \param val < 0 - запись (если была) удаляется
 	void set(const EValueKey key, int val);
+
+	// issue #4489: ключи, которые хранят любое число, в том числе отрицательное (-1 = "нет ключа от
+	// замка", "вечный свет" и т.п.). Отсутствие ключа отличается от значения: Find вернёт nullopt.
+	// Старые get/set выше остаются для кода зелий и сосудов, который считает -1 отсутствием, пока
+	// его не перепишут на эти.
+	[[nodiscard]] std::optional<int> Find(EValueKey key) const;
+	[[nodiscard]] bool Has(EValueKey key) const { return m_values.count(key) > 0; }
+	void Set(EValueKey key, int value) { m_values[key] = value; }
+	void Remove(EValueKey key) { m_values.erase(key); }
 	// если key не найден, то ничего не сетится
 	// \param val допускается +-
 	void inc(const EValueKey key, int val = 1);
-	// save/load в файлы предметов
+	// Блок Vals: для SQLite; пустой набор -- пустая строка.
 	std::string print_to_file() const;
+	// issue #4489: блок Keys: записи предмета игрока -- весь набор ключей, даже пустой. Старый блок Vals:
+	// писался до #4489 и держал только ключи того времени.
+	std::string PrintItemKeys() const;
 	bool init_from_file(const char *str);
 	// тоже самое в файлы зон
 	std::string print_to_zone() const;
@@ -108,9 +159,14 @@ class ObjVal {
 	}
 	// чистка левых параметров (поменяли тип предмета в олц/файле и т.п.)
 	// дергается после редактирований в олц, лоада прототипов и просто шмоток
-	void remove_incorrect_keys(int type);
+	// Какие ключи у какого типа законны, говорит таблица obj_values::FindLayout.
+	// \return сколько ключей удалено
+	int remove_incorrect_keys(EObjType type);
 
  private:
+	// Пары "KEY значение" по строке, по имени ключа.
+	std::string PrintPairs() const;
+
 	values_t m_values;
 };
 
@@ -178,11 +234,9 @@ class CObjectPrototype {
 
 	constexpr static int DEFAULT_DESTROYER = 60;
 	constexpr static int DEFAULT_RNUM = kNothing;
-	constexpr static int VALS_COUNT = 4;
-	constexpr static int CORPSE_INDICATOR = 1; // container with value 3 set to 1 is a corpse
+	constexpr static int CORPSE_INDICATOR = 1; // a container whose CORPSE key holds it is a corpse
 
 	using skills_t = std::map<ESkill, int>;
-	using vals_t = std::array<int, VALS_COUNT>;
 	using wear_flags_t = std::underlying_type<EWearFlag>::type;
 	using pnames_t = std::array<std::string, grammar::ECase::kLastCase + 1>;
 	using triggers_list_t = std::list<ObjVnum>;
@@ -195,7 +249,6 @@ class CObjectPrototype {
 										   m_parent_proto(-1),
 										   m_proto_script(new triggers_list_t()),
 										   m_max_in_world(DEFAULT_MAX_IN_WORLD),
-										   m_vals({0, 0, 0, 0}),
 										   m_destroyer(DEFAULT_DESTROYER),
 										   m_spell(ESpell::kUndefined),
 										   m_level(DEFAULT_LEVEL),
@@ -218,23 +271,6 @@ class CObjectPrototype {
 	ObjVnum get_parent_vnum();
 	void set_parent_rnum(ObjRnum _) {m_parent_proto = _;}
 	auto &get_skills() const { return m_skills; }
-	// issue.magic-items-hotfix: a drink container's / fountain's liquid core (capacity=0, current=1,
-	// liquid-type=2) is the source of truth in the ObjVal keys, NOT val[0..2]. The val mutators below
-	// transparently redirect those indices for those types to the keys, so every existing consumer uses
-	// the extended store and val[] stops being authoritative. (YAML save skips val[]; old worlds
-	// auto-migrate because the loader's set_val() writes the key.)
-	static constexpr ObjVal::EValueKey liquid_core_key(size_t index) {
-		return index == 0 ? ObjVal::EValueKey::kLiquidCapacity
-			 : index == 1 ? ObjVal::EValueKey::kLiquidCurrent
-						  : ObjVal::EValueKey::kLiquidType;
-	}
-	bool uses_liquid_core(size_t index) const {
-		return index <= 2 && (m_type == EObjType::kLiquidContainer || m_type == EObjType::kFountain);
-	}
-	int dec_val(size_t index) {
-		if (uses_liquid_core(index)) { const int v = get_val(index) - 1; set_val(index, v); return v; }
-		return --m_vals[index];
-	}
 	auto get_current_durability() const { return m_current_durability; }
 	auto get_destroyer() const { return m_destroyer; }
 	auto get_level() const { return m_level; }
@@ -245,14 +281,16 @@ class CObjectPrototype {
 	auto get_spec_param() const { return m_sparam; }
 	auto get_spell() const { return m_spell; }
 	auto get_type() const { return m_type; }
-	int get_val(size_t index) const {
-		if (uses_liquid_core(index)) {
-			const int v = m_values.get(liquid_core_key(index));
-			if (v >= 0) { return v; }
-		}
-		return m_vals[index];
-	}
 	auto GetPotionValueKey(const ObjVal::EValueKey key) const { return m_values.get(key); }
+	// issue #4489: именованные значения предмета (см. ObjVal::Find/Set). missing -- что вернуть, если
+	// ключа нет.
+	[[nodiscard]] std::optional<int> FindValue(const ObjVal::EValueKey key) const { return m_values.Find(key); }
+	[[nodiscard]] bool HasValue(const ObjVal::EValueKey key) const { return m_values.Has(key); }
+	[[nodiscard]] int GetValue(const ObjVal::EValueKey key, const int missing = 0) const {
+		return m_values.Find(key).value_or(missing);
+	}
+	void SetValue(const ObjVal::EValueKey key, const int value) { m_values.Set(key, value); }
+	void RemoveValue(const ObjVal::EValueKey key) { m_values.Remove(key); }
 	wear_flags_t get_wear_flags() const { return m_wear_flags.get_plane(0); }
 	// issue.magic-items: номер заклинания в позиции 1..3. У свитков, зелий, посохов и жезлов
 	// заклинания живут в extra_values, сырые val[] у них нулевые.
@@ -266,6 +304,7 @@ class CObjectPrototype {
 	}
 	auto get_weight() const { return m_weight; }
 	auto serialize_values() const { return m_values.print_to_file(); }
+	auto SerializeItemKeys() const { return m_values.PrintItemKeys(); }
 	bool can_wear_any() const { return m_wear_flags.any() && m_wear_flags.get_plane(0) != to_underlying(EWearFlag::kTake); }
 	bool GetEEquipmentAffect(const EEquipmentAffect equipment_affect) const { return m_waffect_flags.get(equipment_affect); }
 	bool GetEquipmentAffect(const Bitvector equipment_affect) const { return m_waffect_flags.get(static_cast<EEquipmentAffect>(equipment_affect)); }
@@ -300,10 +339,6 @@ class CObjectPrototype {
 	void add_maximum(const int amount) { m_maximum_durability += amount; }
 	void add_no_flags(const BitsetFlags<ENoFlag> &flags) { m_no_flags += flags; }
 	void add_proto_script(const ObjVnum vnum) { m_proto_script->push_back(vnum); }
-	void add_val(const size_t index, const int amount) {
-		if (uses_liquid_core(index)) { set_val(index, get_val(index) + amount); return; }
-		m_vals[index] += amount;
-	}
 	void add_weight(const int _) { m_weight += _; }
 	void clear_action_description() { m_action_description.clear(); }
 	void clear_affected(const size_t index) { m_affected[index].location = EApply::kNone; }
@@ -318,16 +353,12 @@ class CObjectPrototype {
 	void gm_extra_flag(const char *subfield, const char **list, char *res) {
 		m_extra_flags.gm_flag(subfield, list, res);
 	}
-	void inc_val(const size_t index) {
-		if (uses_liquid_core(index)) { set_val(index, get_val(index) + 1); return; }
-		++m_vals[index];
-	}
 	void init_values_from_zone(const char *str) { m_values.init_from_zone(str); }
 	void load_affect_flags(const char *string) { m_waffect_flags.from_string(string); }
 	void load_anti_flags(const char *string) { m_anti_flags.from_string(string); }
 	void load_extra_flags(const char *string) { m_extra_flags.from_string(string); }
 	void load_no_flags(const char *string) { m_no_flags.from_string(string); }
-	void remove_incorrect_values_keys(const int type) { m_values.remove_incorrect_keys(type); }
+	int remove_incorrect_values_keys(const EObjType type) { return m_values.remove_incorrect_keys(type); }
 	void set_action_description(const std::string &_) { m_action_description = _; }
 	void SetEEquipmentAffectFlag(const EEquipmentAffect packed_flag) { m_waffect_flags.set(packed_flag); }
 	void SetEquipmentAffectFlags(const BitsetFlags<EEquipmentAffect> &flags) { m_waffect_flags = flags; }
@@ -367,15 +398,7 @@ class CObjectPrototype {
 	void set_wear_flag(const EWearFlag flag);
 	void set_wear_flags(const wear_flags_t _) { m_wear_flags.clear(); m_wear_flags.set_plane(0, _); }
 	void set_weight(const int _) { m_weight = _; }
-	void set_val(size_t index, int value) {
-		if (uses_liquid_core(index)) { m_values.set(liquid_core_key(index), value); return; }
-		m_vals[index] = value;
-	}
 	void sub_current(const int _) { m_current_durability -= _; }
-	void sub_val(const size_t index, const int amount) {
-		if (uses_liquid_core(index)) { set_val(index, get_val(index) - amount); return; }
-		m_vals[index] -= amount;
-	}
 	void sub_weight(const int _) { m_weight -= _; }
 	void swap_proto_script(triggers_list_t &_) { m_proto_script->swap(_); }
 	void toggle_affect_flag(const size_t plane, const Bitvector flag) { m_waffect_flags.toggle_flag(plane, flag); }
@@ -383,7 +406,6 @@ class CObjectPrototype {
 	void toggle_extra_flag(const size_t plane, const Bitvector flag) { m_extra_flags.toggle_flag(plane, flag); }
 	void toggle_no_flag(const size_t plane, const Bitvector flag) { m_no_flags.toggle_flag(plane, flag); }
 	void toggle_skill(const uint32_t skill);
-	void toggle_val_bit(const size_t index, const Bitvector bit);
 	void toggle_wear_flag(const Bitvector flag);
 	void unset_extraflag(const EObjFlag packed_flag) { m_extra_flags.unset(packed_flag); }
 	void set_skill(ESkill skill_num, int percent);
@@ -461,8 +483,7 @@ class CObjectPrototype {
 	pnames_t m_pnames;
 	int m_max_in_world;    ///< Maximum in the world
 
-	vals_t m_vals;        // old values
-	ObjVal m_values;    // new values
+	ObjVal m_values;    // the type's named values (obj_values_layout.h)
 	int m_destroyer;
 	ESpell m_spell;
 	int m_level;
@@ -499,15 +520,6 @@ class CObjectPrototype {
 
 	void MakeShallowCopy(const CObjectPrototype &from);
 };
-
-inline auto GET_OBJ_VAL(const CObjectPrototype *obj, size_t index) {
-	if (nullptr == obj) {
-		return 0;
-	}
-
-	return obj->get_val(index);
-}
-inline auto GET_OBJ_VAL(const CObjectPrototype::shared_ptr &obj, size_t index) { return GET_OBJ_VAL(obj.get(), index); }
 
 class activation {
 	std::string actmsg, deactmsg, room_actmsg, room_deactmsg;
