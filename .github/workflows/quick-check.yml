@@ -7,11 +7,13 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'lib/help/**'
       - 'LICENSE'
   pull_request:
     paths-ignore:
       - '**.md'
       - 'docs/**'
+      - 'lib/help/**'
       - 'LICENSE'
 
 # Cancel previous runs if new push to same branch
