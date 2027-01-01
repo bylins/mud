@@ -1751,6 +1751,10 @@ void TalentAffect::ApplyFieldMod(const std::string &field, EFieldModOp op, doubl
 		if (dur_min_ > 0) { dur_min_ = std::max(0, mod(dur_min_)); }
 		if (dur_max_ > 0) { dur_max_ = std::max(0, mod(dur_max_)); }
 	}
+	else if (field == "charges") {
+		// #4520: e.g. more combat rounds for a kAfRoundCharges affect. Unlimited charges stay unlimited.
+		if (charges_max_ != kUnlimitedAffectCharges) { charges_max_ = std::max(1, mod(charges_max_)); }
+	}
 	else { err_log("ApplyFieldMod: unknown Affect field [%s].", field.c_str()); }
 }
 

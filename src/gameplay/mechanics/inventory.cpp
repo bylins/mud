@@ -9,6 +9,7 @@
 #include <fmt/format.h>
 
 #include "engine/core/target_resolver.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "engine/db/world_objects.h"
 #include "gameplay/clans/house.h"
 #include "utils/utils_parse.h"
@@ -54,6 +55,10 @@ bool ItemSelection::Parse(CharData *ch, const char *argument, std::string &remai
 	}
 
 	mode = ParseAllPrefix(name);
+	if (msdp::IsViewTarget(ch, name) && (amount > 1 || mode != kFindIndiv)) {
+		SendMsgToChar("По идентификатору можно выбрать только одну вещь.\r\n", ch);
+		return false;
+	}
 	if (amount && mode != kFindIndiv) {
 		SendMsgToChar("Укажите количество или «все».\r\n", ch);
 		return false;
@@ -73,15 +78,18 @@ std::vector<ObjData::shared_ptr> CollectItems(CharData *ch, const ItemSelection 
 	auto what = request.name;
 	const auto mode = request.mode;
 	int remaining = request.amount ? request.amount : 1;
-	int ordinal = mode == kFindIndiv ? get_number(what) : 1;
-	if (ordinal < 1 || what.empty()) {
+	const bool by_id = msdp::IsViewTarget(ch, what);
+	int ordinal = mode == kFindIndiv && !by_id ? get_number(what) : 1;
+	if (ordinal < 1 || what.empty() || by_id != msdp::IsViewTarget(ch, what)
+		|| (by_id && (mode != kFindIndiv || remaining != 1))) {
 		return selected;
 	}
 	while (auto *obj = next()) {
 		if (obj->get_extracted_list() || !sight::CanSeeObj(ch, obj)) {
 			continue;
 		}
-		if (mode != kFindAll && !isname(what, obj->get_aliases()) && !CHECK_CUSTOM_LABEL(what, obj, ch)) {
+		if (by_id ? !msdp::MatchesViewTarget(ch, obj, what)
+			: mode != kFindAll && !isname(what, obj->get_aliases()) && !CHECK_CUSTOM_LABEL(what, obj, ch)) {
 			continue;
 		}
 		if (ordinal > 1) {

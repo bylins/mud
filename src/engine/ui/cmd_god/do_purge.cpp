@@ -8,6 +8,7 @@
 
 #include <fmt/format.h>
 
+#include "administration/privilege.h"
 #include "engine/entities/char_data.h"
 #include "utils/utils_string.h"
 #include "gameplay/mechanics/follow.h"
@@ -26,7 +27,7 @@ void DoPurge(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	if (!name_arg.empty()) {        // argument supplied. destroy single object or char
 		vict = target_resolver::FindCharInRoom(ch, name_arg);
 		if ((vict != nullptr)) {
-			if (!vict->IsNpc() && GetRealLevel(ch) <= GetRealLevel(vict) && !ch->IsFlagged(EPrf::kCoderinfo)) {
+			if (!vict->IsNpc() && privilege::GodLevel(ch) <= privilege::GodLevel(vict) && !ch->IsFlagged(EPrf::kCoderinfo)) {
 				SendMsgToChar("Да я вас за это...\r\n", ch);
 				return;
 			}

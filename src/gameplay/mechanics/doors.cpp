@@ -20,6 +20,7 @@
 #include "utils/utils_string.h"
 #include "engine/core/char_movement.h"
 #include "engine/core/target_resolver.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "treasure_cases.h"
 #include "gameplay/skills/pick.h"
 #include "administration/privilege.h"
@@ -438,7 +439,9 @@ int HasKey(CharData *ch, ObjVnum key) {
 }
 
 void go_gen_door(CharData *ch, char *type, char *dir, int where_bits, int subcmd) {
-	auto door = FindDoorDir(ch, type, dir, (EDoorScmd) subcmd);
+	auto door = msdp::IsViewTarget(ch, type)
+		? FindDoorDirResult(EDoorError::kWrongDoorName)
+		: FindDoorDir(ch, type, dir, (EDoorScmd) subcmd);
 	ObjData *obj{nullptr};
 	CharData *victim{nullptr};
 	if (door.error != EDoorError::kNoError) {

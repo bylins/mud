@@ -7,11 +7,41 @@
 #include "gameplay/fight/fight.h"
 #include "engine/db/global_objects.h"
 #include "gameplay/mechanics/groups.h"
+#include "gameplay/magic/cast_args.h"
+#include "engine/ui/color.h"
+
+#include <fmt/format.h>
+
+#include <vector>
 
 // ******************* RESCUE PROCEDURES
 void fighting_rescue(CharData *ch, CharData *vict, CharData *tmp_ch) {
-	if (vict->GetEnemy() == tmp_ch)
+	if (vict->GetEnemy() == tmp_ch) {
+		// Спасенный выходит из боя, и stop_fighting снимает его очередь заклинаний -- об этом говорим
+		// ему, а не теряем молча. Заодно stop_fighting снял бы очереди всех, кто колдовал на спасенного,
+		// хотя он остается в клетке: лечение на него, заклинание игрока на спасенного моба. Их
+		// возвращаем (#4529).
+		struct QueuedCast {
+			CharData *caster;
+			ESpell spell_id;
+			ESpell spell_subst;
+			CastArgs args;
+		};
+		std::vector<QueuedCast> kept;
+		for (const auto k : world[vict->in_room]->people) {
+			if (k != vict && k->GetCastChar() == vict && k->GetCastSpell() != ESpell::kUndefined) {
+				kept.push_back({k, k->GetCastSpell(), k->GetCastSubst(), k->GetCastArgs()});
+			}
+		}
+		if (vict->GetCastSpell() != ESpell::kUndefined) {
+			SendMsgToChar(fmt::format("Вы не успели применить заклинание {}'{}'{}.\r\n",
+				kColorCyn, MUD::Spell(vict->GetCastSpell()).GetCName(), kColorNrm), vict);
+		}
 		stop_fighting(vict, false);
+		for (const auto &cast : kept) {
+			cast.caster->SetCast(cast.spell_id, cast.spell_subst, vict, nullptr, nullptr, cast.args);
+		}
+	}
 	if (ch->GetEnemy())
 		ch->SetEnemy(tmp_ch);
 	else

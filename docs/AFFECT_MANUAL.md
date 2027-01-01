@@ -135,6 +135,7 @@ Other common bits:
 | `kAfFullAbsorb` | total damage immunity (the magic cocoon, `kGodsShield`). |
 | `kAfNoPositionBonus` / `kAfNoCritBonus` | while this is the active shield, the attacker gets no low-position / crit damage bonus (air / ice shield). |
 | `kAfNeedsDetectMagic` *(#4308)* | only a viewer with detect magic sees this affect on its bearer: in the look lines and in the mageshields tags alike, in every display mode. Set on `kMagicGlass`, `kBrokenChains`, `kForcesOfEvil`, `kHold`, `kSilence`. |
+| `kAfRoundCharges` *(#4520)* | the affect's charges (`<charges max="N"/>`, §5.5) are combat rounds: each combat round of the bearer spends one, and the last one ends the affect. The duration in minutes runs as usual, in combat and out of it, so the affect ends on whichever runs out first. Charges are kept in the player's save. Set on `kNavVeil`. |
 
 The full list is in `src/gameplay/affects/affect_contants.h`. Some bits are **not**
 for `affects.xml`: `kAfFromEquipment`, `kAfFromSet`, `kAfCharmBond`, `kAfFailed` are
@@ -363,7 +364,8 @@ affect's own `<affect>` entry): the affect is stripped after firing `N` times,
 independent of its duration. `-1` (default) = unlimited (duration-bound only). A
 DoT imposed with `<charges max="7"/>` ticks exactly 7 times (`kFireBlast` imposes
 `kBurning` that way). Combine with a `kExpired` action to react when the charges run
-out.
+out. On a `kAfRoundCharges` affect the charges are combat rounds instead of firings
+(`kNavVeil` imposes 3); a talent patch `effect="kAffect" field="charges"` changes the count.
 
 > **Dedup.** `kPulse` DoTs and `kExpired`/lifecycle triggers each fire **once per
 > affect type per pass**, even when the affect has several instances (multi-apply

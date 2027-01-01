@@ -1,4 +1,5 @@
 #include "gameplay/mechanics/auto_bag.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "engine/db/world_objects.h"
 #include "gameplay/fight/pk.h"
 #include "administration/privilege.h"
@@ -64,10 +65,10 @@ void RemoveToBag(CharData *ch, const char *name, ObjData *target) {
 			selected.emplace_back(pos, item);
 		}
 	};
-	if (request.amount) {
+	if (request.amount && !msdp::IsViewTarget(ch, request.name)) {
 		// Порядок совпадает с «снять 2.кольцо».
 		int ordinal = get_number(request.name);
-		if (ordinal <= 0 || request.name.empty()) {
+		if (ordinal <= 0 || request.name.empty() || msdp::IsViewTarget(ch, request.name)) {
 			SendMsgToChar("Укажите название предмета.\r\n", ch);
 			return;
 		}
@@ -183,6 +184,10 @@ void do_remove(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 	dotmode = ParseAllPrefix(name);
+	if (dotmode == kFindAlldot && msdp::IsViewTarget(ch, name)) {
+		SendMsgToChar("По идентификатору можно выбрать только одну вещь.\r\n", ch);
+		return;
+	}
 
 	if (dotmode == kFindAll) {
 		found = 0;

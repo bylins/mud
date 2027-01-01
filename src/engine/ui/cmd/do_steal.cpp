@@ -25,6 +25,7 @@
 #include "gameplay/fight/fight_hit.h"
 #include "do_get.h"
 #include "engine/core/target_resolver.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "gameplay/ai/spec_procs.h"
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/fight/fight_stuff.h"
@@ -68,7 +69,7 @@ void go_steal(CharData *ch, CharData *vict, char *obj_name) {
 		&& str_cmp(obj_name, "кун")
 		&& str_cmp(obj_name, "деньги")) {
 		if (!(obj = get_obj_in_list_vis(ch, obj_name, vict->carrying))) {
-			for (eq_pos = 0; eq_pos < EEquipPos::kNumEquipPos; eq_pos++) {
+			for (eq_pos = 0; !msdp::IsViewTarget(ch, obj_name) && eq_pos < EEquipPos::kNumEquipPos; eq_pos++) {
 				if (GET_EQ(vict, eq_pos)
 					&& (isname(obj_name, GET_EQ(vict, eq_pos)->get_aliases()))
 					&& sight::CanSeeObj(ch, GET_EQ(vict, eq_pos))) {
@@ -181,7 +182,7 @@ void go_steal(CharData *ch, CharData *vict, char *obj_name) {
 				if (gold > 0) {
 					if (gold > 1) {
 						SendMsgToChar(fmt::format("УР-Р-Р-А! Вы таки сперли {} {}.\r\n", gold,
-												  MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(gold, grammar::ECase::kNom)), ch);
+												  MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(gold, grammar::ECase::kAcc)), ch);
 					} else {
 						SendMsgToChar("УРА-А-А ! Вы сперли :) 1 (одну) куну :(.\r\n", ch);
 					}

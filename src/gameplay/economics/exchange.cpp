@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <vector>
 #include "exchange.h"
+#include "engine/network/msdp/msdp_trade.h"
+#include "utils/utils_string.h"
 #include "utils/native_text.h"
 #include "administration/privilege.h"
 #include "engine/db/global_objects.h"
@@ -356,6 +358,7 @@ int exchange_change_cost(CharData *ch, char *arg) {
 
 	const int oldcost = GET_EXCHANGE_ITEM_COST(item);
 	GET_EXCHANGE_ITEM_COST(item) = newcost;
+	item->offer = trade::NewOffer();
 	if (pay > 0) {
 		currencies::RemoveTotal(*ch, currencies::kGold, static_cast<long>(pay * EXCHANGE_EXHIBIT_PAY_COEFF));
 	}
@@ -538,14 +541,26 @@ int exchange_purchase(CharData *ch, char *arg) {
 		return false;
 	}
 
-	if (!sscanf(arg, "%d", &lot)) {
-		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kNoLotNum) + "\r\n", ch);
-		return false;
-	}
-	item = FindExchangeLot(lot);
-	if ((lot < 0) || (!item)) {
-		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kBadLotNum) + "\r\n", ch);
-		return false;
+	std::string argument(arg);
+	utils::Trim(argument);
+	if (msdp::TradeSubscribed(ch) || argument.find('@') != std::string::npos) {
+		const auto quote = msdp::FindQuote(ch, msdp::Market::kBazaar, nullptr, currencies::kGold, argument);
+		item = quote ? FindExchangeLot(quote->number) : nullptr;
+		if (!item || !item->obj || item->offer != quote->key || item->obj_cost != quote->price) {
+			SendMsgToChar("Лот отсутствует или изменился. Обновите список командой 'базар предложения'.\r\n", ch);
+			return false;
+		}
+		lot = quote->number;
+	} else {
+		if (!sscanf(arg, "%d", &lot)) {
+			SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kNoLotNum) + "\r\n", ch);
+			return false;
+		}
+		item = FindExchangeLot(lot);
+		if ((lot < 0) || (!item)) {
+			SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kBadLotNum) + "\r\n", ch);
+			return false;
+		}
 	}
 	if (GET_EXCHANGE_ITEM_SELLERID(item) == ch->get_uid()) {
 		SendMsgToChar(specials::ExchMsg(specials::EExchMsg::kOwnLot) + "\r\n", ch);
@@ -755,6 +770,7 @@ void SetExchangeItemObj(ExchangeItem *item, ObjData *obj) {
 		exchange_item_by_obj.erase(GET_EXCHANGE_ITEM(item));
 	}
 	GET_EXCHANGE_ITEM(item) = obj;
+	item->offer = trade::NewOffer();
 	if (obj && it != exchange_items.end()) {
 		exchange_item_by_obj[obj] = it;
 	}
@@ -1144,6 +1160,7 @@ void show_lots(const char *filter, short int show_type, const CharData *ch) {
 		return;
 	}
 
+	msdp::TradeList offers(ch, msdp::Market::kBazaar, nullptr, currencies::kGold);
 	std::string buffer;
 	SendMsgToChar(fmt::format(fmt::runtime(specials::ExchMsg(specials::EExchMsg::kFilterYours)), fmt::arg("filter", params.print())) + "\r\n", ch);
 	if (privilege::IsGod(ch)) {
@@ -1232,6 +1249,10 @@ void show_lots(const char *filter, short int show_type, const CharData *ch) {
 		// Такое вот кино, на выделения для каждой строчки тут уходило до 0.6 секунды при выводе всего базара. стринги рулят -- Krodo
 		if (params.check(j)) {
 			buffer += tmpbuf;
+			if (offers) {
+				offers.add(j->offer, j->lot_id, j->obj->get_PName(grammar::ECase::kNom),
+						   j->obj_cost, 1, "LOT", true, sight::diag_obj_timer(j->obj));
+			}
 		}
 		any_item = 1;
 	}
@@ -1239,6 +1260,7 @@ void show_lots(const char *filter, short int show_type, const CharData *ch) {
 	if (!any_item) {
 		buffer = specials::ExchMsg(specials::EExchMsg::kBazaarEmpty) + "\r\n";
 	}
+	offers.send();
 	page_string(ch->desc, buffer);
 }
 

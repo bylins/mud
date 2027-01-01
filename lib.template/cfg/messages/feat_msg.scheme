@@ -13,9 +13,10 @@
 		<child tag="message" multiple="Y"/>
 	</tag>
 
-	<!-- issue.thing-names: a feat's localised display name. -->
-	<tag name="name" desc="Localised display name">
+	<!-- issue.thing-names: a feat's localised display name; #4520: + short abbreviation (prompt). -->
+	<tag name="name" desc="Localised display name (+ short abbreviation)">
 		<attr name="val" type="string" desc="Display name in this file's language"/>
+		<attr name="abbr" type="string" desc="Short abbreviation: a feat with charges shows them in the prompt under it"/>
 	</tag>
 	<tag name="message" desc="One message line (a slot may repeat to form a random pool)">
 		<attr name="type" type="enum" enum="EFeatMsg" desc="Message slot"/>

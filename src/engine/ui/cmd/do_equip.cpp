@@ -7,6 +7,7 @@
 */
 
 #include "gameplay/mechanics/auto_bag.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "gameplay/mechanics/inventory.h"
 #include "engine/db/world_objects.h"
 #include "engine/ui/cmd/do_equip.h"
@@ -374,6 +375,10 @@ void do_wear(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 	dotmode = ParseAllPrefix(arg1);
+	if (dotmode == kFindAlldot && msdp::IsViewTarget(ch, arg1)) {
+		SendMsgToChar("По идентификатору можно выбрать только одну вещь.\r\n", ch);
+		return;
+	}
 
 	if (*arg2 && (dotmode != kFindIndiv)) {
 		SendMsgToChar("И на какую часть тела вы желаете это надеть?!\r\n", ch);

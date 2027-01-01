@@ -40,6 +40,8 @@ int RestoreSkillCharges(CharData *ch, ESkill skill, int count);
 [[nodiscard]] int FeatChargesLeft(CharData *ch, EFeat feat);
 // Spends one use: adds the feat's delay to its timer. Returns false and changes nothing if none is left.
 bool SpendFeatCharge(CharData *ch, EFeat feat);
+// #4520: minutes until the next use of a charge-based feat comes back; 0 when all are there.
+[[nodiscard]] int FeatNextChargeIn(CharData *ch, EFeat feat);
 // Gives back up to `count` uses of a charge-based feat (moves its timer back by count delays); returns how
 // many uses actually came back.
 int RestoreFeatCharges(CharData *ch, EFeat feat, int count);

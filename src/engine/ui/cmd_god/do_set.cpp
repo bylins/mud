@@ -181,7 +181,7 @@ void DoSet(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 			// Запрет на злоупотребление командой SET на бессмертных
 			if (!GET_GOD_FLAG(ch, EGf::kDemigod)) {
-				if ((GetRealLevel(ch) <= GetRealLevel(vict)) && !(privilege::IsOwner(ch))) {
+				if (privilege::GodLevel(ch) <= privilege::GodLevel(vict)) {
 					SendMsgToChar("Вы не можете сделать этого.\r\n", ch);
 					return;
 				}
@@ -275,7 +275,7 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 	if (!privilege::IsImpl(ch)) {
 		if (!vict->IsNpc() && vict != ch) {
 			if (!GET_GOD_FLAG(ch, EGf::kDemigod)) {
-				if (GetRealLevel(ch) <= GetRealLevel(vict) && !ch->IsFlagged(EPrf::kCoderinfo)) {
+				if (privilege::GodLevel(ch) <= privilege::GodLevel(vict) && !ch->IsFlagged(EPrf::kCoderinfo)) {
 					SendMsgToChar("Это не так просто, как вам кажется...\r\n", ch);
 					return (0);
 				}
@@ -438,7 +438,7 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 			break;
 		case 26:
 			if (!ch->IsFlagged(EPrf::kCoderinfo)
-				&& (value > GetRealLevel(ch) || value > kLvlImplementator || GetRealLevel(vict) > GetRealLevel(ch))) {
+				&& (value > privilege::GodLevel(ch) || value > kLvlImplementator || privilege::GodLevel(vict) > privilege::GodLevel(ch))) {
 				SendMsgToChar("Вы не можете установить уровень игрока выше собственного.\r\n", ch);
 				return (0);
 			}
@@ -461,7 +461,7 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 		case 29: on_off_mode ? vict->SetFlag(EPlrFlag::kSiteOk) : vict->UnsetFlag(EPlrFlag::kSiteOk);
 			break;
 		case 30:
-			if (privilege::IsImpl(vict) || vict->IsFlagged(EPrf::kCoderinfo)) {
+			if ((privilege::IsImpl(vict) || vict->IsFlagged(EPrf::kCoderinfo)) && !privilege::IsOwner(ch)) {
 				SendMsgToChar("Истинные боги вечны!\r\n", ch);
 				return 0;
 			}
@@ -524,7 +524,7 @@ int PerformSet(CharData *ch, CharData *vict, int mode, char *val_arg) {
 				SendMsgToChar("Давайте не будем экспериментировать.\r\n", ch);
 				return (0);
 			}
-			if (privilege::IsImpl(vict) && ch != vict) {
+			if (privilege::IsImpl(vict) && ch != vict && !privilege::IsOwner(ch)) {
 				SendMsgToChar("Вы не можете ЭТО изменить.\r\n", ch);
 				return (0);
 			}

@@ -7,11 +7,13 @@
 
 #include <fmt/format.h>
 
+#include "engine/network/msdp/msdp_constants.h"
 #include "engine/entities/char_data.h"
 #include "engine/ui/color.h"
 #include "gameplay/mechanics/sight.h"
 
 void DoEquipment(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
+	ch->msdp_report(msdp::constants::INVENTORY_VIEW);
 	int i, found = 0;
 	skip_spaces(&argument);
 	SendMsgToChar("На вас надето:\r\n", ch);

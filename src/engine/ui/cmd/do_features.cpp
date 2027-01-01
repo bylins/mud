@@ -116,7 +116,11 @@ void DisplayFeats(CharData *ch, CharData *vict, bool all_feats) {
 			}
 
 			std::string line;
-			if (MUD::Feat(feat.GetId()).IsTimed()) {
+			const auto *timer_cfg = MUD::Feat(feat.GetId()).GetTimer();
+			if (timer_cfg && timer_cfg->charges > 1) {
+				// #4520: a feat with charges shows how many are left, as the skills list does for warcry.
+				line = fmt::format("[-{}-] ", FeatChargesLeft(ch, feat.GetId()));
+			} else if (MUD::Feat(feat.GetId()).IsTimed()) {
 				const int timer = IsTimedByFeat(ch, feat.GetId());
 				line = timer ? fmt::format("[{:3}] ", timer) : "[-!-] ";
 			} else if (const auto flag = GetPrfWithFeatNumber(feat.GetId())) {

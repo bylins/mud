@@ -64,6 +64,8 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::ROOM_VIEW),
 		std::make_shared<StringValue>(constants::ROOM_EVENT),
 		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
+		std::make_shared<StringValue>(constants::INVENTORY_VIEW),
+		std::make_shared<StringValue>(constants::TRADE_VIEW),
 		std::make_shared<StringValue>(constants::EXPERIENCE),
 		std::make_shared<StringValue>(constants::GOLD),
 		std::make_shared<StringValue>(constants::LEVEL),
@@ -106,6 +108,7 @@ const ReporterFactory::handlers_t &ReporterFactory::handlers() {
 															   std::bind(RoomReporter::create, std::placeholders::_1)
 														   },
 														   {constants::ROOM_VIEW, RoomViewReporter::create},
+														   {constants::INVENTORY_VIEW, InventoryViewReporter::create},
 														   {constants::EXPERIENCE, std::bind(ExperienceReporter::create,
 																							 std::placeholders::_1)},
 														   {constants::GOLD,
@@ -206,7 +209,8 @@ const ArrayValue::array_t ConversationHandler::SUPPORTED_COMMANDS_LIST = {
 	std::make_shared<StringValue>("LIST"),
 	std::make_shared<StringValue>("REPORT"),
 	std::make_shared<StringValue>("UNREPORT"),
-	std::make_shared<StringValue>("SEND")
+	std::make_shared<StringValue>("SEND"),
+	std::make_shared<StringValue>("CHARACTER_VIEW")
 };
 
 const Value::shared_ptr ConversationHandler::SUPPORTED_COMMANDS_ARRAY =
@@ -233,7 +237,9 @@ void ConversationHandler::handle_report_command(const Variable::shared_ptr &requ
 	}
 
 	const auto string = std::dynamic_pointer_cast<StringValue>(request->value());
-	m_descriptor->msdp_add_report_variable(string->value());
+	if (string->value() != constants::CHARACTER_VIEW) {
+		m_descriptor->msdp_add_report_variable(string->value());
+	}
 }
 
 void ConversationHandler::handle_unreport_command(const Variable::shared_ptr &request) {
@@ -251,7 +257,9 @@ void ConversationHandler::handle_send_command(const Variable::shared_ptr &reques
 	}
 
 	const auto string = std::dynamic_pointer_cast<StringValue>(request->value());
-	report(m_descriptor, string->value());
+	if (string->value() != constants::CHARACTER_VIEW) {
+		report(m_descriptor, string->value());
+	}
 }
 
 bool ConversationHandler::handle_request(const Variable::shared_ptr &request) {
@@ -264,6 +272,9 @@ bool ConversationHandler::handle_request(const Variable::shared_ptr &request) {
 		handle_unreport_command(request);
 	} else if ("SEND" == request->name()) {
 		handle_send_command(request);
+	} else if (constants::CHARACTER_VIEW == request->name()) {
+		const auto id = std::dynamic_pointer_cast<StringValue>(request->value());
+		response = CharacterView(m_descriptor, id ? id->value() : std::string{});
 	}
 
 	if (nullptr == response.get()) {
@@ -293,7 +304,7 @@ size_t handle_conversation(DescriptorData *t, const char *buffer, const size_t l
 
 void Report::operator()(DescriptorData *d, const std::string &name) {
 	// Notifications have no current value. SEND cannot replay an old event or inspect a container.
-	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW) {
+	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW || name == constants::TRADE_VIEW) {
 		return;
 	}
 	ReportSender sender(d);
@@ -303,7 +314,14 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 		return;
 	}
 
-	sender.send(reporter);
+	if (name == constants::INVENTORY_VIEW && d->msdp_subscribed(name)) {
+		// Explicit SEND and text commands force a reply and refresh the comparison baseline.
+		d->msdp_view_ids.encoding = -1;
+		d->msdp_view_ids.inventory.clear();
+		sender.send_if_changed(reporter, d->msdp_view_ids.inventory);
+	} else {
+		sender.send(reporter);
+	}
 }
 
 Report report;

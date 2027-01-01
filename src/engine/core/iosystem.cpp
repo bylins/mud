@@ -18,6 +18,7 @@
 
 #include "engine/entities/char_data.h"
 #include "gameplay/abilities/timed_abilities.h"
+#include "gameplay/abilities/feat_messages.h"
 #include "engine/network/descriptor_data.h"
 #include "engine/ui/cmd/do_mode.h"   // ApplyNawsScreenSize и границы размеров экрана
 #include "engine/network/naws.h"
@@ -1350,6 +1351,19 @@ std::string MakePrompt(DescriptorData *d) {
 			if (GetSkill(ch.get(), ESkill::kTurnUndead)) {
 				fmt::format_to(std::back_inserter(out), "{}:{} ",
 						  MUD::Skill(ESkill::kTurnUndead).GetAbbr(), SkillChargesLeft(ch.get(), ESkill::kTurnUndead));
+			}
+			// #4520: a feat with charges and a short name: charges left, then minutes to the next one.
+			for (const auto &feat : MUD::Class(ch->GetClass()).feats) {
+				const auto *timer = MUD::Feat(feat.GetId()).GetTimer();
+				const auto &abbr = MUD::FeatMessages().GetAbbr(feat.GetId());
+				if (!timer || timer->charges <= 1 || abbr.empty() || !CanUseFeat(ch.get(), feat.GetId())) {
+					continue;
+				}
+				fmt::format_to(std::back_inserter(out), "{}:{}", abbr, FeatChargesLeft(ch.get(), feat.GetId()));
+				if (const int next = FeatNextChargeIn(ch.get(), feat.GetId()); next > 0) {
+					fmt::format_to(std::back_inserter(out), "({})", next);
+				}
+				out.push_back(' ');
 			}
 		}
 

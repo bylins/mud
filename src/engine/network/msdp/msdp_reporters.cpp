@@ -1,18 +1,26 @@
 #include "engine/network/msdp/msdp_notifications.h"
 #include "msdp_reporters.h"
 #include "msdp_senders.h"
+#include "msdp_trade.h"
+#include "engine/db/global_objects.h"
+#include <charconv>
+#include <chrono>
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/mechanics/auto_bag.h"
+#include "gameplay/clans/house.h"
 #include "gameplay/skills/skills.h"
 #include "engine/db/world_objects.h"
 #include "engine/db/world_characters.h"
 
 #include <algorithm>
+#include <charconv>
 #include <sstream>
 #include <unordered_map>
 
 #include "engine/entities/obj_data.h"
 #include "utils/utils_string.h"
+#include "utils/native_text.h"
 #include "gameplay/mechanics/minions.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/mechanics/sight.h"
@@ -27,12 +35,40 @@
 #include "gameplay/mechanics/illumination.h"
 
 namespace msdp {
-std::string ViewIds::token(const void *key, const std::shared_ptr<const void> &owner, Scope scope) {
+void ViewIds::observe(const CharData *viewer, int room) {
+	const bool valid = room >= 0 && static_cast<size_t>(room) < world.size() && world[room];
+	const int zone = valid ? world[room]->zone_rn : -1;
+	if (viewer_ != viewer || zone_ != zone || !valid) {
+		reset();
+	} else if (room_ != room) {
+		leave_room();
+	}
+	viewer_ = viewer;
+	room_ = room;
+	zone_ = zone;
+}
+
+// Called by the descriptor's room heartbeat, including event-only clients.
+// No global scan of observers on each death. Expired owners can never match,
+// even before the next cleanup.
+void ViewIds::prune_mobs() {
+	if (mobs_.empty() || ++prune_tick_ < 15) {
+		return;
+	}
+	prune_tick_ = 0;
+	std::erase_if(mobs_, [](const auto &pair) {
+		const auto mob = pair.second.owner.lock();
+		return !mob || mob->purged() || mob->get_uid() != pair.first;
+	});
+}
+
+std::string ViewIds::token(const void *key, const std::shared_ptr<const void> &owner, Scope scope,
+						   std::uint64_t remembered) {
 	auto &entry = entries_[key];
 	if (entry.id.empty() || (entry.tracked && (entry.owner.expired() || entry.owner.lock() != owner)) || (!entry.tracked && owner)) {
 		entry.owner = owner;
 		entry.tracked = static_cast<bool>(owner);
-		entry.id = std::to_string(next_++);
+		entry.id = std::to_string(remembered ? remembered : next_++);
 	}
 	entry.scope = scope;
 	entry.seen = true;
@@ -40,11 +76,47 @@ std::string ViewIds::token(const void *key, const std::shared_ptr<const void> &o
 }
 
 std::string ViewIds::character(CharData *ch) {
-	return ch == viewer_ ? "0" : token(ch, character_list.get_character_by_address(ch), Scope::kRoom);
+	if (ch == viewer_) {
+		return "0";
+	}
+	const auto owner = character_list.get_character_by_address(ch);
+	if (!owner || !ch->IsNpc() || GET_RACE(ch) == ENpcRace::kConstruct
+		|| ch->purged() || ch->get_uid() <= 0 || zone_ < 0) {
+		return token(ch, owner, Scope::kRoom);
+	}
+	auto &saved = mobs_[ch->get_uid()];
+	if (saved.owner.lock() != owner) {
+		saved = {owner, next_++};
+	}
+	return token(ch, owner, Scope::kRoom, saved.id);
 }
 
 std::string ViewIds::object(ObjData *obj, Scope scope) {
-	return token(obj, world_objects.get_by_raw_ptr(obj), scope);
+	const auto owner = world_objects.get_by_raw_ptr(obj);
+	const auto id = token(obj, owner, scope);
+	entries_.at(obj).item = owner;
+	return id;
+}
+
+void ViewIds::finish(Scope scope) {
+	std::erase_if(entries_, [this, scope](const auto &pair) {
+		const auto &entry = pair.second;
+		if (entry.scope != scope || entry.seen) {
+			return false;
+		}
+		// The source list may refresh before the destination. Keep only the number
+		// while the item remains local. matches() still requires a fresh sighting.
+		auto item = entry.item.lock();
+		if (!item || item->get_extracted_list()) {
+			return true;
+		}
+		auto *root = item.get();
+		while (root->get_in_obj()) {
+			root = root->get_in_obj();
+		}
+		return root->get_carried_by() != viewer_ && root->get_worn_by() != viewer_
+			&& (room_ == kNowhere || root->get_in_room() != room_);
+	});
 }
 
 namespace {
@@ -262,6 +334,31 @@ std::string ViewKeyword(const DescriptorData *d, const std::string &name, const 
 	return ViewText(d, result);
 }
 
+// FindDoorDir accepts either grammatical form. Send one usable word
+// ("старая дверь" -> "дверь") so the next argument is the direction.
+std::string DoorKeyword(const ExitData &exit) {
+	if (!exit.keyword || !exit.vkeyword) {
+		return "дверь";
+	}
+	for (const auto *aliases : {exit.keyword, exit.vkeyword}) {
+		std::istringstream words(utils::RemoveColors(aliases));
+		std::string word, result;
+		while (words >> word) {
+			const char *p = word.c_str();
+			while (*p && (native_text::is_alnum_char(p) || *p == '-')) {
+				p += native_text::char_bytes(p);
+			}
+			if (!*p && !is_number(word) && isname(word, aliases)) {
+				result = word;
+			}
+		}
+		if (!result.empty()) {
+			return result;
+		}
+	}
+	return {};
+}
+
 const char *LockState(bool closed, bool locked) {
 	if (!closed) {
 		return "OPEN";
@@ -274,7 +371,8 @@ const char *ContainerState(ObjData *obj) {
 		return "";
 	}
 	const auto flags = obj->GetValue(ObjVal::EValueKey::kContainerFlags);
-	return LockState(IS_SET(flags, EContainerFlag::kShutted), IS_SET(flags, EContainerFlag::kLockedUp));
+	const bool locked = IS_SET(flags, EContainerFlag::kLockedUp);
+	return LockState(locked || IS_SET(flags, EContainerFlag::kShutted), locked);
 }
 
 void ObjectFields(const DescriptorData *d, ObjData *obj, const ViewTable &item) {
@@ -282,6 +380,34 @@ void ObjectFields(const DescriptorData *d, ObjData *obj, const ViewTable &item) 
 	ViewField(item, "TYPE", ViewObjectKind(obj));
 	ViewField(item, "KEYWORD", ViewKeyword(d, obj->get_short_description(), obj->get_aliases()));
 	ViewField(item, "CONTAINER_STATE", ContainerState(obj));
+}
+
+// Only expose words the observer can already see and use. Prototype aliases
+// may include internal search keys that are absent from the displayed name.
+void InventoryFields(const DescriptorData *d, ObjData *obj, const ViewTable &row) {
+	ViewField(row, "WEIGHT", std::to_string(obj->get_weight()));
+	ViewField(row, "WEIGHT_UNIT", "GAME_UNIT");
+	auto aliases = std::make_shared<ArrayValue>();
+	std::istringstream words(utils::RemoveColors(obj->get_short_description()));
+	std::string word;
+	while (words >> word) {
+		if (word.find_first_of(".;!|&\r\n") == std::string::npos
+			&& !is_number(word) && isname(word, obj->get_aliases())) {
+			aliases->add(std::make_shared<StringValue>(ViewText(d, word)));
+		}
+	}
+	if (AUTH_CUSTOM_LABEL(obj, d->character.get())) {
+		aliases->add(std::make_shared<StringValue>(ViewText(d, obj->get_custom_label()->text_label)));
+	}
+	row->add(std::make_shared<Variable>("ALIASES", aliases));
+}
+
+bool CanGroup(ObjData *first, ObjData *obj, ViewIds::Scope scope) {
+	return obj->get_type() != EObjType::kContainer && first->get_type() == obj->get_type()
+		&& !sight::quest_item(obj) && !sight::quest_item(first)
+		&& (scope != ViewIds::Scope::kInventory
+			|| (first->get_weight() == obj->get_weight() && first->get_aliases() == obj->get_aliases()))
+		&& IsObjsStackable(obj, first);
 }
 
 // Build a row only after its final count is known (MSDP caches serialized sizes).
@@ -295,9 +421,7 @@ class ViewObjects {
 		const auto appearance = scope_ == ViewIds::Scope::kRoom
 			? obj->get_description() + char_get_custom_label(obj, viewer) + sight::ObjectAppearance(obj, viewer)
 			: char_get_custom_label(obj, viewer);
-		if (first_ && (obj->get_type() == EObjType::kContainer || first_->get_type() != obj->get_type()
-			|| sight::quest_item(obj) || sight::quest_item(first_) || appearance != appearance_
-			|| !IsObjsStackable(obj, first_))) {
+		if (first_ && (appearance != appearance_ || !CanGroup(first_, obj, scope_))) {
 			flush();
 		}
 		if (!first_) {
@@ -319,6 +443,9 @@ class ViewObjects {
 		}
 		auto item = std::make_shared<TableValue>();
 		ObjectFields(descriptor_, first_, item);
+		if (scope_ == ViewIds::Scope::kInventory) {
+			InventoryFields(descriptor_, first_, item);
+		}
 		ViewField(item, scope_ == ViewIds::Scope::kRoom ? "DESCRIPTION" : "LABEL", ViewText(descriptor_, appearance_));
 		ViewField(item, "ID", ids_.front());
 		ViewField(item, "COUNT", std::to_string(ids_.size()));
@@ -339,27 +466,358 @@ class ViewObjects {
 	std::vector<std::string> ids_;
 };
 
-void SendContainer(CharData *viewer, ObjData *container, const char *status,
-				   const std::shared_ptr<ArrayValue> &items, const std::string &detail) {
+std::shared_ptr<Notification> ContainerPacket(CharData *viewer, ObjData *container, const std::string &id,
+											 const char *status, const std::shared_ptr<ArrayValue> &items,
+											 const std::string &detail, const std::string &parent = {}) {
 	auto view = std::make_shared<TableValue>();
 	ViewField(view, "STATUS", status);
-	auto &ids = viewer->desc->msdp_view_ids;
+	ViewField(view, "ID", id);
+	ViewField(view, "PARENT_ID", parent);
 	if (container) {
 		ObjectFields(viewer->desc, container, view);
-		const bool on_floor = container->get_in_room() == viewer->in_room && viewer->desc->msdp_subscribed(constants::ROOM_VIEW);
-		ViewField(view, "ID", ids.object(container, on_floor ? ViewIds::Scope::kRoom : ViewIds::Scope::kInspection));
 	} else {
-		for (const auto *key : {"NAME", "TYPE", "KEYWORD", "CONTAINER_STATE", "ID"}) {
+		for (const auto *key : {"NAME", "TYPE", "KEYWORD", "CONTAINER_STATE"}) {
 			ViewField(view, key, "");
 		}
 	}
-	ids.finish(ViewIds::Scope::kInspection);
 	ViewField(view, "LABEL", container ? ViewText(viewer->desc, char_get_custom_label(container, viewer)) : "");
 	ViewField(view, "DETAIL", ViewText(viewer->desc, detail));
 	view->add(std::make_shared<Variable>("ITEMS", items));
-	ReportSender(viewer->desc).send(std::make_shared<Notification>(constants::CONTAINER_VIEW, view));
+	return std::make_shared<Notification>(constants::CONTAINER_VIEW, view);
+}
+
+void SendContainer(CharData *viewer, ObjData *container, const char *status,
+				   const std::shared_ptr<ArrayValue> &items, const std::string &detail) {
+	auto &ids = viewer->desc->msdp_view_ids;
+	std::string id;
+	if (container) {
+		const bool on_floor = container->get_in_room() == viewer->in_room && viewer->desc->msdp_subscribed(constants::ROOM_VIEW);
+		const bool carried = (container->get_carried_by() == viewer || container->get_worn_by() == viewer)
+			&& viewer->desc->msdp_subscribed(constants::INVENTORY_VIEW);
+		const auto scope = on_floor ? ViewIds::Scope::kRoom
+			: carried ? ViewIds::Scope::kInventory : ViewIds::Scope::kInspection;
+		id = ids.object(container, scope);
+	}
+	ids.finish(ViewIds::Scope::kInspection);
+	ReportSender(viewer->desc).send(ContainerPacket(viewer, container, id, status, items, detail));
 }
 }  // namespace
+
+bool ViewTargetsEnabled(const CharData *viewer) {
+	return viewer && viewer->desc && viewer->desc->msdp_view_ids.has_issued_ids()
+		&& viewer->desc->character.get() == viewer && viewer->desc->state == EConState::kPlaying;
+}
+
+namespace {
+bool CurrentViewTarget(CharData *viewer, const void *candidate, std::string_view arg) {
+	return ViewTargetsEnabled(viewer) && viewer->in_room != kNowhere
+		&& viewer->desc->msdp_view_ids.matches(viewer, viewer->in_room, candidate, arg);
+}
+}  // namespace
+
+bool MatchesViewTarget(CharData *viewer, CharData *candidate, std::string_view arg) {
+	return candidate && CurrentViewTarget(viewer, candidate, arg) && !candidate->purged()
+		&& viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer)
+		&& GET_RACE(candidate) != ENpcRace::kConstruct && VisibleRoomCharacter(viewer, candidate);
+}
+
+Variable::shared_ptr CharacterView(DescriptorData *descriptor, const std::string &id) {
+	if (!descriptor || !descriptor->msdp_enabled() || descriptor->state != EConState::kPlaying) {
+		return {};
+	}
+	auto *viewer = descriptor->character.get();
+	if (!viewer || viewer->desc != descriptor) {
+		return {};
+	}
+
+	// Charge invalid and expired requests too, before scanning the room or formatting any text.
+	const auto decision = descriptor->msdp_character_view_limit.consume();
+	if (decision == CharacterViewLimit::Decision::kDrop) {
+		return {};
+	}
+	auto view = std::make_shared<TableValue>();
+	auto reply = [&view](const char *status) {
+		ViewField(view, "STATUS", status);
+		return std::make_shared<Variable>(constants::CHARACTER_VIEW, view);
+	};
+	if (decision == CharacterViewLimit::Decision::kNotify) {
+		return reply("RATE_LIMITED");
+	}
+	if (id.empty() || id.size() > 20 || id.front() == '0') {
+		return reply("INVALID_ID");
+	}
+	std::uint64_t number{};
+	const auto end = id.data() + id.size();
+	const auto parsed = std::from_chars(id.data(), end, number);
+	if (parsed.ec != std::errc{} || parsed.ptr != end) {
+		return reply("INVALID_ID");
+	}
+	ViewField(view, "ID", id);
+	if (viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer)) {
+		const auto token = "@" + id;
+		for (auto *target : world[viewer->in_room]->people) {
+			if (target != viewer && MatchesViewTarget(viewer, target, token)) {
+				ViewField(view, "NAME", ViewText(descriptor, target->get_name()));
+				ViewField(view, "FULL_DESCRIPTION", ViewText(descriptor, sight::CharacterDescription(target)));
+				return reply("OK");
+			}
+		}
+	}
+	return reply("UNAVAILABLE");
+}
+
+bool MatchesViewTarget(CharData *viewer, ObjData *candidate, std::string_view arg) {
+	if (!candidate || !CurrentViewTarget(viewer, candidate, arg)
+		|| candidate->get_extracted_list() || !sight::CanSeeObj(viewer, candidate)) {
+		return false;
+	}
+	// A previous inspection cannot authorize access through a closed bag,
+	// a bag picked up by somebody else, or an object moved to another room.
+	auto *root = candidate;
+	while (auto *parent = root->get_in_obj()) {
+		if (parent->get_extracted_list() || !sight::CanSeeObj(viewer, parent)
+			|| parent->get_type() != EObjType::kContainer
+			|| IS_SET(parent->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kShutted)
+			|| IS_SET(parent->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kLockedUp)) {
+			return false;
+		}
+		root = parent;
+	}
+	if (root->get_worn_by() || root->get_carried_by()) {
+		return root->get_worn_by() == viewer || root->get_carried_by() == viewer;
+	}
+	return root->get_in_room() == viewer->in_room && viewer->GetPosition() > EPosition::kSleep
+		&& CanReportRoom(viewer);
+}
+
+bool MatchesDepotTarget(CharData *viewer, ObjData *candidate, std::string_view arg) {
+	return candidate && CurrentViewTarget(viewer, candidate, arg) && !candidate->get_extracted_list();
+}
+
+void InventoryViewReporter::get(Variable::shared_ptr &response) {
+	auto *viewer = descriptor()->character.get();
+	if (!viewer || descriptor()->state != EConState::kPlaying || viewer->in_room == kNowhere) {
+		return;
+	}
+	auto &ids = descriptor()->msdp_view_ids;
+	ids.observe(viewer, viewer->in_room);
+	ids.begin(ViewIds::Scope::kInventory);
+	ViewObjects items(descriptor(), ViewIds::Scope::kInventory);
+	for (auto *obj = viewer->carrying; obj; obj = obj->get_next_content()) {
+		if (!obj->get_extracted_list() && sight::CanSeeObj(viewer, obj)) {
+			items.add(obj);
+		}
+	}
+	auto equipment = std::make_shared<ArrayValue>();
+	for (int slot = 0; slot < EEquipPos::kNumEquipPos; ++slot) {
+		auto *obj = GET_EQ(viewer, slot);
+		auto row = std::make_shared<TableValue>();
+		ViewField(row, "SLOT", std::to_string(slot));
+		if (!obj || obj->get_extracted_list() || !sight::CanSeeObj(viewer, obj)) {
+			equipment->add(row);
+			continue;
+		}
+		ObjectFields(descriptor(), obj, row);
+		InventoryFields(descriptor(), obj, row);
+		ViewField(row, "ID", ids.object(obj, ViewIds::Scope::kInventory));
+		ViewField(row, "LABEL", ViewText(descriptor(), char_get_custom_label(obj, viewer)));
+		equipment->add(row);
+	}
+	auto view = std::make_shared<TableValue>();
+	view->add(std::make_shared<Variable>("ITEMS", items.finish()));
+	view->add(std::make_shared<Variable>("EQUIPMENT", equipment));
+	ids.finish(ViewIds::Scope::kInventory);
+	response = std::make_shared<Variable>(constants::INVENTORY_VIEW, view);
+}
+
+std::optional<Quote> TradeSnapshot::find(std::string_view argument) const {
+	const bool by_id = argument.starts_with('@');
+	if (by_id) {
+		argument.remove_prefix(1);
+	}
+	if (argument.empty() || (by_id && argument.front() == '0')) {
+		return {};
+	}
+	std::uint64_t value = 0;
+	const auto end = argument.data() + argument.size();
+	const auto parsed = std::from_chars(argument.data(), end, value);
+	if (parsed.ec != std::errc{} || parsed.ptr != end || (by_id && !value)) {
+		return {};
+	}
+	for (const auto &quote : quotes) {
+		if (by_id ? quote.id == value : (quote.primary && static_cast<std::uint64_t>(quote.number) == value)) {
+			return quote;
+		}
+	}
+	return {};
+}
+
+bool TradeSubscribed(const CharData *buyer) {
+	return buyer && buyer->desc && buyer->desc->character.get() == buyer
+		&& buyer->desc->msdp_subscribed(constants::TRADE_VIEW);
+}
+
+std::optional<Quote> FindQuote(const CharData *buyer, Market market, CharData *keeper, const std::string &currency,
+							   std::string_view argument) {
+	if (!TradeSubscribed(buyer)) {
+		return {};
+	}
+	const auto &snapshot = buyer->desc->msdp_trade.get(market);
+	if ((market == Market::kShop) != (keeper != nullptr) || snapshot.buyer.lock().get() != buyer || snapshot.currency != currency
+		|| (keeper && (snapshot.keeper.lock().get() != keeper || keeper->in_room != buyer->in_room))) {
+		return {};
+	}
+	return snapshot.find(argument);
+}
+
+TradeList::TradeList(const CharData *buyer, Market market, CharData *keeper, const std::string &currency)
+	: buyer_(buyer), market_(market), keeper_(keeper) {
+	if (!TradeSubscribed(buyer)) {
+		return;
+	}
+	snapshot_.buyer = buyer->desc->character;
+	if (keeper) {
+		snapshot_.keeper = character_list.get_character_by_address(keeper);
+	}
+	snapshot_.currency = currency;
+	items_ = std::make_shared<ArrayValue>();
+}
+
+void TradeList::add(trade::OfferKey key, int number, const std::string &name, long price,
+					int count, const char *kind, bool primary, const std::string &condition) {
+	if (!items_) {
+		return;
+	}
+	// Every row in a new list gets a fresh token. Only the issuing descriptor
+	// can resolve it. Never expose internal keys, object UIDs or prototype numbers.
+	static std::uint64_t next = std::chrono::duration_cast<std::chrono::microseconds>(
+		std::chrono::system_clock::now().time_since_epoch()).count();
+	const auto id = next++;
+	snapshot_.quotes.push_back({key, id, number, price, primary});
+	auto row = std::make_shared<TableValue>();
+	ViewField(row, "ID", std::to_string(id));
+	ViewField(row, "NUMBER", std::to_string(number));
+	ViewField(row, "KIND", kind);
+	ViewField(row, "PRIMARY", primary ? "1" : "0");
+	ViewField(row, "NAME", ViewText(buyer_->desc, name));
+	ViewField(row, "PRICE", std::to_string(price));
+	ViewField(row, "COUNT", std::to_string(count));
+	ViewField(row, "CONDITION", ViewText(buyer_->desc, condition));
+	items_->add(row);
+}
+
+void TradeList::send() {
+	if (!items_ || !TradeSubscribed(buyer_)) {
+		return;
+	}
+	auto *d = buyer_->desc;
+	auto view = std::make_shared<TableValue>();
+	const auto *type = market_ == Market::kShop ? "SHOP" : (market_ == Market::kAuction ? "AUCTION" : "BAZAAR");
+	ViewField(view, "TYPE", type);
+	ViewField(view, "KEEPER", keeper_ ? ViewText(d, keeper_->get_name()) : "");
+	ViewField(view, "CURRENCY", snapshot_.currency);
+	const auto &currency = MUD::Currencies().FindAvailableItem(snapshot_.currency);
+	ViewField(view, "CURRENCY_NAME", ViewText(d, currency.GetPluralName(grammar::ECase::kNom)));
+	view->add(std::make_shared<Variable>("ITEMS", items_));
+	d->msdp_trade.get(market_) = std::move(snapshot_);
+	ReportSender(d).send(std::make_shared<Notification>(constants::TRADE_VIEW, view));
+}
+
+// Automatic views cover personal bags only. Room containers, clan chests
+// and depots must still pass the access checks of their inspection command.
+static void UpdateBags(DescriptorData *descriptor) {
+	auto *viewer = descriptor->character.get();
+	auto &ids = descriptor->msdp_view_ids;
+	ReportSender sender(descriptor);
+	std::unordered_map<std::string, std::string> current;
+	ids.begin(ViewIds::Scope::kBags);
+	auto visit = [&](auto &self, ObjData *obj, const std::string &parent) -> void {
+		if (!obj || obj->get_extracted_list() || !auto_bag::IsBag(obj) || !sight::CanSeeObj(viewer, obj)) {
+			return;
+		}
+		const auto scope = parent.empty() ? ViewIds::Scope::kInventory : ViewIds::Scope::kBags;
+		const auto id = ids.object(obj, scope);
+		auto [it, added] = current.try_emplace(id);
+		if (!added) {
+			return;
+		}
+		auto &last = it->second;
+		if (auto old = ids.bags.extract(id)) {
+			last = std::move(old.mapped());
+		}
+		const auto *state = ContainerState(obj);
+		const bool open = std::string_view(state) == "OPEN";
+		ViewObjects items(descriptor, ViewIds::Scope::kBags);
+		if (open) {
+			for (auto *child = obj->get_contains(); child; child = child->get_next_content()) {
+				if (!child->get_extracted_list() && sight::CanSeeObj(viewer, child)) {
+					items.add(child);
+				}
+			}
+		}
+		sender.send_if_changed(ContainerPacket(viewer, obj, id, state, items.finish(), "", parent), last);
+		if (open) {
+			for (auto *child = obj->get_contains(); child; child = child->get_next_content()) {
+				self(self, child, id);
+			}
+		}
+	};
+	for (auto *obj = viewer->carrying; obj; obj = obj->get_next_content()) {
+		visit(visit, obj, "");
+	}
+	for (int slot = 0; slot < EEquipPos::kNumEquipPos; ++slot) {
+		visit(visit, GET_EQ(viewer, slot), "");
+	}
+	ids.finish(ViewIds::Scope::kBags);
+	for (const auto &[id, last] : ids.bags) {
+		sender.send(ContainerPacket(viewer, nullptr, id, "MISSING", std::make_shared<ArrayValue>(), ""));
+	}
+	ids.bags = std::move(current);
+}
+
+void UpdateItems(DescriptorData *descriptor) {
+	auto *viewer = descriptor->character.get();
+	auto &ids = descriptor->msdp_view_ids;
+	// CONTAINER_VIEW alone remains an explicit inspection subscription.
+	const bool bags = descriptor->msdp_subscribed(constants::CONTAINER_VIEW);
+	std::vector<ViewIds::ItemState> current;
+	current.reserve(ids.items.size());
+	auto collect = [&](auto &self, ObjData *obj, int slot, std::string parent) -> void {
+		const auto scope = parent.empty() ? ViewIds::Scope::kInventory : ViewIds::Scope::kBags;
+		ObjData *first = nullptr;
+		for (; obj; obj = slot < 0 ? obj->get_next_content() : nullptr) {
+			if (obj->get_extracted_list() || !sight::CanSeeObj(viewer, obj)) {
+				continue;
+			}
+			const bool stacked = first && CanGroup(first, obj, scope);
+			if (!stacked) {
+				first = obj;
+			}
+			const bool bag = bags && auto_bag::IsBag(obj);
+			const auto id = ids.object(obj, scope);
+			const std::string_view state = ContainerState(obj);
+			current.push_back({id, parent, obj->get_short_description(), obj->get_aliases(),
+				obj->get_custom_label() ? char_get_custom_label(obj, viewer) : "",
+				ViewObjectKind(obj), state, slot, obj->get_weight(), stacked, bag});
+			if (bag && state == "OPEN") {
+				self(self, obj->get_contains(), -1, id);
+			}
+		}
+	};
+	collect(collect, viewer->carrying, -1, {});
+	for (int slot = 0; slot < EEquipPos::kNumEquipPos; ++slot) {
+		collect(collect, GET_EQ(viewer, slot), slot, {});
+	}
+	if (ids.encoding == descriptor->keytable && current == ids.items) {
+		return;
+	}
+	ReportSender(descriptor).send_if_changed(InventoryViewReporter::create(descriptor), ids.inventory);
+	if (bags) {
+		UpdateBags(descriptor);
+	}
+	ids.items = std::move(current);
+	ids.encoding = descriptor->keytable;
+}
 
 void NotifyContainer(CharData *viewer, ObjData *container, Inspection status, const std::string &detail) {
 	if (!Subscribed(viewer, constants::CONTAINER_VIEW)) {
@@ -368,7 +826,9 @@ void NotifyContainer(CharData *viewer, ObjData *container, Inspection status, co
 	auto &ids = viewer->desc->msdp_view_ids;
 	ids.observe(viewer, viewer->in_room);
 	ids.begin(ViewIds::Scope::kInspection);
-	ViewObjects items(viewer->desc, ViewIds::Scope::kInspection);
+	const bool personal = container && (container->get_carried_by() == viewer || container->get_worn_by() == viewer)
+		&& viewer->desc->msdp_subscribed(constants::INVENTORY_VIEW) && auto_bag::IsBag(container);
+	ViewObjects items(viewer->desc, personal ? ViewIds::Scope::kBags : ViewIds::Scope::kInspection);
 	const char *result = "MISSING";
 	switch (status) {
 		case Inspection::kOpen:
@@ -409,8 +869,17 @@ void NotifyRoom(RoomEvent event, CharData *actor, CharData *target) {
 		return;
 	}
 	const auto &people = world[room]->people;
+	if (actor->desc && actor->desc->msdp_view_ids.has_issued_ids()) {
+		auto &ids = actor->desc->msdp_view_ids;
+		if (event == RoomEvent::kLeave) {
+			ids.leave_room();
+		} else if (event == RoomEvent::kEnter) {
+			// Even a brief visit to another zone between reports ends pursuit.
+			ids.observe(actor, room);
+		}
+	}
 	if (event == RoomEvent::kLeave && actor->desc) {
-		actor->desc->msdp_view_ids.reset();
+		actor->desc->msdp_trade.shop = {};
 	}
 	const bool combat = event == RoomEvent::kCombatStart || event == RoomEvent::kCombatEnd;
 	for (auto *viewer : people) {
@@ -475,13 +944,13 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	auto view = std::make_shared<TableValue>();
 	auto people = std::make_shared<ArrayValue>();
 	auto &tokens = descriptor()->msdp_view_ids;
-	if (!visible) {
-		tokens.reset();
-	}
+	// An empty view retires room IDs through begin/finish without
+	// invalidating the inventory IDs on every dark-room heartbeat.
 	tokens.observe(viewer, room);
 	tokens.begin(ViewIds::Scope::kRoom);
 	ViewObjects ground(descriptor(), ViewIds::Scope::kRoom);
 	auto exits = std::make_shared<TableValue>();
+	auto doors = std::make_shared<TableValue>();
 	auto door_affects = std::make_shared<TableValue>();
 	auto text = [this](const std::string &str) { return ViewText(descriptor(), str); };
 	ViewField(view, "VISIBLE", visible ? "1" : "0");
@@ -534,6 +1003,9 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 			if (exit && exit->to_room() != kNowhere && !EXIT_FLAGGED(exit, EExitFlag::kHidden)) {
 				const bool closed = EXIT_FLAGGED(exit, EExitFlag::kClosed);
 				ViewField(exits, kRoomDirections[i], LockState(closed, EXIT_FLAGGED(exit, EExitFlag::kLocked)));
+				if (closed && EXIT_FLAGGED(exit, EExitFlag::kHasDoor)) {
+					ViewField(doors, kRoomDirections[i], text(DoorKeyword(*exit)));
+				}
 				if (!exit->affected.empty() && (closed || !is_dark(exit->to_room()))) {
 					const auto effect = sight::DoorAffectLook(viewer, exit);
 					if (!effect.empty()) {
@@ -553,8 +1025,8 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 		auto person = std::make_shared<TableValue>();
 		ViewField(person, "ID", ids.at(ch));
 		ViewField(person, "NAME", text(ch->get_name()));
-		ViewField(person, "KEYWORD", ViewKeyword(descriptor(), ch->get_name(), ch->GetCharAliases()));
 		ViewField(person, "TYPE", ch->IsNpc() ? "NPC" : "PLAYER");
+		ViewField(person, "LEVEL", std::to_string(GetRealLevel(ch)));
 		const auto description = ch->IsNpc() ? (sight::UsesLongDescription(ch) ? ch->player_data.long_descr : ch->get_npc_name())
 											 : ch->race_or_title();
 		ViewField(person, "DESCRIPTION", text(description));
@@ -584,6 +1056,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	view->add(std::make_shared<Variable>("CHARACTERS", people));
 	view->add(std::make_shared<Variable>("OBJECTS", objects));
 	view->add(std::make_shared<Variable>("EXITS", exits));
+	view->add(std::make_shared<Variable>("DOORS", doors));
 	view->add(std::make_shared<Variable>("DOOR_AFFECTS", door_affects));
 	response = std::make_shared<Variable>(constants::ROOM_VIEW, view);
 }

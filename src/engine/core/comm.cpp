@@ -1477,6 +1477,7 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 			command_interpreter(d->character.get(), comm);    // Send it to interpreter
 			cmd_cnt++;
 		}
+		d->msdp_update_items();
 	}
 
 #ifdef HAS_EPOLL

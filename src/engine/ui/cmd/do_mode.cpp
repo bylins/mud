@@ -110,6 +110,7 @@ enum EScmd {
   kScmdTester,
   kScmdIpcontrol,
   kScmdLineWrap,
+  kScmdMobChannel,
   kScmdAutoBag
 };
 
@@ -170,6 +171,7 @@ const char *gen_tog_type[] = {"автовыходы", "autoexits",
 							  "маппер", "mapper",
 							  "тестер", "tester",
 							  "контроль IP", "IP control",
+							  "мобы", "mobs",
 							  "\n"
 };
 
@@ -236,7 +238,8 @@ struct gen_tog_param_type {
 			0, kScmdBlind, false}, {
 			0, kScmdMapper, false}, {
 			0, kScmdTester, true}, {
-			0, kScmdIpcontrol, false}
+			0, kScmdIpcontrol, false}, {
+			0, kScmdMobChannel, false}
 	};
 
 // Поиск режима по названию. Не search_block: тот сравнивает строку целиком, посимвольно,
@@ -403,7 +406,9 @@ void do_gen_tog(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			{"Режим контроля смены IP-адреса персонажа выключен.\r\n",
 			 "Режим контроля смены IP-адреса персонажа включен.\r\n"},
 			{"Перенос длинных строк по ширине экрана выключен.\r\n",
-			 "Перенос длинных строк по ширине экрана включен.\r\n"}
+			 "Перенос длинных строк по ширине экрана включен.\r\n"},
+			{"Вы больше не слышите канал мобов.\r\n",
+			 "Вы слышите канал мобов.\r\n"}
 		};
 
 	if (ch->IsNpc())
@@ -475,6 +480,9 @@ void do_gen_tog(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 			// Флаг -- выключатель, поэтому включённому режиму отвечает снятый флаг:
 			// перенос работает у всех, кто его не отключал, старым персонажам в том числе.
 		case kScmdLineWrap: result = !TogglePrfFlag(ch, EPrf::kNoLineWrap);
+			break;
+			// Тоже выключатель: канал мобов слышат все, кто его не отключал.
+		case kScmdMobChannel: result = !TogglePrfFlag(ch, EPrf::kNoMobChannel);
 			break;
 #if defined(HAVE_ZLIB)
 		case kScmdCompress: result = iosystem::toggle_compression(ch->desc);

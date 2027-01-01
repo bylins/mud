@@ -26,6 +26,7 @@ const int EXIT_SHOW_LOOKING = (1 << 1);
 void look_at_room(CharData *ch, int ignore_brief);
 // The same text and visibility rules as look_at_room, without sending output.
 std::string RoomDescription(CharData *ch);
+std::string CharacterDescription(CharData *target);
 std::string HealthDescription(CharData *target);
 std::string DoorAffectLook(CharData *viewer, const RoomData::exit_data_ptr &exit);
 std::string RoomAffectsText(CharData *ch, bool include_debug);

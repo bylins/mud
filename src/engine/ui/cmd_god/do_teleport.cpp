@@ -6,6 +6,7 @@
 \detail Detail description.
 */
 
+#include "administration/privilege.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/mechanics/mount.h"
 #include "engine/core/char_handler.h"
@@ -26,7 +27,7 @@ void DoTeleport(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		SendMsgToChar(CommonMsg(ECommonMsg::kNoPerson) + "\r\n", ch);
 	else if (victim == ch)
 		SendMsgToChar("Используйте 'прыжок' для собственного перемещения.\r\n", ch);
-	else if (GetRealLevel(victim) >= GetRealLevel(ch) && !ch->IsFlagged(EPrf::kCoderinfo))
+	else if (privilege::GodLevel(victim) >= privilege::GodLevel(ch) && !ch->IsFlagged(EPrf::kCoderinfo))
 		SendMsgToChar("Попробуйте придумать что-то другое.\r\n", ch);
 	else if (!*room_arg)
 		act("Куда вы хотите $S переместить?", false, ch, nullptr, victim, kToChar);

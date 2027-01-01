@@ -5,6 +5,8 @@
 #include <set>   // issue.character-affect-triggers: per-round dedup of multi-instance affects
 #include <map>   // issue #3971: сильнейший экземпляр аффекта на параметр
 #include <cstdlib>   // std::abs
+#include <cstring>
+#include <limits>
 #include "administration/privilege.h"
 #include "gameplay/affects/affect_handler.h"
 #include "gameplay/mechanics/condition.h"
@@ -572,7 +574,14 @@ void battle_affect_update(CharData *ch) {
 		// а те могут вычистить ch->affected целиком, оставив носителя в игре (см. FindAffectInList).
 		const auto affect = *affect_i;
 
-		if (!IS_SET((*affect_i)->battleflag, kAfBattledec) && !IS_SET((*affect_i)->battleflag, kAfSameTime)) {
+		// #4520: a round of combat spends one of the affect's charges; the last one ends it right here.
+		bool out_of_rounds = false;
+		if (IS_SET(affect->battleflag, kAfRoundCharges) && affect->charges > 0 && --affect->charges == 0) {
+			affect->duration = 0;
+			out_of_rounds = true;
+		}
+		if (!out_of_rounds
+				&& !IS_SET((*affect_i)->battleflag, kAfBattledec) && !IS_SET((*affect_i)->battleflag, kAfSameTime)) {
 			++affect_i;
 			continue;
 		}
@@ -2065,5 +2074,33 @@ int CalcDuration(CharData *caster, CharData *victim, ESkill skill_id,
 	return (no_convert ? duration : (duration * kSecsPerMudHour / kSecsPerPlayerAffect));
 }
 
+namespace {
+// No affect name or flags field starts with it.
+constexpr char kAffectChargesMark = '^';
+}  // namespace
+
+std::string FormatAffectChargesField(const int charges) {
+	if (charges == kUnlimitedAffectCharges) {
+		return {};
+	}
+	return std::string{kAffectChargesMark} + std::to_string(charges) + " ";
+}
+
+std::optional<int> ParseAffectChargesField(const char *line) {
+	for (const char *field = line ? std::strchr(line, kAffectChargesMark) : nullptr; field;
+			field = std::strchr(field + 1, kAffectChargesMark)) {
+		// Only a whole field counts: the mark right after a space, then a number.
+		if (field == line || field[-1] != ' ') {
+			continue;
+		}
+		char *end = nullptr;
+		const long charges = std::strtol(field + 1, &end, 10);
+		if (end != field + 1 && (*end == '\0' || *end == ' ' || *end == '\n' || *end == '\r')
+				&& charges >= 0 && charges <= std::numeric_limits<int>::max()) {
+			return static_cast<int>(charges);
+		}
+	}
+	return std::nullopt;
+}
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

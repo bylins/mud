@@ -721,9 +721,12 @@ void Player::save_char(bool update_save_time) {
 					utils::Trim(upper_planes);   // tascii дописывает пробел в конец
 					upper_planes = std::string{kAffectFlagsMark} + upper_planes + " ";
 				}
-				saved.printf("%d %d %d %d %d %f %d %s%s\n", static_cast<int>(aff->affect_type),
+				// #4520: limited charges (the Nav Veil's combat rounds) get their own field. A former
+				// binary reads only the fields before it and takes the rest for the comment.
+				const std::string charges = FormatAffectChargesField(aff->charges);
+				saved.printf("%d %d %d %d %d %f %d %s%s%s\n", static_cast<int>(aff->affect_type),
 						aff->duration, aff->modifier, aff->location, aff->battleflag.get_plane(0),
-						aff->potency, aff->stacks, upper_planes.c_str(),
+						aff->potency, aff->stacks, upper_planes.c_str(), charges.c_str(),
 						NAME_BY_ITEM<EAffect>(aff->affect_type).c_str());
 			}
 		}
@@ -1277,6 +1280,9 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 							}
 							if (parsed >= 7) {
 								af.stacks = std::max(1, af_stacks);
+							}
+							if (const auto charges = ParseAffectChargesField(line)) {
+								af.charges = *charges;
 							}
 							if (own_flags) {
 								affect_to_char_with_own_flags(this, af);

@@ -7,6 +7,8 @@
 #include "engine/entities/char_data.h"
 #include "engine/network/telnet.h"
 #include "engine/network/msdp/msdp_senders.h"
+#include "engine/network/msdp/msdp_trade.h"
+#include "engine/network/msdp/msdp_notifications.h"
 #include "engine/network/msdp/msdp_constants.h"
 
 #include <memory>
@@ -394,6 +396,51 @@ class RoomView : public ::testing::Test {
 	}
 };
 
+TEST(TradeView, NumberSelectsOnlyTheDisplayedPrimaryCopy) {
+	msdp::TradeSnapshot list;
+	list.quotes = {{10, 1234, 7, 100, false}, {11, 1235, 7, 250, true}};
+	ASSERT_TRUE(list.find("7"));
+	EXPECT_EQ(list.find("7")->key, 11u);
+	ASSERT_TRUE(list.find("@1234"));
+	EXPECT_EQ(list.find("@1234")->price, 100);
+	list.quotes.pop_back();
+	EXPECT_FALSE(list.find("7"));
+	EXPECT_TRUE(list.find("@1234"));
+}
+
+TEST(TradeView, InvalidTokenNeverFallsBackToNumber) {
+	msdp::TradeSnapshot list;
+	list.quotes = {{10, 1234, 7, 100, true}};
+	for (const auto *arg : {"", "@", "@0", "@7", "1234", "@01234", "@1234x", "@-1",
+						   "7.1", "7@", "7 1", "@18446744073709551616"}) {
+		EXPECT_FALSE(list.find(arg)) << arg;
+	}
+}
+
+TEST_F(RoomView, TradeRequiresSameBuyerKeeperCurrencyAndSubscription) {
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("TRADE_VIEW");
+	auto &shop = descriptor.msdp_trade.shop;
+	shop = {viewer, npc, "kGlory", {{20, 100, 1, 55, true}}};
+	descriptor.msdp_trade.bazaar = {viewer, {}, "kKuna", {{30, 101, 1, 75, true}}};
+	EXPECT_TRUE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, npc.get(), "kGlory", "@100"));
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, npc.get(), "kKuna", "1"));
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, viewer.get(), "kGlory", "@100"));
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kBazaar, nullptr, "kKuna", "@100"));
+	descriptor.msdp_trade.auction = {viewer, {}, "kKuna", {{40, 102, 0, 96, true}}};
+	EXPECT_TRUE(msdp::FindQuote(viewer.get(), msdp::Market::kAuction, nullptr, "kKuna", "0"));
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kAuction, nullptr, "kKuna", "@101"));
+	shop.buyer = npc;
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, npc.get(), "kGlory", "1"));
+	shop.buyer = viewer;
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, viewer.get());
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kShop, npc.get(), "kGlory", "1"));
+	EXPECT_TRUE(msdp::FindQuote(viewer.get(), msdp::Market::kBazaar, nullptr, "kKuna", "@101"));
+	descriptor.msdp_remove_report_variable("TRADE_VIEW");
+	descriptor.msdp_add_report_variable("TRADE_VIEW");
+	EXPECT_FALSE(msdp::FindQuote(viewer.get(), msdp::Market::kBazaar, nullptr, "kKuna", "1"));
+}
+
 TEST_F(RoomView, LoginAndNowhereAreSafe) {
 	descriptor.state = EConState::kGetName;
 	EXPECT_TRUE(Snapshot().empty());
@@ -520,6 +567,74 @@ TEST_F(RoomView, LockStateIsVisibleWithoutPickLockAndDoesNotRevealHiddenDoors) {
 	EXPECT_NE(Snapshot().find("EXITS\2\3\1e\2LOCKED\4"), std::string::npos);
 	door->exit_info.set(EExitFlag::kHidden);
 	EXPECT_EQ(Snapshot().find("LOCKED"), std::string::npos);
+}
+
+TEST_F(RoomView, CharacterLevelsFollowVisiblePlayersAndNpcs) {
+	auto player = std::make_shared<CharData>();
+	player->player_specials = std::make_shared<player_special_data>();
+	DescriptorData connection;
+	connection.character = player;
+	connection.state = EConState::kPlaying;
+	player->desc = &connection;
+	player->set_name("Traveler");
+	player->SetPosition(EPosition::kStand);
+	player->in_room = viewer->in_room;
+	player->set_level(17);
+	npc->set_level(7);
+	npc->set_level_add(2);
+	auto &people = world[viewer->in_room]->people;
+	people.push_back(player.get());
+	const auto view = Snapshot();
+	EXPECT_NE(view.find("TYPE\2PLAYER\1LEVEL\2" "17\1"), std::string::npos);
+	EXPECT_NE(view.find("TYPE\2NPC\1LEVEL\2" "9\1"), std::string::npos);
+	player->set_level(18);
+	EXPECT_NE(Snapshot().find("TYPE\2PLAYER\1LEVEL\2" "18\1"), std::string::npos);
+	AFF_FLAGS(player.get()).set(EAffect::kInvisible);
+	const auto hidden = Snapshot();
+	EXPECT_EQ(hidden.find("LEVEL\2" "18\1"), std::string::npos);
+	EXPECT_NE(hidden.find("TYPE\2NPC\1LEVEL\2" "9\1"), std::string::npos);
+	people.remove(player.get());
+	player->desc = nullptr;
+	player->in_room = kNowhere;
+}
+
+TEST_F(RoomView, SameNameDoorsHaveDistinctCommandTargets) {
+	auto &exits = world[viewer->in_room]->dir_option;
+	for (const auto direction : {EDirection::kEast, EDirection::kWest}) {
+		auto door = std::make_shared<ExitData>();
+		door->to_room(viewer->in_room);
+		door->exit_info.set(EExitFlag::kHasDoor);
+		door->exit_info.set(EExitFlag::kClosed);
+		door->set_keywords("старая дверь|старую дверь");
+		exits[direction] = door;
+	}
+	auto &west = exits[EDirection::kWest];
+	west->exit_info.set(EExitFlag::kLocked);
+	const auto view = Snapshot();
+	EXPECT_NE(view.find("EXITS\2\3\1e\2CLOSED\1w\2LOCKED\4"), std::string::npos);
+	EXPECT_NE(view.find("DOORS\2\3\1e\2дверь\1w\2дверь\4"), std::string::npos);
+	west->exit_info.unset(EExitFlag::kLocked);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1e\2дверь\1w\2дверь\4"), std::string::npos);
+	west->exit_info.unset(EExitFlag::kClosed);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1e\2дверь\4"), std::string::npos);
+}
+
+TEST_F(RoomView, DoorTargetsRespectCaseVisibilityAndUnnamedDoors) {
+	auto door = std::make_shared<ExitData>();
+	world[viewer->in_room]->dir_option[EDirection::kNorth] = door;
+	door->to_room(viewer->in_room);
+	door->exit_info.set(EExitFlag::kClosed);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\4"), std::string::npos);
+	door->exit_info.set(EExitFlag::kHasDoor);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1n\2дверь\4"), std::string::npos);
+	door->set_keywords("калитка|калитку");
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1n\2калитка\4"), std::string::npos);
+	door->exit_info.set(EExitFlag::kHidden);
+	EXPECT_EQ(Snapshot().find("калит"), std::string::npos);
+	door->exit_info.unset(EExitFlag::kHidden);
+	AFF_FLAGS(viewer.get()).set(EAffect::kBlind);
+	EXPECT_NE(Snapshot().find("DOORS\2\3\4"), std::string::npos);
+	EXPECT_EQ(Snapshot().find("калит"), std::string::npos);
 }
 
 TEST_F(RoomView, DoorEffectsRespectHiddenExitsAndDetectionStrength) {

@@ -24,6 +24,11 @@
 #include "gameplay/mechanics/illumination.h"
 #include "gameplay/mechanics/sight.h"
 #include "utils/accum_profiler.h"
+#include "utils/utils_time.h"
+
+// Случайные триггеры идут подряд в одном шаге хербита, и долгий шаг не говорит, чей
+// триггер его затянул. Пишем в лог каждый, что сам по себе дольше этого.
+constexpr double kSlowRandomTrigger = 0.005;
 
 // issue.chardata-cleaning: was an inline in char_data.h, used only here.
 static bool CAN_START_MTRIG(const CharData *ch) {
@@ -267,7 +272,19 @@ void random_mtrigger(CharData *ch) {
 
 		if ((TRIGGER_CHECK(t, MTRIG_RANDOM_GLOBAL) || (TRIGGER_CHECK(t, MTRIG_RANDOM) && zone_table[world[ch->in_room]->zone_rn].used))
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
+			// Триггер может сменить мобу список триггеров (mtransform) или снять себя, и тогда t
+			// после запуска указывает на освобожденную память: все, что нужно для лога, берем до.
+			const int trig_rnum = t->get_rnum();
+			const int mob_vnum = GET_MOB_VNUM(ch);
+			utils::CExecutionTimer timer;
 			DispatchTrigger(ch, t);
+			const double seconds = timer.delta().count();
+			if (kSlowRandomTrigger < seconds) {
+				mudlog(fmt::format("Медленный случайный триггер {} #{}: {:.4f} с, моб {} #{}",
+								   trig_index[trig_rnum]->proto->get_name(), trig_index[trig_rnum]->vnum, seconds,
+								   ch->get_name(), mob_vnum),
+					   LGH, kLvlImmortal, SYSLOG, true);
+			}
 			break;
 		}
 	}
@@ -1259,7 +1276,17 @@ void random_wtrigger(RoomData *room, const TriggersList &) {
 	for (auto t : SCRIPT(room)->script_trig_list) {
 		if ((TRIGGER_CHECK(t, WTRIG_RANDOM_GLOBAL) || (TRIGGER_CHECK(t, WTRIG_RANDOM) && zone_table[room->zone_rn].used))
 			&& (number(1, 100) <= GET_TRIG_NARG(t))) {
+			// Триггер может снять себя с комнаты: после запуска t не трогаем.
+			const int trig_rnum = t->get_rnum();
+			utils::CExecutionTimer timer;
 			DispatchTrigger(room, t);
+			const double seconds = timer.delta().count();
+			if (kSlowRandomTrigger < seconds) {
+				mudlog(fmt::format("Медленный случайный триггер {} #{}: {:.4f} с, комната {} #{}",
+								   trig_index[trig_rnum]->proto->get_name(), trig_index[trig_rnum]->vnum, seconds,
+								   room->name ? room->name : "", room->vnum),
+					   LGH, kLvlImmortal, SYSLOG, true);
+			}
 			break;
 		}
 	}

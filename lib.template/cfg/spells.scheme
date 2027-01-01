@@ -416,7 +416,7 @@
 		<attr name="val" type="flagset" enum="EAffect" desc="EAffect (AFF) flag set"/>
 	</tag>
 
-	<tag name="charges" desc="Trigger charges: how many times a TRIGGERED affect fires before removal">
-		<attr name="max" type="int" min="-1" desc="Firings before the affect is removed; -1 = unlimited"/>
+	<tag name="charges" desc="Trigger charges: how many times a TRIGGERED affect fires before removal; for a kAfRoundCharges affect, combat rounds">
+		<attr name="max" type="int" min="-1" desc="Firings (or combat rounds) before the affect is removed; -1 = unlimited"/>
 	</tag>
 </scheme>

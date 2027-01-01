@@ -1,4 +1,5 @@
 #include "shops_implementation.h"
+#include "engine/network/msdp/msdp_trade.h"
 
 #include <charconv>
 
@@ -262,6 +263,38 @@ const ItemsList::items_list_t::value_type &ItemsList::node(const size_t index) c
 	return null_ptr;
 }
 
+namespace {
+struct ShopSelection {
+	int number = 0;
+	ItemNode::uid_t uid = ItemNode::NO_UID;
+};
+
+// Resolve a token against current stock, not the old vector index. A plain
+// number must still point at the same offer, including the first copy on a shelf.
+ShopSelection ResolveOffer(const ItemsList &stock, const msdp::Quote &quote, bool by_id) {
+	for (size_t i = 0; i < stock.size(); ++i) {
+		const int number = static_cast<int>(i) + 1;
+		if (!by_id && number != quote.number) {
+			continue;
+		}
+		const auto &item = stock.node(i);
+		if (item->empty() && item->catalog_offer() == quote.key) {
+			return {number, ItemNode::NO_UID};
+		}
+		for (const auto &[uid, key] : item->offers()) {
+			if (key == quote.key && (by_id || uid == item->uid())) {
+				return {number, uid};
+			}
+		}
+	}
+	return {};
+}
+
+void StaleOffer(CharData *ch) {
+	SendMsgToChar("Товар отсутствует или изменился. Обновите список товаров.\r\n", ch);
+}
+}  // namespace
+
 void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 	auto_bag::BagArgument target;
 	if (!target.Parse(ch, argument, auto_bag::Direction::kInto, 2)) {
@@ -285,7 +318,24 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 		}
 	}
 	auto &product = buffer2.empty() ? buffer1 : buffer2;
-	if (is_number(product.c_str())) {
+	const bool by_id = product.starts_with('@');
+	std::optional<msdp::Quote> quote;
+	ShopSelection selection;
+	if (product.find('@') != std::string::npos || (msdp::TradeSubscribed(ch) && is_number(product.c_str()))) {
+		quote = msdp::FindQuote(ch, msdp::Market::kShop, keeper, currency, product);
+		if (quote) {
+			selection = ResolveOffer(m_items_list, *quote, by_id);
+		}
+		if (!selection.number) {
+			StaleOffer(ch);
+			return;
+		}
+		if (selection.uid != ItemNode::NO_UID && item_count != 1) {
+			SendMsgToChar("У каждого экземпляра на полке свой номер покупки. Выберите одну вещь.\r\n", ch);
+			return;
+		}
+		item_num = selection.number;
+	} else if (is_number(product.c_str())) {
 		if (std::from_chars(product.data(), product.data() + product.size(), item_num).ec != std::errc{}) {
 			item_num = 0;
 		}
@@ -311,7 +361,7 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 	bool obj_from_proto = true;
 	const auto item = m_items_list.node(item_index);
 	if (!item->empty()) {
-		tmp_obj = get_from_shelve(item_index);
+		tmp_obj = quote ? GetObjFromShop(selection.uid) : get_from_shelve(item_index);
 
 		if (!tmp_obj) {
 			log("SYSERROR : не удалось прочитать предмет (%s:%d)", __FILE__, __LINE__);
@@ -338,6 +388,10 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 	}
 
 	long price = CalcSalePrice(*item, tmp_obj);
+	if (quote && price != quote->price) {
+		StaleOffer(ch);
+		return;
+	}
 	if (!check_money(ch, price, currency)) {
 		tell_to_char(keeper, ch, fmt::format(fmt::runtime(ShopMsg(ESM::kCantAfford)),
 				fmt::arg("currency", MUD::Currencies().FindAvailableItem(currency).GetPluralName(grammar::ECase::kGen))).c_str());
@@ -372,7 +426,8 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 		&& (target.bag || ch->GetCarryingWeight() + proto->get_weight() <= CAN_CARRY_W(ch))
 		&& (bought < sell_count || sell_count == -1)) {
 		const bool shelf = !item->empty();
-		const auto ref = shelf ? world_objects.get_by_raw_ptr(get_from_shelve(item_index))
+		const auto uid = quote ? selection.uid : item->uid();
+		const auto ref = shelf ? world_objects.get_by_raw_ptr(GetObjFromShop(uid))
 							   : world_objects.create_from_prototype_by_vnum(item->vnum());
 		auto *obj = ref.get();
 		if (!obj) {
@@ -406,7 +461,6 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 			return fit == BagFit::kFits && ch->GetCarryingWeight() + obj->get_weight() <= CAN_CARRY_W(ch)
 				&& CanTakeIntoBag(ch, obj);
 		};
-		const auto uid = item->uid();
 		const bool ready = !target.bag || can_store();
 		if (ready) {
 			load_otrigger(obj);
@@ -415,11 +469,27 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 			&& bloody::handle_transfer(ch, nullptr, obj, target.bag.get()) && can_store()
 			&& drop_otrigger(obj, ch, kOtrigPutContainer) && can_store()
 			&& put_otrigger(obj, ch, target.bag.get()) && can_store()));
+		// Load and bag scripts may have moved an object, changed its price or
+		// replaced the offer. Do not commit the trade using pre-trigger data.
+		if (quote && accepted) {
+			const auto current = ResolveOffer(m_items_list, *quote, by_id);
+			if (current.number != item_num || current.uid != uid || ch->purged() || keeper->purged()
+				|| ch->in_room != room || keeper->in_room != room || !check_money(ch, price, currency)
+				|| (shelf && GetObjFromShop(uid) != obj) || CalcSalePrice(*item, obj) != quote->price) {
+				if (!shelf && available()) {
+					ExtractObjFromWorld(obj);
+				}
+				if (!ch->purged()) {
+					StaleOffer(ch);
+				}
+				return;
+			}
+		}
 		// При отказе оставляем вещь на полке. Если скрипт уже забрал её, убираем
 		// запись, чтобы нельзя было купить тот же экземпляр второй раз.
 		if (shelf && (accepted || !available())) {
 			if (static_cast<size_t>(item_index) >= m_items_list.size() || m_items_list.node(item_index) != item
-				|| item->empty() || item->uid() != uid || GetObjFromShop(uid) != obj) {
+				|| (quote ? !item->offers().contains(uid) : item->uid() != uid) || GetObjFromShop(uid) != obj) {
 				break;
 			}
 			item->remove_uid(uid);
@@ -524,7 +594,26 @@ void shop_node::process_buy(CharData *ch, CharData *keeper, char *argument) {
 	}
 }
 
-void shop_node::print_shop_list(CharData *ch, const std::string &arg, int keeper_vnum) const {
+// Text groups copies in one row. MSDP exposes each real copy at its own
+// price; a catalog product is created only when it is purchased.
+static void AddShelfOffers(msdp::TradeList &list, const shop_node &shop, const ItemNode &item,
+						   int number, CharData *ch, const std::string &arg, ParseFilter *filter = nullptr) {
+	if (!list) {
+		return;
+	}
+	for (const auto &[uid, key] : item.offers()) {
+		auto *obj = shop.GetObjFromShop(uid);
+		if (obj && (arg.empty() || isname(arg, obj->get_short_description()) || isname(arg, obj->get_aliases()))
+			&& (!filter || filter->check(obj, ch))) {
+			list.add(key, number, obj->get_short_description(), CalcSalePrice(item, obj), 1,
+					 "SHELF", uid == item.uid(), sight::diag_obj_timer(obj));
+		}
+	}
+}
+
+void shop_node::print_shop_list(CharData *ch, const std::string &arg, CharData *keeper) const {
+	const auto keeper_vnum = GET_MOB_VNUM(keeper);
+	msdp::TradeList offers(ch, msdp::Market::kShop, keeper, currency);
 	SendMsgToChar(fmt::format(fmt::runtime(ShopMsg(ESM::kListHeader)), fmt::arg("currency", MUD::Currencies().FindAvailableItem(currency).GetPluralName(grammar::ECase::kNom))) + "\r\n"
 				  "---------------------------------------------------------------------------\r\n", ch);
 	int num = 1;
@@ -563,6 +652,11 @@ void shop_node::print_shop_list(CharData *ch, const std::string &arg, int keeper
 			|| isname(arg, print_value)
 			|| (!name_value.empty()
 				&& isname(arg, name_value))) {
+			if (item->empty()) {
+				offers.add(item->catalog_offer(), num, print_value, get_sale_price(k), count, "CATALOG");
+			} else {
+				AddShelfOffers(offers, *this, *item, num, ch, arg);
+			}
 			auto color_count = std::count(print_value.begin(), print_value.end(), '&')*2 + 45;
 			auto format_str = fmt::format("{}{}{}",  "{:4})  {:10}  {:<", color_count,"} {:8}\r\n");
 			out << fmt::format(fmt::runtime(format_str), num++, numToShow, print_value, get_sale_price(k));
@@ -573,10 +667,13 @@ void shop_node::print_shop_list(CharData *ch, const std::string &arg, int keeper
 		++k;
 	}
 
+	offers.send();
 	page_string(ch->desc, out.str());
 }
 
-void shop_node::filter_shop_list(CharData *ch, char *argument, int keeper_vnum) {
+void shop_node::filter_shop_list(CharData *ch, char *argument, CharData *keeper) {
+	const auto keeper_vnum = GET_MOB_VNUM(keeper);
+	msdp::TradeList offers(ch, msdp::Market::kShop, keeper, currency);
 	int num = 1;
 	std::string print_value;
 	std::string name_value;
@@ -612,6 +709,7 @@ void shop_node::filter_shop_list(CharData *ch, char *argument, int keeper_vnum) 
 			}
 			auto tmp_obj = world_objects.create_from_prototype_by_rnum(rnum);
 			if (tmp_obj && filter.check(tmp_obj.get(), ch)) {
+				offers.add(item->catalog_offer(), num, print_value, get_sale_price(k), count, "CATALOG");
 				out << fmt::format("{:>4})  {:>10}  {:<47} {:>8}\r\n",
 						 num, numToShow, print_value, get_sale_price(k));
 			} 
@@ -622,6 +720,7 @@ void shop_node::filter_shop_list(CharData *ch, char *argument, int keeper_vnum) 
 			ObjData *tmp_obj = get_from_shelve(k);
 			if (tmp_obj) {
 				if (filter.check(tmp_obj, ch)) {
+					AddShelfOffers(offers, *this, *item, num, ch, {}, &filter);
 					print_value = tmp_obj->get_short_description();
 					name_value = tmp_obj->get_aliases();
 					out << fmt::format("{:>4})  {:>10}  {:<47} {:>8}\r\n",
@@ -634,6 +733,7 @@ void shop_node::filter_shop_list(CharData *ch, char *argument, int keeper_vnum) 
 		}
 		num++;
 	}
+	offers.send();
 	page_string(ch->desc, out.str());
 }
 

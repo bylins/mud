@@ -41,6 +41,7 @@ void AddModes(CharData *ch, std::vector<ModeRow> &rows) {
 	rows.emplace_back("Кто-то", ch->IsFlagged(EPrf::kNoInvistell) ? "нельзя" : "можно");
 	rows.emplace_back("Болтать", BoolToOnOffStr(!ch->IsFlagged(EPrf::kNoGossip)));
 	rows.emplace_back("Орать", BoolToOnOffStr(!ch->IsFlagged(EPrf::kNoHoller)));
+	rows.emplace_back("Канал мобов", BoolToOnOffStr(!ch->IsFlagged(EPrf::kNoMobChannel)));
 	rows.emplace_back("Аукцион", BoolToOnOffStr(!ch->IsFlagged(EPrf::kNoAuction)));
 	rows.emplace_back("Базар", BoolToOnOffStr(!ch->IsFlagged(EPrf::kNoExchange)));
 	rows.emplace_back("Автозаучивание", BoolToOnOffStr(ch->IsFlagged(EPrf::kAutomem)));

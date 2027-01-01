@@ -8,6 +8,7 @@
 #include "engine/db/global_objects.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "gameplay/clans/house.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/magic/magic.h"
@@ -26,11 +27,6 @@ std::string Key(std::string name) {
 	native_text::to_lower(name);
 	std::replace(name.begin(), name.end(), ' ', '.');
 	return name;
-}
-
-bool IsBag(ObjData *obj) {
-	return obj->get_type() == EObjType::kContainer && !IS_CORPSE(obj) && !system_obj::is_purse(obj)
-		&& !Clan::is_clan_chest(obj) && !ClanSystem::is_ingr_chest(obj) && !Depot::is_depot(obj);
 }
 
 bool Closed(ObjData *bag) {
@@ -53,8 +49,15 @@ struct Match {
 
 Match Find(CharData *ch, const std::string &key) {
 	Match by_label, by_name;
+	const bool by_id = msdp::IsViewTarget(ch, key);
 	auto check = [&](ObjData *obj) {
 		if (!obj || !IsBag(obj) || !sight::CanSeeObj(ch, obj)) {
+			return;
+		}
+		if (by_id) {
+			if (msdp::MatchesViewTarget(ch, obj, key)) {
+				by_name.Add(obj);
+			}
 			return;
 		}
 		const auto label = obj->get_custom_label();
@@ -146,6 +149,11 @@ void SetMode(CharData *ch, std::string label) {
 	pc.auto_bag_state = found.state;
 	SendMsgToChar(fmt::format("Автосумка «{}» {}.{}\r\n", pc.auto_bag_label, Reason(found.state),
 		found.state == State::kReady ? "" : " Добыча пойдет в инвентарь, если там есть место."), ch);
+}
+
+bool IsBag(ObjData *obj) {
+	return obj->get_type() == EObjType::kContainer && !IS_CORPSE(obj) && !system_obj::is_purse(obj)
+		&& !Clan::is_clan_chest(obj) && !ClanSystem::is_ingr_chest(obj) && !Depot::is_depot(obj);
 }
 
 bool IsOpenBagOf(CharData *ch, ObjData *bag) {
