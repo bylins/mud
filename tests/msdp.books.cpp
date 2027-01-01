@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <string_view>
 #include <utility>
 
 #include "engine/core/heartbeat.h"
@@ -388,13 +389,26 @@ TEST_F(MSDP_Books, ReadingRuneBookDoesNotUseRunes)
 	MUD::RuneSpells()[cure] = {{vnum}, 1};
 	spell_create[cure].runes = {{vnum, -1, -1}, -1, 1};
 	EXPECT_EQ(Request("REPORT").find(SpellId(cure)), std::string::npos);
-	ch->carrying = &rune;
+	char empty[] = "";
+	DoSpells(ch, empty, 0, 0);
+	EXPECT_EQ(std::string(desc.output).find(MUD::Spell(cure).GetName()), std::string::npos);
+	ObjData unrelated(proto);
+	unrelated.set_type(EObjType::kWeapon);
+	unrelated.set_next_content(&rune);
+	ch->carrying = &unrelated;
+	mana[GetRealWis(ch)] = 0;
+	EXPECT_FALSE(ListedSpell(ch, cure, false));
+	EXPECT_TRUE(Tick().empty());
+	mana[GetRealWis(ch)] = 2000;
 	const auto ready = Tick();
 	EXPECT_NE(ready.find(SpellId(cure)), std::string::npos);
 	EXPECT_EQ(ready.find("CASTS_LEFT"), std::string::npos);
-	char empty[] = "";
 	DoSpells(ch, empty, 0, 0);
+	EXPECT_NE(std::string(desc.output).find(MUD::Spell(cure).GetName()), std::string::npos);
 	EXPECT_EQ(rune.GetValue(Key::kIngredientLastUse), 12);
+	EXPECT_EQ(unrelated.GetValue(Key::kIngredientLastUse), 0);
+	unrelated.set_next_content(nullptr);
+	ch->carrying = &rune;
 	EXPECT_EQ(PreviewSpellManacost(ch, cure), CalcSpellManacost(ch, cure));
 	EXPECT_TRUE(CheckRecipeItems(ch, cure, ESpellType::kRunes, false));
 	EXPECT_GT(rune.GetValue(Key::kIngredientLastUse), 12);
@@ -414,6 +428,266 @@ TEST_F(MSDP_Books, ItemKnowledgeNeverGrantsACast)
 	EXPECT_FALSE(ListedSpell(ch, light, false));
 	EXPECT_TRUE(ListedSpell(ch, light, true));
 	EXPECT_FALSE(ListedSpell(ch, ESpell::kUndefined, true));
+	EXPECT_TRUE(Tick().empty());
+}
+
+
+TEST_F(MSDP_Books, OrdinarySendAndUnreportBeforeSubscriptionLeaveNoBook)
+{
+	EXPECT_TRUE(Request("UNREPORT", "SKILLS").empty());
+	EXPECT_FALSE(desc.msdp_books);
+	EXPECT_NE(Request("SEND", "LEVEL").find("LEVEL\2" "30"), std::string::npos);
+	EXPECT_FALSE(desc.msdp_books);
+	desc.msdp_support(false);
+	EXPECT_TRUE(Request("SEND").empty());
+	desc.msdp_support(true);
+	desc.character.reset();
+	EXPECT_TRUE(Request("SEND").empty());
+	desc.character = player;
+	ch->desc = nullptr;
+	EXPECT_TRUE(Request("SEND").empty());
+	ch->desc = &desc;
+	const auto room = std::exchange(ch->in_room, kNowhere);
+	EXPECT_TRUE(Request("SEND").empty());
+	ch->in_room = static_cast<RoomRnum>(world.size());
+	EXPECT_TRUE(Request("SEND").empty());
+	ch->in_room = room;
+	auto* saved = std::exchange(world[room], nullptr);
+	EXPECT_TRUE(Request("SEND").empty());
+	world[room] = saved;
+	EXPECT_NE(Request("SEND").find(SpellId(cure)), std::string::npos);
+}
+
+TEST_F(MSDP_Books, ChangingCharacterStartsBothBooksWithFullSnapshots)
+{
+	SetSkill(ch, ESkill::kPunch, 10);
+	Request("REPORT");
+	Request("REPORT", "SKILLS");
+	auto other = std::make_shared<CharData>();
+	other->player_specials = std::make_shared<player_special_data>();
+	other->SetNpcAttribute(false);
+	other->set_class(ECharClass::kSorcerer);
+	other->set_level(10);
+	other->SetPosition(EPosition::kStand);
+	other->in_room = ch->in_room;
+	other->desc = &desc;
+	GET_SPELL_TYPE(other.get(), light) = ESpellType::kKnow;
+	desc.character = other;
+	const auto fresh = Tick();
+	EXPECT_NE(fresh.find("SPELLBOOK\2\3\1REV\2" "1\1FULL\2" "1"), std::string::npos);
+	EXPECT_NE(fresh.find("SKILLS\2\3\1REV\2" "1\1FULL\2" "1"), std::string::npos);
+	EXPECT_NE(fresh.find(SpellId(light)), std::string::npos);
+	EXPECT_EQ(fresh.find(SpellId(cure)), std::string::npos);
+	EXPECT_EQ(fresh.find("RANK"), std::string::npos);
+	desc.character = player;
+	other->desc = nullptr;
+	other->in_room = kNowhere;
+	EXPECT_NE(Tick().find(SpellId(cure)), std::string::npos);
+	desc.character.reset();
+	EXPECT_TRUE(Tick().empty());
+	desc.character = player;
+	EXPECT_NE(Tick().find("FULL\2" "1"), std::string::npos);
+}
+
+TEST_F(MSDP_Books, UnsubscribingSkillsKeepsSpellChangesAndAllowsResync)
+{
+	Request("REPORT");
+	Request("REPORT", "SKILLS");
+	EXPECT_TRUE(Request("UNREPORT", "SKILLS").empty());
+	SetSkill(ch, ESkill::kTurnUndead, 60);
+	GET_SPELL_MEM(ch, cure) = 0;
+	const auto spent = Tick();
+	EXPECT_NE(spent.find("NO_CASTS"), std::string::npos);
+	EXPECT_EQ(spent.find("SKILLS"), std::string::npos);
+	const auto skills = Request("REPORT", "SKILLS");
+	EXPECT_NE(skills.find("FULL\2" "1"), std::string::npos);
+	EXPECT_NE(skills.find("CHARGES_LEFT\2" "3"), std::string::npos);
+	ch->timed_skill[ESkill::kTurnUndead] = time(nullptr) + 24 * 60;
+	EXPECT_NE(Tick().find("NO_CHARGES"), std::string::npos);
+	ch->timed_skill.clear();
+	EXPECT_NE(Tick().find("AVAILABLE\2" "1"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, RanksAndFeatRequirementsFollowTheViewer)
+{
+	SetSkill(ch, ESkill::kReligion, 50);
+	ch->real_abils.Feats.set(to_underlying(EFeat::kSpellSubstitute));
+	ch->set_level(1);
+	const auto hidden = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(ESkill::kReligion));
+	const auto novice = Request("REPORT", "SKILLS");
+	EXPECT_NE(novice.find("REQUIREMENTS"), std::string::npos);
+	EXPECT_EQ(novice.find(hidden + "\1"), std::string::npos);
+	// Обычная сборка проверяет права по имени владельца, тестовая учитывает уровень.
+	ch->set_name("Стрибог");
+	ch->set_level(kLvlGreatGod);
+	const auto privileged = Tick();
+	EXPECT_NE(privileged.find(hidden + "\1"), std::string::npos);
+	EXPECT_NE(privileged.find("AVAILABLE\2" "1"), std::string::npos);
+	GET_SPELL_MEM(ch, cure) = 0;
+	EXPECT_EQ(VisibleSpellBlock(ch, cure), SpellBlock::kNone);
+	ch->set_name("Ученик");
+	ch->set_level(30);
+	const auto ordinary = Tick();
+	EXPECT_NE(ordinary.find("REMOVED\2\5\2\3\1" + hidden + "\4"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, RenamedSkillKeepsItsIdAndRank)
+{
+	using parser_wrapper::DataNode;
+	SetSkill(ch, ESkill::kPunch, 50);
+	const auto id = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(ESkill::kPunch)) + "\1";
+	const auto first = Request("REPORT", "SKILLS");
+	ASSERT_NE(first.find(id), std::string::npos);
+	const std::string path = std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/messages/ru/skill_msg.xml";
+	DataNode names(path);
+	DataNode skills(std::string("cfg/skills.xml"));
+	for (auto item : names.Children("msg_sheaf"))
+	{
+		const auto* key = item.GetValue("id");
+		if (key && std::string_view(key) == "kPunch")
+		{
+			ASSERT_TRUE(item.GoToChild("name"));
+			ASSERT_TRUE(item.SetValue("val", "бой на кулаках"));
+			break;
+		}
+	}
+	MUD::SkillMessages().Reload(names.Children());
+	MUD::Skills().Reload(skills.Children("skill"));
+	const auto renamed = Tick();
+	MUD::SkillMessages().Reload(DataNode(path).Children());
+	MUD::Skills().Reload(skills.Children("skill"));
+	EXPECT_NE(renamed.find("FULL\2" "0"), std::string::npos);
+	EXPECT_NE(renamed.find(id + "NAME\2бой на кулаках\1RANK\2" "50"), std::string::npos);
+	EXPECT_NE(renamed.find("REMOVED\2\5\6"), std::string::npos);
+	EXPECT_NE(Tick().find(id + "NAME\2" + MUD::Skill(ESkill::kPunch).GetName()), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, ADisabledFeatIsRemovedUntilTheRegistryIsRestored)
+{
+	ch->real_abils.Feats.set(to_underlying(EFeat::kSpellSubstitute));
+	const auto feat = "KIND\2FEAT\1ID\2" + std::to_string(to_underlying(EFeat::kSpellSubstitute));
+	ASSERT_NE(Request("REPORT", "SKILLS").find(feat), std::string::npos);
+	parser_wrapper::DataNode data(std::string("cfg/feats.xml"));
+	MUD::Feats().Reload(data.Children("empty"));
+	const auto disabled = Tick();
+	MUD::Feats().Reload(data.Children("feat"));
+	EXPECT_NE(disabled.find(feat), std::string::npos);
+	EXPECT_LT(disabled.find("REMOVED"), disabled.find(feat));
+	EXPECT_TRUE(ch->HaveFeat(EFeat::kSpellSubstitute));
+	const auto restored = Tick();
+	EXPECT_LT(restored.find(feat), restored.find("REMOVED"));
+	EXPECT_NE(restored.find("AVAILABLE"), std::string::npos);
+}
+
+TEST_F(MSDP_Books, ArenaHidesPermanentSpellsFromBothViews)
+{
+	GET_SPELL_TYPE(ch, light) = ESpellType::kTemp;
+	world[ch->in_room]->set_flag(ERoomFlag::kDominationArena);
+	const auto arena = Request("REPORT");
+	EXPECT_EQ(arena.find(SpellId(cure)), std::string::npos);
+	EXPECT_NE(arena.find(SpellId(light)), std::string::npos);
+	char availability[] = "availability";
+	DoSpells(ch, availability, 0, 0);
+	const std::string text(desc.output);
+	EXPECT_NE(text.find("Видимые ограничения"), std::string::npos);
+	EXPECT_EQ(text.find(MUD::Spell(cure).GetName()), std::string::npos);
+	EXPECT_NE(text.find(MUD::Spell(light).GetName()), std::string::npos);
+	world[ch->in_room]->unset_flag(ERoomFlag::kDominationArena);
+	const auto outside = Tick();
+	EXPECT_NE(outside.find(SpellId(cure)), std::string::npos);
+	EXPECT_EQ(outside.find(SpellId(light)), std::string::npos);
+	ch->SetPosition(EPosition::kSit);
+	EXPECT_EQ(VisibleSpellBlock(ch, cure), SpellBlock::kPosition);
+	ch->SetPosition(EPosition::kSleep);
+	const auto before = desc.bufptr;
+	DoSpells(ch, availability, 0, 0);
+	const std::string sleeping(desc.output + before);
+	EXPECT_EQ(sleeping.find("Видимые ограничения"), std::string::npos);
+	EXPECT_NE(sleeping.find("Вам доступна"), std::string::npos);
+}
+
+TEST_F(MSDP_Books, QueueAliasPreservesOrderAndMalformedCommandDoesNotEnqueue)
+{
+	char bad[] = "лечение";
+	do_memorize(ch, bad, 0, 0);
+	EXPECT_TRUE(ch->mem_queue.Empty());
+	EXPECT_NE(std::string(desc.output).find("в символы"), std::string::npos);
+	GET_SPELL_TYPE(ch, light) = ESpellType::kKnow;
+	MemQ_remember(ch, cure);
+	MemQ_remember(ch, light);
+	const auto before = desc.bufptr;
+	char queue[] = "  queue";
+	do_memorize(ch, queue, 0, 0);
+	const std::string text(desc.output + before);
+	EXPECT_LT(text.find(MUD::Spell(cure).GetName()), text.find(MUD::Spell(light).GetName()));
+	EXPECT_NE(text.find(MUD::Spell(light).GetName()), std::string::npos);
+	EXPECT_EQ(MemorizationOrder(ch).size(), 2u);
+}
+
+TEST_F(MSDP_Books, RestrictedSpellsDoNotConsumeFreeSlots)
+{
+	const auto first = Request("REPORT");
+	ASSERT_NE(first.find("FREE_SLOTS"), std::string::npos);
+	constexpr auto restricted = ESpell::kSummon;
+	GET_SPELL_TYPE(ch, restricted) = ESpellType::kKnow;
+	GET_SPELL_MEM(ch, restricted) = 1;
+	const auto locked = Tick();
+	EXPECT_NE(locked.find(SpellId(restricted)), std::string::npos);
+	EXPECT_NE(locked.find("CIRCLE\2" + std::to_string(kMaxMemoryCircle)), std::string::npos);
+	EXPECT_EQ(locked.find("FREE_SLOTS"), std::string::npos);
+	EXPECT_EQ(GET_SPELL_MEM(ch, restricted), 1);
+	ch->set_remort(2);
+	const auto unlocked = Tick();
+	EXPECT_NE(unlocked.find(SpellId(restricted)), std::string::npos);
+	EXPECT_NE(unlocked.find("CIRCLE\2" "6\1CASTS_LEFT"), std::string::npos);
+	ch->set_level(1);
+	EXPECT_NE(Tick().find("FREE_SLOTS"), std::string::npos);
+	EXPECT_EQ(GET_SPELL_MEM(ch, restricted), 1);
+}
+
+TEST_F(MSDP_Books, TimerCorrectsLargeDriftOnly)
+{
+	MemQ_remember(ch, cure);
+	const auto full = Request("REPORT");
+	ASSERT_NE(full.find("NEXT_READY_SEC"), std::string::npos);
+	ch->mem_queue.stored = 1;
+	EXPECT_TRUE(Tick().empty());
+	ch->mem_queue.stored = PreviewSpellManacost(ch, cure);
+	const auto correction = Tick();
+	EXPECT_NE(correction.find("NEXT_READY_SEC"), std::string::npos);
+	EXPECT_EQ(correction.find("FREE_SLOTS"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, LongQueueTimeUsesTheSameWholeMinutesAsText)
+{
+	GET_SPELL_TYPE(ch, ESpell::kBless) = ESpellType::kKnow;
+	MemQ_remember(ch, ESpell::kBless);
+	ASSERT_FALSE(ch->mem_queue.Empty());
+	// Герой потерял уровень, пока заклинание оставалось в очереди.
+	ch->set_level(1);
+	const auto full = Request("REPORT");
+	const auto field = full.find("NEXT_READY_SEC\2");
+	ASSERT_NE(field, std::string::npos);
+	const auto seconds = std::stoi(full.substr(field + std::string_view("NEXT_READY_SEC\2").size()));
+	EXPECT_GE(seconds, 6000);
+	EXPECT_EQ(seconds % 60, 0);
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_FALSE(ch->mem_queue.Empty());
+}
+
+TEST_F(MSDP_Books, WakingWithoutCirclesSendsAnEmptySlotList)
+{
+	ch->set_class(ECharClass::kWarrior);
+	ch->SetPosition(EPosition::kSleep);
+	EXPECT_EQ(Request("REPORT").find("FREE_SLOTS"), std::string::npos);
+	ch->SetPosition(EPosition::kStand);
+	const auto awake = Tick();
+	EXPECT_NE(awake.find("MEMORY\2" "1"), std::string::npos);
+	EXPECT_NE(awake.find("FREE_SLOTS\2\5\6"), std::string::npos);
 	EXPECT_TRUE(Tick().empty());
 }
 

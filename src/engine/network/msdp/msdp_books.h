@@ -16,7 +16,7 @@ void UpdateBooksForPulse(DescriptorData* first, int pulse);
 void SendBook(DescriptorData* d, const std::string& name);
 void ForgetBook(DescriptorData* d, const std::string& name);
 std::string ViewText(const DescriptorData* descriptor, std::string text);
-bool DeliverBook(DescriptorData* d, const std::string& name, const std::shared_ptr<TableValue>& table);
+void DeliverBook(DescriptorData* d, const std::string& name, const std::shared_ptr<TableValue>& table);
 }  // namespace msdp
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

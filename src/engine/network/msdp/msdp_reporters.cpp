@@ -550,11 +550,10 @@ void SendContainer(CharData *viewer, ObjData *container, const char *status,
 }
 }  // namespace
 
-bool DeliverBook(DescriptorData* d, const std::string& name, const std::shared_ptr<TableValue>& table)
+void DeliverBook(DescriptorData* d, const std::string& name, const std::shared_ptr<TableValue>& table)
 {
-	std::string packet;
-	ReportSender(d).send_if_changed(std::make_shared<Notification>(name, table), packet);
-	return !packet.empty();
+	// Книга уже сверена со снимком, вторую копию пакета хранить незачем.
+	ReportSender(d).send(std::make_shared<Notification>(name, table));
 }
 
 bool ViewTargetsEnabled(const CharData *viewer) {

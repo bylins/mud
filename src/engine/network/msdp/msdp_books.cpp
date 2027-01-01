@@ -49,6 +49,14 @@ struct Snapshot
 	bool memory = false;
 	bool paused = false;
 	int seconds = -1;
+
+	Entry& Add(std::string_view kind, int id, const char* name)
+	{
+		auto& [key, row] = rows.emplace_back();
+		key = {kind, id};
+		row.name = name;
+		return row;
+	}
 };
 
 struct Subscription
@@ -67,8 +75,7 @@ void ReadSkills(CharData* ch, Snapshot& book)
 		const auto id = feat.GetId();
 		if (ch->HaveFeat(id) && !MUD::Feat(id).IsInvalid())
 		{
-			auto& row = book.rows.emplace_back(Key{"FEAT", to_underlying(id)}, Entry{}).second;
-			row.name = MUD::Feat(id).GetCName();
+			auto& row = book.Add("FEAT", to_underlying(id), MUD::Feat(id).GetCName());
 			row.reason = CanUseFeat(ch, id) ? "NONE" : "REQUIREMENTS";
 			const auto* timer = MUD::Feat(id).GetTimer();
 			if (timer && timer->charges > 1)
@@ -95,8 +102,7 @@ void ReadSkills(CharData* ch, Snapshot& book)
 		const auto level = GetSkill(ch, id);
 		if (level > 0)
 		{
-			auto& row = book.rows.emplace_back(Key{"SKILL", to_underlying(id)}, Entry{}).second;
-			row.name = skill.GetName();
+			auto& row = book.Add("SKILL", to_underlying(id), skill.GetName());
 			row.rank = level;
 			if (id == ESkill::kWarcry || id == ESkill::kTurnUndead)
 			{
@@ -183,8 +189,7 @@ void ReadSpells(CharData* ch, Snapshot& book)
 		{
 			continue;
 		}
-		auto& row = book.rows.emplace_back(Key{"SPELL", to_underlying(id)}, Entry{}).second;
-		row.name = spell.GetCName();
+		auto& row = book.Add("SPELL", to_underlying(id), spell.GetCName());
 		if (!IS_MANA_CASTER(ch))
 		{
 			const auto& info = MUD::Class(ch->GetClass()).spells[id];
@@ -365,20 +370,18 @@ void Publish(DescriptorData* d, const std::string& name, Subscription& sub, bool
 			WriteSlots(table, book);
 		}
 	}
-	if (DeliverBook(d, name, table))
+	DeliverBook(d, name, table);
+	if (full || queue_changed)
 	{
-		if (full || queue_changed)
-		{
-			sub.sent = time;
-		}
-		else
-		{
-			book.seconds = sub.last.seconds;
-		}
-		sub.last = std::move(book);
-		sub.revision = revision;
-		sub.encoding = d->msdp_subscribed(name) ? d->keytable : -1;
+		sub.sent = time;
 	}
+	else
+	{
+		book.seconds = sub.last.seconds;
+	}
+	sub.last = std::move(book);
+	sub.revision = revision;
+	sub.encoding = d->msdp_subscribed(name) ? d->keytable : -1;
 }
 }  // namespace books
 
@@ -398,7 +401,7 @@ static bool PrepareBooks(DescriptorData* d)
 {
 	const auto& ch = d->character;
 	if (!d->msdp_enabled() || d->state != EConState::kPlaying || !ch || ch->IsNpc() || ch->desc != d
-		|| ch->in_room < 0 || ch->in_room >= static_cast<RoomRnum>(world.size()) || !world[ch->in_room])
+		|| ch->in_room <= kNowhere || ch->in_room >= static_cast<RoomRnum>(world.size()) || !world[ch->in_room])
 	{
 		d->msdp_books.reset();
 		return false;
@@ -417,7 +420,7 @@ void UpdateBooks(DescriptorData* d)
 	const bool skills = d->msdp_subscribed(kSkills);
 	if (!spells && !skills)
 	{
-		if (d->state != EConState::kPlaying)
+		if (d->state != EConState::kPlaying || !d->character)
 		{
 			d->msdp_books.reset();
 		}
