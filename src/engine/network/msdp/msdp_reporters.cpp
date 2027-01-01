@@ -104,8 +104,8 @@ void ViewIds::finish(Scope scope) {
 		if (entry.scope != scope || entry.seen) {
 			return false;
 		}
-		// The source list may refresh before the destination. Keep only the number
-		// while the item remains local. matches() still requires a fresh sighting.
+		// При переносе вещь может исчезнуть из одного списка раньше, чем появится в другом.
+		// Сохраняем номер, но выбрать вещь можно лишь тогда, когда игрок снова её увидит.
 		auto item = entry.item.lock();
 		if (!item || item->get_extracted_list()) {
 			return true;
@@ -381,8 +381,8 @@ void ObjectFields(const DescriptorData *d, ObjData *obj, const ViewTable &item) 
 	ViewField(item, "CONTAINER_STATE", ContainerState(obj));
 }
 
-// Only expose words the observer can already see and use. Prototype aliases
-// may include internal search keys that are absent from the displayed name.
+// В названии вещи ищем слова, которые игрок может использовать в командах.
+// Служебные имена из прототипа ему не показываем.
 void InventoryFields(const DescriptorData *d, ObjData *obj, const ViewTable &row) {
 	ViewField(row, "WEIGHT", std::to_string(obj->get_weight()));
 	ViewField(row, "WEIGHT_UNIT", "GAME_UNIT");
@@ -722,8 +722,7 @@ void TradeList::send() {
 	ReportSender(d).send(std::make_shared<Notification>(constants::TRADE_VIEW, view));
 }
 
-// Automatic views cover personal bags only. Room containers, clan chests
-// and depots must still pass the access checks of their inspection command.
+// Автоматически обновляем только личные сумки. Доступ к сундукам и хранилищам проверяем при осмотре.
 static void UpdateBags(DescriptorData *descriptor) {
 	auto *viewer = descriptor->character.get();
 	auto &ids = descriptor->msdp_view_ids;
@@ -777,7 +776,7 @@ static void UpdateBags(DescriptorData *descriptor) {
 void UpdateItems(DescriptorData *descriptor) {
 	auto *viewer = descriptor->character.get();
 	auto &ids = descriptor->msdp_view_ids;
-	// CONTAINER_VIEW alone remains an explicit inspection subscription.
+	// Без подписки на инвентарь игрок получает содержимое сумки только при осмотре.
 	const bool bags = descriptor->msdp_subscribed(constants::CONTAINER_VIEW);
 	std::vector<ViewIds::ItemState> current;
 	current.reserve(ids.items.size());
