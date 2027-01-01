@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -23,6 +25,32 @@ bool MatchesViewTarget(CharData *viewer, CharData *candidate, std::string_view a
 bool MatchesViewTarget(CharData *viewer, ObjData *candidate, std::string_view arg);
 // Only for the already authorized personal depot list.
 bool MatchesDepotTarget(CharData *viewer, ObjData *candidate, std::string_view arg);
+
+// Per connection, independent of room changes and MSDP renegotiation.
+class CharacterViewLimit {
+ public:
+	using Clock = std::chrono::steady_clock;
+	enum class Decision { kAllow, kNotify, kDrop };
+
+	Decision consume(Clock::time_point now = Clock::now()) {
+		if (now < available_[next_]) {
+			if (notified_) {
+				return Decision::kDrop;
+			}
+			notified_ = true;
+			return Decision::kNotify;
+		}
+		available_[next_] = now + std::chrono::seconds(1);
+		next_ = (next_ + 1) % available_.size();
+		notified_ = false;
+		return Decision::kAllow;
+	}
+
+ private:
+	std::array<Clock::time_point, 4> available_{};
+	std::size_t next_ = 0;
+	bool notified_ = false;
+};
 
 // Tokens are local to one observer. Never put an address, a vnum or a game UID on the wire.
 // Only entries in the current view can be selected. A separate zone cache

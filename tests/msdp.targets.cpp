@@ -365,12 +365,12 @@ class MSDP_CharacterView : public MSDP_Targets {
  protected:
 	struct Row {
 		std::string token;
-		std::string full_description;
 		std::string type;
 	};
 
 	void SetUp() override {
 		MSDP_Targets::SetUp();
+		desc.msdp_support(true);
 		world[room]->description_num = GlobalObjects::descriptions().add("Room");
 	}
 
@@ -400,11 +400,22 @@ class MSDP_CharacterView : public MSDP_Targets {
 				return wire.substr(begin, wire.find_first_of("\1\4", begin) - begin);
 			};
 			EXPECT_GE(wire.find("\1KEYWORD\2", pos), close);
-			EXPECT_LT(wire.find("\1FULL_DESCRIPTION\2", pos), close);
-			rows.push_back({"@" + field("\1ID\2"), field("\1FULL_DESCRIPTION\2"), field("\1TYPE\2")});
+			EXPECT_GE(wire.find("\1FULL_DESCRIPTION\2", pos), close);
+			rows.push_back({"@" + field("\1ID\2"), field("\1TYPE\2")});
 			pos = close + 1;
 		}
 		return rows;
+	}
+
+	std::string Request(const std::string &id) {
+		const auto response = msdp::CharacterView(&desc, id);
+		if (!response) {
+			return {};
+		}
+		std::string wire(response->required_size(), '\0');
+		response->serialize(wire.data(), wire.size());
+		EXPECT_EQ(response->name(), "CHARACTER_VIEW");
+		return wire;
 	}
 
 	void ExpectTarget(const Row &row, CharData *mob) {
@@ -419,24 +430,72 @@ TEST_F(MSDP_CharacterView, FullDescriptionKeepsLinesAndRemovesColorAndProtocolMa
 	second->player_data.description.clear();
 	const auto rows = Snapshot();
 	ASSERT_EQ(rows.size(), 2u);
-	EXPECT_EQ(rows[0].full_description, "Серый мех.\r\nНа ухе шрам.");
-	EXPECT_TRUE(rows[1].full_description.empty());
+	const auto id = rows[0].token.substr(1);
+	const auto answer = Request(id);
+	EXPECT_NE(answer.find("\1STATUS\2OK"), std::string::npos);
+	EXPECT_NE(answer.find("\1ID\2" + id), std::string::npos);
+	EXPECT_NE(answer.find("\1FULL_DESCRIPTION\2Серый мех.\r\nНа ухе шрам."), std::string::npos);
+	EXPECT_NE(Request(rows[1].token.substr(1)).find("\1FULL_DESCRIPTION\2\1"), std::string::npos);
 	first->player_data.description = "Другая внешность.";
-	const auto updated = Snapshot();
-	ASSERT_EQ(updated.size(), 2u);
-	EXPECT_EQ(updated[0].full_description, "Другая внешность.");
-	EXPECT_EQ(updated[0].token, rows[0].token);
+	EXPECT_NE(Request(id).find("Другая внешность."), std::string::npos);
 }
 
-TEST_F(MSDP_CharacterView, HiddenDescriptionIsNotExposed) {
+TEST_F(MSDP_CharacterView, RechecksSightWithoutWaitingForNewSnapshot) {
 	first->player_data.description = "Скрытая метка";
-	second->player_data.description = "Видимая метка";
-	AFF_FLAGS(first.get()).set(EAffect::kInvisible);
 	const auto rows = Snapshot();
+	ASSERT_EQ(rows.size(), 2u);
+	const auto id = rows[0].token.substr(1);
+	AFF_FLAGS(first.get()).set(EAffect::kInvisible);
+	const auto hidden = Request(id);
 	AFF_FLAGS(first.get()).unset(EAffect::kInvisible);
-	ASSERT_EQ(rows.size(), 1u);
-	EXPECT_EQ(rows[0].full_description, "Видимая метка");
-	ExpectTarget(rows[0], second.get());
+	EXPECT_NE(hidden.find("\1STATUS\2UNAVAILABLE"), std::string::npos);
+	EXPECT_EQ(hidden.find("\1NAME\2"), std::string::npos);
+	EXPECT_EQ(hidden.find("\1FULL_DESCRIPTION\2"), std::string::npos);
+	EXPECT_EQ(hidden.find("Скрытая метка"), std::string::npos);
+	viewer->SetPosition(EPosition::kSleep);
+	EXPECT_NE(Request(id).find("UNAVAILABLE"), std::string::npos);
+	viewer->SetPosition(EPosition::kStand);
+	EXPECT_NE(Request(id).find("Скрытая метка"), std::string::npos);
+	desc.msdp_view_ids.leave_room();
+	EXPECT_NE(Request(id).find("UNAVAILABLE"), std::string::npos);
+}
+
+TEST_F(MSDP_CharacterView, DoesNotIssueIdsOrAnswerOutsidePlay) {
+	EXPECT_NE(Request("1").find("UNAVAILABLE"), std::string::npos);
+	EXPECT_FALSE(desc.msdp_view_ids.has_issued_ids());
+	desc.msdp_support(false);
+	EXPECT_TRUE(Request("1").empty());
+	desc.msdp_support(true);
+	desc.state = EConState::kGetName;
+	EXPECT_TRUE(Request("1").empty());
+	desc.state = EConState::kPlaying;
+}
+
+TEST_F(MSDP_CharacterView, InvalidIdsCountAndResubscriptionDoesNotRefill) {
+	for (const auto *id : {"0", "01", "@1", "18446744073709551616"}) {
+		EXPECT_NE(Request(id).find("INVALID_ID"), std::string::npos);
+	}
+	desc.msdp_support(false);
+	desc.msdp_support(true);
+	EXPECT_NE(Request("1").find("RATE_LIMITED"), std::string::npos);
+	EXPECT_TRUE(Request("1").empty());
+}
+
+TEST(MSDP_CharacterViewRate, SlidingSecondIsIndependentPerConnection) {
+	using Limit = msdp::CharacterViewLimit;
+	using Decision = Limit::Decision;
+	using namespace std::chrono_literals;
+	Limit first, second;
+	const Limit::Clock::time_point start{};
+	for (int i = 0; i < 4; ++i) {
+		EXPECT_EQ(first.consume(start + i * 100ms), Decision::kAllow);
+	}
+	EXPECT_EQ(first.consume(start + 400ms), Decision::kNotify);
+	EXPECT_EQ(first.consume(start + 999ms), Decision::kDrop);
+	EXPECT_EQ(second.consume(start + 999ms), Decision::kAllow);
+	EXPECT_EQ(first.consume(start + 1s), Decision::kAllow);
+	EXPECT_EQ(first.consume(start + 1099ms), Decision::kNotify);
+	EXPECT_EQ(first.consume(start + 1100ms), Decision::kAllow);
 }
 
 TEST_F(MSDP_CharacterView, GuardAndAssistantRemainSelectableByAliasAndId) {
@@ -559,24 +618,22 @@ TEST_F(MSDP_CharacterView, PlayerAndNpcsShareOrdinalOrder) {
 	player->in_room = room;
 	player->set_name("Волк");
 	player->SetCharAliases("Волк");
+	character_list.push_front(player);
 	world[room]->people.push_front(player.get());
 	const auto rows = Snapshot();
 	if (rows.size() == 3u) {
 		EXPECT_EQ(rows[0].type, "PLAYER");
-		EXPECT_EQ(rows[0].full_description.find("Это "), 0u);
+		const auto id = rows[0].token.substr(1);
+		EXPECT_NE(Request(id).find("\1FULL_DESCRIPTION\2Это "), std::string::npos);
 		player->player_data.description = "На щеке шрам.\r\n";
-		const auto updated = Snapshot();
-		if (!updated.empty()) {
-			EXPECT_EQ(updated.front().full_description, "На щеке шрам.");
-			EXPECT_EQ(updated.front().token, rows.front().token);
-		}
-		EXPECT_EQ(updated.size(), 3u);
+		EXPECT_NE(Request(id).find("\1FULL_DESCRIPTION\2На щеке шрам."), std::string::npos);
 		EXPECT_EQ(Find("2.!волк!"), first.get());
 		EXPECT_EQ(Find("3.!волк!"), second.get());
 		ExpectTarget(rows[1], first.get());
 		ExpectTarget(rows[2], second.get());
 	}
 	world[room]->people.remove(player.get());
+	character_list.remove(player);
 	player->desc = nullptr;
 	player->in_room = kNowhere;
 	EXPECT_EQ(rows.size(), 3u);

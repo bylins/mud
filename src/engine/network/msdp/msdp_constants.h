@@ -8,6 +8,7 @@ namespace constants {
 extern const std::string ROOM;
 extern const std::string ROOM_VIEW;
 extern const std::string ROOM_EVENT;
+extern const std::string CHARACTER_VIEW;
 extern const std::string CONTAINER_VIEW;
 extern const std::string INVENTORY_VIEW;
 extern const std::string EXPERIENCE;

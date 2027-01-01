@@ -8,6 +8,7 @@
 #include "engine/db/world_characters.h"
 
 #include <algorithm>
+#include <charconv>
 #include <sstream>
 #include <unordered_map>
 
@@ -449,6 +450,51 @@ bool MatchesViewTarget(CharData *viewer, CharData *candidate, std::string_view a
 		&& GET_RACE(candidate) != ENpcRace::kConstruct && VisibleRoomCharacter(viewer, candidate);
 }
 
+Variable::shared_ptr CharacterView(DescriptorData *descriptor, const std::string &id) {
+	if (!descriptor || !descriptor->msdp_enabled() || descriptor->state != EConState::kPlaying) {
+		return {};
+	}
+	auto *viewer = descriptor->character.get();
+	if (!viewer || viewer->desc != descriptor) {
+		return {};
+	}
+
+	// Charge invalid and expired requests too, before scanning the room or formatting any text.
+	const auto decision = descriptor->msdp_character_view_limit.consume();
+	if (decision == CharacterViewLimit::Decision::kDrop) {
+		return {};
+	}
+	auto view = std::make_shared<TableValue>();
+	auto reply = [&view](const char *status) {
+		ViewField(view, "STATUS", status);
+		return std::make_shared<Variable>(constants::CHARACTER_VIEW, view);
+	};
+	if (decision == CharacterViewLimit::Decision::kNotify) {
+		return reply("RATE_LIMITED");
+	}
+	if (id.empty() || id.size() > 20 || id.front() == '0') {
+		return reply("INVALID_ID");
+	}
+	std::uint64_t number{};
+	const auto end = id.data() + id.size();
+	const auto parsed = std::from_chars(id.data(), end, number);
+	if (parsed.ec != std::errc{} || parsed.ptr != end) {
+		return reply("INVALID_ID");
+	}
+	ViewField(view, "ID", id);
+	if (viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer)) {
+		const auto token = "@" + id;
+		for (auto *target : world[viewer->in_room]->people) {
+			if (target != viewer && MatchesViewTarget(viewer, target, token)) {
+				ViewField(view, "NAME", ViewText(descriptor, target->get_name()));
+				ViewField(view, "FULL_DESCRIPTION", ViewText(descriptor, sight::CharacterDescription(target)));
+				return reply("OK");
+			}
+		}
+	}
+	return reply("UNAVAILABLE");
+}
+
 bool MatchesViewTarget(CharData *viewer, ObjData *candidate, std::string_view arg) {
 	if (!candidate || !CurrentViewTarget(viewer, candidate, arg)
 		|| candidate->get_extracted_list() || !sight::CanSeeObj(viewer, candidate)) {
@@ -717,7 +763,6 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 		const auto description = ch->IsNpc() ? (sight::UsesLongDescription(ch) ? ch->player_data.long_descr : ch->get_npc_name())
 											 : ch->race_or_title();
 		ViewField(person, "DESCRIPTION", text(description));
-		ViewField(person, "FULL_DESCRIPTION", text(sight::CharacterDescription(ch)));
 		ViewField(person, "POSITION", ViewPosition(ch->GetPosition()));
 		ViewField(person, "HEALTH", CombatHealth(ch));
 		ViewField(person, "HEALTH_TEXT", text(sight::HealthDescription(ch)));

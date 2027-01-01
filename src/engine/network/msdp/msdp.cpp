@@ -208,7 +208,8 @@ const ArrayValue::array_t ConversationHandler::SUPPORTED_COMMANDS_LIST = {
 	std::make_shared<StringValue>("LIST"),
 	std::make_shared<StringValue>("REPORT"),
 	std::make_shared<StringValue>("UNREPORT"),
-	std::make_shared<StringValue>("SEND")
+	std::make_shared<StringValue>("SEND"),
+	std::make_shared<StringValue>("CHARACTER_VIEW")
 };
 
 const Value::shared_ptr ConversationHandler::SUPPORTED_COMMANDS_ARRAY =
@@ -235,7 +236,9 @@ void ConversationHandler::handle_report_command(const Variable::shared_ptr &requ
 	}
 
 	const auto string = std::dynamic_pointer_cast<StringValue>(request->value());
-	m_descriptor->msdp_add_report_variable(string->value());
+	if (string->value() != constants::CHARACTER_VIEW) {
+		m_descriptor->msdp_add_report_variable(string->value());
+	}
 }
 
 void ConversationHandler::handle_unreport_command(const Variable::shared_ptr &request) {
@@ -253,7 +256,9 @@ void ConversationHandler::handle_send_command(const Variable::shared_ptr &reques
 	}
 
 	const auto string = std::dynamic_pointer_cast<StringValue>(request->value());
-	report(m_descriptor, string->value());
+	if (string->value() != constants::CHARACTER_VIEW) {
+		report(m_descriptor, string->value());
+	}
 }
 
 bool ConversationHandler::handle_request(const Variable::shared_ptr &request) {
@@ -266,6 +271,9 @@ bool ConversationHandler::handle_request(const Variable::shared_ptr &request) {
 		handle_unreport_command(request);
 	} else if ("SEND" == request->name()) {
 		handle_send_command(request);
+	} else if (constants::CHARACTER_VIEW == request->name()) {
+		const auto id = std::dynamic_pointer_cast<StringValue>(request->value());
+		response = CharacterView(m_descriptor, id ? id->value() : std::string{});
 	}
 
 	if (nullptr == response.get()) {
