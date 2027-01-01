@@ -14,6 +14,7 @@ void SetFighting(CharData *ch, CharData *vict);
 inline void set_fighting(const CharData::shared_ptr &ch, CharData *victim) { SetFighting(ch.get(), victim); }
 
 void stop_fighting(CharData *ch, int switch_others);
+void SwitchEnemy(CharData *ch, CharData *victim);
 void perform_violence();
 // Start of a combat round: drops fighters left without an enemy (or switches them to one still
 // fighting them, issue #2648) and lets mobs call for help.

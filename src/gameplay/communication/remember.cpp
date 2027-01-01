@@ -18,6 +18,8 @@ namespace Remember {
 RememberListType gossip;
 // оффтоп
 RememberListType offtop;
+// канал мобов
+RememberListType mobs;
 // воззвания (иммам)
 RememberListType imm_pray;
 // гбогам/wiznet
@@ -59,6 +61,10 @@ void add_to_flaged_cont(RememberWiznetListType &cont, const std::string &text, c
 	if (cont.size() > MAX_REMEMBER_NUM) {
 		cont.erase(cont.begin());
 	}
+}
+
+void add_mob_message(const std::string &text) {
+	add_to_cont(mobs, time_format() + text);
 }
 
 std::string get_from_flaged_cont(const RememberWiznetListType &cont, unsigned int num_str, const int level) {
@@ -126,6 +132,8 @@ std::string CharRemember::get_text(int flag) const {
 			break;
 		case OFFTOP: buffer = get_from_cont(offtop, num_str_);
 			break;
+		case MOBS: buffer = get_from_cont(mobs, num_str_);
+			break;
 		case PRAY: buffer = get_from_cont(imm_pray, num_str_);
 			break;
 		case PRAY_PERSONAL: buffer = get_from_cont(pray_, num_str_);
@@ -188,6 +196,8 @@ void do_remember_char(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/)
 		}
 	} else if (utils::IsAbbr(arg, "болтать") || utils::IsAbbr(arg, "орать")) {
 		SendWrappedToChar(ch->remember_get(Remember::GOSSIP), ch);
+	} else if (utils::IsAbbr(arg, "мобы")) {
+		SendWrappedToChar(ch->remember_get(Remember::MOBS), ch);
 	} else if (utils::IsAbbr(arg, "группа") || utils::IsAbbr(arg, "ггруппа"))
 	{
 		SendWrappedToChar(ch->remember_get(Remember::GROUP), ch);
@@ -213,9 +223,9 @@ void do_remember_char(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/)
 		return;
 	} else {
 		if (privilege::IsImmortal(ch) && !privilege::IsImpl(ch))
-			SendMsgToChar("Формат команды: вспомнить [без параметров|болтать|воззвать|гг|гд|гс|гб|все]\r\n", ch);
+			SendMsgToChar("Формат команды: вспомнить [без параметров|болтать|мобы|воззвать|гг|гд|гс|гб|все]\r\n", ch);
 		else
-			SendMsgToChar("Формат команды: вспомнить [без параметров|болтать|оффтоп|гг|гд|гс|все]\r\n", ch);
+			SendMsgToChar("Формат команды: вспомнить [без параметров|болтать|мобы|оффтоп|гг|гд|гс|все]\r\n", ch);
 	}
 }
 
