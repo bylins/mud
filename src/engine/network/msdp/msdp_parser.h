@@ -101,6 +101,7 @@ class TableValue : public Value {
 
 	TableValue() : m_size(3) {}    // 3 - MSDP_VAL MSDP_TABLE_OPEN ... MSDP_TABLE_CLOSE
 	TableValue(const table_t &table);
+	const table_t& fields() const { return m_data; }
 
 	virtual EValueType type() const override { return EVT_TABLE; }
 	virtual size_t required_size() const override { return m_size; }

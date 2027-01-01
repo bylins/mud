@@ -1,3 +1,4 @@
+#include "engine/network/msdp/msdp_actions.h"
 #include <fmt/format.h>
 
 #include "do_cast.h"
@@ -51,6 +52,7 @@ void DoCast(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	// consult the resolved spell's verbal component (issue.spellcomponents):
 	// non-verbal spells are castable under kSilence, verbal ones still fizzle.
 	if (ch->Skills().HasActiveCooldown(ESkill::kGlobalCooldown)) {
+		msdp::ActionRefused(ch, "COOLDOWN");
 		SendMsgToChar("Вам нужно набраться сил.\r\n", ch);
 		return;
 	}
@@ -94,6 +96,7 @@ void DoCast(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	// castable under kSilence. Message comes from the spell's sheaf (with
 	// kDefault fallback supplying the generic "Вы не смогли вымолвить...").
 	if (MUD::Spell(spell_id).IsVerbal() && AFF_FLAGGED(ch, EAffect::kSilence)) {
+		msdp::ActionRefused(ch, "SILENCE");
 		SendMsgToChar(MUD::SpellMessages().GetMessage(spell_id, ESpellMsg::kCantCastSilenced) + "\r\n", ch);
 		return;
 	}
@@ -115,6 +118,7 @@ void DoCast(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	if (!GET_SPELL_MEM(ch, spell_id) && !privilege::IsImmortal(ch)) {
 		substitute_spell_id = FindSubstituteSpellId(ch, spell_id);
 		if (substitute_spell_id == ESpell::kUndefined) {
+			msdp::ActionRefused(ch, "NO_CASTS");
 			SendMsgToChar("Вы совершенно не помните, как произносится это заклинание...\r\n", ch);
 			return;
 		}
@@ -146,6 +150,12 @@ void DoCast(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	bool target_word_used = false;
 	auto target = FindCastTarget(spell_id, target_arg.c_str(), ch, &tch, &tobj, &troom, &dir, &target_word_used);
 	cast_args.target_words = target_word_used ? 1 : 0;
+	if (target && !msdp::MatchesActionCast(ch, tch, to_underlying(spell_id)))
+	{
+		msdp::ActionRefused(ch, "INVALID_TARGET");
+		SendMsgToChar("Это заклинание нельзя направить на указанную цель.\r\n", ch);
+		return;
+	}
 	if (target && (tch == ch) && MUD::Spell(spell_id).IsViolent()) {
 		SendMsgToChar("Лекари не рекомендуют использовать ЭТО на себя!\r\n", ch);
 		return;
@@ -156,6 +166,7 @@ void DoCast(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	}
 	if (!IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kTemp) &&
 		ROOM_FLAGGED(ch->in_room, ERoomFlag::kDominationArena)) {
+		msdp::ActionRefused(ch, "REQUIREMENTS");
 		SendMsgToChar("На данной арене вы можете колдовать только временные заклинания!\r\n", ch);
 		return;
 	}
@@ -166,7 +177,9 @@ void DoCast(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 			SetBattleLag(ch, 1);
 		if (GET_SPELL_MEM(ch, substitute_spell_id)) {
 			GET_SPELL_MEM(ch, substitute_spell_id)--;
+			msdp::ActionSpent(ch);
 		}
+		msdp::CastOutcome(ch, false);
 		if (!ch->IsNpc() && !privilege::IsImmortal(ch) && ch->IsFlagged(EPrf::kAutomem)) {
 			MemQ_remember(ch, substitute_spell_id);
 		}
@@ -177,6 +190,7 @@ void DoCast(CharData *ch, char *argument, int/* cmd*/, int /*subcmd*/) {
 	} else {
 		if (ch->GetEnemy() && !privilege::IsImpl(ch)) {
 			ch->SetCast(spell_id, substitute_spell_id, tch, tobj, troom, cast_args);
+			msdp::ActionPrepared(ch);
 			act(fmt::format("Вы приготовились применить заклинание {}'{}'{}{}.\r\n",
 							kColorCyn, MUD::Spell(spell_id).GetCName(), kColorNrm,
 							tch == ch ? " на себя" : tch ? " на $N3" : tobj ? " на $o3" : troom ? " на всех" : ""),

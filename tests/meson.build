@@ -36,6 +36,7 @@ test_sources = files(
     'bone_levy.refresh.cpp',
     'experience.remort_rework.cpp',
     'boards.encoding.cpp',
+    'msdp.actions.cpp',
     'msdp.parser.cpp',
     'msdp.builder.cpp',
     'msdp.targets.cpp',

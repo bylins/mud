@@ -27,6 +27,7 @@
  * if it is a client or server problem.
  */
 
+#include "engine/network/msdp/msdp_actions.h"
 #include "engine/core/sysdep_net.h"
 #include "administration/privilege.h"
 #include "utils/grammar/gender.h"
@@ -1435,6 +1436,7 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 			}
 		}
 		// Шоб в меню долго не сидели !
+		const auto action_id = d->input.head ? d->input.head->action_id : 0;
 		if (!get_from_q(&d->input, comm, &aliased)) {
 			if (d->state != EConState::kPlaying &&
 				d->state != EConState::kDisconnect &&
@@ -1460,7 +1462,12 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 			}
 		}
 		d->has_prompt = 0;
-		if (d->showstr_count && d->state != EConState::kDisconnect && d->state != EConState::kClose)    // Reading something w/ pager
+		if (action_id)
+		{
+			msdp::ExecuteAction(d, action_id);
+			++cmd_cnt;
+		}
+		else if (d->showstr_count && d->state != EConState::kDisconnect && d->state != EConState::kClose)    // Reading something w/ pager
 		{
 			show_string(d, comm);
 		} else if (d->writer && d->state != EConState::kDisconnect && d->state != EConState::kClose) {
@@ -2112,6 +2119,10 @@ void close_socket(DescriptorData * d, int direct)
 			if (events[i].data.ptr == d)
 				events[i].data.ptr = nullptr;
 #endif
+	if (d->msdp_actions)
+	{
+		d->msdp_support(false);
+	}
 	CLOSE_SOCKET(d->descriptor);
 	iosystem::flush_queues(d);
 

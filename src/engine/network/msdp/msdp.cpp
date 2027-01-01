@@ -1,3 +1,4 @@
+#include "engine/network/msdp/msdp_actions.h"
 #include "msdp.h"
 
 #include "engine/entities/char_data.h"
@@ -216,6 +217,7 @@ const ArrayValue::array_t ConversationHandler::SUPPORTED_COMMANDS_LIST = {
 	std::make_shared<StringValue>("REPORT"),
 	std::make_shared<StringValue>("UNREPORT"),
 	std::make_shared<StringValue>("SEND"),
+	std::make_shared<StringValue>("ACTION_REQUEST"),
 	std::make_shared<StringValue>("CHARACTER_VIEW")
 };
 
@@ -278,7 +280,13 @@ bool ConversationHandler::handle_request(const Variable::shared_ptr &request) {
 		handle_unreport_command(request);
 	} else if ("SEND" == request->name()) {
 		handle_send_command(request);
-	} else if (constants::CHARACTER_VIEW == request->name()) {
+	}
+	else if (request->name() == "ACTION_REQUEST")
+	{
+		RequestAction(m_descriptor, *request);
+		return true;
+	}
+	else if (constants::CHARACTER_VIEW == request->name()) {
 		const auto id = std::dynamic_pointer_cast<StringValue>(request->value());
 		response = CharacterView(m_descriptor, id ? id->value() : std::string{});
 	}

@@ -1,5 +1,6 @@
 #include "shops_implementation.h"
 #include "engine/network/msdp/msdp_trade.h"
+#include "engine/network/msdp/msdp_actions.h"
 
 #include <charconv>
 
@@ -761,6 +762,17 @@ void shop_node::process_cmd(CharData *ch, CharData *keeper, char *argument, cons
 		return;
 	}
 
+	if (cmd == "Чинить" && buffer1 == "?")
+	{
+		auto* item = get_obj_in_list_vis(ch, buffer, ch->carrying);
+		if (!item)
+		{
+			SendMsgToChar("Укажите одну вещь из инвентаря для оценки ремонта.\r\n", ch);
+			return;
+		}
+		do_shop_cmd(ch, keeper, item, "Цена ремонта");
+		return;
+	}
 	ObjData *source = nullptr;
 	std::string request(argument);
 	utils::Trim(request);
@@ -1194,8 +1206,9 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 		return;
 	}
 
+	const bool preview = cmd == "Цена ремонта";
 	if (obj->get_type() == EObjType::kContainer
-		&& cmd != "Чинить") {
+		&& cmd != "Чинить" && !preview) {
 		if (obj->get_contains()) {
 			tell_to_char(keeper, ch, ShopMsg(ESM::kNoPigInPoke).c_str());
 			return;
@@ -1207,21 +1220,19 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 	const std::string &payout_currency =
 		(currencies::IsGlory(currency) || !MUD::Currencies().FindAvailableItem(currency).MerchantPayout())
 		? currencies::kGold : currency;
-	long buy_price_old = get_sell_price(obj);
 
-	int repair = obj->get_maximum_durability() - obj->get_current_durability();
-	int repair_price = std::max(1, obj->get_cost() * std::max(0, repair) / std::max(1, obj->get_maximum_durability()));
-
-	// если не купцы, то учитываем прибыль магазина, если купцы, то назначаем цену, при которой объект был куплен
-	if (!CanUseFeat(ch, EFeat::kSkilledTrader)) {
-		buy_price = std::max(1L, (buy_price * profit) / 100); //учтем прибыль магазина
-	} else {
-		buy_price = get_sell_price(obj);
-	}
-
-	// если цена покупки, выше, чем стоймость предмета
-	if (buy_price > buy_price_old) {
-		buy_price = buy_price_old;
+	// Для оценки ремонта не считаем цену продажи. get_sell_price может сократить таймер вещи.
+	if (!preview)
+	{
+		const auto sale_price = get_sell_price(obj);
+		if (!CanUseFeat(ch, EFeat::kSkilledTrader))
+		{
+			buy_price = std::min(sale_price, std::max(1L, (buy_price * profit) / 100));
+		}
+		else
+		{
+			buy_price = sale_price;
+		}
 	}
 
 	if (cmd == "Оценить") {
@@ -1277,7 +1288,8 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 			put_item_to_shop(obj);  // Может удалить объект, если лавка торгует его прототипом.
 		}
 	}
-	if (cmd == "Чинить") {
+	if (cmd == "Чинить" || preview) {
+		const int repair = obj->get_maximum_durability() - obj->get_current_durability();
 		if (bloody::is_bloody(obj)) {
 			tell_to_char(keeper, ch, ShopMsg(ESM::kBloodyRepair).c_str());
 			return;
@@ -1289,6 +1301,7 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 			return;
 		}
 
+		int repair_price = std::max(1, obj->get_cost() * repair / std::max(1, obj->get_maximum_durability()));
 		switch (obj->get_material()) {
 			case EObjMaterial::kBulat:
 			case EObjMaterial::kCrystal:
@@ -1330,7 +1343,12 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 				fmt::arg("currency", MUD::Currency(currencies::kGoldVnum).GetNameWithAmount(repair_price, grammar::ECase::kNom).c_str()));
 		tell_to_char(keeper, ch, tell.c_str());
 
+		if (preview && !msdp::ConfirmRepair(ch, keeper, obj, privilege::IsGod(ch) ? 0 : repair_price, repair))
+		{
+			return;
+		}
 		if (!privilege::IsGod(ch) && repair_price > currencies::GetHand(*ch, currencies::kGold)) {
+			msdp::ActionRefused(ch, "INSUFFICIENT_FUNDS");
 			act(ShopMsg(ESM::kCantAffordRepair).c_str(), false, ch, 0, 0, kToChar);
 			return;
 		}
@@ -1342,6 +1360,7 @@ void shop_node::do_shop_cmd(CharData *ch, CharData *keeper, ObjData *obj, std::s
 		act(ShopMsg(ESM::kRepaired).c_str(), false, keeper, obj, 0, kToRoom);
 
 		obj->set_current_durability(obj->get_maximum_durability());
+		msdp::RepairCompleted(ch);
 	}
 }
 }

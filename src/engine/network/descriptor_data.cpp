@@ -5,6 +5,7 @@
  \details Реализация класса, описывающего состояние соединения клиента с сервером.
 */
 
+#include "engine/network/msdp/msdp_actions.h"
 #include "descriptor_data.h"
 
 #include <algorithm>
@@ -152,6 +153,7 @@ DescriptorData::DescriptorData() : bad_pws(0),
 void DescriptorData::msdp_support(bool on) {
 	log("INFO: MSDP support enabled for client %s.\n", host);
 	m_msdp_support = on;
+	msdp::ClearActions(this);
 	msdp_last_combat.clear();
 	msdp_last_group.clear();
 	msdp_trade = {};

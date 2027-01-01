@@ -13,6 +13,8 @@
 #include "engine/network/telnet.h"
 #include "engine/core/sysdep.h"
 
+#include <cstdint>
+
 struct DescriptorData;
 
 namespace iosystem {
@@ -20,6 +22,7 @@ namespace iosystem {
 struct TextBlock {
   char *text = nullptr;
   int aliased = 0;
+  std::uint64_t action_id = 0;
   struct TextBlock *next = nullptr;
 };
 

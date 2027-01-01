@@ -13,6 +13,7 @@
 
 #define INTERPRETER_CPP_
 
+#include "engine/network/msdp/msdp_actions.h"
 #include "interpreter.h"
 #include "gameplay/mechanics/hide.h"
 #include "gameplay/mechanics/condition.h"
@@ -1190,6 +1191,7 @@ void command_interpreter(CharData *ch, char *argument) {
 	}
 
 	if (!social && ch->GetPosition() < cmd_info[cmd].minimum_position) {
+		msdp::ActionRefused(ch, "POSITION");
 		switch (ch->GetPosition()) {
 			case EPosition::kDead: SendMsgToChar("Очень жаль - ВЫ МЕРТВЫ!!! :-(\r\n", ch);
 				break;
