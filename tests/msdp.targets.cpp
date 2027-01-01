@@ -6,11 +6,15 @@
 #include "engine/db/world_characters.h"
 #include "engine/entities/char_data.h"
 #include "engine/network/descriptor_data.h"
+#include "engine/network/msdp/msdp.h"
+#include "engine/network/msdp/msdp_constants.h"
 #include "engine/network/msdp/msdp_senders.h"
 #include "engine/network/msdp/msdp_notifications.h"
 #include "engine/network/msdp/msdp_view_ids.h"
 #include "engine/network/telnet.h"
+#include "engine/ui/interpreter.h"
 #include "gameplay/fight/common.h"
+#include "gameplay/mechanics/sight.h"
 #include "utils/mud_string.h"
 #include "utils/utils_string.h"
 
@@ -33,7 +37,8 @@ TEST(MSDP_TargetSyntax, OnlyAtFollowedByAnAsciiDigitIsReserved) {
 
 TEST(MSDP_TargetSyntax, CommonCommandParsersPreserveAtToken) {
 	char command[] = "сравнить @123";
-	char verb[kMaxInputLength], target[kMaxInputLength];
+	char verb[kMaxInputLength];
+	char target[kMaxInputLength];
 	auto *rest = one_argument(command, verb);
 	one_argument(rest, target);
 	EXPECT_STREQ(target, "@123");
@@ -124,7 +129,7 @@ TEST_F(MSDP_Targets, NumericAliasesKeepLegacyLookupUntilFirstIssuedId) {
 	EXPECT_EQ(Find("0.#123"), nullptr);
 	EXPECT_EQ(Find("2.вол"), second.get());
 	EXPECT_EQ(FindVictim(viewer.get(), "#123"), first.get());
-	EXPECT_EQ(Find("@1"), first.get());  // "@1" remains an alias prefix
+	EXPECT_EQ(Find("@1"), first.get());  // До выдачи номеров «@1» остаётся началом имени.
 	const auto token = Target(second.get());
 	ASSERT_TRUE(msdp::ViewTargetsEnabled(viewer.get()));
 	EXPECT_TRUE(msdp::IsViewTarget(viewer.get(), "@123"));
@@ -349,7 +354,7 @@ TEST_F(MSDP_Targets, TokensWithoutLiveOwnershipCannotSelectAnotherEntity) {
 	auto detached = std::make_shared<CharData>();
 	const auto before = Target(detached.get());
 	EXPECT_FALSE(ids.matches(viewer.get(), room, detached.get(), before));
-	// Keep the same address alive while expiring only the registry's owner.
+	// Оставляем объект по тому же адресу, но убираем его из реестра.
 	CharData::shared_ptr borrowed(detached.get(), [](CharData *) {});
 	character_list.push_front(borrowed);
 	const auto after = Target(detached.get());
@@ -374,7 +379,7 @@ class MSDP_CharacterView : public MSDP_Targets {
 		world[room]->description_num = GlobalObjects::descriptions().add("Room");
 	}
 
-	// Read the wire fields, without issuing a token as a side effect of the test.
+	// Берём номер из ответа сервера, чтобы сам тест не выдал его цели.
 	std::vector<Row> Snapshot() {
 		std::stringstream out;
 		msdp::StreamSender(out).send(msdp::RoomViewReporter::create(&desc));
@@ -395,7 +400,9 @@ class MSDP_CharacterView : public MSDP_Targets {
 			}
 			const auto field = [&](std::string_view marker) -> std::string {
 				auto begin = wire.find(marker, pos);
-				if (begin >= close) return {};
+				if (begin >= close) {
+					return {};
+				}
 				begin += marker.size();
 				return wire.substr(begin, wire.find_first_of("\1\4", begin) - begin);
 			};
@@ -405,6 +412,18 @@ class MSDP_CharacterView : public MSDP_Targets {
 			pos = close + 1;
 		}
 		return rows;
+	}
+
+	std::string Command(const std::string &command, const std::string &value) {
+		std::string request{char(IAC), char(SB), msdp::constants::TELOPT_MSDP, msdp::MSDP_VAR};
+		request += command;
+		request += msdp::MSDP_VAL;
+		request += value;
+		request += char(IAC);
+		request += char(SE);
+		desc.pending_output.clear();
+		EXPECT_EQ(msdp::handle_conversation(&desc, request.data(), request.size()), request.size());
+		return desc.pending_output;
 	}
 
 	std::string Request(const std::string &id) {
@@ -424,6 +443,113 @@ class MSDP_CharacterView : public MSDP_Targets {
 		EXPECT_EQ(Find(row.token), mob) << row.token;
 	}
 };
+
+TEST_F(MSDP_CharacterView, DescriptionIsACommandAndCannotBeSubscribedOrReplayed) {
+	first->player_data.description = "Светлая полоса на спине.";
+	const auto rows = Snapshot();
+	ASSERT_EQ(rows.size(), 2u);
+	const auto id = rows.front().token.substr(1);
+	EXPECT_NE(Command("LIST", "COMMANDS").find("CHARACTER_VIEW"), std::string::npos);
+	const auto variables = Command("LIST", "REPORTABLE_VARIABLES");
+	EXPECT_NE(variables.find("ROOM_VIEW"), std::string::npos);
+	EXPECT_EQ(variables.find("CHARACTER_VIEW"), std::string::npos);
+	EXPECT_TRUE(Command("REPORT", "CHARACTER_VIEW").empty());
+	EXPECT_FALSE(desc.msdp_subscribed("CHARACTER_VIEW"));
+	const auto reply = Command("CHARACTER_VIEW", id);
+	const auto pos = reply.find("\1CHARACTER_VIEW\2");
+	ASSERT_NE(pos, std::string::npos);
+	EXPECT_EQ(reply.find("\1CHARACTER_VIEW\2", pos + 1), std::string::npos);
+	EXPECT_NE(reply.find("\1STATUS\2OK"), std::string::npos);
+	EXPECT_NE(reply.find("\1ID\2" + id + "\1"), std::string::npos);
+	EXPECT_NE(reply.find("\1FULL_DESCRIPTION\2Светлая полоса на спине."), std::string::npos);
+	EXPECT_TRUE(Command("SEND", "CHARACTER_VIEW").empty());
+	EXPECT_TRUE(Command("SEND", "ROOM_EVENT").empty());
+	EXPECT_NE(Command("REPORT", "ROOM_VIEW").find("CHARACTERS"), std::string::npos);
+	EXPECT_TRUE(desc.msdp_subscribed("ROOM_VIEW"));
+	EXPECT_TRUE(Command("UNREPORT", "ROOM_VIEW").empty());
+	EXPECT_FALSE(desc.msdp_subscribed("ROOM_VIEW"));
+}
+
+TEST_F(MSDP_CharacterView, InvalidRequestAndDepartedTargetNeverExposeDescription) {
+	first->player_data.description = "Шрам над глазом.";
+	const auto rows = Snapshot();
+	ASSERT_EQ(rows.size(), 2u);
+	const auto id = rows.front().token.substr(1);
+	const auto invalid = Command("CHARACTER_VIEW", "\5\2" + id + "\6");
+	EXPECT_NE(invalid.find("INVALID_ID"), std::string::npos);
+	EXPECT_EQ(invalid.find("FULL_DESCRIPTION"), std::string::npos);
+	EXPECT_NE(Command("CHARACTER_VIEW", id).find("Шрам над глазом."), std::string::npos);
+	world[room]->people.remove(first.get());
+	first->in_room = kNowhere;
+	const auto gone = Command("CHARACTER_VIEW", id);
+	EXPECT_NE(gone.find("UNAVAILABLE"), std::string::npos);
+	EXPECT_EQ(gone.find("FULL_DESCRIPTION"), std::string::npos);
+	EXPECT_EQ(gone.find("NAME"), std::string::npos);
+	EXPECT_EQ(Find(rows[0].token), nullptr);
+	EXPECT_EQ(Find(rows[1].token), second.get());
+	viewer->desc = nullptr;
+	EXPECT_TRUE(Command("CHARACTER_VIEW", id).empty());
+	viewer->desc = &desc;
+}
+
+TEST_F(MSDP_CharacterView, WireRequestsShareTheLimitAcrossRoomResubscriptions) {
+	const auto rows = Snapshot();
+	ASSERT_EQ(rows.size(), 2u);
+	const auto id = rows.front().token.substr(1);
+	for (int attempt = 0; attempt < 4; ++attempt) {
+		EXPECT_NE(Command("CHARACTER_VIEW", id).find("STATUS\2OK"), std::string::npos);
+	}
+	Command("REPORT", "ROOM_VIEW");
+	Command("UNREPORT", "ROOM_VIEW");
+	const auto limited = Command("CHARACTER_VIEW", id);
+	EXPECT_NE(limited.find("RATE_LIMITED"), std::string::npos);
+	EXPECT_EQ(limited.find("FULL_DESCRIPTION"), std::string::npos);
+	EXPECT_TRUE(Command("CHARACTER_VIEW", id).empty());
+}
+
+TEST_F(MSDP_CharacterView, RoomEventsRetireTheExactActorEvenIfNowHidden) {
+	first->set_uid(2000101);
+	second->set_uid(2000102);
+	Command("REPORT", "ROOM_EVENT");
+	const auto rows = Snapshot();
+	ASSERT_EQ(rows.size(), 2u);
+	const auto actor = "\1ACTOR_ID\2" + rows[0].token.substr(1) + "\1";
+	desc.pending_output.clear();
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, first.get());
+	EXPECT_NE(desc.pending_output.find("TYPE\2LEAVE" + actor), std::string::npos);
+	EXPECT_EQ(Find(rows[0].token), nullptr);
+	EXPECT_EQ(Find(rows[1].token), second.get());
+	desc.pending_output.clear();
+	msdp::NotifyRoom(msdp::RoomEvent::kEnter, first.get());
+	EXPECT_NE(desc.pending_output.find("TYPE\2ENTER" + actor), std::string::npos);
+	EXPECT_EQ(Find(rows[0].token), first.get());
+	desc.pending_output.clear();
+	AFF_FLAGS(first.get()).set(EAffect::kInvisible);
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, first.get());
+	msdp::NotifyRoom(msdp::RoomEvent::kEnter, first.get());
+	EXPECT_TRUE(desc.pending_output.empty());
+	AFF_FLAGS(first.get()).unset(EAffect::kInvisible);
+	EXPECT_EQ(Find(rows[0].token), nullptr);
+	EXPECT_EQ(Find(rows[1].token), second.get());
+}
+
+TEST_F(MSDP_CharacterView, LocalIdsDoNotSearchGlobalRegistriesOrAnotherRoom) {
+	const auto rows = Snapshot();
+	ASSERT_EQ(rows.size(), 2u);
+	using target_resolver::Scope;
+	target_resolver::Query query;
+	query.name = rows.back().token;
+	query.scopes = {Scope::kWorld, Scope::kOnlinePcs, Scope::kRnum};
+	EXPECT_TRUE(target_resolver::ResolveChars(viewer.get(), query).empty());
+	EXPECT_EQ(target_resolver::ResolveChar(viewer.get(), query), nullptr);
+	query.scopes.push_back(Scope::kRoom);
+	EXPECT_EQ(target_resolver::ResolveChar(viewer.get(), query), second.get());
+	world[room]->people.remove(second.get());
+	second->in_room = kNowhere;
+	EXPECT_TRUE(target_resolver::ResolveChars(viewer.get(), query).empty());
+	EXPECT_EQ(target_resolver::FindCharInWorld(viewer.get(), *query.name), nullptr);
+	EXPECT_EQ(Find("волк"), first.get());
+}
 
 TEST_F(MSDP_CharacterView, FullDescriptionKeepsLinesAndRemovesColorAndProtocolMarkers) {
 	first->player_data.description = "&GСерый мех.&n\r\nНа ухе\1шрам.\r\n";
@@ -485,7 +611,8 @@ TEST(MSDP_CharacterViewRate, SlidingSecondIsIndependentPerConnection) {
 	using Limit = msdp::CharacterViewLimit;
 	using Decision = Limit::Decision;
 	using namespace std::chrono_literals;
-	Limit first, second;
+	Limit first;
+	Limit second;
 	const Limit::Clock::time_point start{};
 	for (int i = 0; i < 4; ++i) {
 		EXPECT_EQ(first.consume(start + i * 100ms), Decision::kAllow);
@@ -610,6 +737,53 @@ TEST_F(MSDP_CharacterView, IdsRemainUsableWithUnusualAliases) {
 	EXPECT_EQ(Find(rows[1].token), second.get());
 }
 
+TEST_F(MSDP_CharacterView, DefaultAppearanceAtHeightAndWeightBoundaries) {
+	struct Example {
+		EGender sex;
+		ubyte height;
+		ubyte weight;
+		const char *appearance;
+	};
+	const Example examples[] = {
+		{EGender::kFemale, 151, 140, "маленькая плотная дамочка"},
+		{EGender::kFemale, 151, 125, "маленькая женщина"},
+		{EGender::kFemale, 151, 124, "миниатюрная дамочка"},
+		{EGender::kFemale, 152, 145, "невысокая плотная мадам"},
+		{EGender::kFemale, 159, 130, "невысокая женщина"},
+		{EGender::kFemale, 159, 129, "изящная леди"},
+		{EGender::kFemale, 160, 145, "среднего роста женщина"},
+		{EGender::kFemale, 165, 144, "среднего роста изящная красавица"},
+		{EGender::kFemale, 166, 150, "высокая дородная баба"},
+		{EGender::kFemale, 175, 135, "высокая стройная женщина"},
+		{EGender::kFemale, 175, 134, "высокая изящная женщина"},
+		{EGender::kFemale, 176, 155, "очень высокая крупная дама"},
+		{EGender::kFemale, 176, 140, "очень высокая стройная женщина"},
+		{EGender::kFemale, 176, 139, "очень высокая худощавая женщина"},
+		{EGender::kMale, 165, 170, "маленький, похожий на колобок, мужчина"},
+		{EGender::kMale, 165, 150, "маленький плотный мужчина"},
+		{EGender::kMale, 165, 149, "маленький плюгавенький мужичонка"},
+		{EGender::kMale, 166, 175, "невысокий коренастый крепыш"},
+		{EGender::kMale, 175, 160, "невысокий крепкий мужчина"},
+		{EGender::kMale, 175, 159, "невысокий худощавый мужчина"},
+		{EGender::kMale, 176, 180, "среднего роста коренастый мужчина"},
+		{EGender::kMale, 185, 165, "среднего роста крепкий мужчина"},
+		{EGender::kMale, 185, 164, "среднего роста худощавый мужчина"},
+		{EGender::kMale, 186, 185, "высокий крупный мужчина"},
+		{EGender::kMale, 195, 170, "высокий стройный мужчина"},
+		{EGender::kMale, 195, 169, "длинный, худощавый мужчина"},
+		{EGender::kMale, 196, 190, "огромный мужик"},
+		{EGender::kMale, 196, 180, "очень высокий, крупный амбал"},
+		{EGender::kMale, 196, 179, "длиннющий, похожий на жердь мужчина"}
+	};
+	for (const auto &example : examples) {
+		SCOPED_TRACE(example.appearance);
+		viewer->set_sex(example.sex);
+		viewer->set_height(example.height);
+		viewer->set_weight(example.weight);
+		EXPECT_EQ(sight::CharacterDescription(viewer.get()), std::string("Это ") + example.appearance + ".\r\n");
+	}
+}
+
 TEST_F(MSDP_CharacterView, PlayerAndNpcsShareOrdinalOrder) {
 	DescriptorData other;
 	auto player = std::make_shared<CharData>();
@@ -624,7 +798,20 @@ TEST_F(MSDP_CharacterView, PlayerAndNpcsShareOrdinalOrder) {
 	if (rows.size() == 3u) {
 		EXPECT_EQ(rows[0].type, "PLAYER");
 		const auto id = rows[0].token.substr(1);
-		EXPECT_NE(Request(id).find("\1FULL_DESCRIPTION\2Это "), std::string::npos);
+		player->set_sex(EGender::kFemale);
+		player->set_height(151);
+		player->set_weight(125);
+		// Осмотр отправляет сообщение обоим игрокам.
+		for (auto *connection : {&desc, &other}) {
+			connection->output = connection->small_outbuf;
+			connection->bufspace = kSmallBufsize - 1;
+			connection->bufptr = 0;
+			*connection->output = '\0';
+		}
+		auto target = rows[0].token;
+		sight::look_at_target(viewer.get(), target.data(), kScmdLook);
+		EXPECT_NE(std::string(desc.output).find("Это маленькая женщина."), std::string::npos);
+		EXPECT_NE(Command("CHARACTER_VIEW", id).find("\1FULL_DESCRIPTION\2Это маленькая женщина."), std::string::npos);
 		player->player_data.description = "На щеке шрам.\r\n";
 		EXPECT_NE(Request(id).find("\1FULL_DESCRIPTION\2На щеке шрам."), std::string::npos);
 		EXPECT_EQ(Find("2.!волк!"), first.get());
