@@ -15,6 +15,7 @@
 #include "utils/utils_string.h"
 
 #include "engine/network/msdp/msdp_view_ids.h"
+#include "engine/network/msdp/msdp_trade.h"
 
 #include <string>
 
@@ -123,6 +124,7 @@ struct DescriptorData {
 	bool msdp_enabled() const { return m_msdp_support; }
 	msdp::CharacterViewLimit msdp_character_view_limit;
 	mutable msdp::ViewIds msdp_view_ids;
+	msdp::TradeViews msdp_trade;
 
 	void string_to_client_encoding(const char *in_str, char *out_str) const;
 	auto get_character() const { return original ? original : character; }

@@ -8,6 +8,7 @@
 
 #include <fmt/format.h>
 
+#include "administration/privilege.h"
 #include "engine/entities/char_data.h"
 #include "utils/utils_string.h"
 #include "gameplay/core/experience.h"
@@ -32,7 +33,7 @@ void DoAdvance(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 
-	if (GetRealLevel(ch) <= GetRealLevel(victim) && !ch->IsFlagged(EPrf::kCoderinfo)) {
+	if (privilege::GodLevel(ch) <= privilege::GodLevel(victim) && !ch->IsFlagged(EPrf::kCoderinfo)) {
 		SendMsgToChar("Нелогично.\r\n", ch);
 		return;
 	}

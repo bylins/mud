@@ -73,7 +73,7 @@ void DoKill(CharData *ch, char *argument, int cmd, int subcmd) {
 		SendMsgToChar("Вы мазохист... :(\r\n", ch);
 		return;
 	};
-	if (privilege::IsImpl(vict) || vict->IsFlagged(EPrf::kCoderinfo)) {
+	if ((privilege::IsImpl(vict) || vict->IsFlagged(EPrf::kCoderinfo)) && !privilege::IsOwner(ch)) {
 		SendMsgToChar("А если он вас чайником долбанет? Думай, Господи, думай!\r\n", ch);
 	} else {
 		act("Вы обратили $N3 в прах! Взглядом! Одним!", false, ch, 0, vict, kToChar);

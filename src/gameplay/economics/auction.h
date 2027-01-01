@@ -11,6 +11,8 @@
 #ifndef AUCTION_HPP_
 #define AUCTION_HPP_
 
+#include "trade_offer.h"
+
 extern const int kAuctionPulses;
 
 class ObjData; // to avoid inclusion of obj.hpp
@@ -27,6 +29,7 @@ struct AuctionItem {
 	CharData *prefect;
 	int cost;
 	int tact;
+	trade::OfferKey offer = 0;
 };
 
 // Auction functions  ***************************************************

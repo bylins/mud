@@ -8,6 +8,7 @@ const std::string ROOM_EVENT = "ROOM_EVENT";
 const std::string CHARACTER_VIEW = "CHARACTER_VIEW";
 const std::string CONTAINER_VIEW = "CONTAINER_VIEW";
 const std::string INVENTORY_VIEW = "INVENTORY_VIEW";
+const std::string TRADE_VIEW = "TRADE_VIEW";
 const std::string EXPERIENCE = "EXPERIENCE";
 const std::string GOLD = "GOLD";
 const std::string LEVEL = "LEVEL";

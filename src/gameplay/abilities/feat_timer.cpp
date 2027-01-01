@@ -77,6 +77,18 @@ int FeatTimer::ChargesLeft(int remorts, int hours_left) const {
 	return std::max(0, delay * charges - std::max(0, hours_left)) / delay;
 }
 
+int FeatTimer::NextChargeIn(int remorts, int hours_left) const {
+	if (!has_base || hours_left <= 0) {
+		return 0;
+	}
+	const int missing = charges - ChargesLeft(remorts, hours_left);
+	if (missing <= 0) {
+		return 0;
+	}
+	// The timer holds `missing` delays at most; all of them but the next one's are still ahead.
+	return hours_left - CalcDelay(remorts) * (missing - 1);
+}
+
 std::string FeatTimer::Describe() const {
 	if (!has_base) {
 		return "set in code";

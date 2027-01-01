@@ -437,7 +437,7 @@ int ShopList(CharData *ch, void *me, char *rest) {
 	}
 	std::string buffer = rest, buffer2;
 	GetOneParam(buffer, buffer2);
-	shop->print_shop_list(ch, buffer2, GET_MOB_VNUM(keeper));
+	shop->print_shop_list(ch, buffer2, keeper);
 	return 1;
 }
 
@@ -447,7 +447,7 @@ int ShopFilter(CharData *ch, void *me, char *rest) {
 	if (!shop) {
 		return 1;
 	}
-	shop->filter_shop_list(ch, rest, GET_MOB_VNUM(keeper));
+	shop->filter_shop_list(ch, rest, keeper);
 	return 1;
 }
 
