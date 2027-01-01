@@ -470,7 +470,7 @@ TEST_F(MSDP_ObjectTargets, ExplicitSendRepliesOnceWithAndWithoutSubscription) {
 TEST_F(MSDP_ObjectTargets, ManualInspectionUsesRoomIdAndClearsMissingContainer) {
 	auto *chest = Make("ларь", EObjType::kContainer);
 	chest->set_short_description("ларь");
-	chest->set_val(1, 0);
+	chest->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 	ASSERT_TRUE(PlaceObjToRoom(chest, player->in_room));
 	auto *item = Make("кубок");
 	item->set_short_description("кубок");
@@ -502,7 +502,7 @@ TEST_F(MSDP_ObjectTargets, InspectingAnotherBagKeepsOnlySubscribedContentsAvaila
 	knife->set_short_description("нож");
 	PlaceObjIntoObj(knife, bag);
 	auto *other = Make("мешок", EObjType::kContainer);
-	other->set_val(1, 0);
+	other->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 	PlaceObjToInventory(other, player.get());
 	desc.msdp_support(true);
 	desc.msdp_add_report_variable(msdp::constants::CONTAINER_VIEW);
@@ -527,7 +527,7 @@ TEST_F(MSDP_ObjectTargets, TransferOnlyRefreshesTheTwoAffectedBags) {
 	auto *other = Make("мешок", EObjType::kContainer);
 	auto *spare = Make("запас", EObjType::kContainer);
 	for (auto *container : {other, spare}) {
-		container->set_val(1, 0);
+		container->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 		PlaceObjToInventory(container, player.get());
 	}
 	auto *knife = Make("нож");
@@ -611,7 +611,7 @@ TEST_F(MSDP_ObjectTargets, LeavingWorldForgetsBagsAndLoginRefreshesThem) {
 
 TEST_F(MSDP_ObjectTargets, BlindnessHidesDeeplyNestedItemsUntilVisibleAgain) {
 	auto *inner = Make("кошель", EObjType::kContainer);
-	inner->set_val(1, 0);
+	inner->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
 	PlaceObjIntoObj(inner, bag);
 	auto *item = Make("слиток");
 	item->set_short_description("слиток");
@@ -805,12 +805,12 @@ TEST_F(MSDP_ObjectTargets, RoomIdentifiesInteractiveObjectsAndContainerStates) {
 	}
 	auto *chest = objects.back().get();
 	EXPECT_NE(view.find("CONTAINER_STATE\2OPEN\1"), std::string::npos);
-	chest->set_val(1, EContainerFlag::kShutted);
+	chest->SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kShutted);
 	EXPECT_NE(RoomSnapshot().find("CONTAINER_STATE\2CLOSED\1"), std::string::npos);
-	chest->set_val(1, EContainerFlag::kLockedUp);
+	chest->SetValue(ObjVal::EValueKey::kContainerFlags, EContainerFlag::kLockedUp);
 	EXPECT_NE(RoomSnapshot().find("CONTAINER_STATE\2LOCKED\1"), std::string::npos);
 	auto *corpse = Make("труп", EObjType::kContainer);
-	corpse->set_val(3, ObjData::CORPSE_INDICATOR);
+	corpse->SetValue(ObjVal::EValueKey::kCorpse, ObjData::CORPSE_INDICATOR);
 	corpse->set_description("Здесь лежит труп.");
 	PlaceObjToRoom(corpse, player->in_room);
 	EXPECT_NE(RoomSnapshot().find("TYPE\2CORPSE\1"), std::string::npos);
@@ -885,12 +885,12 @@ TEST_F(MSDP_ObjectTargets, OpenByIdSelectsOnlyOneOfTwoContainers) {
 	auto *other = Make("сундук", EObjType::kContainer);
 	PlaceObjToInventory(other, player.get());
 	const int closed = EContainerFlag::kCloseable | EContainerFlag::kShutted;
-	bag->set_val(1, closed);
-	other->set_val(1, closed);
+	bag->SetValue(ObjVal::EValueKey::kContainerFlags, closed);
+	other->SetValue(ObjVal::EValueKey::kContainerFlags, closed);
 	auto args = Target(bag, Scope::kInventory);
 	do_gen_door(player.get(), args.data(), 0, kScmdOpen);
-	EXPECT_EQ(GET_OBJ_VAL(bag, 1), EContainerFlag::kCloseable);
-	EXPECT_EQ(GET_OBJ_VAL(other, 1), closed);
+	EXPECT_EQ(bag->GetValue(ObjVal::EValueKey::kContainerFlags), EContainerFlag::kCloseable);
+	EXPECT_EQ(other->GetValue(ObjVal::EValueKey::kContainerFlags), closed);
 }
 
 TEST_F(MSDP_ObjectTargets, InventoryIdDoesNotEnableWorldOrPrototypeLookup) {
