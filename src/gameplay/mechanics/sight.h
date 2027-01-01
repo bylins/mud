@@ -24,7 +24,7 @@ namespace sight {
 const int EXIT_SHOW_WALL = (1 << 0);
 const int EXIT_SHOW_LOOKING = (1 << 1);
 void look_at_room(CharData *ch, int ignore_brief);
-// The same text and visibility rules as look_at_room, without sending output.
+// Соблюдаем правила видимости обычного осмотра комнаты, но не выводим текст игроку.
 std::string RoomDescription(CharData *ch);
 std::string CharacterDescription(CharData *target);
 std::string HealthDescription(CharData *target);

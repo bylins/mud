@@ -552,7 +552,7 @@ bool look_at_target(CharData *ch, char *arg, int subcmd) {
 	return false;
 }
 
-// Appearance only. Inspecting equipment and triggering look actions require an explicit command.
+// Здесь нужна только внешность. Снаряжение и действия при осмотре оставляем команде игрока.
 std::string CharacterDescription(CharData *i) {
 	if (!i->player_data.description.empty() || i->IsNpc()) {
 		return i->player_data.description;
@@ -1831,8 +1831,8 @@ bool UsesLongDescription(CharData *i) {
 		&& !mount::IsHorse(i);
 }
 
-// Only effects represented by ListOneChar and ShowAffectAuras. CanSeeAffect
-// alone is not a visibility whitelist: it does not exclude private buffs.
+// Показываем только эффекты, видимые при осмотре комнаты.
+// Одна проверка CanSeeAffect пропустила бы и скрытые усиления.
 std::vector<std::string> VisibleCharacterAffects(CharData *viewer, CharData *target) {
 	std::vector<std::string> result;
 	auto add = [&](EAffect affect, const char *name) {
