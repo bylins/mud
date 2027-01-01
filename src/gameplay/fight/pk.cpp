@@ -1192,7 +1192,8 @@ void UpdatePkLogs(CharData *ch, CharData *victim) {
 			&& !ch->get_master()->IsNpc()))
 		&& NORENTABLE(victim)
 		&& !ROOM_FLAGGED(victim->in_room, ERoomFlag::kArena)) {
-		mudlog(kill_log, BRF, kLvlImplementator, SYSLOG, false);
+		// Та же строка уже ушла богам выше; пометка отличает уведомление о ПК от обычной смерти.
+		mudlog("PK: " + kill_log, BRF, kLvlImplementator, SYSLOG, false);
 		if (ch->IsNpc()
 			&& (AFF_FLAGGED(ch, EAffect::kCharmed) || mount::IsHorse(ch))
 			&& ch->has_master()
