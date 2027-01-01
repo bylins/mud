@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "utils/logger.h"
 #include "utils/utils_string.h"   // utils::Split, utils::Trim
 
 namespace privilege {
@@ -28,6 +29,18 @@ EGodTier TierFromSection(const char *tag) {
 	if (!std::strcmp(tag, "immortals")) return EGodTier::kImmortal;
 	if (!std::strcmp(tag, "demigods")) return EGodTier::kDemigod;
 	return EGodTier::kNone;
+}
+
+const char *SectionFromTier(EGodTier tier) {
+	switch (tier) {
+		case EGodTier::kOwner: return "owner";
+		case EGodTier::kImplementator: return "implementators";
+		case EGodTier::kGreatGod: return "great_gods";
+		case EGodTier::kGod: return "gods";
+		case EGodTier::kImmortal: return "immortals";
+		case EGodTier::kDemigod: return "demigods";
+		default: return "?";
+	}
 }
 
 std::string Lower(std::string s) {
@@ -93,8 +106,25 @@ void PrivilegeDb::AddGroup(const std::string &id, const std::string &raw_command
 	groups_[id] = raw_commands;
 }
 
+// Один uid в двух секциях: раньше молча побеждала последняя запись в файле, и бог из
+// <implementators> с группами становился пустым иммом из <immortals>. Теперь остается старший тир,
+// а о повторе громко сообщаем, чтобы лишнюю запись убрали.
 void PrivilegeDb::AddEntry(GodEntry entry) {
-	entries_[entry.uid] = std::move(entry);
+	const auto it = entries_.find(entry.uid);
+	if (it == entries_.end()) {
+		entries_.emplace(entry.uid, std::move(entry));
+		return;
+	}
+	const bool replace = entry.tier < it->second.tier;
+	const GodEntry &kept = replace ? entry : it->second;
+	const GodEntry &dropped = replace ? it->second : entry;
+	err_log("privilege.xml: %s (uid %ld) встречается дважды, в <%s> и <%s>. Действует <%s>, запись в <%s> "
+			"не учитывается -- уберите ее.",
+			entry.name.c_str(), entry.uid, SectionFromTier(it->second.tier), SectionFromTier(entry.tier),
+			SectionFromTier(kept.tier), SectionFromTier(dropped.tier));
+	if (replace) {
+		it->second = std::move(entry);
+	}
 }
 
 const GodEntry *PrivilegeDb::FindByUid(long uid) const {
