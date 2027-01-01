@@ -12,7 +12,6 @@
 #include "gameplay/core/game_limits.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/magic/spells_info.h"
-#include "gameplay/mechanics/magic_item.h"
 #include "gameplay/skills/skills.h"
 
 #include <algorithm>
@@ -59,42 +58,55 @@ struct Snapshot
 	}
 };
 
-struct Subscription
+struct BookCache
 {
-	CharacterViewLimit requests;
 	Snapshot last;
 	Clock::time_point sent;
 	std::uint64_t revision = 0;
 	int encoding = -1;
 };
 
+struct Subscription
+{
+	CharacterViewLimit requests;
+	BookCache cache;
+};
+
 void ReadSkills(CharData* ch, Snapshot& book)
 {
-	for (const auto& feat : MUD::Class(ch->GetClass()).feats)
+	const auto& feats = MUD::Class(ch->GetClass()).feats;
+	for (const auto& feat : feats)
 	{
 		const auto id = feat.GetId();
-		if (ch->HaveFeat(id) && !MUD::Feat(id).IsInvalid())
+		if (!ch->HaveFeat(id))
 		{
-			auto& row = book.Add("FEAT", to_underlying(id), MUD::Feat(id).GetCName());
-			row.reason = CanUseFeat(ch, id) ? "NONE" : "REQUIREMENTS";
-			const auto* timer = MUD::Feat(id).GetTimer();
-			if (timer && timer->charges > 1)
+			continue;
+		}
+		const auto& info = MUD::Feat(id);
+		if (info.IsInvalid())
+		{
+			continue;
+		}
+		auto& row = book.Add("FEAT", to_underlying(id), info.GetCName());
+		row.reason = CanUseFeat(ch, id) ? "NONE" : "REQUIREMENTS";
+		const auto* timer = info.GetTimer();
+		if (timer && timer->charges > 1)
+		{
+			row.charges = FeatChargesLeft(ch, id);
+			if (!row.charges)
 			{
-				row.charges = FeatChargesLeft(ch, id);
-				if (!row.charges)
-				{
-					row.reason = "NO_CHARGES";
-				}
-			}
-			else if (MUD::Feat(id).IsTimed() && IsTimedByFeat(ch, id) > 0)
-			{
-				row.reason = "COOLDOWN";
+				row.reason = "NO_CHARGES";
 			}
 		}
+		else if (info.IsTimed() && IsTimedByFeat(ch, id) > 0)
+		{
+			row.reason = "COOLDOWN";
+		}
 	}
+	const bool show_hidden = privilege::IsImmortal(ch);
 	for (const auto& skill : MUD::Skills())
 	{
-		if (skill.IsInvalid() || (skill.IsFlagged(ESkillFlag::kHidden) && !privilege::IsImmortal(ch)))
+		if (skill.IsInvalid() || (!show_hidden && skill.IsFlagged(ESkillFlag::kHidden)))
 		{
 			continue;
 		}
@@ -165,7 +177,8 @@ std::string_view BlockCode(SpellBlock block)
 
 void ReadSpells(CharData* ch, Snapshot& book)
 {
-	if (!IS_MANA_CASTER(ch) && ch->GetPosition() >= EPosition::kRest)
+	const bool mana_caster = IS_MANA_CASTER(ch);
+	if (!mana_caster && ch->GetPosition() >= EPosition::kRest)
 	{
 		ReadMemory(ch, book);
 		for (const auto& [id, count] : book.queue)
@@ -185,12 +198,12 @@ void ReadSpells(CharData* ch, Snapshot& book)
 		{
 			OccupySlots(ch, book, id, GET_SPELL_MEM(ch, id));
 		}
-		if (!ListedSpell(ch, id, false) || (IS_MANA_CASTER(ch) && !HasRunesForSpell(ch, id)))
+		if (GetSpellListing(ch, id, false) == SpellListing::kHidden)
 		{
 			continue;
 		}
 		auto& row = book.Add("SPELL", to_underlying(id), spell.GetCName());
-		if (!IS_MANA_CASTER(ch))
+		if (!mana_caster)
 		{
 			const auto& info = MUD::Class(ch->GetClass()).spells[id];
 			row.circle = info.GetMinRemort() > remort::GetRealRemort(ch) ? kMaxMemoryCircle : info.GetCircle();
@@ -220,25 +233,27 @@ Table Identity(const Key& key)
 	return row;
 }
 
-const Entry* FindEntry(const Snapshot& book, const Key& key)
-{
-	const auto it = std::lower_bound(book.rows.begin(), book.rows.end(), key, [](const auto& row, const Key& target)
-	{
-		return row.first < target;
-	});
-	return it != book.rows.end() && it->first == key ? &it->second : nullptr;
-}
-
 void WriteRows(DescriptorData* d, const Table& table, const Snapshot& book, const Snapshot& last, bool full)
 {
 	auto entries = std::make_shared<ArrayValue>();
 	auto removed = std::make_shared<ArrayValue>();
+	// Оба снимка упорядочены по KIND и ID. Сравниваем их за один проход.
+	auto old = full ? last.rows.end() : last.rows.begin();
 	for (const auto& [key, entry] : book.rows)
 	{
-		const auto* old = full ? nullptr : FindEntry(last, key);
-		if (old && *old == entry)
+		while (old != last.rows.end() && old->first < key)
 		{
-			continue;
+			removed->add(Identity(old->first));
+			++old;
+		}
+		if (old != last.rows.end() && old->first == key)
+		{
+			const auto& previous = old->second;
+			++old;
+			if (previous == entry)
+			{
+				continue;
+			}
 		}
 		auto row = Identity(key);
 		Field(row, "NAME", ViewText(d, entry.name));
@@ -265,15 +280,9 @@ void WriteRows(DescriptorData* d, const Table& table, const Snapshot& book, cons
 		}
 		entries->add(row);
 	}
-	if (!full)
+	for (; old != last.rows.end(); ++old)
 	{
-		for (const auto& item : last.rows)
-		{
-			if (!FindEntry(book, item.first))
-			{
-				removed->add(Identity(item.first));
-			}
-		}
+		removed->add(Identity(old->first));
 	}
 	table->add(std::make_shared<Variable>("ENTRIES", entries));
 	table->add(std::make_shared<Variable>("REMOVED", removed));
@@ -312,28 +321,29 @@ void WriteSlots(const Table& table, const Snapshot& book)
 }
 
 // Клиент ведёт отсчёт сам. Уточняем время, когда прогноз разошёлся с игрой.
-bool QueueChanged(const Snapshot& now, const Subscription& sub, Clock::time_point time)
+bool QueueChanged(const Snapshot& now, const BookCache& cache, Clock::time_point time)
 {
-	const auto& last = sub.last;
+	const auto& last = cache.last;
 	if (now.queue != last.queue || now.paused != last.paused || now.memory != last.memory)
 	{
 		return true;
 	}
-	const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(time - sub.sent).count();
+	const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(time - cache.sent).count();
 	const int tolerance = now.seconds >= 6000 ? 60 : 3;
 	return now.seconds >= 0 && std::abs(now.seconds - std::max<std::int64_t>(0, last.seconds - elapsed)) > tolerance;
 }
 
 void Publish(DescriptorData* d, const std::string& name, Subscription& sub, bool requested)
 {
+	auto& cache = sub.cache;
 	const auto time = Clock::now();
-	const bool full = requested || sub.encoding != d->keytable;
+	const bool full = requested || cache.encoding != d->keytable;
 	if (full && sub.requests.consume(time) != CharacterViewLimit::Decision::kAllow)
 	{
 		return;
 	}
 	Snapshot book;
-	book.rows.reserve(sub.last.rows.size());
+	book.rows.reserve(cache.last.rows.size());
 	auto* ch = d->character.get();
 	if (ch->GetPosition() >= EPosition::kSleep)
 	{
@@ -346,18 +356,18 @@ void Publish(DescriptorData* d, const std::string& name, Subscription& sub, bool
 			ReadSkills(ch, book);
 		}
 	}
-	const bool queue_changed = QueueChanged(book, sub, time);
-	const bool slots_changed = book.free_slots != sub.last.free_slots;
-	const bool changed = !sub.revision || queue_changed || slots_changed || book.rows != sub.last.rows;
+	const bool queue_changed = QueueChanged(book, cache, time);
+	const bool slots_changed = book.free_slots != cache.last.free_slots;
+	const bool changed = !cache.revision || queue_changed || slots_changed || book.rows != cache.last.rows;
 	if (!full && !changed)
 	{
 		return;
 	}
 	auto table = std::make_shared<TableValue>();
-	const auto revision = sub.revision + changed;
+	const auto revision = cache.revision + changed;
 	Field(table, "REV", std::to_string(revision));
 	Field(table, "FULL", full ? "1" : "0");
-	WriteRows(d, table, book, sub.last, full);
+	WriteRows(d, table, book, cache.last, full);
 	if (name == kSpellbook)
 	{
 		Field(table, "MEMORY", book.memory ? "1" : "0");
@@ -365,7 +375,7 @@ void Publish(DescriptorData* d, const std::string& name, Subscription& sub, bool
 		{
 			WriteQueue(table, book);
 		}
-		if (book.memory && (full || slots_changed || !sub.last.memory))
+		if (book.memory && (full || slots_changed || !cache.last.memory))
 		{
 			WriteSlots(table, book);
 		}
@@ -373,15 +383,15 @@ void Publish(DescriptorData* d, const std::string& name, Subscription& sub, bool
 	DeliverBook(d, name, table);
 	if (full || queue_changed)
 	{
-		sub.sent = time;
+		cache.sent = time;
 	}
 	else
 	{
-		book.seconds = sub.last.seconds;
+		book.seconds = cache.last.seconds;
 	}
-	sub.last = std::move(book);
-	sub.revision = revision;
-	sub.encoding = d->msdp_subscribed(name) ? d->keytable : -1;
+	cache.last = std::move(book);
+	cache.revision = revision;
+	cache.encoding = d->msdp_subscribed(name) ? d->keytable : -1;
 }
 }  // namespace books
 
@@ -392,9 +402,20 @@ struct BookState
 	books::Subscription skills;
 };
 
-bool IsBook(const std::string& name)
+bool IsBook(const std::string& name) noexcept
 {
 	return name == kSpellbook || name == kSkills;
+}
+
+// Снимки относятся к персонажу, а лимиты запросов действуют до разрыва соединения.
+void ResetBooks(DescriptorData* d)
+{
+	if (d->msdp_books)
+	{
+		d->msdp_books->owner.reset();
+		d->msdp_books->spells.cache = {};
+		d->msdp_books->skills.cache = {};
+	}
 }
 
 static bool PrepareBooks(DescriptorData* d)
@@ -403,14 +424,22 @@ static bool PrepareBooks(DescriptorData* d)
 	if (!d->msdp_enabled() || d->state != EConState::kPlaying || !ch || ch->IsNpc() || ch->desc != d
 		|| ch->in_room <= kNowhere || ch->in_room >= static_cast<RoomRnum>(world.size()) || !world[ch->in_room])
 	{
-		d->msdp_books.reset();
+		ResetBooks(d);
 		return false;
 	}
-	if (!d->msdp_books || d->msdp_books->owner.lock() != ch)
+	if (!d->msdp_books)
 	{
 		d->msdp_books = std::make_shared<BookState>();
-		d->msdp_books->owner = ch;
 	}
+	else if (d->msdp_books->owner.lock() == ch)
+	{
+		return true;
+	}
+	else
+	{
+		ResetBooks(d);
+	}
+	d->msdp_books->owner = ch;
 	return true;
 }
 
@@ -422,7 +451,7 @@ void UpdateBooks(DescriptorData* d)
 	{
 		if (d->state != EConState::kPlaying || !d->character)
 		{
-			d->msdp_books.reset();
+			ResetBooks(d);
 		}
 		return;
 	}
@@ -465,7 +494,7 @@ void ForgetBook(DescriptorData* d, const std::string& name)
 	if (d->msdp_books)
 	{
 		auto& sub = name == kSpellbook ? d->msdp_books->spells : d->msdp_books->skills;
-		sub.encoding = -1;
+		sub.cache.encoding = -1;
 	}
 }
 }  // namespace msdp

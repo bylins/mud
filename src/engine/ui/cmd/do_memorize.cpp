@@ -1,4 +1,5 @@
 #include "do_memorize.h"
+#include "utils/native_text.h"
 #include "administration/privilege.h"
 
 #include <string>
@@ -45,11 +46,13 @@ void do_memorize(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		return;
 	}
 	std::string option(argument);
-	utils::TrimLeft(option);
+	utils::Trim(option);
+	native_text::to_lower(option);
 	if (option == "очередь" || option == "queue")
 	{
-		std::string out = ch->mem_queue.Empty() ? "Вы ничего не запоминаете.\r\n" : "Порядок заучивания:\r\n";
-		for (const auto& [id, count] : MemorizationOrder(ch))
+		const auto order = MemorizationOrder(ch);
+		std::string out = order.empty() ? "Вы ничего не запоминаете.\r\n" : "Порядок заучивания:\r\n";
+		for (const auto& [id, count] : order)
 		{
 			out += fmt::format("[{:>2}] {}\r\n", count, MUD::Spell(id).GetCName());
 		}

@@ -153,7 +153,7 @@ DescriptorData::DescriptorData() : bad_pws(0),
 void DescriptorData::msdp_support(bool on) {
 	log("INFO: MSDP support enabled for client %s.\n", host);
 	m_msdp_support = on;
-	msdp_books.reset();
+	msdp::ResetBooks(this);
 	msdp_last_combat.clear();
 	msdp_last_group.clear();
 	msdp_trade = {};

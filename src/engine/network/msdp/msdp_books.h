@@ -10,7 +10,8 @@ class TableValue;
 inline const std::string kSpellbook = "SPELLBOOK";
 inline const std::string kSkills = "SKILLS";
 
-bool IsBook(const std::string& name);
+bool IsBook(const std::string& name) noexcept;
+void ResetBooks(DescriptorData* d);
 void UpdateBooks(DescriptorData* d);
 void UpdateBooksForPulse(DescriptorData* first, int pulse);
 void SendBook(DescriptorData* d, const std::string& name);

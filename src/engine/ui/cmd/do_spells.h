@@ -6,7 +6,8 @@ enum class ESpell;
 
 enum class SpellBlock { kNone, kPosition, kSilence, kNoCasts };
 SpellBlock VisibleSpellBlock(CharData* ch, ESpell id);
-bool ListedSpell(CharData* ch, ESpell spell_id, bool all);
+enum class SpellListing { kHidden, kVisible, kMissingRunes };
+SpellListing GetSpellListing(CharData* ch, ESpell spell_id, bool all);
 
 void DoSpells(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/);
 void DisplaySpells(CharData *ch, CharData *vict, bool all);
