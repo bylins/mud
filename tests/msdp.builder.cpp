@@ -1,6 +1,11 @@
 #include <gtest/gtest.h>
 
 #include "engine/db/db.h"
+#include "engine/core/comm.h"
+#include "engine/core/iosystem.h"
+#if defined(HAVE_ZLIB)
+#include <zlib.h>
+#endif
 #include "engine/db/world_characters.h"
 #include "engine/entities/zone.h"
 #include "engine/entities/char_player.h"
@@ -531,6 +536,139 @@ TEST_F(MSDP_Events, LongDescriptionDoesNotDiscloseHiddenActivity) {
 	EXPECT_NE(wire.find("Ворожея шепчет"), std::string::npos);
 	EXPECT_NE(wire.find("ACTIVITY\2\1"), std::string::npos);
 }
+
+TEST_F(MSDP_Events, TextAndEventsStayInOrderAndSnoopGetsOneCopy)
+{
+	Command("REPORT", "GAME_EVENT");
+	Command("REPORT", "COMBAT_EVENT");
+	DescriptorData observer;
+	observer.output = observer.small_outbuf;
+	observer.bufspace = kSmallBufsize - 1;
+	descriptor.snoop_by = &observer;
+	descriptor.has_prompt = 1;
+	SendMsgToChar("&GЗаголовок&n\r\n", viewer.get());
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Описание\r\n");
+	SendMsgToChar("Выходы\r\n", viewer.get());
+	msdp::SendGame(viewer.get(), msdp::Category::kCombat, "Первый удар\r\n");
+	descriptor.snoop_by = nullptr;
+
+	const auto& wire = descriptor.pending_output;
+	const auto title = wire.find("Заголовок");
+	const auto description = wire.find("Описание");
+	const auto exits = wire.find("Выходы");
+	const auto hit = wire.find("Первый удар");
+	ASSERT_NE(hit, std::string::npos);
+	EXPECT_LT(title, description);
+	EXPECT_LT(description, exits);
+	EXPECT_LT(exits, hit);
+	EXPECT_TRUE(wire.starts_with("\r\n"));
+	EXPECT_EQ(wire.find("&G"), std::string::npos);
+	EXPECT_NE(wire.find("COMBAT_EVENT", hit), std::string::npos);
+	EXPECT_EQ(descriptor.has_prompt, 0);
+	EXPECT_STREQ(descriptor.output, "");
+	EXPECT_STREQ(observer.output, "% &GЗаголовок&n\r\n%%% Описание\r\n%%% Выходы\r\n%%% Первый удар\r\n%%");
+}
+
+TEST_F(MSDP_Events, OnlyEventsDoNotRequestAnotherPrompt)
+{
+	Command("REPORT", "GAME_EVENT");
+	descriptor.has_prompt = 1;
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Реплика");
+	EXPECT_EQ(iosystem::ChooseOutputPass(descriptor.has_prompt != 0, *descriptor.output != '\0',
+		descriptor.HasOutputTail()), iosystem::EOutputPass::kTailOnly);
+	EXPECT_EQ(descriptor.pending_output.find("Реплика"), descriptor.pending_output.rfind("Реплика"));
+	EXPECT_NE(descriptor.pending_output.find("Реплика"), std::string::npos);
+}
+
+TEST_F(MSDP_Events, OverflowBeforeEventIsReportedInOrder)
+{
+	Command("REPORT", "GAME_EVENT");
+	// Даже если первая же строка не поместилась, предупреждение должно прийти до события.
+	descriptor.bufptr = static_cast<size_t>(~0ull);
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Описание");
+	const auto& wire = descriptor.pending_output;
+	ASSERT_NE(wire.find("Описание"), std::string::npos);
+	EXPECT_LT(wire.find("***ПЕРЕПОЛНЕНИЕ***"), wire.find("Описание"));
+	EXPECT_EQ(descriptor.bufptr, 0u);
+	SendMsgToChar("Выходы", viewer.get());
+	EXPECT_STREQ(descriptor.output, "Выходы");
+}
+
+#if defined(HAVE_ZLIB)
+TEST_F(MSDP_Events, DisconnectDuringFlushKeepsOneCompressedCopy)
+{
+	Command("REPORT", "GAME_EVENT");
+	descriptor.descriptor = static_cast<socket_t>(-1);
+	descriptor.mccp_version = 1;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	const auto marker = descriptor.pending_output;
+	EXPECT_EQ(marker, "\xff\xfa\x55\xfb\xf0");
+	viewer->SetFlag(EPrf::kCompact);
+	viewer->SetFlag(EPrf::kGoAhead);
+	SendMsgToChar("Начало\r\n", viewer.get());
+	msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Описание");
+	SendMsgToChar("Конец", viewer.get());
+
+	const auto previous = iosystem::PendingOutputTotal();
+	descriptor.next = descriptor_list;
+	descriptor_list = &descriptor;
+	EXPECT_EQ(iosystem::PendingOutputTotal(), previous + marker.size() + descriptor.mccp_output.size());
+	descriptor_list = descriptor.next;
+	descriptor.next = nullptr;
+
+	// Сокет уже закрыт. В очереди остаются байты сжатого потока, повторно сжимать их нельзя.
+	EXPECT_EQ(iosystem::process_output(&descriptor), -1);
+	EXPECT_TRUE(descriptor.mccp_output.empty());
+	EXPECT_STREQ(descriptor.output, "");
+	const auto& wire = descriptor.pending_output;
+	EXPECT_TRUE(wire.ends_with(std::string("\0\0\xff\xff", 4)));
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 0);
+	const auto bytes = wire.substr(marker.size());
+	std::string unpacked(kMaxSockBuf, '\0');
+	uLongf size = static_cast<uLongf>(unpacked.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(unpacked.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	unpacked.resize(size);
+	const auto event = unpacked.find("Описание");
+	ASSERT_NE(event, std::string::npos);
+	EXPECT_LT(unpacked.find("Начало"), event);
+	const auto last = unpacked.find("Конец\r\n");
+	ASSERT_NE(last, std::string::npos);
+	EXPECT_LT(event, last);
+	EXPECT_EQ(event, unpacked.rfind("Описание"));
+	EXPECT_TRUE(unpacked.ends_with("\xff\xf9"));
+	EXPECT_EQ(unpacked.find("\xff\xf9"), unpacked.size() - 2);
+}
+
+TEST_F(MSDP_Events, CompressionEndsAfterQueuedPackets)
+{
+	Command("REPORT", "GAME_EVENT");
+	descriptor.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	const std::string marker = "\xff\xfa\x56\xff\xf0";
+	EXPECT_EQ(descriptor.pending_output, marker);
+	descriptor.pending_output.clear();
+	const std::string line(kSmallBufsize + 1, 'a');
+	SendMsgToChar(line, viewer.get());
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Первая");
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Вторая");
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_TRUE(descriptor.HasOutputTail());
+	EXPECT_EQ(descriptor.output, descriptor.small_outbuf);
+	const auto expected = descriptor.mccp_output;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 0);
+	ASSERT_TRUE(descriptor.mccp_output.empty());
+	EXPECT_TRUE(expected.starts_with(line));
+	ASSERT_NE(expected.find("Вторая"), std::string::npos);
+	EXPECT_LT(expected.find("Первая"), expected.find("Вторая"));
+	std::string unpacked(expected.size(), '\0');
+	uLongf size = static_cast<uLongf>(unpacked.size());
+	const auto& bytes = descriptor.pending_output;
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(unpacked.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	EXPECT_EQ(unpacked, expected);
+}
+#endif
 
 TEST_F(MSDP_Events, RepeatedMessagesKeepOrderAndCannotBeReplayed) {
 	const auto list = Command("LIST", "REPORTABLE_VARIABLES");

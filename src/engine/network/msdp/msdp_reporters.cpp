@@ -1,5 +1,6 @@
 #include "engine/network/msdp/msdp_notifications.h"
 #include "msdp_reporters.h"
+#include "engine/core/iosystem.h"
 #include "engine/core/comm.h"
 #include "msdp_senders.h"
 #include "msdp_trade.h"
@@ -604,6 +605,7 @@ void SendGame(const CharData *recipient, Category category, const char *text, Ch
 		}
 	}
 
+	iosystem::PrepareGameEvent(d, text);
 	// Обе подписки получают один номер сообщения. Нумеруем только доставки этому игроку.
 	const auto event_id = std::to_string(++d->msdp_event_id);
 	const auto body = EventText(d, text);

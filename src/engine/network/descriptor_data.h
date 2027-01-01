@@ -168,6 +168,12 @@ struct DescriptorData {
 	// первыми, когда сокет снова готов. При включённом MCCP тут лежат УЖЕ СЖАТЫЕ байты --
 	// пересжать их нельзя, поток deflate продолжается с того места, где остановился.
 	std::string pending_output;
+	// До конца такта копим текст и пакеты MSDP вместе, чтобы сжать их за один проход.
+	std::string mccp_output;
+	bool HasOutputTail() const
+	{
+		return !pending_output.empty() || !mccp_output.empty();
+	}
 	struct iosystem::TextBlocksQueue input;            // q of unprocessed input     //
 
 	std::shared_ptr<CharData> character;    // linked to char       //

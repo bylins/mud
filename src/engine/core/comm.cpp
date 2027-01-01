@@ -1457,7 +1457,7 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 			continue;
 		if (events[i].events & EPOLLOUT) {
 			switch (iosystem::ChooseOutputPass(d->has_prompt, *(d->output) != '\0',
-											   !d->pending_output.empty())) {
+											   d->HasOutputTail())) {
 				case iosystem::EOutputPass::kFull:
 					if (iosystem::process_output(d) < 0) // сокет умер
 						close_socket(d, false, epoll, events, n);
@@ -1488,7 +1488,7 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 		if (FD_ISSET(d->descriptor, &output_set))
 		{
 			switch (iosystem::ChooseOutputPass(d->has_prompt, *(d->output) != '\0',
-											   !d->pending_output.empty()))
+											   d->HasOutputTail()))
 			{
 				case iosystem::EOutputPass::kFull:
 					if (iosystem::process_output(d) < 0)

@@ -6,6 +6,10 @@
 #include "engine/network/telnet.h"
 #include "engine/structs/structs.h"
 
+#if defined(HAVE_ZLIB)
+#include <zlib.h>
+#endif
+
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -161,3 +165,60 @@ TEST(OutputTail, WhatTheSocketDidNotTakeStaysInOrder) {
 	ASSERT_EQ(lump.size(), received.size());
 	EXPECT_TRUE(lump == received);
 }
+
+TEST(OutputTail, TextAndMsdpShareOneOutputPass)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	const auto report = MsdpReport();
+	iosystem::write_to_output("before", &d);
+	iosystem::PrepareGameEvent(&d, "event");
+	ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, report.data(), report.size()));
+	iosystem::write_to_output("after", &d);
+	EXPECT_TRUE(sockets.Drain().empty());
+	ASSERT_GT(iosystem::process_output(&d), 0);
+	EXPECT_EQ(sockets.Drain(), "\r\nbefore" + report + "after");
+	EXPECT_FALSE(d.HasOutputTail());
+}
+
+#if defined(HAVE_ZLIB)
+TEST(OutputTail, OneMccpFlushForInterleavedTextAndEvents)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	d.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&d), 1);
+	const auto report = MsdpReport();
+	for (int n = 0; n < 2; ++n)
+	{
+		iosystem::write_to_output("line", &d);
+		iosystem::PrepareGameEvent(&d, "event");
+		ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, report.data(), report.size()));
+	}
+	iosystem::write_to_output("last", &d);
+	ASSERT_GT(iosystem::process_output(&d), 0);
+	const auto first = sockets.Drain();
+	const std::string marker = "\xff\xfa\x56\xff\xf0";
+	const std::string flush("\0\0\xff\xff", 4);
+	ASSERT_TRUE(first.starts_with(marker));
+	EXPECT_TRUE(first.ends_with(flush));
+	EXPECT_EQ(first.find(flush), first.size() - flush.size());
+	ASSERT_TRUE(iosystem::write_to_descriptor_with_options(&d, report.data(), report.size()));
+	EXPECT_TRUE(d.HasOutputTail());
+	ASSERT_EQ(iosystem::FlushOutputTail(&d), 0);
+	const auto second = sockets.Drain();
+	EXPECT_TRUE(second.ends_with(flush));
+	EXPECT_FALSE(d.HasOutputTail());
+	ASSERT_EQ(iosystem::toggle_compression(&d), 0);
+	ASSERT_EQ(iosystem::FlushOutputTail(&d), 0);
+	const auto compressed = first.substr(marker.size()) + second + sockets.Drain();
+	const auto expected = "\r\nline" + report + "line" + report + "last" + report;
+	std::string received(expected.size(), '\0');
+	uLongf size = static_cast<uLongf>(received.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(received.data()), &size,
+		reinterpret_cast<const Bytef*>(compressed.data()), static_cast<uLong>(compressed.size())), Z_OK);
+	EXPECT_EQ(received, expected);
+}
+#endif
