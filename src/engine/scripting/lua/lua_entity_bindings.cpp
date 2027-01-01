@@ -1394,8 +1394,7 @@ bool CharAttack(LuaRuntimeContext runtime, const LuaEntityHandle &handle, const 
 			return false;
 		}
 		victim = TryToFindProtector(victim, ch);
-		stop_fighting(ch, 2);
-		SetFighting(ch, victim);
+		SwitchEnemy(ch, victim);
 		SetWait(ch, 2, true);
 		return true;
 	}

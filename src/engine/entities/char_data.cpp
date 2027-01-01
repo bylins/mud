@@ -459,10 +459,18 @@ void CharData::SetEnemy(CharData *enemy) {
 	if (fight_targets_.enemy) {
 		msdp::NotifyRoom(msdp::RoomEvent::kCombatEnd, this, fight_targets_.enemy);
 	}
+	if (enemy && !fight_targets_.enemy && !fight_targets_.switching)
+	{
+		++fight_targets_.fight_id;
+	}
 	fight_targets_.enemy = enemy;
 	if (enemy) {
 		fight_targets_.enemy_since = ++enemy_order;
 		msdp::NotifyRoom(msdp::RoomEvent::kCombatStart, this, enemy);
+	}
+	if (!fight_targets_.switching)
+	{
+		msdp_report(msdp::constants::COMBAT_STATE);
 	}
 }
 

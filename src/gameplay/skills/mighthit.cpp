@@ -45,8 +45,7 @@ void GoMighthit(CharData *ch, CharData *victim) {
 	} else {
 		act("Вы попытаетесь нанести богатырский удар по $N2.", false, ch, nullptr, victim, kToChar);
 		if (ch->GetEnemy() != victim) {
-			stop_fighting(ch, 2);
-			SetFighting(ch, victim);
+			SwitchEnemy(ch, victim);
 			SetSkillCooldownInFight(ch, ESkill::kGlobalCooldown, 2);
 			//set_wait(ch, 2, true);
 		}

@@ -220,8 +220,7 @@ void do_mkill(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Trigger
 			return;
 		}
 		victim = TryToFindProtector(victim, ch);
-		stop_fighting(ch, 2);
-		SetFighting(ch, victim);
+		SwitchEnemy(ch, victim);
 		SetWait(ch, 2, true);
 		return;
 	}
