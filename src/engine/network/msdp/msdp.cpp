@@ -64,6 +64,7 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::ROOM_VIEW),
 		std::make_shared<StringValue>(constants::ROOM_EVENT),
 		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
+		std::make_shared<StringValue>(constants::INVENTORY_VIEW),
 		std::make_shared<StringValue>(constants::EXPERIENCE),
 		std::make_shared<StringValue>(constants::GOLD),
 		std::make_shared<StringValue>(constants::LEVEL),
@@ -106,6 +107,7 @@ const ReporterFactory::handlers_t &ReporterFactory::handlers() {
 															   std::bind(RoomReporter::create, std::placeholders::_1)
 														   },
 														   {constants::ROOM_VIEW, RoomViewReporter::create},
+														   {constants::INVENTORY_VIEW, InventoryViewReporter::create},
 														   {constants::EXPERIENCE, std::bind(ExperienceReporter::create,
 																							 std::placeholders::_1)},
 														   {constants::GOLD,

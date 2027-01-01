@@ -9,6 +9,7 @@
 #include "utils/grammar/cases.h"            // grammar::ItemName / ECase
 #include "engine/core/comm.h"
 #include "engine/core/obj_handler.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "engine/ui/modify.h"
 #include "engine/ui/interpreter.h"           // CMD_IS / cmd_info
 #include "engine/olc/vedun/vedun.h"          // vedun::IsBeingEdited (don't clobber a live edit)
@@ -328,7 +329,9 @@ int RuneStoneObjSpec(CharData *ch, void *me, int cmd, char *argument) {
 	auto *obj = static_cast<ObjData *>(me);
 	char target[kMaxInputLength];
 	one_argument(argument, target);
-	if (!*target || !isname(target, obj->get_aliases())) {
+	if (!*target || (msdp::IsViewTarget(ch, target)
+		? !msdp::MatchesViewTarget(ch, obj, target)
+		: !isname(target, obj->get_aliases()))) {
 		return 0;
 	}
 	return MUD::Runestones().ViewRunestone(ch) ? 1 : 0;

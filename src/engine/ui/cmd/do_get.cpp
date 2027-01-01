@@ -7,6 +7,7 @@
 #include "gameplay/fight/pk.h"
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/mechanics/auto_bag.h"
 #include "engine/ui/cmd/do_get.h"
@@ -241,7 +242,8 @@ int perform_get_from_room(CharData *ch, ObjData *obj, const char *target) {
 
 static void get_from_room(CharData *ch, const ItemSelection &request, const char *target) {
 	const auto room = ch->in_room;
-	if (request.mode == kFindIndiv && sight::find_exdesc(request.name.c_str(), world[room]->ex_description)) {
+	if (request.mode == kFindIndiv && !msdp::IsViewTarget(ch, request.name)
+		&& sight::find_exdesc(request.name.c_str(), world[room]->ex_description)) {
 		SendMsgToChar("Вы не можете это взять.\r\n", ch);
 		return;
 	}
@@ -323,6 +325,10 @@ void do_get(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			where_bits = EFind::kObjEquip;
 
 		cont_dotmode = ParseAllPrefix(thecont);
+		if (cont_dotmode != kFindIndiv && (msdp::IsViewTarget(ch, thecont) || msdp::IsViewTarget(ch, request.name))) {
+			SendMsgToChar("Укажите один контейнер.\r\n", ch);
+			return;
+		}
 		if (cont_dotmode == kFindIndiv) {
 			mode = generic_find(thecont, where_bits, ch, &tmp_char, &cont);
 			if (!cont) {

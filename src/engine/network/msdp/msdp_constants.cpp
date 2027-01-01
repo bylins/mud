@@ -6,6 +6,7 @@ const std::string ROOM = "ROOM";
 const std::string ROOM_VIEW = "ROOM_VIEW";
 const std::string ROOM_EVENT = "ROOM_EVENT";
 const std::string CONTAINER_VIEW = "CONTAINER_VIEW";
+const std::string INVENTORY_VIEW = "INVENTORY_VIEW";
 const std::string EXPERIENCE = "EXPERIENCE";
 const std::string GOLD = "GOLD";
 const std::string LEVEL = "LEVEL";

@@ -12,6 +12,7 @@
 #include "engine/db/world_objects.h"
 #include "engine/core/comm.h"
 #include "engine/network/descriptor_data.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
 #include "engine/entities/room_data.h"
@@ -28,6 +29,14 @@
 /*
 	2. Добавить возможность сформировать список группы без учета комнаты.
 */
+
+namespace {
+bool MatchesLocalObject(CharData *ch, ObjData *obj, const char *word, bool extra = false) {
+	if (msdp::IsViewTarget(ch, word)) return msdp::MatchesViewTarget(ch, obj, word);
+	return isname(word, obj->get_aliases()) || CHECK_CUSTOM_LABEL(word, obj, ch)
+		|| (extra && sight::find_exdesc(word, obj->get_ex_description()));
+}
+}  // namespace
 
 namespace target_resolver {
 
@@ -183,6 +192,12 @@ bool MatchesName(ObjData *cand, const std::string &name) {
 	return isname(name.c_str(), cand->get_aliases().c_str());
 }
 
+template <class T>
+bool MatchesTarget(CharData *viewer, T *candidate, const std::string &name) {
+	return msdp::IsViewTarget(viewer, name) ? msdp::MatchesViewTarget(viewer, candidate, name)
+									: MatchesName(candidate, name);
+}
+
 // issue #4163: имя игрока может указывать и на самого игрока, и на его ведомого НПС -- двойник
 // носит имя владельца прямо в алиасах (clone_cascade.cpp: "двойник <имя_род> <ИМЯ>"), а isname
 // сравнивает по началу слова, так что совпадает и родительный падеж. Кого отдать, раньше решала
@@ -271,7 +286,7 @@ void CollectChars(CharData *searcher, const Query &q,
 		if (ord.done) return;
 		if (!cand || cand->purged()) return;
 		if (q.visible_only && !sight::CanSee(searcher, cand)) return;
-		if (name_filter && !MatchesName(cand, *name_filter)) return;
+		if (name_filter && !MatchesTarget(searcher, cand, *name_filter)) return;
 		if (q.char_predicate && !q.char_predicate(cand)) return;
 		// Ordinal: skip the first ord.target-1 matches when `single` is set;
 		// for multi mode, take everything.
@@ -287,6 +302,10 @@ void CollectChars(CharData *searcher, const Query &q,
 
 	for (const Scope scope : q.scopes) {
 		if (ord.done) return;
+		if (name_filter && msdp::IsViewTarget(searcher, *name_filter)
+			&& (scope == Scope::kWorld || scope == Scope::kOnlinePcs || scope == Scope::kRnum)) {
+			continue;
+		}
 		switch (scope) {
 			case Scope::kSelf:
 				consider(searcher);
@@ -352,7 +371,7 @@ void ConsiderObjOne(ObjData *cand, const Query &q,
 	if (ord.done) return;
 	if (!cand) return;
 	if (q.visible_only && searcher && !sight::CanSeeObj(searcher, cand)) return;
-	if (name_filter && !MatchesName(cand, *name_filter)) return;
+	if (name_filter && !MatchesTarget(searcher, cand, *name_filter)) return;
 	if (q.obj_predicate && !q.obj_predicate(cand)) return;
 	if (q.single) {
 		if (++ord.seen != ord.target) return;
@@ -382,6 +401,10 @@ void CollectObjs(CharData *searcher, const Query &q,
 
 	for (const Scope scope : q.scopes) {
 		if (ord.done) return;
+		if (name_filter && msdp::IsViewTarget(searcher, *name_filter)
+			&& (scope == Scope::kWorld || scope == Scope::kOnlinePcs || scope == Scope::kRnum)) {
+			continue;
+		}
 		switch (scope) {
 			case Scope::kSelf:
 				// Objs have no "self" -- skip.
@@ -436,9 +459,12 @@ void CollectObjs(CharData *searcher, const Query &q,
 // Shared helper: ordinal-parses the q.name once, returns the stripped name
 // (or std::nullopt if no name filter was set) and the requested ordinal.
 namespace {
-std::pair<std::optional<std::string>, int> NameAndOrdinal(const Query &q) {
+std::pair<std::optional<std::string>, int> NameAndOrdinal(const CharData *searcher, const Query &q) {
 	if (!q.name) return {std::nullopt, 1};
 	Ordinal o = ParseOrdinal(*q.name);
+	if (o.raw != *q.name && msdp::IsViewTarget(searcher, o.raw)) {
+		return {"@0", 0};  // Never reinterpret an ordinal as an exact ID.
+	}
 	return {o.raw, o.n};
 }
 }  // namespace
@@ -450,17 +476,19 @@ CharData *ResolveChar(CharData *searcher, const Query &q) {
 	std::vector<CharData *> matches;
 	Query qs = q;
 	qs.single = true;
-	auto [name, ordinal] = NameAndOrdinal(qs);
+	auto [name, ordinal] = NameAndOrdinal(searcher, qs);
 	OrdinalState ord{ordinal};
 	CollectChars(searcher, qs, name, ord, matches);
-	return matches.empty() ? nullptr : PreferMasterOfPet(matches.front(), name);
+	if (matches.empty()) return nullptr;
+	if (name && msdp::IsViewTarget(searcher, *name)) return matches.front();
+	return PreferMasterOfPet(matches.front(), name);
 }
 
 ObjData *ResolveObj(CharData *searcher, const Query &q) {
 	std::vector<ObjData *> matches;
 	Query qs = q;
 	qs.single = true;
-	auto [name, ordinal] = NameAndOrdinal(qs);
+	auto [name, ordinal] = NameAndOrdinal(searcher, qs);
 	OrdinalState ord{ordinal};
 	CollectObjs(searcher, qs, name, ord, matches);
 	return matches.empty() ? nullptr : matches.front();
@@ -483,7 +511,7 @@ std::vector<CharData *> ResolveChars(CharData *searcher, const Query &q) {
 	std::vector<CharData *> matches;
 	Query qm = q;
 	qm.single = false;
-	auto [name, ordinal] = NameAndOrdinal(qm);
+	auto [name, ordinal] = NameAndOrdinal(searcher, qm);
 	OrdinalState ord{ordinal};
 	CollectChars(searcher, qm, name, ord, matches);
 	return matches;
@@ -493,7 +521,7 @@ std::vector<ObjData *> ResolveObjs(CharData *searcher, const Query &q) {
 	std::vector<ObjData *> matches;
 	Query qm = q;
 	qm.single = false;
-	auto [name, ordinal] = NameAndOrdinal(qm);
+	auto [name, ordinal] = NameAndOrdinal(searcher, qm);
 	OrdinalState ord{ordinal};
 	CollectObjs(searcher, qm, name, ord, matches);
 	return matches;
@@ -807,14 +835,11 @@ int generic_find(const char *arg, Bitvector bitvector, CharData *ch, CharData **
 // Старый код закомментирован и подан в конце изменений.
 
 	strcpy(tmp, name);
-	if (!(number = get_number(&tmp)))
+	if (!(number = get_number(&tmp)) || (msdp::IsViewTarget(ch, tmp) && strcmp(tmp, name) != 0))
 		return 0;
 	if (IS_SET(bitvector, EFind::kObjInventory)) {
 		for (i = ch->carrying; i && (j <= number); i = i->get_next_content()) {
-			if (isname(tmp, i->get_aliases())
-				|| CHECK_CUSTOM_LABEL(tmp, i, ch)
-				|| (IS_SET(bitvector, EFind::kObjExtraDesc)
-					&& sight::find_exdesc(tmp, i->get_ex_description()))) {
+			if (MatchesLocalObject(ch, i, tmp, IS_SET(bitvector, EFind::kObjExtraDesc))) {
 				if (sight::CanSeeObj(ch, i)) {
 					if (++j == number) {
 						*tar_obj = i;
@@ -827,10 +852,7 @@ int generic_find(const char *arg, Bitvector bitvector, CharData *ch, CharData **
 	if (IS_SET(bitvector, EFind::kObjRoom)) {
 	for (auto i : world[ch->in_room]->contents) {
 		if (j > number) break;
-			if (isname(tmp, i->get_aliases())
-				|| CHECK_CUSTOM_LABEL(tmp, i, ch)
-				|| (IS_SET(bitvector, EFind::kObjExtraDesc)
-					&& sight::find_exdesc(tmp, i->get_ex_description()))) {
+			if (MatchesLocalObject(ch, i, tmp, IS_SET(bitvector, EFind::kObjExtraDesc))) {
 				if (sight::CanSeeObj(ch, i)) {
 					if (++j == number) {
 						*tar_obj = i;
@@ -843,10 +865,7 @@ int generic_find(const char *arg, Bitvector bitvector, CharData *ch, CharData **
 	if (IS_SET(bitvector, EFind::kObjEquip)) {
 		for (l = 0; l < EEquipPos::kNumEquipPos; l++) {
 			if (GET_EQ(ch, l) && sight::CanSeeObj(ch, GET_EQ(ch, l))) {
-				if (isname(tmp, GET_EQ(ch, l)->get_aliases())
-					|| CHECK_CUSTOM_LABEL(tmp, GET_EQ(ch, l), ch)
-					|| (IS_SET(bitvector, EFind::kObjExtraDesc)
-						&& sight::find_exdesc(tmp, GET_EQ(ch, l)->get_ex_description()))) {
+				if (MatchesLocalObject(ch, GET_EQ(ch, l), tmp, IS_SET(bitvector, EFind::kObjExtraDesc))) {
 					if (++j == number) {
 						*tar_obj = GET_EQ(ch, l);
 						return (EFind::kObjEquip);
@@ -1013,7 +1032,7 @@ ObjData *get_obj_in_list_vis(CharData *ch, const char *name, const ObjData::obj_
 	char *tmp = tmpname;
 
 	strcpy(tmp, name);
-	if (!(number = get_number(&tmp)))
+	if (!(number = get_number(&tmp)) || (msdp::IsViewTarget(ch, tmp) && strcmp(tmp, name) != 0))
 		return (nullptr);
 
 	//Запретим локейт 2. 3. n. стафин
@@ -1025,8 +1044,7 @@ ObjData *get_obj_in_list_vis(CharData *ch, const char *name, const ObjData::obj_
 		if (i->get_extracted_list()) {
 			continue;
 		}
-		if (isname(tmp, i->get_aliases())
-			|| CHECK_CUSTOM_LABEL(tmp, i, ch)) {
+		if (MatchesLocalObject(ch, i, tmp)) {
 			if (sight::CanSeeObj(ch, i)) {
 				// sprintf(buf,"Show obj %d %s %x ", number, i->name, i);
 				// SendMsgToChar(buf,ch);
@@ -1061,8 +1079,7 @@ ObjData *get_obj_vis_and_dec_num(CharData *ch,
 								 int &number) {
 	for (auto item = list; item != nullptr; item = item->get_next_content()) {
 		if (sight::CanSeeObj(ch, item)) {
-			if (isname(name, item->get_aliases())
-				|| CHECK_CUSTOM_LABEL(name, item, ch)) {
+			if (MatchesLocalObject(ch, item, name)) {
 				if (--number == 0) {
 					return item;
 				}
@@ -1080,8 +1097,7 @@ ObjData *get_obj_vis_and_dec_num(CharData *ch,
 								 int &number) {
 	for (auto item : list) {
 		if (sight::CanSeeObj(ch, item)) {
-			if (isname(name, item->get_aliases())
-				|| CHECK_CUSTOM_LABEL(name, item, ch)) {
+			if (MatchesLocalObject(ch, item, name)) {
 				if (--number == 0) {
 					return item;
 				}
@@ -1101,8 +1117,7 @@ ObjData *get_obj_vis_and_dec_num(CharData *ch,
 	for (auto i = 0; i < EEquipPos::kNumEquipPos; ++i) {
 		auto item = equip[i];
 		if (item && sight::CanSeeObj(ch, item)) {
-			if (isname(name, item->get_aliases())
-				|| CHECK_CUSTOM_LABEL(name, item, ch)) {
+			if (MatchesLocalObject(ch, item, name)) {
 				if (--number == 0) {
 					return item;
 				}
@@ -1120,14 +1135,13 @@ ObjData *get_object_in_equip_vis(CharData *ch, const char *arg, ObjData *equipme
 	char *tmp = tmpname;
 
 	strcpy(tmp, arg);
-	if (!(number = get_number(&tmp)))
+	if (!(number = get_number(&tmp)) || (msdp::IsViewTarget(ch, tmp) && strcmp(tmp, arg) != 0))
 		return (nullptr);
 
 	for ((*j) = 0, l = 0; (*j) < EEquipPos::kNumEquipPos; (*j)++) {
 		if (equipment[(*j)]) {
 			if (sight::CanSeeObj(ch, equipment[(*j)])) {
-				if (isname(tmp, equipment[(*j)]->get_aliases())
-					|| CHECK_CUSTOM_LABEL(tmp, equipment[(*j)], ch)) {
+				if (MatchesLocalObject(ch, equipment[(*j)], tmp)) {
 					if (++l == number) {
 						return equipment[(*j)];
 					}

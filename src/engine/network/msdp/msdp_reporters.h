@@ -46,6 +46,13 @@ class RoomViewReporter : public DescriptorBasedReporter {
 	static shared_ptr create(const DescriptorData *descriptor) { return std::make_shared<RoomViewReporter>(descriptor); }
 };
 
+class InventoryViewReporter : public DescriptorBasedReporter {
+ public:
+	using DescriptorBasedReporter::DescriptorBasedReporter;
+	void get(Variable::shared_ptr &response) override;
+	static shared_ptr create(const DescriptorData *descriptor) { return std::make_shared<InventoryViewReporter>(descriptor); }
+};
+
 class GoldReporter : public DescriptorBasedReporter {
  public:
 	GoldReporter(const DescriptorData *descriptor) : DescriptorBasedReporter(descriptor) {}
