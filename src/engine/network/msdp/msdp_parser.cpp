@@ -161,7 +161,8 @@ void ArrayValue::add(const shared_ptr &value) {
 }
 
 inline bool is_stop_byte(const char c) {
-	return c == char(IAC) || c == MSDP_ARRAY_CLOSE || c == MSDP_TABLE_CLOSE;
+	return c == char(IAC) || c == MSDP_VAR || c == MSDP_VAL
+		|| c == MSDP_ARRAY_CLOSE || c == MSDP_TABLE_CLOSE;
 }
 
 size_t parse_value(const char *buffer, size_t length, Value::shared_ptr &value);
@@ -197,7 +198,7 @@ size_t parse_table(const char *buffer, size_t length, Value::shared_ptr &value) 
 	}
 
 	value = result;
-	return end - pos;
+	return pos - buffer + 1;
 }
 
 size_t parse_array(const char *buffer, size_t length, Value::shared_ptr &value) {
@@ -222,7 +223,8 @@ size_t parse_array(const char *buffer, size_t length, Value::shared_ptr &value) 
 			return 0;
 		}
 		array->add(v);
-		pos += item_length;
+		// Длина значения не включает маркер MSDP_VAL перед ним.
+		pos += 1 + item_length;
 	}
 
 	if (end == pos) {
@@ -230,7 +232,7 @@ size_t parse_array(const char *buffer, size_t length, Value::shared_ptr &value) 
 	}
 
 	value = result;
-	return end - pos;
+	return pos - buffer + 1;
 }
 
 size_t parse_string(const char *buffer, size_t length, Value::shared_ptr &value) {
@@ -298,6 +300,9 @@ size_t parse_variable(const char *buffer, const size_t length, Variable::shared_
 	auto name_end = name_begin;
 
 	while (name_end != end && MSDP_VAL != *name_end) {
+		if (is_stop_byte(*name_end)) {
+			return 0;
+		}
 		++name_end;
 	}
 	if (end == name_end) {
