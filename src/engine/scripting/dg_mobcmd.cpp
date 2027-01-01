@@ -839,14 +839,17 @@ void do_mtransform(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/, Tr
 	 	for (auto t_tmp : m->script->script_trig_list) {
 			if (t_tmp->get_rnum() != trig->get_rnum()) {
 				auto *t = new Trigger(*trig_index[t_tmp->get_rnum()]->proto);
-				ch->script->script_trig_list.add(t);
+				// Через add_trigger, а не прямо в список: так триггер попадает и в trigger_list.
+				// Мимо него OLC, вставляя новый триггер в индекс, не сдвигает этому rnum, и
+				// триггер начинает указывать на соседний прототип.
+				add_trigger(ch->script.get(), t, -1);
 			}
 		}
 		// продолжать работать будем по копии
 		auto *trig_copy = new Trigger(*trig_index[trig->get_rnum()]->proto);
 		GET_TRIG_DEPTH(trig_copy) = GET_TRIG_DEPTH(trig);
 		trig_copy->var_list = trig->var_list;
-		ch->script->script_trig_list.add(trig_copy);
+		add_trigger(ch->script.get(), trig_copy, -1);
 		character_list.update_random_trigger_mob(ch);
 		ch->script->global_vars = m->script->global_vars;
 		trig_copy->context = trig->context;

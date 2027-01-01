@@ -58,7 +58,6 @@
 #include "utils/utils_time.h"
 #include "gameplay/statistics/money_drop.h"
 #include "gameplay/core/game_limits.h"
-#include "utils/backtrace.h"
 #include "gameplay/mechanics/armor.h"
 #include "gameplay/classes/recalc_mob_params_by_vnum.h"
 #include "engine/observability/helpers.h"
@@ -6038,7 +6037,6 @@ int timed_script_driver(void *go, Trigger *trig, int type, int mode) {
 	}
 	if (trig->get_attach_type() != type) {
 		log("SCRIPTDRIVER: типы триггеров отличаются, триггер %d ", trig_index[trig->get_rnum()]->vnum);
-		debug::backtrace(runtime_config.logs(SYSLOG).handle());
 	}
 	if (!sc) {
 		log("SCRIPTDRIVER: SC отсутсвует триггер %d ", trig_index[trig->get_rnum()]->vnum);
