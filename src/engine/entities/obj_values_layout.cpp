@@ -385,6 +385,52 @@ OldSlots OldSlotsOf(const CObjectPrototype &proto) {
 	return slots;
 }
 
+OldSlots ItemOldSlots(const CObjectPrototype &obj) {
+	if (!WorldHasOldSlots(obj.get_type())) {
+		return {};
+	}
+	auto result = OldSlotsOf(obj);
+	if (obj.get_type() == EObjType::kFood) {
+		result[3].reset();
+	} else if (obj.get_type() == EObjType::kContainer) {
+		if (obj.HasValue(EKey::kCorpse)) {
+			result[2] = obj.GetValue(EKey::kCorpseMobVnum);
+			result[3] = obj.GetValue(EKey::kCorpse);
+		} else if (const auto owner = obj.FindValue(EKey::kPurseOwner)) {
+			result[3] = *owner;
+		}
+	} else if (obj.get_type() == EObjType::kMagicComponent) {
+		if (const auto mob = obj.FindValue(EKey::kComponentMobVnum)) {
+			result[3] = *mob;
+		}
+	}
+	return result;
+}
+
+bool WorldHasOldSlots(const EObjType type) {
+	switch (type) {
+		case EObjType::kPotion:
+		case EObjType::kScroll:
+		case EObjType::kWand:
+		case EObjType::kStaff:
+		case EObjType::kLiquidContainer:
+		case EObjType::kFountain:
+			return false;
+		default:
+			return true;
+	}
+}
+
+bool RepeatsKeys(const CObjectPrototype &obj, const std::array<int, kOldSlotCount> &values) {
+	const auto slots = ItemOldSlots(obj);
+	for (size_t slot = 0; slot < kOldSlotCount; ++slot) {
+		if (slots[slot].value_or(0) != values[slot]) {
+			return false;
+		}
+	}
+	return true;
+}
+
 void RestoreSlotKeys(CObjectPrototype &obj, const CObjectPrototype &proto) {
 	const auto *layout = FindLayout(obj.get_type());
 	if (!layout) {

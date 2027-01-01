@@ -84,6 +84,23 @@ SlotConversion ConvertOldSlots(CObjectPrototype &obj, const OldSlots &slots, con
 // another type than its prototype's left out the slots equal to the prototype's.
 [[nodiscard]] OldSlots OldSlotsOf(const CObjectPrototype &proto);
 
+// A way back to the engine before #4489 (until the old format is dropped). Next to the keys the
+// engine also writes the old slots made from them, and the old engine reads those. The readers here
+// skip such a copy: it only repeats the keys.
+//
+// The old slots of OBJ as the engine before #4489 kept them. Besides OldSlotsOf it knows the keys only
+// an item has: a corpse's mob and mark, a purse's owner, an im ingredient's source mob. nullopt -- that
+// engine had the slot in a key too, and a non-zero slot there would be migrated over the key: all four
+// of a potion, scroll, wand, staff, drink container or fountain, and food's val3 (poison, freshness).
+// An item record leaves such a slot out; a world writes 0.
+[[nodiscard]] OldSlots ItemOldSlots(const CObjectPrototype &obj);
+// Whether a world writes the values: list of TYPE. The engine before #4489 wrote none for the types it
+// kept wholly in keys: potions, scrolls, wands, staves, drink containers and fountains.
+[[nodiscard]] bool WorldHasOldSlots(EObjType type);
+// Whether VALUES (val0..val3 as a world file gives them) are only the copy made from OBJ's keys, so
+// there is nothing to convert. Call it once OBJ has its type and its extra_values or V lines.
+[[nodiscard]] bool RepeatsKeys(const CObjectPrototype &obj, const std::array<int, kOldSlotCount> &values);
+
 // The first key made from the old slots; the keys before it existed before #4489.
 constexpr ObjVal::EValueKey kFirstSlotKey = ObjVal::EValueKey::kBurnHours;
 // An item record from before #4489 kept its slots in ValN and only the older keys in its Vals block,

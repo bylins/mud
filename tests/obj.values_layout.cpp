@@ -391,12 +391,139 @@ TEST_F(ObjValuesItemFile, AnOldComponentKeepsItsClassAndItsMob) {
 
 	std::stringstream out;
 	write_one_object(out, component.get(), 0);
-	EXPECT_EQ(std::string::npos, out.str().find("Val3"));
+	// The copy for the engine before #4489 keeps the mob in Val3, as that engine wrote it.
+	EXPECT_NE(std::string::npos, out.str().find("Val3: 4242~"));
+	EXPECT_NE(std::string::npos, out.str().find("Keys:"));
 	const auto again = read(out.str());
 	ASSERT_TRUE(again);
 	EXPECT_EQ(20, again->GetValue(EKey::kComponentPower));
 	EXPECT_EQ(static_cast<int>(EIngredientClass::kJiv), again->GetValue(EKey::kComponentClass));
 	EXPECT_EQ(4242, again->GetValue(EKey::kComponentMobVnum));
+}
+
+// The record as the engine before #4489 sees it: without the Keys block it does not know.
+std::string WithoutKeys(const std::string &record) {
+	const auto begin = record.find("Keys:\n");
+	if (begin == std::string::npos) {
+		return record;
+	}
+	return record.substr(0, begin) + record.substr(record.find("~\n", begin) + 2);
+}
+
+// A way back to the engine before #4489: a record carries its values also in Val0..Val3 and a Vals
+// block of the older keys. Read without Keys, by the rules the old reader had, they give the same values.
+TEST_F(ObjValuesItemFile, TheOldFieldsAloneGiveTheSameValues) {
+	struct Case {
+		EObjType type;
+		size_t proto_slot;
+		int proto_value;
+		std::vector<std::pair<EKey, int>> item;
+	};
+	const std::vector<Case> cases = {
+		{EObjType::kWeapon, 1, 3, {{EKey::kDiceCount, 4}, {EKey::kDiceSides, 7}, {EKey::kAttackType, 2}}},
+		{EObjType::kLightSource, 2, 48, {{EKey::kBurnHours, -1}}},
+		{EObjType::kContainer, 0, 50, {{EKey::kContainerFlags, 5}, {EKey::kKeyVnum, 9501}}},
+		{EObjType::kFood, 0, 10, {{EKey::kFoodFullness, 3}, {EKey::kLiquidPoison, 5}, {EKey::kLiquidTimer, 40}}},
+		{EObjType::kLiquidContainer, 0, 20, {{EKey::kLiquidCurrent, 13}, {EKey::kLiquidPoison, 5}}},
+		{EObjType::kMagicIngredient, 1, 700, {{EKey::kIngredientDelay, 12}, {EKey::kIngredientLevel, 9},
+			{EKey::kIngredientUses, 2}}},
+		{EObjType::kPotion, 1, 28, {{EKey::kSpell1Num, 84}, {EKey::kMakerSkill, 120}, {EKey::kPotionPotency, 55}}},
+		{EObjType::kWand, 3, 28, {{EKey::kMaxCharges, 5}, {EKey::kCurCharges, 2}}},
+	};
+	for (const auto &c : cases) {
+		SetProto(c.type, c.proto_slot, c.proto_value);
+		const auto item = Read("#100711\n");
+		ASSERT_TRUE(item);
+		for (const auto &[key, value] : c.item) {
+			item->SetValue(key, value);
+		}
+		std::stringstream out;
+		write_one_object(out, item.get(), 0);
+		const auto old_record = WithoutKeys(out.str());
+		ASSERT_EQ(std::string::npos, old_record.find("Keys:")) << old_record;
+		const auto again = Read(old_record);
+		ASSERT_TRUE(again);
+		EXPECT_EQ(item->get_all_values(), again->get_all_values()) << "type " << c.type << ":\n" << out.str();
+	}
+}
+
+// Keys holds the values; the old fields next to it, before or after it, change nothing.
+TEST_F(ObjValuesItemFile, KeysBeatTheOldFieldsNextToThem) {
+	SetProto(EObjType::kContainer, 0, 50);
+	const auto chest = Read("#100711\nVal0: 99~\nVal1: 1~\nVals:\nLIQUID_TIMER 5\n~\n"
+		"Keys:\nCONTAINER_FLAGS 4\n~\nVals:\nLIQUID_TIMER 6\n~\nVal2: 9501~\n");
+	ASSERT_TRUE(chest);
+	EXPECT_EQ(4, chest->GetValue(EKey::kContainerFlags));
+	EXPECT_FALSE(chest->HasValue(EKey::kCarryWeight)) << "Keys is the whole set";
+	EXPECT_FALSE(chest->HasValue(EKey::kKeyVnum));
+	EXPECT_FALSE(chest->HasValue(EKey::kLiquidTimer));
+}
+
+// The old fields of an item keep what only an item has where the engine before #4489 kept it.
+TEST(ObjValuesLayout, ItemOldSlotsKeepTheItemOnlyKeys) {
+	const auto corpse = MakeObj(EObjType::kContainer);
+	corpse->SetValue(EKey::kCorpse, ObjData::CORPSE_INDICATOR);
+	corpse->SetValue(EKey::kCorpseMobVnum, 9001);
+	EXPECT_EQ((obj_values::OldSlots{0, 0, 9001, ObjData::CORPSE_INDICATOR}), obj_values::ItemOldSlots(*corpse));
+	corpse->SetValue(EKey::kCorpseMobVnum, -1);
+	EXPECT_EQ(-1, obj_values::ItemOldSlots(*corpse)[2]) << "a player's corpse";
+
+	const auto purse = MakeObj(EObjType::kContainer);
+	purse->SetValue(EKey::kContainerFlags, 5);
+	purse->SetValue(EKey::kPurseOwner, 77);
+	EXPECT_EQ((obj_values::OldSlots{0, 5, 0, 77}), obj_values::ItemOldSlots(*purse));
+
+	const auto component = MakeObj(EObjType::kMagicComponent);
+	component->SetValue(EKey::kComponentPower, 20);
+	component->SetValue(EKey::kComponentClass, 3);
+	component->SetValue(EKey::kComponentMobVnum, 4242);
+	EXPECT_EQ((obj_values::OldSlots{0, 20, 0, 4242}), obj_values::ItemOldSlots(*component));
+
+	const auto rune = MakeObj(EObjType::kMagicIngredient);
+	rune->SetValue(EKey::kIngredientDelay, 15);
+	rune->SetValue(EKey::kIngredientLevel, 8);
+	EXPECT_EQ(15 | (8 << 8), obj_values::ItemOldSlots(*rune)[0]);
+
+	// The engine before #4489 kept these in keys, and a non-zero slot there would be migrated over them:
+	// a poisoned drink's val3 1 would become poison 1 whatever its poison level.
+	const auto food = MakeObj(EObjType::kFood);
+	food->SetValue(EKey::kFoodFullness, 4);
+	food->SetValue(EKey::kLiquidPoison, 5);
+	EXPECT_EQ((obj_values::OldSlots{4, 0, 0, std::nullopt}), obj_values::ItemOldSlots(*food));
+	const auto flask = MakeObj(EObjType::kLiquidContainer);
+	flask->SetValue(EKey::kLiquidCapacity, 20);
+	flask->SetValue(EKey::kLiquidPoison, 5);
+	EXPECT_EQ(obj_values::OldSlots{}, obj_values::ItemOldSlots(*flask));
+}
+
+// A world's values: list that only repeats the keys is the copy for the engine before #4489 and is
+// not converted; a list that says anything else is old data.
+TEST(ObjValuesLayout, RepeatsKeysTellsTheCopyFromOldData) {
+	const auto light = MakeObj(EObjType::kLightSource);
+	light->SetValue(EKey::kBurnHours, -1);
+	EXPECT_TRUE(obj_values::RepeatsKeys(*light, {0, 0, -1, 0}));
+	EXPECT_FALSE(obj_values::RepeatsKeys(*light, {0, 0, 24, 0}));
+
+	const auto blank = MakeObj(EObjType::kLightSource);
+	EXPECT_TRUE(obj_values::RepeatsKeys(*blank, {0, 0, 0, 0}));
+	EXPECT_FALSE(obj_values::RepeatsKeys(*blank, {0, 0, 24, 0})) << "an old world's light";
+
+	// A potion's values are all in keys: the copy of its slots is zeros.
+	const auto potion = MakeObj(EObjType::kPotion);
+	potion->SetValue(EKey::kSpell1Num, 28);
+	EXPECT_TRUE(obj_values::RepeatsKeys(*potion, {0, 0, 0, 0}));
+	EXPECT_FALSE(obj_values::RepeatsKeys(*potion, {30, 28, 0, 0})) << "an old potion";
+
+	const auto food = MakeObj(EObjType::kFood);
+	food->SetValue(EKey::kFoodFullness, 4);
+	food->SetValue(EKey::kLiquidPoison, 1);
+	EXPECT_TRUE(obj_values::RepeatsKeys(*food, {4, 0, 0, 0}));
+	EXPECT_FALSE(obj_values::RepeatsKeys(*food, {4, 0, 0, 1})) << "an old world's poisoned food";
+
+	EXPECT_FALSE(obj_values::WorldHasOldSlots(EObjType::kPotion));
+	EXPECT_FALSE(obj_values::WorldHasOldSlots(EObjType::kFountain));
+	EXPECT_TRUE(obj_values::WorldHasOldSlots(EObjType::kWeapon));
+	EXPECT_TRUE(obj_values::WorldHasOldSlots(EObjType::kFood));
 }
 
 TEST(ObjValuesLayout, IngredientsAndCraftMaterialsMapTheirSlots) {

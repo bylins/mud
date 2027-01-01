@@ -2494,8 +2494,11 @@ void SqliteWorldDataSource::ConvertObjectOldSlots()
 		{
 			continue;
 		}
-		const auto old_slots = obj_values::PrototypeSlots(slots[0], slots[1], slots[2], slots[3]);
-		obj_values::NoteLoadedConversion(vnum, obj_values::ConvertOldSlots(*obj_proto[rnum], old_slots, nullptr));
+		if (!obj_values::RepeatsKeys(*obj_proto[rnum], slots))
+		{
+			const auto old_slots = obj_values::PrototypeSlots(slots[0], slots[1], slots[2], slots[3]);
+			obj_values::NoteLoadedConversion(vnum, obj_values::ConvertOldSlots(*obj_proto[rnum], old_slots, nullptr));
+		}
 		obj_values::FitLiquidWeight(*obj_proto[rnum]);
 	}
 	m_old_object_slots.clear();
@@ -3811,11 +3814,11 @@ void SqliteWorldDataSource::SaveObjectRecord(int obj_vnum, CObjectPrototype *obj
 	sqlite3_bind_int(stmt, col++, to_underlying(obj->get_type()));
 	sqlite3_bind_int(stmt, col++, to_underlying(obj->get_material()));
 	
-	// issue #4489: value0..value3 are old data, read for conversion only; the values are in
-	// obj_extra_values.
-	for (int i = 0; i < 4; ++i)
+	// issue #4489: the values are in obj_extra_values; value0..value3 are their copy for the engine
+	// before #4489, and the loader skips it.
+	for (const auto value : obj_values::ItemOldSlots(*obj))
 	{
-		BindTextKoi(stmt, col++, "0");
+		BindTextKoi(stmt, col++, std::to_string(value.value_or(0)).c_str());
 	}
 	
 	// Physical properties

@@ -2276,15 +2276,14 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 			obj_ptr->set_material(static_cast<EObjMaterial>(GetInt(root, "material", 0)));
 
 			// issue #4489: old values: list, val0..val3. They are moved into keys below, after
-			// extra_values, and the zone is saved without them.
-			std::optional<obj_values::OldSlots> old_slots;
+			// extra_values, unless they are only the copy of the keys this engine writes.
+			std::optional<std::array<int, obj_values::kOldSlotCount>> old_values;
 			YAML::Node values = root["values"];
 			if (values && values.IsSequence() && values.size() >= 4)
 			{
 				// Match Legacy: negative val[0] becomes 0
-				const int val0 = std::max(0, values[0].as<int>(0));
-				old_slots = obj_values::PrototypeSlots(val0, values[1].as<int>(0), values[2].as<int>(0),
-					values[3].as<int>(0));
+				old_values = {std::max(0, values[0].as<int>(0)), values[1].as<int>(0), values[2].as<int>(0),
+					values[3].as<int>(0)};
 			}
 
 			// Physical properties
@@ -2490,10 +2489,12 @@ CObjectPrototype* YamlWorldDataSource::ParseObjectNode(const YAML::Node &root, i
 					obj_ptr->init_values_from_zone(line.c_str());
 				}
 			}
-			if (old_slots)
+			if (old_values && !obj_values::RepeatsKeys(*obj_ptr, *old_values))
 			{
-				auto conversion = obj_values::ConvertOldSlots(*obj_ptr, *old_slots, nullptr);
-				// Even a list of zeros is gone from the zone once it is saved.
+				const auto &v = *old_values;
+				auto conversion = obj_values::ConvertOldSlots(*obj_ptr,
+					obj_values::PrototypeSlots(v[0], v[1], v[2], v[3]), nullptr);
+				// The zone is saved with the list made from the keys.
 				conversion.changed = true;
 				obj_values::NoteLoadedConversion(vnum, conversion);
 			}
@@ -4419,7 +4420,19 @@ void YamlWorldDataSource::EmitObjectBody(YamlScalarSafeEmitter &yaml, std::ostre
 	yaml.Key("material");
 	yaml.Value(material_id, GetMaterialNameComment(material_id));
 
-	// issue #4489: values live in extra_values; the old values: list (val0..val3) is not written.
+	// issue #4489: values live in extra_values. The old values: list (val0..val3) is only their copy
+	// for the engine before #4489, so it can still load the zone; the loader skips it.
+	if (obj_values::WorldHasOldSlots(obj->get_type()))
+	{
+		yaml.Key("values");
+		yaml.BeginSequence();
+		yaml.IncreaseIndent();
+		for (const auto value : obj_values::ItemOldSlots(*obj))
+		{
+			yaml.SequenceItem(value.value_or(0));
+		}
+		yaml.DecreaseIndent();
+	}
 
 	// Weight, cost, rent
 	yaml.Key("weight");

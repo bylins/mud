@@ -44,6 +44,7 @@
 #include <fmt/format.h>
 #include "engine/observability/metrics.h"
 #include "utils/tracing/trace_manager.h"
+#include "utils/utils_parse.h"
 
 #include <algorithm>
 #include <unordered_map>
@@ -673,6 +674,8 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 					object->set_custom_label(new custom_label());
 				}
 				object->get_custom_label()->clan_abbrev = buffer;
+			} else if (!strcmp(read_line, "Vals") && keys_block_read) {
+				// issue #4489: the copy of the values for the engine before #4489; Keys already gave them.
 			} else if (!strcmp(read_line, "Vals")) {
 				*error = 63;
 				vals_block_read = true;
@@ -703,6 +706,12 @@ ObjData::shared_ptr read_one_object_new(char **data, int *error) {
 		}
 	}
 	*error = 0;
+	// issue #4489: a record with Keys has the values in it; its ValN and Vals are only the copy for the
+	// engine before #4489.
+	if (keys_block_read) {
+		vals_read = {};
+		vals_block_read = false;
+	}
 	// issue #4489: магкомпонент из файла писал в Val3 моба-источника, а у прототипа там класс.
 	if (object->get_type() == EObjType::kMagicComponent && vals_read[3]) {
 		object->SetValue(ObjVal::EValueKey::kComponentMobVnum, *vals_read[3]);
@@ -793,6 +802,41 @@ inline bool proto_has_descr(const ExtraDescription &odesc, const std::vector<Ext
 	return false;
 }
 
+// issue #4489, a way back: OBJ's values in the fields the engine before #4489 reads -- Val0..Val3 and
+// a Vals block of the keys older than the slot ones. The block is written even empty: reading it, the
+// old engine drops the keys copied from the prototype, as Keys makes this one do. This reader skips
+// both when the record has Keys.
+namespace {
+
+std::string SerializeOldItemValues(const ObjData &object) {
+	std::stringstream out;
+	const auto slots = obj_values::ItemOldSlots(object);
+	for (size_t slot = 0; slot < slots.size(); ++slot) {
+		if (slots[slot]) {
+			out << "Val" << slot << ": " << *slots[slot] << "~\n";
+		}
+	}
+	std::vector<std::pair<std::string, int>> older_keys;
+	for (const auto &[key, value] : object.get_all_values()) {
+		if (to_underlying(key) >= to_underlying(obj_values::kFirstSlotKey)) {
+			continue;
+		}
+		auto name = text_id::ToStr(text_id::kObjVals, to_underlying(key));
+		if (!name.empty()) {
+			older_keys.emplace_back(std::move(name), value);
+		}
+	}
+	std::sort(older_keys.begin(), older_keys.end());
+	out << "Vals:\n";
+	for (const auto &[name, value] : older_keys) {
+		out << name << " " << value << "\n";
+	}
+	out << "~\n";
+	return out.str();
+}
+
+}  // namespace
+
 void WriteMagicComponentItem(std::stringstream &out, ObjData *object, int location) {
 	out << "#" << object->get_vnum() << "\n";
 	// Положение в экипировке/контейнере: без него ингредиент из сумки
@@ -803,6 +847,7 @@ void WriteMagicComponentItem(std::stringstream &out, ObjData *object, int locati
 	out << "Ouid: " << object->get_unique_id() << "~\n";
 	out << "Tmer: " << object->CObjectPrototype::get_timer() << "~\n";
 	// Все ключи целиком: блок Keys при чтении заменяет набор ключей прототипа (issue #4489).
+	out << SerializeOldItemValues(*object);
 	out << object->SerializeItemKeys();
 	// Имя магкомпонента заполнено моба-источником (im_assign_power ставит is_rename), а короткий
 	// формат его раньше не сохранял -- после ребута флаг терялся, и правка прототипа в olc
@@ -993,6 +1038,7 @@ void write_one_object(std::stringstream &out, ObjData *object, int location) {
 		// issue #4489: Keys is written even when empty, and for an item of another type always: with no
 		// Keys the reader takes the record for an old one and fills its values from the prototype.
 		if (object->get_all_values() != p->get_all_values() || object->get_type() != p->get_type()) {
+			out << SerializeOldItemValues(*object);
 			out << object->SerializeItemKeys();
 		}
 	}

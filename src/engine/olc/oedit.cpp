@@ -352,6 +352,9 @@ void oedit_save_to_disk(ZoneRnum zone_num, const LegacyFiles &files) {
 			const auto wear_flags = obj->get_wear_flags();
 			tascii(&wear_flags, 1, flags, sizeof(flags));
 			strncat(flags, "\n", sizeof(flags) - strlen(flags) - 1);
+			// issue #4489: the values are in V lines; the val0..val3 line is their copy for the engine
+			// before #4489, and the loader skips it.
+			const auto old_values = obj_values::ItemOldSlots(*obj);
 
 			fprintf(fp, "#%d\n"
 						"%s~\n"
@@ -383,8 +386,9 @@ void oedit_save_to_disk(ZoneRnum zone_num, const LegacyFiles &files) {
 					obj->get_spec_param(), obj->get_maximum_durability(), obj->get_current_durability(),
 					obj->get_material(), to_underlying(GET_OBJ_SEX(obj)),
 					obj->get_timer(), to_underlying(obj->get_spell()),
-					// issue #4489: the old val0..val3 line stays in the format; the values are in V lines.
-					obj->get_level(), flags, 0, 0, 0, 0, obj->get_weight(),
+					obj->get_level(), flags, old_values[0].value_or(0), old_values[1].value_or(0),
+					old_values[2].value_or(0), old_values[3].value_or(0),
+					obj->get_weight(),
 					obj->get_cost(), obj->get_rent_off(), obj->get_rent_on());
 
 			script_save_to_disk(fp, obj.get(), OBJ_TRIGGER);

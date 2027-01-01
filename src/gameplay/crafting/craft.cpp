@@ -509,10 +509,13 @@ bool CObject::load_from_node(const pugi::xml_node *node) {
 	}
 
 	load_extended_values(node);
-	const auto slots = obj_values::ConvertOldSlots(*this, obj_values::PrototypeSlots(vals[0], vals[1], vals[2], vals[3]), nullptr);
-	for (const auto &dropped : slots.dropped) {
-		logger("WARNING: val%zu=%d of object with VNUM %d means nothing for its type and is dropped.\n",
-			   dropped.slot, dropped.value, get_vnum());
+	if (!obj_values::RepeatsKeys(*this, vals)) {
+		const auto slots = obj_values::ConvertOldSlots(*this,
+			obj_values::PrototypeSlots(vals[0], vals[1], vals[2], vals[3]), nullptr);
+		for (const auto &dropped : slots.dropped) {
+			logger("WARNING: val%zu=%d of object with VNUM %d means nothing for its type and is dropped.\n",
+				   dropped.slot, dropped.value, get_vnum());
+		}
 	}
 	load_applies(node);
 
@@ -699,7 +702,17 @@ bool CObject::save_to_node(pugi::xml_node *node) const {
 								 [&](const auto &value) -> auto { return std::to_string(value.modifier); },
 								 [&]() { throw std::runtime_error("WARNING: Could not save applies"); });
 
-		// issue #4489: the values are the extended values; the old val0..val3 are only read.
+		// issue #4489: the values are the extended values; val0..val3 are their copy for the engine before
+		// #4489, and the loader skips it.
+		const auto old_values = obj_values::ItemOldSlots(*this);
+		for (size_t i = 0; i < old_values.size(); ++i) {
+			const auto node_name = "val" + std::to_string(i);
+			CHelper::save_string(*node, node_name.c_str(), std::to_string(old_values[i].value_or(0)).c_str(),
+								 [&]() {
+									 throw std::runtime_error("WARNING: Failed to save " + node_name + " value");
+								 });
+		}
+
 		CHelper::save_pairs_list(*node, "extended_values", "entry", "key", "value", get_all_values(),
 								 [&](const auto &value) -> auto {
 									 return text_id::ToStr(text_id::kObjVals,

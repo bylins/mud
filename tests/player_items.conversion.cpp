@@ -93,8 +93,9 @@ TEST_F(PlayerItemsConversion, OldSlotsBecomeKeys) {
 	const auto converted = player_items::ConvertItemRecords(text, result);
 	EXPECT_EQ(1, result.rewritten);
 	EXPECT_EQ(0, result.kept);
-	EXPECT_EQ(std::string::npos, converted.find("Val1")) << converted;
-	EXPECT_EQ(std::string::npos, converted.find("Val2")) << converted;
+	EXPECT_NE(std::string::npos, converted.find("Keys:\nDICE_COUNT 3\nDICE_SIDES 6\n~")) << converted;
+	// The copy for the engine before #4489.
+	EXPECT_NE(std::string::npos, converted.find("Val1: 3~\nVal2: 6~")) << converted;
 	EXPECT_NE(std::string::npos, converted.find("Lctn: -1~")) << "inside a container: -1 is not \"nowhere\"";
 	EXPECT_EQ(0u, converted.find("* Items file\n#100712\n"));
 	EXPECT_TRUE(converted.ends_with("\n$\n$\n")) << "the end marks stay";

@@ -714,10 +714,11 @@ void ObjectFile::parse_object(const int nr) {
 		fatal_log("SYSERR: Format error in *5th* numeric line (expecting 4 args, got %d), %s", parsed_entries, m_buffer);
 	}
 
-	// issue #4489: old values val0..val3; moved into keys at the end of the object, after its V lines.
+	// issue #4489: old values val0..val3; moved into keys at the end of the object, after its V lines,
+	// unless they are only the copy of the keys this engine writes.
 	int first_value = 0;
 	asciiflag_conv(f0, &first_value);
-	const auto old_slots = obj_values::PrototypeSlots(first_value, t[1], t[2], t[3]);
+	const std::array<int, obj_values::kOldSlotCount> old_values = {first_value, t[1], t[2], t[3]};
 
 	if (!get_line(file(), m_line)) {
 		fatal_log("SYSERR: Expecting *6th* numeric line of %s, but file ended!", m_buffer);
@@ -807,7 +808,10 @@ void ObjectFile::parse_object(const int nr) {
 
 			case '$':
 			case '#':
-				obj_values::NoteLoadedConversion(nr, obj_values::ConvertOldSlots(*tobj, old_slots, nullptr));
+				if (!obj_values::RepeatsKeys(*tobj, old_values)) {
+					obj_values::NoteLoadedConversion(nr, obj_values::ConvertOldSlots(*tobj,
+						obj_values::PrototypeSlots(old_values[0], old_values[1], old_values[2], old_values[3]), nullptr));
+				}
 				obj_values::FitLiquidWeight(*tobj);
 				check_object(tobj);        // Anton Gorev (2015/12/29): do we need the result of this check?
 				if (tobj->has_flag(EObjFlag::kZonedecay)
