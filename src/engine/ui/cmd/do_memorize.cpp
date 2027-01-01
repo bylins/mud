@@ -41,33 +41,19 @@ int NextMemorizationSeconds(CharData* ch, int gain)
 	return std::max(0, 1 + cost - ch->mem_queue.stored) * 60 / gain;
 }
 
-void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
+static void ShowMemorizationQueue(CharData* ch)
 {
-	constexpr std::string_view spaces = " \t\r\n\f\v";
-	std::string_view input(argument ? argument : "");
-	const auto start = input.find_first_not_of(spaces);
-	if (start == std::string_view::npos)
+	const auto order = MemorizationOrder(ch);
+	std::string out = order.empty() ? "Вы ничего не запоминаете.\r\n" : "Порядок заучивания:\r\n";
+	for (const auto& [id, count] : order)
 	{
-		show_wizdom(ch, 0x07);
-		return;
+		out += fmt::format("[{:>2}] {}\r\n", count, MUD::Spell(id).GetCName());
 	}
-	input = input.substr(start, input.find_last_not_of(spaces) - start + 1);
-	if (native_text::compare_ci(input, "очередь") == 0 || native_text::compare_ci(input, "queue") == 0)
-	{
-		const auto order = MemorizationOrder(ch);
-		std::string out = order.empty() ? "Вы ничего не запоминаете.\r\n" : "Порядок заучивания:\r\n";
-		for (const auto& [id, count] : order)
-		{
-			out += fmt::format("[{:>2}] {}\r\n", count, MUD::Spell(id).GetCName());
-		}
-		SendMsgToChar(out, ch);
-		return;
-	}
-	if (privilege::IsImmortal(ch))
-	{
-		SendMsgToChar("Господи, хоть ты не подкалывай!\r\n", ch);
-		return;
-	}
+	SendMsgToChar(out, ch);
+}
+
+static void MemorizeSpell(CharData* ch, std::string_view input)
+{
 	constexpr std::string_view quotes = "'*!";
 	const auto quote = input.find_first_of(quotes);
 	if (quote == std::string_view::npos)
@@ -76,7 +62,14 @@ void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
 		return;
 	}
 	input.remove_prefix(quote + 1);
-	std::string spell_name_str(input.substr(0, input.find_first_of(quotes)));
+	const auto name = input.substr(0, input.find_first_of(quotes));
+	// При поиске точки и подчёркивания заменяются пробелами.
+	if (name.find_first_not_of(" \t\r\n\f\v._") == std::string_view::npos)
+	{
+		SendMsgToChar("Укажите название заклинания.\r\n", ch);
+		return;
+	}
+	std::string spell_name_str(name);
 	auto spell_id = FixNameAndFindSpellId(spell_name_str);
 	if (spell_id == ESpell::kUndefined) {
 		SendMsgToChar("И откуда вы набрались таких выражений?\r\n", ch);
@@ -94,6 +87,38 @@ void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
 		return;
 	}
 	MemQ_remember(ch, spell_id);
+}
+
+void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
+{
+	constexpr std::string_view spaces = " \t\r\n\f\v";
+	std::string_view input(argument ? argument : "");
+	const auto start = input.find_first_not_of(spaces);
+	if (start == std::string_view::npos)
+	{
+		show_wizdom(ch, 0x07);
+		return;
+	}
+	input = input.substr(start, input.find_last_not_of(spaces) - start + 1);
+	// Кавычка тоже отделяет имя от команды, даже если перед ней нет пробела.
+	const auto command = input.substr(0, input.find_first_of(" \t\r\n\f\v'*!"));
+	if (!command.empty()
+		&& (native_text::compare_ci(command, "очередь") == 0 || native_text::compare_ci(command, "queue") == 0))
+	{
+		if (command.size() != input.size())
+		{
+			SendMsgToChar("Для просмотра очереди введите «запомнить очередь».\r\n", ch);
+			return;
+		}
+		ShowMemorizationQueue(ch);
+		return;
+	}
+	if (privilege::IsImmortal(ch))
+	{
+		SendMsgToChar("Господи, хоть ты не подкалывай!\r\n", ch);
+		return;
+	}
+	MemorizeSpell(ch, input);
 }
 
 void show_wizdom(CharData *ch, int bitset) {

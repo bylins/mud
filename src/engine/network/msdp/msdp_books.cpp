@@ -117,9 +117,8 @@ void ReadSkills(CharData* ch, Snapshot& book)
 {
 	const auto now = std::time(nullptr);
 	ReadFeats(ch, book, now);
-	// На арене игроку доступны и те умения, которым он не обучался.
 	const bool show_hidden = privilege::IsImmortal(ch);
-	for (const auto& skill : MUD::Skills())
+	const auto append = [&](const SkillInfo& skill)
 	{
 		const int level = VisibleSkillRank(ch, skill, show_hidden);
 		if (level > 0)
@@ -132,6 +131,22 @@ void ReadSkills(CharData* ch, Snapshot& book)
 				row.charges = PreviewSkillCharges(ch, id, now);
 				row.reason = row.charges ? "NONE" : "NO_CHARGES";
 			}
+		}
+	};
+
+	const auto& skills = MUD::Skills();
+	// На арене и при врождённой магии доступны и неизученные умения.
+	if (ROOM_FLAGGED(ch->in_room, ERoomFlag::kDominationArena) || ch->HaveFeat(EFeat::kInbornMagic))
+	{
+		std::for_each(skills.begin(), skills.end(), append);
+		return;
+	}
+	const auto& learned = ch->GetCharSkills();
+	for (const auto& [id, data] : learned)
+	{
+		if (data.skill_level > 0)
+		{
+			append(skills[id]);
 		}
 	}
 }
@@ -350,9 +365,14 @@ void Publish(DescriptorData* d, const std::string& name, Subscription& sub, bool
 {
 	auto& cache = sub.cache;
 	const bool full = requested || cache.encoding != d->keytable;
-	if (full && sub.requests.consume(time) != CharacterViewLimit::Decision::kAllow)
+	// Лимит действует только на полные списки. Изменения отправляем независимо от него.
+	if (full)
 	{
-		return;
+		const auto decision = sub.requests.consume(time);
+		if (decision != CharacterViewLimit::Decision::kAllow)
+		{
+			return;
+		}
 	}
 	Snapshot book;
 	book.rows.reserve(cache.last.rows.size());

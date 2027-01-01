@@ -796,6 +796,119 @@ TEST_F(MSDP_Books, ArenaGrantsUntrainedSkillUntilThePlayerLeaves)
 	EXPECT_EQ(GetSkill(ch, ESkill::kPunch), 0);
 }
 
+TEST_F(MSDP_Books, EmptySpellNameCannotSelectTheFirstSpell)
+{
+	ch->set_class(ECharClass::kWizard);
+	GET_SPELL_TYPE(ch, ESpell::kArmor) = ESpellType::kKnow;
+	GET_SPELL_MEM(ch, cure) = 0;
+	ASSERT_FALSE(Request("REPORT").empty());
+	for (const auto* empty : {"''", "*   *", "!._!", "'"})
+	{
+		std::string input(empty);
+		const auto start = desc.bufptr;
+		do_memorize(ch, input.data(), 0, 0);
+		EXPECT_TRUE(ch->mem_queue.Empty()) << empty;
+		EXPECT_NE(std::string(desc.output + start).find("название заклинания"), std::string::npos);
+		EXPECT_TRUE(Tick().empty());
+	}
+	auto armor = "'" + MUD::Spell(ESpell::kArmor).GetName() + "'";
+	do_memorize(ch, armor.data(), 0, 0);
+	const auto order = MemorizationOrder(ch);
+	ASSERT_EQ(order.size(), 1u);
+	EXPECT_EQ(order.front().first, ESpell::kArmor);
+}
+
+TEST_F(MSDP_Books, QueueWithExtraArgumentsCannotEnqueueASpell)
+{
+	MemQ_remember(ch, cure);
+	const auto order = MemorizationOrder(ch);
+	ASSERT_EQ(order.size(), 1u);
+	ASSERT_FALSE(Request("REPORT").empty());
+	for (const auto* prefix : {" Очередь  ", "\tQUEUE\t", "очередь", "queue"})
+	{
+		auto input = std::string(prefix) + "'" + MUD::Spell(cure).GetName() + "'";
+		const auto start = desc.bufptr;
+		do_memorize(ch, input.data(), 0, 0);
+		EXPECT_NE(std::string(desc.output + start).find("запомнить очередь"), std::string::npos);
+		EXPECT_EQ(MemorizationOrder(ch), order);
+		EXPECT_TRUE(Tick().empty());
+	}
+}
+
+TEST_F(MSDP_Books, UnknownOrUnlearnedSpellDoesNotChangeTheBook)
+{
+	GET_SPELL_TYPE(ch, cure) = 0;
+	GET_SPELL_MEM(ch, cure) = 0;
+	ASSERT_FALSE(Request("REPORT").empty());
+	char unknown[] = "'несуществующее заклинание'";
+	do_memorize(ch, unknown, 0, 0);
+	EXPECT_NE(std::string(desc.output).find("таких выражений"), std::string::npos);
+	EXPECT_TRUE(ch->mem_queue.Empty());
+	EXPECT_TRUE(Tick().empty());
+	auto spell = "'" + MUD::Spell(cure).GetName() + "'";
+	do_memorize(ch, spell.data(), 0, 0);
+	EXPECT_NE(std::string(desc.output).find("изучить"), std::string::npos);
+	EXPECT_TRUE(ch->mem_queue.Empty());
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, ImmortalCanInspectExistingQueueWithoutChangingIt)
+{
+	MemQ_remember(ch, cure);
+	const auto order = MemorizationOrder(ch);
+	ASSERT_EQ(order.size(), 1u);
+	ch->set_name("Стрибог");
+	ch->set_level(kLvlGreatGod);
+	char queue[] = "QUEUE";
+	do_memorize(ch, queue, 0, 0);
+	EXPECT_NE(std::string(desc.output).find(MUD::Spell(cure).GetName()), std::string::npos);
+	auto spell = "*" + MUD::Spell(cure).GetName() + "*";
+	do_memorize(ch, spell.data(), 0, 0);
+	EXPECT_NE(std::string(desc.output).find("Господи"), std::string::npos);
+	EXPECT_EQ(MemorizationOrder(ch), order);
+}
+
+TEST_F(MSDP_Books, InbornMagicAddsUntrainedSchoolsAndKeepsLearnedSkills)
+{
+	const auto school = ESkill::kLightMagic;
+	const auto id = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(school));
+	const auto punch = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(ESkill::kPunch));
+	SetSkill(ch, ESkill::kPunch, 30);
+	const auto first = Request("REPORT", "SKILLS");
+	ASSERT_NE(first.find(punch + "\1"), std::string::npos);
+	ASSERT_EQ(first.find(id + "\1"), std::string::npos);
+	ch->real_abils.Feats.set(to_underlying(EFeat::kInbornMagic));
+	const auto rank = GetSkill(ch, school);
+	ASSERT_GT(rank, 0);
+	const auto gained = Tick();
+	EXPECT_NE(gained.find(id + "\1NAME\2" + MUD::Skill(school).GetName() + "\1RANK\2" + std::to_string(rank)), std::string::npos);
+	EXPECT_EQ(gained.find(punch), std::string::npos);
+	EXPECT_FALSE(ch->GetCharSkills().contains(school));
+	ch->real_abils.Feats.reset(to_underlying(EFeat::kInbornMagic));
+	const auto lost = Tick();
+	EXPECT_NE(lost.find(id + "\4"), std::string::npos);
+	EXPECT_EQ(lost.find(punch), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, DeniedSkillSnapshotDoesNotConsumePendingChanges)
+{
+	SetSkill(ch, ESkill::kPunch, 20);
+	ASSERT_FALSE(Request("REPORT", "SKILLS").empty());
+	for (int i = 0; i < 3; ++i)
+	{
+		ASSERT_FALSE(Request("SEND", "SKILLS").empty());
+	}
+	SetSkill(ch, ESkill::kPunch, 40);
+	ASSERT_TRUE(Request("SEND", "SKILLS").empty());
+	ASSERT_TRUE(Request("SEND", "SKILLS").empty());
+	EXPECT_FALSE(Request("SEND").empty());
+	const auto changed = Tick();
+	EXPECT_NE(changed.find("SKILLS\2\3\1REV\2" "2\1FULL\2" "0"), std::string::npos);
+	EXPECT_NE(changed.find("RANK\2" "40\4"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
 TEST_F(MSDP_Books, ImmortalMayReadQueueButCannotEnqueueSpells)
 {
 	ch->set_name("Стрибог");
