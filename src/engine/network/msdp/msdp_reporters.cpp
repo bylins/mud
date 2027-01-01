@@ -48,9 +48,8 @@ void ViewIds::observe(const CharData *viewer, int room) {
 	zone_ = zone;
 }
 
-// Called by the descriptor's room heartbeat, including event-only clients.
-// No global scan of observers on each death. Expired owners can never match,
-// even before the next cleanup.
+// Убираем номера погибших мобов при обновлении комнаты, чтобы не обходить всех игроков при каждой смерти.
+// По старому номеру уже нельзя выбрать моба, даже если очистка ещё не прошла.
 void ViewIds::prune_mobs() {
 	if (mobs_.empty() || ++prune_tick_ < 15) {
 		return;
@@ -242,7 +241,7 @@ std::string ViewText(const DescriptorData *descriptor, std::string text) {
 	while (!text.empty() && (text.back() == '\r' || text.back() == '\n')) {
 		text.pop_back();
 	}
-	// In-band MSDP markers in builder / player text must never become nested fields.
+	// Убираем из текста служебные символы MSDP, чтобы клиент не принял их за новые поля.
 	for (auto &c : text) {
 		if (static_cast<unsigned char>(c) < 32 && c != '\r' && c != '\n' && c != '\t') {
 			c = ' ';
@@ -269,7 +268,7 @@ const char *ViewObjectKind(ObjData *obj) {
 	}
 }
 
-// Use the same ten-point scale for the room and the current combat opponent.
+// В комнате показываем здоровье с тем же шагом в 10%, что и в бою.
 std::string CombatHealth(const CharData *ch) {
 	return std::to_string(posi_value(ch->get_hit(), ch->get_real_max_hit()) * 10);
 }
@@ -299,7 +298,7 @@ bool VisibleGroupMember(CharData *viewer, CharData *ch) {
 		&& AFF_FLAGGED(ch, EAffect::kGroup) && group::same_group(viewer, ch);
 }
 
-// One-shot payloads go through the usual MSDP framing, but are never cached or replayed.
+// Событие отправляем один раз. Повторный запрос его не воспроизводит.
 class Notification final : public AbstractReporter {
  public:
 	Notification(const std::string &name, const ViewTable &value)
@@ -314,11 +313,12 @@ bool Subscribed(CharData *viewer, const std::string &name) {
 		&& viewer->desc->msdp_subscribed(name);
 }
 
-// Choose a usable word from the displayed name. Never publish the complete alias list.
-// Prefer the noun at the end of a short name ("стальной нож" -> "нож").
+// Берём последнее подходящее слово из видимого названия, например «нож» из «стальной нож».
+// В полном списке имён могут быть служебные слова.
 std::string ViewKeyword(const DescriptorData *d, const std::string &name, const std::string &aliases) {
 	std::istringstream words(utils::RemoveColors(name));
-	std::string word, result;
+	std::string word;
+	std::string result;
 	while (words >> word) {
 		if (word.find_first_of(".;!|&\r\n") == std::string::npos
 			&& !is_number(word) && isname(word, aliases)) {
@@ -334,15 +334,16 @@ std::string ViewKeyword(const DescriptorData *d, const std::string &name, const 
 	return ViewText(d, result);
 }
 
-// FindDoorDir accepts either grammatical form. Send one usable word
-// ("старая дверь" -> "дверь") so the next argument is the direction.
+// Оставляем одно слово, чтобы за ним можно было указать направление.
+// Для «старой двери» подойдёт команда «отпереть дверь запад».
 std::string DoorKeyword(const ExitData &exit) {
 	if (!exit.keyword || !exit.vkeyword) {
 		return "дверь";
 	}
 	for (const auto *aliases : {exit.keyword, exit.vkeyword}) {
 		std::istringstream words(utils::RemoveColors(aliases));
-		std::string word, result;
+		std::string word;
+		std::string result;
 		while (words >> word) {
 			const char *p = word.c_str();
 			while (*p && (native_text::is_alnum_char(p) || *p == '-')) {
@@ -409,8 +410,8 @@ bool CanGroup(ObjData *first, ObjData *obj, ViewIds::Scope scope) {
 		&& IsObjsStackable(obj, first);
 }
 
-// Build a row only after its final count is known (MSDP caches serialized sizes).
-// Containers, corpses and quest props always remain individually addressable.
+// Сначала считаем вещи в стопке, потому что размер сообщения запоминается при его создании.
+// Сумки, трупы и квестовые предметы показываем по отдельности.
 class ViewObjects {
  public:
 	ViewObjects(const DescriptorData *d, ViewIds::Scope scope) : descriptor_(d), scope_(scope) {}
@@ -529,7 +530,7 @@ Variable::shared_ptr CharacterView(DescriptorData *descriptor, const std::string
 		return {};
 	}
 
-	// Charge invalid and expired requests too, before scanning the room or formatting any text.
+	// Неверные и устаревшие номера тоже расходуют лимит запросов.
 	const auto decision = descriptor->msdp_character_view_limit.consume();
 	if (decision == CharacterViewLimit::Decision::kDrop) {
 		return {};
@@ -570,8 +571,8 @@ bool MatchesViewTarget(CharData *viewer, ObjData *candidate, std::string_view ar
 		|| candidate->get_extracted_list() || !sight::CanSeeObj(viewer, candidate)) {
 		return false;
 	}
-	// A previous inspection cannot authorize access through a closed bag,
-	// a bag picked up by somebody else, or an object moved to another room.
+	// После осмотра сумку могли закрыть или отдать, а вещь перенести в другую комнату.
+	// Перед действием заново проверяем доступ к вещи.
 	auto *root = candidate;
 	while (auto *parent = root->get_in_obj()) {
 		if (parent->get_extracted_list() || !sight::CanSeeObj(viewer, parent)
@@ -851,7 +852,7 @@ void NotifyDepot(CharData *viewer, ObjData *container, const std::list<std::shar
 	if (!Subscribed(viewer, constants::CONTAINER_VIEW)) {
 		return;
 	}
-	// The personal depot displays its owner's list, not the room object's contents.
+	// В хранилище игрок видит свой список вещей, хотя сундук в комнате один для всех.
 	auto &ids = viewer->desc->msdp_view_ids;
 	ids.observe(viewer, viewer->in_room);
 	ids.begin(ViewIds::Scope::kInspection);
@@ -873,7 +874,7 @@ void NotifyRoom(RoomEvent event, CharData *actor, CharData *target) {
 		if (event == RoomEvent::kLeave) {
 			ids.leave_room();
 		} else if (event == RoomEvent::kEnter) {
-			// Even a brief visit to another zone between reports ends pursuit.
+			// Преследование заканчивается, даже если игрок успел выйти из зоны и вернуться между обновлениями.
 			ids.observe(actor, room);
 		}
 	}
@@ -894,8 +895,8 @@ void NotifyRoom(RoomEvent event, CharData *actor, CharData *target) {
 			continue;
 		}
 		ids.observe(viewer, room);
-		// Neither the old target of a redirect nor a character temporarily out of the
-		// room may be dereferenced just because a fight pointer still refers to them.
+		// После смены противника в бою может остаться ссылка на прежнюю цель.
+		// Проверяем, что персонаж ещё находится в комнате.
 		if (combat && (std::find(people.begin(), people.end(), target) == people.end()
 			|| std::find(people.begin(), people.end(), actor) == people.end())) {
 			continue;
@@ -938,13 +939,12 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 		return;
 	}
 	const auto room = viewer->in_room;
-	// Unlike the map, this is a replacement snapshot. Clear the last view on loss of sight.
+	// Если игрок перестал видеть комнату, очищаем прежние данные у клиента.
 	const bool visible = viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer);
 	auto view = std::make_shared<TableValue>();
 	auto people = std::make_shared<ArrayValue>();
 	auto &tokens = descriptor()->msdp_view_ids;
-	// An empty view retires room IDs through begin/finish without
-	// invalidating the inventory IDs on every dark-room heartbeat.
+	// В темноте сбрасываем только номера целей в комнате. Номера вещей при себе сохраняем.
 	tokens.observe(viewer, room);
 	tokens.begin(ViewIds::Scope::kRoom);
 	ViewObjects ground(descriptor(), ViewIds::Scope::kRoom);
@@ -958,7 +958,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	ViewField(view, "ROOM_AFFECTS", visible ? text(sight::RoomAffectsText(viewer, false)) : "");
 	ViewField(view, "ENVIRONMENT", visible ? text(sight::RoomEnvironmentText(viewer)) : "");
 
-	// Only link targets present in this snapshot, even if we have seen them before.
+	// Показываем цель боя, только если игрок видит её сейчас.
 	std::unordered_map<CharData *, std::string> ids;
 	std::vector<CharData *> characters;
 	if (visible) {
@@ -977,7 +977,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 			if (ch == viewer || !VisibleRoomCharacter(viewer, ch)) {
 				continue;
 			}
-			// Constructs are displayed as scenery. Do not identify them as NPCs.
+			// Конструкты выглядят как предметы. Не раскрываем игроку, что это мобы.
 			if (GET_RACE(ch) == ENpcRace::kConstruct) {
 				auto item = std::make_shared<TableValue>();
 				const auto id = tokens.character(ch);
@@ -1051,7 +1051,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 		person->add(std::make_shared<Variable>("AFFECTS", affects));
 		people->add(person);
 	}
-	// Child sizes are captured by Variable at construction, so attach only complete collections.
+	// Добавляем готовые списки, чтобы при создании поля сразу учесть их полный размер.
 	view->add(std::make_shared<Variable>("CHARACTERS", people));
 	view->add(std::make_shared<Variable>("OBJECTS", objects));
 	view->add(std::make_shared<Variable>("EXITS", exits));

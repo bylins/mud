@@ -637,6 +637,105 @@ TEST_F(RoomView, DoorTargetsRespectCaseVisibilityAndUnnamedDoors) {
 	EXPECT_EQ(Snapshot().find("калит"), std::string::npos);
 }
 
+TEST_F(RoomView, DoorNameUsesACommandWordOrLeavesTheNameEmpty) {
+	auto door = std::make_shared<ExitData>();
+	world[viewer->in_room]->dir_option[EDirection::kWest] = door;
+	door->to_room(viewer->in_room);
+	door->exit_info.set(EExitFlag::kHasDoor);
+	door->exit_info.set(EExitFlag::kClosed);
+	door->exit_info.set(EExitFlag::kLocked);
+	door->set_keywords("старая дверь|старую дверь");
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1w\2дверь\4"), std::string::npos);
+	door->set_keywords("123|калитку");
+	EXPECT_NE(Snapshot().find("DOORS\2\3\1w\2калитку\4"), std::string::npos);
+	door->set_keywords("123|!!!");
+	const auto view = Snapshot();
+	EXPECT_NE(view.find("EXITS\2\3\1w\2LOCKED\4"), std::string::npos);
+	EXPECT_NE(view.find("DOORS\2\3\1w\2\4"), std::string::npos);
+	EXPECT_EQ(view.find("!!!"), std::string::npos);
+}
+
+TEST_F(RoomView, PositionFollowsTheVisibleCharacter) {
+	struct Example {
+		EPosition position;
+		const char *name;
+	};
+	const Example examples[] = {
+		{EPosition::kDead, "DEAD"},
+		{EPosition::kPerish, "MORTALLY_WOUNDED"},
+		{EPosition::kIncap, "INCAPACITATED"},
+		{EPosition::kStun, "STUNNED"},
+		{EPosition::kSleep, "SLEEPING"},
+		{EPosition::kRest, "RESTING"},
+		{EPosition::kSit, "SITTING"},
+		{EPosition::kFight, "FIGHTING"},
+		{EPosition::kStand, "STANDING"}
+	};
+	for (const auto &example : examples) {
+		npc->SetPosition(example.position);
+		EXPECT_NE(Snapshot().find(std::string("\1POSITION\2") + example.name + "\1"), std::string::npos)
+			<< example.name;
+	}
+}
+
+TEST_F(RoomView, UpdatesReplaceLostCombatTargetsAndVisibleEffects) {
+	descriptor.msdp_support(true);
+	viewer->SetEnemy(npc.get());
+	npc->SetEnemy(viewer.get());
+	AFF_FLAGS(viewer.get()).set(EAffect::kDetectMagic);
+	AFF_FLAGS(npc.get()).set(EAffect::kSanctuary);
+	descriptor.msdp_add_report_variable("ROOM_VIEW");
+	ASSERT_NE(descriptor.pending_output.find("SANCTUARY"), std::string::npos);
+	ASSERT_NE(descriptor.pending_output.find("\1TARGET_ID\2" "0\1"), std::string::npos);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_room_view();
+	EXPECT_TRUE(descriptor.pending_output.empty());
+
+	AFF_FLAGS(npc.get()).unset(EAffect::kSanctuary);
+	AFF_FLAGS(npc.get()).set(EAffect::kPrismaticAura);
+	descriptor.msdp_update_room_view();
+	EXPECT_EQ(descriptor.pending_output.find("SANCTUARY"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("PRISMATIC_AURA"), std::string::npos);
+	descriptor.pending_output.clear();
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	descriptor.msdp_update_room_view();
+	EXPECT_NE(descriptor.pending_output.find("SELF_TARGET_ID\2\1"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("CHARACTERS\2\5\6"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("PRISMATIC_AURA"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("Wolf"), std::string::npos);
+}
+
+TEST_F(RoomView, ConstructAppearsAsAnObjectAndCannotLeakCombatEvents) {
+	GET_RACE(npc.get()) = ENpcRace::kConstruct;
+	npc->set_name("каменный столб");
+	npc->SetCharAliases("столб");
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("ROOM_EVENT");
+	const auto view = Snapshot();
+	EXPECT_NE(view.find("CHARACTERS\2\5\6"), std::string::npos);
+	EXPECT_NE(view.find("TYPE\2ITEM\1NAME\2каменный столб"), std::string::npos);
+	EXPECT_EQ(view.find("TYPE\2NPC"), std::string::npos);
+	msdp::NotifyRoom(msdp::RoomEvent::kEnter, npc.get());
+	msdp::NotifyRoom(msdp::RoomEvent::kCombatStart, viewer.get(), npc.get());
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+TEST_F(RoomView, EventsRequireVisibleParticipantsInTheSameRoom) {
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("ROOM_EVENT");
+	world[viewer->in_room]->people.remove(npc.get());
+	msdp::NotifyRoom(msdp::RoomEvent::kCombatEnd, viewer.get(), npc.get());
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	world[viewer->in_room]->people.push_back(npc.get());
+	viewer->SetPosition(EPosition::kSleep);
+	msdp::NotifyRoom(msdp::RoomEvent::kEnter, npc.get());
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, npc.get());
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	viewer->SetPosition(EPosition::kStand);
+	msdp::NotifyRoom(msdp::RoomEvent::kEnter, npc.get());
+	EXPECT_NE(descriptor.pending_output.find("TYPE\2ENTER"), std::string::npos);
+}
+
 TEST_F(RoomView, DoorEffectsRespectHiddenExitsAndDetectionStrength) {
 	parser_wrapper::DataNode messages(std::string("cfg/messages/ru/room_affect_msg.xml"));
 	room_affects::RoomAffectMessagesLoader().Reload(messages);

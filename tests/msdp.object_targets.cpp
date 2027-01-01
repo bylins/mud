@@ -1,22 +1,27 @@
 #include <gtest/gtest.h>
+#include <sstream>
 
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
 #include "engine/db/db.h"
+#include "engine/db/global_objects.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/room_data.h"
 #include "engine/network/descriptor_data.h"
 #include "engine/network/msdp/msdp_reporters.h"
+#include "engine/network/msdp/msdp_senders.h"
 #include "engine/network/msdp/msdp_view_ids.h"
 #include "engine/network/telnet.h"
 #include "engine/ui/cmd/do_drop.h"
 #include "engine/ui/cmd/do_equip.h"
+#include "engine/ui/cmd/do_gen_door.h"
 #include "engine/ui/cmd/do_get.h"
 #include "engine/ui/cmd/do_put.h"
 #include "engine/ui/cmd/do_remove.h"
 #include "gameplay/mechanics/auto_bag.h"
+#include "gameplay/mechanics/doors.h"
 #include "gameplay/mechanics/inventory.h"
 #include "utils/utils.h"
 
@@ -102,6 +107,12 @@ class MSDP_ObjectTargets : public ::testing::Test {
 			world.pop_back();
 		}
 		top_of_world = old_top;
+	}
+
+	std::string RoomSnapshot() {
+		std::stringstream out;
+		msdp::StreamSender(out).send(msdp::RoomViewReporter::create(&desc));
+		return out.str();
 	}
 
 	std::string Target(ObjData *obj, Scope scope) {
@@ -380,6 +391,136 @@ TEST_F(MSDP_ObjectTargets, InventoryOnlyExposesVisibleAliasesAndPerItemWeights) 
 	desc.msdp_update_items();
 	EXPECT_NE(wire.find("COUNT\2" "4\1"), std::string::npos);
 	EXPECT_EQ(wire.find("WEIGHT\2" "5\1"), std::string::npos);
+}
+
+TEST_F(MSDP_ObjectTargets, RoomIdentifiesInteractiveObjectsAndContainerStates) {
+	world[player->in_room]->description_num = GlobalObjects::descriptions().add("Площадь.");
+	struct Example {
+		EObjType type;
+		const char *name;
+		const char *kind;
+	};
+	const Example examples[] = {
+		{EObjType::kFountain, "фонтан", "FOUNTAIN"},
+		{EObjType::kLiquidContainer, "фляга", "DRINK_CONTAINER"},
+		{EObjType::kBook, "книга", "BOOK"},
+		{EObjType::kNote, "записка", "NOTE"},
+		{EObjType::kMoney, "монеты", "MONEY"},
+		{EObjType::kContainer, "сундук", "CONTAINER"}
+	};
+	for (const auto &example : examples) {
+		auto *obj = Make(example.name, example.type);
+		obj->set_short_description(example.name);
+		obj->set_description(example.name);
+		PlaceObjToRoom(obj, player->in_room);
+	}
+	const auto view = RoomSnapshot();
+	for (const auto &example : examples) {
+		const auto fields = std::string("\1NAME\2") + example.name + "\1TYPE\2" + example.kind + "\1";
+		EXPECT_NE(view.find(fields), std::string::npos) << example.name;
+	}
+	auto *chest = objects.back().get();
+	EXPECT_NE(view.find("CONTAINER_STATE\2OPEN\1"), std::string::npos);
+	chest->set_val(1, EContainerFlag::kShutted);
+	EXPECT_NE(RoomSnapshot().find("CONTAINER_STATE\2CLOSED\1"), std::string::npos);
+	chest->set_val(1, EContainerFlag::kLockedUp);
+	EXPECT_NE(RoomSnapshot().find("CONTAINER_STATE\2LOCKED\1"), std::string::npos);
+	auto *corpse = Make("труп", EObjType::kContainer);
+	corpse->set_val(3, ObjData::CORPSE_INDICATOR);
+	corpse->set_description("Здесь лежит труп.");
+	PlaceObjToRoom(corpse, player->in_room);
+	EXPECT_NE(RoomSnapshot().find("TYPE\2CORPSE\1"), std::string::npos);
+}
+
+TEST_F(MSDP_ObjectTargets, GroundStackRetainsOnlyTheRemainingObjectId) {
+	world[player->in_room]->description_num = GlobalObjects::descriptions().add("Площадь.");
+	auto *first = Make("нож");
+	auto *second = Make("нож");
+	for (auto *blade : {first, second}) {
+		blade->set_short_description("нож");
+		blade->set_description("На земле лежит нож.");
+		PlaceObjToRoom(blade, player->in_room);
+	}
+	auto *unlisted = Make("скрытый");
+	PlaceObjToRoom(unlisted, player->in_room);
+	const auto one = Target(first, Scope::kRoom);
+	const auto two = Target(second, Scope::kRoom);
+	ASSERT_NE(one, two);
+	const auto before = RoomSnapshot();
+	EXPECT_EQ(before.find("скрытый"), std::string::npos);
+	EXPECT_NE(before.find("COUNT\2" "2\1"), std::string::npos);
+	const auto forward = "IDS\2\5\2" + one.substr(1) + "\2" + two.substr(1) + "\6";
+	const auto reverse = "IDS\2\5\2" + two.substr(1) + "\2" + one.substr(1) + "\6";
+	EXPECT_TRUE(before.find(forward) != std::string::npos || before.find(reverse) != std::string::npos);
+	RemoveObjFromRoom(first, false);
+	const auto after = RoomSnapshot();
+	EXPECT_NE(after.find("COUNT\2" "1\1"), std::string::npos);
+	EXPECT_NE(after.find("IDS\2\5\2" + two.substr(1) + "\6"), std::string::npos);
+	EXPECT_FALSE(msdp::MatchesViewTarget(player.get(), first, one));
+	EXPECT_TRUE(msdp::MatchesViewTarget(player.get(), second, two));
+}
+
+TEST_F(MSDP_ObjectTargets, UnlockAndOpenChangeOnlyTheNamedDirection) {
+	player->set_level(15);
+	// У всех предметов этой фикстуры общий VNUM. До выдачи ключа руки должны быть пусты.
+	RemoveObjFromChar(bag, false);
+	auto *room = world[player->in_room];
+	room->description_num = GlobalObjects::descriptions().add("Площадь.");
+	for (const auto direction : {EDirection::kEast, EDirection::kWest}) {
+		auto *outside = new RoomData();
+		outside->script = std::make_shared<Script>();
+		world.push_back(outside);
+		top_of_world = static_cast<RoomRnum>(world.size() - 1);
+		auto door = std::make_shared<ExitData>();
+		door->to_room(top_of_world);
+		door->key = 921056;
+		door->set_keywords("дверь");
+		door->exit_info.set(EExitFlag::kHasDoor);
+		door->exit_info.set(EExitFlag::kClosed);
+		door->exit_info.set(EExitFlag::kLocked);
+		room->dir_option[direction] = door;
+	}
+	const auto before = RoomSnapshot();
+	ASSERT_NE(before.find("EXITS\2\3\1e\2LOCKED\1w\2LOCKED\4"), std::string::npos);
+	ASSERT_NE(before.find("DOORS\2\3\1e\2дверь\1w\2дверь\4"), std::string::npos);
+	std::string args = "дверь запад";
+	do_gen_door(player.get(), args.data(), 0, kScmdUnlock);
+	EXPECT_EQ(RoomSnapshot(), before);
+	PlaceObjToInventory(Make("ключ", EObjType::kKey), player.get());
+	args = "дверь запад";
+	do_gen_door(player.get(), args.data(), 0, kScmdUnlock);
+	EXPECT_NE(RoomSnapshot().find("EXITS\2\3\1e\2LOCKED\1w\2CLOSED\4"), std::string::npos);
+	args = "дверь запад";
+	do_gen_door(player.get(), args.data(), 0, kScmdOpen);
+	const auto after = RoomSnapshot();
+	EXPECT_NE(after.find("EXITS\2\3\1e\2LOCKED\1w\2OPEN\4"), std::string::npos);
+	EXPECT_NE(after.find("DOORS\2\3\1e\2дверь\4"), std::string::npos);
+}
+
+TEST_F(MSDP_ObjectTargets, OpenByIdSelectsOnlyOneOfTwoContainers) {
+	auto *other = Make("сундук", EObjType::kContainer);
+	PlaceObjToInventory(other, player.get());
+	const int closed = EContainerFlag::kCloseable | EContainerFlag::kShutted;
+	bag->set_val(1, closed);
+	other->set_val(1, closed);
+	auto args = Target(bag, Scope::kInventory);
+	do_gen_door(player.get(), args.data(), 0, kScmdOpen);
+	EXPECT_EQ(GET_OBJ_VAL(bag, 1), EContainerFlag::kCloseable);
+	EXPECT_EQ(GET_OBJ_VAL(other, 1), closed);
+}
+
+TEST_F(MSDP_ObjectTargets, InventoryIdDoesNotEnableWorldOrPrototypeLookup) {
+	target_resolver::Query query;
+	query.name = Target(bag, Scope::kInventory);
+	query.rnum_lookup = bag->get_rnum();
+	for (const auto scope : {target_resolver::Scope::kWorld, target_resolver::Scope::kRnum}) {
+		query.scopes = {scope};
+		EXPECT_EQ(target_resolver::ResolveObj(player.get(), query), nullptr);
+		EXPECT_TRUE(target_resolver::ResolveObjs(player.get(), query).empty());
+		query.scopes.push_back(target_resolver::Scope::kInventory);
+		EXPECT_EQ(target_resolver::ResolveObj(player.get(), query), bag);
+		EXPECT_EQ(target_resolver::ResolveObjs(player.get(), query), std::vector<ObjData *>{bag});
+	}
 }
 
 TEST_F(MSDP_ObjectTargets, InventoryViewReportsUsableIdsAndSlotButNoBagContents) {

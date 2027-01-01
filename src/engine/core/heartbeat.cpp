@@ -271,7 +271,7 @@ Heartbeat::steps_t &pulse_steps() {
 							 kPassesPerSec * 120 * 60,
 							 0,
 							 std::make_shared<SimpleCall>(GlobalDrop::reload_tables)),
-		// Visibility, combat and room contents can change without any output to the observer.
+		// Игрок может ничего не вводить, пока в комнате меняются освещение, участники боя и вещи.
 		Heartbeat::PulseStep("MSDP room view", kPassesPerSec, 0, std::make_shared<SimpleCall>([]() {
 			for (auto *d = descriptor_list; d; d = d->next) {
 				d->msdp_update_room_view();

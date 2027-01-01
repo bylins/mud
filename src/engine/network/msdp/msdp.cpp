@@ -303,7 +303,7 @@ size_t handle_conversation(DescriptorData *t, const char *buffer, const size_t l
 }
 
 void Report::operator()(DescriptorData *d, const std::string &name) {
-	// Notifications have no current value. SEND cannot replay an old event or inspect a container.
+	// По SEND нельзя повторить событие или заглянуть в сумку без осмотра.
 	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW || name == constants::TRADE_VIEW) {
 		return;
 	}
