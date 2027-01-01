@@ -64,6 +64,7 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::ROOM_VIEW),
 		std::make_shared<StringValue>(constants::ROOM_EVENT),
 		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
+		std::make_shared<StringValue>(constants::TRADE_VIEW),
 		std::make_shared<StringValue>(constants::EXPERIENCE),
 		std::make_shared<StringValue>(constants::GOLD),
 		std::make_shared<StringValue>(constants::LEVEL),
@@ -293,7 +294,7 @@ size_t handle_conversation(DescriptorData *t, const char *buffer, const size_t l
 
 void Report::operator()(DescriptorData *d, const std::string &name) {
 	// Notifications have no current value. SEND cannot replay an old event or inspect a container.
-	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW) {
+	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW || name == constants::TRADE_VIEW) {
 		return;
 	}
 	ReportSender sender(d);

@@ -60,3 +60,15 @@ TEST(Shop_SalePrice, CheaperShelfItemIsSoldCheaper)
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
+
+TEST(Shop_SalePrice, RelistingSameObjectIsANewOffer)
+{
+	ShopExt::ItemNode node(kSkinVnum, kNodePrice, 42);
+	const auto old = node.offers().at(42);
+	node.add_uid(43);
+	EXPECT_NE(node.offers().at(43), old);
+	node.remove_uid(42);
+	node.add_uid(42);
+	EXPECT_NE(node.offers().at(42), old);
+	EXPECT_NE(node.catalog_offer(), node.offers().at(42));
+}

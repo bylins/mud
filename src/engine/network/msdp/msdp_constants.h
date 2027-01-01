@@ -9,6 +9,7 @@ extern const std::string ROOM;
 extern const std::string ROOM_VIEW;
 extern const std::string ROOM_EVENT;
 extern const std::string CONTAINER_VIEW;
+extern const std::string TRADE_VIEW;
 extern const std::string EXPERIENCE;
 extern const std::string GOLD;
 extern const std::string LEVEL;

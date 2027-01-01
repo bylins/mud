@@ -9,6 +9,9 @@
 ************************************************************************ */
 
 #include "auction.h"
+#include "engine/network/msdp/msdp_trade.h"
+
+#include <sstream>
 
 #include <fmt/format.h>
 
@@ -97,6 +100,7 @@ static void record_active_lots() {
 }
 
 void showlots(CharData *ch) {
+	msdp::TradeList offers(ch, msdp::Market::kAuction, nullptr, currencies::kGold);
 	char tmpbuf[kMaxInputLength];
 
 	CharData *sch;
@@ -128,7 +132,12 @@ void showlots(CharData *ch) {
 			strcat(tmpbuf, "(Специально для вас).\r\n");
 		}
 		SendMsgToChar(tmpbuf, ch);
+		if (offers) {
+			offers.add(GET_LOT(i)->offer, i, obj->get_PName(grammar::ECase::kNom),
+					   GET_LOT(i)->cost, 1, "BID", true, sight::diag_obj_timer(obj));
+		}
 	}
+	offers.send();
 }
 
 bool auction_drive(CharData *ch, char *argument) {
@@ -217,6 +226,7 @@ bool auction_drive(CharData *ch, char *argument) {
 					return false;
 				}
 			};
+			lotis->offer = trade::NewOffer();
 			lotis->item_id = obj->get_uid();
 			lotis->item = obj;
 			lotis->cost = value;
@@ -269,7 +279,21 @@ bool auction_drive(CharData *ch, char *argument) {
 			return true;
 			break;
 		case 2:        // Set
-			if (sscanf(argument, "%d %d", &lot, &value) != 2) {
+			if (msdp::TradeSubscribed(ch) || std::string_view(argument).find('@') != std::string_view::npos) {
+				std::istringstream args(argument);
+				std::string token, extra;
+				if (!(args >> token >> value) || (args >> extra)) {
+					SendMsgToChar("Формат: аукцион ставка лот новая.цена\r\n", ch);
+					return false;
+				}
+				const auto quote = msdp::FindQuote(ch, msdp::Market::kAuction, nullptr, currencies::kGold, token);
+				if (!quote || quote->number < 0 || quote->number >= kMaxAuctionLot
+					|| GET_LOT(quote->number)->offer != quote->key || GET_LOT(quote->number)->cost != quote->price) {
+					SendMsgToChar("Лот отсутствует или изменился. Обновите список командой 'аукцион'.\r\n", ch);
+					return false;
+				}
+				lot = quote->number;
+			} else if (sscanf(argument, "%d %d", &lot, &value) != 2) {
 				SendMsgToChar("Формат: аукцион ставка лот новая.цена\r\n", ch);
 				return false;
 			}
@@ -312,6 +336,7 @@ bool auction_drive(CharData *ch, char *argument) {
 				SendMsgToChar("У вас нет такой суммы.\r\n", ch);
 				return false;
 			}
+			GET_LOT(lot)->offer = trade::NewOffer();
 			GET_LOT(lot)->cost = value;
 			GET_LOT(lot)->tact = -1;
 			GET_LOT(lot)->buyer = ch;

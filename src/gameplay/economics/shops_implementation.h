@@ -2,6 +2,7 @@
 #define __SHOPS_IMPLEMENTATION_HPP__
 
 #include "dictionary.h"
+#include "trade_offer.h"
 #include "engine/structs/structs.h"
 #include "engine/entities/obj_data.h"
 
@@ -64,7 +65,7 @@ class ItemNode {
  public:
 	using shared_ptr = std::shared_ptr<ItemNode>;
 	using uid_t = unsigned;
-	using temporary_ids_t = std::unordered_set<uid_t>;
+	using temporary_ids_t = std::unordered_map<uid_t, trade::OfferKey>;
 	using item_descriptions_t = std::unordered_map<int/*vnum продавца*/, item_desc_node>;
 
 	const static uid_t NO_UID = ~0u;
@@ -81,9 +82,12 @@ class ItemNode {
 	bool empty() const { return m_item_uids.empty(); }
 	auto size() const { return m_item_uids.size(); }
 
-	auto uid() const { return 0 < m_item_uids.size() ? *m_item_uids.begin() : NO_UID; }
-	void add_uid(const uid_t uid) { m_item_uids.emplace(uid); }
+	auto uid() const { return 0 < m_item_uids.size() ? m_item_uids.begin()->first : NO_UID; }
+	void add_uid(const uid_t uid) { m_item_uids.emplace(uid, trade::NewOffer()); }
 	void remove_uid(const uid_t uid) { m_item_uids.erase(uid); }
+
+	const auto &offers() const { return m_item_uids; }
+	trade::OfferKey catalog_offer() const { return catalog_offer_; }
 
 	auto vnum() const { return m_vnum; }
 
@@ -95,6 +99,7 @@ class ItemNode {
 	// узел завёлся). Для лежащих на полке экземпляров она не годится: см. CalcSalePrice.
 	long m_price;
 
+	trade::OfferKey catalog_offer_ = trade::NewOffer();
 	temporary_ids_t m_item_uids;    // List of uids of this item in the shop
 	item_descriptions_t m_descs;
 };
@@ -154,8 +159,8 @@ class shop_node : public DictionaryItem {
 	auto &mob_vnums() const { return m_mob_vnums; }
 
 	void process_buy(CharData *ch, CharData *keeper, char *argument);
-	void print_shop_list(CharData *ch, const std::string &arg, int keeper_vnum) const;
-	void filter_shop_list(CharData *ch, char *argument, int keeper_vnum);
+	void print_shop_list(CharData *ch, const std::string &arg, CharData *keeper) const;
+	void filter_shop_list(CharData *ch, char *argument, CharData *keeper);
 	void process_cmd(CharData *ch, CharData *keeper, char *argument, const std::string &cmd);
 	void process_ident(CharData *ch,
 					   CharData *keeper,

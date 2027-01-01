@@ -1,6 +1,10 @@
 #include "engine/network/msdp/msdp_notifications.h"
 #include "msdp_reporters.h"
 #include "msdp_senders.h"
+#include "msdp_trade.h"
+#include "engine/db/global_objects.h"
+#include <charconv>
+#include <chrono>
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/skills/skills.h"
@@ -361,6 +365,99 @@ void SendContainer(CharData *viewer, ObjData *container, const char *status,
 }
 }  // namespace
 
+std::optional<Quote> TradeSnapshot::find(std::string_view argument) const {
+	const bool by_id = argument.starts_with('@');
+	if (by_id) {
+		argument.remove_prefix(1);
+	}
+	if (argument.empty() || (by_id && argument.front() == '0')) {
+		return {};
+	}
+	std::uint64_t value = 0;
+	const auto end = argument.data() + argument.size();
+	const auto parsed = std::from_chars(argument.data(), end, value);
+	if (parsed.ec != std::errc{} || parsed.ptr != end || (by_id && !value)) {
+		return {};
+	}
+	for (const auto &quote : quotes) {
+		if (by_id ? quote.id == value : (quote.primary && static_cast<std::uint64_t>(quote.number) == value)) {
+			return quote;
+		}
+	}
+	return {};
+}
+
+bool TradeSubscribed(const CharData *buyer) {
+	return buyer && buyer->desc && buyer->desc->character.get() == buyer
+		&& buyer->desc->msdp_subscribed(constants::TRADE_VIEW);
+}
+
+std::optional<Quote> FindQuote(const CharData *buyer, Market market, CharData *keeper, const std::string &currency,
+							   std::string_view argument) {
+	if (!TradeSubscribed(buyer)) {
+		return {};
+	}
+	const auto &snapshot = buyer->desc->msdp_trade.get(market);
+	if ((market == Market::kShop) != (keeper != nullptr) || snapshot.buyer.lock().get() != buyer || snapshot.currency != currency
+		|| (keeper && (snapshot.keeper.lock().get() != keeper || keeper->in_room != buyer->in_room))) {
+		return {};
+	}
+	return snapshot.find(argument);
+}
+
+TradeList::TradeList(const CharData *buyer, Market market, CharData *keeper, const std::string &currency)
+	: buyer_(buyer), market_(market), keeper_(keeper) {
+	if (!TradeSubscribed(buyer)) {
+		return;
+	}
+	snapshot_.buyer = buyer->desc->character;
+	if (keeper) {
+		snapshot_.keeper = character_list.get_character_by_address(keeper);
+	}
+	snapshot_.currency = currency;
+	items_ = std::make_shared<ArrayValue>();
+}
+
+void TradeList::add(trade::OfferKey key, int number, const std::string &name, long price,
+					int count, const char *kind, bool primary, const std::string &condition) {
+	if (!items_) {
+		return;
+	}
+	// Every row in a new list gets a fresh token. Only the issuing descriptor
+	// can resolve it. Never expose internal keys, object UIDs or prototype numbers.
+	static std::uint64_t next = std::chrono::duration_cast<std::chrono::microseconds>(
+		std::chrono::system_clock::now().time_since_epoch()).count();
+	const auto id = next++;
+	snapshot_.quotes.push_back({key, id, number, price, primary});
+	auto row = std::make_shared<TableValue>();
+	ViewField(row, "ID", std::to_string(id));
+	ViewField(row, "NUMBER", std::to_string(number));
+	ViewField(row, "KIND", kind);
+	ViewField(row, "PRIMARY", primary ? "1" : "0");
+	ViewField(row, "NAME", ViewText(buyer_->desc, name));
+	ViewField(row, "PRICE", std::to_string(price));
+	ViewField(row, "COUNT", std::to_string(count));
+	ViewField(row, "CONDITION", ViewText(buyer_->desc, condition));
+	items_->add(row);
+}
+
+void TradeList::send() {
+	if (!items_ || !TradeSubscribed(buyer_)) {
+		return;
+	}
+	auto *d = buyer_->desc;
+	auto view = std::make_shared<TableValue>();
+	const auto *type = market_ == Market::kShop ? "SHOP" : (market_ == Market::kAuction ? "AUCTION" : "BAZAAR");
+	ViewField(view, "TYPE", type);
+	ViewField(view, "KEEPER", keeper_ ? ViewText(d, keeper_->get_name()) : "");
+	ViewField(view, "CURRENCY", snapshot_.currency);
+	const auto &currency = MUD::Currencies().FindAvailableItem(snapshot_.currency);
+	ViewField(view, "CURRENCY_NAME", ViewText(d, currency.GetPluralName(grammar::ECase::kNom)));
+	view->add(std::make_shared<Variable>("ITEMS", items_));
+	d->msdp_trade.get(market_) = std::move(snapshot_);
+	ReportSender(d).send(std::make_shared<Notification>(constants::TRADE_VIEW, view));
+}
+
 void NotifyContainer(CharData *viewer, ObjData *container, Inspection status, const std::string &detail) {
 	if (!Subscribed(viewer, constants::CONTAINER_VIEW)) {
 		return;
@@ -411,6 +508,7 @@ void NotifyRoom(RoomEvent event, CharData *actor, CharData *target) {
 	const auto &people = world[room]->people;
 	if (event == RoomEvent::kLeave && actor->desc) {
 		actor->desc->msdp_view_ids.reset();
+		actor->desc->msdp_trade.shop = {};
 	}
 	const bool combat = event == RoomEvent::kCombatStart || event == RoomEvent::kCombatEnd;
 	for (auto *viewer : people) {
