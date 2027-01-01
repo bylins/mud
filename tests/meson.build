@@ -147,6 +147,7 @@ test_sources = files(
     'affect_short_desc_lookup.cpp',
     'jewelry.effect_lookup.cpp',
     'dg_var_context.cpp',
+    'dg_held_mob_command.cpp',
     'trigger_type_names.cpp',
     'lua.trigger.exec.cpp',
     'lua.trigger.mob_events.cpp',
