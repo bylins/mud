@@ -123,6 +123,14 @@ int FeatChargesLeft(CharData *ch, EFeat feat) {
 	return timer->ChargesLeft(remort::GetRealRemort(ch), IsTimedByFeat(ch, feat));
 }
 
+int FeatNextChargeIn(CharData *ch, EFeat feat) {
+	const auto *timer = MUD::Feat(feat).GetTimer();
+	if (!timer) {
+		return 0;
+	}
+	return timer->NextChargeIn(remort::GetRealRemort(ch), IsTimedByFeat(ch, feat));
+}
+
 bool SpendFeatCharge(CharData *ch, EFeat feat) {
 	if (FeatChargesLeft(ch, feat) <= 0) {
 		return false;

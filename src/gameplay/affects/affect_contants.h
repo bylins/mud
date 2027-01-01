@@ -78,7 +78,10 @@ enum EAffFlag : Bitvector {
   kAfDebuff				= kIntOne | 1u << 1,
   // #4308: a game rule, not a display setting -- only a viewer under kDetectMagic sees this affect on
   // its bearer, in the full look lines and in the mageshields tags alike (sight::CanSeeAffect).
-  kAfNeedsDetectMagic	= kIntOne | 1u << 2
+  kAfNeedsDetectMagic	= kIntOne | 1u << 2,
+  // #4520: the affect's charges are combat rounds. Each combat round of its bearer spends one, and the
+  // affect ends when they run out. Its duration (minutes) runs as usual, in combat and out of it.
+  kAfRoundCharges		= kIntOne | 1u << 3
 };
 
 // issue.flags-migration P1e: Affect::battleflag (EAffFlag) -> BitsetFlags.

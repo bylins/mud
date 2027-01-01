@@ -450,6 +450,7 @@ void init_EAffFlag_ITEM_NAMES() {
 	EAffFlag_name_by_value[EAffFlag::kAfBuff] = "kAfBuff";
 	EAffFlag_name_by_value[EAffFlag::kAfDebuff] = "kAfDebuff";
 	EAffFlag_name_by_value[EAffFlag::kAfNeedsDetectMagic] = "kAfNeedsDetectMagic";
+	EAffFlag_name_by_value[EAffFlag::kAfRoundCharges] = "kAfRoundCharges";
 
 	for (const auto &i : EAffFlag_name_by_value) {
 		EAffFlag_value_by_name[i.second] = i.first;
@@ -492,6 +493,7 @@ const std::map<EAffFlag, std::string> kAffFlagShortNames = {
 	{EAffFlag::kAfBuff,					"buf"},   // природа: бафф
 	{EAffFlag::kAfDebuff,				"dbf"},   // природа: дебафф
 	{EAffFlag::kAfNeedsDetectMagic,		"ndm"},   // виден только при видении магии
+	{EAffFlag::kAfRoundCharges,			"rch"},   // заряды тратятся по раунду боя
 };
 
 const std::string &ShortName(const EAffFlag item) {
