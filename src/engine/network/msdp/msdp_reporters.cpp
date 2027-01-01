@@ -4,7 +4,6 @@
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/skills/skills.h"
-#include "engine/core/target_resolver.h"
 #include "engine/db/world_objects.h"
 #include "engine/db/world_characters.h"
 
@@ -335,66 +334,6 @@ const char *LockState(bool closed, bool locked) {
 	}
 	return locked ? "LOCKED" : "CLOSED";
 }
-
-// Per-snapshot cache. Resolve against the command's candidates, not just
-// CHARACTERS: a player, the viewer or a mount may also match the same word.
-class RoomSelectors {
- public:
-	explicit RoomSelectors(CharData *viewer) : viewer_(viewer) {}
-
-	std::string ForMob(CharData *mob, const std::string &id) {
-		std::istringstream aliases(mob->GetCharAliases());
-		std::vector<std::string> shared;
-		for (std::string word; aliases >> word;) {
-			if (!SafeWord(word)) continue;
-			native_text::to_lower(word);
-			// An exact alias avoids matching a longer word ("начальника").
-			const auto exact = "!" + word + "!";
-			const auto &hits = Matches(exact);
-			if (hits.size() == 1 && hits.front() == mob && Selects(exact, mob)) {
-				return exact;
-			}
-			if (hits.size() > 1) shared.push_back(exact);
-		}
-		for (const auto &word : shared) {
-			const auto &hits = Matches(word);
-			const auto it = std::find(hits.begin(), hits.end(), mob);
-			if (it == hits.end()) continue;
-			const auto ordinal = std::to_string(it - hits.begin() + 1) + "." + word;
-			if (Selects(ordinal, mob)) return ordinal;
-		}
-		// A named pet can redirect to its master. Never suggest the master.
-		const auto target = "@" + id;
-		return Selects(target, mob) ? target : "";
-	}
-
- private:
-	static bool SafeWord(const std::string &word) {
-		// Only the server may add command punctuation to a selector.
-		if (word.empty() || !native_text::is_alpha_char(word.c_str())) return false;
-		for (const auto ch : native_text::chars(word)) {
-			if (ch != "-" && !native_text::is_alnum_char(ch.data())) return false;
-		}
-		return true;
-	}
-
-	const std::vector<CharData *> &Matches(const std::string &word) {
-		auto [it, inserted] = matches_.try_emplace(word);
-		if (inserted) {
-			target_resolver::Query q;
-			q.name = word;
-			it->second = target_resolver::ResolveChars(viewer_, q);
-		}
-		return it->second;
-	}
-
-	bool Selects(const std::string &arg, CharData *mob) const {
-		return target_resolver::FindCharInRoom(viewer_, arg) == mob;
-	}
-
-	CharData *viewer_;
-	std::unordered_map<std::string, std::vector<CharData *>> matches_;
-};
 
 const char *ContainerState(ObjData *obj) {
 	if (!obj || obj->get_type() != EObjType::kContainer) {
@@ -769,15 +708,11 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 		return target == ids.end() ? "" : target->second;
 	};
 	ViewField(view, "SELF_TARGET_ID", visible ? target_id(viewer) : "");
-	RoomSelectors selectors(viewer);
 	for (auto *ch : characters) {
 		auto person = std::make_shared<TableValue>();
 		ViewField(person, "ID", ids.at(ch));
 		ViewField(person, "NAME", text(ch->get_name()));
 		ViewField(person, "KEYWORD", ViewKeyword(descriptor(), ch->get_name(), ch->GetCharAliases()));
-		if (ch->IsNpc()) {
-			ViewField(person, "SELECTOR", text(selectors.ForMob(ch, ids.at(ch))));
-		}
 		ViewField(person, "TYPE", ch->IsNpc() ? "NPC" : "PLAYER");
 		ViewField(person, "LEVEL", std::to_string(GetRealLevel(ch)));
 		const auto description = ch->IsNpc() ? (sight::UsesLongDescription(ch) ? ch->player_data.long_descr : ch->get_npc_name())

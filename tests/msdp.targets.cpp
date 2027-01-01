@@ -366,7 +366,6 @@ class MSDP_TargetKeywords : public MSDP_Targets {
 	struct Row {
 		std::string token;
 		std::string keyword;
-		std::string selector;
 		std::string type;
 	};
 
@@ -380,6 +379,7 @@ class MSDP_TargetKeywords : public MSDP_Targets {
 		std::stringstream out;
 		msdp::StreamSender(out).send(msdp::RoomViewReporter::create(&desc));
 		const auto wire = out.str();
+		EXPECT_EQ(wire.find("\1SELECTOR\2"), std::string::npos);
 		auto pos = wire.find("\1CHARACTERS\2\5");
 		const auto end = wire.find("\1OBJECTS\2\5", pos);
 		if (pos == std::string::npos || end == std::string::npos) {
@@ -399,11 +399,7 @@ class MSDP_TargetKeywords : public MSDP_Targets {
 				begin += marker.size();
 				return wire.substr(begin, wire.find_first_of("\1\4", begin) - begin);
 			};
-			const auto type = field("\1TYPE\2");
-			if (type == "PLAYER") {
-				EXPECT_GE(wire.find("\1SELECTOR\2", pos), close);
-			}
-			rows.push_back({"@" + field("\1ID\2"), field("\1KEYWORD\2"), field("\1SELECTOR\2"), type});
+			rows.push_back({"@" + field("\1ID\2"), field("\1KEYWORD\2"), field("\1TYPE\2")});
 			pos = close + 1;
 		}
 		return rows;
@@ -413,9 +409,7 @@ class MSDP_TargetKeywords : public MSDP_Targets {
 		EXPECT_EQ(row.type, "NPC");
 		ASSERT_GT(row.token.size(), 1u);
 		ASSERT_FALSE(row.keyword.empty());
-		ASSERT_FALSE(row.selector.empty());
 		EXPECT_EQ(Find(row.token), mob) << row.token;
-		EXPECT_EQ(Find(row.selector), mob) << row.selector;
 	}
 };
 
@@ -427,9 +421,7 @@ TEST_F(MSDP_TargetKeywords, GuardAndAssistantHaveDistinctUsableWords) {
 	const auto rows = Snapshot();
 	ASSERT_EQ(rows.size(), 2u);
 	EXPECT_EQ(rows[0].keyword, "стражи");
-	EXPECT_EQ(rows[0].selector, "!помощник!");
 	EXPECT_EQ(rows[1].keyword, "стражи");
-	EXPECT_EQ(rows[1].selector, "!начальник!");
 	EXPECT_EQ(Find("начальник"), first.get());
 	EXPECT_EQ(Find("!начальника!"), first.get());
 	EXPECT_EQ(Find("!начальник!"), second.get());
@@ -450,8 +442,23 @@ TEST_F(MSDP_TargetKeywords, Room38986UsesFullAliasesInsteadOfAnAbbreviatedMapKey
 	EXPECT_EQ(Find("2.!бобер!"), second.get());
 	EXPECT_EQ(rows[0].keyword, "бобер");
 	EXPECT_EQ(rows[1].keyword, "бобер");
-	EXPECT_EQ(rows[0].selector, "!старый!");
-	EXPECT_EQ(rows[1].selector, "!маленький!");
+	ExpectTarget(rows[0], first.get());
+	ExpectTarget(rows[1], second.get());
+}
+
+TEST_F(MSDP_TargetKeywords, SharedKeywordDoesNotRestrictOtherAliases) {
+	first->set_name("белый волк");
+	first->SetCharAliases("белый волк");
+	second->set_name("серый волк");
+	second->SetCharAliases("серый волк");
+	const auto rows = Snapshot();
+	ASSERT_EQ(rows.size(), 2u);
+	EXPECT_EQ(rows[0].keyword, "волк");
+	EXPECT_EQ(rows[1].keyword, "волк");
+	EXPECT_EQ(Find("1.волк"), first.get());
+	EXPECT_EQ(Find("1.серый"), second.get());
+	EXPECT_EQ(Find("сер"), second.get());
+	EXPECT_EQ(Find("2.серый"), nullptr);
 	ExpectTarget(rows[0], first.get());
 	ExpectTarget(rows[1], second.get());
 }
@@ -461,15 +468,15 @@ TEST_F(MSDP_TargetKeywords, OrdinalsFollowRoomOrderButIdsFollowWolves) {
 	ASSERT_EQ(before.size(), 2u);
 	EXPECT_EQ(before[0].keyword, "волк");
 	EXPECT_EQ(before[1].keyword, "волк");
-	EXPECT_EQ(before[0].selector, "1.!волк!");
-	EXPECT_EQ(before[1].selector, "2.!волк!");
+	EXPECT_EQ(Find("1.волк"), first.get());
+	EXPECT_EQ(Find("2.волк"), second.get());
 	ExpectTarget(before[0], first.get());
 	ExpectTarget(before[1], second.get());
 	world[room]->people = {viewer.get(), second.get(), first.get()};
 	const auto after = Snapshot();
 	ASSERT_EQ(after.size(), 2u);
-	EXPECT_EQ(after[0].selector, "1.!волк!");
-	EXPECT_EQ(after[1].selector, "2.!волк!");
+	EXPECT_EQ(Find("1.волк"), second.get());
+	EXPECT_EQ(Find("2.волк"), first.get());
 	EXPECT_EQ(after[0].token, before[1].token);
 	EXPECT_EQ(after[1].token, before[0].token);
 	ExpectTarget(after[0], second.get());
@@ -479,7 +486,7 @@ TEST_F(MSDP_TargetKeywords, OrdinalsFollowRoomOrderButIdsFollowWolves) {
 	const auto alone = Snapshot();
 	ASSERT_EQ(alone.size(), 1u);
 	EXPECT_EQ(alone[0].keyword, "волк");
-	EXPECT_EQ(alone[0].selector, "!волк!");
+	EXPECT_EQ(Find("1.волк"), first.get());
 	EXPECT_EQ(alone[0].token, before[0].token);
 	ExpectTarget(alone[0], first.get());
 	EXPECT_EQ(Find(before[1].token), nullptr);
@@ -492,7 +499,7 @@ TEST_F(MSDP_TargetKeywords, InvisibleWolfDoesNotAffectVisibleOrdinal) {
 	const auto visible = Snapshot();
 	ASSERT_EQ(visible.size(), 1u);
 	EXPECT_EQ(visible[0].keyword, "волк");
-	EXPECT_EQ(visible[0].selector, "!волк!");
+	EXPECT_EQ(Find("1.волк"), second.get());
 	EXPECT_EQ(visible[0].token, both[1].token);
 	ExpectTarget(visible[0], second.get());
 	AFF_FLAGS(first.get()).unset(EAffect::kInvisible);
@@ -505,7 +512,6 @@ TEST_F(MSDP_TargetKeywords, RealAliasCanDifferFromDisplayName) {
 	const auto rows = Snapshot();
 	ASSERT_EQ(rows.size(), 2u);
 	EXPECT_EQ(rows[0].keyword, "отшельник");
-	EXPECT_EQ(rows[0].selector, "!отшельник!");
 	ExpectTarget(rows[0], first.get());
 }
 
@@ -517,22 +523,19 @@ TEST_F(MSDP_TargetKeywords, UseIdWhenANameWouldRedirectToTheOwner) {
 	EXPECT_EQ(Find("2.миролад"), viewer.get());
 	first->set_master(nullptr);
 	ASSERT_EQ(rows.size(), 2u);
-	EXPECT_EQ(rows[0].selector, rows[0].token);
 	ExpectTarget(rows[0], first.get());
 }
 
-TEST_F(MSDP_TargetKeywords, NeverUseCommandSyntaxFromAnAlias) {
+TEST_F(MSDP_TargetKeywords, IdsRemainUsableWithUnusualAliases) {
 	first->SetCharAliases("волк;ю @2 коршун");
 	second->SetCharAliases("рысь;ю @1");
 	const auto rows = Snapshot();
 	ASSERT_EQ(rows.size(), 2u);
-	EXPECT_EQ(rows[0].selector, "!коршун!");
-	EXPECT_EQ(Find(rows[0].selector), first.get());
-	EXPECT_EQ(rows[1].selector, rows[1].token);
-	EXPECT_EQ(Find(rows[1].selector), second.get());
+	EXPECT_EQ(Find(rows[0].token), first.get());
+	EXPECT_EQ(Find(rows[1].token), second.get());
 }
 
-TEST_F(MSDP_TargetKeywords, PlayerAffectsOrdinalsButReceivesNoSelector) {
+TEST_F(MSDP_TargetKeywords, PlayerAndNpcsShareOrdinalOrder) {
 	DescriptorData other;
 	auto player = std::make_shared<CharData>();
 	player->player_specials = std::make_shared<player_special_data>();
@@ -545,8 +548,8 @@ TEST_F(MSDP_TargetKeywords, PlayerAffectsOrdinalsButReceivesNoSelector) {
 	if (rows.size() == 3u) {
 		EXPECT_EQ(rows[0].type, "PLAYER");
 		EXPECT_EQ(rows[0].keyword, "Волк");
-		EXPECT_EQ(rows[1].selector, "2.!волк!");
-		EXPECT_EQ(rows[2].selector, "3.!волк!");
+		EXPECT_EQ(Find("2.!волк!"), first.get());
+		EXPECT_EQ(Find("3.!волк!"), second.get());
 		ExpectTarget(rows[1], first.get());
 		ExpectTarget(rows[2], second.get());
 	}
