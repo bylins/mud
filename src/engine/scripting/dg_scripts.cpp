@@ -4542,16 +4542,19 @@ int process_foreach_begin(const char *cond, void *go, Script *sc, Trigger *trig,
 		return 0;
 	}
 
+	// Позицию отсчитываем от начала list_str: именно его process_foreach_done читает со сдвигом.
+	// Пустая переменная в начале списка («foreach i %a% %b%» при пустом %a%) дает ведущий пробел,
+	// и отсчет от p сбивал следующий шаг на символ-другой назад, в середину первого слова.
 	int v_strpos;
 	auto pos = strchr(p, ' ');
 	if (!pos) {
 		snprintf(value, sizeof(value), "%s", p);
-		v_strpos = static_cast<int>(strlen(p));
+		v_strpos = static_cast<int>(strlen(list_str));
 	} else {
 		strncpy(value, p, pos - p);
 		value[pos - p] = '\0';
 		skip_spaces(&pos);
-		v_strpos = pos - p;
+		v_strpos = static_cast<int>(pos - list_str);
 	}
 
 	add_var_cntx(trig->var_list, name, value, 0);
