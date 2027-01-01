@@ -294,6 +294,30 @@ bool VisibleRoomCharacter(CharData *viewer, CharData *ch) {
 		&& !(mount::IsHorse(ch) && mount::IsOnHorse(ch->get_master())));
 }
 
+bool CanViewRoom(CharData* viewer)
+{
+	return viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer);
+}
+
+std::string RoomCharacterId(const DescriptorData* descriptor, const CharData* candidate)
+{
+	auto* viewer = descriptor->character.get();
+	if (!candidate || !CanViewRoom(viewer))
+	{
+		return {};
+	}
+	// Цель могла покинуть комнату до смены противника. Сначала ищем ее среди присутствующих.
+	const auto& people = world[viewer->in_room]->people;
+	const auto it = std::find(people.begin(), people.end(), candidate);
+	if (it == people.end() || !VisibleRoomCharacter(viewer, *it) || GET_RACE(*it) == ENpcRace::kConstruct)
+	{
+		return {};
+	}
+	auto& ids = descriptor->msdp_view_ids;
+	ids.observe(viewer, viewer->in_room);
+	return ids.character(*it);
+}
+
 bool VisibleGroupMember(CharData *viewer, CharData *ch) {
 	return !viewer->IsNpc() && AFF_FLAGGED(viewer, EAffect::kGroup)
 		&& AFF_FLAGGED(ch, EAffect::kGroup) && group::same_group(viewer, ch);
@@ -939,7 +963,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	}
 	const auto room = viewer->in_room;
 	// Unlike the map, this is a replacement snapshot. Clear the last view on loss of sight.
-	const bool visible = viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer);
+	const bool visible = CanViewRoom(viewer);
 	auto view = std::make_shared<TableValue>();
 	auto people = std::make_shared<ArrayValue>();
 	auto &tokens = descriptor()->msdp_view_ids;
@@ -1058,6 +1082,21 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 	view->add(std::make_shared<Variable>("DOORS", doors));
 	view->add(std::make_shared<Variable>("DOOR_AFFECTS", door_affects));
 	response = std::make_shared<Variable>(constants::ROOM_VIEW, view);
+}
+
+void CombatStateReporter::get(Variable::shared_ptr& response)
+{
+	const auto* viewer = descriptor()->character.get();
+	if (!viewer || descriptor()->state != EConState::kPlaying)
+	{
+		return;
+	}
+	auto state = std::make_shared<TableValue>();
+	const auto id = viewer->GetFightId();
+	ViewField(state, "FIGHT_ID", id == 0 ? "" : std::to_string(id));
+	ViewField(state, "ACTIVE", viewer->GetEnemy() ? "1" : "0");
+	ViewField(state, "TARGET_ID", RoomCharacterId(descriptor(), viewer->GetEnemy()));
+	response = std::make_shared<Variable>(constants::COMBAT_STATE, state);
 }
 
 void GoldReporter::get(Variable::shared_ptr &response) {
@@ -1258,6 +1297,10 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 		return;
 	}
 	const auto member = std::make_shared<TableValue>();
+	const auto member_id = RoomCharacterId(descriptor(), character);
+	const bool shows_target = !member_id.empty() && (character == ch || character->GetPosition() == EPosition::kFight);
+	ViewField(member, "MEMBER_ID", member_id);
+	ViewField(member, "TARGET_ID", shows_target ? RoomCharacterId(descriptor(), character->GetEnemy()) : "");
 
 	char buffer[kMaxInputLength] = {0};
 	descriptor()->string_to_client_encoding(GET_NAME(character), buffer);
@@ -1349,6 +1392,8 @@ void GroupReporter::get(Variable::shared_ptr &response) {
 	/*
 	format: array of tables of
 	{
+	"MEMBER_ID" : <номер участника в комнате>;
+	"TARGET_ID" : <номер видимой цели>;
 	"NAME" : <name>;
 	"HEALTH" : <hit_percent>;
 	"MOVE" : <move_percent>;
@@ -1359,6 +1404,7 @@ void GroupReporter::get(Variable::shared_ptr &response) {
 	"POSITION" : <position>
 	}
 	*/
+	RoomDarknessScope darkness;
 	const auto group_descriptor = std::make_shared<ArrayValue>();
 	const auto ch = descriptor()->character.get();
 	// issue #3586: не раскрывать группу того, за кем персонаж просто следует.

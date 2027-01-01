@@ -18,6 +18,7 @@ extern const std::string LEVEL;
 extern const std::string MAX_HIT;
 extern const std::string MAX_MOVE;
 extern const std::string STATE;
+extern const std::string COMBAT_STATE;
 extern const std::string GROUP;
 
 // Имена, принятые в MSDP у остальных мадов. Это договорённость, а не стандарт, и выполнять

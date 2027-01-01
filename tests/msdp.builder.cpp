@@ -6,6 +6,9 @@
 #include "engine/db/global_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/network/telnet.h"
+#include "engine/network/msdp/msdp.h"
+#include "engine/core/heartbeat.h"
+#include <algorithm>
 #include "engine/network/msdp/msdp_senders.h"
 #include "engine/network/msdp/msdp_trade.h"
 #include "engine/network/msdp/msdp_notifications.h"
@@ -556,6 +559,166 @@ TEST_F(RoomView, FollowingIsNotMembershipAndOnlyGroupPetsHaveAnOwnerLink) {
 	world[viewer->in_room]->people.remove(leader.get());
 	leader->in_room = kNowhere;
 	leader->desc = nullptr;
+}
+
+TEST_F(RoomView, CombatStateDiscoveryAndHeartbeatWithoutRoomSubscription)
+{
+	descriptor.msdp_support(true);
+	const std::string request = "\xff\xfa\x45\1LIST\2REPORTABLE_VARIABLES\xff\xf0";
+	EXPECT_EQ(msdp::handle_conversation(&descriptor, request.data(), request.size()), request.size());
+	EXPECT_NE(descriptor.pending_output.find("\2COMBAT_STATE\2"), std::string::npos);
+	descriptor.msdp_add_report_variable("COMBAT_STATE");
+	viewer->SetEnemy(npc.get());
+	descriptor.pending_output.clear();
+	AFF_FLAGS(viewer.get()).set(EAffect::kBlind);
+	const auto& steps = MUD::heartbeat().steps();
+	const auto step = std::find_if(steps.begin(), steps.end(), [](const Heartbeat::PulseStep& entry)
+	{
+		return entry.name() == "MSDP room view";
+	});
+	ASSERT_NE(step, steps.end());
+	auto* saved = descriptor_list;
+	descriptor_list = &descriptor;
+	step->action()->perform(0, 0);
+	descriptor_list = saved;
+	EXPECT_NE(descriptor.pending_output.find("ACTIVE\2" "1\1TARGET_ID\2\4"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("ROOM_VIEW"), std::string::npos);
+	AFF_FLAGS(viewer.get()).unset(EAffect::kBlind);
+	GET_RACE(npc.get()) = ENpcRace::kConstruct;
+	descriptor.pending_output.clear();
+	msdp::report(&descriptor, "COMBAT_STATE");
+	EXPECT_NE(descriptor.pending_output.find("ACTIVE\2" "1\1TARGET_ID\2\4"), std::string::npos);
+}
+
+TEST_F(RoomView, CombatSubscriptionKeepsEndAndImmediateRestart)
+{
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("COMBAT_STATE");
+	EXPECT_NE(descriptor.pending_output.find("FIGHT_ID\2\1ACTIVE\2" "0\1TARGET_ID\2\4"), std::string::npos);
+	descriptor.pending_output.clear();
+	viewer->SetEnemy(npc.get());
+	const std::string active = "FIGHT_ID\2" "1\1ACTIVE\2" "1\1TARGET_ID\2" "1\4";
+	EXPECT_NE(descriptor.pending_output.find(active), std::string::npos);
+	EXPECT_NE(Snapshot().find("SELF_TARGET_ID\2" "1\1"), std::string::npos);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_combat();
+	EXPECT_TRUE(descriptor.pending_output.empty());
+
+	viewer->SetEnemy(nullptr);
+	viewer->SetEnemy(npc.get());
+	const auto ended = descriptor.pending_output.find("FIGHT_ID\2" "1\1ACTIVE\2" "0\1TARGET_ID\2\4");
+	const auto restarted = descriptor.pending_output.find("FIGHT_ID\2" "2\1ACTIVE\2" "1\1TARGET_ID\2" "1\4");
+	ASSERT_NE(restarted, std::string::npos);
+	EXPECT_LT(ended, restarted);
+	descriptor.msdp_remove_report_variable("COMBAT_STATE");
+	descriptor.pending_output.clear();
+	viewer->SetEnemy(nullptr);
+	descriptor.msdp_update_combat();
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	descriptor.msdp_add_report_variable("COMBAT_STATE");
+	EXPECT_NE(descriptor.pending_output.find("FIGHT_ID\2" "2\1ACTIVE\2" "0\1TARGET_ID\2\4"), std::string::npos);
+}
+
+TEST_F(RoomView, CombatVisibilityChangesWithoutChangingFight)
+{
+	descriptor.msdp_support(true);
+	viewer->SetEnemy(npc.get());
+	descriptor.msdp_add_report_variable("COMBAT_STATE");
+	EXPECT_NE(descriptor.pending_output.find("TARGET_ID\2" "1\4"), std::string::npos);
+	descriptor.pending_output.clear();
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	descriptor.msdp_update_combat();
+	const std::string hidden = "FIGHT_ID\2" "1\1ACTIVE\2" "1\1TARGET_ID\2\4";
+	EXPECT_NE(descriptor.pending_output.find(hidden), std::string::npos);
+	EXPECT_NE(Snapshot().find("SELF_TARGET_ID\2\1"), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find("FIGHT_ID\2" "1\1ACTIVE\2" "1\1TARGET_ID\2" "2\4"), std::string::npos);
+	EXPECT_NE(Snapshot().find("SELF_TARGET_ID\2" "2\1"), std::string::npos);
+	descriptor.pending_output.clear();
+	world[viewer->in_room]->people.remove(npc.get());
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find(hidden), std::string::npos);
+	descriptor.pending_output.clear();
+	descriptor.state = EConState::kGetName;
+	msdp::report(&descriptor, "COMBAT_STATE");
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+TEST_F(RoomView, GroupLinksOnlyVisibleFightersAndClearsAfterDisband)
+{
+	descriptor.msdp_support(true);
+	descriptor.msdp_add_report_variable("GROUP");
+	EXPECT_NE(descriptor.pending_output.find("GROUP\2\5\6"), std::string::npos);
+	descriptor.pending_output.clear();
+	auto ally = std::make_shared<CharData>();
+	DescriptorData other;
+	ally->player_specials = std::make_shared<player_special_data>();
+	ally->desc = &other;
+	ally->in_room = viewer->in_room;
+	ally->SetPosition(EPosition::kFight);
+	ally->set_name("Ally");
+	viewer->set_name("Leader");
+	auto twin = std::make_shared<CharData>();
+	twin->SetNpcAttribute(true);
+	twin->player_specials = player_special_data::s_for_mobiles;
+	twin->SetFlag(EMobFlag::kNpc);
+	twin->set_name("Wolf");
+	twin->SetPosition(EPosition::kStand);
+	twin->in_room = viewer->in_room;
+	auto& people = world[viewer->in_room]->people;
+	people.push_back(twin.get());
+	people.push_back(ally.get());
+	viewer->followers.push_back(ally.get());
+	ally->set_master(viewer.get());
+	AFF_FLAGS(viewer.get()).set(EAffect::kGroup);
+	AFF_FLAGS(ally.get()).set(EAffect::kGroup);
+	ally->SetEnemy(twin.get());
+	const auto room = Snapshot();
+	EXPECT_NE(room.find("ID\2" "2\1NAME\2Wolf"), std::string::npos);
+	EXPECT_NE(room.find("ID\2" "3\1NAME\2Ally"), std::string::npos);
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find("MEMBER_ID\2" "0\1TARGET_ID\2\1NAME\2Leader"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("MEMBER_ID\2" "3\1TARGET_ID\2" "2\1NAME\2Ally"), std::string::npos);
+	descriptor.pending_output.clear();
+	ally->SetEnemy(npc.get());
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find("MEMBER_ID\2" "3\1TARGET_ID\2" "1\1NAME\2Ally"), std::string::npos);
+	const std::string no_target = "MEMBER_ID\2" "3\1TARGET_ID\2\1NAME\2Ally";
+	const std::string no_member = "MEMBER_ID\2\1TARGET_ID\2\1NAME\2Ally";
+	descriptor.pending_output.clear();
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find(no_target), std::string::npos);
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	descriptor.pending_output.clear();
+	AFF_FLAGS(ally.get()).set(EAffect::kInvisible);
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find(no_member), std::string::npos);
+	AFF_FLAGS(ally.get()).unset(EAffect::kInvisible);
+	descriptor.pending_output.clear();
+	ally->SetPosition(EPosition::kSit);
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find(no_target), std::string::npos);
+	ally->SetPosition(EPosition::kFight);
+	ally->SetEnemy(nullptr);
+	descriptor.pending_output.clear();
+	msdp::report(&descriptor, "GROUP");
+	EXPECT_NE(descriptor.pending_output.find(no_target), std::string::npos);
+	descriptor.pending_output.clear();
+	people.remove(ally.get());
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find(no_member), std::string::npos);
+	descriptor.pending_output.clear();
+	AFF_FLAGS(viewer.get()).unset(EAffect::kGroup);
+	descriptor.msdp_update_combat();
+	EXPECT_NE(descriptor.pending_output.find("GROUP\2\5\6"), std::string::npos);
+	descriptor.msdp_remove_report_variable("GROUP");
+	ally->desc = nullptr;
+	ally->set_master(nullptr);
+	viewer->followers.clear();
+	people.remove(twin.get());
 }
 
 TEST_F(RoomView, LockStateIsVisibleWithoutPickLockAndDoesNotRevealHiddenDoors) {

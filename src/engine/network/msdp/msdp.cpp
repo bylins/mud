@@ -72,6 +72,7 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::MAX_HIT),
 		std::make_shared<StringValue>(constants::MAX_MOVE),
 		std::make_shared<StringValue>(constants::STATE),
+		std::make_shared<StringValue>(constants::COMBAT_STATE),
 		std::make_shared<StringValue>(constants::GROUP),
 		// Клиент, который читает этот список, увидит и принятые имена -- иначе он про них не
 		// узнает и будет просить вслепую, как сейчас.
@@ -108,6 +109,7 @@ const ReporterFactory::handlers_t &ReporterFactory::handlers() {
 															   std::bind(RoomReporter::create, std::placeholders::_1)
 														   },
 														   {constants::ROOM_VIEW, RoomViewReporter::create},
+														   {constants::COMBAT_STATE, CombatStateReporter::create},
 														   {constants::INVENTORY_VIEW, InventoryViewReporter::create},
 														   {constants::EXPERIENCE, std::bind(ExperienceReporter::create,
 																							 std::placeholders::_1)},
@@ -311,6 +313,14 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 
 	const auto reporter = ReporterFactory::create(d, name);
 	if (!reporter) {
+		return;
+	}
+
+	if ((name == constants::COMBAT_STATE || name == constants::GROUP) && d->msdp_subscribed(name))
+	{
+		auto& last = name == constants::COMBAT_STATE ? d->msdp_last_combat : d->msdp_last_group;
+		last.clear();
+		sender.send_if_changed(reporter, last);
 		return;
 	}
 
