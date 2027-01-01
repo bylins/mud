@@ -1201,7 +1201,7 @@ std::string ObjVal::print_to_zone() const {
 	//sort before output
 	std::vector<std::pair<std::string, int>> m_val_vec;
 
-	for (auto const i : m_values) {
+	for (const auto& i : m_values) {
 		std::string key_str = text_id::ToStr(text_id::kObjVals, to_underlying(i.first));
 		if (!key_str.empty()) {
 			m_val_vec.emplace_back(key_str, i.second);
