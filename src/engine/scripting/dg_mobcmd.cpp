@@ -1712,14 +1712,32 @@ bool mob_script_command_interpreter(CharData *ch, char *argument, Trigger *trig)
 		// каждую секунду, и пока группа держит моба, до конца триггера дело не доходит. Так
 		// освобожденные души в 756 зоне перестали доходить до mpurge и жили сотни тиков вместо
 		// двух. trig может быть nullptr, поэтому проверка через &&.
-		if (!use_in_stoped && !mob_cmd_info[cmd].use_in_stoped
-				&& (AFF_FLAGGED(ch, EAffect::kHold)
+		// Откладывать можно только мобью команду из собственного триггера моба. Строку, которой нет
+		// в таблице, отдает игроцкому интерпретатору вызывающий, и отложенный повтор выполнил бы ее
+		// второй раз. А чужой триггер (wforce/oforce/mforce другого моба) повешенный на этого моба
+		// как MOB_TRIGGER продолжил бы работу в чужом контексте: %force% становился mforce, цель --
+		// сам моб, и в лог шло «mforce: forcing self».
+		const bool held_mob_command = *mob_cmd_info[cmd].command != '\n'
+			&& !use_in_stoped && !mob_cmd_info[cmd].use_in_stoped
+			&& (AFF_FLAGGED(ch, EAffect::kHold)
 				|| AFF_FLAGGED(ch, EAffect::kStopFight)
 				|| AFF_FLAGGED(ch, EAffect::kMagicStopFight))
-				&& !(trig && trig->add_flag)) {
-			// issue #3523: моб в стане -> команду не теряем: вешаем триггеру wait
-			// 0.025 RL sec, после стана script_driver повторит её (TRIG_FROM_LINE).
-			hang_trig_wait(ch, trig, MOB_TRIGGER, kPassesPerSec, true);
+			&& !(trig && trig->add_flag);
+		if (held_mob_command) {
+			// Сравниваем сам объект: has_trigger сверяет rnum, а у двух мобов одного прототипа
+			// триггеры с одним rnum, и mforce соседа сошел бы за свой.
+			bool own_trigger = false;
+			for (const auto *i : SCRIPT(ch)->script_trig_list) {
+				if (i == trig) {
+					own_trigger = true;
+					break;
+				}
+			}
+			if (own_trigger) {
+				// issue #3523: моб в стане -> команду не теряем: вешаем триггеру wait
+				// 0.025 RL sec, после стана script_driver повторит её (TRIG_FROM_LINE).
+				hang_trig_wait(ch, trig, MOB_TRIGGER, kPassesPerSec, true);
+			}
 			return false;
 		}
 	}
