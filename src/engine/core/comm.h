@@ -45,6 +45,7 @@ void SendMsgToGods(const char *msg);
 void SendMsgToGods(const std::string &text, bool include_demigod);
 void perform_to_all(const char *messg, CharData *ch);
 #ifdef HAS_EPOLL
+void process_io(int epoll, socket_t mother_desc, struct epoll_event* events, int capacity);
 void close_socket(DescriptorData *d, int direct, int epoll, struct epoll_event *events, int n_ev);
 #else
 void close_socket(DescriptorData * d, int direct);

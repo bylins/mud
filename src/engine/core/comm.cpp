@@ -1282,7 +1282,7 @@ void log_zone_count_reset() {
 }
 
 #ifdef HAS_EPOLL
-inline void process_io(int epoll, socket_t mother_desc, struct epoll_event *events)
+void process_io(int epoll, socket_t mother_desc, struct epoll_event* events, int capacity = MAXEVENTS)
 #else
 inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_set,
 					   socket_t mother_desc, int maxdesc)
@@ -1296,7 +1296,7 @@ inline void process_io(fd_set input_set, fd_set output_set, fd_set exc_set, fd_s
 	int n, i;
 
 	// неблокирующе получаем новые события
-	n = epoll_wait(epoll, events, MAXEVENTS, 0);
+	n = epoll_wait(epoll, events, capacity, 0);
 	if (n == -1) {
 		perror(fmt::format("EPOLL: epoll_ctl() failed on EPOLL_CTL_ADD mother_desc in {}() at {}:{}",
 						   __func__, __FILE__, __LINE__).c_str());

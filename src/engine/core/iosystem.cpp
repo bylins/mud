@@ -924,9 +924,7 @@ static void QueueText(DescriptorData* t, bool final)
 		const int pos = proc_color(colored);
 		if (pos != 0)
 		{
-			mudlog(fmt::format("SYSERR: {} pos:{} player:{} in proc_color!",
-				(pos < 0 ? (pos == -1 ? "NULL buffer" : "zero length buffer") : "go out of buffer"),
-				pos, GET_NAME(t->character)), BRF, kLvlGod, SYSLOG, true);
+			log("SYSERR: proc_color: output truncated at byte %d for %s", pos, GET_NAME(t->character));
 		}
 	}
 
@@ -1389,7 +1387,7 @@ std::string MakePrompt(DescriptorData *d) {
 			fmt::format_to(std::back_inserter(out), "{}", show_state(ch.get(), ch->GetEnemy()));
 		};
 		fmt::format_to(std::back_inserter(out), "> ");
-	} else if (d->state == EConState::kPlaying && ch->IsNpc()) {
+	} else if (d->state == EConState::kPlaying && ch && ch->IsNpc()) {
 		fmt::format_to(std::back_inserter(out), "{{}}-> ", ch->get_name());
 	}
 

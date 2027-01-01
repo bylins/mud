@@ -476,7 +476,8 @@ void Damage::DealReflectPool(CharData *ch, CharData *victim, bool passive) {
 			// kToNoBriefShields: in brief magic-shields mode the shield collapses to a "(*)" on the triggering
 			// hit, so suppress the full ward line for those players (narrated stays true, so the generic combat
 			// line is still suppressed -- a brief-mode player sees only the "(*)", not the full text nor a hit).
-			narrated = SendDamageMessages(ch, victim, mc, ch == victim ? kNoDamageMessage : mv, mr, kToNoBriefShields);
+			// Самоурон не попадает в очередь отражений. У удара всегда есть отдельный получатель.
+			narrated = SendDamageMessages(ch, victim, mc, mv, mr, kToNoBriefShields);
 		}
 		// The reflect still deals its damage (the attacker's own defenses transform it); when the ward
 		// narrated above, suppress the reflected Damage's generic combat/severity line -- a mirror reflect

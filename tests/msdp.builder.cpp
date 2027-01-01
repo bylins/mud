@@ -22,6 +22,7 @@
 #include "gameplay/mechanics/sight.h"
 #include "gameplay/affects/room_affect_messages.h"
 #include "utils/parser_wrapper.h"
+#include "utils/utf8.h"
 #include "engine/db/global_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/network/telnet.h"
@@ -594,7 +595,134 @@ TEST_F(MSDP_Events, OverflowBeforeEventIsReportedInOrder)
 	EXPECT_STREQ(descriptor.output, "Выходы");
 }
 
+TEST_F(MSDP_Events, EventOnlyDescriptorDoesNotNeedATextBuffer)
+{
+	Command("REPORT", "GAME_EVENT");
+	descriptor.output = nullptr;
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "Шёпот");
+	EXPECT_EQ(descriptor.output, nullptr);
+	EXPECT_NE(descriptor.pending_output.find("TEXT\2Шепот"), std::string::npos);
+	descriptor.output = descriptor.small_outbuf;
+}
+
+TEST_F(MSDP_Events, DetachedPlayerHasNoPromptOrEmptySnoopMessage)
+{
+	DescriptorData observer;
+	observer.output = observer.small_outbuf;
+	observer.bufspace = kSmallBufsize - 1;
+	descriptor.snoop_by = &observer;
+	descriptor.character.reset();
+	EXPECT_EQ(iosystem::process_output(&descriptor), 1);
+	descriptor.snoop_by = nullptr;
+	EXPECT_FALSE(descriptor.HasOutputTail());
+	EXPECT_STREQ(observer.output, "");
+}
+
+TEST_F(MSDP_Events, ExpandingColorsDoNotOverwriteTheNextEvent)
+{
+	Command("REPORT", "GAME_EVENT");
+	viewer->set_name("Читатель");
+	std::string colors;
+	for (int i = 0; i < 14000; ++i)
+	{
+		colors += "&G";
+	}
+	// Сдвигаем границу обрезки на байт, чтобы она попала и внутрь буквы, и между буквами.
+	for (const auto* prefix : {"", "x"})
+	{
+		std::string line = colors + prefix;
+		for (int i = 0; i < 1000; ++i)
+		{
+			line += "Я";
+		}
+		descriptor.pending_output.clear();
+		SendMsgToChar(line, viewer.get());
+		msdp::SendGame(viewer.get(), msdp::Category::kRoom, "Двор");
+		const auto& wire = descriptor.pending_output;
+		const auto event = wire.find("GAME_EVENT");
+		const auto warning = wire.find("***ПЕРЕПОЛНЕНИЕ***\r\n");
+		ASSERT_NE(event, std::string::npos);
+		ASSERT_LT(warning, event);
+		EXPECT_EQ(utf8::find_invalid(std::string_view(wire).substr(0, warning)), std::string_view::npos);
+		EXPECT_NE(wire.find("TEXT\2Двор", event), std::string::npos);
+		EXPECT_EQ(descriptor.output, descriptor.small_outbuf);
+		EXPECT_EQ(descriptor.bufptr, 0u);
+	}
+}
+
+TEST_F(MSDP_Events, SpeakerNeedsCurrentRoomAccessAfterChangingState)
+{
+	Command("REPORT", "GAME_EVENT");
+	auto speak = [&]()
+	{
+		descriptor.pending_output.clear();
+		msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "\033[36mГолос\033[0m", npc.get());
+		EXPECT_NE(descriptor.pending_output.find("TEXT\2Голос"), std::string::npos);
+		EXPECT_EQ(descriptor.pending_output.find('\033'), std::string::npos);
+		return descriptor.pending_output.find("SOURCE_ID") != std::string::npos;
+	};
+	EXPECT_FALSE(speak());
+	Command("REPORT", "ROOM_VIEW");
+	EXPECT_TRUE(speak());
+	descriptor.state = EConState::kMenu;
+	descriptor.pending_output.clear();
+	msdp::SendGame(viewer.get(), msdp::Category::kSpeech, "В меню", npc.get());
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_STREQ(descriptor.output, "В меню");
+	descriptor.state = EConState::kPlaying;
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	EXPECT_FALSE(speak());
+	EXPECT_TRUE(descriptor.pending_output.starts_with("В меню"));
+	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
+	EXPECT_TRUE(speak());
+}
+
 #if defined(HAVE_ZLIB)
+TEST_F(MSDP_Events, FinishedStreamRejectsFurtherDataWithoutSendingItInPlainText)
+{
+	descriptor.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	// Завершаем поток средствами zlib, пока движок ещё считает сжатие включённым.
+	Bytef end[kSmallBufsize];
+	descriptor.deflate->next_out = end;
+	descriptor.deflate->avail_out = sizeof(end);
+	ASSERT_EQ(deflate(descriptor.deflate, Z_FINISH), Z_STREAM_END);
+	const auto marker = descriptor.pending_output;
+	const std::string message = "Личное сообщение";
+	iosystem::write_to_descriptor_with_options(&descriptor, message.data(), message.size());
+	EXPECT_EQ(iosystem::FlushOutputTail(&descriptor), -1);
+	EXPECT_EQ(descriptor.pending_output, marker);
+	EXPECT_EQ(descriptor.mccp_output, message);
+	EXPECT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	EXPECT_EQ(descriptor.pending_output, marker);
+	EXPECT_EQ(descriptor.mccp_output, message);
+	descriptor.mccp_output.clear();
+	EXPECT_EQ(iosystem::toggle_compression(&descriptor), 0);
+}
+
+TEST_F(MSDP_Events, MultipleCompressionBuffersPreserveBinaryPackets)
+{
+	descriptor.mccp_version = 2;
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 1);
+	const auto offset = descriptor.pending_output.size();
+	std::string payload;
+	// Неповторяющиеся сочетания байтов заполняют несколько выходных буферов zlib.
+	for (int i = 0; i < 4096; ++i)
+	{
+		payload += static_cast<char>(i / 256);
+		payload += static_cast<char>(i % 256);
+	}
+	iosystem::write_to_descriptor_with_options(&descriptor, payload.data(), payload.size());
+	ASSERT_EQ(iosystem::toggle_compression(&descriptor), 0);
+	const auto bytes = descriptor.pending_output.substr(offset);
+	ASSERT_GT(bytes.size(), kSmallBufsize * 2u);
+	std::string decoded(payload.size(), '\0');
+	uLongf size = static_cast<uLongf>(decoded.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(decoded.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	EXPECT_EQ(decoded, payload);
+}
+
 TEST_F(MSDP_Events, DisconnectDuringFlushKeepsOneCompressedCopy)
 {
 	Command("REPORT", "GAME_EVENT");
@@ -998,6 +1126,16 @@ TEST_F(MSDP_Damage, SelfDamageSpendsRemainingManaAndOnlyNotifiesTheBearer) {
 	EXPECT_EQ(viewer->mem_queue.stored, 0);
 	EXPECT_NE(descriptor.pending_output.find("Вуаль Нави поглотила часть удара"), std::string::npos);
 	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
+
+TEST_F(MSDP_Damage, MagicMirrorDoesNotReflectSelfDamage)
+{
+	Protect(EAffect::kMagicGlass);
+	EXPECT_EQ(Hit(viewer.get(), 100, fight::kMagicDmg), 100);
+	EXPECT_EQ(viewer->get_hit(), 400);
+	EXPECT_EQ(attacker->get_hit(), 500);
+	EXPECT_EQ(descriptor.msdp_event_id, 0u);
+	EXPECT_TRUE(descriptor.pending_output.empty());
 }
 
 TEST_F(MSDP_Damage, MagicMirrorNarratesOneReflectedHit) {

@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include "engine/core/comm.h"
 #include "engine/core/iosystem.h"
+#include "engine/entities/char_data.h"
 #include "engine/network/descriptor_data.h"
 #include "engine/network/msdp/msdp_constants.h"
 #include "engine/network/telnet.h"
@@ -10,11 +12,15 @@
 #include <zlib.h>
 #endif
 
+#if defined(HAS_EPOLL)
+#include <sys/epoll.h>
+#endif
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 #include <fstream>
+#include <memory>
 #include <string>
 
 // Досылка хвоста против полного прохода -- на настоящем сокете. MSDP-отчёт не пишет в сокет
@@ -220,5 +226,81 @@ TEST(OutputTail, OneMccpFlushForInterleavedTextAndEvents)
 	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(received.data()), &size,
 		reinterpret_cast<const Bytef*>(compressed.data()), static_cast<uLong>(compressed.size())), Z_OK);
 	EXPECT_EQ(received, expected);
+}
+#endif
+
+TEST(OutputTail, PromptRespectsLineEndingsAndSwitchedCharacters)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	d.state = EConState::kPlaying;
+	d.keytable = kCodePageUTF8;
+	d.character = std::make_shared<CharData>();
+	d.character->player_specials = std::make_shared<player_special_data>();
+	d.character->in_room = kNowhere;
+	auto output = [&](const char* line)
+	{
+		d.has_prompt = 0;
+		iosystem::write_to_output(line, &d);
+		EXPECT_GT(iosystem::process_output(&d), 0);
+		return sockets.Drain();
+	};
+	EXPECT_EQ(output("line\r\n"), "line\r\n\r\n");
+	d.character->SetFlag(EPrf::kCompact);
+	EXPECT_EQ(output("line"), "line\r\n");
+	EXPECT_EQ(output("line\r"), "line\r");
+	EXPECT_EQ(output("line\r\n"), "line\r\n");
+	d.character->SetNpcAttribute(true);
+	d.character->SetFlag(EMobFlag::kNpc);
+	d.character->set_name("Wolf");
+	const auto switched = output("line");
+	EXPECT_TRUE(switched.starts_with("line"));
+	EXPECT_TRUE(switched.ends_with("-> "));
+	EXPECT_EQ(switched.find("\r\n"), std::string::npos);
+}
+
+#if defined(HAS_EPOLL) && defined(HAVE_ZLIB)
+TEST(OutputTail, EpollSendsCompressedEventsWithoutAnotherPrompt)
+{
+	SocketPair sockets;
+	DescriptorData d;
+	SetUpDescriptor(d, sockets);
+	const int poller = epoll_create1(0);
+	ASSERT_GE(poller, 0);
+	epoll_event event{};
+	event.events = EPOLLOUT;
+	event.data.ptr = &d;
+	const auto registered = epoll_ctl(poller, EPOLL_CTL_ADD, sockets.server(), &event);
+	if (registered != 0)
+	{
+		close(poller);
+		FAIL() << "epoll_ctl";
+	}
+	d.mccp_version = 2;
+	EXPECT_EQ(iosystem::toggle_compression(&d), 1);
+	process_io(poller, -1, &event, 1);
+	EXPECT_EQ(sockets.Drain(), "\xff\xfa\x56\xff\xf0");
+
+	// После маркера в очереди остаётся только несжатый отчёт. Без нового текста его тоже надо отдать.
+	const auto report = MsdpReport();
+	iosystem::write_to_descriptor_with_options(&d, report.data(), report.size());
+	EXPECT_TRUE(d.pending_output.empty());
+	EXPECT_FALSE(d.mccp_output.empty());
+	process_io(poller, -1, &event, 1);
+	const auto first = sockets.Drain();
+	EXPECT_FALSE(first.empty());
+	EXPECT_FALSE(d.HasOutputTail());
+	EXPECT_EQ(d.has_prompt, 1);
+	EXPECT_EQ(iosystem::toggle_compression(&d), 0);
+	process_io(poller, -1, &event, 1);
+	close(poller);
+
+	const auto bytes = first + sockets.Drain();
+	std::string decoded(report.size(), '\0');
+	uLongf size = static_cast<uLongf>(decoded.size());
+	ASSERT_EQ(uncompress(reinterpret_cast<Bytef*>(decoded.data()), &size,
+		reinterpret_cast<const Bytef*>(bytes.data()), static_cast<uLong>(bytes.size())), Z_OK);
+	EXPECT_EQ(decoded, report);
 }
 #endif
