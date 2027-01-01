@@ -38,9 +38,11 @@ SpellBlock VisibleSpellBlock(CharData* ch, ESpell id)
 static void ShowSpellBlocks(CharData* ch)
 {
 	std::string out = "Видимые ограничения на колдовство:\r\n";
-	for (auto id = ESpell::kFirst; id <= ESpell::kLast; ++id)
+	const auto& known = ch->real_abils.SplKnw;
+	for (std::size_t index = to_underlying(ESpell::kFirst); index < known.size(); ++index)
 	{
-		if (!IS_SET(GET_SPELL_TYPE(ch, id), ESpellType::kKnow | ESpellType::kTemp)
+		const auto id = static_cast<ESpell>(index);
+		if (!IS_SET(known[index], ESpellType::kKnow | ESpellType::kTemp)
 			|| GetSpellListing(ch, id, false) == SpellListing::kHidden)
 		{
 			continue;
@@ -143,18 +145,21 @@ void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 
 	const auto& class_spells = MUD::Class(ch->GetClass()).spells;
 	const bool mana_caster = IS_MANA_CASTER(ch);
-	for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id)
+	const auto& known = ch->real_abils.SplKnw;
+	for (std::size_t index = to_underlying(ESpell::kFirst); index < known.size(); ++index)
 	{
+		const auto spell_id = static_cast<ESpell>(index);
 		const auto listing = GetSpellListing(ch, spell_id, all);
 		if (listing == SpellListing::kHidden)
 		{
 			continue;
 		}
 		const auto& class_spell = class_spells[spell_id];
-		if ((CalcMinSpellLvl(ch, spell_id) > GetRealLevel(ch) ||
-			class_spell.GetMinRemort() > remort::GetRealRemort(ch) ||
-			CalcCircleSlotsAmount(ch, class_spell.GetCircle()) <= 0) &&
-			all && !GET_SPELL_TYPE(ch, spell_id)) {
+		if (all && !known[index]
+			&& (CalcMinSpellLvl(ch, spell_id) > GetRealLevel(ch)
+				|| class_spell.GetMinRemort() > remort::GetRealRemort(ch)
+				|| CalcCircleSlotsAmount(ch, class_spell.GetCircle()) <= 0))
+		{
 			continue;
 		}
 		if (class_spell.GetMinRemort() > remort::GetRealRemort(ch)) {

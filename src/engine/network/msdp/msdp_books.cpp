@@ -6,6 +6,7 @@
 #include "engine/network/descriptor_data.h"
 #include "engine/network/msdp/msdp_parser.h"
 #include "engine/ui/cmd/do_memorize.h"
+#include "engine/ui/cmd/do_skills.h"
 #include "engine/ui/cmd/do_spells.h"
 #include "gameplay/abilities/timed_abilities.h"
 #include "gameplay/classes/classes_spell_slots.h"
@@ -77,9 +78,14 @@ void ReadFeats(CharData* ch, Snapshot& book, std::time_t now)
 {
 	const auto& learned = ch->real_abils.Feats;
 	const auto& feats = MUD::Class(ch->GetClass()).feats;
-	for (auto id = EFeat::kFirst; id <= EFeat::kLast; ++id)
+	for (std::size_t index = to_underlying(EFeat::kFirst); index < learned.size(); ++index)
 	{
-		if (!learned[to_underlying(id)] || !feats.IsKnown(id))
+		if (!learned[index])
+		{
+			continue;
+		}
+		const auto id = static_cast<EFeat>(index);
+		if (!feats.IsKnown(id))
 		{
 			continue;
 		}
@@ -115,14 +121,10 @@ void ReadSkills(CharData* ch, Snapshot& book)
 	const bool show_hidden = privilege::IsImmortal(ch);
 	for (const auto& skill : MUD::Skills())
 	{
-		if (skill.IsInvalid() || (!show_hidden && skill.IsFlagged(ESkillFlag::kHidden)))
-		{
-			continue;
-		}
-		const auto id = skill.GetId();
-		const auto level = GetSkill(ch, id);
+		const int level = VisibleSkillRank(ch, skill, show_hidden);
 		if (level > 0)
 		{
+			const auto id = skill.GetId();
 			auto& row = book.Add("SKILL", to_underlying(id), skill.GetName());
 			row.rank = level;
 			if (id == ESkill::kWarcry || id == ESkill::kTurnUndead)
@@ -195,13 +197,15 @@ void ReadSpells(CharData* ch, Snapshot& book)
 			OccupySlots(ch, book, id, count);
 		}
 	}
-	for (auto id = ESpell::kFirst; id <= ESpell::kLast; ++id)
+	const auto& known = ch->real_abils.SplKnw;
+	for (std::size_t index = to_underlying(ESpell::kFirst); index < known.size(); ++index)
 	{
-		if (!GET_SPELL_TYPE(ch, id))
+		if (!known[index])
 		{
 			continue;
 		}
-		const bool learned = IS_SET(GET_SPELL_TYPE(ch, id), ESpellType::kKnow | ESpellType::kTemp);
+		const auto id = static_cast<ESpell>(index);
+		const bool learned = IS_SET(known[index], ESpellType::kKnow | ESpellType::kTemp);
 		if (book.memory && learned && GET_SPELL_MEM(ch, id))
 		{
 			OccupySlots(ch, book, id, GET_SPELL_MEM(ch, id));

@@ -3,6 +3,7 @@
 #include "administration/privilege.h"
 
 #include <string>
+#include <string_view>
 
 #include "gameplay/magic/spells_info.h"
 #include "engine/entities/char_data.h"
@@ -42,14 +43,16 @@ int NextMemorizationSeconds(CharData* ch, int gain)
 
 void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
 {
-	std::string arg_str(argument ? argument : "");
-	utils::Trim(arg_str);
-	if (arg_str.empty())
+	constexpr std::string_view spaces = " \t\r\n\f\v";
+	std::string_view input(argument ? argument : "");
+	const auto start = input.find_first_not_of(spaces);
+	if (start == std::string_view::npos)
 	{
 		show_wizdom(ch, 0x07);
 		return;
 	}
-	if (native_text::compare_ci(arg_str, "очередь") == 0 || native_text::compare_ci(arg_str, "queue") == 0)
+	input = input.substr(start, input.find_last_not_of(spaces) - start + 1);
+	if (native_text::compare_ci(input, "очередь") == 0 || native_text::compare_ci(input, "queue") == 0)
 	{
 		const auto order = MemorizationOrder(ch);
 		std::string out = order.empty() ? "Вы ничего не запоминаете.\r\n" : "Порядок заучивания:\r\n";
@@ -60,22 +63,20 @@ void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
 		SendMsgToChar(out, ch);
 		return;
 	}
-	if (privilege::IsImmortal(ch)) {
+	if (privilege::IsImmortal(ch))
+	{
 		SendMsgToChar("Господи, хоть ты не подкалывай!\r\n", ch);
 		return;
 	}
-	auto quote1 = arg_str.find_first_of("'*!");
-	if (quote1 == std::string::npos) {
+	constexpr std::string_view quotes = "'*!";
+	const auto quote = input.find_first_of(quotes);
+	if (quote == std::string_view::npos)
+	{
 		SendMsgToChar("Название заклинания должно быть заключено в символы : * или !\r\n", ch);
 		return;
 	}
-	auto quote2 = arg_str.find_first_of("'*!", quote1 + 1);
-	std::string spell_name_str;
-	if (quote2 != std::string::npos) {
-		spell_name_str = arg_str.substr(quote1 + 1, quote2 - quote1 - 1);
-	} else {
-		spell_name_str = arg_str.substr(quote1 + 1);
-	}
+	input.remove_prefix(quote + 1);
+	std::string spell_name_str(input.substr(0, input.find_first_of(quotes)));
 	auto spell_id = FixNameAndFindSpellId(spell_name_str);
 	if (spell_id == ESpell::kUndefined) {
 		SendMsgToChar("И откуда вы набрались таких выражений?\r\n", ch);

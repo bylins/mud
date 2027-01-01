@@ -15,9 +15,11 @@
 #include "engine/network/msdp/msdp_parser.h"
 #include "engine/network/telnet.h"
 #include "engine/ui/cmd/do_memorize.h"
+#include "engine/ui/cmd/do_skills.h"
 #include "engine/ui/cmd/do_spells.h"
 #include "gameplay/abilities/timed_abilities.h"
 #include "gameplay/mechanics/magic_item.h"
+#include "gameplay/mechanics/mem_queue.h"
 #include "gameplay/mechanics/rune_spells.h"
 #include "utils/parser_wrapper.h"
 
@@ -221,6 +223,180 @@ TEST_F(MSDP_Books, FiltersHiddenSkillsAndReportsTraining)
 	EXPECT_NE(trained.find("RANK\2" "90\4"), std::string::npos);
 	EXPECT_EQ(trained.find("FEAT"), std::string::npos);
 	EXPECT_EQ(trained.find("SPELLBOOK"), std::string::npos);
+}
+
+TEST_F(MSDP_Books, SkillPenaltyHidesNonPositiveRanksInTextAndBook)
+{
+	const auto id = ESkill::kPunch;
+	const auto key = "KIND\2SKILL\1ID\2" + std::to_string(to_underlying(id));
+	const std::string name = MUD::Skill(id).GetName();
+	SetSkill(ch, id, 10);
+	ASSERT_NE(Request("REPORT", "SKILLS").find(key + "\1"), std::string::npos);
+	ch->SetAddSkill(id, -11);
+	ASSERT_LT(GetSkill(ch, id), 0);
+	EXPECT_NE(Tick().find(key + "\4"), std::string::npos);
+	DisplaySkills(ch, ch, name.c_str());
+	const std::string hidden(desc.output);
+	EXPECT_EQ(hidden.find(name), std::string::npos);
+	EXPECT_EQ(hidden.find("!Ошибка!"), std::string::npos);
+	ch->SetAddSkill(id, 1);
+	EXPECT_TRUE(Tick().empty());
+	ch->SetAddSkill(id, 7);
+	const auto restored = Tick();
+	EXPECT_NE(restored.find(key + "\1NAME\2" + name + "\1RANK\2" "7\4"), std::string::npos);
+	const auto start = desc.bufptr;
+	DisplaySkills(ch, ch, name.c_str());
+	const std::string text(desc.output + start);
+	EXPECT_NE(text.find(name), std::string::npos);
+	EXPECT_NE(text.find(" 7 ("), std::string::npos);
+}
+
+TEST_F(MSDP_Books, SkillAndFeatWithTheSameNumberChangeIndependently)
+{
+	const auto skill = ESkill::kRiding;
+	const auto feat = EFeat::kLightWalk;
+	ASSERT_EQ(to_underlying(skill), to_underlying(feat));
+	const auto number = std::to_string(to_underlying(skill));
+	const auto skill_key = "KIND\2SKILL\1ID\2" + number;
+	const auto feat_key = "KIND\2FEAT\1ID\2" + number;
+	SetSkill(ch, skill, 30);
+	ch->real_abils.Feats.set(to_underlying(feat));
+	const auto first = Request("REPORT", "SKILLS");
+	ASSERT_NE(first.find(skill_key + "\1"), std::string::npos);
+	ASSERT_NE(first.find(feat_key + "\1"), std::string::npos);
+	ch->real_abils.Feats.reset(to_underlying(feat));
+	SetSkill(ch, skill, 42);
+	const auto trained = Tick();
+	EXPECT_NE(trained.find(skill_key + "\1"), std::string::npos);
+	EXPECT_NE(trained.find("RANK\2" "42\4"), std::string::npos);
+	EXPECT_NE(trained.find("REMOVED\2\5\2\3\1" + feat_key + "\4"), std::string::npos);
+	ch->real_abils.Feats.set(to_underlying(feat));
+	SetSkill(ch, skill, 0);
+	const auto reversed = Tick();
+	EXPECT_NE(reversed.find(feat_key + "\1"), std::string::npos);
+	EXPECT_NE(reversed.find("REMOVED\2\5\2\3\1" + skill_key + "\4"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, FirstSpellIsVisibleAndServiceSpellStaysHidden)
+{
+	const auto first = ESpell::kFirst;
+	const auto service = ESpell::kJinx;
+	ASSERT_TRUE(MUD::Spell(service).IsInvalid());
+	GET_SPELL_TYPE(ch, first) = ESpellType::kKnow;
+	GET_SPELL_TYPE(ch, service) = ESpellType::kKnow;
+	const auto book = Request("REPORT");
+	EXPECT_NE(book.find(SpellId(first) + "\1"), std::string::npos);
+	EXPECT_EQ(book.find(SpellId(service)), std::string::npos);
+	for (const auto* command : {"", "доступность"})
+	{
+		std::string option(command);
+		const auto start = desc.bufptr;
+		DoSpells(ch, option.data(), 0, 0);
+		const std::string text(desc.output + start);
+		EXPECT_NE(text.find(MUD::Spell(first).GetName()), std::string::npos);
+		EXPECT_EQ(text.find(MUD::Spell(service).GetName()), std::string::npos);
+	}
+	GET_SPELL_TYPE(ch, first) = 0;
+	EXPECT_NE(Tick().find(SpellId(first) + "\4"), std::string::npos);
+}
+
+TEST_F(MSDP_Books, QuotedSpellEnqueuesBeforeQueueIsRead)
+{
+	const auto name = MUD::Spell(cure).GetName();
+	auto spell = "  '" + name + "'  ";
+	ASSERT_FALSE(Request("REPORT").empty());
+	do_memorize(ch, spell.data(), 0, 0);
+	const auto added = Tick();
+	EXPECT_NE(added.find("QUEUE\2\5\2\3\1" + SpellId(cure) + "\1COUNT\2" "1"), std::string::npos);
+	const auto before = MemorizationOrder(ch);
+	ASSERT_EQ(before.size(), 1u);
+	char queue[] = "\t QuEuE \t";
+	const auto start = desc.bufptr;
+	do_memorize(ch, queue, 0, 0);
+	const std::string text(desc.output + start);
+	EXPECT_NE(text.find("Порядок заучивания"), std::string::npos);
+	EXPECT_NE(text.find(name), std::string::npos);
+	EXPECT_EQ(MemorizationOrder(ch), before);
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Books, FullSnapshotsExpireIndividuallyAndChangesStillPass)
+{
+	using namespace std::chrono;
+	desc.state = EConState::kClose;
+	ASSERT_TRUE(Request("REPORT").empty());
+	desc.state = EConState::kPlaying;
+	const auto start = steady_clock::now();
+	const auto at = [&](int elapsed)
+	{
+		msdp::UpdateBooks(&desc, start + milliseconds(elapsed));
+		return std::exchange(desc.pending_output, {});
+	};
+	for (int i = 0; i < 4; ++i)
+	{
+		desc.keytable = i % 2 ? kCodePageWin : kCodePageUTF8;
+		EXPECT_NE(at(i * 200).find("FULL\2" "1"), std::string::npos);
+	}
+	GET_SPELL_MEM(ch, cure) = 2;
+	EXPECT_NE(at(800).find("FULL\2" "0"), std::string::npos);
+	desc.keytable = kCodePageUTF8;
+	EXPECT_TRUE(at(999).empty());
+	EXPECT_NE(at(1000).find("CASTS_LEFT\2" "2"), std::string::npos);
+	desc.keytable = kCodePageWin;
+	EXPECT_TRUE(at(1199).empty());
+	EXPECT_NE(at(1200).find("FULL\2" "1"), std::string::npos);
+	EXPECT_TRUE(at(1201).empty());
+}
+
+TEST_F(MSDP_Books, AllSpellsPreviewDoesNotTeachOrPublishUnlearnedSpells)
+{
+	const auto first = Request("REPORT");
+	ASSERT_EQ(first.find(SpellId(light)), std::string::npos);
+	ch->set_level(1);
+	char all[] = "все";
+	DoSpells(ch, all, 0, 0);
+	const std::string text(desc.output);
+	EXPECT_NE(text.find(MUD::Spell(light).GetName()), std::string::npos);
+	EXPECT_EQ(text.find(MUD::Spell(ESpell::kBless).GetName()), std::string::npos);
+	EXPECT_EQ(GET_SPELL_TYPE(ch, light), 0);
+	EXPECT_EQ(Request("SEND").find(SpellId(light)), std::string::npos);
+}
+
+TEST_F(MSDP_Books, AllSpellsRespectsRemortRequirementForUnknownSpells)
+{
+	const auto id = ESpell::kSummon;
+	const auto name = MUD::Spell(id).GetName();
+	ASSERT_EQ(GET_SPELL_TYPE(ch, id), 0);
+	char all[] = "all";
+	DoSpells(ch, all, 0, 0);
+	EXPECT_EQ(std::string(desc.output).find(name), std::string::npos);
+	ch->set_remort(2);
+	const auto start = desc.bufptr;
+	DoSpells(ch, all, 0, 0);
+	EXPECT_NE(std::string(desc.output + start).find(name), std::string::npos);
+	EXPECT_EQ(Request("SEND").find(SpellId(id) + "\1"), std::string::npos);
+	EXPECT_EQ(GET_SPELL_TYPE(ch, id), 0);
+}
+
+TEST_F(MSDP_Books, MemorizationAcceptsExistingDelimitersAndAnOpenQuote)
+{
+	const auto name = MUD::Spell(cure).GetName();
+	for (const auto* mark : {"*", "!", "'"})
+	{
+		auto input = mark + name + mark;
+		const auto original = input;
+		do_memorize(ch, input.data(), 0, 0);
+		EXPECT_EQ(input, original);
+		EXPECT_FALSE(ch->mem_queue.Empty());
+		MemQ_flush(ch);
+	}
+	auto open = "'" + name;
+	do_memorize(ch, open.data(), 0, 0);
+	const auto order = MemorizationOrder(ch);
+	ASSERT_EQ(order.size(), 1u);
+	EXPECT_EQ(order.front().first, cure);
+	EXPECT_EQ(order.front().second, 1);
 }
 
 TEST_F(MSDP_Books, VisibleBlocksDoNotSpendSpells)
