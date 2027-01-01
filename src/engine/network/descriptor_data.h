@@ -121,6 +121,8 @@ struct DescriptorData {
 	void msdp_report(const std::string &name);
 	void msdp_report_changed_vars();
 	void msdp_update_room_view();
+	bool msdp_enabled() const { return m_msdp_support; }
+	msdp::CharacterViewLimit msdp_character_view_limit;
 	mutable msdp::ViewIds msdp_view_ids;
 	msdp::TradeViews msdp_trade;
 

@@ -8,6 +8,7 @@
 #include "engine/db/global_objects.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "gameplay/clans/house.h"
 #include "gameplay/fight/pk.h"
 #include "gameplay/magic/magic.h"
@@ -53,8 +54,15 @@ struct Match {
 
 Match Find(CharData *ch, const std::string &key) {
 	Match by_label, by_name;
+	const bool by_id = msdp::IsViewTarget(ch, key);
 	auto check = [&](ObjData *obj) {
 		if (!obj || !IsBag(obj) || !sight::CanSeeObj(ch, obj)) {
+			return;
+		}
+		if (by_id) {
+			if (msdp::MatchesViewTarget(ch, obj, key)) {
+				by_name.Add(obj);
+			}
 			return;
 		}
 		const auto label = obj->get_custom_label();

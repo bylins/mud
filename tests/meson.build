@@ -38,6 +38,8 @@ test_sources = files(
     'boards.encoding.cpp',
     'msdp.parser.cpp',
     'msdp.builder.cpp',
+    'msdp.targets.cpp',
+    'msdp.object_targets.cpp',
     'char.affects.cpp',
     'glory.const.cpp',
     'saving.item_diminishing.cpp',

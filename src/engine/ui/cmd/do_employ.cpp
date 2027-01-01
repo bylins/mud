@@ -8,6 +8,7 @@
 #include "engine/core/char_equip_flags.h"
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include "gameplay/mechanics/equipment.h"
 #include "gameplay/mechanics/inventory.h"
 #include "gameplay/magic/magic_items.h"
@@ -45,7 +46,9 @@ void do_employ(CharData *ch, char *argument, int cmd, int subcmd) {
 			SendMsgToChar("Жезл или посох нужно взять в руку.\r\n", ch);
 			return;
 		}
-	} else if (!mag_item || !isname(name, mag_item->get_aliases())) {
+	} else if (!mag_item || (msdp::IsViewTarget(ch, name)
+		? !msdp::MatchesViewTarget(ch, mag_item, name)
+		: !isname(name, mag_item->get_aliases()))) {
 		switch (subcmd) {
 			case SCMD_RECITE:
 			case SCMD_QUAFF:

@@ -3,6 +3,7 @@
 // Part of Bylins http://www.mud.ru
 
 #include "engine/network/msdp/msdp_notifications.h"
+#include "engine/network/msdp/msdp_view_ids.h"
 #include <vector>
 #include "utils/native_text.h"
 #include "depot.h"
@@ -1131,11 +1132,15 @@ void CharNode::take_item(CharData *vict, const ItemSelection &request) {
 	// затрагивает итераторы остальных выбранных вещей.
 	std::vector<ObjListType::iterator> selected;
 	auto name = request.name;
-	int ordinal = request.mode == kFindIndiv ? get_number(name) : 1;
+	const bool by_id = msdp::IsViewTarget(vict, name);
+	int ordinal = request.mode == kFindIndiv && !by_id ? get_number(name) : 1;
 	int remaining = request.amount ? request.amount : 1;
+	if (by_id != msdp::IsViewTarget(vict, name) || (by_id && (request.mode != kFindIndiv || remaining != 1))) {
+		ordinal = 0;
+	}
 	for (auto it = pers_online.begin(); it != pers_online.end() && ordinal > 0; ++it) {
-		if (request.mode != kFindAll && !isname(name, (*it)->get_aliases())
-			&& !CHECK_CUSTOM_LABEL(name, it->get(), vict)) {
+		if (by_id ? !msdp::MatchesDepotTarget(vict, it->get(), name)
+			: request.mode != kFindAll && !isname(name, (*it)->get_aliases()) && !CHECK_CUSTOM_LABEL(name, it->get(), vict)) {
 			continue;
 		}
 		if (ordinal > 1) {
