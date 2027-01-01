@@ -798,9 +798,10 @@ void perform_group_gain(CharData *ch, CharData *victim, int members, int koef) {
 		}
 
 		exp = std::min(static_cast<long long>(experience::max_exp_gain_pc(ch)), exp);
-		SendMsgToChar(ch, "Ваш опыт повысился на %lld %s.\r\n", exp, grammar::GetDeclensionInNumber(exp, grammar::EWhat::kPoint));
+		msdp::SendGame(ch, msdp::Category::kReward, fmt::format("Ваш опыт повысился на {} {}.\r\n",
+				exp, grammar::GetDeclensionInNumber(exp, grammar::EWhat::kPoint)));
 	} else if (exp == 1) {
-		SendMsgToChar("Ваш опыт повысился всего лишь на маленькую единичку.\r\n", ch);
+		msdp::SendGame(ch, msdp::Category::kReward, "Ваш опыт повысился всего лишь на маленькую единичку.\r\n");
 	}
 	if (!InTestZone(ch)) {
 		experience::EndowExpToChar(ch, exp);

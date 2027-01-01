@@ -294,10 +294,10 @@ void Damage::ApplyAffectDamageChangesOf(CharData *ch, CharData *victim, EAffect 
 			const std::string &mc = affects::AffectMsgRaw(at, sc);
 			const std::string &mv = affects::AffectMsgRaw(at, sv);
 			const std::string &mr = affects::AffectMsgRaw(at, sr);
-			if (!mc.empty()) { act(mc.c_str(), false, ch, nullptr, victim, kToChar | brief); }
-			if (!mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | brief); }
+			if (!mc.empty()) { act(mc.c_str(), false, ch, nullptr, victim, kToChar | brief, "", msdp::Category::kCombat); }
+			if (!mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | brief, "", msdp::Category::kCombat); }
 			if (!mr.empty()) {
-				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | brief);
+				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | brief, "", msdp::Category::kCombat);
 			}
 		}
 	}
@@ -353,18 +353,18 @@ void Damage::ApplyResourceAbsorbs(CharData *ch, CharData *victim) {
 			if (ch == victim) {
 				// Self-inflicted: only the bearer's own line, addressed to them.
 				if (!mv.empty()) {
-					act(mv.c_str(), false, victim, nullptr, victim, kToChar | kToNoBriefShields);
+					act(mv.c_str(), false, victim, nullptr, victim, kToChar | kToNoBriefShields, "", msdp::Category::kCombat);
 				}
 				continue;
 			}
 			if (!mc.empty()) {
-				act(mc.c_str(), false, ch, nullptr, victim, kToChar | kToNoBriefShields);
+				act(mc.c_str(), false, ch, nullptr, victim, kToChar | kToNoBriefShields, "", msdp::Category::kCombat);
 			}
 			if (!mv.empty()) {
-				act(mv.c_str(), false, ch, nullptr, victim, kToVict | kToNoBriefShields);
+				act(mv.c_str(), false, ch, nullptr, victim, kToVict | kToNoBriefShields, "", msdp::Category::kCombat);
 			}
 			if (!mr.empty()) {
-				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | kToNoBriefShields);
+				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | kToNoBriefShields, "", msdp::Category::kCombat);
 			}
 		}
 	}
@@ -474,10 +474,10 @@ void Damage::DealReflectPool(CharData *ch, CharData *victim, bool passive) {
 			// kToNoBriefShields: in brief magic-shields mode the shield collapses to a "(*)" on the triggering
 			// hit, so suppress the full ward line for those players (narrated stays true, so the generic combat
 			// line is still suppressed -- a brief-mode player sees only the "(*)", not the full text nor a hit).
-			if (!mc.empty()) { act(mc.c_str(), false, ch, nullptr, victim, kToChar | kToNoBriefShields); narrated = true; }
-			if (ch != victim && !mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | kToNoBriefShields); narrated = true; }
+			if (!mc.empty()) { act(mc.c_str(), false, ch, nullptr, victim, kToChar | kToNoBriefShields, "", msdp::Category::kCombat); narrated = true; }
+			if (ch != victim && !mv.empty()) { act(mv.c_str(), false, ch, nullptr, victim, kToVict | kToNoBriefShields, "", msdp::Category::kCombat); narrated = true; }
 			if (!mr.empty()) {
-				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | kToNoBriefShields);
+				act(mr.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen | kToNoBriefShields, "", msdp::Category::kCombat);
 				narrated = true;
 			}
 		}
@@ -1053,13 +1053,13 @@ int Damage::Process(CharData *ch, CharData *victim) {
 	// for itself. $n = ch, $N = victim; a self-damage affect (ch == victim) uses only ToChar/ToRoom.
 	if (!aff_msg_char_.empty() || !aff_msg_vict_.empty() || !aff_msg_room_.empty()) {
 		if (!aff_msg_char_.empty()) {
-			act(aff_msg_char_.c_str(), false, ch, nullptr, victim, kToChar);
+			act(aff_msg_char_.c_str(), false, ch, nullptr, victim, kToChar, "", msdp::Category::kCombat);
 		}
 		if (ch != victim && !aff_msg_vict_.empty()) {
-			act(aff_msg_vict_.c_str(), false, ch, nullptr, victim, kToVict);
+			act(aff_msg_vict_.c_str(), false, ch, nullptr, victim, kToVict, "", msdp::Category::kCombat);
 		}
 		if (!aff_msg_room_.empty()) {
-			act(aff_msg_room_.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen);
+			act(aff_msg_room_.c_str(), true, ch, nullptr, victim, kToNotVict | kToArenaListen, "", msdp::Category::kCombat);
 		}
 	} else if (!no_generic_msg_) {
 		if (MUD::Skills().IsValid(skill_id)) {

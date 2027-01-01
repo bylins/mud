@@ -118,6 +118,11 @@ class ViewIds {
 		return it != entries_.end() && it->second.seen && it->second.tracked
 			&& !it->second.owner.expired() && arg.substr(1) == it->second.id;
 	}
+	// Реплика не должна выдавать новую цель для команды по номеру.
+	std::string known_character(const CharData *ch) const {
+		const auto it = entries_.find(ch);
+		return it == entries_.end() ? std::string{} : it->second.id;
+	}
 	void forget(const CharData *ch) { entries_.erase(ch); }
 	std::string character(CharData *ch);
 	std::string object(ObjData *obj, Scope scope);

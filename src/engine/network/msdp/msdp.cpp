@@ -63,6 +63,10 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::ROOM),
 		std::make_shared<StringValue>(constants::ROOM_VIEW),
 		std::make_shared<StringValue>(constants::ROOM_EVENT),
+		std::make_shared<StringValue>(constants::GAME_EVENT),
+		std::make_shared<StringValue>(constants::COMBAT_EVENT),
+		std::make_shared<StringValue>(constants::PAYMENT_EVENT),
+		std::make_shared<StringValue>(constants::REWARD_EVENT),
 		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
 		std::make_shared<StringValue>(constants::INVENTORY_VIEW),
 		std::make_shared<StringValue>(constants::TRADE_VIEW),
@@ -107,7 +111,7 @@ const ReporterFactory::handlers_t &ReporterFactory::handlers() {
 															   constants::ROOM,
 															   std::bind(RoomReporter::create, std::placeholders::_1)
 														   },
-														   {constants::ROOM_VIEW, RoomViewReporter::create},
+														   {constants::ROOM_VIEW, std::bind(RoomViewReporter::create, std::placeholders::_1, false)},
 														   {constants::INVENTORY_VIEW, InventoryViewReporter::create},
 														   {constants::EXPERIENCE, std::bind(ExperienceReporter::create,
 																							 std::placeholders::_1)},
@@ -305,6 +309,10 @@ size_t handle_conversation(DescriptorData *t, const char *buffer, const size_t l
 void Report::operator()(DescriptorData *d, const std::string &name) {
 	// Notifications have no current value. SEND cannot replay an old event or inspect a container.
 	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW || name == constants::TRADE_VIEW) {
+		return;
+	}
+	if (name == constants::GAME_EVENT || name == constants::COMBAT_EVENT
+		|| name == constants::PAYMENT_EVENT || name == constants::REWARD_EVENT) {
 		return;
 	}
 	ReportSender sender(d);

@@ -744,7 +744,7 @@ void trans_auction(int lot) {
 	tmpstr = "Вы продали " + obj->get_PName(grammar::ECase::kAcc) + " с аукциона.\r\n";
 	SendMsgToChar(tmpstr.c_str(), ch);
 	tmpstr = "Вы купили " + obj->get_PName(grammar::ECase::kAcc) + " на аукционе.\r\n";
-	SendMsgToChar(tmpstr.c_str(), tch);
+	msdp::SendGame(tch, msdp::Category::kPayment, tmpstr);
 
 	RemoveObjFromChar(obj);
 	PlaceObjToInventory(obj, tch);
@@ -805,7 +805,7 @@ void sell_auction(int lot) {
 	SendMsgToChar(tmpstr.c_str(), ch);
 
 	tmpstr = "Вы купили " + obj->get_PName(grammar::ECase::kAcc) + " на аукционе.\r\n";
-	SendMsgToChar(tmpstr.c_str(), tch);
+	msdp::SendGame(tch, msdp::Category::kPayment, tmpstr);
 
 	RemoveObjFromChar(obj);
 	PlaceObjToInventory(obj, tch);

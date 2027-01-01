@@ -6,6 +6,7 @@
 \detail Сюда нужно поместить весь код, связанный с теллми. реплиами в комнату и т.п.
 */
 
+#include "talk.h"
 #include <fmt/format.h>
 #include "engine/entities/char_data.h"
 #include "administration/privilege.h"
@@ -18,7 +19,7 @@
 void do_echo(CharData *ch, char *argument, int cmd, int subcmd);
 
 // Симуляция телла от моба
-void tell_to_char(CharData *keeper, CharData *ch, const char *argument) {
+void tell_to_char(CharData *keeper, CharData *ch, const char *argument, msdp::Category category) {
 	char local_buf[kMaxInputLength];
 	if (AFF_FLAGGED(ch, EAffect::kDeafness) || ch->IsFlagged(EPrf::kNoTell)) {
 		snprintf(local_buf, sizeof(local_buf), "жестами показал$g на свой рот и уши. Ну его, болезного ..");
@@ -27,8 +28,7 @@ void tell_to_char(CharData *keeper, CharData *ch, const char *argument) {
 	}
 	snprintf(local_buf, kMaxInputLength,
 			 "%s сказал%s вам : '%s'", GET_NAME(keeper), grammar::SexEnding((keeper)->get_sex(), 1), argument);
-	SendMsgToChar(ch, "%s%s%s\r\n",
-				  kColorBoldCyn, utils::CAP(local_buf), kColorNrm);
+	msdp::SendGame(ch, category, fmt::format("{}{}{}\r\n", kColorBoldCyn, utils::CAP(local_buf), kColorNrm), keeper);
 }
 
 bool tell_can_see(CharData *ch, CharData *vict) {
@@ -101,7 +101,7 @@ void perform_tell(CharData *ch, CharData *vict, char *arg) {
 		tell_line = utils::WrapText(tell_line, width);
 	}
 	const std::string to_vict = fmt::format("{}{}{}\r\n", kColorBoldCyn, tell_line, kColorNrm);
-	SendMsgToChar(to_vict, vict);
+	msdp::SendGame(vict, msdp::Category::kTell, to_vict, tell_can_see(ch, vict) ? ch : nullptr);
 	if (!vict->IsNpc()) {
 		vict->remember_add(to_vict, Remember::ALL);
 	}
@@ -126,7 +126,7 @@ void perform_tell(CharData *ch, CharData *vict, char *arg) {
 			echo = utils::WrapText(echo, width);
 		}
 		const std::string to_char = fmt::format("{}{}{}\r\n", kColorBoldCyn, echo, kColorNrm);
-		SendMsgToChar(to_char, ch);
+		msdp::SendGame(ch, msdp::Category::kTell, to_char, ch);
 		if (!ch->IsNpc()) {
 			ch->remember_add(to_char, Remember::ALL);
 		}

@@ -283,10 +283,10 @@ void brief_shields::act_with_exception_handling(const char *msg, const int type)
 		const auto weapon_type = weap.type();
 		switch (weapon_type) {
 			case WeapForAct::EWT_OBJECT_RAW_PTR:
-			case WeapForAct::EWT_PROTOTYPE_SHARED_PTR: act(msg, false, ch, weap.get_object_ptr(), vict, type);
+			case WeapForAct::EWT_PROTOTYPE_SHARED_PTR: act(msg, false, ch, weap.get_object_ptr(), vict, type, "", msdp::Category::kCombat);
 				break;
 
-			default: act(msg, false, ch, nullptr, vict, type);
+			default: act(msg, false, ch, nullptr, vict, type, "", msdp::Category::kCombat);
 		}
 	}
 	catch (const WeapForAct::WeaponTypeException &e) {
