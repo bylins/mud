@@ -136,11 +136,16 @@ bool CanReportRoom(const CharData *viewer) {
 
 // В копии зоны показываем номер комнаты оригинала, как на карте.
 RoomVnum MapRoomNumber(RoomRnum room) {
-	const auto zone = world[room]->zone_rn;
-	if (zone >= 0 && static_cast<size_t>(zone) < zone_table.size() && zone_table[zone].copy_from_zone > 0) {
-		return zone_table[zone].copy_from_zone * 100 + world[room]->vnum % 100;
+	// После обновления мира прежняя комната или выход могут уже не существовать.
+	if (!ValidRnum(room) || !world[room]) {
+		return kNowhere;
 	}
-	return GET_ROOM_VNUM(room);
+	const auto *location = world[room];
+	const auto zone = static_cast<size_t>(location->zone_rn);
+	if (zone < zone_table.size() && zone_table[zone].copy_from_zone > 0) {
+		return zone_table[zone].copy_from_zone * 100 + location->vnum % 100;
+	}
+	return location->vnum;
 }
 
 std::string VisibleRoomId(const CharData *viewer) {
@@ -165,7 +170,7 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 	// написана -- «комната та же, карту заново не слать», -- не срабатывал никогда, и карта
 	// уходила клиенту каждый такт. Сработать могло только по совпадению, когда рнум прежней
 	// комнаты случайно равен внуму новой: тогда наоборот, обновление карты терялось.
-	if ((from_rnum == rnum) || (kNowhere == vnum)) {
+	if (from_rnum == rnum || vnum == kNowhere || static_cast<size_t>(world[rnum]->zone_rn) >= zone_table.size()) {
 		//добавил проверку если перемещаемся из неоткуда
 		return;
 	}
@@ -180,18 +185,15 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 		if (directions[i]
 			&& !EXIT_FLAGGED(directions[i], EExitFlag::kHidden)) {
 			const auto to_rnum = directions[i]->to_room();
-			if (to_rnum == kNowhere) {
+			const auto to_vnum = MapRoomNumber(to_rnum);
+			if (to_vnum == kNowhere) {
 				continue;
 			}
 			if (to_rnum == from_rnum) {
 				from_direction = kRoomDirections[i];
 			}
-			const auto to_vnum = MapRoomNumber(to_rnum);
-			if (kNowhere != to_vnum)    // Anton Gorev (2016-05-01): Some rooms has exits that  lead to nowhere. It is a workaround.
-			{
-				exits->add(std::make_shared<Variable>(kRoomDirections[i],
-						std::make_shared<StringValue>(std::to_string(to_vnum))));
-			}
+			exits->add(std::make_shared<Variable>(kRoomDirections[i],
+					std::make_shared<StringValue>(std::to_string(to_vnum))));
 		}
 	}
 
@@ -202,7 +204,7 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 
 	// output might be more than input up to 4 times (in case of utf-8) plus NULL terminator.
 	std::shared_ptr<char>
-		zone_name(new char[4 * zone_table[world[rnum]->zone_rn].name.size()], std::default_delete<char[]>());
+		zone_name(new char[1 + 4 * zone_table[world[rnum]->zone_rn].name.size()], std::default_delete<char[]>());
 	descriptor()->string_to_client_encoding(zone_table[world[rnum]->zone_rn].name.c_str(), zone_name.get());
 
 	room_descriptor->add(std::make_shared<Variable>("VNUM", std::make_shared<StringValue>(std::to_string(vnum))));
@@ -211,7 +213,7 @@ void RoomReporter::get(Variable::shared_ptr &response) {
 	room_descriptor->add(std::make_shared<Variable>("ZONE", std::make_shared<StringValue>(std::to_string(vnum / 100))));
 
 
-	const auto from_vnum = from_rnum == kNowhere ? kNowhere : MapRoomNumber(from_rnum);
+	const auto from_vnum = MapRoomNumber(from_rnum);
 
 	if (from_vnum != kNowhere) {
 		room_descriptor->add(std::make_shared<Variable>("FROM_ROOM",
@@ -294,7 +296,7 @@ const char *ViewPosition(EPosition pos) {
 }
 
 const char *ViewActivity(CharData *ch) {
-	switch (sight::VisibleActivity(ch)) {
+	switch (sight::VisibleActivity(ch).kind) {
 		case sight::Activity::kRiding: return "RIDING";
 		case sight::Activity::kFlyingMount: return "FLYING_MOUNT";
 		case sight::Activity::kTethered: return "TETHERED";
@@ -528,12 +530,15 @@ bool CurrentViewTarget(CharData *viewer, const void *candidate, std::string_view
 	return ViewTargetsEnabled(viewer) && viewer->in_room != kNowhere
 		&& viewer->desc->msdp_view_ids.matches(viewer, viewer->in_room, candidate, arg);
 }
+
+bool CanAddressCharacter(CharData *viewer, CharData *candidate) {
+	return !candidate->purged() && viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer)
+		&& GET_RACE(candidate) != ENpcRace::kConstruct && VisibleRoomCharacter(viewer, candidate);
+}
 }  // namespace
 
 bool MatchesViewTarget(CharData *viewer, CharData *candidate, std::string_view arg) {
-	return candidate && CurrentViewTarget(viewer, candidate, arg) && !candidate->purged()
-		&& viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer)
-		&& GET_RACE(candidate) != ENpcRace::kConstruct && VisibleRoomCharacter(viewer, candidate);
+	return candidate && CurrentViewTarget(viewer, candidate, arg) && CanAddressCharacter(viewer, candidate);
 }
 
 namespace {
@@ -592,9 +597,9 @@ void SendGame(const CharData *recipient, Category category, const char *text, Ch
 	std::string source_id;
 	if (source == viewer) {
 		source_id = "0";
-	} else if (source && !room_id.empty() && source->in_room == viewer->in_room) {
-		const auto id = d->msdp_view_ids.known_character(source);
-		if (!id.empty() && MatchesViewTarget(viewer, source, "@" + id)) {
+	} else if (source && !room_id.empty() && source->in_room == viewer->in_room && ViewTargetsEnabled(viewer)) {
+		const auto id = d->msdp_view_ids.current_id(viewer, viewer->in_room, source);
+		if (!id.empty() && CanAddressCharacter(viewer, source)) {
 			source_id = id;
 		}
 	}

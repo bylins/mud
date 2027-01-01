@@ -2866,6 +2866,7 @@ void perform_act(const char *orig,
 		// строка просто уезжала за край окна -- так терялись хвосты болтовни и криков, где
 		// текст пишет игрок и длина ничем не ограничена. Флаг kNoLineWrap -- выключатель,
 		// поэтому режим работает у всех, кто его не снимал, включая старых персонажей.
+		auto *source = names_actor && !arena ? ch : nullptr;
 		char *text = utils::CAP(lbuf);
 		// Строка без внутренних переводов и не шире экрана выходит из WrapText как есть -- такой
 		// (а это почти весь бой) поток и копии WrapText не нужны (issue #4412).
@@ -2874,9 +2875,9 @@ void perform_act(const char *orig,
 			width > 0 && (body.find('\n') != std::string_view::npos || utils::VisibleWidth(body) > width)) {
 			// WrapText съедает хвостовой \r\n -- возвращаем его обратно
 			const std::string wrapped = utils::WrapText(text, width) + "\r\n";
-			msdp::SendGame(to, category, wrapped, names_actor && !arena ? ch : nullptr);
+			msdp::SendGame(to, category, wrapped, source);
 		} else {
-			msdp::SendGame(to, category, text, names_actor && !arena ? ch : nullptr);
+			msdp::SendGame(to, category, text, source);
 		}
 	}
 

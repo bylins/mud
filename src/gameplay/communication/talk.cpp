@@ -90,7 +90,8 @@ void perform_tell(CharData *ch, CharData *vict, char *arg) {
 	}
 
 	// TODO: если в act() останется показ иммов, то это и эхо ниже переделать на act()
-	if (tell_can_see(ch, vict)) {
+	const bool recognized = tell_can_see(ch, vict);
+	if (recognized) {
 		tell_text = fmt::format("{} сказал{} вам : '{}'", GET_NAME(ch), grammar::SexEnding((ch)->get_sex(), 1), arg);
 	} else {
 		tell_text = fmt::format("Кто-то сказал вам : '{}'", arg);
@@ -101,14 +102,14 @@ void perform_tell(CharData *ch, CharData *vict, char *arg) {
 		tell_line = utils::WrapText(tell_line, width);
 	}
 	const std::string to_vict = fmt::format("{}{}{}\r\n", kColorBoldCyn, tell_line, kColorNrm);
-	msdp::SendGame(vict, msdp::Category::kTell, to_vict, tell_can_see(ch, vict) ? ch : nullptr);
+	msdp::SendGame(vict, msdp::Category::kTell, to_vict, recognized ? ch : nullptr);
 	if (!vict->IsNpc()) {
 		vict->remember_add(to_vict, Remember::ALL);
 	}
 
 	if (!vict->IsNpc() && !ch->IsNpc()) {
 		vict->remember_add(fmt::format("{}{} : '{}'{}\r\n", kColorBoldCyn,
-									   tell_can_see(ch, vict) ? GET_NAME(ch) : "Кто-то", arg, kColorNrm),
+									   recognized ? GET_NAME(ch) : "Кто-то", arg, kColorNrm),
 						   Remember::PERSONAL);
 	}
 

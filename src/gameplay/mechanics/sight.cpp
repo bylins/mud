@@ -1793,32 +1793,31 @@ static void ShowAffectAuras(CharData *i, CharData *ch) {
 }
 
 // Длинное описание моба заменяет строку с его занятием.
-Activity VisibleActivity(CharData *target) {
+CharacterActivity VisibleActivity(CharData *target) {
 	if (UsesLongDescription(target)) {
-		return Activity::kNone;
+		return {Activity::kNone};
 	}
 	if (target->GetPosition() == EPosition::kFight) {
-		return target->GetEnemy() ? Activity::kFighting : Activity::kNone;
+		return {target->GetEnemy() ? Activity::kFighting : Activity::kNone};
 	}
-	if (mount::IsOnHorse(target)) {
-		const auto *horse = mount::GetHorse(target);
-		return horse && AFF_FLAGGED(horse, EAffect::kFly) ? Activity::kFlyingMount : Activity::kRiding;
+	if (auto *horse = mount::IsOnHorse(target) ? mount::GetHorse(target) : nullptr) {
+		return {AFF_FLAGGED(horse, EAffect::kFly) ? Activity::kFlyingMount : Activity::kRiding, horse};
 	}
 	if (mount::IsHorse(target) && AFF_FLAGGED(target, EAffect::kTethered)) {
-		return Activity::kTethered;
+		return {Activity::kTethered};
 	}
 	const auto sector = real_sector(target->in_room);
 	if (sector == ESector::kUnderwater) {
-		return Activity::kSwimming;
+		return {Activity::kSwimming};
 	}
 	if (sector == ESector::kOnlyFlying
 		|| (target->GetPosition() > EPosition::kSleep && AFF_FLAGGED(target, EAffect::kFly))) {
-		return Activity::kFlying;
+		return {Activity::kFlying};
 	}
 	if (sector == ESector::kWaterSwim || sector == ESector::kWaterNoswim) {
-		return Activity::kSwimming;
+		return {Activity::kSwimming};
 	}
-	return Activity::kNone;
+	return {Activity::kNone};
 }
 
 bool UsesLongDescription(CharData *i) {
@@ -2049,12 +2048,10 @@ void ListOneChar(CharData *i, CharData *ch, ESkill mode) {
 		line += "(пишет) ";
 
 	if (i->GetPosition() != EPosition::kFight) {
-		const auto activity = VisibleActivity(i);
-		if (activity == Activity::kRiding || activity == Activity::kFlyingMount) {
-			if (auto *horse = mount::GetHorse(i)) {
-				line += fmt::format("{} здесь верхом на {}. ",
-						activity == Activity::kFlyingMount ? "летает" : "сидит", PersonName(horse, ch, 5));
-			}
+		const auto [activity, horse] = VisibleActivity(i);
+		if (horse) {
+			line += fmt::format("{} здесь верхом на {}. ",
+					activity == Activity::kFlyingMount ? "летает" : "сидит", PersonName(horse, ch, 5));
 		} else if (activity == Activity::kTethered) {
 			line += fmt::format("привязан{} здесь. ", grammar::SexEnding((i)->get_sex(), 6));
 		} else if (activity == Activity::kFlying) {
