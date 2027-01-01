@@ -64,13 +64,19 @@ class ViewIds {
 	// A plain text connection never issues IDs and keeps the old name parser.
 	bool has_issued_ids() const { return next_ != 1; }
 
-	// Cached wire snapshots belong to this observer and room, just like the IDs in them.
-	// Compare the visible inputs before building and encoding unchanged packets.
+	// Если игрок видит те же вещи в том же состоянии, повторное сообщение не собираем.
 	struct ItemState {
-		std::string id, parent, name, aliases, label;
-		std::string_view kind, state;
-		int slot, weight;
-		bool stacked, bag;
+		std::string id;
+		std::string parent;
+		std::string name;
+		std::string aliases;
+		std::string label;
+		std::string_view kind;
+		std::string_view state;
+		int slot;
+		int weight;
+		bool stacked;
+		bool bag;
 		bool operator==(const ItemState &) const = default;
 	};
 	std::vector<ItemState> items;
