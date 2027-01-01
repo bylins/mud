@@ -324,6 +324,61 @@ TEST_F(MSDP_Targets, ObserverRoomAndSnapshotScopeAreRequired) {
 	EXPECT_EQ(Find(fresh), nullptr);
 }
 
+TEST_F(MSDP_Targets, MissingIdDoesNotEnableTargetSyntaxOrReserveANumber)
+{
+	const auto& ids = desc.msdp_view_ids;
+	EXPECT_TRUE(ids.current_id(viewer.get(), room, first.get()).empty());
+	EXPECT_FALSE(ids.matches(viewer.get(), room, first.get(), "@1"));
+	EXPECT_FALSE(ids.has_issued_ids());
+	EXPECT_FALSE(msdp::IsViewTarget(viewer.get(), "@1"));
+
+	// Первым игрок увидел второго волка. Проверка первого не должна занять номер.
+	const auto target = Target(second.get());
+	EXPECT_EQ(target, "@1");
+	EXPECT_EQ(Find(target), second.get());
+	EXPECT_TRUE(ids.current_id(viewer.get(), room, first.get()).empty());
+	EXPECT_FALSE(ids.matches(viewer.get(), room, first.get(), target));
+	EXPECT_EQ(Target(first.get()), "@2");
+}
+
+TEST_F(MSDP_Targets, LookupDuringRoomRefreshDoesNotKeepAnUnseenWolf)
+{
+	auto& ids = desc.msdp_view_ids;
+	const auto old = Target(first.get());
+	const auto live = Target(second.get());
+	ids.begin(msdp::ViewIds::Scope::kRoom);
+	EXPECT_EQ(Target(second.get()), live);
+
+	// До конца осмотра в таблице ещё есть оба волка, но игрок видит только второго.
+	EXPECT_TRUE(ids.current_id(viewer.get(), room, first.get()).empty());
+	EXPECT_FALSE(ids.matches(viewer.get(), room, first.get(), old));
+	EXPECT_EQ(ids.current_id(viewer.get(), room, second.get()), live.substr(1));
+	EXPECT_TRUE(ids.matches(viewer.get(), room, second.get(), live));
+	ids.finish(msdp::ViewIds::Scope::kRoom);
+
+	EXPECT_TRUE(ids.current_id(viewer.get(), room, first.get()).empty());
+	EXPECT_EQ(Find(old), nullptr);
+	EXPECT_EQ(Find(live), second.get());
+	const auto fresh = Target(first.get());
+	EXPECT_NE(fresh, old);
+	EXPECT_EQ(Find(old), nullptr);
+	EXPECT_EQ(Find(fresh), first.get());
+}
+
+TEST_F(MSDP_Targets, MatchUsesExactlyTheSuppliedRange)
+{
+	const auto& ids = desc.msdp_view_ids;
+	const auto target = Target(first.get());
+	const auto command = target + "0";
+	const std::string_view word(command.data(), target.size());
+	EXPECT_TRUE(ids.matches(viewer.get(), room, first.get(), word));
+	EXPECT_FALSE(ids.matches(viewer.get(), room, first.get(), command));
+	EXPECT_FALSE(ids.matches(viewer.get(), room, first.get(), target.substr(1)));
+	EXPECT_FALSE(ids.matches(viewer.get(), room, first.get(), "@0" + target.substr(1)));
+	EXPECT_FALSE(ids.matches(viewer.get(), room, first.get(), target + "волк"));
+	EXPECT_EQ(ids.current_id(viewer.get(), room, first.get()), target.substr(1));
+}
+
 TEST_F(MSDP_Targets, ExplicitTargetStillObeysVisibilityAndQueryPredicate) {
 	const auto target = Target(first.get());
 	ASSERT_EQ(Find(target), first.get());
