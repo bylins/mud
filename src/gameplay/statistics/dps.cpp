@@ -4,6 +4,7 @@
 
 #include "utils/native_text.h"
 #include "utils/utils_string.h"
+#include "gameplay/statistics/combat_log.h"
 #include "dps.h"
 #include "gameplay/core/remort.h"
 #include "gameplay/mechanics/minions.h"
@@ -488,6 +489,8 @@ namespace {
 const char *DMETR_FORMAT =
 	"Формат команды:\r\n"
 	"дметр - вывод всей статистики\r\n"
+	"дметр бой - урон и лечение группы за ваш бой\r\n"
+	"дметр события - включить или выключить подробности ударов и лечения\r\n"
 	"дметр -d - то же, но без графы лишнего урона\r\n"
 	"дметр очистить - очистка персональной статистики\r\n"
 	"дметр очистить группа - очистка групповой статистики (только лидер)\r\n";
@@ -501,13 +504,28 @@ const char *DMETR_FORMAT =
 * 'дметр очистить группа' - очистка групповой статистики (только лидер).
 */
 void do_dmeter(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
-	if (ch->IsNpc()) {
+	if (ch->IsNpc() || !ch->desc) {
 		return;
 	}
 
 	std::string remains;
 	const std::string arg = utils::ExtractFirstArgumentLower(argument, remains);
 	const std::string name = utils::ExtractFirstArgumentLower(remains, remains);
+
+	const bool show_fight = arg == "бой";
+	if (show_fight)
+	{
+		combat_log::PrintFight(ch);
+		return;
+	}
+	const bool toggle_events = arg == "события";
+	if (toggle_events)
+	{
+		auto& enabled = ch->desc->combat_journal.show_events;
+		enabled = !enabled;
+		SendMsgToChar(enabled ? "Подробности боя включены.\r\n" : "Подробности боя выключены.\r\n", ch);
+		return;
+	}
 
 	if (arg.empty()) {
 		ch->dps_print_stats();

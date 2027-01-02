@@ -16,6 +16,7 @@
 #include "engine/network/msdp/msdp_actions.h"
 #include "interpreter.h"
 #include "gameplay/mechanics/hide.h"
+#include "gameplay/statistics/combat_log.h"
 #include "gameplay/mechanics/condition.h"
 
 #include "engine/core/char_movement.h"
@@ -1081,6 +1082,7 @@ void do_receive(CharData *ch, char *argument, int cmd, int /*subcmd*/) {
 }
 
 void command_interpreter(CharData *ch, char *argument) {
+	const combat_log::Action action(ch);
 	int cmd, social = false, hardcopy = false;
 	char *line;
 	// command_wtrigger/mtrigger/otrigger, find_action и strncmp/strcmp ниже требуют

@@ -556,6 +556,7 @@ main_sources = files(
   'src/engine/ui/cmd_god/do_luainfo.cpp',
   'src/gameplay/economics/dictionary.cpp',
   'src/utils/diskio.cpp',
+  'src/gameplay/statistics/combat_log.cpp',
   'src/gameplay/statistics/dps.cpp',
   'src/engine/entities/entities_constants.cpp',
   'src/engine/entities/mob_limits.cpp',

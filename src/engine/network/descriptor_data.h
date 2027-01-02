@@ -14,6 +14,7 @@
 #include "engine/core/conf.h"
 #include "utils/utils_string.h"
 
+#include "gameplay/statistics/combat_log.h"
 #include "engine/network/msdp/msdp_view_ids.h"
 #include "engine/network/msdp/msdp_trade.h"
 
@@ -149,6 +150,7 @@ struct DescriptorData {
 	mutable RoomSnapshot msdp_room;
 	std::shared_ptr<msdp::AffectSnapshot> msdp_affects;
 	void msdp_update_affects(bool requested = false);
+	combat_log::Journal combat_journal;
 	std::uint64_t msdp_event_id{};
 	std::uint64_t msdp_event_seq{};
 	msdp::TradeViews msdp_trade;

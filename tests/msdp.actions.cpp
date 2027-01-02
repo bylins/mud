@@ -352,6 +352,44 @@ TEST_F(MSDP_Actions, SuccessfulCastSpendsOnceAndReplayKeepsItsEvent)
 	EXPECT_EQ(desc.input.head, nullptr);
 }
 
+TEST_F(MSDP_Actions, HealingUsesRequestIdAndReplayDoesNotHealAgain)
+{
+	desc.msdp_add_report_variable("COMBAT_EVENT");
+	viewer->set_max_hit(500);
+	viewer->set_wis(30);
+	SetSkill(viewer.get(), ESkill::kLifeMagic, 100);
+	GET_CAST_SUCCESS(viewer.get()) = 500;
+	viewer->set_hit(1);
+	ASSERT_TRUE(Cast(81).empty());
+	const auto cast = Run();
+	const int after = viewer->get_hit();
+	ASSERT_GT(after, 1);
+	EXPECT_NE(cast.find("ACTION_ID\2" "81\1KIND\2HEAL\1AMOUNT\2" + std::to_string(after - 1)), std::string::npos);
+	EXPECT_NE(cast.find("ACTION_ID\2" "81\1RESULT\2SUCCESS"), std::string::npos);
+	const auto replay = Cast(81);
+	EXPECT_NE(replay.find("EVENT_ID\2" "2\1SEQ\2" "3"), std::string::npos);
+	EXPECT_EQ(replay.find("KIND"), std::string::npos);
+	EXPECT_EQ(viewer->get_hit(), after);
+	EXPECT_EQ(msdp::CurrentActionId(viewer.get()), 0u);
+}
+
+TEST_F(MSDP_Actions, DelayedHealUsesOriginalRequestAtRoundTime)
+{
+	desc.msdp_add_report_variable("COMBAT_EVENT");
+	viewer->set_max_hit(500);
+	viewer->set_wis(30);
+	SetSkill(viewer.get(), ESkill::kLifeMagic, 100);
+	GET_CAST_SUCCESS(viewer.get()) = 500;
+	viewer->SetEnemy(first.get());
+	viewer->set_hit(1);
+	viewer->battle_affects.set(kEafMultyparry);
+	ASSERT_TRUE(Cast(82, 1).empty());
+	EXPECT_EQ(Run().find("KIND"), std::string::npos);
+	process_player_attack(viewer.get(), 0);
+	EXPECT_NE(desc.pending_output.find("FIGHT_ID\2" "1\1ACTION_ID\2" "82\1KIND\2HEAL"), std::string::npos);
+	EXPECT_EQ(msdp::CurrentActionId(viewer.get()), 0u);
+}
+
 TEST_F(MSDP_Actions, FailedConcentrationConsumesOneUse)
 {
 	GET_CAST_SUCCESS(viewer.get()) = -500;

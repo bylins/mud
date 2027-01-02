@@ -399,6 +399,16 @@ void RequestAction(DescriptorData* d, const Variable& variable, std::chrono::ste
 	d->input.tail->action_id = request.id;
 }
 
+std::uint64_t CurrentActionId(CharData* ch)
+{
+	const auto* state = actions::State(ch);
+	if (!state || !state->current)
+	{
+		return 0;
+	}
+	return state->current->request.id;
+}
+
 void ExecuteAction(DescriptorData* d, std::uint64_t id)
 {
 	auto& state = *d->msdp_actions;

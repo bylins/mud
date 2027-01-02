@@ -1,6 +1,7 @@
 #include "engine/network/msdp/msdp_notifications.h"
 #include "engine/network/msdp/msdp_books.h"
 #include "msdp_reporters.h"
+#include "msdp_actions.h"
 #include "engine/core/iosystem.h"
 #include "engine/core/comm.h"
 #include "msdp_senders.h"
@@ -12,6 +13,7 @@
 #include <chrono>
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/inventory.h"
+#include "gameplay/statistics/combat_log.h"
 #include "gameplay/mechanics/auto_bag.h"
 #include "gameplay/clans/house.h"
 #include "gameplay/skills/skills.h"
@@ -693,6 +695,53 @@ void SendGame(const CharData *recipient, Category category, const char *text, Ch
 	if (specialized) {
 		deliver(*channel.specialized);
 	}
+}
+
+void SendCombatResult(CharData* viewer, const combat_log::Result& result)
+{
+	auto* d = viewer->desc;
+	const bool subscribed = d->msdp_subscribed(constants::COMBAT_EVENT);
+	if (!subscribed)
+	{
+		return;
+	}
+	ReportSender(d).send(CombatPacket(viewer, result));
+}
+
+AbstractReporter::shared_ptr CombatPacket(CharData* viewer, const combat_log::Result& result)
+{
+	auto* d = viewer->desc;
+	const auto event = ++d->msdp_event_id;
+	const auto fight = viewer->GetEnemy() ? viewer->GetFightId() : 0;
+	std::string action;
+	if (viewer == result.source)
+	{
+		// Номер запроса известен и при исполнении отложенного заклинания в следующем раунде.
+		const auto request = CurrentActionId(viewer);
+		action = request ? std::to_string(request) : combat_log::Action::Id(viewer, event);
+	}
+	const auto room = VisibleRoomId(viewer);
+	const std::string source(EventSourceId(viewer, result.source, !room.empty()));
+	const std::string target(EventSourceId(viewer, result.target, !room.empty()));
+	auto fields = std::make_shared<TableValue>();
+	ViewField(fields, "EVENT_ID", std::to_string(event));
+	ViewField(fields, "SEQ", std::to_string(++d->msdp_event_seq));
+	ViewField(fields, "CATEGORY", "COMBAT");
+	ViewField(fields, "FIGHT_ID", fight ? std::to_string(fight) : "");
+	ViewField(fields, "ACTION_ID", action);
+	ViewField(fields, "KIND", result.kind);
+	ViewField(fields, "AMOUNT", std::to_string(result.amount));
+	ViewField(fields, "ABSORBED", std::to_string(result.absorbed));
+	ViewField(fields, "CRIT", result.critical ? "1" : "0");
+	if (!source.empty())
+	{
+		ViewField(fields, "SOURCE_ID", source);
+	}
+	if (!target.empty())
+	{
+		ViewField(fields, "TARGET_ID", target);
+	}
+	return std::make_shared<Notification>(constants::COMBAT_EVENT, fields);
 }
 
 Variable::shared_ptr CharacterView(DescriptorData *descriptor, const std::string &id) {
@@ -1638,6 +1687,13 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 	const auto hp_percents =
 		std::to_string(posi_value(character->get_hit(), character->get_real_max_hit()) * 10);    // *10 to show percents
 	member->add(std::make_shared<Variable>("HEALTH", std::make_shared<StringValue>(hp_percents)));
+
+	const auto fight = ch->GetFightId();
+	const bool visible = character == ch || !member_id.empty();
+	const auto totals = visible ? combat_log::MemberTotals(ch, character) : combat_log::Totals{};
+	ViewField(member, "FIGHT_ID", fight ? std::to_string(fight) : "");
+	ViewField(member, "DAMAGE_DONE", std::to_string(totals.damage));
+	ViewField(member, "HEAL_DONE", std::to_string(totals.healing));
 
 	const auto move_percents =
 		std::to_string(posi_value(character->get_move(), character->get_real_max_move()) * 10);// *10 to show percents

@@ -1,5 +1,6 @@
 #include <fmt/format.h>
 
+#include "gameplay/statistics/combat_log.h"
 #include "firstaid.h"
 #include "administration/privilege.h"
 #include "gameplay/mechanics/heal_efficiency.h"
@@ -253,6 +254,7 @@ void DoFirstaid(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 		// Эффективность входящего исцеления (issue #4486) меняет вылеченное, но не выше недостающей жизни.
 		const int add = std::min(dif, heal_efficiency::Scale(vict, (dif * (prob_hp - percent_hp) / 100) + 1));
 		vict->set_hit(vict->get_hit() + add);
+		combat_log::HealDone(ch, vict, add);
 		healed_hp = true;
 	}
 

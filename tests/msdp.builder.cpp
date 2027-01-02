@@ -13,6 +13,12 @@
 #include "gameplay/affects/affect_messages.h"
 #include "gameplay/affects/affects_loader.h"
 #include "gameplay/core/experience.h"
+#include "engine/ui/interpreter.h"
+#include "utils/random.h"
+#include "gameplay/magic/magic_internal.h"
+#include "gameplay/skills/skills.h"
+#include "gameplay/skills/firstaid.h"
+#include "gameplay/statistics/combat_log.h"
 #include "gameplay/mechanics/damage.h"
 #include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/mob_races.h"
@@ -1662,7 +1668,7 @@ TEST_F(MSDP_Damage, AirShieldReportsOnlyTheVictimsLine) {
 	EXPECT_LE(damage, 70);
 	EXPECT_EQ(viewer->get_hit(), 500 - damage);
 	EXPECT_NE(descriptor.pending_output.find("CATEGORY\2COMBAT\1TEXT\2Воздушный щит смягчил удар"), std::string::npos);
-	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	EXPECT_EQ(descriptor.msdp_event_id, 2u);
 }
 
 TEST_F(MSDP_Damage, VeilPaysForIncomingDamageAndStopsWhenManaRunsOut) {
@@ -1672,7 +1678,7 @@ TEST_F(MSDP_Damage, VeilPaysForIncomingDamageAndStopsWhenManaRunsOut) {
 	EXPECT_EQ(viewer->mem_queue.stored, 0);
 	EXPECT_NE(descriptor.pending_output.find("Вуаль Нави поглотила часть удара"), std::string::npos);
 	EXPECT_EQ(Hit(attacker.get(), 10, fight::kPhysDmg), 10);
-	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_NE(descriptor.pending_output.find("KIND\2HIT\1AMOUNT\2" "10"), std::string::npos);
 	EXPECT_EQ(viewer->get_hit(), 488);
 }
 
@@ -1682,7 +1688,7 @@ TEST_F(MSDP_Damage, SelfDamageSpendsRemainingManaAndOnlyNotifiesTheBearer) {
 	EXPECT_EQ(Hit(viewer.get(), 10, fight::kPhysDmg), 7);
 	EXPECT_EQ(viewer->mem_queue.stored, 0);
 	EXPECT_NE(descriptor.pending_output.find("Вуаль Нави поглотила часть удара"), std::string::npos);
-	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	EXPECT_EQ(descriptor.msdp_event_id, 2u);
 }
 
 TEST_F(MSDP_Damage, MagicMirrorDoesNotReflectSelfDamage)
@@ -1691,8 +1697,8 @@ TEST_F(MSDP_Damage, MagicMirrorDoesNotReflectSelfDamage)
 	EXPECT_EQ(Hit(viewer.get(), 100, fight::kMagicDmg), 100);
 	EXPECT_EQ(viewer->get_hit(), 400);
 	EXPECT_EQ(attacker->get_hit(), 500);
-	EXPECT_EQ(descriptor.msdp_event_id, 0u);
-	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	EXPECT_NE(descriptor.pending_output.find("KIND\2HIT\1AMOUNT\2" "10"), std::string::npos);
 }
 
 TEST_F(MSDP_Damage, MagicMirrorNarratesOneReflectedHit) {
@@ -1701,7 +1707,7 @@ TEST_F(MSDP_Damage, MagicMirrorNarratesOneReflectedHit) {
 	EXPECT_EQ(attacker->get_hit(), 494);
 	EXPECT_EQ(viewer->get_hit(), 400);
 	EXPECT_NE(descriptor.pending_output.find("Ваше магическое зеркало отразило"), std::string::npos);
-	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	EXPECT_EQ(descriptor.msdp_event_id, 3u);
 }
 
 TEST_F(MSDP_Damage, AffectDamageUsesVictimLineOnceAndActorLineForSelfDamage) {
@@ -1716,7 +1722,290 @@ TEST_F(MSDP_Damage, AffectDamageUsesVictimLineOnceAndActorLineForSelfDamage) {
 	EXPECT_EQ(self.Process(viewer.get(), viewer.get()), 5);
 	EXPECT_NE(descriptor.pending_output.find("Сила уходит."), std::string::npos);
 	EXPECT_EQ(descriptor.pending_output.find("Мороз"), std::string::npos);
-	EXPECT_EQ(descriptor.msdp_event_id, 2u);
+	EXPECT_EQ(descriptor.msdp_event_id, 4u);
+}
+
+TEST_F(MSDP_Damage, SkipsOverhealAndNeverRecountsGroupReports)
+{
+	viewer->set_name("Лекарь");
+	character_list.push_front(viewer);
+	AFF_FLAGS(viewer.get()).set(EAffect::kGroup);
+	viewer->set_hit(viewer->get_real_max_hit() - 7);
+	Command("REPORT", "GROUP");
+	descriptor.pending_output.clear();
+	ApplySpellHeal(viewer.get(), viewer.get(), 30, 0);
+	const auto& wire = descriptor.pending_output;
+	EXPECT_NE(wire.find("KIND\2HEAL\1AMOUNT\2" "7\1ABSORBED\2" "0\1CRIT\2" "0"), std::string::npos);
+	EXPECT_NE(wire.find("SOURCE_ID\2" "0\1TARGET_ID\2" "0"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	descriptor.msdp_update_combat();
+	const std::string healed = "FIGHT_ID\2" "1\1DAMAGE_DONE\2" "0\1HEAL_DONE\2" "7";
+	EXPECT_NE(wire.find(healed), std::string::npos);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_combat();
+	EXPECT_TRUE(wire.empty());
+	EXPECT_NE(Command("SEND", "GROUP").find(healed), std::string::npos);
+	EXPECT_NE(Command("SEND", "GROUP").find(healed), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	descriptor.pending_output.clear();
+	ApplySpellHeal(viewer.get(), viewer.get(), 30, 0);
+	EXPECT_NE(wire.find("KIND\2HEAL\1AMOUNT\2" "0"), std::string::npos);
+	viewer->SetEnemy(npc.get());
+	EXPECT_NE(Command("SEND", "GROUP").find(healed), std::string::npos);
+	viewer->SetEnemy(nullptr);
+	viewer->SetEnemy(attacker.get());
+	EXPECT_NE(Command("SEND", "GROUP").find("FIGHT_ID\2" "2\1DAMAGE_DONE\2" "0\1HEAL_DONE\2" "0"), std::string::npos);
+	AFF_FLAGS(viewer.get()).unset(EAffect::kGroup);
+	descriptor.msdp_update_combat();
+	EXPECT_NE(wire.find("GROUP\2\5\6"), std::string::npos);
+	character_list.remove(viewer);
+}
+
+TEST_F(MSDP_Damage, DistinguishesMissFullAndPartialAbsorption)
+{
+	const auto& wire = descriptor.pending_output;
+	EXPECT_EQ(Hit(attacker.get(), 0, fight::kPhysDmg), 0);
+	EXPECT_NE(wire.find("KIND\2MISS\1AMOUNT\2" "0\1ABSORBED\2" "0"), std::string::npos);
+	GET_PR(viewer.get()) = 20;
+	EXPECT_EQ(Hit(attacker.get(), 50, fight::kPhysDmg), 40);
+	EXPECT_NE(wire.find("KIND\2HIT\1AMOUNT\2" "40\1ABSORBED\2" "10"), std::string::npos);
+	Protect(EAffect::kGodsShield);
+	EXPECT_EQ(Hit(attacker.get(), 50, fight::kPhysDmg), 0);
+	EXPECT_NE(wire.find("KIND\2ABSORB\1AMOUNT\2" "0\1ABSORBED\2" "50"), std::string::npos);
+	EXPECT_EQ(viewer->get_hit(), 460);
+}
+
+TEST_F(MSDP_Damage, OneActionPerCommandAndOneEventPerHit)
+{
+	Snapshot();
+	const combat_log::Action series(viewer.get());
+	combat_log::DamageDone(viewer.get(), npc.get(), 12, 5, true);
+	{
+		const combat_log::Action nested(viewer.get());
+		combat_log::DamageDone(viewer.get(), npc.get(), 3, 0, false);
+	}
+	combat_log::DamageDone(viewer.get(), npc.get(), 8, 0, false);
+	const auto& wire = descriptor.pending_output;
+	EXPECT_NE(wire.find("CRIT\2" "1\1SOURCE_ID\2" "0\1TARGET_ID\2" "1"), std::string::npos);
+	EXPECT_NE(wire.find("EVENT_ID\2" "1\1SEQ\2" "1\1CATEGORY\2COMBAT\1FIGHT_ID\2" "1\1ACTION_ID\2S1"), std::string::npos);
+	EXPECT_NE(wire.find("EVENT_ID\2" "2\1SEQ\2" "2\1CATEGORY\2COMBAT\1FIGHT_ID\2" "1\1ACTION_ID\2S2"), std::string::npos);
+	EXPECT_NE(wire.find("EVENT_ID\2" "3\1SEQ\2" "3\1CATEGORY\2COMBAT\1FIGHT_ID\2" "1\1ACTION_ID\2S1"), std::string::npos);
+}
+
+TEST_F(MSDP_Damage, HiddenActorsAndVictimsLoseTheirPreviouslyVisibleNumbers)
+{
+	Snapshot();
+	const auto& wire = descriptor.pending_output;
+	const combat_log::Action other(npc.get());
+	combat_log::DamageDone(npc.get(), viewer.get(), 10, 0, false);
+	EXPECT_NE(wire.find("SOURCE_ID\2" "1\1TARGET_ID\2" "0"), std::string::npos);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	descriptor.pending_output.clear();
+	combat_log::DamageDone(npc.get(), viewer.get(), 11, 0, false);
+	EXPECT_EQ(wire.find("SOURCE_ID"), std::string::npos);
+	EXPECT_NE(wire.find("TARGET_ID\2" "0"), std::string::npos);
+	descriptor.pending_output.clear();
+	viewer->SetEnemy(nullptr);
+	combat_log::DamageDone(viewer.get(), npc.get(), 1, 0, false);
+	EXPECT_EQ(wire.find("TARGET_ID"), std::string::npos);
+	EXPECT_NE(wire.find("FIGHT_ID\2\1ACTION_ID\2\1KIND\2HIT"), std::string::npos);
+}
+
+TEST_F(MSDP_Damage, GroupCountsOnlyVisibleContributionsDuringViewersFight)
+{
+	DescriptorData ally;
+	ally.state = EConState::kPlaying;
+	ally.character = attacker;
+	attacker->desc = &ally;
+	viewer->set_name("Лидер");
+	viewer->followers.push_back(attacker.get());
+	attacker->set_master(viewer.get());
+	AFF_FLAGS(viewer.get()).set(EAffect::kGroup);
+	AFF_FLAGS(attacker.get()).set(EAffect::kGroup);
+	character_list.push_front(attacker);
+	attacker->SetEnemy(nullptr);
+	combat_log::DamageDone(attacker.get(), npc.get(), 20, 0, false);
+	viewer->set_hit(viewer->get_real_max_hit() - 7);
+	ApplySpellHeal(attacker.get(), viewer.get(), 30, 0);
+	// Лекарь участвует в чужом бою, но собственного боя у него ещё нет.
+	EXPECT_TRUE(ally.combat_journal.members.empty());
+	attacker->SetEnemy(npc.get());
+	combat_log::DamageDone(attacker.get(), npc.get(), 4, 0, false);
+	EXPECT_EQ(combat_log::MemberTotals(attacker.get(), attacker.get()).damage, 4u);
+	attacker->SetEnemy(nullptr);
+	combat_log::DamageDone(attacker.get(), npc.get(), 6, 0, false);
+	EXPECT_EQ(combat_log::MemberTotals(attacker.get(), attacker.get()).damage, 4u);
+	AFF_FLAGS(attacker.get()).set(EAffect::kInvisible);
+	combat_log::DamageDone(attacker.get(), npc.get(), 50, 0, false);
+	combat_log::PrintFight(viewer.get());
+	AFF_FLAGS(attacker.get()).unset(EAffect::kInvisible);
+	const auto packet = Command("SEND", "GROUP");
+	EXPECT_NE(packet.find("DAMAGE_DONE\2" "30\1HEAL_DONE\2" "7"), std::string::npos);
+	combat_log::PrintFight(viewer.get());
+	EXPECT_NE(std::string(descriptor.output).find("Воин — урон 30, лечение 7"), std::string::npos);
+	character_list.remove(attacker);
+	attacker->desc = nullptr;
+	attacker->set_master(nullptr);
+	viewer->followers.clear();
+}
+
+TEST_F(MSDP_Damage, FirstAidReportsActualHealingOutsideCombat)
+{
+	viewer->SetEnemy(nullptr);
+	viewer->SetPosition(EPosition::kStand);
+	viewer->set_hit(10);
+	MUD::Skills().Reload(parser_wrapper::DataNode("cfg/skills.xml").Children("skill"));
+	SetSkill(viewer.get(), ESkill::kFirstAid, 100);
+	SET_BIT(viewer->player_specials->saved.GodsLike, EGf::kGodsLike);
+	char argument[] = "";
+	DoFirstaid(viewer.get(), argument, 0, 0);
+	const int gained = viewer->get_hit() - 10;
+	EXPECT_GT(gained, 0);
+	EXPECT_NE(descriptor.pending_output.find("KIND\2HEAL\1AMOUNT\2" + std::to_string(gained)), std::string::npos);
+}
+
+TEST_F(MSDP_Damage, SpellStageReportsOnlyRestoredHealth)
+{
+	MUD::Spells().Reload(parser_wrapper::DataNode("cfg/spells.xml").Children("spell"));
+	RollResult roll;
+	roll.skill_coeff = 1.0;
+	ActionContext context(viewer.get(), ESpell::kHeal, 30, roll);
+	context.cvict = viewer.get();
+	viewer->set_hit(viewer->get_real_max_hit() - 7);
+	EXPECT_EQ(CastToPoints(context), EStageResult::kSuccess);
+	EXPECT_EQ(viewer->get_hit(), viewer->get_real_max_hit());
+	EXPECT_NE(descriptor.pending_output.find("KIND\2HEAL\1AMOUNT\2" "7"), std::string::npos);
+}
+
+TEST_F(MSDP_Damage, RemovedHealerCannotContributeOrAppearInTotals)
+{
+	AFF_FLAGS(viewer.get()).set(EAffect::kGroup);
+	AFF_FLAGS(attacker.get()).set(EAffect::kGroup);
+	combat_log::HealDone(attacker.get(), viewer.get(), 7);
+	EXPECT_TRUE(descriptor.combat_journal.members.empty());
+	{
+		auto departed = std::make_shared<Player>();
+		descriptor.combat_journal.members[departed].healing = 77;
+	}
+	combat_log::PrintFight(viewer.get());
+	EXPECT_EQ(std::string(descriptor.output).find("77"), std::string::npos);
+}
+
+TEST_F(MSDP_Damage, ReplayingPacketKeepsItsNumberAndDoesNotApplyDamage)
+{
+	const combat_log::Result result{viewer.get(), npc.get(), "HIT", 10, 2, false};
+	const auto packet = msdp::CombatPacket(viewer.get(), result);
+	msdp::ReportSender sender(&descriptor);
+	sender.send(packet);
+	const auto first = descriptor.pending_output;
+	descriptor.pending_output.clear();
+	sender.send(packet);
+	EXPECT_EQ(descriptor.pending_output, first);
+	EXPECT_NE(first.find("EVENT_ID\2" "1\1"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	EXPECT_TRUE(descriptor.combat_journal.members.empty());
+}
+
+TEST_F(MSDP_Damage, ArmorAbsorbsPhysicalHitWithLegacyNoSpellMarker)
+{
+	// В старой ветке расчёта брони отсутствие заклинания обозначено отрицательным номером.
+	GET_ABSORBE(viewer.get()) = 100;
+	viewer->set_remort(kMaxRemort);
+	SetRandomSeed(4427);
+	for (int i = 0; i < 40; ++i)
+	{
+		Damage hit(SimpleDmg(fight::EDamageSource::kSuffering), 5, fight::kPhysDmg);
+		hit.spell_id = static_cast<ESpell>(-1);
+		hit.SilenceGenericMsg();
+		descriptor.pending_output.clear();
+		if (hit.Process(attacker.get(), viewer.get()) == 0)
+		{
+			EXPECT_NE(descriptor.pending_output.find("KIND\2ABSORB\1AMOUNT\2" "0\1ABSORBED\2" "5"), std::string::npos);
+			return;
+		}
+	}
+	FAIL() << "Доспехи не поглотили ни одного удара";
+}
+
+TEST_F(MSDP_Damage, UnavailableConnectionAndUnplacedSourceStaySilent)
+{
+	descriptor.state = EConState::kClose;
+	combat_log::HealDone(viewer.get(), viewer.get(), 7);
+	descriptor.state = EConState::kPlaying;
+	descriptor.character = attacker;
+	combat_log::DamageDone(viewer.get(), npc.get(), 5, 0, false);
+	descriptor.character = viewer;
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	AFF_FLAGS(attacker.get()).set(EAffect::kGroup);
+	combat_log::DamageDone(attacker.get(), npc.get(), 0, 0, false);
+	attacker->in_room = kNowhere;
+	combat_log::HealDone(attacker.get(), attacker.get(), 1);
+	EXPECT_TRUE(descriptor.combat_journal.members.empty());
+}
+
+TEST_F(MSDP_ZoneEvents, GroupBeforeFirstFightAndAfterLeavingTheRoom)
+{
+	AFF_FLAGS(viewer.get()).set(EAffect::kGroup);
+	combat_log::PrintFight(viewer.get());
+	EXPECT_NE(std::string(descriptor.output).find("ещё не вступали"), std::string::npos);
+	viewer->SetEnemy(npc.get());
+	descriptor.combat_journal.members[npc].damage = 42;
+	combat_log::PrintFight(viewer.get());
+	EXPECT_EQ(std::string(descriptor.output).find("урон 42"), std::string::npos);
+	npc->set_master(viewer.get());
+	viewer->followers.push_back(npc.get());
+	AFF_FLAGS(npc.get()).set(EAffect::kGroup);
+	const auto room = npc->in_room;
+	npc->in_room = top_of_world;
+	combat_log::PrintFight(viewer.get());
+	EXPECT_EQ(std::string(descriptor.output).find("урон 42"), std::string::npos);
+	EXPECT_EQ(Command("SEND", "GROUP").find("DAMAGE_DONE\2" "42"), std::string::npos);
+	npc->in_room = room;
+	npc->set_master(nullptr);
+	viewer->followers.clear();
+}
+
+TEST_F(MSDP_Damage, MeterIgnoresMobAndDisconnectedPlayer)
+{
+	const int index = find_command("дметр");
+	ASSERT_GE(index, 0);
+	char details[] = "события";
+	const auto meter = cmd_info[index].command_pointer;
+	meter(npc.get(), details, index, 0);
+	meter(attacker.get(), details, index, 0);
+	EXPECT_FALSE(descriptor.combat_journal.show_events);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+TEST_F(MSDP_Damage, UnknownMeterOptionListsCommandsWithoutEnablingDetails)
+{
+	char help[] = "дметр помощь";
+	command_interpreter(viewer.get(), help);
+	const std::string text(descriptor.output);
+	EXPECT_NE(text.find("дметр бой"), std::string::npos);
+	EXPECT_NE(text.find("дметр события"), std::string::npos);
+	EXPECT_NE(text.find("дметр очистить"), std::string::npos);
+	EXPECT_FALSE(descriptor.combat_journal.show_events);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+TEST_F(MSDP_Damage, TextDetailsAlsoWorkWithoutMsdp)
+{
+	descriptor.msdp_support(false);
+	char details[] = "дметр события";
+	char fight[] = "дметр бой";
+	command_interpreter(viewer.get(), details);
+	EXPECT_TRUE(descriptor.combat_journal.show_events);
+	combat_log::DamageDone(viewer.get(), npc.get(), 11, 3, true);
+	combat_log::DamageDone(npc.get(), viewer.get(), 4, 0, false);
+	command_interpreter(viewer.get(), fight);
+	const std::string output(descriptor.output);
+	EXPECT_NE(output.find("критический удар"), std::string::npos);
+	EXPECT_NE(output.find("По вам"), std::string::npos);
+	EXPECT_NE(output.find("не состоите в группе"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 0u);
+	command_interpreter(viewer.get(), details);
+	EXPECT_FALSE(descriptor.combat_journal.show_events);
 }
 
 TEST_F(MSDP_ZoneEvents, MapOmitsRemovedEntranceAndExitTogether) {
