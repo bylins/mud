@@ -463,6 +463,10 @@ void CharData::SetEnemy(CharData *enemy) {
 	if (enemy && !fight_targets_.enemy && !fight_targets_.switching)
 	{
 		++fight_targets_.fight_id;
+		if (desc)
+		{
+			desc->combat_journal.members.clear();
+		}
 	}
 	fight_targets_.enemy = enemy;
 	if (enemy) {

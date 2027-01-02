@@ -47,6 +47,7 @@ bool CasterBlocked(CharData *caster, const talents_actions::CasterConditions &cc
 
 // Per-stage dispatchers reached from CastOnTarget via the kMag* flags.
 EStageResult CastUnaffects(ActionContext &ctx);
+void ApplySpellHeal(CharData* caster, CharData* victim, int amount, int extra_percent);
 EStageResult CastToPoints(ActionContext &ctx);
 EStageResult CastToAlterObjs(ActionContext &ctx);
 EStageResult CastManual(ActionContext &ctx);

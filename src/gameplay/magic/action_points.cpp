@@ -4,6 +4,7 @@
         hunger, with intensity-graded messages.
 */
 
+#include "gameplay/statistics/combat_log.h"
 #include "magic_internal.h"
 #include "spell_trace.h"
 #include "gameplay/core/game_limits.h"
@@ -150,6 +151,13 @@ void ApplyHeal(CharData *victim, int hit, int extra_percent) {
 
 }  // namespace
 
+void ApplySpellHeal(CharData* caster, CharData* victim, int amount, int extra_percent)
+{
+	const int before = victim->get_hit();
+	ApplyHeal(victim, amount, extra_percent);
+	combat_log::HealDone(caster, victim, victim->get_hit() - before);
+}
+
 EStageResult CastToPoints(ActionContext &ctx) {
 	utils::CAccumScope profile_scope(utils::ViolenceProfiler(), "cast.points");
 	CharData *const ch = ctx.caster();
@@ -259,7 +267,7 @@ EStageResult CastToPoints(ActionContext &ctx) {
 		}
 		switch (c.cat) {
 			case points_intensity::ECategory::kHeal:
-				ApplyHeal(victim, amt, points.GetExtraPercent());
+				ApplySpellHeal(ch, victim, amt, points.GetExtraPercent());
 				break;
 			case points_intensity::ECategory::kMoves:
 				// Positive: restore (clamped at max). Negative: drain (clamped at 0).

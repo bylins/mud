@@ -6,6 +6,7 @@
 \detail Detail description.
 */
 
+#include "gameplay/statistics/combat_log.h"
 #include "damage.h"
 #include "gameplay/core/experience.h"
 #include "utils/logger.h"
@@ -774,11 +775,14 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		return 0;
 	}
 
+	int absorbed = 0;
 	if (dam >= 2) {
 		// issue.damage-change: data-driven incoming-damage modifiers (kWardDamage <damage_change>).
 		// kSanctuary and kPrismaticAura are now affect data (their hardcoded phys/magic scaling lived
 		// right here and was removed); kHold and the shields' reduction migrate in later phases.
+		const int before = dam;
 		ApplyAffectDamageChanges(ch, victim, /*late_stage=*/false);
+		absorbed += std::max(0, before - dam);
 
 		if (victim->IsNpc() && Bonus::is_bonus_active(Bonus::EBonusType::BONUS_DAMAGE)) {
 			dam *= Bonus::get_mult_bonus();
@@ -786,11 +790,13 @@ int Damage::Process(CharData *ch, CharData *victim) {
 	}
 	//учет резистов для магического урона
 	if (dmg_type == fight::kMagicDmg) {
+		const int before = dam;
 		if (spell_id > ESpell::kUndefined) {
 			dam = ApplyResist(victim, GetResistType(spell_id), dam);
 		} else {
 			dam = ApplyResist(victim, GetResisTypeWithElement(element), dam);
 		};
+		absorbed += std::max(0, before - dam);
 	};
 
 	// учет положения атакующего и жертвы
@@ -835,9 +841,11 @@ int Damage::Process(CharData *ch, CharData *victim) {
 					   "&CУчет поглощения урона: %d начислено, %d применено.&n\r\n", dam, ResultDam);
 		SendToTC(victim, false, true, false,
 						   "&CУчет поглощения урона: %d начислено, %d применено.&n\r\n", dam, ResultDam);
+		absorbed += std::max(0, dam - std::max(0, ResultDam));
 		dam = ResultDam;
 	}
 	if (!privilege::IsImmortal(ch) && VictimFullyAbsorbs(victim)) {
+		combat_log::DamageDone(ch, victim, 0, absorbed + std::max(0, dam), false);
 		if (skill_id == ESkill::kBash) {
 			SendSkillMessages(dam, ch, victim, skill_id);
 		}
@@ -867,15 +875,19 @@ int Damage::Process(CharData *ch, CharData *victim) {
 		if (ch->purged()) {
 			return 0;
 		}
+		const int before = dam;
 		ApplyAffectDamageChanges(ch, victim, /*late_stage=*/true);
 		CalcArmorDmgAbsorption(victim);
 		bool armor_full_absorb = CalcDmgAbsorption(ch, victim);
+		// Бонус критического удара не должен скрывать уже поглощённый урон.
+		absorbed += std::max(0, before - std::max(0, dam));
 		if (flags[fight::kCritHit] && (GetRealLevel(victim) >= 5 || !ch->IsNpc())
 			&& !VictimAffectDeclares(selected_shield_, victim, kAfNoCritBonus)) {
 			dam = CritHitDamage(victim, dam);
 		}
 		// полное поглощение
 		if (armor_full_absorb) {
+			combat_log::DamageDone(ch, victim, 0, absorbed, false);
 			return 0;
 		}
 	}
@@ -902,7 +914,9 @@ int Damage::Process(CharData *ch, CharData *victim) {
 	}
 
 	// issue.magus-veil: the very last reduction -- a resource (the magus mana pool) pays part of the hit.
+	const int before_resources = dam;
 	ApplyResourceAbsorbs(ch, victim);
+	absorbed += before_resources - dam;
 
 	dam = std::clamp(dam, 0, kMaxHits);
 	if (dam >= 0) {
@@ -955,6 +969,8 @@ int Damage::Process(CharData *ch, CharData *victim) {
 	}
 	// собственно нанесение дамага
 	victim->set_hit(victim->get_hit() - dam);
+	// Как в дметре, исключаем перебой по уже умирающей цели.
+	combat_log::DamageDone(ch, victim, std::max(0, real_dam), absorbed, flags[fight::kCritHit]);
 	// Точка инструментации для автономного симулятора баланса (issue #2967):
 	// эмитим точные числа на каждый успешный удар. В проде список sink'ов
 	// пуст -- HasAnyEventSink() возвращает false, ранний выход без построения

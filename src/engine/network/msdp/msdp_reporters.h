@@ -25,6 +25,9 @@ class AbstractReporter {
 	virtual ~AbstractReporter() {}
 };
 
+// Один результат получает номер при создании. Повторная отправка использует тот же пакет.
+AbstractReporter::shared_ptr CombatPacket(CharData* viewer, const combat_log::Result& result);
+
 class DescriptorBasedReporter : public AbstractReporter {
  public:
 	DescriptorBasedReporter(const DescriptorData *descriptor) : m_descriptor(descriptor) {}
