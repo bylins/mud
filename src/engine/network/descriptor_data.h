@@ -50,6 +50,7 @@ namespace  obj_sets_olc {
 
 namespace msdp {
 struct ActionState;
+struct ServiceState;
 }
 
 enum class EConState : uint8_t {
@@ -140,6 +141,8 @@ struct DescriptorData {
 	std::string msdp_last_combat;
 	std::string msdp_last_group;
 	std::string msdp_last_quests;
+	std::shared_ptr<msdp::ServiceState> msdp_services;
+	std::string msdp_last_services;
 	msdp::KillState kills;
 	void msdp_update_items();
 	bool msdp_enabled() const { return m_msdp_support; }

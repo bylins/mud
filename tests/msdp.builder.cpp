@@ -53,6 +53,7 @@
 #include "engine/network/msdp/msdp.h"
 #include "engine/core/heartbeat.h"
 #include <algorithm>
+#include "engine/network/msdp/msdp_services.h"
 #include "engine/network/msdp/msdp_senders.h"
 #include "engine/network/msdp/msdp_trade.h"
 #include "engine/network/msdp/msdp_notifications.h"
@@ -391,6 +392,7 @@ TODO: Implement following unit tests:
 #include "administration/accounts.h"
 #include "engine/scripting/dg_scripts.h"
 #include "engine/ui/cmd/do_quest.h"
+#include "gameplay/ai/spec_procs.h"
 #include "gameplay/quests/daily_quest.h"
 #include "utils/buffered_file_writer.h"
 
@@ -2611,6 +2613,229 @@ protected:
 		return static_cast<Player&>(*viewer);
 	}
 };
+
+class MSDP_Services : public MSDP_Journal
+{
+protected:
+	bool Offer(const std::string& command)
+	{
+		return msdp::AnnounceService(viewer.get(), npc.get(), command);
+	}
+
+	std::string List(std::string name = {})
+	{
+		descriptor.bufptr = 0;
+		descriptor.bufspace = kSmallBufsize - 1;
+		*descriptor.output = '\0';
+		msdp::ShowServices(viewer.get(), name.data(), 0, 0);
+		return descriptor.output;
+	}
+};
+
+TEST_F(MSDP_Services, NoGuessingFromSpeechAndNoReportsAfterUnsubscribe)
+{
+	npc->player_data.long_descr = "Предлагаю ремонт и поручение!";
+	EXPECT_NE(Command("LIST", "REPORTABLE_VARIABLES").find("SERVICE_OFFERS"), std::string::npos);
+	const auto empty = Command("REPORT", "SERVICE_OFFERS");
+	EXPECT_NE(empty.find("SERVICE_OFFERS\2\5\6"), std::string::npos);
+	EXPECT_TRUE(Command("REPORT", "SERVICE_OFFERS").empty());
+	EXPECT_EQ(Command("SEND", "SERVICE_OFFERS"), empty);
+	EXPECT_EQ(Snapshot().find("QUEST_AVAILABLE"), std::string::npos);
+	EXPECT_NE(List().find("не предложили"), std::string::npos);
+	ASSERT_TRUE(Offer("DIALOG Расспросить о дороге"));
+	EXPECT_NE(Tick().find("LABEL\2Расспросить о дороге"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_NE(Snapshot().find("ROLE\2GUIDE"), std::string::npos);
+	EXPECT_NE(List().find("Расспросить"), std::string::npos);
+	EXPECT_TRUE(Command("UNREPORT", "SERVICE_OFFERS").empty());
+	ASSERT_TRUE(Offer("CLEAR"));
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_EQ(Command("REPORT", "SERVICE_OFFERS"), empty);
+}
+
+TEST_F(MSDP_Services, MerchantKeepsTradeAfterAcceptingTheLastQuest)
+{
+	specials::RegisterMob(index.vnum, specials::ESpecial::kShop);
+	EXPECT_EQ(Snapshot().find("QUEST_AVAILABLE"), std::string::npos);
+	EXPECT_TRUE(Offer("QUEST 12 Переправа"));
+	EXPECT_TRUE(Offer("QUEST 13 Доставка"));
+	const auto before = Snapshot();
+	EXPECT_NE(before.find("ROLE\2MERCHANT"), std::string::npos);
+	EXPECT_NE(before.find("ACTIONS\2\5\2TRADE\2REPAIR\2QUEST\6"), std::string::npos);
+	EXPECT_NE(before.find("QUEST_AVAILABLE\2" "1"), std::string::npos);
+	const auto offers = Command("REPORT", "SERVICE_OFFERS");
+	EXPECT_NE(offers.find("Переправа"), std::string::npos);
+	EXPECT_NE(offers.find("-QUEST-2"), std::string::npos);
+	EXPECT_TRUE(Offer("QUEST 13 Доставка"));
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_EQ(offers.find("TRADE"), std::string::npos);
+	EXPECT_TRUE(RunQuest("stage 12 1 Переправа"));
+	const auto one = Tick();
+	EXPECT_EQ(one.find("Переправа"), std::string::npos);
+	EXPECT_NE(one.find("Доставка"), std::string::npos);
+	EXPECT_NE(one.find("-QUEST-2"), std::string::npos);
+	EXPECT_NE(Snapshot().find("QUEST_AVAILABLE\2" "1"), std::string::npos);
+	EXPECT_TRUE(RunQuest("stage 13 1 Доставка"));
+	EXPECT_EQ(Tick().find("Доставка"), std::string::npos);
+	EXPECT_NE(Snapshot().find("QUEST_AVAILABLE\2" "0"), std::string::npos);
+	EXPECT_NE(List().find("нет новых поручений"), std::string::npos);
+	EXPECT_TRUE(RunQuest("finish 13 1 0 0 0"));
+	EXPECT_NE(Snapshot().find("ACTIONS\2\5\2TRADE\2REPAIR\6"), std::string::npos);
+	EXPECT_NE(Snapshot().find("QUEST_AVAILABLE\2" "0"), std::string::npos);
+	specials::UnregisterMob(index.vnum, specials::ESpecial::kShop);
+}
+
+TEST_F(MSDP_Services, PersonalOffersFollowOnlyTheRecipient)
+{
+	ASSERT_TRUE(Offer("QUEST 12 Поход"));
+	ASSERT_TRUE(RunQuest("stage 12 1 Поход"));
+	const auto closed = Snapshot();
+	EXPECT_NE(closed.find("QUEST_AVAILABLE\2" "0"), std::string::npos);
+	auto other = std::make_shared<Player>();
+	other->player_specials = std::make_shared<player_special_data>();
+	other->in_room = viewer->in_room;
+	other->desc = &descriptor;
+	descriptor.character = other;
+	EXPECT_EQ(List().find("Поход"), std::string::npos);
+	EXPECT_TRUE(msdp::AnnounceService(other.get(), npc.get(), "QUEST 12 Поход"));
+	other->SetPosition(EPosition::kStand);
+	EXPECT_NE(Command("SEND", "ROOM_VIEW").find("QUEST_AVAILABLE\2" "1"), std::string::npos);
+	other->desc = nullptr;
+	other->in_room = kNowhere;
+	descriptor.character = viewer;
+	EXPECT_EQ(Snapshot().find("QUEST_AVAILABLE"), std::string::npos);
+	EXPECT_TRUE(Offer("QUEST 0"));
+	EXPECT_NE(Snapshot().find("ROLE\2QUEST_GIVER"), std::string::npos);
+	EXPECT_NE(Snapshot().find("QUEST_AVAILABLE\2" "0"), std::string::npos);
+}
+
+TEST_F(MSDP_Services, LossOfVisibilityAndDepartureWithdrawTheList)
+{
+	ASSERT_TRUE(Offer("DIALOG Узнать слухи"));
+	const auto initial = Command("REPORT", "SERVICE_OFFERS");
+	EXPECT_NE(initial.find("Узнать слухи"), std::string::npos);
+	npc->SetCharAliases("волк");
+	EXPECT_NE(List("волк").find("слухи"), std::string::npos);
+	EXPECT_EQ(List("заяц").find("слухи"), std::string::npos);
+	viewer->SetPosition(EPosition::kRest);
+	EXPECT_NE(Tick().find("BLOCK_REASON\2POSITION\1AVAILABLE\2" "0"), std::string::npos);
+	viewer->SetPosition(EPosition::kSleep);
+	EXPECT_NE(Tick().find("SERVICE_OFFERS\2\5\6"), std::string::npos);
+	EXPECT_EQ(List().find("слухи"), std::string::npos);
+	viewer->SetPosition(EPosition::kStand);
+	EXPECT_EQ(Tick(), initial);
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, npc.get());
+	EXPECT_NE(Tick().find("SERVICE_OFFERS\2\5\6"), std::string::npos);
+	EXPECT_TRUE(Offer("DIALOG Новый разговор"));
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, viewer.get());
+	EXPECT_EQ(Snapshot().find("GUIDE"), std::string::npos);
+}
+
+TEST_F(MSDP_Services, DetachedSessionsCannotShareAList)
+{
+	EXPECT_TRUE(Offer("DIALOG Советы"));
+	descriptor.character.reset();
+	EXPECT_FALSE(Offer("DIALOG Не для меня"));
+	EXPECT_TRUE(Command("SEND", "SERVICE_OFFERS").empty());
+	EXPECT_NE(List().find("не предложили"), std::string::npos);
+	descriptor.character = viewer;
+	viewer->desc = nullptr;
+	EXPECT_TRUE(Command("SEND", "SERVICE_OFFERS").empty());
+	EXPECT_FALSE(Offer("DIALOG Новости"));
+	EXPECT_TRUE(List().empty());
+	viewer->desc = &descriptor;
+	viewer->in_room = kNowhere;
+	EXPECT_TRUE(Command("SEND", "SERVICE_OFFERS").empty());
+	viewer->in_room = npc->in_room;
+	npc->in_room = kNowhere;
+	EXPECT_FALSE(Offer("DIALOG Ушёл"));
+	npc->in_room = viewer->in_room;
+	npc->set_rnum(kNobody);
+	EXPECT_NE(Snapshot().find("GUIDE"), std::string::npos);
+	npc->set_rnum(1);
+	EXPECT_NE(Snapshot().find("GUIDE"), std::string::npos);
+	npc->set_rnum(0);
+	const auto list = Command("REPORT", "SERVICE_OFFERS");
+	EXPECT_TRUE(Command("UNREPORT", "ROOM_VIEW").empty());
+	EXPECT_EQ(Command("SEND", "SERVICE_OFFERS"), list);
+}
+
+TEST_F(MSDP_Services, MobTriggerCanPublishOnlyItsOwnOffer)
+{
+	Trigger trigger(0, "Советы", MOB_TRIGGER, MTRIG_COMMAND);
+	viewer->set_uid(921084);
+	chardata_by_uid[viewer->get_uid()] = viewer.get();
+	add_var_cntx(trigger.var_list, "actor", std::string(1, UID_CHAR) + std::to_string(viewer->get_uid()), 0);
+	std::string actor = "actor";
+	std::string field = "service";
+	std::string command = "DIALOG Узнать дорогу";
+	std::array<char, 16> result{};
+	find_replacement(npc.get(), nullptr, &trigger, MOB_TRIGGER, actor.data(), field.data(),
+		command.data(), result.data(), result.size());
+	EXPECT_STREQ(result.data(), "1");
+	EXPECT_NE(List().find("Узнать дорогу"), std::string::npos);
+	find_replacement(npc.get(), nullptr, &trigger, MOB_TRIGGER, actor.data(), field.data(),
+		nullptr, result.data(), result.size());
+	EXPECT_STREQ(result.data(), "0");
+	find_replacement(world[viewer->in_room], nullptr, &trigger, WLD_TRIGGER, actor.data(), field.data(),
+		command.data(), result.data(), result.size());
+	EXPECT_STREQ(result.data(), "0");
+	chardata_by_uid.erase(viewer->get_uid());
+}
+
+TEST_F(MSDP_Services, SpecialHandlersPublishOnlyPublicServices)
+{
+	using specials::ESpecial;
+	for (const auto handler : {ESpecial::kBank, ESpecial::kMail, ESpecial::kRent, ESpecial::kGuild, ESpecial::kPuff})
+	{
+		specials::RegisterMob(index.vnum, handler);
+	}
+	const auto report = Command("SEND", "SERVICE_OFFERS");
+	EXPECT_NE(report.find("SERVICE\2TRAIN"), std::string::npos);
+	EXPECT_NE(report.find("SERVICE\2BANK"), std::string::npos);
+	EXPECT_NE(report.find("SERVICE\2MAIL"), std::string::npos);
+	EXPECT_NE(report.find("SERVICE\2RENT"), std::string::npos);
+	EXPECT_EQ(report.find("PUFF"), std::string::npos);
+	for (const auto handler : {ESpecial::kBank, ESpecial::kMail, ESpecial::kRent, ESpecial::kGuild, ESpecial::kPuff})
+	{
+		specials::UnregisterMob(index.vnum, handler);
+	}
+}
+
+TEST_F(MSDP_Services, OnlyLocalHandlersCanMakeExplicitAnnouncements)
+{
+	EXPECT_TRUE(Offer("CLEAR"));
+	EXPECT_FALSE(msdp::AnnounceService(nullptr, npc.get(), "CLEAR"));
+	EXPECT_FALSE(msdp::AnnounceService(viewer.get(), nullptr, "CLEAR"));
+	EXPECT_FALSE(msdp::AnnounceService(viewer.get(), viewer.get(), "CLEAR"));
+	EXPECT_FALSE(Offer("QUEST нет"));
+	EXPECT_FALSE(Offer("QUEST -4 Неизвестно"));
+	EXPECT_FALSE(Offer("QUEST 12"));
+	EXPECT_FALSE(Offer("QUEST 12текст"));
+	EXPECT_FALSE(Offer("QUEST 0 Подмена"));
+	EXPECT_FALSE(Offer("DIALOG"));
+	EXPECT_FALSE(Offer("DIALOG " + std::string(241, 'a')));
+	EXPECT_FALSE(Offer("DIALOG два\nсообщения"));
+	EXPECT_FALSE(Offer("REPAIR 1"));
+	std::string self = "self";
+	std::string field = "service";
+	std::string command = "DIALOG Слухи";
+	std::array<char, 16> result{};
+	find_replacement(npc.get(), nullptr, nullptr, MOB_TRIGGER, self.data(), field.data(),
+		command.data(), result.data(), result.size());
+	EXPECT_STREQ(result.data(), "0");
+	npc->in_room = top_of_world;
+	EXPECT_FALSE(Offer("QUEST 1 Письмо"));
+	npc->desc = &descriptor;
+	descriptor.character = npc;
+	EXPECT_FALSE(msdp::AnnounceService(npc.get(), npc.get(), "DIALOG Подмена"));
+	descriptor.character = viewer;
+	npc->desc = nullptr;
+	npc->in_room = viewer->in_room;
+	descriptor.state = EConState::kDisconnect;
+	EXPECT_TRUE(Command("SEND", "SERVICE_OFFERS").empty());
+	descriptor.state = EConState::kPlaying;
+}
 
 TEST_F(MSDP_Journal, DiscoveryEmptyListAndExplicitReads)
 {

@@ -2,6 +2,7 @@
 #include "engine/network/msdp/msdp_notifications.h"
 #include "engine/network/msdp/msdp_books.h"
 #include "msdp_reporters.h"
+#include "engine/network/msdp/msdp_services.h"
 #include "msdp_actions.h"
 #include "engine/core/iosystem.h"
 #include "engine/core/comm.h"
@@ -573,11 +574,13 @@ bool CurrentViewTarget(CharData *viewer, const void *candidate, std::string_view
 		&& viewer->desc->msdp_view_ids.matches(viewer, viewer->in_room, candidate, arg);
 }
 
-bool CanAddressCharacter(CharData *viewer, CharData *candidate) {
+}  // namespace
+
+bool CanAddressCharacter(CharData* viewer, CharData* candidate)
+{
 	return !candidate->purged() && viewer->GetPosition() > EPosition::kSleep && CanReportRoom(viewer)
 		&& GET_RACE(candidate) != ENpcRace::kConstruct && VisibleRoomCharacter(viewer, candidate);
 }
-}  // namespace
 
 bool MatchesViewTarget(CharData *viewer, CharData *candidate, std::string_view arg) {
 	return candidate && CurrentViewTarget(viewer, candidate, arg) && CanAddressCharacter(viewer, candidate);
@@ -1258,12 +1261,17 @@ void NotifyRoom(RoomEvent event, CharData *actor, CharData *target) {
 		}
 	}
 	if (event == RoomEvent::kLeave && actor->desc) {
+		ForgetServices(actor->desc, actor);
 		actor->desc->msdp_trade.shop = {};
 	}
 	const bool combat = event == RoomEvent::kCombatStart || event == RoomEvent::kCombatEnd;
 	for (auto *viewer : people) {
 		if ((!combat && viewer == actor) || !viewer->desc || viewer->desc->character.get() != viewer) {
 			continue;
+		}
+		if (event == RoomEvent::kLeave)
+		{
+			ForgetServices(viewer->desc, actor);
 		}
 		auto &ids = viewer->desc->msdp_view_ids;
 		if (!Subscribed(viewer, constants::ROOM_EVENT) || viewer->in_room != room
@@ -1430,6 +1438,7 @@ void RoomViewReporter::get(Variable::shared_ptr &response) {
 			affects->add(std::make_shared<StringValue>(name));
 		}
 		person->add(std::make_shared<Variable>("AFFECTS", affects));
+		DescribeServices(viewer, ch, person);
 		people->add(person);
 	}
 	// Добавляем готовые списки, чтобы при создании поля сразу учесть их полный размер.

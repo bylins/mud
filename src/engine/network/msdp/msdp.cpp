@@ -1,5 +1,6 @@
 #include "engine/network/msdp/msdp_actions.h"
 #include "msdp.h"
+#include "engine/network/msdp/msdp_services.h"
 #include "gameplay/quests/journal.h"
 #include "engine/network/msdp/msdp_books.h"
 
@@ -72,6 +73,7 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::PAYMENT_EVENT),
 		std::make_shared<StringValue>(constants::REWARD_EVENT),
 		std::make_shared<StringValue>(constants::KILL_EVENT),
+		std::make_shared<StringValue>(kServices),
 		std::make_shared<StringValue>(journal::kState),
 		std::make_shared<StringValue>(constants::KILL_PROGRESS),
 		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
@@ -345,6 +347,11 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 	}
 	if (name == constants::KILL_EVENT)
 	{
+		return;
+	}
+	if (name == kServices)
+	{
+		UpdateServices(d, true);
 		return;
 	}
 	if (name == journal::kState)

@@ -11,8 +11,10 @@
 #include "engine/entities/zone.h"
 #include "engine/network/descriptor_data.h"
 #include "engine/network/msdp/msdp.h"
+#include "engine/network/msdp/msdp_services.h"
 #include "engine/network/msdp/msdp_actions.h"
 #include "engine/network/msdp/msdp_constants.h"
+#include "engine/network/msdp/msdp_notifications.h"
 #include "engine/network/msdp/msdp_parser.h"
 #include "engine/network/telnet.h"
 #include "engine/ui/cmd/do_cast.h"
@@ -813,6 +815,134 @@ class MSDP_Repair : public MSDP_Actions
 			+ "\1ITEM_ID\2" + object + "\1OFFER_ID\2" + offer + "\1REV\2" + std::to_string(rev));
 	}
 };
+
+TEST_F(MSDP_Repair, OffersJoinRoomIdsAndQuoteOnlyTheSelectedMerchant)
+{
+	desc.msdp_add_report_variable("SERVICE_OFFERS");
+	const auto initial = std::exchange(desc.pending_output, {});
+	const auto other = desc.msdp_view_ids.character(first.get());
+	EXPECT_NE(provider, other);
+	EXPECT_NE(initial.find("PROVIDER_ID\2" + provider), std::string::npos);
+	EXPECT_NE(initial.find("PROVIDER_ID\2" + other), std::string::npos);
+	EXPECT_EQ(initial.find("TOTAL"), std::string::npos);
+	desc.msdp_add_report_variable("ROOM_VIEW");
+	EXPECT_NE(desc.pending_output.find("ID\2" + provider + "\1NAME"), std::string::npos);
+	desc.pending_output.clear();
+	ASSERT_NO_FATAL_FAILURE(Estimate());
+	desc.msdp_update_items();
+	const auto priced = std::exchange(desc.pending_output, {});
+	EXPECT_NE(priced.find("OFFER_ID\2" + offer + "\1REV\2" "1\1ITEM_ID\2" + object), std::string::npos);
+	EXPECT_NE(priced.find("AMOUNT\2" "60\1TOTAL\2" "120\1CURRENCY\2" + currencies::kGold), std::string::npos);
+	EXPECT_EQ(priced.find("TOTAL"), priced.rfind("TOTAL"));
+	EXPECT_EQ(priced.rfind("PROVIDER_ID", priced.find("TOTAL")), priced.find("PROVIDER_ID\2" + provider));
+	currencies::SetHand(*viewer, currencies::kGold, 119, false);
+	desc.msdp_update_items();
+	EXPECT_NE(desc.pending_output.find("BLOCK_REASON\2INSUFFICIENT_FUNDS"), std::string::npos);
+	desc.pending_output.clear();
+	ASSERT_TRUE(Pay(2).empty());
+	EXPECT_NE(Run().find("BLOCK_REASON\2INSUFFICIENT_FUNDS"), std::string::npos);
+	EXPECT_EQ(currencies::GetHand(*viewer, currencies::kGold), 119);
+}
+
+TEST_F(MSDP_Repair, ReturningMasterDoesNotRestoreAnOldPrice)
+{
+	ASSERT_NO_FATAL_FAILURE(Estimate());
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, first.get());
+	EXPECT_EQ(msdp::CurrentRepair(&desc).offer, offer);
+	msdp::NotifyRoom(msdp::RoomEvent::kLeave, second.get());
+	provider = desc.msdp_view_ids.character(second.get());
+	EXPECT_NE(Pay(2).find("BLOCK_REASON\2OFFER_CHANGED"), std::string::npos);
+	EXPECT_EQ(currencies::GetHand(*viewer, currencies::kGold), 500);
+}
+
+TEST_F(MSDP_Repair, HiddenMerchantAndLostItemInvalidateTheQuote)
+{
+	ASSERT_NO_FATAL_FAILURE(Estimate());
+	viewer->SetPosition(EPosition::kRest);
+	desc.msdp_add_report_variable("SERVICE_OFFERS");
+	EXPECT_NE(desc.pending_output.find("BLOCK_REASON\2POSITION"), std::string::npos);
+	desc.pending_output.clear();
+	viewer->SetPosition(EPosition::kSleep);
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+	viewer->SetPosition(EPosition::kStand);
+	ASSERT_TRUE(Quote(2).empty());
+	EXPECT_NE(Run().find("RESULT\2SUCCESS"), std::string::npos);
+	viewer->carrying = nullptr;
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+	viewer->carrying = item.get();
+	ASSERT_TRUE(Quote(3).empty());
+	EXPECT_NE(Run().find("RESULT\2SUCCESS"), std::string::npos);
+	specials::UnregisterMob(index.vnum, specials::ESpecial::kShop);
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+	msdp::ForgetServices(&desc, viewer.get());
+	EXPECT_EQ(currencies::GetHand(*viewer, currencies::kGold), 500);
+}
+
+TEST_F(MSDP_Repair, LeavingCustomerCannotReuseAnEstimate)
+{
+	ASSERT_NO_FATAL_FAILURE(Estimate());
+	msdp::ForgetServices(&desc, viewer.get());
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+	EXPECT_NE(Pay(2).find("BLOCK_REASON\2OFFER_CHANGED"), std::string::npos);
+}
+
+TEST_F(MSDP_Repair, MissingInventoryIdRevokesTheRepair)
+{
+	ASSERT_NO_FATAL_FAILURE(Estimate());
+	desc.msdp_view_ids.begin(msdp::ViewIds::Scope::kInventory);
+	desc.msdp_view_ids.finish(msdp::ViewIds::Scope::kInventory);
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+	EXPECT_NE(Pay(2).find("BLOCK_REASON\2OFFER_CHANGED"), std::string::npos);
+}
+
+TEST_F(MSDP_Repair, EvictedEstimateExpiresEvenBeforePayment)
+{
+	ASSERT_NO_FATAL_FAILURE(Estimate());
+	now = std::chrono::steady_clock::now();
+	for (int i = 2; i <= 65; ++i)
+	{
+		ASSERT_NE(Timed(i, false).find("TARGET_GONE"), std::string::npos);
+	}
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+	EXPECT_EQ(currencies::GetHand(*viewer, currencies::kGold), 500);
+}
+
+TEST_F(MSDP_Repair, MerchantCanLeaveAfterTheEstimateExpired)
+{
+	ASSERT_NO_FATAL_FAILURE(Estimate());
+	now = std::chrono::steady_clock::now();
+	for (int i = 2; i <= 65; ++i)
+	{
+		ASSERT_NE(Timed(i, false).find("TARGET_GONE"), std::string::npos);
+	}
+	msdp::ForgetServices(&desc, second.get());
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+}
+
+TEST_F(MSDP_Repair, WithoutAPersonalJournalNoQuestIsOffered)
+{
+	ASSERT_TRUE(msdp::AnnounceService(viewer.get(), second.get(), "QUEST 14 Секрет"));
+	desc.msdp_add_report_variable("SERVICE_OFFERS");
+	EXPECT_EQ(desc.pending_output.find("Секрет"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("Ремонт"), std::string::npos);
+}
+
+TEST_F(MSDP_Repair, NewDamageRequiresNewConfirmation)
+{
+	ASSERT_NO_FATAL_FAILURE(Estimate());
+	item->set_current_durability(30);
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+	EXPECT_NE(Pay(2).find("BLOCK_REASON\2OFFER_CHANGED"), std::string::npos);
+	ASSERT_TRUE(Quote(3).empty());
+	EXPECT_NE(Run().find("TOTAL\2" "140"), std::string::npos);
+	const auto revised = msdp::CurrentRepair(&desc);
+	EXPECT_NE(offer, revised.offer);
+	offer = revised.offer;
+	ASSERT_TRUE(Pay(4, 3).empty());
+	EXPECT_NE(Run().find("RESULT\2SUCCESS"), std::string::npos);
+	EXPECT_EQ(currencies::GetHand(*viewer, currencies::kGold), 360);
+	EXPECT_TRUE(msdp::CurrentRepair(&desc).offer.empty());
+}
 
 TEST_F(MSDP_Repair, ConfirmDisplayedPriceOnceAtTheSelectedMerchant)
 {

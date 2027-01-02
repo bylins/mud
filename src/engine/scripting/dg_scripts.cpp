@@ -8,6 +8,7 @@
 *  $Revision$                                                      *
 **************************************************************************/
 
+#include "engine/network/msdp/msdp_services.h"
 #include "gameplay/quests/journal.h"
 #include "dg_scripts.h"
 
@@ -3037,6 +3038,14 @@ void find_replacement(void *go,
 			char_handled = false;
 		// Continue char field dispatch (split for MSVC C1061)
 		if (!char_handled) {
+			const bool service = !str_cmp(field, "service");
+			if (service)
+			{
+				const bool accepted = type == MOB_TRIGGER && subfield
+					&& msdp::AnnounceService(mob, static_cast<CharData*>(go), subfield);
+				snprintf(str, str_size, "%d", accepted);
+				return;
+			}
 			const bool journal_field = !str_cmp(field, "journal");
 			if (journal_field)
 			{
