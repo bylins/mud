@@ -6,6 +6,7 @@
 #if defined(HAVE_ZLIB)
 #include <zlib.h>
 #endif
+#include "administration/privilege.h"
 #include "engine/network/msdp/msdp_kills.h"
 #include "engine/db/world_characters.h"
 #include "engine/ui/interpreter.h"
@@ -2079,10 +2080,16 @@ TEST_F(MSDP_Kills, LastHitDoesNotGuaranteeCredit)
 {
 	EXPECT_TRUE(Command("REPORT", "KILL_EVENT").empty());
 	EXPECT_TRUE(Command("SEND", "KILL_EVENT").empty());
+	// В TEST_BUILD права задаёт уровень, в обычной сборке нужен владелец.
+	viewer->set_name("Стрибог");
 	viewer->set_level(kLvlImmortal);
+	ASSERT_TRUE(privilege::IsImmortal(viewer.get()));
 	process_mobmax(npc.get(), viewer.get());
 	EXPECT_NE(descriptor.pending_output.find("PARTICIPATED\2" "1\1LAST_HIT\2" "1\1CREDITED\2" "0"), std::string::npos);
+	viewer->set_name("Миролад");
 	viewer->set_level(10);
+	ASSERT_FALSE(privilege::IsImmortal(viewer.get()));
+	EXPECT_EQ(viewer->mobmax_get(4001), 0);
 	descriptor.pending_output.clear();
 	process_mobmax(npc.get(), viewer.get());
 	EXPECT_NE(descriptor.pending_output.find("CREDITED\2" "1"), std::string::npos);
