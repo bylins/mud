@@ -16,6 +16,7 @@
 
 #include "gameplay/statistics/combat_log.h"
 #include "engine/network/msdp/msdp_view_ids.h"
+#include "engine/network/msdp/msdp_kills.h"
 #include "engine/network/msdp/msdp_trade.h"
 
 #include <string>
@@ -138,6 +139,7 @@ struct DescriptorData {
 	std::shared_ptr<msdp::ActionState> msdp_actions;
 	std::string msdp_last_combat;
 	std::string msdp_last_group;
+	msdp::KillState kills;
 	void msdp_update_items();
 	bool msdp_enabled() const { return m_msdp_support; }
 	msdp::CharacterViewLimit msdp_character_view_limit;

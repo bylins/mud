@@ -5,6 +5,7 @@
 
 #include <fmt/format.h>
 
+#include "engine/network/msdp/msdp_kills.h"
 #include "gameplay/core/experience.h"
 #include "gameplay/statistics/mob_stat.h"
 #include "gameplay/statistics/zone_exp.h"
@@ -449,7 +450,9 @@ void gain_battle_exp(CharData *ch, CharData *victim, int dam) {
 		if (Bonus::is_bonus_active(Bonus::EBonusType::BONUS_WEAPON_EXP) && Bonus::can_get_bonus_exp(ch)) {
 			battle_exp *= Bonus::get_mult_bonus();
 		}
+		const auto before = ch->get_exp();
 		EndowExpToChar(ch, battle_exp);
+		msdp::ExperienceReceived(ch, before);
 		ch->dps_add_exp(battle_exp, true);
 	}
 
@@ -467,7 +470,9 @@ void gain_battle_exp(CharData *ch, CharData *victim, int dam) {
 			if (Bonus::is_bonus_active(Bonus::EBonusType::BONUS_WEAPON_EXP) && Bonus::can_get_bonus_exp(master)) {
 				battle_exp *= Bonus::get_mult_bonus();
 			}
+			const auto before = master->get_exp();
 			EndowExpToChar(master, battle_exp);
+			msdp::ExperienceReceived(master, before);
 			master->dps_add_exp(battle_exp, true);
 		}
 	}
@@ -804,7 +809,9 @@ void perform_group_gain(CharData *ch, CharData *victim, int members, int koef) {
 		msdp::SendGame(ch, msdp::Category::kReward, "Ваш опыт повысился всего лишь на маленькую единичку.\r\n");
 	}
 	if (!InTestZone(ch)) {
+		const auto before = ch->get_exp();
 		experience::EndowExpToChar(ch, exp);
+		msdp::ExperienceReceived(ch, before);
 		// Наклонности мобу задает билдер, и значение должно остаться тем, что стоит в
 		// прототипе: по нему расходится взаимопомощь (alignment::SameAlign, допуск 10
 		// единиц), а эта функция работает и для NPC, так что моб, убивающий игроков,

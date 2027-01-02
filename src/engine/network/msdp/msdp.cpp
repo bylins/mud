@@ -69,6 +69,8 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::COMBAT_EVENT),
 		std::make_shared<StringValue>(constants::PAYMENT_EVENT),
 		std::make_shared<StringValue>(constants::REWARD_EVENT),
+		std::make_shared<StringValue>(constants::KILL_EVENT),
+		std::make_shared<StringValue>(constants::KILL_PROGRESS),
 		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
 		std::make_shared<StringValue>(constants::INVENTORY_VIEW),
 		std::make_shared<StringValue>(constants::TRADE_VIEW),
@@ -332,6 +334,15 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 	}
 	if (name == constants::GAME_EVENT || name == constants::COMBAT_EVENT
 		|| name == constants::PAYMENT_EVENT || name == constants::REWARD_EVENT) {
+		return;
+	}
+	if (name == constants::KILL_EVENT)
+	{
+		return;
+	}
+	if (name == constants::KILL_PROGRESS)
+	{
+		UpdateKillProgress(d, true);
 		return;
 	}
 	if (name == constants::AFFECTS)

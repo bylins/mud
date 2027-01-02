@@ -155,6 +155,8 @@ void DescriptorData::msdp_support(bool on) {
 	log("INFO: MSDP support enabled for client %s.\n", host);
 	m_msdp_support = on;
 	msdp::ResetBooks(this);
+	kills.progress.clear();
+	kills.revision = 0;
 	msdp_last_combat.clear();
 	msdp_last_group.clear();
 	msdp_affects.reset();
@@ -178,6 +180,10 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 		msdp_update_room_view();
 	} else if (name == msdp::constants::INVENTORY_VIEW || name == msdp::constants::CONTAINER_VIEW) {
 		msdp_update_items();
+	}
+	else if (name == msdp::constants::KILL_PROGRESS)
+	{
+		msdp::UpdateKillProgress(this, first);
 	}
 	else if (name == msdp::constants::AFFECTS)
 	{
@@ -285,6 +291,10 @@ void DescriptorData::msdp_report_changed_vars() {
 		return;
 	}
 
+	if (msdp_subscribed(msdp::constants::KILL_PROGRESS))
+	{
+		msdp::UpdateKillProgress(this, false);
+	}
 	if (m_msdp_last_max_hit != character->get_real_max_hit()) {
 		msdp_report(msdp::constants::MAX_HIT);
 		m_msdp_last_max_hit = character->get_real_max_hit();

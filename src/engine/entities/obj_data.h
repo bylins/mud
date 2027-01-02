@@ -7,6 +7,7 @@
 
 #include "engine/core/conf.h"
 #include "entities_constants.h"
+#include "engine/network/msdp/msdp_kills.h"
 #include "engine/db/id.h"
 #include "gameplay/mechanics/obj_enchant.h"
 #include "gameplay/magic/spells.h"
@@ -728,6 +729,7 @@ class Script;    // to avoid inclusion of "dg_scripts.h"
 class ObjData : public CObjectPrototype {
  public:
 	using shared_ptr = std::shared_ptr<ObjData>;
+	std::shared_ptr<msdp::BattleShares> battle_shares;
 	using obj_list_t = std::list<ObjData*>;
 
 	constexpr static const int DEFAULT_MAKER = 0;

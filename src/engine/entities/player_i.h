@@ -78,7 +78,10 @@ class PlayerI {
 	virtual void quested_save(BufferedFileWriter & /*saved*/) const {};
 
 	virtual int mobmax_get(int/* vnum*/) const { return 0; };
-	virtual void mobmax_add(CharData * /*ch*/, int/* vnum*/, int/* count*/, int/* level*/) {};
+	virtual bool mobmax_add(CharData* /*ch*/, int /*vnum*/, int /*count*/, int /*level*/)
+	{
+		return false;
+	}
 	virtual void mobmax_load(CharData * /*ch*/, int/* vnum*/, int/* count*/, int/* level*/) {};
 	virtual void mobmax_remove(int/* vnum*/) {};
 	virtual void mobmax_save(BufferedFileWriter & /*saved*/) const {};

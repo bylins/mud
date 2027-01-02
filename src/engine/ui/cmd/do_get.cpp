@@ -1,5 +1,6 @@
 #include <algorithm>
 
+#include "engine/network/msdp/msdp_kills.h"
 #include "gameplay/mechanics/depot.h"
 #include "gameplay/magic/magic.h"   // issue.obj-affects: RunObjAffectTrigger
 #include "gameplay/mechanics/sight.h"
@@ -49,8 +50,8 @@ void split_or_clan_tax(CharData *ch, long amount) {
 	}
 }
 
-void get_check_money(CharData *ch, ObjData *obj, ObjData *cont) {
-
+static void TakeMoney(CharData* ch, ObjData* obj, ObjData* cont)
+{
 	if (system_obj::is_purse(obj) && obj->GetValue(ObjVal::EValueKey::kPurseOwner) == ch->get_uid()) {
 		system_obj::process_open_purse(ch, obj);
 		return;
@@ -109,6 +110,20 @@ void get_check_money(CharData *ch, ObjData *obj, ObjData *cont) {
 	}
 	RemoveObjFromChar(obj);
 	ExtractObjFromWorld(obj);
+}
+
+void get_check_money(CharData* ch, ObjData* obj, ObjData* cont)
+{
+	auto shares = std::move(obj->battle_shares);
+	if (!shares)
+	{
+		return TakeMoney(ch, obj, cont);
+	}
+	// После подбора монеты уже удалены. Доли считаем после налога и дележа.
+	const int currency = obj->GetValue(ObjVal::EValueKey::kCurrency);
+	msdp::BeginPickup(*shares, currency);
+	TakeMoney(ch, obj, cont);
+	msdp::EndPickup(*shares, currency);
 }
 
 // return 0 - чтобы словить невозможность взять из клан-сундука,

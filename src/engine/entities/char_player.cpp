@@ -254,8 +254,9 @@ int Player::mobmax_get(int vnum) const {
 	return mobmax_.get_kill_count(vnum);
 }
 
-void Player::mobmax_add(CharData *ch, int vnum, int count, int level) {
-	mobmax_.add(ch, vnum, count, level);
+bool Player::mobmax_add(CharData* ch, int vnum, int count, int level)
+{
+	return mobmax_.add(ch, vnum, count, level);
 }
 
 void Player::mobmax_load(CharData *ch, int vnum, int count, int level) {

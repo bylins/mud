@@ -9,6 +9,7 @@
 #include "engine/core/sysdep.h"
 #include "engine/structs/structs.h"
 
+#include <cstdint>
 #include <list>
 #include <map>
 
@@ -26,13 +27,21 @@ class MobMax {
 	static int get_level_by_vnum(int vnum);
 
 	int get_kill_count(int vnum) const;
-	void add(CharData *ch, int vnum, int count, int level);
+	bool add(CharData* ch, int vnum, int count, int level);
+	std::uint64_t Revision() const
+	{
+		return revision_ > thresholds_ ? revision_ : thresholds_;
+	}
 	void load(CharData *ch, int vnum, int count, int level);
 	void remove(int vnum);
 	void save(BufferedFileWriter &saved) const;
 	void clear();
 
  private:
+	// Версия меняется при личном зачёте и при пересчёте общих порогов после обновления зон.
+	inline static std::uint64_t sequence_{};
+	inline static std::uint64_t thresholds_{};
+	std::uint64_t revision_ = ++sequence_;
 	void refresh(int level);
 
 	struct mobmax_data {

@@ -5,6 +5,8 @@
 
 #include "administration/privilege.h"
 #include "utils/logger.h"
+#include "engine/network/msdp/msdp_kills.h"
+#include "engine/ui/cmd/do_drop.h"
 #include "gameplay/core/experience.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/affects/affect_handler.h"
@@ -50,7 +52,6 @@
 #include "gameplay/core/remort.h"
 
 // extern
-void PerformDropGold(CharData *ch, int amount);
 void get_from_container(CharData *ch, ObjData *cont, char *local_arg, int mode, int amount, bool autoloot);
 void SetWait(CharData *ch, int waittime, int victim_in_room);
 
@@ -58,7 +59,15 @@ extern int max_exp_gain_npc;
 extern std::list<combat_list_element> combat_list;
 
 //интервал в секундах между восстановлением кругов после рипа
-void process_mobmax(CharData *ch, CharData *killer) {
+void process_mobmax(CharData* ch, CharData* killer)
+{
+	// У персонажа игрока и у временного существа без прототипа нет записи в замаксе.
+	if (!ch->IsNpc() || ch->get_rnum() == kNobody)
+	{
+		return;
+	}
+	const auto vnum = mob_index[ch->get_rnum()].vnum;
+	const auto level = GetRealLevel(ch);
 	bool leader_partner = false;
 	int partner_feat = 0;
 	int total_group_members = 1;
@@ -74,7 +83,16 @@ void process_mobmax(CharData *ch, CharData *killer) {
 	}
 
 	// На этот момент master - PC
+	std::set<CharData*> credited;
 	if (master) {
+		auto credit = [&](CharData* member)
+		{
+			const bool accepted = member->mobmax_add(member, vnum, 1, level);
+			if (accepted)
+			{
+				credited.insert(member);
+			}
+		};
 		int cnt = 0;
 		if (AFF_FLAGGED(master, EAffect::kGroup)) {
 
@@ -110,8 +128,8 @@ void process_mobmax(CharData *ch, CharData *killer) {
 		// получается замакс идет в 2 раза быстрее, чем без способности в той же группе
 		if (leader_partner
 			&& partner_feat == 1 && total_group_members == 2) {
-			master->mobmax_add(master, GET_MOB_VNUM(ch), 1, GetRealLevel(ch));
-			partner->mobmax_add(partner, GET_MOB_VNUM(ch), 1, GetRealLevel(ch));
+			credit(master);
+			credit(partner);
 		} else if (total_group_members > 12) {
 			// динамический штраф к замаксу на большие группы (с полководцем >12 человек)
 			// +1 человек к замаксу за каждые 4 мембера свыше 12
@@ -137,7 +155,7 @@ void process_mobmax(CharData *ch, CharData *killer) {
 			members_to_mobmax.resize(actual_size_to_mobmax);
 
 			for (const auto &member : members_to_mobmax) {
-				member->mobmax_add(member, GET_MOB_VNUM(ch), 1, GetRealLevel(ch));
+				credit(member);
 			}
 		} else {
 			// выберем случайным образом мембера группы для замакса
@@ -151,9 +169,10 @@ void process_mobmax(CharData *ch, CharData *killer) {
 					master = f;
 				}
 			}
-			master->mobmax_add(master, GET_MOB_VNUM(ch), 1, GetRealLevel(ch));
+			credit(master);
 		}
 	}
+	msdp::NotifyKill(ch, killer, credited);
 }
 
 bool stone_rebirth(CharData *ch, CharData *killer) {
@@ -446,7 +465,8 @@ void clear_mobs_memory(CharData *ch) {
 	}
 }
 
-void real_kill(CharData *ch, CharData *killer) {
+void real_kill(CharData* ch, CharData* killer, const msdp::BattleShares& shares)
+{
 	const long local_gold = currencies::GetHand(*ch, currencies::kGold);
 	ObjData *corpse = make_corpse(ch, killer);
 
@@ -470,7 +490,7 @@ void real_kill(CharData *ch, CharData *killer) {
 			obj_load_on_death(corpse, ch);
 		}
 		if (ch->IsFlagged(EMobFlag::kCorpse)) {
-			PerformDropGold(ch, local_gold);
+			PerformDropGold(ch, local_gold, shares);
 			currencies::SetHand(*ch, currencies::kGold, 0);
 		}
 		dead_load::LoadObjFromDeadLoad(corpse, ch, nullptr, dead_load::kOrdinary);
@@ -493,11 +513,14 @@ void real_kill(CharData *ch, CharData *killer) {
 	// а здесь, после создания соответствующего трупа. Кроме того,
 	// если убил чармис и хозяин в комнате, то автолут происходит хозяину
 	if ((ch != nullptr) && (killer != nullptr)) {
+		msdp::MarkBattleMoney(corpse, shares);
 		auto_loot(ch, killer, corpse, local_gold);
 	}
 }
 
 void raw_kill(CharData *ch, CharData *killer) {
+	// После stop_fighting у победителя уже может быть другая цель.
+	const auto shares = msdp::BattleParticipants(ch, killer);
 	check_spell_capable(ch, killer);
 	if (ch->GetEnemy()) {
 		stop_fighting(ch, true);
@@ -569,7 +592,7 @@ void raw_kill(CharData *ch, CharData *killer) {
 			// клановые не теряют вещи
 			arena_kill(ch, killer);
 		} else {
-			real_kill(ch, killer);
+			real_kill(ch, killer, shares);
 			character_list.AddToExtractedList(ch);
 //			ExtractCharFromWorld(ch, true);
 		}

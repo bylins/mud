@@ -7,7 +7,6 @@
 #include "engine/core/target_resolver.h"
 #include "engine/db/global_objects.h"
 
-void PerformDropGold(CharData *ch, int amount);
 
 
 

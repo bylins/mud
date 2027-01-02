@@ -39,7 +39,6 @@ void UpdateObject(ObjData *obj, int use);
 void UpdateCharObjects(CharData *ch);
 
 // external functions //
-void PerformDropGold(CharData *ch, int amount);
 int invalid_unique(CharData *ch, const ObjData *obj);
 void do_entergame(DescriptorData *d);
 void DoReturn(CharData *ch, char *argument, int cmd, int subcmd);

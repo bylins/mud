@@ -82,7 +82,11 @@ class Player : public CharData {
 
 	// обертка на MobMax
 	int mobmax_get(int vnum) const override;
-	void mobmax_add(CharData *ch, int vnum, int count, int level) override;
+	bool mobmax_add(CharData* ch, int vnum, int count, int level) override;
+	const MobMax& KillHistory() const
+	{
+		return mobmax_;
+	}
 	void mobmax_load(CharData *ch, int vnum, int count, int level) override;
 	void mobmax_remove(int vnum) override;
 	void mobmax_save(BufferedFileWriter &saved) const override;
