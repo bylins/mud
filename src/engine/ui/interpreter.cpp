@@ -13,6 +13,7 @@
 
 #define INTERPRETER_CPP_
 
+#include "engine/network/msdp/msdp_services.h"
 #include "engine/network/msdp/msdp_actions.h"
 #include "interpreter.h"
 #include "gameplay/mechanics/hide.h"
@@ -700,6 +701,7 @@ cpp_extern const struct command_info cmd_info[] =
 		{"умения", EPosition::kSleep, DoSkills, 0, 0, 0},
 		{"уровень", EPosition::kDead, DoScore, 0, 0, 0},
 		{"уровни", EPosition::kDead, do_levels, 0, 0, 0},
+		{"услуги", EPosition::kRest, msdp::ShowServices, 1, 0, -1},
 		{"учить", EPosition::kStand, do_specproc, 0, static_cast<int>(specials::ESpecial::kGuild), -1},
 		{"хранилище", EPosition::kDead, ClanSystem::DoStoreHouse, 0, 0, 0},
 		{"характеристики", EPosition::kStand, do_specword, 0, static_cast<int>(specials::ESpecial::kShop), -1},

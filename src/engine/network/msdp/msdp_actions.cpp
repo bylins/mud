@@ -1,3 +1,4 @@
+#include "engine/network/msdp/msdp_services.h"
 #include "engine/network/msdp/msdp_actions.h"
 
 #include "engine/core/iosystem.h"
@@ -144,6 +145,7 @@ void Status(DescriptorData* d, Id id, const char* reason)
 	reply->Add("ACTION_ID", std::to_string(id));
 	reply->Add("RESULT", std::string_view(reason) == "PENDING" ? "PENDING" : "REJECTED");
 	reply->Add("REASON", reason);
+	reply->Add("BLOCK_REASON", reason);
 	ReportSender(d).send(reply);
 }
 
@@ -156,14 +158,20 @@ void Send(DescriptorData* d, const Action& action)
 		reply->Add("ACTION_ID", std::to_string(action.request.id));
 		reply->Add("RESULT", action.result);
 		reply->Add("REASON", action.reason);
+		reply->Add("SERVICE", "REPAIR");
+		reply->Add("PROVIDER_ID", action.request.target);
 		if (action.result == "SUCCESS")
 		{
-			reply->Add("PROVIDER_ID", action.request.target);
+			reply->Add("AMOUNT", std::to_string(action.repair.damage));
 			reply->Add("ITEM_ID", action.request.item);
 			reply->Add("OFFER_ID", std::to_string(action.repair.offer));
 			reply->Add("REV", std::to_string(action.repair.revision));
 			reply->Add("TOTAL", std::to_string(action.repair.price));
 			reply->Add("CURRENCY", currencies::kGold);
+		}
+		else
+		{
+			reply->Add("BLOCK_REASON", action.reason);
 		}
 		return ReportSender(d).send(reply);
 	}
@@ -244,6 +252,7 @@ struct ActionState
 	std::map<actions::Id, actions::Action> history;
 	actions::Id last_id = 0;
 	actions::Id last_offer = 0;
+	actions::Id quote_id = 0;
 	actions::Action* current = nullptr;
 	actions::Action* prepared = nullptr;
 };
@@ -492,6 +501,7 @@ bool ConfirmRepair(CharData* ch, CharData* keeper, ObjData* item, int price, int
 		static actions::Id next = std::chrono::duration_cast<std::chrono::microseconds>(
 			std::chrono::system_clock::now().time_since_epoch()).count();
 		state->last_offer = ++next;
+		state->quote_id = request.id;
 		action.repair = {state->last_offer, request.id, damage, price};
 		action.result = "SUCCESS";
 		action.reason = "NONE";
@@ -507,6 +517,56 @@ bool ConfirmRepair(CharData* ch, CharData* keeper, ObjData* item, int price, int
 	action.repair = quote;
 	state->last_offer = 0;
 	return true;
+}
+
+// Расчёт действует до смены мастера или вещи. Перед оплатой лавка заново проверяет цену.
+RepairOffer CurrentRepair(DescriptorData* d)
+{
+	auto* state = actions::State(d->character.get());
+	if (!state || !state->last_offer)
+	{
+		return {};
+	}
+	const auto found = state->history.find(state->quote_id);
+	const bool expired = found == state->history.end();
+	if (!expired)
+	{
+		const auto& quote = found->second;
+		auto* ch = d->character.get();
+		auto* keeper = actions::Target(ch, quote.request);
+		const bool merchant = keeper && specials::IsShopkeeper(keeper);
+		if (merchant)
+		{
+			for (auto* item = ch->carrying; item; item = item->get_next_content())
+			{
+				const bool same = MatchesViewTarget(ch, item, "@" + quote.request.item);
+				const int damage = item->get_maximum_durability() - item->get_current_durability();
+				if (same && damage == quote.repair.damage)
+				{
+					return {quote.request.target, quote.request.item, std::to_string(quote.repair.offer),
+						std::to_string(quote.request.id), quote.repair.price, damage};
+				}
+			}
+		}
+	}
+	state->last_offer = 0;
+	return {};
+}
+
+void ForgetRepair(DescriptorData* d, CharData* leaving)
+{
+	auto* state = d->msdp_actions.get();
+	if (!state || !state->last_offer)
+	{
+		return;
+	}
+	const auto found = state->history.find(state->quote_id);
+	const auto* viewer = d->character.get();
+	const auto id = d->msdp_view_ids.current_id(viewer, leaving->in_room, leaving);
+	if (viewer == leaving || found == state->history.end() || found->second.request.target == id)
+	{
+		state->last_offer = 0;
+	}
 }
 
 void RepairCompleted(CharData* ch)

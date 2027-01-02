@@ -7,6 +7,7 @@
 
 #include "engine/network/msdp/msdp_actions.h"
 #include "descriptor_data.h"
+#include "engine/network/msdp/msdp_services.h"
 #include "gameplay/quests/journal.h"
 #include "engine/network/msdp/msdp_books.h"
 
@@ -157,6 +158,7 @@ void DescriptorData::msdp_support(bool on) {
 	m_msdp_support = on;
 	msdp::ResetBooks(this);
 	msdp_last_quests.clear();
+	msdp_last_services.clear();
 	kills.progress.clear();
 	kills.revision = 0;
 	msdp_last_combat.clear();
@@ -173,6 +175,11 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 	if (name == journal::kState)
 	{
 		journal::Update(this, first);
+		return;
+	}
+	if (name == msdp::kServices)
+	{
+		msdp::UpdateServices(this, first);
 		return;
 	}
 	if (first && msdp::IsBook(name))
@@ -204,6 +211,10 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 
 void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	m_msdp_requested_report.erase(name);
+	if (name == msdp::kServices)
+	{
+		msdp_last_services.clear();
+	}
 	if (name == journal::kState)
 	{
 		msdp_last_quests.clear();
@@ -235,6 +246,7 @@ void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 		msdp_trade = {};
 	}
 	if (!msdp_need_report(msdp::constants::COMBAT_STATE) && !msdp_need_report(msdp::constants::GROUP)
+		&& !msdp_need_report(msdp::kServices)
 		&& !msdp_need_report(msdp::constants::ROOM_VIEW) && !msdp_need_report(msdp::constants::ROOM_EVENT)
 		&& !msdp_need_report(msdp::constants::CONTAINER_VIEW) && !msdp_need_report(msdp::constants::INVENTORY_VIEW)) {
 		msdp_view_ids.reset();
@@ -266,6 +278,7 @@ void DescriptorData::msdp_update_combat()
 
 void DescriptorData::msdp_update_items() {
 	journal::Update(this, false);
+	msdp::UpdateServices(this, false);
 	if (!m_msdp_support || !msdp_need_report(msdp::constants::INVENTORY_VIEW)) {
 		return;
 	}

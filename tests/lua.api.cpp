@@ -26,6 +26,24 @@ namespace {
 class LuaApiTest : public lua_trigger_test::LuaTriggerTestBase {
 };
 
+TEST_F(LuaApiTest, OnlyTheLocalNpcCanOfferServices)
+{
+	MakeRoom();
+	DescriptorData descriptor;
+	descriptor.character = actor_;
+	actor_->desc = &descriptor;
+	actor_->SetNpcAttribute(false);
+	actor_->in_room = top_of_world;
+	EXPECT_EQ(RunScript("return ctx.actor:service(ctx.owner, 'QUEST 12 Переправа') and 1 or 0"), 0);
+	owner_->in_room = top_of_world;
+	EXPECT_EQ(RunScript("return ctx.actor:service(ctx.owner, 'QUEST 12 Переправа') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return ctx.actor:service(ctx.actor, 'DIALOG Новости') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return ctx.actor:service(ctx.owner, 'CLEAR') and 1 or 0"), 1);
+	actor_->SetNpcAttribute(true);
+	actor_->desc = nullptr;
+	actor_->in_room = kNowhere;
+}
+
 TEST_F(LuaApiTest, OnlyPlayerCanReceiveAnAnnouncedQuest)
 {
 	MakeRoom();
