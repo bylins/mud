@@ -160,7 +160,8 @@ LootBattle::LootBattle(CharData* victim, CharData* killer) : victim_(victim)
 			victim->loot_fight = std::make_shared<LootFight>();
 		}
 		auto& fight = victim->loot_fight->participants[viewer->desc->character];
-		if (viewer->GetEnemy())
+		const bool fighting = viewer->GetEnemy() != nullptr;
+		if (fighting)
 		{
 			fight = std::to_string(viewer->GetFightId());
 		}
@@ -215,7 +216,12 @@ void MarkGroundLoot(CharData* victim, ObjData* item)
 void InspectLoot(CharData* viewer, ObjData* container)
 {
 	const bool subscribed = loot::Subscribed(viewer);
-	if (!subscribed || !container || !IS_CORPSE(container))
+	if (!subscribed || !container)
+	{
+		return;
+	}
+	const bool corpse = IS_CORPSE(container);
+	if (!corpse)
 	{
 		return;
 	}

@@ -630,6 +630,40 @@ TEST_F(MSDP_Loot, PursesAndStaleInspectionsDoNotCreateDrops)
 	EXPECT_TRUE(desc.pending_output.empty());
 }
 
+TEST_F(MSDP_Loot, PreviousFightIsNotReusedForCompanionsLoot)
+{
+	Join();
+	ASSERT_GT(player->GetFightId(), 0u);
+	player->SetEnemy(nullptr);
+	ally->SetEnemy(victim.get());
+	auto* skin = Item();
+	PlaceObjIntoObj(skin, corpse);
+	{
+		const msdp::LootBattle battle(victim.get(), ally.get());
+		msdp::MarkCorpseLoot(victim.get(), corpse);
+	}
+	Look();
+	EXPECT_NE(desc.pending_output.find("FIGHT_ID\2\1KIND\2DROP"), std::string::npos);
+	desc.pending_output.clear();
+	perform_get_from_container(player.get(), skin, corpse, EFind::kObjRoom);
+	EXPECT_NE(desc.pending_output.find("FIGHT_ID\2\1KIND\2RECEIVE"), std::string::npos);
+	EXPECT_TRUE(other.pending_output.empty());
+}
+
+TEST_F(MSDP_Loot, OnlyCorpseInspectionConsumesTheDrop)
+{
+	PlaceObjIntoObj(Item(), corpse);
+	Mark();
+	corpse->SetValue(ObjVal::EValueKey::kCorpse, 0);
+	Look();
+	EXPECT_TRUE(desc.pending_output.empty());
+	EXPECT_EQ(desc.msdp_event_id, 0u);
+	corpse->SetValue(ObjVal::EValueKey::kCorpse, ObjData::CORPSE_INDICATOR);
+	Look();
+	EXPECT_NE(desc.pending_output.find("KIND\2DROP"), std::string::npos);
+	EXPECT_EQ(desc.msdp_event_id, 1u);
+}
+
 TEST_F(MSDP_Loot, AnotherFighterMaySeeDropsButSwitchedDescriptorCannot)
 {
 	ally->SetEnemy(victim.get());
