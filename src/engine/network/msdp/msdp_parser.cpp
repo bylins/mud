@@ -343,7 +343,8 @@ size_t ParseCommands(const char* buffer, size_t length, std::list<parsed_request
 		while (used < length && buffer[used] == MSDP_VAL)
 		{
 			static const std::array<std::string_view, 5> lists{"REPORT", "UNREPORT", "SEND", "LIST", "RESET"};
-			if (std::find(lists.begin(), lists.end(), command->name()) == lists.end())
+			const bool accepts_list = std::find(lists.begin(), lists.end(), command->name()) != lists.end();
+			if (!accepts_list)
 			{
 				return 0;
 			}

@@ -2086,6 +2086,21 @@ TEST_F(MSDP_ZoneEvents, TinTinCommandsRunInOrderAndResetOnlySubscriptions)
 	EXPECT_FALSE(descriptor.msdp_subscribed("ROOM"));
 }
 
+TEST_F(MSDP_ZoneEvents, TinTinOneShotViewDoesNotChangeRoomAndGroupSubscriptions)
+{
+	Command("REPORT", "ROOM\2GROUP");
+	const auto view = Command("SEND", "ROOM_VIEW");
+	EXPECT_NE(view.find("\1ROOM_VIEW\2\3"), std::string::npos);
+	EXPECT_FALSE(descriptor.msdp_need_report("ROOM_VIEW"));
+	const auto active = Command("LIST", "REPORTED_VARIABLES");
+	EXPECT_NE(active.find("\1REPORTED_VARIABLES\2\5\2ROOM\2GROUP\6"), std::string::npos);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_room_view();
+	descriptor.msdp_report("ROOM");
+	EXPECT_NE(descriptor.pending_output.find("\1ROOM\2\3"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("ROOM_VIEW"), std::string::npos);
+}
+
 TEST_F(MSDP_ZoneEvents, TinTinOnlyRegistersValidSubscriptionsBeforePlay)
 {
 	descriptor.state = EConState::kGetName;

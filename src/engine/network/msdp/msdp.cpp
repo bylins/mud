@@ -12,7 +12,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <functional>
+#include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace msdp {
@@ -125,6 +128,19 @@ bool CanSendSnapshot(const std::string& name)
 	return std::find(events.begin(), events.end(), name) == events.end();
 }
 
+void ForEachActiveReport(DescriptorData* descriptor, const std::function<void(const std::string&)>& visit)
+{
+	const auto& names = ReportableNames();
+	for (const auto& name : names)
+	{
+		const bool active = descriptor->msdp_need_report(name);
+		if (active)
+		{
+			visit(name);
+		}
+	}
+}
+
 Variable::shared_ptr NameList(const std::string& key, const std::vector<std::string>& names)
 {
 	auto values = std::make_shared<ArrayValue>();
@@ -133,6 +149,14 @@ Variable::shared_ptr NameList(const std::string& key, const std::vector<std::str
 		values->add(std::make_shared<StringValue>(name));
 	}
 	return std::make_shared<Variable>(key, values);
+}
+
+Variable::shared_ptr SendableList(const std::string& key)
+{
+	const auto& names = ReportableNames();
+	std::vector<std::string> sendable;
+	std::copy_if(names.begin(), names.end(), std::back_inserter(sendable), CanSendSnapshot);
+	return NameList(key, sendable);
 }
 
 Variable::shared_ptr ListVariables(DescriptorData* descriptor, const std::string& key)
@@ -163,27 +187,17 @@ Variable::shared_ptr ListVariables(DescriptorData* descriptor, const std::string
 	}
 	if (key == "REPORTED_VARIABLES")
 	{
-		std::vector<std::string> active;
-		for (const auto& name : ReportableNames())
+		auto active = std::make_shared<ArrayValue>();
+		ForEachActiveReport(descriptor, [&active](const std::string& name)
 		{
-			if (descriptor->msdp_need_report(name))
-			{
-				active.push_back(name);
-			}
-		}
-		return NameList(key, active);
+			active->add(std::make_shared<StringValue>(name));
+		});
+		return std::make_shared<Variable>(key, active);
 	}
 	if (key == "SENDABLE_VARIABLES")
 	{
-		std::vector<std::string> sendable;
-		for (const auto& name : ReportableNames())
-		{
-			if (CanSendSnapshot(name))
-			{
-				sendable.push_back(name);
-			}
-		}
-		return NameList(key, sendable);
+		static const auto sendable = SendableList(key);
+		return sendable;
 	}
 	return nullptr;
 }
@@ -194,13 +208,10 @@ void ResetReports(DescriptorData* descriptor, const std::string& key)
 	{
 		return;
 	}
-	for (const auto& name : ReportableNames())
+	ForEachActiveReport(descriptor, [descriptor](const std::string& name)
 	{
-		if (descriptor->msdp_need_report(name))
-		{
-			descriptor->msdp_remove_report_variable(name);
-		}
-	}
+		descriptor->msdp_remove_report_variable(name);
+	});
 }
 }  // namespace
 
@@ -277,7 +288,6 @@ class ConversationHandler {
 };
 
 size_t ConversationHandler::operator()(const char *buffer, const size_t length) {
-
 	debug_log("Conversation from '%s':\n",
 			  (m_descriptor && m_descriptor->character) ? m_descriptor->character->get_name().c_str() : "<unknown>");
 	hexdump(buffer, length);
@@ -305,7 +315,7 @@ size_t ConversationHandler::operator()(const char *buffer, const size_t length) 
 bool ConversationHandler::handle_request(const Variable::shared_ptr &request)
 {
 	Variable::shared_ptr response;
-	const auto& command = request->name();
+	const std::string_view command = request->name();
 	const auto argument = std::dynamic_pointer_cast<StringValue>(request->value());
 	if (command == "ACTION_REQUEST")
 	{
@@ -330,7 +340,8 @@ bool ConversationHandler::handle_request(const Variable::shared_ptr &request)
 		else if (command == "REPORT")
 		{
 			const auto& names = ReportableNames();
-			if (std::find(names.begin(), names.end(), name) != names.end())
+			const bool supported = std::find(names.begin(), names.end(), name) != names.end();
+			if (supported)
 			{
 				m_descriptor->msdp_add_report_variable(name);
 			}
@@ -376,7 +387,8 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 		return;
 	}
 	// По SEND нельзя повторить событие или заглянуть в сумку без осмотра.
-	if (!CanSendSnapshot(name))
+	const bool can_send = CanSendSnapshot(name);
+	if (!can_send)
 	{
 		return;
 	}
