@@ -133,28 +133,26 @@ static const float druid_manacost_modifier[] {
 	3.0f	//100
 };
 
-int CalcSpellManacost(CharData *ch, ESpell spell_id) {
+static int SpellManacost(CharData* ch, ESpell spell_id, bool trace)
+{
 	int result = 0;
 
 	if (privilege::IsImmortal(ch)) {
 		return 1;
 	}
 	if (IS_MANA_CASTER(ch) && GetRealLevel(ch) >= MagusCastRequiredLevel(ch, spell_id)) {
-		result = static_cast<int>(druid_manacost_modifier[GetRealInt(ch)]
-			* std::max(MUD::Spell(spell_id).GetMaxMana() 
-					- (MUD::Spell(spell_id).GetManaChange() * (GetRealLevel(ch) - CalcMinRuneSpellLvl(ch, spell_id))),  
-				MUD::Spell(spell_id).GetMinMana()));
-
-			int tmp =  std::max(MUD::Spell(spell_id).GetMaxMana() 
-					- (MUD::Spell(spell_id).GetManaChange() * (GetRealLevel(ch) - CalcMinRuneSpellLvl(ch, spell_id))),  
-				MUD::Spell(spell_id).GetMinMana());
-		SendToTC(ch, false, true, true, "&MМакс манна %d, маначенж %d minrunespelllevel %d&n\r\n", MUD::Spell(spell_id).GetMaxMana(),
-				MUD::Spell(spell_id).GetManaChange(), CalcMinRuneSpellLvl(ch, spell_id));
-		SendToTC(ch, false, true, true, "&MПотрачено манны множитель %f  затраты %d всего = %d&n\r\n", druid_manacost_modifier[GetRealInt(ch)], tmp, result );
-//		log("manacost Макс манна %d, маначенж %d minrunespelllevel %d\r\n", MUD::Spell(spell_id).GetMaxMana(),
-//				MUD::Spell(spell_id).GetManaChange(), CalcMinRuneSpellLvl(ch, spell_id));
-//		log("manacost Потрачено манны множитель %f  затраты %d всего = %d\r\n", druid_manacost_modifier[GetRealInt(ch)], tmp, result );
-
+		const auto& spell = MUD::Spell(spell_id);
+		const int min_level = CalcMinRuneSpellLvl(ch, spell_id);
+		const int base = std::max(spell.GetMaxMana() - spell.GetManaChange() * (GetRealLevel(ch) - min_level), spell.GetMinMana());
+		const auto modifier = druid_manacost_modifier[GetRealInt(ch)];
+		result = static_cast<int>(modifier * base);
+		if (trace)
+		{
+			SendToTC(ch, false, true, true, "&MМакс манна %d, маначенж %d minrunespelllevel %d&n\r\n",
+					spell.GetMaxMana(), spell.GetManaChange(), min_level);
+			SendToTC(ch, false, true, true, "&MПотрачено манны множитель %f  затраты %d всего = %d&n\r\n",
+					modifier, base, result);
+		}
 	} else {
 		if (!IS_MANA_CASTER(ch)
 					&& GetRealLevel(ch) >= CalcMinSpellLvl(ch, spell_id)
@@ -180,6 +178,16 @@ int CalcSpellManacost(CharData *ch, ESpell spell_id) {
 		// при скилле 200 + 25%, чем меньше тем лучше
 	else
 		return 99999;
+}
+
+int CalcSpellManacost(CharData* ch, ESpell spell_id)
+{
+	return SpellManacost(ch, spell_id, true);
+}
+
+int PreviewSpellManacost(CharData* ch, ESpell spell_id)
+{
+	return SpellManacost(ch, spell_id, false);
 }
 
 void MemQ_init(CharData *ch) {

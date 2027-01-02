@@ -1,4 +1,5 @@
 #include "engine/network/msdp/msdp_notifications.h"
+#include "engine/network/msdp/msdp_books.h"
 #include "msdp_reporters.h"
 #include "engine/core/iosystem.h"
 #include "engine/core/comm.h"
@@ -243,7 +244,10 @@ void ViewField(const ViewTable &table, const char *key, const std::string &value
 	table->add(std::make_shared<Variable>(key, std::make_shared<StringValue>(value)));
 }
 
-std::string ViewText(const DescriptorData *descriptor, std::string text) {
+}  // namespace
+
+std::string ViewText(const DescriptorData* descriptor, std::string text)
+{
 	text = utils::RemoveColors(std::move(text));
 	while (!text.empty() && (text.back() == '\r' || text.back() == '\n')) {
 		text.pop_back();
@@ -260,6 +264,7 @@ std::string ViewText(const DescriptorData *descriptor, std::string text) {
 	return encoded;
 }
 
+namespace {
 const char *ViewObjectKind(ObjData *obj) {
 	if (IS_CORPSE(obj)) {
 		return "CORPSE";
@@ -544,6 +549,12 @@ void SendContainer(CharData *viewer, ObjData *container, const char *status,
 	ReportSender(viewer->desc).send(ContainerPacket(viewer, container, id, status, items, detail));
 }
 }  // namespace
+
+void DeliverBook(DescriptorData* d, const std::string& name, const std::shared_ptr<TableValue>& table)
+{
+	// Книга уже сверена со снимком, вторую копию пакета хранить незачем.
+	ReportSender(d).send(std::make_shared<Notification>(name, table));
+}
 
 bool ViewTargetsEnabled(const CharData *viewer) {
 	return viewer && viewer->desc && viewer->desc->msdp_view_ids.has_issued_ids()

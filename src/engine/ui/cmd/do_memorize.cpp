@@ -1,7 +1,9 @@
 #include "do_memorize.h"
+#include "utils/native_text.h"
 #include "administration/privilege.h"
 
 #include <string>
+#include <string_view>
 
 #include "gameplay/magic/spells_info.h"
 #include "engine/entities/char_data.h"
@@ -16,34 +18,58 @@
 
 using classes::CalcCircleSlotsAmount;
 
-void show_wizdom(CharData *ch, int bitset);
+static void show_wizdom(CharData* ch, int bitset, bool immortal);
 
-void do_memorize(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
-	if (!argument || !(*argument)) {
-		show_wizdom(ch, 0x07);
-		return;
+// Склеиваем только соседние повторы, иначе потеряется порядок заучивания.
+std::vector<std::pair<ESpell, int>> MemorizationOrder(const CharData* ch)
+{
+	std::vector<std::pair<ESpell, int>> order;
+	for (auto* item = ch->mem_queue.queue; item; item = item->next)
+	{
+		if (order.empty() || order.back().first != item->spell_id)
+		{
+			order.emplace_back(item->spell_id, 0);
+		}
+		++order.back().second;
 	}
-	if (privilege::IsImmortal(ch)) {
-		SendMsgToChar("Господи, хоть ты не подкалывай!\r\n", ch);
-		return;
+	return order;
+}
+
+int NextMemorizationSeconds(CharData* ch, int gain)
+{
+	const auto cost = PreviewSpellManacost(ch, ch->mem_queue.queue->spell_id);
+	return std::max(0, 1 + cost - ch->mem_queue.stored) * 60 / gain;
+}
+
+static void ShowMemorizationQueue(CharData* ch)
+{
+	const auto order = MemorizationOrder(ch);
+	std::string out = order.empty() ? "Вы ничего не запоминаете.\r\n" : "Порядок заучивания:\r\n";
+	for (const auto& [id, count] : order)
+	{
+		out += fmt::format("[{:>2}] {}\r\n", count, MUD::Spell(id).GetCName());
 	}
-	if (!*argument) {
-		SendMsgToChar("Какое заклинание вы хотите заучить?\r\n", ch);
-		return;
-	}
-	std::string arg_str(argument);
-	auto quote1 = arg_str.find_first_of("'*!");
-	if (quote1 == std::string::npos) {
+	SendMsgToChar(out, ch);
+}
+
+static void MemorizeSpell(CharData* ch, std::string_view input)
+{
+	constexpr std::string_view quotes = "'*!";
+	const auto quote = input.find_first_of(quotes);
+	if (quote == std::string_view::npos)
+	{
 		SendMsgToChar("Название заклинания должно быть заключено в символы : * или !\r\n", ch);
 		return;
 	}
-	auto quote2 = arg_str.find_first_of("'*!", quote1 + 1);
-	std::string spell_name_str;
-	if (quote2 != std::string::npos) {
-		spell_name_str = arg_str.substr(quote1 + 1, quote2 - quote1 - 1);
-	} else {
-		spell_name_str = arg_str.substr(quote1 + 1);
+	input.remove_prefix(quote + 1);
+	const auto name = input.substr(0, input.find_first_of(quotes));
+	// При поиске точки и подчёркивания заменяются пробелами.
+	if (name.find_first_not_of(" \t\r\n\f\v._") == std::string_view::npos)
+	{
+		SendMsgToChar("Укажите название заклинания.\r\n", ch);
+		return;
 	}
+	std::string spell_name_str(name);
 	auto spell_id = FixNameAndFindSpellId(spell_name_str);
 	if (spell_id == ESpell::kUndefined) {
 		SendMsgToChar("И откуда вы набрались таких выражений?\r\n", ch);
@@ -63,14 +89,46 @@ void do_memorize(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	MemQ_remember(ch, spell_id);
 }
 
-void show_wizdom(CharData *ch, int bitset) {
+void do_memorize(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
+{
+	const bool immortal = privilege::IsImmortal(ch);
+	constexpr std::string_view spaces = " \t\r\n\f\v";
+	std::string_view input(argument ? argument : "");
+	const auto start = input.find_first_not_of(spaces);
+	if (start == std::string_view::npos)
+	{
+		show_wizdom(ch, 0x07, immortal);
+		return;
+	}
+	input = input.substr(start, input.find_last_not_of(spaces) - start + 1);
+	// Кавычка тоже отделяет имя от команды, даже если перед ней нет пробела.
+	const auto command = input.substr(0, input.find_first_of(" \t\r\n\f\v'*!"));
+	if (!command.empty()
+		&& (native_text::compare_ci(command, "очередь") == 0 || native_text::compare_ci(command, "queue") == 0))
+	{
+		if (command.size() != input.size())
+		{
+			SendMsgToChar("Для просмотра очереди введите «запомнить очередь».\r\n", ch);
+			return;
+		}
+		ShowMemorizationQueue(ch);
+		return;
+	}
+	if (immortal)
+	{
+		SendMsgToChar("Господи, хоть ты не подкалывай!\r\n", ch);
+		return;
+	}
+	MemorizeSpell(ch, input);
+}
+
+static void show_wizdom(CharData* ch, int bitset, bool immortal)
+{
 	int slot_num;
 	std::map<int, std::list<ESpell>> list_spell;
 	std::stringstream ss;
 
 	if (bitset & 0x01) {
-		int count = 0;
-
 		for (auto spell_id = ESpell::kFirst; spell_id <= ESpell::kLast; ++spell_id) {
 			if (!GET_SPELL_TYPE(ch, spell_id)) {
 				continue;
@@ -78,11 +136,12 @@ void show_wizdom(CharData *ch, int bitset) {
 			if (MUD::Spell(spell_id).IsInvalid()) {
 				continue;
 			}
-			count = GET_SPELL_MEM(ch, spell_id);
-			if (privilege::IsImmortal(ch))
-				count = 10;
-			if (!count)
+			// Бессмертным показываем и заклинания с нулевым запасом.
+			const int count = GET_SPELL_MEM(ch, spell_id);
+			if (!immortal && !count)
+			{
 				continue;
+			}
 			slot_num = MUD::Class(ch->GetClass()).spells[spell_id].GetCircle() - 1;
 			list_spell[slot_num].push_back(spell_id);
 		}
@@ -116,8 +175,7 @@ void show_wizdom(CharData *ch, int bitset) {
 				int div, min, sec;
 				div = CalcManaGain(ch);
 				if (div > 0) {
-					sec = std::max(0, 1 + (ch->mem_queue.Empty() ? 0 : CalcSpellManacost(ch, ch->mem_queue.queue->spell_id)) - ch->mem_queue.stored);    // sec/div -- время мема в мин
-					sec = sec * 60 / div;    // время мема в сек
+					sec = NextMemorizationSeconds(ch, div);
 					min = sec / 60;
 					sec %= 60;
 					if (min > 99)

@@ -205,7 +205,8 @@ static bool mag_item_ok(CharData *ch, ObjData *obj, int spelltype) {
 	return true;
 }
 
-int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int extract, CharData *tch) {
+static int MatchRecipeItems(CharData* ch, ESpell spell_id, ESpellType spell_type, int extract, CharData* tch, bool preview)
+{
 	ObjData *obj0 = nullptr, *obj1 = nullptr, *obj2 = nullptr, *obj3 = nullptr, *objo = nullptr;
 	int item0 = -1, item1 = -1, item2 = -1, item3 = -1;
 	int create = 0, obj_num = -1, percent = 0, num = 0;
@@ -249,7 +250,6 @@ int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int e
 		if (item0 >= 0 && item0_rnum >= 0
 			&& obj->GetValue(ObjVal::EValueKey::kIngredientProto) == obj_proto[item0_rnum]->GetValue(ObjVal::EValueKey::kIngredientProto)
 			&& mag_item_ok(ch, obj, spell_type)) {
-			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr)); // запомним время, когда мы заюзали руну
 			obj0 = obj;
 			item0 = -2;
 			objo = obj0;
@@ -257,7 +257,6 @@ int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int e
 		} else if (item1 >= 0 && item1_rnum >= 0
 			&& obj->GetValue(ObjVal::EValueKey::kIngredientProto) == obj_proto[item1_rnum]->GetValue(ObjVal::EValueKey::kIngredientProto)
 			&& mag_item_ok(ch, obj, spell_type)) {
-			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr));
 			obj1 = obj;
 			item1 = -2;
 			objo = obj1;
@@ -265,7 +264,6 @@ int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int e
 		} else if (item2 >= 0 && item2_rnum >= 0
 			&& obj->GetValue(ObjVal::EValueKey::kIngredientProto) == obj_proto[item2_rnum]->GetValue(ObjVal::EValueKey::kIngredientProto)
 			&& mag_item_ok(ch, obj, spell_type)) {
-			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr));
 			obj2 = obj;
 			item2 = -2;
 			objo = obj2;
@@ -273,11 +271,14 @@ int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int e
 		} else if (item3 >= 0 && item3_rnum >= 0
 			&& obj->GetValue(ObjVal::EValueKey::kIngredientProto) == obj_proto[item3_rnum]->GetValue(ObjVal::EValueKey::kIngredientProto)
 			&& mag_item_ok(ch, obj, spell_type)) {
-			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr));
 			obj3 = obj;
 			item3 = -2;
 			objo = obj3;
 			num++;
+		}
+		if (objo == obj && !preview)
+		{
+			obj->SetValue(ObjVal::EValueKey::kIngredientLastUse, time(nullptr));
 		}
 	}
 
@@ -369,6 +370,17 @@ int CheckRecipeItems(CharData *ch, ESpell spell_id, ESpellType spell_type, int e
 		extract_item(ch, obj3, spell_type);
 	}
 	return (true);
+}
+
+int CheckRecipeItems(CharData* ch, ESpell spell_id, ESpellType spell_type, int extract, CharData* tch)
+{
+	return MatchRecipeItems(ch, spell_id, spell_type, extract, tch, false);
+}
+
+// Просмотр списка заклинаний не запускает задержку на рунах.
+bool HasRunesForSpell(CharData* ch, ESpell spell_id)
+{
+	return MatchRecipeItems(ch, spell_id, ESpellType::kRunes, false, nullptr, true);
 }
 
 void print_rune_stats(CharData *ch) {

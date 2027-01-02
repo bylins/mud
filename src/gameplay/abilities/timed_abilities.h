@@ -9,6 +9,8 @@
 #ifndef BYLINS_SRC_GAMEPLAY_ABILITIES_TIMED_ABILITIES_H_
 #define BYLINS_SRC_GAMEPLAY_ABILITIES_TIMED_ABILITIES_H_
 
+#include <ctime>
+
 #include "gameplay/abilities/feats.h"   // TimedFeat, EFeat
 #include "gameplay/skills/skills.h"     // TimedSkill, ESkill
 
@@ -23,6 +25,10 @@ void ImposeTimedFeat(CharData *ch, EFeat feat);
 int IsTimedByFeat(CharData *ch, EFeat feat);
 void ImposeTimedSkill(CharData *ch, TimedSkill *timed);
 int IsTimedBySkill(CharData *ch, ESkill id);
+
+// При просмотре книги не удаляем истёкшие таймеры персонажа.
+[[nodiscard]] int PreviewFeatTime(const CharData* ch, EFeat feat, std::time_t now);
+[[nodiscard]] int PreviewSkillCharges(CharData* ch, ESkill skill, std::time_t now);
 
 // issue.magus-veil: charge-based skills (Warcry, Turn Undead) share one daily timer: each use adds
 // SkillChargeHours to it and is refused once the timer would pass kHoursPerDay. Returns the hours one use

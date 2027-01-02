@@ -1,4 +1,5 @@
 #include "do_spells.h"
+#include "do_cast.h"
 #include <fmt/format.h>
 #include "administration/privilege.h"
 #include "gameplay/mechanics/magic_item.h"
@@ -15,14 +16,67 @@
 
 #include <cmath>
 
-void DoSpells(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
+// Здесь нет выбора цели, броска на успех или проверки скрытых задержек.
+SpellBlock VisibleSpellBlock(CharData* ch, ESpell id)
+{
+	if (ch->GetPosition() < EPosition::kSit || ch->GetPosition() < MUD::Spell(id).GetMinPos())
+	{
+		return SpellBlock::kPosition;
+	}
+	if (AFF_FLAGGED(ch, EAffect::kSilence) && MUD::Spell(id).IsVerbal())
+	{
+		return SpellBlock::kSilence;
+	}
+	if (!GET_SPELL_MEM(ch, id) && !privilege::IsImmortal(ch)
+		&& FindSubstituteSpellId(ch, id) == ESpell::kUndefined)
+	{
+		return SpellBlock::kNoCasts;
+	}
+	return SpellBlock::kNone;
+}
+
+static void ShowSpellBlocks(CharData* ch)
+{
+	std::string out = "Видимые ограничения на колдовство:\r\n";
+	const auto& known = ch->real_abils.SplKnw;
+	for (std::size_t index = to_underlying(ESpell::kFirst); index < known.size(); ++index)
+	{
+		const auto id = static_cast<ESpell>(index);
+		if (!IS_SET(known[index], ESpellType::kKnow | ESpellType::kTemp)
+			|| GetSpellListing(ch, id, false) == SpellListing::kHidden)
+		{
+			continue;
+		}
+		out += MUD::Spell(id).GetCName();
+		switch (VisibleSpellBlock(ch, id))
+		{
+			case SpellBlock::kPosition: out += " — неподходящее положение"; break;
+			case SpellBlock::kSilence: out += " — молчание"; break;
+			case SpellBlock::kNoCasts: out += " — нет запаса"; break;
+			case SpellBlock::kNone: out += " — видимых ограничений нет"; break;
+		}
+		out += "\r\n";
+	}
+	SendMsgToChar(out, ch);
+}
+
+void DoSpells(CharData* ch, char* argument, int /* cmd */, int /* subcmd */)
+{
 	if (ch->IsNpc())
+	{
 		return;
-	skip_spaces(&argument);
-	if (utils::IsAbbr(argument, "все") || utils::IsAbbr(argument, "all"))
-		DisplaySpells(ch, ch, true);
-	else
-		DisplaySpells(ch, ch, false);
+	}
+	std::string option(argument);
+	utils::Trim(option);
+	const bool availability = native_text::compare_ci(option, "доступность") == 0
+		|| native_text::compare_ci(option, "availability") == 0;
+	if (availability
+		&& !IS_MANA_CASTER(ch) && ch->GetPosition() >= EPosition::kRest)
+	{
+		ShowSpellBlocks(ch);
+		return;
+	}
+	DisplaySpells(ch, ch, utils::IsAbbr(option.c_str(), "все") || utils::IsAbbr(option.c_str(), "all"));
 }
 
 const char *GetSpellColor(ESpell spell_id) {
@@ -39,10 +93,37 @@ const char *GetSpellColor(ESpell spell_id) {
 	}
 }
 
-/* Параметр all введен для того чтобы предметные кастеры
-   смогли посмотреть заклинания которые они могут колдовать
-   на своем уровне, но на которые у них нет необходимых предметов
-   при параметре true */
+// Без рун заклинание видно только в «заклинания все».
+SpellListing GetSpellListing(CharData* ch, ESpell id, bool all)
+{
+	if (!all && !GET_SPELL_TYPE(ch, id))
+	{
+		return SpellListing::kHidden;
+	}
+	const auto& spell = MUD::Spell(id);
+	if (spell.IsInvalid() || spell.IsFlagged(kMagWarcry))
+	{
+		return SpellListing::kHidden;
+	}
+	if (IS_MANA_CASTER(ch))
+	{
+		if (!spell_create.contains(id) || PreviewSpellManacost(ch, id) > Mana(GetRealWis(ch)))
+		{
+			return SpellListing::kHidden;
+		}
+		if (!HasRunesForSpell(ch, id))
+		{
+			return all ? SpellListing::kMissingRunes : SpellListing::kHidden;
+		}
+	}
+	else if (!all && !privilege::IsGod(ch) && ROOM_FLAGGED(ch->in_room, ERoomFlag::kDominationArena)
+		&& !IS_SET(GET_SPELL_TYPE(ch, id), ESpellType::kTemp))
+	{
+		return SpellListing::kHidden;
+	}
+	return SpellListing::kVisible;
+}
+
 void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 	using classes::CalcCircleSlotsAmount;
 
@@ -62,25 +143,23 @@ void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 		chars[i] = 0;
 	}
 
-	for (const auto &spl_info : MUD::Spells()) {
-		auto spell_id = spl_info.GetId();
-		const auto &class_spell = MUD::Class(ch->GetClass()).spells[spell_id];
-		if (!GET_SPELL_TYPE(ch, spell_id) && !all)
+	const auto& class_spells = MUD::Class(ch->GetClass()).spells;
+	const bool mana_caster = IS_MANA_CASTER(ch);
+	const auto& known = ch->real_abils.SplKnw;
+	for (std::size_t index = to_underlying(ESpell::kFirst); index < known.size(); ++index)
+	{
+		const auto spell_id = static_cast<ESpell>(index);
+		const auto listing = GetSpellListing(ch, spell_id, all);
+		if (listing == SpellListing::kHidden)
+		{
 			continue;
-		if (MUD::Spell(spell_id).IsInvalid())
-			continue;
-		if (MUD::Spell(spell_id).IsFlagged(kMagWarcry))
-			continue;
-		if (IS_MANA_CASTER(ch) && !spell_create.contains(spell_id))
-			continue;
-		if (!IS_MANA_CASTER(ch) && !privilege::IsGod(ch) && ROOM_FLAGGED(ch->in_room, ERoomFlag::kDominationArena)) {
-			if (!IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kTemp) && !all)
-				continue;
 		}
-		if ((CalcMinSpellLvl(ch, spell_id) > GetRealLevel(ch) ||
-			class_spell.GetMinRemort() > remort::GetRealRemort(ch) ||
-			CalcCircleSlotsAmount(ch, class_spell.GetCircle()) <= 0) &&
-			all && !GET_SPELL_TYPE(ch, spell_id)) {
+		const auto& class_spell = class_spells[spell_id];
+		if (all && !known[index]
+			&& (CalcMinSpellLvl(ch, spell_id) > GetRealLevel(ch)
+				|| class_spell.GetMinRemort() > remort::GetRealRemort(ch)
+				|| CalcCircleSlotsAmount(ch, class_spell.GetCircle()) <= 0))
+		{
 			continue;
 		}
 		if (class_spell.GetMinRemort() > remort::GetRealRemort(ch)) {
@@ -89,30 +168,18 @@ void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 			slot_num = class_spell.GetCircle() - 1;
 		}
 		max_slot = std::max(slot_num + 1, max_slot);
-		if (IS_MANA_CASTER(ch)) {
-			if (!spell_create.contains(spell_id))
-				continue;
-			if (CalcSpellManacost(ch, spell_id) > Mana(GetRealWis(ch)))
-				continue;
-			if (CheckRecipeItems(ch, spell_id, ESpellType::kRunes, false)) {
-				const auto line = fmt::format("{}|<...{:4}.> {}{:<38}&n|",
-										   chars[slot_num] % 114 < 10 ? "\r\n" : "  ",
-										   CalcSpellManacost(ch, spell_id), GetSpellColor(spell_id),
-										   MUD::Spell(spell_id).GetCName());
-				strcpy(names[slot_num] + slots[slot_num], line.c_str());
-				slots[slot_num] += static_cast<int>(line.size());
-				chars[slot_num] += static_cast<int>(native_text::char_count(line));
-			} else {
-				if (all) {
-					const auto line = fmt::format("{}|+--------+ {}{:<38}&n|",
-							chars[slot_num] % 114 < 10 ? "\r\n" : "  ", GetSpellColor(spell_id),
-							MUD::Spell(spell_id).GetCName());
-					strcpy(names[slot_num] + slots[slot_num], line.c_str());
-					slots[slot_num] += static_cast<int>(line.size());
-					chars[slot_num] += static_cast<int>(native_text::char_count(line));
-				}
-			}
-		} else {
+		if (mana_caster)
+		{
+			const auto cost = listing == SpellListing::kMissingRunes
+				? "+--------+" : fmt::format("<...{:4}.>", CalcSpellManacost(ch, spell_id));
+			const auto line = fmt::format("{}|{} {}{:<38}&n|", chars[slot_num] % 114 < 10 ? "\r\n" : "  ",
+				cost, GetSpellColor(spell_id), MUD::Spell(spell_id).GetCName());
+			strcpy(names[slot_num] + slots[slot_num], line.c_str());
+			slots[slot_num] += static_cast<int>(line.size());
+			chars[slot_num] += static_cast<int>(native_text::char_count(line));
+		}
+		else
+		{
 			time_str.clear();
 			if (IS_SET(GET_SPELL_TYPE(ch, spell_id), ESpellType::kTemp)) {
 				time_str.append("[");
@@ -154,8 +221,10 @@ void DisplaySpells(CharData *ch, CharData *vict, bool all) {
 	if (have_spells) {
 		for (i = 0; i < max_slot; i++) {
 			if (slots[i] != 0) {
-				if (!IS_MANA_CASTER(ch))
+				if (!mana_caster)
+				{
 					out += fmt::format("\r\nКруг {}", i + 1);
+				}
 			}
 			if (slots[i])
 				out += names[i];

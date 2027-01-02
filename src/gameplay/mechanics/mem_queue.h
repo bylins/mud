@@ -29,6 +29,7 @@ struct SpellMemQueue {
 };
 
 int CalcSpellManacost(CharData *ch, ESpell spell_id);
+int PreviewSpellManacost(CharData* ch, ESpell spell_id);
 void MemQ_init(CharData *ch);
 void MemQ_flush(CharData *ch);
 ESpell MemQ_learn(CharData *ch);

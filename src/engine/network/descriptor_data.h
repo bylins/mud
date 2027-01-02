@@ -19,6 +19,10 @@
 
 #include <string>
 
+namespace msdp {
+struct BookState;
+}
+
 namespace Glory {
 	class spend_glory;
 }
@@ -137,6 +141,7 @@ struct DescriptorData {
 	std::uint64_t msdp_event_id{};
 	std::uint64_t msdp_event_seq{};
 	msdp::TradeViews msdp_trade;
+	std::shared_ptr<msdp::BookState> msdp_books;
 
 	void string_to_client_encoding(const char *in_str, char *out_str) const;
 	auto get_character() const { return original ? original : character; }

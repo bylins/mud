@@ -1,4 +1,5 @@
 //#include "heartbeat.h"
+#include "engine/network/msdp/msdp_books.h"
 
 #include <utility>
 #include "gameplay/mechanics/magic_item.h"
@@ -84,6 +85,16 @@ class SimpleCall : public AbstractPulseAction {
 
  private:
 	call_t m_call;
+};
+
+// Распределяем подписчиков по тактам, чтобы не пересчитывать все книги одновременно.
+class BookUpdates final : public AbstractPulseAction
+{
+ public:
+	void perform(int pulse, int) override
+	{
+		msdp::UpdateBooksForPulse(descriptor_list, pulse);
+	}
 };
 
 class MobActCall : public AbstractPulseAction {
@@ -279,6 +290,7 @@ Heartbeat::steps_t &pulse_steps() {
 				d->msdp_update_items();
 			}
 		})),
+		Heartbeat::PulseStep("MSDP books", 1, 0, std::make_shared<BookUpdates>()),
 		Heartbeat::PulseStep("Events processing", 1, 0, std::make_shared<SimpleCall>(process_events)),
 		Heartbeat::PulseStep("Lua formatter results", 1, 0, std::make_shared<SimpleCall>(ProcessLuaFormatterResults)),
 		Heartbeat::PulseStep("Lua scripting cleanup", 1, 0, std::make_shared<SimpleCall>(lua_scripting::LuaScriptEngine::HeartbeatCleanup)),
