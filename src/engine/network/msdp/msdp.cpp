@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cctype>
 #include <string>
+#include <vector>
 
 namespace msdp {
 namespace {
@@ -39,7 +40,6 @@ std::string SafeVariableName(const std::string &name) {
 class ReporterFactory {
  public:
 	static AbstractReporter::shared_ptr create(const DescriptorData *descriptor, const std::string &name);
-	const static Variable::shared_ptr &reportable_variables();
 
  private:
 	using handler_t = std::function<AbstractReporter::shared_ptr(const DescriptorData *)>;
@@ -62,64 +62,147 @@ AbstractReporter::shared_ptr ReporterFactory::create(const DescriptorData *descr
 	return nullptr;
 }
 
-const Variable::shared_ptr &ReporterFactory::reportable_variables() {
-	const static ArrayValue::array_t REPORTABLE_VARIABLES_ARRAY = {
+namespace {
+const std::vector<std::string>& ReportableNames()
+{
+	static const std::vector<std::string> names = {
 		// Старые клиенты выбирают переменные по номеру в списке. Новые имена добавляем только в конец.
-		std::make_shared<StringValue>(constants::ROOM),
-		std::make_shared<StringValue>(constants::EXPERIENCE),
-		std::make_shared<StringValue>(constants::GOLD),
-		std::make_shared<StringValue>(constants::LEVEL),
-		std::make_shared<StringValue>(constants::MAX_HIT),
-		std::make_shared<StringValue>(constants::MAX_MOVE),
-		std::make_shared<StringValue>(constants::STATE),
-		std::make_shared<StringValue>(constants::GROUP),
-		// Клиент, который читает этот список, увидит и принятые имена -- иначе он про них не
-		// узнает и будет просить вслепую, как сейчас.
-		std::make_shared<StringValue>(constants::HEALTH),
-		std::make_shared<StringValue>(constants::HEALTH_MAX),
-		std::make_shared<StringValue>(constants::MOVEMENT),
-		std::make_shared<StringValue>(constants::MOVEMENT_MAX),
-		std::make_shared<StringValue>(constants::MANA),
-		std::make_shared<StringValue>(constants::MANA_MAX),
-		std::make_shared<StringValue>(constants::CHARACTER_NAME),
-		std::make_shared<StringValue>(constants::SERVER_ID),
-		std::make_shared<StringValue>(constants::SERVER_TIME),
-		std::make_shared<StringValue>(constants::WORLD_TIME),
-		std::make_shared<StringValue>(constants::ALIGNMENT),
-		std::make_shared<StringValue>(constants::EXPERIENCE_TNL),
-		std::make_shared<StringValue>(constants::OPPONENT_NAME),
-		std::make_shared<StringValue>(constants::OPPONENT_LEVEL),
-		std::make_shared<StringValue>(constants::OPPONENT_HEALTH),
-		std::make_shared<StringValue>(constants::OPPONENT_HEALTH_MAX),
+		constants::ROOM,
+		constants::EXPERIENCE,
+		constants::GOLD,
+		constants::LEVEL,
+		constants::MAX_HIT,
+		constants::MAX_MOVE,
+		constants::STATE,
+		constants::GROUP,
+		constants::HEALTH,
+		constants::HEALTH_MAX,
+		constants::MOVEMENT,
+		constants::MOVEMENT_MAX,
+		constants::MANA,
+		constants::MANA_MAX,
+		constants::CHARACTER_NAME,
+		constants::SERVER_ID,
+		constants::SERVER_TIME,
+		constants::WORLD_TIME,
+		constants::ALIGNMENT,
+		constants::EXPERIENCE_TNL,
+		constants::OPPONENT_NAME,
+		constants::OPPONENT_LEVEL,
+		constants::OPPONENT_HEALTH,
+		constants::OPPONENT_HEALTH_MAX,
 
-		std::make_shared<StringValue>(constants::ROOM_VIEW),
-		std::make_shared<StringValue>(constants::LOOT_EVENT),
-		std::make_shared<StringValue>(constants::ROOM_EVENT),
-		std::make_shared<StringValue>(constants::GAME_EVENT),
-		std::make_shared<StringValue>(constants::COMBAT_EVENT),
-		std::make_shared<StringValue>(constants::PAYMENT_EVENT),
-		std::make_shared<StringValue>(constants::REWARD_EVENT),
-		std::make_shared<StringValue>(constants::KILL_EVENT),
-		std::make_shared<StringValue>(kServices),
-		std::make_shared<StringValue>(journal::kState),
-		std::make_shared<StringValue>(constants::KILL_PROGRESS),
-		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
-		std::make_shared<StringValue>(constants::INVENTORY_VIEW),
-		std::make_shared<StringValue>(constants::TRADE_VIEW),
-		std::make_shared<StringValue>(constants::AFFECTS),
-		std::make_shared<StringValue>(constants::COMBAT_STATE),
-		std::make_shared<StringValue>(kSpellbook),
-		std::make_shared<StringValue>(kSkills),
+		constants::ROOM_VIEW,
+		constants::LOOT_EVENT,
+		constants::ROOM_EVENT,
+		constants::GAME_EVENT,
+		constants::COMBAT_EVENT,
+		constants::PAYMENT_EVENT,
+		constants::REWARD_EVENT,
+		constants::KILL_EVENT,
+		kServices,
+		journal::kState,
+		constants::KILL_PROGRESS,
+		constants::CONTAINER_VIEW,
+		constants::INVENTORY_VIEW,
+		constants::TRADE_VIEW,
+		constants::AFFECTS,
+		constants::COMBAT_STATE,
+		kSpellbook,
+		kSkills,
 	};
-
-	const static Value::shared_ptr
-		REPORTABLE_VARIABLES_VALUE = std::make_shared<ArrayValue>(REPORTABLE_VARIABLES_ARRAY);
-
-	const static Variable::shared_ptr REPORTABLE_VARIABLES = std::make_shared<Variable>("REPORTABLE_VARIABLES",
-																						REPORTABLE_VARIABLES_VALUE);
-
-	return REPORTABLE_VARIABLES;
+	return names;
 }
+
+bool CanSendSnapshot(const std::string& name)
+{
+	// Эти сообщения возникают только при событии или действии игрока.
+	static const std::vector<std::string> events = {
+		constants::LOOT_EVENT, constants::ROOM_EVENT, constants::CONTAINER_VIEW, constants::TRADE_VIEW,
+		constants::GAME_EVENT, constants::COMBAT_EVENT, constants::PAYMENT_EVENT, constants::REWARD_EVENT,
+		constants::KILL_EVENT
+	};
+	return std::find(events.begin(), events.end(), name) == events.end();
+}
+
+Variable::shared_ptr NameList(const std::string& key, const std::vector<std::string>& names)
+{
+	auto values = std::make_shared<ArrayValue>();
+	for (const auto& name : names)
+	{
+		values->add(std::make_shared<StringValue>(name));
+	}
+	return std::make_shared<Variable>(key, values);
+}
+
+Variable::shared_ptr ListVariables(DescriptorData* descriptor, const std::string& key)
+{
+	if (key == "COMMANDS")
+	{
+		static const auto commands = NameList(key, {
+			"LIST", "REPORT", "UNREPORT", "SEND", "ACTION_REQUEST", "CHARACTER_VIEW", "RESET"
+		});
+		return commands;
+	}
+	if (key == "LISTS")
+	{
+		static const auto lists = NameList(key, {
+			"COMMANDS", "LISTS", "CONFIGURABLE_VARIABLES", "REPORTABLE_VARIABLES",
+			"REPORTED_VARIABLES", "SENDABLE_VARIABLES"
+		});
+		return lists;
+	}
+	if (key == "CONFIGURABLE_VARIABLES")
+	{
+		return NameList(key, {});
+	}
+	if (key == "REPORTABLE_VARIABLES")
+	{
+		static const auto available = NameList(key, ReportableNames());
+		return available;
+	}
+	if (key == "REPORTED_VARIABLES")
+	{
+		std::vector<std::string> active;
+		for (const auto& name : ReportableNames())
+		{
+			if (descriptor->msdp_need_report(name))
+			{
+				active.push_back(name);
+			}
+		}
+		return NameList(key, active);
+	}
+	if (key == "SENDABLE_VARIABLES")
+	{
+		std::vector<std::string> sendable;
+		for (const auto& name : ReportableNames())
+		{
+			if (CanSendSnapshot(name))
+			{
+				sendable.push_back(name);
+			}
+		}
+		return NameList(key, sendable);
+	}
+	return nullptr;
+}
+
+void ResetReports(DescriptorData* descriptor, const std::string& key)
+{
+	if (key != "REPORTED_VARIABLES" && key != "REPORTABLE_VARIABLES")
+	{
+		return;
+	}
+	for (const auto& name : ReportableNames())
+	{
+		if (descriptor->msdp_need_report(name))
+		{
+			descriptor->msdp_remove_report_variable(name);
+		}
+	}
+}
+}  // namespace
 
 const ReporterFactory::handlers_t &ReporterFactory::handlers() {
 	static const ReporterFactory::handlers_t s_handlers = {{
@@ -188,21 +271,12 @@ class ConversationHandler {
 	size_t operator()(const char *buffer, const size_t length);
 
  private:
-	const static ArrayValue::array_t SUPPORTED_COMMANDS_LIST;
-	const static Value::shared_ptr SUPPORTED_COMMANDS_ARRAY;
-
-	void handle_list_command(const Variable::shared_ptr &request, Variable::shared_ptr &response);
-	void handle_report_command(const Variable::shared_ptr &request);
-	void handle_unreport_command(const Variable::shared_ptr &request);
-	void handle_send_command(const Variable::shared_ptr &request);
 	bool handle_request(const Variable::shared_ptr &request);
 
 	DescriptorData *m_descriptor;
 };
 
 size_t ConversationHandler::operator()(const char *buffer, const size_t length) {
-	size_t actual_length = 0;
-	Variable::shared_ptr request;
 
 	debug_log("Conversation from '%s':\n",
 			  (m_descriptor && m_descriptor->character) ? m_descriptor->character->get_name().c_str() : "<unknown>");
@@ -213,97 +287,63 @@ size_t ConversationHandler::operator()(const char *buffer, const size_t length) 
 		return 0;
 	}
 
-	if (!parse_request(buffer + HEAD_LENGTH, length - HEAD_LENGTH, actual_length, request)) {
+	std::list<parsed_request_t> commands;
+	const auto size = ParseCommands(buffer + HEAD_LENGTH, length - HEAD_LENGTH, commands);
+	if (!size)
+	{
 		log("WARNING: Could not parse MSDP request.");
 		return 0;
 	}
-
-	request->dump();
-
-	handle_request(request);
-
-	return HEAD_LENGTH + actual_length;
+	for (const auto& command : commands)
+	{
+		command->dump();
+		handle_request(command);
+	}
+	return HEAD_LENGTH + size;
 }
 
-const ArrayValue::array_t ConversationHandler::SUPPORTED_COMMANDS_LIST = {
-	std::make_shared<StringValue>("LIST"),
-	std::make_shared<StringValue>("REPORT"),
-	std::make_shared<StringValue>("UNREPORT"),
-	std::make_shared<StringValue>("SEND"),
-	std::make_shared<StringValue>("ACTION_REQUEST"),
-	std::make_shared<StringValue>("CHARACTER_VIEW")
-};
-
-const Value::shared_ptr ConversationHandler::SUPPORTED_COMMANDS_ARRAY =
-	std::make_shared<ArrayValue>(ConversationHandler::SUPPORTED_COMMANDS_LIST);
-
-void ConversationHandler::handle_list_command(const Variable::shared_ptr &request, Variable::shared_ptr &response) {
-	if (Value::EVT_STRING != request->value()->type()) {
-		return;
-	}
-
-	const auto string = std::dynamic_pointer_cast<StringValue>(request->value());
-	if ("COMMANDS" == string->value()) {
-		response.reset(new Variable("COMMANDS", SUPPORTED_COMMANDS_ARRAY));
-	} else if ("REPORTABLE_VARIABLES" == string->value()) {
-		response = ReporterFactory::reportable_variables();
-	} else if ("CONFIGURABLE_VARIABLES" == string->value()) {
-		response = std::make_shared<Variable>("CONFIGURABLE_VARIABLES", std::make_shared<ArrayValue>());
-	}
-}
-
-void ConversationHandler::handle_report_command(const Variable::shared_ptr &request) {
-	if (Value::EVT_STRING != request->value()->type()) {
-		return;
-	}
-
-	const auto string = std::dynamic_pointer_cast<StringValue>(request->value());
-	if (string->value() != constants::CHARACTER_VIEW) {
-		m_descriptor->msdp_add_report_variable(string->value());
-	}
-}
-
-void ConversationHandler::handle_unreport_command(const Variable::shared_ptr &request) {
-	if (Value::EVT_STRING != request->value()->type()) {
-		return;
-	}
-
-	const auto string = std::dynamic_pointer_cast<StringValue>(request->value());
-	m_descriptor->msdp_remove_report_variable(string->value());
-}
-
-void ConversationHandler::handle_send_command(const Variable::shared_ptr &request) {
-	if (Value::EVT_STRING != request->value()->type()) {
-		return;
-	}
-
-	const auto string = std::dynamic_pointer_cast<StringValue>(request->value());
-	if (string->value() != constants::CHARACTER_VIEW) {
-		report(m_descriptor, string->value());
-	}
-}
-
-bool ConversationHandler::handle_request(const Variable::shared_ptr &request) {
+bool ConversationHandler::handle_request(const Variable::shared_ptr &request)
+{
 	Variable::shared_ptr response;
-	if ("LIST" == request->name()) {
-		handle_list_command(request, response);
-	} else if ("REPORT" == request->name()) {
-		handle_report_command(request);
-	} else if ("UNREPORT" == request->name()) {
-		handle_unreport_command(request);
-	} else if ("SEND" == request->name()) {
-		handle_send_command(request);
-	}
-	else if (request->name() == "ACTION_REQUEST")
+	const auto& command = request->name();
+	const auto argument = std::dynamic_pointer_cast<StringValue>(request->value());
+	if (command == "ACTION_REQUEST")
 	{
 		RequestAction(m_descriptor, *request);
 		return true;
 	}
-	else if (constants::CHARACTER_VIEW == request->name()) {
-		const auto id = std::dynamic_pointer_cast<StringValue>(request->value());
-		response = CharacterView(m_descriptor, id ? id->value() : std::string{});
+	if (command == constants::CHARACTER_VIEW)
+	{
+		response = CharacterView(m_descriptor, argument ? argument->value() : std::string{});
 	}
-
+	else if (argument)
+	{
+		const auto& name = argument->value();
+		if (command == "LIST")
+		{
+			response = ListVariables(m_descriptor, name);
+		}
+		else if (command == "RESET")
+		{
+			ResetReports(m_descriptor, name);
+		}
+		else if (command == "REPORT")
+		{
+			const auto& names = ReportableNames();
+			if (std::find(names.begin(), names.end(), name) != names.end())
+			{
+				m_descriptor->msdp_add_report_variable(name);
+			}
+		}
+		else if (command == "UNREPORT")
+		{
+			m_descriptor->msdp_remove_report_variable(name);
+		}
+		else if (command == "SEND" && name != constants::CHARACTER_VIEW)
+		{
+			report(m_descriptor, name);
+		}
+	}
 	if (nullptr == response.get()) {
 		return false;
 	}
@@ -336,18 +376,7 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 		return;
 	}
 	// По SEND нельзя повторить событие или заглянуть в сумку без осмотра.
-	if (name == constants::LOOT_EVENT)
-	{
-		return;
-	}
-	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW || name == constants::TRADE_VIEW) {
-		return;
-	}
-	if (name == constants::GAME_EVENT || name == constants::COMBAT_EVENT
-		|| name == constants::PAYMENT_EVENT || name == constants::REWARD_EVENT) {
-		return;
-	}
-	if (name == constants::KILL_EVENT)
+	if (!CanSendSnapshot(name))
 	{
 		return;
 	}

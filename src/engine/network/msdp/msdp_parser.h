@@ -137,6 +137,8 @@ class ArrayValue : public Value {
 
 using parsed_request_t = std::shared_ptr<Variable>;
 
+size_t ParseCommands(const char* buffer, size_t length, std::list<parsed_request_t>& commands);
+
 bool parse_request(const char *buffer,
 				   const size_t length,
 				   size_t &conversation_length,

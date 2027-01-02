@@ -2035,6 +2035,95 @@ TEST_F(MSDP_Damage, TextDetailsAlsoWorkWithoutMsdp)
 	EXPECT_FALSE(descriptor.combat_journal.show_events);
 }
 
+TEST_F(MSDP_ZoneEvents, TinTinListsDistinguishAvailableActiveAndSendable)
+{
+	const auto lists = Command("LIST", "LISTS\2COMMANDS\2CONFIGURABLE_VARIABLES");
+	EXPECT_NE(lists.find("\1LISTS\2\5\2COMMANDS\2LISTS\2CONFIGURABLE_VARIABLES"
+		"\2REPORTABLE_VARIABLES\2REPORTED_VARIABLES\2SENDABLE_VARIABLES\6"), std::string::npos);
+	EXPECT_NE(lists.find("\2RESET\6"), std::string::npos);
+	EXPECT_NE(lists.find("\1CONFIGURABLE_VARIABLES\2\5\6"), std::string::npos);
+	const auto available = Command("LIST", "REPORTABLE_VARIABLES");
+	const auto sendable = Command("LIST", "SENDABLE_VARIABLES");
+	EXPECT_NE(sendable.find("\1SENDABLE_VARIABLES\2\5\2ROOM\2"), std::string::npos);
+	EXPECT_NE(sendable.find("\2GROUP\2"), std::string::npos);
+	EXPECT_NE(sendable.find("\2ROOM_VIEW\2"), std::string::npos);
+	EXPECT_EQ(sendable.find("ROOM_EVENT"), std::string::npos);
+	EXPECT_EQ(sendable.find("TRADE_VIEW"), std::string::npos);
+	const auto empty = Command("LIST", "REPORTED_VARIABLES");
+	EXPECT_NE(empty.find("\1REPORTED_VARIABLES\2\5\6"), std::string::npos);
+	const auto first = Command("REPORT", "GROUP\2ROOM");
+	EXPECT_NE(first.find("\1ROOM\2\3"), std::string::npos);
+	EXPECT_NE(first.find("\1GROUP\2\5"), std::string::npos);
+	EXPECT_EQ(first.find("ROOM_VIEW"), std::string::npos);
+	EXPECT_TRUE(Command("REPORT", "ROOM\2UNKNOWN\2CHARACTER_VIEW").empty());
+	EXPECT_FALSE(descriptor.msdp_need_report("UNKNOWN"));
+	EXPECT_FALSE(descriptor.msdp_need_report("CHARACTER_VIEW"));
+	EXPECT_EQ(available, Command("LIST", "REPORTABLE_VARIABLES"));
+	const auto active = Command("LIST", "REPORTED_VARIABLES");
+	EXPECT_NE(active.find("\1REPORTED_VARIABLES\2\5\2ROOM\2GROUP\6"), std::string::npos);
+	EXPECT_TRUE(Command("UNREPORT", "GROUP\2ROOM").empty());
+	EXPECT_EQ(empty, Command("LIST", "REPORTED_VARIABLES"));
+	EXPECT_EQ(first, Command("SEND", "GROUP\2ROOM"));
+	EXPECT_EQ(empty, Command("LIST", "REPORTED_VARIABLES"));
+}
+
+TEST_F(MSDP_ZoneEvents, TinTinCommandsRunInOrderAndResetOnlySubscriptions)
+{
+	for (const auto* list : {"REPORTABLE_VARIABLES", "REPORTED_VARIABLES"})
+	{
+		const auto output = Command("REPORT", "ROOM_EVENT\1REPORT\2GROUP\1LIST\2REPORTED_VARIABLES");
+		EXPECT_NE(output.find("\1REPORTED_VARIABLES\2\5\2GROUP\2ROOM_EVENT\6"), std::string::npos);
+		EXPECT_FALSE(descriptor.msdp_last_group.empty());
+		EXPECT_TRUE(Command("RESET", "CONFIGURABLE_VARIABLES").empty());
+		EXPECT_TRUE(descriptor.msdp_subscribed("ROOM_EVENT"));
+		EXPECT_TRUE(Command("RESET", list).empty());
+		EXPECT_FALSE(descriptor.msdp_subscribed("ROOM_EVENT"));
+		EXPECT_FALSE(descriptor.msdp_subscribed("GROUP"));
+		EXPECT_TRUE(descriptor.msdp_last_group.empty());
+	}
+	EXPECT_TRUE(Command("LIST", "UNKNOWN").empty());
+	EXPECT_TRUE(Command("REPORT", "\3\1REPORT\2ROOM\4").empty());
+	EXPECT_FALSE(descriptor.msdp_subscribed("ROOM"));
+}
+
+TEST_F(MSDP_ZoneEvents, TinTinOnlyRegistersValidSubscriptionsBeforePlay)
+{
+	descriptor.state = EConState::kGetName;
+	EXPECT_TRUE(Command("REPORT", "ROOM").empty());
+	EXPECT_TRUE(descriptor.msdp_need_report("ROOM"));
+	EXPECT_FALSE(descriptor.msdp_subscribed("ROOM"));
+	EXPECT_TRUE(Command("UNKNOWN", "GROUP").empty());
+	EXPECT_FALSE(descriptor.msdp_need_report("GROUP"));
+	EXPECT_TRUE(Command("SEND", "CHARACTER_VIEW").empty());
+	descriptor.state = EConState::kPlaying;
+	descriptor.msdp_report("ROOM");
+	EXPECT_NE(descriptor.pending_output.find("\1ROOM\2\3"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("ROOM_VIEW"), std::string::npos);
+	const auto lists = Command("LIST", "LISTS\2COMMANDS");
+	EXPECT_NE(lists.find("\1LISTS\2\5"), std::string::npos);
+	EXPECT_NE(lists.find("\1COMMANDS\2\5"), std::string::npos);
+}
+
+TEST_F(MSDP_ZoneEvents, TinTinIncompleteFrameDoesNotApplyPartialSubscriptions)
+{
+	std::string wire{char(IAC), char(SB), msdp::constants::TELOPT_MSDP};
+	wire += "\1REPORT\2ROOM\2GROUP";
+	for (const auto* tail : {"", "\xff", "\xff\xff", "\xff\xfd", "\1BAD\xff\xf0", "\2\5\2ID",
+							 "\1CHARACTER_VIEW\2x\2y\xff\xf0", "\4\xff\xf0"})
+	{
+		const auto broken = wire + tail;
+		EXPECT_EQ(msdp::handle_conversation(&descriptor, broken.data(), broken.size()), 0u);
+		EXPECT_FALSE(descriptor.msdp_subscribed("ROOM"));
+		EXPECT_FALSE(descriptor.msdp_subscribed("GROUP"));
+		EXPECT_TRUE(descriptor.pending_output.empty());
+	}
+	wire += "\xff\xf0";
+	const auto both = wire + wire;
+	EXPECT_EQ(msdp::handle_conversation(&descriptor, both.data(), both.size()), wire.size());
+	EXPECT_TRUE(descriptor.msdp_subscribed("ROOM"));
+	EXPECT_TRUE(descriptor.msdp_subscribed("GROUP"));
+}
+
 TEST_F(MSDP_ZoneEvents, LegacyVariablePositionsSurviveNewReports)
 {
 	const auto list = Command("LIST", "REPORTABLE_VARIABLES");
