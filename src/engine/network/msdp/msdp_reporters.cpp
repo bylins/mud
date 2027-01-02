@@ -1548,6 +1548,45 @@ int GroupReporter::get_mem(const CharData *character) const {
 	return result;
 }
 
+void GroupReporter::append_members(const std::shared_ptr<ArrayValue>& members, CharData* viewer)
+{
+	auto* master = viewer->has_master() ? viewer->get_master() : viewer;
+	if (AFF_FLAGGED(master, EAffect::kGroup))
+	{
+		append_char(members, viewer, master, true);
+	}
+	// Чужих спутников показываем только тем, кто включил их в вывод команды «группа».
+	const bool show_others = viewer->IsFlagged(EPrf::kShowGroup);
+	const auto append_companion = [&](CharData* pet)
+	{
+		if (pet->IsFlagged(EMobFlag::kCompanion))
+		{
+			append_char(members, viewer, pet, false);
+		}
+	};
+	for (auto* follower : master->followers)
+	{
+		const bool grouped = AFF_FLAGGED(follower, EAffect::kGroup);
+		if (!grouped)
+		{
+			if (viewer == master || show_others)
+			{
+				append_companion(follower);
+			}
+			continue;
+		}
+		append_char(members, viewer, follower, false);
+		if (follower != viewer && !show_others)
+		{
+			continue;
+		}
+		for (auto* pet : follower->followers)
+		{
+			append_companion(pet);
+		}
+	}
+}
+
 void GroupReporter::get(Variable::shared_ptr &response) {
 	/*
 	format: array of tables of
@@ -1576,32 +1615,7 @@ void GroupReporter::get(Variable::shared_ptr &response) {
 	// что в group::print_list_group ("Но вы же не член группы!"). Не в группе --
 	// отдаём пустой GROUP.
 	if (ch && AFF_FLAGGED(ch, EAffect::kGroup)) {
-		const auto master = ch->has_master() ? ch->get_master() : ch;
-		if (AFF_FLAGGED(master, EAffect::kGroup))
-		{
-			append_char(group_descriptor, ch, master, true);
-		}
-		// Чужих спутников показываем только тем, кто включил их в вывод команды «группа».
-		const bool show_others = ch->IsFlagged(EPrf::kShowGroup);
-		for (auto* f : master->followers)
-		{
-			const bool grouped = AFF_FLAGGED(f, EAffect::kGroup);
-			if (grouped || (f->IsFlagged(EMobFlag::kCompanion) && (ch == master || show_others)))
-			{
-				append_char(group_descriptor, ch, f, false);
-			}
-			if (!grouped || (f != ch && !show_others))
-			{
-				continue;
-			}
-			for (auto* pet : f->followers)
-			{
-				if (pet->IsFlagged(EMobFlag::kCompanion))
-				{
-					append_char(group_descriptor, ch, pet, false);
-				}
-			}
-		}
+		append_members(group_descriptor, ch);
 	}
 
 	response = std::make_shared<Variable>(constants::GROUP, group_descriptor);

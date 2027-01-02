@@ -2147,6 +2147,41 @@ TEST_F(MSDP_GroupStatus, FollowerSeesOwnPetAndOnlyOptedInLeaderPets)
 	leader->in_room = kNowhere;
 }
 
+TEST_F(MSDP_GroupStatus, LeavingGroupHidesMemberAndCompanionEvenWhileFollowing)
+{
+	auto ally = std::make_shared<CharData>();
+	ally->player_specials = std::make_shared<player_special_data>();
+	ally->in_room = viewer->in_room;
+	ally->set_name("Ally");
+	ally->set_master(viewer.get());
+	viewer->followers.push_back(ally.get());
+	npc->set_master(ally.get());
+	npc->SetFlag(EMobFlag::kCompanion);
+	ally->followers.push_back(npc.get());
+	AFF_FLAGS(npc.get()).set(EAffect::kCurse);
+	viewer->SetFlag(EPrf::kShowGroup);
+	const auto before = Command("REPORT", "GROUP");
+	EXPECT_EQ(before.find("Ally"), std::string::npos);
+	EXPECT_EQ(before.find("Wolf"), std::string::npos);
+	AFF_FLAGS(ally.get()).set(EAffect::kGroup);
+	const auto joined = Update();
+	EXPECT_NE(joined.find("Ally"), std::string::npos);
+	EXPECT_NE(joined.find("Wolf"), std::string::npos);
+	EXPECT_NE(joined.find("DEBUFFS\2\5\2CURSE\6"), std::string::npos);
+	viewer->UnsetFlag(EPrf::kShowGroup);
+	const auto hidden = Update();
+	EXPECT_NE(hidden.find("Ally"), std::string::npos);
+	EXPECT_EQ(hidden.find("CURSE"), std::string::npos);
+	viewer->SetFlag(EPrf::kShowGroup);
+	EXPECT_EQ(Update(), joined);
+	AFF_FLAGS(ally.get()).unset(EAffect::kGroup);
+	EXPECT_EQ(Update(), before);
+	EXPECT_TRUE(Update().empty());
+	ally->followers.clear();
+	ally->set_master(nullptr);
+	ally->in_room = kNowhere;
+}
+
 TEST_F(RoomView, GroupLinksOnlyVisibleFightersAndClearsAfterDisband)
 {
 	descriptor.msdp_support(true);
