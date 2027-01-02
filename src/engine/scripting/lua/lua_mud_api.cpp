@@ -1231,6 +1231,8 @@ bool CanReceiveLuaEchoAround(CharData *ch)
 	return ch && ch->desc && AWAKE(ch) && (ch->IsNpc() || !ch->IsFlagged(EPlrFlag::kWriting));
 }
 
+} // namespace
+
 bool MudEchoAround(LuaRuntimeContext runtime, const sol::object &actor, const sol::object &message)
 {
 	auto *ch = GetCharArgument(actor);
@@ -1263,6 +1265,8 @@ bool MudEchoAround(LuaRuntimeContext runtime, const sol::object &actor, const so
 	}
 	return true;
 }
+
+namespace {
 
 bool CallEntityMethod(
 	LuaRuntimeContext runtime,
@@ -2234,8 +2238,24 @@ sol::table BuildMudNamespace(sol::state &lua, LuaRuntimeContext *runtime)
 	mud["force"] = [runtime](const sol::object &entity, const sol::object &command) {
 		return MudForce(CurrentRuntime(runtime), entity, command);
 	};
-	mud["echo"] = [runtime](const sol::object &message) {
-		return MudEcho(CurrentRuntime(runtime), message);
+	mud["send"] = [runtime](const sol::object &character, const sol::object &message) {
+		return CallEntityMethod(CurrentRuntime(runtime), character, "send", message);
+	};
+	mud["asound"] = [runtime](const sol::object &target, const sol::object &message) {
+		return CallEntityMethod(CurrentRuntime(runtime), target, "asound", message);
+	};
+	mud["echo"] = [runtime](sol::variadic_args args) {
+		const auto current_runtime = CurrentRuntime(runtime);
+		if (args.size() == 1)
+		{
+			return MudEcho(current_runtime, static_cast<sol::object>(args[0]));
+		}
+		if (args.size() == 2)
+		{
+			return CallEntityMethod(current_runtime, static_cast<sol::object>(args[0]), "echo",
+				static_cast<sol::object>(args[1]));
+		}
+		return false;
 	};
 	mud["echoaround"] = [runtime](const sol::object &actor, const sol::object &message) {
 		return MudEchoAround(CurrentRuntime(runtime), actor, message);
