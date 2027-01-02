@@ -37,16 +37,6 @@ bool IsAbleToSay(CharData *ch) {
 	return MUD::MobRaces()[GET_RACE(ch)].IsVocal();
 }
 
-int CheckMobList(CharData *ch) {
-	for (const auto &vict: character_list) {
-		if (vict.get() == ch) {
-			return (true);
-		}
-	}
-
-	return (false);
-}
-
 // A reasonably-bright victim who can't see its invisible caster spends one of its own
 // prepared spells trying to remedy that (detect invis -> sense life -> light, first
 // available wins). The intellect check is "above 25, or a soft number(10,25) roll".
@@ -76,7 +66,7 @@ void ReactToCast(CharData *victim, CharData *caster, ESpell spell_id) {
 
 	// An NPC reacts only to a cast that is aggressive against it -- spells from allies (a PC's pet
 	// on its master, mob-to-mob) fall through silently.
-	if (!CheckMobList(victim) || !MUD::Spell(spell_id).IsViolentAgainst(caster, victim))
+	if (!MUD::Spell(spell_id).IsViolentAgainst(caster, victim))
 		return;
 
 	if (AFF_FLAGGED(victim, EAffect::kCharmed) ||
