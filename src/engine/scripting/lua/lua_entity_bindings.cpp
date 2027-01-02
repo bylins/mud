@@ -3671,7 +3671,8 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return ForceCharCommand(runtime, handle, command);
 			}));
 		}
-		if (key == "journal")
+		const bool quest_journal = key == "journal";
+		if (quest_journal)
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object, const std::string& command)
 			{

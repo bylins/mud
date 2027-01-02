@@ -177,6 +177,16 @@ bool Finish(Player& player, int id, Entry& entry, std::istringstream& in)
 	return true;
 }
 
+void SetDaily(Journal& entries, int id, const std::string& title, bool completed)
+{
+	// У поручения и задания зоны могут совпасть номера.
+	auto& entry = entries[-id];
+	entry.stage = 1;
+	entry.title = title;
+	entry.completed = completed;
+	entry.goals.clear();
+}
+
 bool Parse(Journal& entries, Player* player, const std::string& command)
 {
 	const auto bad = command.find_first_of("\r\n~\0", 0, 4);
@@ -189,16 +199,19 @@ bool Parse(Journal& entries, Player* player, const std::string& command)
 	int id{};
 	int stage{};
 	in >> op >> id;
-	if (op == "daily")
+	const bool daily = op == "daily";
+	if (daily)
 	{
 		const bool valid = in && in.eof();
 		if (!player || !valid || id <= 0)
 		{
 			return false;
 		}
-		const auto quest = MUD::daily_quests().find(id);
+		const auto& quests = MUD::daily_quests();
+		const auto quest = quests.find(id);
+		const bool known = quest != quests.end();
 		const auto account = player->get_account();
-		if (quest == MUD::daily_quests().end() || !account)
+		if (!known || !account)
 		{
 			return false;
 		}
@@ -207,15 +220,17 @@ bool Parse(Journal& entries, Player* player, const std::string& command)
 		{
 			return false;
 		}
-		entries[-id] = Entry{1, false, quest->second.desk, {}};
+		SetDaily(entries, id, quest->second.desk, false);
 		return true;
 	}
 	in >> stage;
-	if (!in || id == 0 || stage <= 0 || (player && id < 0))
+	const bool parsed = !in.fail();
+	if (!parsed || id == 0 || stage <= 0 || (player && id < 0))
 	{
 		return false;
 	}
-	if (op == "stage")
+	const bool start = op == "stage";
+	if (start)
 	{
 		return ReadStage(entries, id, stage, in);
 	}
@@ -229,7 +244,8 @@ bool Parse(Journal& entries, Player* player, const std::string& command)
 	{
 		return false;
 	}
-	if (op == "goal")
+	const bool objective = op == "goal";
+	if (objective)
 	{
 		return ReadGoal(entry, in);
 	}
@@ -310,11 +326,7 @@ void DailyPaid(CharData* ch, int id, const std::string& title, long amount)
 	{
 		return;
 	}
-	// У поручения и задания зоны могут совпасть номера.
-	auto& entry = player->quest_journal[-id];
-	entry.stage = 1;
-	entry.title = title;
-	entry.completed = true;
+	SetDaily(player->quest_journal, id, title, true);
 	Reward(player, -id, 0, currencies::kCopperGrivnaId, amount);
 }
 
@@ -353,7 +365,12 @@ void Collect(Player* player, Counts& counts)
 void Show(CharData* ch)
 {
 	auto* player = dynamic_cast<Player*>(ch);
-	if (!player || player->quest_journal.empty())
+	if (!player)
+	{
+		return;
+	}
+	const bool empty = player->quest_journal.empty();
+	if (empty)
 	{
 		SendMsgToChar("В вашем журнале пока нет поручений.\r\n", ch);
 		return;

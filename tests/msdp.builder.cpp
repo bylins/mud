@@ -2634,6 +2634,11 @@ TEST_F(MSDP_Journal, DiscoveryEmptyListAndExplicitReads)
 TEST_F(MSDP_Journal, InvalidOrDetachedPlayersHaveNoJournal)
 {
 	EXPECT_FALSE(journal::Apply(nullptr, "stage 7 1 Никого"));
+	journal::Show(nullptr);
+	npc->desc = &descriptor;
+	journal::Show(npc.get());
+	npc->desc = nullptr;
+	EXPECT_EQ(descriptor.bufptr, 0);
 	descriptor.character.reset();
 	EXPECT_TRUE(Command("SEND", "QUEST_STATE").empty());
 	descriptor.character = viewer;
@@ -2915,6 +2920,7 @@ TEST_F(MSDP_Journal, DailyPaymentHasItsOwnNumberAndAccountCooldown)
 	EXPECT_FALSE(journal::Apply(hero.get(), "daily 935052"));
 	journal::DailyPaid(hero.get(), 0, "Нет", 1);
 	journal::DailyPaid(npc.get(), id, "Нет", 1);
+	journal::DailyPaid(nullptr, id, "Нет", 1);
 	EXPECT_TRUE(Tick().empty());
 	daily.erase(id);
 	hero->desc = nullptr;
@@ -2935,6 +2941,19 @@ TEST_F(MSDP_Journal, UnsubscribedAndMixedRewardsRespectCaps)
 	EXPECT_EQ(descriptor.pending_output.find("CURRENCY"), std::string::npos);
 	EXPECT_FALSE(RunQuest("finish 13 1 3 0 10"));
 	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
+
+TEST_F(MSDP_Journal, InvalidStageCannotEraseTheCurrentObjective)
+{
+	ASSERT_TRUE(RunQuest("stage 12 2 Переправа"));
+	ASSERT_TRUE(RunQuest("goal 12 2 1 0 2 1 1 Встречи"));
+	const auto current = Command("REPORT", "QUEST_STATE");
+	EXPECT_FALSE(RunQuest("stage 12 999999999999999999999 Следующий этап"));
+	EXPECT_FALSE(RunQuest("goal 12 1 1 0 2 2 2 Встречи"));
+	EXPECT_FALSE(RunQuest("daily 12"));
+	EXPECT_FALSE(RunQuest("finish 12 2 0 0 20"));
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_EQ(Command("SEND", "QUEST_STATE"), current);
 }
 
 TEST_F(MSDP_KillAwards, PartnersBothGetCredit)
