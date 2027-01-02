@@ -37,14 +37,10 @@ bool IsAbleToSay(CharData *ch) {
 	return MUD::MobRaces()[GET_RACE(ch)].IsVocal();
 }
 
-int CheckMobList(CharData *ch) {
-	for (const auto &vict: character_list) {
-		if (vict.get() == ch) {
-			return (true);
-		}
-	}
-
-	return (false);
+// Персонаж еще в мире. Ищем по индексу адресов, а не перебором character_list: ReactToCast
+// зовет это на каждую цель, и массовое заклинание по сотне целей обходило весь мир сотню раз.
+bool CheckMobList(CharData *ch) {
+	return character_list.get_character_by_address(ch) != nullptr;
 }
 
 // A reasonably-bright victim who can't see its invisible caster spends one of its own
