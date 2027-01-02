@@ -3,6 +3,7 @@
 #include <random>
 #include <fmt/format.h>
 
+#include "engine/network/msdp/msdp_loot.h"
 #include "administration/privilege.h"
 #include "utils/logger.h"
 #include "engine/network/msdp/msdp_kills.h"
@@ -494,6 +495,7 @@ void real_kill(CharData* ch, CharData* killer, const msdp::BattleShares& shares)
 			currencies::SetHand(*ch, currencies::kGold, 0);
 		}
 		dead_load::LoadObjFromDeadLoad(corpse, ch, nullptr, dead_load::kOrdinary);
+		msdp::MarkCorpseLoot(ch, corpse);
 	}
 /*	до будущих времен
 	if (!ch->IsNpc() && remort::GetRealRemort(ch) > 7 && (GetRealLevel(ch) == 29 || GetRealLevel(ch) == 30))
@@ -522,6 +524,7 @@ void raw_kill(CharData *ch, CharData *killer) {
 	// После stop_fighting у победителя уже может быть другая цель.
 	const auto shares = msdp::BattleParticipants(ch, killer);
 	check_spell_capable(ch, killer);
+	const msdp::LootBattle loot(ch, killer);
 	if (ch->GetEnemy()) {
 		stop_fighting(ch, true);
 	}

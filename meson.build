@@ -1091,6 +1091,7 @@ msdp_sources = files(
     'src/engine/network/msdp/msdp_actions.cpp',
     'src/engine/network/msdp/msdp_kills.cpp',
     'src/engine/network/msdp/msdp.cpp',
+    'src/engine/network/msdp/msdp_loot.cpp',
     'src/engine/network/msdp/msdp_parser.cpp',
     'src/engine/network/msdp/msdp_constants.cpp',
     'src/engine/network/msdp/msdp_reporters.cpp',

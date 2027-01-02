@@ -5,6 +5,7 @@
 
 #include <fmt/format.h>
 
+#include "engine/network/msdp/msdp_loot.h"
 #include "engine/core/obj_handler.h"
 #include "engine/core/char_movement.h"
 #include "engine/core/char_movement.h"
@@ -216,6 +217,7 @@ void PlaceObjIntoObj(ObjData *obj, ObjData *obj_to) {
 		return;
 	}
 
+	obj->loot_source.reset();
 	auto list = obj_to->get_contains();
 	ArrangeObjs(obj, &list);
 	obj_to->set_contains(list);
@@ -482,6 +484,7 @@ void DropObjOnZoneReset(CharData *ch, ObjData *obj, bool inv, bool zone_reset) {
 		PlaceObjToRoom(obj, ch->in_room);
 		if (!CheckObjDecay(obj) && !msgShown) {
 			act("На земле остал$U лежать $o.", false, ch, obj, nullptr, kToRoom);
+			msdp::MarkGroundLoot(ch, obj);
 		}
 	}
 }
