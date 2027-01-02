@@ -64,31 +64,14 @@ AbstractReporter::shared_ptr ReporterFactory::create(const DescriptorData *descr
 
 const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 	const static ArrayValue::array_t REPORTABLE_VARIABLES_ARRAY = {
+		// Старые клиенты выбирают переменные по номеру в списке. Новые имена добавляем только в конец.
 		std::make_shared<StringValue>(constants::ROOM),
-		std::make_shared<StringValue>(constants::ROOM_VIEW),
-		std::make_shared<StringValue>(constants::LOOT_EVENT),
-		std::make_shared<StringValue>(constants::ROOM_EVENT),
-		std::make_shared<StringValue>(constants::GAME_EVENT),
-		std::make_shared<StringValue>(constants::COMBAT_EVENT),
-		std::make_shared<StringValue>(constants::PAYMENT_EVENT),
-		std::make_shared<StringValue>(constants::REWARD_EVENT),
-		std::make_shared<StringValue>(constants::KILL_EVENT),
-		std::make_shared<StringValue>(kServices),
-		std::make_shared<StringValue>(journal::kState),
-		std::make_shared<StringValue>(constants::KILL_PROGRESS),
-		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
-		std::make_shared<StringValue>(constants::INVENTORY_VIEW),
-		std::make_shared<StringValue>(constants::TRADE_VIEW),
 		std::make_shared<StringValue>(constants::EXPERIENCE),
 		std::make_shared<StringValue>(constants::GOLD),
 		std::make_shared<StringValue>(constants::LEVEL),
 		std::make_shared<StringValue>(constants::MAX_HIT),
 		std::make_shared<StringValue>(constants::MAX_MOVE),
-		std::make_shared<StringValue>(constants::AFFECTS),
 		std::make_shared<StringValue>(constants::STATE),
-		std::make_shared<StringValue>(constants::COMBAT_STATE),
-		std::make_shared<StringValue>(kSpellbook),
-		std::make_shared<StringValue>(kSkills),
 		std::make_shared<StringValue>(constants::GROUP),
 		// Клиент, который читает этот список, увидит и принятые имена -- иначе он про них не
 		// узнает и будет просить вслепую, как сейчас.
@@ -107,7 +90,26 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::OPPONENT_NAME),
 		std::make_shared<StringValue>(constants::OPPONENT_LEVEL),
 		std::make_shared<StringValue>(constants::OPPONENT_HEALTH),
-		std::make_shared<StringValue>(constants::OPPONENT_HEALTH_MAX)
+		std::make_shared<StringValue>(constants::OPPONENT_HEALTH_MAX),
+
+		std::make_shared<StringValue>(constants::ROOM_VIEW),
+		std::make_shared<StringValue>(constants::LOOT_EVENT),
+		std::make_shared<StringValue>(constants::ROOM_EVENT),
+		std::make_shared<StringValue>(constants::GAME_EVENT),
+		std::make_shared<StringValue>(constants::COMBAT_EVENT),
+		std::make_shared<StringValue>(constants::PAYMENT_EVENT),
+		std::make_shared<StringValue>(constants::REWARD_EVENT),
+		std::make_shared<StringValue>(constants::KILL_EVENT),
+		std::make_shared<StringValue>(kServices),
+		std::make_shared<StringValue>(journal::kState),
+		std::make_shared<StringValue>(constants::KILL_PROGRESS),
+		std::make_shared<StringValue>(constants::CONTAINER_VIEW),
+		std::make_shared<StringValue>(constants::INVENTORY_VIEW),
+		std::make_shared<StringValue>(constants::TRADE_VIEW),
+		std::make_shared<StringValue>(constants::AFFECTS),
+		std::make_shared<StringValue>(constants::COMBAT_STATE),
+		std::make_shared<StringValue>(kSpellbook),
+		std::make_shared<StringValue>(kSkills),
 	};
 
 	const static Value::shared_ptr
