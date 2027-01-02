@@ -1551,7 +1551,9 @@ int GroupReporter::get_mem(const CharData *character) const {
 void GroupReporter::append_members(const std::shared_ptr<ArrayValue>& members, CharData* viewer)
 {
 	auto* master = viewer->has_master() ? viewer->get_master() : viewer;
-	if (AFF_FLAGGED(master, EAffect::kGroup))
+	// За лидером могут по-прежнему следовать, когда он уже вышел из группы.
+	const bool leader_in_group = AFF_FLAGGED(master, EAffect::kGroup);
+	if (leader_in_group)
 	{
 		append_char(members, viewer, master, true);
 	}

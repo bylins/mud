@@ -2182,6 +2182,35 @@ TEST_F(MSDP_GroupStatus, LeavingGroupHidesMemberAndCompanionEvenWhileFollowing)
 	ally->in_room = kNowhere;
 }
 
+TEST_F(MSDP_GroupStatus, LeaderStatusRequiresMembershipEvenWhenFollowingPersists)
+{
+	auto leader = std::make_shared<CharData>();
+	leader->player_specials = std::make_shared<player_special_data>();
+	leader->in_room = viewer->in_room;
+	leader->set_name("Captain");
+	leader->followers.push_back(viewer.get());
+	viewer->set_master(leader.get());
+	AFF_FLAGS(leader.get()).set(EAffect::kGroup);
+	AFF_FLAGS(leader.get()).set(EAffect::kSilence);
+	const auto joined = Command("REPORT", "GROUP");
+	EXPECT_NE(joined.find("Captain"), std::string::npos);
+	EXPECT_NE(joined.find("DEBUFFS\2\5\2SILENCE\6"), std::string::npos);
+	AFF_FLAGS(leader.get()).unset(EAffect::kGroup);
+	const auto left = Update();
+	EXPECT_NE(left.find("NAME\2Leader"), std::string::npos);
+	EXPECT_EQ(left.find("Captain"), std::string::npos);
+	EXPECT_EQ(left.find("SILENCE"), std::string::npos);
+	AFF_FLAGS(leader.get()).unset(EAffect::kSilence);
+	EXPECT_TRUE(Update().empty());
+	AFF_FLAGS(leader.get()).set(EAffect::kGroup);
+	const auto back = Update();
+	EXPECT_NE(back.find("Captain"), std::string::npos);
+	EXPECT_EQ(back.find("SILENCE"), std::string::npos);
+	leader->followers.clear();
+	viewer->set_master(nullptr);
+	leader->in_room = kNowhere;
+}
+
 TEST_F(RoomView, GroupLinksOnlyVisibleFightersAndClearsAfterDisband)
 {
 	descriptor.msdp_support(true);
