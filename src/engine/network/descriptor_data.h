@@ -139,6 +139,7 @@ struct DescriptorData {
 	std::shared_ptr<msdp::ActionState> msdp_actions;
 	std::string msdp_last_combat;
 	std::string msdp_last_group;
+	std::string msdp_last_quests;
 	msdp::KillState kills;
 	void msdp_update_items();
 	bool msdp_enabled() const { return m_msdp_support; }

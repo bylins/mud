@@ -1096,7 +1096,8 @@ msdp_sources = files(
     'src/engine/network/msdp/msdp_constants.cpp',
     'src/engine/network/msdp/msdp_reporters.cpp',
     'src/engine/network/msdp/msdp_senders.cpp',
-    'src/engine/network/msdp/msdp_books.cpp'
+    'src/engine/network/msdp/msdp_books.cpp',
+    'src/gameplay/quests/journal.cpp'
 )
 
 if admin_api_opt

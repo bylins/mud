@@ -248,6 +248,7 @@ std::string Player::quested_print() const {
 
 void Player::quested_save(BufferedFileWriter &saved) const {
 	quested_.save(saved);
+	journal::Save(quest_journal, saved);
 }
 
 int Player::mobmax_get(int vnum) const {
@@ -1090,6 +1091,7 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 	// character init
 	// initializations necessary to keep some things straight
 	this->cities_visited_.clear();
+	quest_journal.clear();
 	this->set_npc_name(0);
 	this->player_data.long_descr = "";
 
@@ -1685,6 +1687,11 @@ int Player::load_char_ascii(const char *name, const int load_flags) {
 				break;
 
 			case 'Q':
+				if (!strcmp(tag, "QLog"))
+				{
+					journal::Restore(quest_journal, line);
+					break;
+				}
 				if (!strcmp(tag, "Qst ")) {
 					text[0] = '\0';
 					sscanf(line, "%d %[^~]", &num, &text[0]);

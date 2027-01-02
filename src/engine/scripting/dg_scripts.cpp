@@ -8,6 +8,7 @@
 *  $Revision$                                                      *
 **************************************************************************/
 
+#include "gameplay/quests/journal.h"
 #include "dg_scripts.h"
 
 #include <set>
@@ -3036,6 +3037,13 @@ void find_replacement(void *go,
 			char_handled = false;
 		// Continue char field dispatch (split for MSVC C1061)
 		if (!char_handled) {
+			const bool journal_field = !str_cmp(field, "journal");
+			if (journal_field)
+			{
+				const bool accepted = subfield && journal::Apply(mob, subfield);
+				snprintf(str, str_size, "%d", accepted);
+				return;
+			}
 			if (!str_cmp(field, "quested")) {
 				if (*subfield && (num = atoi(subfield)) > 0) {
 					if (mob->quested_get(num))

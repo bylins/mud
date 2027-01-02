@@ -5,6 +5,7 @@
 #include "lua_trigger_fixture.h"
 
 #include "engine/core/comm.h"
+#include "engine/entities/char_player.h"
 #include "engine/entities/zone.h"
 #include "engine/network/descriptor_data.h"
 #include "gameplay/economics/currencies.h"
@@ -24,6 +25,26 @@ namespace {
 
 class LuaApiTest : public lua_trigger_test::LuaTriggerTestBase {
 };
+
+TEST_F(LuaApiTest, OnlyPlayerCanReceiveAnAnnouncedQuest)
+{
+	MakeRoom();
+	character_list.remove(actor_);
+	actor_ = std::make_shared<Player>();
+	actor_->player_specials = std::make_shared<player_special_data>();
+	actor_->set_uid(911002);
+	actor_->in_room = top_of_world;
+	character_list.push_front(actor_);
+	chardata_by_uid[911002] = actor_.get();
+	EXPECT_EQ(RunScript("return ctx.actor:journal('stage 12 2 Переправа') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return ctx.owner:journal('stage 12 2 Переправа') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return ctx.actor:journal('stage 12 1 Назад') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return ctx.actor:hasQuest(12) and 1 or 0"), 0);
+	const auto& entries = static_cast<Player&>(*actor_).quest_journal;
+	ASSERT_TRUE(entries.contains(12));
+	EXPECT_EQ(entries.at(12).stage, 2);
+	actor_->in_room = kNowhere;
+}
 
 // DG wat <room> echo: эхо в комнату по vnum, а не только в комнату события.
 TEST_F(LuaApiTest, RoomByVnumCanEcho) {

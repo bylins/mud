@@ -7,6 +7,7 @@
 
 #include "engine/network/msdp/msdp_actions.h"
 #include "descriptor_data.h"
+#include "gameplay/quests/journal.h"
 #include "engine/network/msdp/msdp_books.h"
 
 #include <algorithm>
@@ -155,6 +156,7 @@ void DescriptorData::msdp_support(bool on) {
 	log("INFO: MSDP support enabled for client %s.\n", host);
 	m_msdp_support = on;
 	msdp::ResetBooks(this);
+	msdp_last_quests.clear();
 	kills.progress.clear();
 	kills.revision = 0;
 	msdp_last_combat.clear();
@@ -168,6 +170,11 @@ void DescriptorData::msdp_support(bool on) {
 
 void DescriptorData::msdp_add_report_variable(const std::string &name) {
 	const bool first = m_msdp_requested_report.insert(name).second;
+	if (name == journal::kState)
+	{
+		journal::Update(this, first);
+		return;
+	}
 	if (first && msdp::IsBook(name))
 	{
 		msdp::SendBook(this, name);
@@ -197,6 +204,10 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 
 void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	m_msdp_requested_report.erase(name);
+	if (name == journal::kState)
+	{
+		msdp_last_quests.clear();
+	}
 	if (msdp::IsBook(name))
 	{
 		msdp::ForgetBook(this, name);
@@ -254,6 +265,7 @@ void DescriptorData::msdp_update_combat()
 }
 
 void DescriptorData::msdp_update_items() {
+	journal::Update(this, false);
 	if (!m_msdp_support || !msdp_need_report(msdp::constants::INVENTORY_VIEW)) {
 		return;
 	}
