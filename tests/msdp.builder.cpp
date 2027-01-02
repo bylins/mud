@@ -388,6 +388,18 @@ TODO: Implement following unit tests:
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :
 
+#include "administration/accounts.h"
+#include "engine/scripting/dg_scripts.h"
+#include "engine/ui/cmd/do_quest.h"
+#include "gameplay/quests/daily_quest.h"
+#include "utils/buffered_file_writer.h"
+
+#include <filesystem>
+#include <fstream>
+
+void find_replacement(void* go, Script* sc, Trigger* trig, int type, char* var, char* field,
+	char* subfield, char* str, size_t str_size);
+
 namespace msdp_room_view_tests {
 
 class RoomView : public ::testing::Test {
@@ -2560,6 +2572,370 @@ class MSDP_KillAwards : public MSDP_Kills
 		MSDP_Kills::TearDown();
 	}
 };
+
+class MSDP_Journal : public MSDP_KillAwards
+{
+protected:
+	void SetUp() override
+	{
+		MSDP_KillAwards::SetUp();
+		if (currencies::FindByTextIdNoCase(currencies::kGold).GetId() < 0)
+		{
+			currencies::CurrenciesLoader().Load(parser_wrapper::DataNode("cfg/economics/currencies.xml"));
+		}
+	}
+
+	bool RunQuest(const std::string& command)
+	{
+		return journal::Apply(viewer.get(), command);
+	}
+
+	std::string Tick()
+	{
+		descriptor.pending_output.clear();
+		descriptor.msdp_update_items();
+		return descriptor.pending_output;
+	}
+
+	std::string Text()
+	{
+		descriptor.bufptr = 0;
+		descriptor.bufspace = kSmallBufsize - 1;
+		*descriptor.output = '\0';
+		do_quest(viewer.get(), nullptr, 0, 0);
+		return descriptor.output;
+	}
+
+	Player& Hero()
+	{
+		return static_cast<Player&>(*viewer);
+	}
+};
+
+TEST_F(MSDP_Journal, DiscoveryEmptyListAndExplicitReads)
+{
+	EXPECT_NE(Command("LIST", "REPORTABLE_VARIABLES").find("QUEST_STATE"), std::string::npos);
+	const auto empty = Command("REPORT", "QUEST_STATE");
+	EXPECT_NE(empty.find("QUEST_STATE"), std::string::npos);
+	EXPECT_EQ(empty.find("QUEST_ID"), std::string::npos);
+	EXPECT_TRUE(Command("REPORT", "QUEST_STATE").empty());
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_EQ(Command("SEND", "QUEST_STATE"), empty);
+	EXPECT_NE(Text().find("нет поручений"), std::string::npos);
+	EXPECT_TRUE(Command("UNREPORT", "QUEST_STATE").empty());
+	ASSERT_TRUE(RunQuest("stage 12 1 У переправы"));
+	EXPECT_TRUE(Tick().empty());
+	const auto full = Command("REPORT", "QUEST_STATE");
+	EXPECT_NE(full.find("TITLE\2У переправы"), std::string::npos);
+	EXPECT_TRUE(Command("UNREPORT", "QUEST_STATE").empty());
+	EXPECT_EQ(Command("REPORT", "QUEST_STATE"), full);
+}
+
+TEST_F(MSDP_Journal, InvalidOrDetachedPlayersHaveNoJournal)
+{
+	EXPECT_FALSE(journal::Apply(nullptr, "stage 7 1 Никого"));
+	descriptor.character.reset();
+	EXPECT_TRUE(Command("SEND", "QUEST_STATE").empty());
+	descriptor.character = viewer;
+	EXPECT_FALSE(journal::Apply(npc.get(), "stage 1 2 Секрет"));
+	ASSERT_TRUE(RunQuest("stage 1 2 Тайна"));
+	viewer->desc = nullptr;
+	EXPECT_TRUE(Command("SEND", "QUEST_STATE").empty());
+	viewer->desc = &descriptor;
+	descriptor.state = EConState::kGetName;
+	EXPECT_TRUE(Command("SEND", "QUEST_STATE").empty());
+	descriptor.state = EConState::kPlaying;
+	const auto room = viewer->in_room;
+	viewer->in_room = kNowhere;
+	EXPECT_FALSE(RunQuest("stage 3 1 Ещё"));
+	EXPECT_TRUE(Command("SEND", "QUEST_STATE").empty());
+	viewer->in_room = room;
+	descriptor.character = npc;
+	EXPECT_TRUE(Command("SEND", "QUEST_STATE").empty());
+	descriptor.character = viewer;
+	EXPECT_NE(Command("SEND", "QUEST_STATE").find("Тайна"), std::string::npos);
+}
+
+TEST_F(MSDP_Journal, ScriptPublishesOnlyTheCurrentStage)
+{
+	std::string self = "self";
+	std::string field = "journal";
+	std::string command = "stage 12 1 Три шкуры";
+	std::array<char, 16> result{};
+	find_replacement(viewer.get(), nullptr, nullptr, MOB_TRIGGER, self.data(), field.data(),
+		command.data(), result.data(), result.size());
+	ASSERT_STREQ(result.data(), "1");
+	command = "finish 12 4 0 0 0";
+	find_replacement(viewer.get(), nullptr, nullptr, MOB_TRIGGER, self.data(), field.data(),
+		command.data(), result.data(), result.size());
+	EXPECT_STREQ(result.data(), "0");
+	std::string secret = "скрытая развязка";
+	Hero().quested_add(viewer.get(), 901, secret.data());
+	field = "quested";
+	command = "901";
+	find_replacement(viewer.get(), nullptr, nullptr, MOB_TRIGGER, self.data(), field.data(),
+		command.data(), result.data(), result.size());
+	EXPECT_STREQ(result.data(), "1");
+	ASSERT_TRUE(RunQuest("goal 12 1 3 0 2 0 1 Разговоры"));
+	const auto first = Command("REPORT", "QUEST_STATE");
+	EXPECT_NE(first.find("Разговоры"), std::string::npos);
+	EXPECT_EQ(first.find("COLLECTED"), std::string::npos);
+	EXPECT_EQ(first.find(secret), std::string::npos);
+	EXPECT_EQ(Text().find(secret), std::string::npos);
+	EXPECT_TRUE(RunQuest("stage 12 1 Три шкуры"));
+	EXPECT_TRUE(Tick().empty());
+	ASSERT_TRUE(RunQuest("stage 12 2 Три шкуры"));
+	const auto next = Tick();
+	EXPECT_NE(next.find("STAGE_ID\2" "2"), std::string::npos);
+	EXPECT_EQ(next.find("Разговоры"), std::string::npos);
+	EXPECT_FALSE(RunQuest("stage 12 1 Старая запись"));
+	EXPECT_FALSE(RunQuest("finish 12 1 25 0 0"));
+	EXPECT_TRUE(Tick().empty());
+}
+
+TEST_F(MSDP_Journal, InvalidUpdatesNeverGrantCredit)
+{
+	for (const auto* command : {"", "stage 0 1 А", "stage 1 0 Б", "stage -1 1 В", "stage 1 1 ",
+		"stage 1 1 Х\nQLog: done 1 1", "goal 1 1 2 0 1 1 1 А", "finish 1 1 0 0 0"})
+	{
+		EXPECT_FALSE(RunQuest(command)) << command;
+	}
+	EXPECT_TRUE(Hero().quest_journal.empty());
+	ASSERT_TRUE(RunQuest("stage 1 1 А"));
+	for (const auto* command : {"finish 1 1 25 0 5 лишнее", "goal 1 1 3 0 1 0 0", "goal 1 1 0 1 1 0 0 А", "goal 1 1 1 -1 1 0 0 А",
+		"goal 1 1 1 0 0 0 0 Б", "goal 1 1 1 0 3 -1 0 В", "goal 1 1 1 0 3 0 -1 Г",
+		"goal 1 1 1 0 2 0 3 Д", "finish 1 1 5", "finish 1 1 -5 0 1", "finish 1 1 0 -1 1",
+		"finish 1 1 0 0 -1", "finish 1 1 0 99999 1", "done 1 1"})
+	{
+		EXPECT_FALSE(RunQuest(command)) << command;
+	}
+	EXPECT_FALSE(RunQuest("stage 2 1 " + std::string(300, 'x')));
+	EXPECT_TRUE(Hero().quest_journal.at(1).goals.empty());
+	EXPECT_FALSE(Hero().quest_journal.at(1).completed);
+}
+
+TEST_F(MSDP_Journal, CollectedTurnedAndCreditedAreIndependent)
+{
+	auto one = TestObject();
+	auto two = TestObject();
+	auto hidden = TestObject();
+	auto rnum = obj_proto.get_rnum(44842);
+	if (rnum == kNothing)
+	{
+		rnum = static_cast<ObjRnum>(obj_proto.add(std::make_shared<CObjectPrototype>(44842), 44842));
+	}
+	auto bag = world_objects.create_raw_from_prototype_by_rnum(rnum);
+	bag->set_type(EObjType::kContainer);
+	bag->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
+	hidden->set_extra_flag(EObjFlag::kInvisible);
+	PlaceObjToInventory(bag.get(), viewer.get());
+	PlaceObjIntoObj(one.get(), bag.get());
+	PlaceObjIntoObj(two.get(), bag.get());
+	auto inner = world_objects.create_raw_from_prototype_by_rnum(rnum);
+	inner->set_type(EObjType::kContainer);
+	inner->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
+	PlaceObjIntoObj(inner.get(), bag.get());
+	PlaceObjIntoObj(hidden.get(), inner.get());
+	EXPECT_TRUE(RunQuest("stage 12 2 Три шкуры"));
+	EXPECT_TRUE(RunQuest("goal 12 2 1 44840 3 1 1 Шкуры"));
+	const auto report = Command("REPORT", "QUEST_STATE");
+	EXPECT_NE(report.find("REQUIRED\2" "3\1COLLECTED\2" "2\1TURNED_IN\2" "1\1CREDITED\2" "1"), std::string::npos);
+	EXPECT_FALSE(RunQuest("finish 12 2 0 0 20"));
+	EXPECT_TRUE(RunQuest("goal 12 2 1 44840 3 1 1 Шкуры"));
+	EXPECT_TRUE(Tick().empty());
+	RemoveObjFromObj(one.get());
+	PlaceObjToInventory(one.get(), viewer.get());
+	EXPECT_TRUE(Tick().empty());
+	bag->SetValue(ObjVal::EValueKey::kContainerFlags, to_underlying(EContainerFlag::kShutted));
+	EXPECT_NE(Tick().find("COLLECTED\2" "1"), std::string::npos);
+	bag->SetValue(ObjVal::EValueKey::kContainerFlags, to_underlying(EContainerFlag::kLockedUp));
+	EXPECT_TRUE(Tick().empty());
+	RemoveObjFromChar(one.get());
+	GET_EQ(viewer.get(), EEquipPos::kWield) = one.get();
+	EXPECT_TRUE(Tick().empty());
+	GET_EQ(viewer.get(), EEquipPos::kWield) = nullptr;
+	EXPECT_NE(Tick().find("COLLECTED\2" "0"), std::string::npos);
+	ExtractObjFromWorld(one.get());
+	ExtractObjFromWorld(hidden.get());
+	ExtractObjFromWorld(inner.get());
+	ExtractObjFromWorld(two.get());
+	ExtractObjFromWorld(bag.get());
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_NE(Text().find("при себе 0, сдано 1, зачтено 1"), std::string::npos);
+	EXPECT_TRUE(RunQuest("goal 12 2 1 44840 3 3 2 Шкуры"));
+	EXPECT_FALSE(RunQuest("finish 12 2 0 0 0"));
+	EXPECT_TRUE(RunQuest("goal 12 2 1 44840 3 3 3 Шкуры"));
+	EXPECT_NE(Tick().find("ACTIVE"), std::string::npos);
+	EXPECT_TRUE(RunQuest("finish 12 2 0 0 0"));
+	const auto done = Tick();
+	EXPECT_NE(done.find("COMPLETED"), std::string::npos);
+	EXPECT_EQ(done.find("COLLECTED"), std::string::npos);
+	EXPECT_NE(Text().find("выполнено"), std::string::npos);
+}
+
+TEST_F(MSDP_Journal, PersonalRewardDoesNotReplayOrTrackLaterPurchases)
+{
+	const auto before = viewer->get_exp();
+	Command("REPORT", "REWARD_EVENT");
+	ASSERT_TRUE(RunQuest("stage 12 2 Переправа"));
+	ASSERT_TRUE(RunQuest("finish 12 2 100 0 20"));
+	EXPECT_EQ(viewer->get_exp() - before, 100);
+	const auto event = descriptor.pending_output;
+	EXPECT_NE(event.find("REWARD_EVENT"), std::string::npos);
+	EXPECT_NE(event.find("QUEST_ID\2" "12\1XP_GAINED\2" "100"), std::string::npos);
+	EXPECT_NE(event.find("CURRENCY\2kKuna\1AMOUNT\2" "20"), std::string::npos);
+	EXPECT_EQ(event.find("FIGHT_ID"), std::string::npos);
+	EXPECT_FALSE(RunQuest("stage 12 2 Переправа"));
+	EXPECT_FALSE(RunQuest("finish 12 2 100 0 20"));
+	EXPECT_EQ(currencies::RemoveHand(*viewer, 0, 5), 0);
+	EXPECT_EQ(currencies::GetHand(*viewer, 0), 15);
+	EXPECT_EQ(descriptor.pending_output, event);
+	EXPECT_TRUE(Command("SEND", "REWARD_EVENT").empty());
+	ASSERT_TRUE(RunQuest("stage 13 1 Находка"));
+	ASSERT_TRUE(RunQuest("finish 13 1 5 0 0"));
+	EXPECT_NE(descriptor.pending_output.find("EVENT_ID\2" "2"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("CURRENCY"), std::string::npos);
+}
+
+TEST_F(MSDP_Journal, OnlyRealPaymentsAreReported)
+{
+	const auto cap = MUD::Currency(0).GetMaxAmount();
+	currencies::SetHand(*viewer, 0, cap - 3);
+	Command("REPORT", "REWARD_EVENT");
+	ASSERT_TRUE(RunQuest("stage 1 1 Клад"));
+	ASSERT_TRUE(RunQuest("finish 1 1 0 0 20"));
+	EXPECT_NE(descriptor.pending_output.find("AMOUNT\2" "3"), std::string::npos);
+	Command("REPORT", "REWARD_EVENT");
+	ASSERT_TRUE(RunQuest("stage 2 1 Ещё клад"));
+	EXPECT_FALSE(RunQuest("finish 2 1 0 0 20"));
+	EXPECT_FALSE(Hero().quest_journal.at(2).completed);
+	EXPECT_EQ(currencies::RemoveHand(*viewer, 0, 20), 0);
+	EXPECT_TRUE(RunQuest("finish 2 1 0 0 20"));
+	EXPECT_NE(descriptor.pending_output.find("AMOUNT\2" "20"), std::string::npos);
+	descriptor.pending_output.clear();
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_TRUE(RunQuest("stage 3 1 Беседа"));
+	viewer->desc = nullptr;
+	EXPECT_TRUE(RunQuest("finish 3 1 0 0 0"));
+	viewer->desc = &descriptor;
+	descriptor.character = npc;
+	EXPECT_TRUE(RunQuest("stage 4 1 Разговор"));
+	EXPECT_TRUE(RunQuest("finish 4 1 0 0 0"));
+	descriptor.character = viewer;
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+TEST_F(MSDP_Journal, PlayerFileRestoresStagesWithoutGivingTheRewardAgain)
+{
+	ASSERT_TRUE(RunQuest("stage 12 2 Три шкуры"));
+	ASSERT_TRUE(RunQuest("goal 12 2 1 44840 3 1 1 Шкуры"));
+	ASSERT_TRUE(RunQuest("stage 17 3 Переправа"));
+	ASSERT_TRUE(RunQuest("finish 17 3 0 0 20"));
+	BufferedFileWriter saved;
+	Hero().quested_save(saved);
+	const char* name = "Journaltest";
+	const std::string mail = "journal-test@example.invalid";
+	ASSERT_FALSE(accounts.contains(mail));
+	std::array<char, kMaxStringLength> path{};
+	ASSERT_TRUE(get_filename(name, path.data(), path.size(), kPlayersFile));
+	const std::filesystem::path file(path.data());
+	ASSERT_FALSE(std::filesystem::exists(file));
+	std::filesystem::create_directories(file.parent_path());
+	{
+		std::ofstream out(file, std::ios::binary);
+		out << "Name: Journaltest\nEMal: " << mail << "\nRebt: 1\n" << saved.str()
+			<< "QLog: daily 12\nQLog: finish 12 2 50 0 5\nQst : 83 тайна~\n";
+		ASSERT_TRUE(out.good());
+	}
+	auto copy = std::make_shared<Player>();
+	const auto loaded = copy->load_char_ascii(name, ELoadCharFlags::kNoCrcCheck);
+	std::filesystem::remove(file);
+	accounts.erase(mail);
+	ASSERT_GT(loaded, 0);
+	ASSERT_TRUE(copy->quested_get(83));
+	EXPECT_EQ(copy->quested_get_text(83), "тайна");
+	EXPECT_EQ(copy->quest_journal.size(), 2u);
+	EXPECT_EQ(copy->quest_journal.at(12).stage, 2);
+	EXPECT_FALSE(copy->quest_journal.at(12).completed);
+	const auto& goal = copy->quest_journal.at(12).goals.at(1);
+	EXPECT_EQ(goal.turned, 1);
+	EXPECT_EQ(goal.credited, 1);
+	EXPECT_EQ(goal.name, "Шкуры");
+	EXPECT_TRUE(copy->quest_journal.at(17).completed);
+	EXPECT_EQ(currencies::GetHand(*copy, 0), 0);
+	copy->in_room = viewer->in_room;
+	EXPECT_FALSE(journal::Apply(copy.get(), "finish 17 3 0 0 20"));
+	copy->in_room = kNowhere;
+}
+
+TEST_F(MSDP_Journal, DailyPaymentHasItsOwnNumberAndAccountCooldown)
+{
+	class DailyPlayer final : public Player
+	{
+	public:
+		std::shared_ptr<Account> get_account() override
+		{
+			return account_;
+		}
+
+	private:
+		std::shared_ptr<Account> account_ = std::make_shared<Account>("daily-journal@example.invalid");
+	};
+	auto hero = std::make_shared<DailyPlayer>();
+	hero->player_specials = std::make_shared<player_special_data>();
+	hero->set_level(10);
+	hero->in_room = viewer->in_room;
+	hero->desc = &descriptor;
+	descriptor.character = hero;
+	zone_table.back().under_construction = false;
+	constexpr int id = 935052;
+	auto& daily = MUD::daily_quests();
+	ASSERT_TRUE(daily.try_emplace(id, "Переправа", 20).second);
+	EXPECT_TRUE(journal::Apply(hero.get(), "stage 935052 1 Купец"));
+	EXPECT_FALSE(journal::Apply(hero.get(), "daily 0"));
+	EXPECT_FALSE(journal::Apply(hero.get(), "daily нет"));
+	EXPECT_FALSE(journal::Apply(hero.get(), "daily 935052 лишнее"));
+	EXPECT_FALSE(journal::Apply(hero.get(), "daily 935053"));
+	EXPECT_FALSE(journal::Apply(viewer.get(), "daily 935052"));
+	EXPECT_TRUE(journal::Apply(hero.get(), "daily 935052"));
+	EXPECT_NE(Command("SEND", "QUEST_STATE").find("TITLE\2Переправа\1STATUS\2ACTIVE"), std::string::npos);
+	Command("REPORT", "REWARD_EVENT");
+	hero->dquest(id);
+	const auto paid = currencies::GetHand(*hero, currencies::kCopperGrivnaId);
+	EXPECT_GT(paid, 0);
+	EXPECT_NE(descriptor.pending_output.find("QUEST_ID\2D935052"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("AMOUNT\2" + std::to_string(paid)), std::string::npos);
+	const auto snapshot = Command("REPORT", "QUEST_STATE");
+	EXPECT_NE(snapshot.find("TITLE\2Переправа\1STATUS\2COMPLETED"), std::string::npos);
+	EXPECT_NE(snapshot.find("TITLE\2Купец\1STATUS\2ACTIVE"), std::string::npos);
+	descriptor.pending_output.clear();
+	hero->dquest(id);
+	EXPECT_EQ(currencies::GetHand(*hero, currencies::kCopperGrivnaId), paid);
+	EXPECT_EQ(descriptor.pending_output.find("REWARD_EVENT"), std::string::npos);
+	EXPECT_FALSE(journal::Apply(hero.get(), "daily 935052"));
+	journal::DailyPaid(hero.get(), 0, "Нет", 1);
+	journal::DailyPaid(npc.get(), id, "Нет", 1);
+	EXPECT_TRUE(Tick().empty());
+	daily.erase(id);
+	hero->desc = nullptr;
+	hero->in_room = kNowhere;
+	descriptor.character = viewer;
+}
+
+TEST_F(MSDP_Journal, UnsubscribedAndMixedRewardsRespectCaps)
+{
+	ASSERT_TRUE(RunQuest("stage 12 1 Дозор"));
+	EXPECT_TRUE(RunQuest("finish 12 1 1 0 0"));
+	EXPECT_EQ(descriptor.msdp_event_id, 0u);
+	Command("REPORT", "REWARD_EVENT");
+	currencies::SetHand(*viewer, 0, MUD::Currency(0).GetMaxAmount());
+	ASSERT_TRUE(RunQuest("stage 13 1 Разведка"));
+	EXPECT_TRUE(RunQuest("finish 13 1 3 0 10"));
+	EXPECT_NE(descriptor.pending_output.find("XP_GAINED\2" "3"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("CURRENCY"), std::string::npos);
+	EXPECT_FALSE(RunQuest("finish 13 1 3 0 10"));
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
 
 TEST_F(MSDP_KillAwards, PartnersBothGetCredit)
 {

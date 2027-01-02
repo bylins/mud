@@ -14,6 +14,7 @@
 #include "engine/core/conf.h"
 #include "engine/core/sysdep.h"
 #include "engine/structs/structs.h"
+#include "gameplay/quests/journal.h"
 #include "gameplay/quests/quest.h"
 #include "gameplay/quests/quested.h"
 #include "gameplay/mechanics/mobmax.h"
@@ -71,6 +72,8 @@ class Player : public CharData {
 	std::string remember_get(int flag) const override;
 	bool remember_set_num(unsigned int num) override;
 	unsigned int remember_get_num() const override;
+
+	journal::Journal quest_journal;
 
 	// обертка на Quested
 	void quested_add(CharData *ch, int vnum, char *text) override;

@@ -5,6 +5,7 @@
 #if defined(WITH_LUA_SCRIPTING)
 
 #include "administration/privilege.h"
+#include "gameplay/quests/journal.h"
 #include "engine/core/comm.h"
 #include "engine/core/char_handler.h"
 #include "engine/core/obj_handler.h"
@@ -3668,6 +3669,13 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 		{
 			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object command) {
 				return ForceCharCommand(runtime, handle, command);
+			}));
+		}
+		if (key == "journal")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, const std::string& command)
+			{
+				return journal::Apply(ResolveChar(handle), command);
 			}));
 		}
 		if (key == "rewardDailyQuest")

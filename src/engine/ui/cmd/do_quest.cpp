@@ -7,11 +7,11 @@
 */
 
 #include "engine/ui/cmd/do_quest.h"
-#include "engine/core/comm.h"
+#include "gameplay/quests/journal.h"
 
-void do_quest(CharData *ch, char * /*argument*/, int/* cmd*/, int/* subcmd*/) {
-	SendMsgToChar("У Вас нет никаких ежедневных поручений.\r\nЧтобы взять новые, наберите &Wпоручения получить&n.\r\n",
-				  ch);
+void do_quest(CharData* ch, char*, int, int)
+{
+	journal::Show(ch);
 }
 
 // vim: ts=4 sw=4 tw=0 noet syntax=cpp :

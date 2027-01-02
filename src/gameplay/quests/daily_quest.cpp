@@ -1,3 +1,4 @@
+#include "gameplay/quests/journal.h"
 #include "daily_quest.h"
 
 #include "utils/parser_wrapper.h"   // issue.daily-quest: ParserWrapper вместо прямого pugixml
@@ -129,6 +130,7 @@ void DoQuest(CharData *ch, int id) {
 	}
 	log("Персонаж %s получил %ld единиц награды дневного задания.", GET_NAME(ch), added);
 	account->complete_quest(id);
+	journal::DailyPaid(ch, id, quest->second.desk, added);
 }
 
 bool OnCurrencySpent(CharData *ch, const std::string &currency, long amount) {
