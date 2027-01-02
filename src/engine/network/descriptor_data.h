@@ -42,6 +42,10 @@ namespace  obj_sets_olc {
 	class sedit;
 }
 
+namespace msdp {
+struct ActionState;
+}
+
 enum class EConState : uint8_t {
   kPlaying = 0,        // Playing - Nominal state //
   kClose = 1,            // Disconnecting     //
@@ -126,6 +130,7 @@ struct DescriptorData {
 	void msdp_report_changed_vars();
 	void msdp_update_room_view();
 	void msdp_update_combat();
+	std::shared_ptr<msdp::ActionState> msdp_actions;
 	std::string msdp_last_combat;
 	std::string msdp_last_group;
 	void msdp_update_items();

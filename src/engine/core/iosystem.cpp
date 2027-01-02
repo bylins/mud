@@ -6,6 +6,7 @@
 \detail Сетевой ввод-вывод: получение команд от пользователей и отправка ответов сервера.
 */
 
+#include "engine/network/msdp/msdp_actions.h"
 #include "engine/core/iosystem.h"
 #include "utils/native_text.h"
 #include <algorithm>
@@ -86,6 +87,7 @@ void write_to_q(const char *txt, struct TextBlocksQueue *queue, int aliased) {
 	CREATE(newt, 1);
 	newt->text = str_dup(txt);
 	newt->aliased = aliased;
+	newt->action_id = 0;
 
 	// queue empty?
 	if (!queue->head) {
@@ -562,6 +564,7 @@ int process_input(DescriptorData *t) {
 			int dummy;
 			char discard[kMaxStringLength];
 			tilde = 1;
+			msdp::ClearActions(t);
 			while (get_from_q(&t->input, discard, &dummy));
 		iosystem::write_to_output("Очередь очищена.\r\n", t);
 			tmp[0] = 0;

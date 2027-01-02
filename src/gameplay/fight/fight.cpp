@@ -12,6 +12,7 @@
 *  $Revision$                                                       *
 ************************************************************************ */
 
+#include "engine/network/msdp/msdp_actions.h"
 #include "fight.h"
 #include "utils/logger.h"
 #include "administration/privilege.h"
@@ -2022,19 +2023,25 @@ void process_player_attack(CharData *ch, int min_init) {
 	//* каст заклинания
 	if (ch->GetCastSpell() != ESpell::kUndefined && ch->get_wait() <= 0 && !IS_SET(trigger_code, kNoCastMagic)) {
 		const auto queued_spell = ch->GetCastSpell();
-		// Verbal-component gate (issue.spellcomponents): only verbal spells
-		// fizzle under kSilence. The queued non-verbal spell goes through.
-		if (MUD::Spell(queued_spell).IsVerbal() && AFF_FLAGGED(ch, EAffect::kSilence)) {
-			SendMsgToChar(MUD::SpellMessages().GetMessage(queued_spell, ESpellMsg::kCantCastSilenced) + "\r\n", ch);
-			ch->SetCast(ESpell::kUndefined, ESpell::kUndefined, 0, 0, 0);
-		} else {
-			CastSpell(ch, ch->GetCastChar(), ch->GetCastObj(), 0, queued_spell, ch->GetCastSubst(), -1,
-					  ch->GetCastArgs());
-			if (!(privilege::IsImmortal(ch) || GET_GOD_FLAG(ch, EGf::kGodsLike) || ch->get_wait() > 0)) {
-				SetBattleLag(ch, 1);
+		if (msdp::BeginPreparedAction(ch))
+		{
+			if (MUD::Spell(queued_spell).IsVerbal() && AFF_FLAGGED(ch, EAffect::kSilence))
+			{
+				msdp::ActionRefused(ch, "SILENCE");
+				SendMsgToChar(MUD::SpellMessages().GetMessage(queued_spell, ESpellMsg::kCantCastSilenced) + "\r\n", ch);
 			}
-			ch->SetCast(ESpell::kUndefined, ESpell::kUndefined, 0, 0, 0);
+			else
+			{
+				CastSpell(ch, ch->GetCastChar(), ch->GetCastObj(), nullptr, queued_spell, ch->GetCastSubst(), -1,
+					ch->GetCastArgs());
+				if (!(privilege::IsImmortal(ch) || GET_GOD_FLAG(ch, EGf::kGodsLike) || ch->get_wait() > 0))
+				{
+					SetBattleLag(ch, 1);
+				}
+			}
+			msdp::EndPreparedAction(ch);
 		}
+		ch->SetCast(ESpell::kUndefined, ESpell::kUndefined, nullptr, nullptr, nullptr);
 		if (try_consume_extra_pass(ch, min_init)) {
 			return;
 		}

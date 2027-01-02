@@ -1087,6 +1087,7 @@ main_sources = files(
 )
 
 msdp_sources = files(
+    'src/engine/network/msdp/msdp_actions.cpp',
     'src/engine/network/msdp/msdp.cpp',
     'src/engine/network/msdp/msdp_parser.cpp',
     'src/engine/network/msdp/msdp_constants.cpp',

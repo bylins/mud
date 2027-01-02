@@ -1,3 +1,4 @@
+#include "engine/network/msdp/msdp_actions.h"
 #include "do_kill.h"
 #include "administration/privilege.h"
 
@@ -47,12 +48,16 @@ void DoHit(CharData *ch, char *argument, int/* cmd*/, int subcmd) {
 		}
 		vict = TryToFindProtector(vict, ch);
 		SwitchEnemy(ch, vict);
+		msdp::AttackOutcome(ch, true);
 		SetWait(ch, 2, true);
 		//ch->setSkillCooldown(kGlobalCooldown, 2);
 		return;
 	}
 	if ((ch->GetPosition() == EPosition::kStand) && (vict != ch->GetEnemy())) {
-		set_hit(ch, vict);
+		if (set_hit(ch, vict))
+		{
+			msdp::AttackOutcome(ch, true);
+		}
 	} else {
 		SendMsgToChar("Вам явно не до боя!\r\n", ch);
 	}

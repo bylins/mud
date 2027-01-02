@@ -1,3 +1,4 @@
+#include "engine/network/msdp/msdp_actions.h"
 #include "backstab.h"
 #include "gameplay/mechanics/luck.h"
 #include "gameplay/classes/mob_classes_info.h"
@@ -27,6 +28,7 @@ double CalcCritBackstabMultiplier(CharData *ch, CharData *victim);
 // делегат обработки команды заколоть
 void DoBackstab(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	if (GetSkill(ch, ESkill::kBackstab) < 1) {
+		msdp::ActionRefused(ch, "REQUIREMENTS");
 		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kBackstab, ESkillMsg::kDontKnowSkill) + "\r\n", ch);
 		return;
 	}
@@ -53,6 +55,7 @@ void do_backstab(CharData *ch, CharData *vict) {
 	}
 
 	if (ch->Skills().HasActiveCooldown(ESkill::kBackstab)) {
+		msdp::ActionRefused(ch, "COOLDOWN");
 		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kBackstab, ESkillMsg::kOnCooldown) + "\r\n", ch);
 		return;
 	};
@@ -73,6 +76,7 @@ void do_backstab(CharData *ch, CharData *vict) {
 	}
 
 	if (!GET_EQ(ch, EEquipPos::kWield) && (!ch->IsNpc() || IsCharmice(ch))) {
+		msdp::ActionRefused(ch, "NEED_WEAPON");
 		SendMsgToChar(MUD::SkillMessages().GetMessage(ESkill::kBackstab, ESkillMsg::kNeedWeapon) + "\r\n", ch);
 		return;
 	}
@@ -114,6 +118,7 @@ void GoBackstab(CharData *ch, CharData *vict) {
 		act("Вы заметили, что $N попытал$u вас заколоть!", false, vict, nullptr, ch, kToChar);
 		act("$n заметил$g вашу попытку заколоть $s!", false, vict, nullptr, ch, kToVict);
 		act("$n заметил$g попытку $N1 заколоть $s!", false, vict, nullptr, ch, kToNotVict | kToArenaListen);
+		msdp::AttackOutcome(ch, false);
 		hit(ch, vict, ESkill::kUndefined,
 			AFF_FLAGGED(ch, EAffect::kStopRight) ? fight::kOffHand : fight::kMainHand);
 		return;
@@ -154,6 +159,7 @@ void GoBackstab(CharData *ch, CharData *vict) {
 		SendSkillBalanceMsg(ch, MUD::Skill(ESkill::kBackstab).name, percent, prob, success);
 	}
 
+	msdp::AttackOutcome(ch, success);
 	TrainSkill(ch, ESkill::kBackstab, success, vict);
 	if (!success) {
 		Damage dmg(SkillDmg(ESkill::kBackstab), fight::kZeroDmg, fight::kPhysDmg, ch->equipment[EEquipPos::kWield]);

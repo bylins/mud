@@ -1,3 +1,4 @@
+#include "engine/network/msdp/msdp_actions.h"
 #include "fight_hit.h"
 #include "gameplay/classes/mob_classes_info.h"
 
@@ -915,6 +916,7 @@ namespace {
 // привела к промаху. В проде список sink'ов пуст -- ранний выход до
 // построения Event.
 void EmitMissEvent(CharData *ch, CharData *victim, const char *reason) {
+	msdp::MeleeMiss(ch);
 	if (!observability::HasAnyEventSink()) return;
 	observability::Event ev;
 	ev.name = "miss";

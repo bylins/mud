@@ -8,6 +8,7 @@
 *  CircleMUD is based on DikuMUD, Copyright (C) 1990, 1991.               *
 ************************************************************************ */
 
+#include "engine/network/msdp/msdp_actions.h"
 #include <chrono>
 #include "magic_utils.h"
 #include "gameplay/classes/mob_classes_info.h"
@@ -982,6 +983,7 @@ ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troo
 	SaySpell(ch, spell_id, tch, tobj);
 	if (GET_SPELL_MEM(ch, spell_subst) > 0) {
 		GET_SPELL_MEM(ch, spell_subst)--;
+		msdp::ActionSpent(ch);
 	} else {
 		GET_SPELL_MEM(ch, spell_subst) = 0;
 	}
@@ -996,7 +998,10 @@ ECastResult CastSpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troo
 		affect_total(ch);
 	}
 
-	return (CallMagic(ch, tch, tobj, troom, spell_id, GetRealLevel(ch), -1.0f, std::numeric_limits<double>::quiet_NaN(), -1, dir, cast_args));
+	const auto result = CallMagic(ch, tch, tobj, troom, spell_id, GetRealLevel(ch), -1.0f,
+		std::numeric_limits<double>::quiet_NaN(), -1, dir, cast_args);
+	msdp::CastOutcome(ch, CastTookEffect(result));
+	return result;
 }
 
 bool MayCastAbilitySpell(CharData *ch, CharData *tch, ObjData *tobj, RoomData *troom, ESpell spell_id) {

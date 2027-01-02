@@ -5,6 +5,7 @@
  \details Реализация класса, описывающего состояние соединения клиента с сервером.
 */
 
+#include "engine/network/msdp/msdp_actions.h"
 #include "descriptor_data.h"
 #include "engine/network/msdp/msdp_books.h"
 
@@ -157,6 +158,7 @@ void DescriptorData::msdp_support(bool on) {
 	msdp_last_combat.clear();
 	msdp_last_group.clear();
 	msdp_trade = {};
+	msdp::ClearActions(this);
 	msdp_view_ids.reset();
 	msdp_room.delivered = 0;
 }

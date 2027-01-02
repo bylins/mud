@@ -2,6 +2,7 @@
 // Copyright (c) 2008 Krodo
 // Part of Bylins http://www.mud.ru
 
+#include "engine/network/msdp/msdp_actions.h"
 #include "engine/network/msdp/msdp_notifications.h"
 #include "gameplay/mechanics/condition.h"
 #include "gameplay/classes/mob_autobalance.h"
@@ -497,6 +498,7 @@ CharData *CharData::GetExtraVictim() const {
 
 void CharData::SetCast(ESpell spell_id, ESpell spell_subst, CharData *tch, ObjData *tobj, RoomData *troom,
 					   const CastArgs &args) {
+	msdp::CancelPreparedAction(this);
 	cast_attack_.spell_id = spell_id;
 	cast_attack_.spell_subst = spell_subst;
 	cast_attack_.tch = tch;
