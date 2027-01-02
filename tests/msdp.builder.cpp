@@ -769,6 +769,121 @@ TEST_F(MSDP_Affects, SwitchingCharactersDoesNotReuseThePreviousList)
 	EXPECT_NE(Update().find("FULL\2" "1"), std::string::npos);
 }
 
+TEST_F(MSDP_Affects, RefreshBeforeFirstDeliveryDoesNotRemoveAnUnseenEffect)
+{
+	ASSERT_NE(Command("REPORT", "AFFECTS").find("EFFECTS\2\5\6"), std::string::npos);
+	auto cast = *Add(1, viewer->get_uid());
+	cast.duration = kSecsPerMudHour;
+	ImposeAffectNoRecalc(viewer.get(), cast, false, true, false, false);
+	const auto first = Update();
+	EXPECT_NE(first.find("EFFECT_ID\2" "1"), std::string::npos);
+	EXPECT_NE(first.find("TIME_LEFT\2" "2"), std::string::npos);
+	EXPECT_NE(first.find("REMOVED\2\5\6"), std::string::npos);
+	EXPECT_TRUE(Update().empty());
+}
+
+TEST_F(MSDP_Affects, RefreshWhileDisconnectedAppearsInNextFullList)
+{
+	auto cast = *Add(1, viewer->get_uid());
+	ASSERT_FALSE(Command("REPORT", "AFFECTS").empty());
+	viewer->desc = nullptr;
+	descriptor.character.reset();
+	cast.duration = kSecsPerMudHour;
+	ImposeAffectNoRecalc(viewer.get(), cast, false, true, false, false);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_affects(true);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_FALSE(descriptor.msdp_affects);
+	descriptor.character = viewer;
+	viewer->desc = &descriptor;
+	const auto reconnected = Update();
+	EXPECT_NE(reconnected.find("FULL\2" "1"), std::string::npos);
+	EXPECT_NE(reconnected.find("TIME_LEFT\2" "2"), std::string::npos);
+}
+
+TEST_F(MSDP_Affects, DisabledProtocolAndPurgedOwnerSuppressExplicitSnapshot)
+{
+	Add(1, viewer->get_uid());
+	descriptor.msdp_support(false);
+	descriptor.msdp_update_affects(true);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_FALSE(descriptor.msdp_affects);
+	descriptor.msdp_support(true);
+	ASSERT_FALSE(Command("REPORT", "AFFECTS").empty());
+	viewer->set_purged(true);
+	const auto packet = Command("SEND", "AFFECTS");
+	viewer->set_purged(false);
+	EXPECT_TRUE(packet.empty());
+	EXPECT_FALSE(descriptor.msdp_affects);
+	EXPECT_NE(Update().find("FULL\2" "1"), std::string::npos);
+}
+
+TEST_F(MSDP_Affects, ZeroModifierIsOmittedAndTimedSummaryHasNoPermanentLabel)
+{
+	auto effect = Add(kSecsPerMudHour, 0);
+	effect->modifier = 0;
+	const auto first = Command("REPORT", "AFFECTS");
+	EXPECT_EQ(first.find("STAT"), std::string::npos);
+	EXPECT_EQ(first.find("DELTA"), std::string::npos);
+	char summary[] = "";
+	do_affects(viewer.get(), summary, 0, 0);
+	const std::string result = descriptor.output;
+	EXPECT_NE(result.find("(2 часа)"), std::string::npos);
+	EXPECT_EQ(result.find("постоянно"), std::string::npos);
+	effect->modifier = 1;
+	EXPECT_NE(Update().find("STAT\2STR\1DELTA\2" "1"), std::string::npos);
+	effect->modifier = 0;
+	const auto cleared = Update();
+	EXPECT_NE(cleared.find("EFFECT_ID\2" "1"), std::string::npos);
+	EXPECT_EQ(cleared.find("STAT"), std::string::npos);
+	EXPECT_EQ(cleared.find("DELTA"), std::string::npos);
+}
+
+TEST_F(MSDP_Affects, ImmortalDetailDoesNotDuplicateModifierOrExposePotencyOverMsdp)
+{
+	viewer->set_name("Стрибог");
+	viewer->set_level(kLvlImmortal);
+	Add(1, viewer->get_uid())->potency = 72.5f;
+	const auto text = Text();
+	EXPECT_NE(text.find("к параметру: сила"), std::string::npos);
+	EXPECT_NE(text.find("72.5"), std::string::npos);
+	EXPECT_EQ(text.find("сила +2"), std::string::npos);
+	const auto packet = Command("SEND", "AFFECTS");
+	EXPECT_EQ(packet.find("72.5"), std::string::npos);
+	EXPECT_NE(packet.find("STAT\2STR\1DELTA\2" "2"), std::string::npos);
+}
+
+TEST_F(MSDP_Affects, ChangingJustTheSlotOrItemNameRefreshesTheSameSource)
+{
+	const auto ring = Ring(EEquipPos::kFingerR, 32456, "перстень");
+	ASSERT_NE(Command("REPORT", "AFFECTS").find("правый"), std::string::npos);
+	viewer->equipment[EEquipPos::kFingerR] = nullptr;
+	viewer->equipment[EEquipPos::kFingerL] = ring.get();
+	const auto moved = Update();
+	EXPECT_NE(moved.find("EFFECT_ID\2" "1"), std::string::npos);
+	EXPECT_NE(moved.find("левый"), std::string::npos);
+	EXPECT_EQ(moved.find("правый"), std::string::npos);
+	ring->set_short_description("янтарный перстень");
+	EXPECT_NE(Update().find("SOURCE\2янтарный перстень"), std::string::npos);
+	EXPECT_TRUE(Update().empty());
+}
+
+TEST_F(MSDP_Affects, IndependentChangesOfValueStacksStatAndNameAreDelivered)
+{
+	auto effect = Add(1, 0);
+	ASSERT_FALSE(Command("REPORT", "AFFECTS").empty());
+	effect->modifier = 4;
+	EXPECT_NE(Update().find("DELTA\2" "4"), std::string::npos);
+	effect->stacks = 2;
+	EXPECT_NE(Update().find("STACKS\2" "2"), std::string::npos);
+	effect->location = EApply::kDex;
+	EXPECT_NE(Update().find("STAT\2DEX"), std::string::npos);
+	effect->affect_type = EAffect::kBlind;
+	EXPECT_NE(Update().find("NAME\2слепота"), std::string::npos);
+	effect->potency += 1;
+	EXPECT_TRUE(Update().empty());
+}
+
 TEST_F(MSDP_Events, SendAndReportShareTheSameVisibleRevision) {
 	const auto first = Command("REPORT", "ROOM_VIEW");
 	EXPECT_NE(first.find("ROOM_ID\2" "4007\1"), std::string::npos);

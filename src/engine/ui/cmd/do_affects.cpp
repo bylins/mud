@@ -89,6 +89,41 @@ struct SquashRow {
 	bool permanent = false;
 };
 
+// У аффекта с вещи caster_id принадлежит вещи. Такой же номер может быть у игрока.
+void DescribeAffectSource(CharData* ch, const Affect<EApply>& affect, VisibleAffect& row)
+{
+	if (affect.caster_id == 0)
+	{
+		return;
+	}
+	if (!affect.battleflag.get(kAfFromEquipment))
+	{
+		if (affect.caster_id == ch->get_uid())
+		{
+			row.source = "вы";
+		}
+		return;
+	}
+
+	for (int slot = EEquipPos::kFirstEquipPos; slot < EEquipPos::kNumEquipPos; ++slot)
+	{
+		const auto* item = GET_EQ(ch, slot);
+		if (!item || item->get_uid() != affect.caster_id || !sight::CanSeeObj(ch, item))
+		{
+			continue;
+		}
+		if (affect.battleflag.get(kAfFromSet))
+		{
+			row.source = "комплект";
+			return;
+		}
+		row.source = item->get_short_description();
+		row.slot = where[slot];
+		utils::Trim(row.slot);
+		return;
+	}
+}
+
 }  // namespace
 
 VisibleAffect DescribeAffect(CharData* ch, const Affect<EApply>::shared_ptr& affect)
@@ -107,36 +142,7 @@ VisibleAffect DescribeAffect(CharData* ch, const Affect<EApply>::shared_ptr& aff
 		row.stat = stat->second;
 		row.delta = affect->modifier;
 	}
-	if (affect->caster_id == 0)
-	{
-		return row;
-	}
-	// Для аффекта с вещи caster_id указывает на вещь, даже если такой же номер есть у игрока.
-	if (affect->battleflag.get(kAfFromEquipment))
-	{
-		for (int slot = EEquipPos::kFirstEquipPos; slot < EEquipPos::kNumEquipPos; ++slot)
-		{
-			const auto* item = GET_EQ(ch, slot);
-			if (item && item->get_uid() == affect->caster_id && sight::CanSeeObj(ch, item))
-			{
-				if (affect->battleflag.get(kAfFromSet))
-				{
-					row.source = "комплект";
-				}
-				else
-				{
-					row.source = item->get_short_description();
-					row.slot = where[slot];
-					utils::Trim(row.slot);
-				}
-				break;
-			}
-		}
-	}
-	else if (affect->caster_id == ch->get_uid())
-	{
-		row.source = "вы";
-	}
+	DescribeAffectSource(ch, *affect, row);
 	return row;
 }
 
