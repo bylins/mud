@@ -117,6 +117,11 @@ bool Eligible(CharData* viewer, CharData* owner, CharData* victim)
 		|| group::same_group(viewer, owner);
 }
 
+const char* YesNo(bool value)
+{
+	return value ? "да" : "нет";
+}
+
 bool Visible(CharData* viewer, CharData* victim)
 {
 	return GET_RACE(victim) != ENpcRace::kConstruct && sight::CanSee(viewer, victim);
@@ -181,7 +186,8 @@ void NotifyKill(CharData* victim, CharData* killer, const std::set<CharData*>& c
 	auto* owner = kills::Owner(killer);
 	for (auto* viewer : world[victim->in_room]->people)
 	{
-		if (!kills::Eligible(viewer, owner, victim))
+		const bool eligible = kills::Eligible(viewer, owner, victim);
+		if (!eligible)
 		{
 			continue;
 		}
@@ -193,7 +199,7 @@ void NotifyKill(CharData* victim, CharData* killer, const std::set<CharData*>& c
 		{
 			const auto name = kills::Visible(viewer, victim) ? victim->get_name() : "кто-то";
 			SendMsgToChar(fmt::format("Победа над противником ({}). Участие: {}, последний удар: {}, зачёт: {}.\r\n",
-				name, participated ? "да" : "нет", last_hit ? "да" : "нет", credit ? "да" : "нет"), viewer);
+				name, kills::YesNo(participated), kills::YesNo(last_hit), kills::YesNo(credit)), viewer);
 		}
 		const bool subscribed = d->msdp_subscribed(constants::KILL_EVENT);
 		if (subscribed)
@@ -222,7 +228,8 @@ BattleShares BattleParticipants(CharData* victim, CharData* killer)
 	auto* owner = kills::Owner(killer);
 	for (auto* viewer : world[victim->in_room]->people)
 	{
-		if (kills::Eligible(viewer, owner, victim))
+		const bool eligible = kills::Eligible(viewer, owner, victim);
+		if (eligible)
 		{
 			shares.push_back({viewer->desc->character, kills::Fight(viewer)});
 		}
@@ -266,7 +273,12 @@ void EndPickup(const BattleShares& shares, int currency)
 			continue;
 		}
 		const auto amount = currencies::GetHand(*player, currency) - share.before;
-		if (amount > 0 && kills::Connected(player.get()))
+		if (amount <= 0)
+		{
+			continue;
+		}
+		const bool connected = kills::Connected(player.get());
+		if (connected)
 		{
 			kills::Reward(player.get(), share.fight, 0, currency, amount);
 		}

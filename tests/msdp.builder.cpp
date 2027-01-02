@@ -2434,6 +2434,35 @@ TEST_F(MSDP_KillAwards, DeathDropsCoinsWithFightUntilMixedWithOtherMoney)
 	ExtractObjFromWorld(room->contents.front());
 }
 
+TEST_F(MSDP_Kills, NoProgressBeforeSelectingCharacter)
+{
+	descriptor.character.reset();
+	msdp::UpdateKillProgress(&descriptor, true);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_EQ(descriptor.kills.revision, 0u);
+	descriptor.character = viewer;
+	EXPECT_NE(Command("SEND", "KILL_PROGRESS").find("KILL_PROGRESS\2\5\6"), std::string::npos);
+}
+
+TEST_F(MSDP_Kills, PlayerAndTemporaryNpcDoNotCountAsPrototypeKills)
+{
+	Command("REPORT", "KILL_EVENT");
+	process_mobmax(Ally(), viewer.get());
+	npc->set_rnum(kNobody);
+	process_mobmax(npc.get(), viewer.get());
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	EXPECT_EQ(viewer->mobmax_get(4001), 0);
+}
+
+TEST_F(MSDP_Kills, FinalBlowTextMatchesPersonalReport)
+{
+	Command("REPORT", "KILL_EVENT");
+	Meter("итоги");
+	process_mobmax(npc.get(), viewer.get());
+	EXPECT_NE(std::string(descriptor.output).find("Участие: да, последний удар: да, зачёт: да"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("PARTICIPATED\2" "1\1LAST_HIT\2" "1\1CREDITED\2" "1"), std::string::npos);
+}
+
 TEST_F(MSDP_ZoneEvents, KillRewardDistinguishesOnePointFromSeveral) {
 	zone_table.back().under_construction = true;
 	IndexData index(4001);

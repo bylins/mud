@@ -59,7 +59,15 @@ extern int max_exp_gain_npc;
 extern std::list<combat_list_element> combat_list;
 
 //интервал в секундах между восстановлением кругов после рипа
-void process_mobmax(CharData *ch, CharData *killer) {
+void process_mobmax(CharData* ch, CharData* killer)
+{
+	// У персонажа игрока и у временного существа без прототипа нет записи в замаксе.
+	if (!ch->IsNpc() || ch->get_rnum() == kNobody)
+	{
+		return;
+	}
+	const auto vnum = mob_index[ch->get_rnum()].vnum;
+	const auto level = GetRealLevel(ch);
 	bool leader_partner = false;
 	int partner_feat = 0;
 	int total_group_members = 1;
@@ -79,7 +87,7 @@ void process_mobmax(CharData *ch, CharData *killer) {
 	if (master) {
 		auto credit = [&](CharData* member)
 		{
-			const bool accepted = member->mobmax_add(member, GET_MOB_VNUM(ch), 1, GetRealLevel(ch));
+			const bool accepted = member->mobmax_add(member, vnum, 1, level);
 			if (accepted)
 			{
 				credited.insert(member);

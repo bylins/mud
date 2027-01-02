@@ -119,7 +119,12 @@ bool MobMax::add(CharData* ch, int vnum, int count, int level) {
 		MobVnum  mvn = vnum % 100;
 		vnum = zone_table[GetZoneRnum(zvn)].copy_from_zone * 100 + mvn;
 	}
-	if (ch->IsNpc() || privilege::IsImmortal(ch) || vnum < 0 || count < 1 || level < 0 || level > mob_limits::kLevel.max)
+	if (ch->IsNpc() || vnum < 0 || count < 1 || level < 0 || level > mob_limits::kLevel.max)
+	{
+		return false;
+	}
+	const bool immortal = privilege::IsImmortal(ch);
+	if (immortal)
 	{
 		return false;
 	}
