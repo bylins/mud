@@ -27,6 +27,7 @@
 #include <fmt/format.h>
 
 #include <ranges>
+#include <span>
 #include "gameplay/mechanics/sight.h"
 
 bool group::same_group(CharData *ch, CharData *tch) {
@@ -191,6 +192,59 @@ void change_leader(CharData *ch, CharData *vict) {
 	}
 }
 
+group::MemberStatus group::GetMemberStatus(CharData* member)
+{
+	const auto* light = GET_EQ(member, EEquipPos::kLight);
+	const bool lit = AFF_FLAGGED(member, EAffect::kSingleLight)
+		|| AFF_FLAGGED(member, EAffect::kHolyLight)
+		|| (light && light->GetValue(ObjVal::EValueKey::kBurnHours) != 0);
+	// Обе параплегии в группе видны под одной буквой.
+	const bool paralysis = AFF_FLAGGED(member, EAffect::kStopFight)
+		|| AFF_FLAGGED(member, EAffect::kMagicStopFight);
+	MemberStatus status;
+	status.buffs = {{
+		AFF_FLAGGED(member, EAffect::kSanctuary)
+			? EffectMark{true, "SANCTUARY", "&R", "О"}
+			: EffectMark{AFF_FLAGGED(member, EAffect::kPrismaticAura), "PRISMATIC_AURA", "&R", "П"},
+		{AFF_FLAGGED(member, EAffect::kWaterBreath), "WATER_BREATH", "&g", "Д"},
+		{AFF_FLAGGED(member, EAffect::kInvisible), "INVISIBLE", "&C", "Н"},
+		{lit, "LIGHT", "&Y", "С"},
+		{AFF_FLAGGED(member, EAffect::kFly), "FLY", "&B", "Л"}
+	}};
+	status.debuffs = {{
+		{AFF_FLAGGED(member, EAffect::kHold), "HOLD", "&R", "Х"},
+		{AFF_FLAGGED(member, EAffect::kSleep), "SLEEP", "&B", "С"},
+		{AFF_FLAGGED(member, EAffect::kSilence), "SILENCE", "&y", "М"},
+		{AFF_FLAGGED(member, EAffect::kDeafness), "DEAFNESS", "&g", "Г"},
+		{AFF_FLAGGED(member, EAffect::kBlind), "BLIND", "&Y", "Б"},
+		{AFF_FLAGGED(member, EAffect::kCurse), "CURSE", "&m", "П"},
+		{IsAffected(member, EAffect::kFever), "FEVER", "&c", "Л"},
+		{paralysis, "PARALYSIS", "&W", "Ж"}
+	}};
+	status.mounted = mount::IsOnHorse(member);
+	status.charm_expiring = member->IsNpc() && IsCharmExpiring(member);
+	status.skirmisher = member->IsFlagged(EPrf::kSkirmisher);
+	return status;
+}
+
+static std::string GroupEffectLetters(std::span<const group::EffectMark> marks)
+{
+	std::string letters;
+	for (const auto& mark : marks)
+	{
+		if (mark.active)
+		{
+			letters += mark.color;
+			letters += mark.letter;
+		}
+		else
+		{
+			letters += ' ';
+		}
+	}
+	return letters;
+}
+
 void group::print_one_line(CharData *ch, CharData *k, int leader, int header) {
 	const char *WORD_STATE[] = {"При смерти",
 								"Оч.тяж.ран",
@@ -219,37 +273,9 @@ void group::print_one_line(CharData *ch, CharData *k, int leader, int header) {
 								" Полон "
 	};
 
-	auto generate_affects_string = [](CharData *k) -> std::string {
-	  std::string affects;
-	  affects += AFF_FLAGGED(k, EAffect::kSanctuary) ? "&RО" : (AFF_FLAGGED(k, EAffect::kPrismaticAura) ? "&RП" : " ");
-	  affects += AFF_FLAGGED(k, EAffect::kWaterBreath) ? "&gД" : " ";
-	  affects += AFF_FLAGGED(k, EAffect::kInvisible) ? "&CН" : " ";
-	  affects += (AFF_FLAGGED(k, EAffect::kSingleLight)
-		  || AFF_FLAGGED(k, EAffect::kHolyLight)
-		  || (GET_EQ(k, EEquipPos::kLight)
-			  && GET_EQ(k, EEquipPos::kLight)->GetValue(ObjVal::EValueKey::kBurnHours))) ? "&YС" : " ";
-	  affects += AFF_FLAGGED(k, EAffect::kFly) ? "&BЛ" : " ";
-	  affects += mount::IsOnHorse(k) ? "&YВ" : " ";
-
-	  return affects;
-	};
-
-	auto generate_debuf_string = [](CharData *k) -> std::string {
-	  std::string debuf;
-	  debuf += AFF_FLAGGED(k, EAffect::kHold) ? "&RХ" : " ";
-	  debuf += AFF_FLAGGED(k, EAffect::kSleep) ? "&BС" : " ";
-	  debuf += AFF_FLAGGED(k, EAffect::kSilence) ? "&yМ" : " ";
-	  debuf += AFF_FLAGGED(k, EAffect::kDeafness) ? "&gГ" : " ";
-	  debuf += AFF_FLAGGED(k, EAffect::kBlind) ? "&YБ" : " ";
-	  debuf += AFF_FLAGGED(k, EAffect::kCurse) ? "&mП" : " ";
-	  debuf += IsAffected(k, EAffect::kFever) ? "&cЛ" : " ";
-	  // issue #3745: параплегия (обычная и магическая) в дебафах не показывалась вовсе, хотя
-	  // держит игрока не хуже оцепенения. Обе под одной буквой -- для группы разницы нет.
-	  debuf += (AFF_FLAGGED(k, EAffect::kStopFight)
-		  || AFF_FLAGGED(k, EAffect::kMagicStopFight)) ? "&WЖ" : " ";
-
-	  return debuf;
-	};
+	const auto status = GetMemberStatus(k);
+	const auto buffs = GroupEffectLetters(status.buffs) + (status.mounted ? "&YВ" : " ");
+	const auto debuffs = GroupEffectLetters(status.debuffs);
 
 	auto generate_mem_string = [](CharData *k) -> std::string {
 	  int ok, ok2, div;
@@ -290,11 +316,11 @@ void group::print_one_line(CharData *ch, CharData *k, int leader, int header) {
 		buffer << fmt::format(" {:^7} &n|", ch->in_room == k->in_room ? "&gДа" : "&rНет");
 
 		// АФФЕКТЫ
-		buffer << fmt::format(" {:<5}", generate_affects_string(k));
-		buffer << fmt::format("{:<1} &n|", IsCharmExpiring(k) ? "&nТ" : " ");
+		buffer << fmt::format(" {:<5}", buffs);
+		buffer << fmt::format("{:<1} &n|", status.charm_expiring ? "&nТ" : " ");
 
 		// ДЕБАФЫ
-		buffer << fmt::format(" {:<8} &n|", generate_debuf_string(k));
+		buffer << fmt::format(" {:<8} &n|", debuffs);
 
 		buffer << fmt::format(" {:<10}\r\n", position_types[(int) k->GetPosition()]);
 
@@ -319,12 +345,12 @@ void group::print_one_line(CharData *ch, CharData *k, int leader, int header) {
 		buffer << fmt::format(" {:^7} &n|", ch->in_room == k->in_room ? "&gДа" : "&rНет");
 
 		buffer << fmt::format(" {:^5} &n|", generate_mem_string(k));
-		buffer << fmt::format(" {:<5}  &n|", generate_affects_string(k));
-		buffer << fmt::format(" {:<8} &n|", generate_debuf_string(k));
+		buffer << fmt::format(" {:<5}  &n|", buffs);
+		buffer << fmt::format(" {:<8} &n|", debuffs);
 
 		buffer << fmt::format(" {:^5} &n|", leader ? "Лидер" : "");
-		buffer << fmt::format(" {:^5} &n|", k->IsFlagged(EPrf::kSkirmisher) ? " &gДа  " : "Нет");
-		buffer << fmt::format(" {:<10}\r\n", k->GetEnemy()  ? "Сражается" : mount::IsOnHorse(k) ? "Верхом" : position_types[(int) k->GetPosition()]);
+		buffer << fmt::format(" {:^5} &n|", status.skirmisher ? " &gДа  " : "Нет");
+		buffer << fmt::format(" {:<10}\r\n", k->GetEnemy()  ? "Сражается" : status.mounted ? "Верхом" : position_types[(int) k->GetPosition()]);
 
 		SendMsgToChar(buffer.str().c_str(), ch);
 	}

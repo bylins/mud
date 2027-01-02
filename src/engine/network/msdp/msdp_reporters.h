@@ -297,9 +297,10 @@ class GroupReporter : public DescriptorBasedReporter {
 	static shared_ptr create(const DescriptorData *descriptor) { return std::make_shared<GroupReporter>(descriptor); }
 
  private:
+	void append_members(const std::shared_ptr<ArrayValue>& members, CharData* viewer);
 	void append_char(const std::shared_ptr<ArrayValue> &group,
 					 const CharData *ch,
-					 const CharData *character,
+					 CharData* character,
 					 const bool leader);
 
 	int get_mem(const CharData *character) const;

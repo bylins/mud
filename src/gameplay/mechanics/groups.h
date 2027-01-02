@@ -9,8 +9,29 @@
 #ifndef BYLINS_SRC_GAMEPLAY_MECHANICS_GROUPS_H_
 #define BYLINS_SRC_GAMEPLAY_MECHANICS_GROUPS_H_
 
+#include <array>
+
 class CharData;
 namespace group {
+// В каждой колонке команды «группа» буква и код MSDP обозначают один и тот же аффект.
+struct EffectMark
+{
+	bool active;
+	const char* code;
+	const char* color;
+	const char* letter;
+};
+
+struct MemberStatus
+{
+	std::array<EffectMark, 5> buffs;
+	std::array<EffectMark, 8> debuffs;
+	bool mounted;
+	bool charm_expiring;
+	bool skirmisher;
+};
+
+MemberStatus GetMemberStatus(CharData* member);
 bool same_group(CharData *ch, CharData *tch);
 // Содружинники -- свои, даже когда идут разными группами: помощь им не считается
 // нападением, и боевые действия за неё не выдаются. Ратник сам разберётся, с кем он

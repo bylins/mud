@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <charconv>
 #include <sstream>
+#include <span>
 #include <unordered_map>
 
 #include "engine/entities/obj_data.h"
@@ -1595,9 +1596,22 @@ void StateReporter::get(Variable::shared_ptr &response) {
 	response = std::make_shared<Variable>(constants::STATE, state);
 }
 
+static void GroupEffects(const ViewTable& member, const char* field, std::span<const group::EffectMark> marks)
+{
+	auto codes = std::make_shared<ArrayValue>();
+	for (const auto& mark : marks)
+	{
+		if (mark.active)
+		{
+			codes->add(std::make_shared<StringValue>(mark.code));
+		}
+	}
+	member->add(std::make_shared<Variable>(field, codes));
+}
+
 void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 								const CharData *ch,
-								const CharData *character,
+								CharData* character,
 								const bool leader) {
 	// issue #3666: член группы мог быть экстракчен (убит) в этом же пульсе, но ещё висит в
 	// followers. in_room == kNowhere -- канон признак "готовится к удалению" (purged устарел).
@@ -1635,40 +1649,36 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 	const int memory = get_mem(character);
 	member->add(std::make_shared<Variable>("MEM_TIME", std::make_shared<StringValue>(std::to_string(memory))));
 
+	const auto status = group::GetMemberStatus(character);
+	// Сохраняем прежние буквы и их порядок для клиентов, читающих AFFECTS.
 	std::string affects;
-	affects += AFF_FLAGGED(character, EAffect::kSanctuary)
-			   ? "О"
-			   : (AFF_FLAGGED(character, EAffect::kPrismaticAura) ? "П" : "");
-	if (AFF_FLAGGED(character, EAffect::kWaterBreath)) {
-		affects += "Д";
+	for (const auto& mark : status.buffs)
+	{
+		if (mark.active)
+		{
+			affects += mark.letter;
+		}
 	}
-
-	if (AFF_FLAGGED(character, EAffect::kInvisible)) {
-		affects += "Н";
-	}
-
-	if (AFF_FLAGGED(character, EAffect::kSingleLight)
-		|| AFF_FLAGGED(character, EAffect::kHolyLight)
-		|| (GET_EQ(character, EEquipPos::kLight)
-			&& GET_EQ(character, EEquipPos::kLight)->GetValue(ObjVal::EValueKey::kBurnHours))) {
-		affects += "С";
-	}
-
-	if (AFF_FLAGGED(character, EAffect::kFly)) {
-		affects += "Л";
-	}
-
-	if (!character->IsNpc() && mount::IsOnHorse(character)) {
+	if (status.mounted)
+	{
 		affects += "В";
 	}
-
-	if (character->IsNpc()
-		&& IsCharmExpiring(character)) {
+	if (status.charm_expiring)
+	{
 		affects += "Т";
 	}
-
-	descriptor()->string_to_client_encoding(affects.c_str(), buffer);
-	member->add(std::make_shared<Variable>("AFFECTS", std::make_shared<StringValue>(buffer)));
+	ViewField(member, "AFFECTS", ViewText(descriptor(), affects));
+	GroupEffects(member, "BUFFS", status.buffs);
+	GroupEffects(member, "DEBUFFS", status.debuffs);
+	ViewField(member, "MOUNTED", status.mounted ? "1" : "0");
+	if (character->IsNpc())
+	{
+		ViewField(member, "CHARM_EXPIRING", status.charm_expiring ? "1" : "0");
+	}
+	else
+	{
+		ViewField(member, "SKIRMISHER", status.skirmisher ? "1" : "0");
+	}
 
 	const auto leader_value = leader ? "leader" : (character->IsNpc() ? "npc" : "pc");
 	member->add(std::make_shared<Variable>("ROLE", std::make_shared<StringValue>(leader_value)));
@@ -1703,6 +1713,47 @@ int GroupReporter::get_mem(const CharData *character) const {
 	return result;
 }
 
+void GroupReporter::append_members(const std::shared_ptr<ArrayValue>& members, CharData* viewer)
+{
+	auto* master = viewer->has_master() ? viewer->get_master() : viewer;
+	// За лидером могут по-прежнему следовать, когда он уже вышел из группы.
+	const bool leader_in_group = AFF_FLAGGED(master, EAffect::kGroup);
+	if (leader_in_group)
+	{
+		append_char(members, viewer, master, true);
+	}
+	// Чужих спутников показываем только тем, кто включил их в вывод команды «группа».
+	const bool show_others = viewer->IsFlagged(EPrf::kShowGroup);
+	const auto append_companion = [&](CharData* pet)
+	{
+		if (pet->IsFlagged(EMobFlag::kCompanion))
+		{
+			append_char(members, viewer, pet, false);
+		}
+	};
+	for (auto* follower : master->followers)
+	{
+		const bool grouped = AFF_FLAGGED(follower, EAffect::kGroup);
+		if (!grouped)
+		{
+			if (viewer == master || show_others)
+			{
+				append_companion(follower);
+			}
+			continue;
+		}
+		append_char(members, viewer, follower, false);
+		if (follower != viewer && !show_others)
+		{
+			continue;
+		}
+		for (auto* pet : follower->followers)
+		{
+			append_companion(pet);
+		}
+	}
+}
+
 void GroupReporter::get(Variable::shared_ptr &response) {
 	/*
 	format: array of tables of
@@ -1714,7 +1765,9 @@ void GroupReporter::get(Variable::shared_ptr &response) {
 	"MOVE" : <move_percent>;
 	"IS_HERE" : (1|0);
 	"MEM_TIME" : <mem_time>;
-	"AFFECTS" : affects;
+	"AFFECTS" : <буквы аффектов>;
+	"BUFFS", "DEBUFFS" : <списки видимых эффектов>;
+	"MOUNTED", "SKIRMISHER" (игрок), "CHARM_EXPIRING" (NPC) : (1|0);
 	"ROLE" : (leader/pc/npc);
 	"POSITION" : <position>
 	}
@@ -1729,29 +1782,7 @@ void GroupReporter::get(Variable::shared_ptr &response) {
 	// что в group::print_list_group ("Но вы же не член группы!"). Не в группе --
 	// отдаём пустой GROUP.
 	if (ch && AFF_FLAGGED(ch, EAffect::kGroup)) {
-		const auto master = ch->has_master() ? ch->get_master() : ch;
-		append_char(group_descriptor, ch, master, true);
-		for (auto *f : master->followers) {
-			if (!AFF_FLAGGED(f, EAffect::kGroup)
-				&& !(f->IsFlagged(EMobFlag::kCompanion))) {
-				continue;
-			}
-
-			append_char(group_descriptor, ch, f, false);
-
-			// followers of a ch
-			if (!AFF_FLAGGED(f, EAffect::kGroup)) {
-				continue;
-			}
-
-			for (auto *ff : f->followers) {
-				if (!(ff->IsFlagged(EMobFlag::kCompanion))) {
-					continue;
-				}
-
-				append_char(group_descriptor, ch, ff, false);
-			}
-		}
+		append_members(group_descriptor, ch);
 	}
 
 	response = std::make_shared<Variable>(constants::GROUP, group_descriptor);
