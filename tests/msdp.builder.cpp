@@ -14,6 +14,7 @@
 #include "gameplay/affects/affects_loader.h"
 #include "gameplay/core/experience.h"
 #include "gameplay/mechanics/damage.h"
+#include "gameplay/mechanics/groups.h"
 #include "gameplay/mechanics/mob_races.h"
 #include "gameplay/skills/skill_messages.h"
 #include "engine/network/msdp/msdp.h"
@@ -23,6 +24,7 @@
 #include "gameplay/affects/room_affect_messages.h"
 #include "utils/parser_wrapper.h"
 #include "utils/utf8.h"
+#include "utils/utils_string.h"
 #include "engine/db/global_objects.h"
 #include "engine/entities/char_data.h"
 #include "engine/network/telnet.h"
@@ -1903,6 +1905,246 @@ TEST_F(RoomView, CombatVisibilityChangesWithoutChangingFight)
 	descriptor.state = EConState::kGetName;
 	msdp::report(&descriptor, "COMBAT_STATE");
 	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+class MSDP_GroupStatus : public MSDP_Events
+{
+protected:
+	void SetUp() override
+	{
+		MSDP_Events::SetUp();
+		viewer->set_name("Leader");
+		viewer->set_max_hit(100);
+		viewer->set_hit(100);
+		viewer->set_max_move(100);
+		viewer->set_move(100);
+		AFF_FLAGS(viewer.get()).set(EAffect::kGroup);
+	}
+
+	void TearDown() override
+	{
+		viewer->equipment[EEquipPos::kLight] = nullptr;
+		npc->set_master(nullptr);
+		viewer->set_master(nullptr);
+		viewer->followers.clear();
+		viewer->affected.clear();
+		npc->affected.clear();
+		MSDP_Events::TearDown();
+	}
+
+	std::string Update()
+	{
+		descriptor.pending_output.clear();
+		descriptor.msdp_update_combat();
+		return descriptor.pending_output;
+	}
+
+	std::string Text(CharData* member)
+	{
+		descriptor.bufptr = 0;
+		descriptor.bufspace = kSmallBufsize - 1;
+		*descriptor.output = '\0';
+		group::print_one_line(viewer.get(), member, member == viewer.get(), 0);
+		return utils::RemoveColors(std::string(descriptor.output));
+	}
+};
+
+TEST_F(MSDP_GroupStatus, EmptyArraysFormationAndSubscription)
+{
+	const auto first = Command("REPORT", "GROUP");
+	EXPECT_NE(first.find("AFFECTS\2\1BUFFS\2\5\6\1DEBUFFS\2\5\6"), std::string::npos);
+	EXPECT_NE(first.find("MOUNTED\2" "0\1SKIRMISHER\2" "0"), std::string::npos);
+	EXPECT_EQ(first.find("CHARM_EXPIRING"), std::string::npos);
+	EXPECT_TRUE(Update().empty());
+	viewer->SetFlag(EPrf::kSkirmisher);
+	const auto formed = Text(viewer.get());
+	ASSERT_NE(formed.find("Да"), std::string::npos);
+	EXPECT_NE(formed.find("Да"), formed.rfind("Да"));
+	EXPECT_NE(Update().find("SKIRMISHER\2" "1"), std::string::npos);
+	EXPECT_TRUE(Update().empty());
+	EXPECT_NE(Command("SEND", "GROUP").find("SKIRMISHER\2" "1"), std::string::npos);
+	EXPECT_TRUE(Command("UNREPORT", "GROUP").empty());
+	viewer->UnsetFlag(EPrf::kSkirmisher);
+	EXPECT_TRUE(Update().empty());
+	EXPECT_NE(Command("REPORT", "GROUP").find("SKIRMISHER\2" "0"), std::string::npos);
+}
+
+TEST_F(MSDP_GroupStatus, DebuffsMatchTextAndClearWithoutExposingHiddenEffects)
+{
+	for (auto id : {EAffect::kHold, EAffect::kSleep, EAffect::kSilence, EAffect::kDeafness,
+		EAffect::kBlind, EAffect::kCurse, EAffect::kStopFight})
+	{
+		AFF_FLAGS(viewer.get()).set(id);
+	}
+	const auto fever = std::make_shared<Affect<EApply>>();
+	fever->affect_type = EAffect::kFever;
+	fever->duration = 45678;
+	fever->caster_id = 97531;
+	viewer->affected.push_back(fever);
+	const auto packet = Command("REPORT", "GROUP");
+	EXPECT_NE(packet.find("DEBUFFS\2\5\2HOLD\2SLEEP\2SILENCE\2DEAFNESS\2BLIND\2CURSE\2FEVER\2PARALYSIS\6"),
+		std::string::npos);
+	EXPECT_EQ(packet.find("45678"), std::string::npos);
+	EXPECT_EQ(packet.find("97531"), std::string::npos);
+	EXPECT_NE(Text(viewer.get()).find("ХСМГБПЛЖ"), std::string::npos);
+	AFF_FLAGS(viewer.get()).set(EAffect::kMagicStopFight);
+	AFF_FLAGS(viewer.get()).unset(EAffect::kStopFight);
+	EXPECT_TRUE(Update().empty());
+	fever->battleflag.set(kAfFailed);
+	EXPECT_NE(Update().find("\2CURSE\2PARALYSIS\6"), std::string::npos);
+	for (auto id : {EAffect::kHold, EAffect::kSleep, EAffect::kSilence, EAffect::kDeafness,
+		EAffect::kBlind, EAffect::kCurse, EAffect::kMagicStopFight})
+	{
+		AFF_FLAGS(viewer.get()).unset(id);
+	}
+	EXPECT_NE(Update().find("DEBUFFS\2\5\6"), std::string::npos);
+	AFF_FLAGS(viewer.get()).set(EAffect::kSneak);
+	EXPECT_TRUE(Update().empty());
+}
+
+TEST_F(MSDP_GroupStatus, BuffsKeepLetterOrderAndSanctuaryTakesPrecedence)
+{
+	for (auto id : {EAffect::kSanctuary, EAffect::kPrismaticAura, EAffect::kWaterBreath,
+		EAffect::kInvisible, EAffect::kSingleLight, EAffect::kFly, EAffect::kHorse})
+	{
+		AFF_FLAGS(viewer.get()).set(id);
+	}
+	AFF_FLAGS(npc.get()).set(EAffect::kHorse);
+	viewer->followers.push_back(npc.get());
+	npc->set_master(viewer.get());
+	const auto packet = Command("REPORT", "GROUP");
+	EXPECT_NE(packet.find("AFFECTS\2ОДНСЛВ\1BUFFS\2\5\2SANCTUARY\2WATER_BREATH\2INVISIBLE\2LIGHT\2FLY\6"),
+		std::string::npos);
+	EXPECT_NE(packet.find("MOUNTED\2" "1"), std::string::npos);
+	EXPECT_EQ(packet.find("PRISMATIC_AURA"), std::string::npos);
+	const auto riding = Text(viewer.get());
+	EXPECT_NE(riding.find("ОДНСЛВ"), std::string::npos);
+	EXPECT_NE(riding.find("Верхом"), std::string::npos);
+	viewer->SetEnemy(npc.get());
+	const auto fighting = Text(viewer.get());
+	viewer->SetEnemy(nullptr);
+	EXPECT_NE(fighting.find("Сражается"), std::string::npos);
+	EXPECT_EQ(fighting.find("Верхом"), std::string::npos);
+	AFF_FLAGS(viewer.get()).unset(EAffect::kSanctuary);
+	EXPECT_NE(Update().find("AFFECTS\2ПДНСЛВ\1BUFFS\2\5\2PRISMATIC_AURA"), std::string::npos);
+	viewer->followers.clear();
+	npc->set_master(nullptr);
+	EXPECT_NE(Update().find("MOUNTED\2" "0"), std::string::npos);
+}
+
+TEST_F(MSDP_GroupStatus, LightUsesSameSourcesAsTextAndDoesNotDiscloseFuel)
+{
+	auto lamp = std::make_shared<ObjData>(CObjectPrototype(6742));
+	lamp->set_type(EObjType::kLightSource);
+	lamp->SetValue(ObjVal::EValueKey::kBurnHours, 0);
+	viewer->equipment[EEquipPos::kLight] = lamp.get();
+	EXPECT_EQ(Command("REPORT", "GROUP").find("LIGHT"), std::string::npos);
+	lamp->SetValue(ObjVal::EValueKey::kBurnHours, 7);
+	EXPECT_NE(Update().find("AFFECTS\2С\1BUFFS\2\5\2LIGHT\6"), std::string::npos);
+	lamp->SetValue(ObjVal::EValueKey::kBurnHours, -1);
+	EXPECT_TRUE(Update().empty());
+	AFF_FLAGS(viewer.get()).set(EAffect::kHolyLight);
+	viewer->equipment[EEquipPos::kLight] = nullptr;
+	EXPECT_TRUE(Update().empty());
+	AFF_FLAGS(viewer.get()).unset(EAffect::kHolyLight);
+	EXPECT_NE(Update().find("BUFFS\2\5\6"), std::string::npos);
+}
+
+TEST_F(MSDP_GroupStatus, CompanionCharmWarnsOnlyAtTheTextThreshold)
+{
+	viewer->followers.push_back(npc.get());
+	npc->set_master(viewer.get());
+	npc->SetFlag(EMobFlag::kCompanion);
+	const auto bond = std::make_shared<Affect<EApply>>();
+	bond->battleflag.set(kAfCharmBond);
+	bond->duration = 2;
+	npc->affected.push_back(bond);
+	const auto initial = Command("REPORT", "GROUP");
+	EXPECT_NE(initial.find("CHARM_EXPIRING\2" "0"), std::string::npos);
+	EXPECT_EQ(Text(npc.get()).find("      Т "), std::string::npos);
+	bond->duration = 1;
+	const auto packet = Update();
+	EXPECT_NE(packet.find("CHARM_EXPIRING\2" "1"), std::string::npos);
+	EXPECT_NE(packet.find("AFFECTS\2Т\1BUFFS"), std::string::npos);
+	EXPECT_NE(Text(npc.get()).find("      Т "), std::string::npos);
+	bond->duration = 0;
+	EXPECT_TRUE(Update().empty());
+	npc->affected.clear();
+	EXPECT_NE(Update().find("CHARM_EXPIRING\2" "0"), std::string::npos);
+	viewer->followers.clear();
+	const auto dismissed = Update();
+	EXPECT_NE(dismissed.find("Leader"), std::string::npos);
+	EXPECT_EQ(dismissed.find("Wolf"), std::string::npos);
+}
+
+TEST_F(MSDP_GroupStatus, OtherMembersCompanionsRespectGroupDisplaySettings)
+{
+	auto ally = std::make_shared<CharData>();
+	ally->player_specials = std::make_shared<player_special_data>();
+	ally->in_room = viewer->in_room;
+	ally->set_name("Ally");
+	ally->set_master(viewer.get());
+	AFF_FLAGS(ally.get()).set(EAffect::kGroup);
+	viewer->followers.push_back(ally.get());
+	npc->set_master(ally.get());
+	ally->followers.push_back(npc.get());
+	npc->SetFlag(EMobFlag::kCompanion);
+	AFF_FLAGS(npc.get()).set(EAffect::kBlind);
+	const auto first = Command("REPORT", "GROUP");
+	EXPECT_NE(first.find("Ally"), std::string::npos);
+	EXPECT_EQ(first.find("Wolf"), std::string::npos);
+	EXPECT_EQ(first.find("BLIND"), std::string::npos);
+	viewer->SetFlag(EPrf::kShowGroup);
+	EXPECT_NE(Update().find("DEBUFFS\2\5\2BLIND\6"), std::string::npos);
+	npc->SetFlag(EMobFlag::kClone);
+	viewer->SetFlag(EPrf::kNoClones);
+	const auto hidden = Update();
+	EXPECT_NE(hidden.find("Ally"), std::string::npos);
+	EXPECT_EQ(hidden.find("Wolf"), std::string::npos);
+	npc->UnsetFlag(EMobFlag::kClone);
+	viewer->UnsetFlag(EPrf::kNoClones);
+	npc->UnsetFlag(EMobFlag::kCompanion);
+	EXPECT_TRUE(Update().empty());
+	ally->followers.clear();
+	ally->set_master(nullptr);
+	ally->in_room = kNowhere;
+}
+
+TEST_F(MSDP_GroupStatus, FollowerSeesOwnPetAndOnlyOptedInLeaderPets)
+{
+	auto leader = std::make_shared<CharData>();
+	leader->player_specials = std::make_shared<player_special_data>();
+	leader->in_room = viewer->in_room;
+	leader->set_name("Master");
+	AFF_FLAGS(leader.get()).set(EAffect::kGroup);
+	viewer->set_master(leader.get());
+	leader->followers.push_back(viewer.get());
+	viewer->followers.push_back(npc.get());
+	npc->set_master(viewer.get());
+	npc->SetFlag(EMobFlag::kCompanion);
+	EXPECT_NE(Command("REPORT", "GROUP").find("Wolf"), std::string::npos);
+	viewer->followers.clear();
+	npc->set_master(leader.get());
+	leader->followers.push_back(npc.get());
+	const auto hidden = Update();
+	EXPECT_NE(hidden.find("Master"), std::string::npos);
+	EXPECT_EQ(hidden.find("Wolf"), std::string::npos);
+	viewer->SetFlag(EPrf::kShowGroup);
+	EXPECT_NE(Update().find("Wolf"), std::string::npos);
+	npc->UnsetFlag(EMobFlag::kCompanion);
+	const auto dismissed = Update();
+	EXPECT_NE(dismissed.find("Master"), std::string::npos);
+	EXPECT_EQ(dismissed.find("Wolf"), std::string::npos);
+	leader->followers.remove(npc.get());
+	viewer->followers.push_back(npc.get());
+	npc->set_master(viewer.get());
+	EXPECT_TRUE(Update().empty());
+	AFF_FLAGS(leader.get()).unset(EAffect::kGroup);
+	const auto left = Update();
+	EXPECT_NE(left.find("Leader"), std::string::npos);
+	EXPECT_EQ(left.find("Master"), std::string::npos);
+	leader->followers.clear();
+	leader->in_room = kNowhere;
 }
 
 TEST_F(RoomView, GroupLinksOnlyVisibleFightersAndClearsAfterDisband)

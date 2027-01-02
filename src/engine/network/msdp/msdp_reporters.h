@@ -296,7 +296,7 @@ class GroupReporter : public DescriptorBasedReporter {
  private:
 	void append_char(const std::shared_ptr<ArrayValue> &group,
 					 const CharData *ch,
-					 const CharData *character,
+					 CharData* character,
 					 const bool leader);
 
 	int get_mem(const CharData *character) const;
