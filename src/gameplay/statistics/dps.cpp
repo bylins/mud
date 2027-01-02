@@ -512,12 +512,14 @@ void do_dmeter(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	const std::string arg = utils::ExtractFirstArgumentLower(argument, remains);
 	const std::string name = utils::ExtractFirstArgumentLower(remains, remains);
 
-	if (arg == "бой")
+	const bool show_fight = arg == "бой";
+	if (show_fight)
 	{
 		combat_log::PrintFight(ch);
 		return;
 	}
-	if (arg == "события")
+	const bool toggle_events = arg == "события";
+	if (toggle_events)
 	{
 		auto& enabled = ch->desc->combat_journal.show_events;
 		enabled = !enabled;

@@ -1814,6 +1814,7 @@ TEST_F(MSDP_Damage, HiddenActorsAndVictimsLoseTheirPreviouslyVisibleNumbers)
 TEST_F(MSDP_Damage, GroupCountsOnlyVisibleContributionsDuringViewersFight)
 {
 	DescriptorData ally;
+	ally.state = EConState::kPlaying;
 	ally.character = attacker;
 	attacker->desc = &ally;
 	viewer->set_name("Лидер");
@@ -1826,14 +1827,22 @@ TEST_F(MSDP_Damage, GroupCountsOnlyVisibleContributionsDuringViewersFight)
 	combat_log::DamageDone(attacker.get(), npc.get(), 20, 0, false);
 	viewer->set_hit(viewer->get_real_max_hit() - 7);
 	ApplySpellHeal(attacker.get(), viewer.get(), 30, 0);
+	// Лекарь участвует в чужом бою, но собственного боя у него ещё нет.
+	EXPECT_TRUE(ally.combat_journal.members.empty());
+	attacker->SetEnemy(npc.get());
+	combat_log::DamageDone(attacker.get(), npc.get(), 4, 0, false);
+	EXPECT_EQ(combat_log::MemberTotals(attacker.get(), attacker.get()).damage, 4u);
+	attacker->SetEnemy(nullptr);
+	combat_log::DamageDone(attacker.get(), npc.get(), 6, 0, false);
+	EXPECT_EQ(combat_log::MemberTotals(attacker.get(), attacker.get()).damage, 4u);
 	AFF_FLAGS(attacker.get()).set(EAffect::kInvisible);
 	combat_log::DamageDone(attacker.get(), npc.get(), 50, 0, false);
 	combat_log::PrintFight(viewer.get());
 	AFF_FLAGS(attacker.get()).unset(EAffect::kInvisible);
 	const auto packet = Command("SEND", "GROUP");
-	EXPECT_NE(packet.find("DAMAGE_DONE\2" "20\1HEAL_DONE\2" "7"), std::string::npos);
+	EXPECT_NE(packet.find("DAMAGE_DONE\2" "30\1HEAL_DONE\2" "7"), std::string::npos);
 	combat_log::PrintFight(viewer.get());
-	EXPECT_NE(std::string(descriptor.output).find("Воин — урон 20, лечение 7"), std::string::npos);
+	EXPECT_NE(std::string(descriptor.output).find("Воин — урон 30, лечение 7"), std::string::npos);
 	character_list.remove(attacker);
 	attacker->desc = nullptr;
 	attacker->set_master(nullptr);
@@ -1964,6 +1973,18 @@ TEST_F(MSDP_Damage, MeterIgnoresMobAndDisconnectedPlayer)
 	const auto meter = cmd_info[index].command_pointer;
 	meter(npc.get(), details, index, 0);
 	meter(attacker.get(), details, index, 0);
+	EXPECT_FALSE(descriptor.combat_journal.show_events);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+TEST_F(MSDP_Damage, UnknownMeterOptionListsCommandsWithoutEnablingDetails)
+{
+	char help[] = "дметр помощь";
+	command_interpreter(viewer.get(), help);
+	const std::string text(descriptor.output);
+	EXPECT_NE(text.find("дметр бой"), std::string::npos);
+	EXPECT_NE(text.find("дметр события"), std::string::npos);
+	EXPECT_NE(text.find("дметр очистить"), std::string::npos);
 	EXPECT_FALSE(descriptor.combat_journal.show_events);
 	EXPECT_TRUE(descriptor.pending_output.empty());
 }

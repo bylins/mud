@@ -72,7 +72,12 @@ void Count(const Result& result, bool heal)
 	for (auto* viewer : world[source->in_room]->people)
 	{
 		const bool playing = Playing(viewer);
-		if (!playing || !viewer->GetEnemy())
+		if (!playing)
+		{
+			continue;
+		}
+		const bool fighting = viewer->GetEnemy() != nullptr;
+		if (!fighting)
 		{
 			continue;
 		}
