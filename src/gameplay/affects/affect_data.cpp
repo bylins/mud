@@ -1,4 +1,5 @@
 #include "affect_data.h"
+#include "engine/network/msdp/msdp_reporters.h"
 #include "gameplay/affects/affect_messages.h"
 #include "gameplay/classes/mob_autobalance.h"
 #include "gameplay/abilities/talents_actions.h"   // issue.character-affect-triggers: kExpired trigger
@@ -878,9 +879,6 @@ void RemoveAffectFromCharAndRecalculate(CharData *ch, EAffect affect_type) {
 // Вешаем на персонажа аффекты надетой вещи, постоянные (-1) или с таймером. Помечаем их
 // kAfFromEquipment, в caster_id пишем id вещи: так мы снимем их вместе с вещью и не тронем
 // заклинанием. Пересчёта здесь нет, его делает надевание.
-// affect_to_char_no_recalc is defined further down in this TU; forward-declare it so
-// MaterializeEquipmentAffects below can add the pipeline-built nodes without recalculating per node.
-void affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af);
 
 void MaterializeEquipmentAffects(CharData *ch, ObjData *obj, bool announce) {
 	if (!ch || !obj) {
@@ -1538,8 +1536,10 @@ void ImposeAffect(CharData *ch, Affect<EApply> &af, bool add_dur, bool max_dur, 
 				} else if (max_mod) {
 					af.modifier = std::max(af.modifier, affect->modifier);
 				}
+				const auto previous = affect;
 				RemoveAffect(ch, it);
-				affect_to_char(ch, af);
+				const auto current = affect_to_char(ch, af);
+				msdp::KeepAffectId(ch, previous, current);
 				return;
 			} else {
 				++it;
@@ -1573,7 +1573,7 @@ static void AttachAffect(CharData *ch, const Affect<EApply>::shared_ptr &affecte
 
 /* Insert an affect_type in a char_data structure
    Automatically sets appropriate bits and apply's */
-void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag, bool recalc) {
+Affect<EApply>::shared_ptr affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag, bool recalc) {
 	Affect<EApply>::shared_ptr affected_alloc(new Affect<EApply>(af));
 	// issue.affect-migration Phase 2: effect behavior flags are sourced from affects.xml by
 	// affect_type; the caller only contributes the per-instance kAfFailed bit. Guarded on the table
@@ -1587,6 +1587,7 @@ void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &e
 		affected_alloc->battleflag = flags;
 	}
 	AttachAffect(ch, affected_alloc, recalc);
+	return affected_alloc;
 }
 
 void affect_to_char_with_own_flags(CharData *ch, const Affect<EApply> &af) {
@@ -1627,7 +1628,7 @@ void ImposeAffectWithOwnFlags(CharData *ch, const Affect<EApply> &af) {
 
 // Same as affect_to_char but without affect_total() recalculation.
 // Caller MUST call affect_total(ch) after all affects are applied.
-void affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af) {
+Affect<EApply>::shared_ptr affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af) {
 	Affect<EApply>::shared_ptr affected_alloc(new Affect<EApply>(af));
 	// issue.affect-migration Phase 2: effect behavior flags are sourced from affects.xml by
 	// affect_type; the caller only contributes the per-instance kAfFailed bit. Guarded on the table
@@ -1649,6 +1650,7 @@ void affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af) {
 
 	if (af.affect_type != EAffect::kUndefined)
 		affect_modify(ch, af.location, af.modifier, af.affect_type, true);
+	return affected_alloc;
 }
 
 // Same as ImposeAffect but without affect_total() recalculation.
@@ -1705,8 +1707,10 @@ void ImposeAffectNoRecalc(CharData *ch, Affect<EApply> &af, bool add_dur, bool m
 				} else if (max_mod) {
 					af.modifier = std::max(af.modifier, affect->modifier);
 				}
+				const auto previous = affect;
 				RemoveAffect(ch, it);
-				affect_to_char_no_recalc(ch, af);
+				const auto current = affect_to_char_no_recalc(ch, af);
+				msdp::KeepAffectId(ch, previous, current);
 				return;
 			} else {
 				++it;

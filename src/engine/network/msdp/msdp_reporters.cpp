@@ -5,6 +5,8 @@
 #include "engine/core/comm.h"
 #include "msdp_senders.h"
 #include "msdp_trade.h"
+#include "engine/ui/cmd/do_affects.h"
+#include <map>
 #include "engine/db/global_objects.h"
 #include <charconv>
 #include <chrono>
@@ -943,6 +945,158 @@ static void UpdateBags(DescriptorData *descriptor) {
 		sender.send(ContainerPacket(viewer, nullptr, id, "MISSING", std::make_shared<ArrayValue>(), ""));
 	}
 	ids.bags = std::move(current);
+}
+
+struct AffectSnapshot
+{
+	struct Entry
+	{
+		std::uint64_t id = 0;
+		VisibleAffect row;
+		bool seen = false;
+		bool changed = false;
+	};
+
+	using Key = std::weak_ptr<Affect<EApply>>;
+	std::map<Key, Entry, std::owner_less<Key>> rows;
+	std::weak_ptr<CharData> owner;
+	std::uint64_t next_id = 0;
+	std::uint64_t revision = 0;
+	int encoding = -1;
+};
+
+// При продлении движок иногда заменяет аффект. Для игрока это тот же эффект.
+void KeepAffectId(CharData* ch, const Affect<EApply>::shared_ptr& previous, const Affect<EApply>::shared_ptr& current)
+{
+	if (!ch->desc || !ch->desc->msdp_affects)
+	{
+		return;
+	}
+	auto& rows = ch->desc->msdp_affects->rows;
+	auto entry = rows.extract(previous);
+	if (!entry.empty())
+	{
+		entry.key() = current;
+		rows.insert(std::move(entry));
+	}
+}
+
+static ViewTable AffectFields(DescriptorData* d, const AffectSnapshot::Entry& entry)
+{
+	const auto& row = entry.row;
+	auto effect = std::make_shared<TableValue>();
+	ViewField(effect, "EFFECT_ID", std::to_string(entry.id));
+	ViewField(effect, "NAME", ViewText(d, row.name));
+	ViewField(effect, "STACKS", std::to_string(row.stacks));
+	if (!row.source.empty())
+	{
+		ViewField(effect, "SOURCE", ViewText(d, row.source));
+	}
+	if (!row.slot.empty())
+	{
+		ViewField(effect, "SLOT", ViewText(d, row.slot));
+	}
+	if (!row.stat.empty())
+	{
+		ViewField(effect, "STAT", row.stat);
+		ViewField(effect, "DELTA", std::to_string(row.delta));
+	}
+	ViewField(effect, "PERMANENT", row.hours < 0 ? "1" : "0");
+	if (row.hours >= 0)
+	{
+		ViewField(effect, "TIME_LEFT", row.hours == 0 ? "<1" : std::to_string(row.hours));
+		ViewField(effect, "TIME_UNIT", "MUD_HOUR");
+	}
+	return effect;
+}
+
+void SendAffects(DescriptorData* d, bool requested)
+{
+	auto* ch = d->character.get();
+	if (!d->msdp_enabled() || d->state != EConState::kPlaying || !ch || ch->desc != d
+		|| ch->IsNpc() || ch->in_room == kNowhere || ch->purged())
+	{
+		d->msdp_affects.reset();
+		return;
+	}
+	if (!d->msdp_affects)
+	{
+		d->msdp_affects = std::make_shared<AffectSnapshot>();
+	}
+	auto& snapshot = *d->msdp_affects;
+	const bool new_owner = snapshot.owner.lock() != d->character;
+	if (new_owner)
+	{
+		snapshot.rows.clear();
+		snapshot.owner = d->character;
+	}
+	const bool full = requested || new_owner || snapshot.encoding != d->keytable;
+	snapshot.encoding = d->keytable;
+	bool changed = new_owner;
+	for (const auto& affect : ch->affected)
+	{
+		auto& entry = snapshot.rows[affect];
+		entry.seen = true;
+		auto row = DescribeAffect(ch, affect);
+		entry.changed = entry.id == 0 || entry.row != row;
+		if (entry.changed)
+		{
+			if (entry.id == 0)
+			{
+				entry.id = ++snapshot.next_id;
+			}
+			entry.row = std::move(row);
+			changed = true;
+		}
+	}
+
+	std::vector<std::uint64_t> removed;
+	for (auto it = snapshot.rows.begin(); it != snapshot.rows.end();)
+	{
+		if (!it->second.seen)
+		{
+			removed.push_back(it->second.id);
+			it = snapshot.rows.erase(it);
+			changed = true;
+		}
+		else
+		{
+			it->second.seen = false;
+			++it;
+		}
+	}
+	if (changed)
+	{
+		++snapshot.revision;
+	}
+	else if (!full)
+	{
+		return;
+	}
+
+	auto view = std::make_shared<TableValue>();
+	ViewField(view, "REV", std::to_string(snapshot.revision));
+	ViewField(view, "FULL", full ? "1" : "0");
+	auto effects = std::make_shared<ArrayValue>();
+	for (const auto& affect : ch->affected)
+	{
+		const auto& entry = snapshot.rows.at(affect);
+		if (full || entry.changed)
+		{
+			effects->add(AffectFields(d, entry));
+		}
+	}
+	auto expired = std::make_shared<ArrayValue>();
+	if (!full)
+	{
+		for (const auto id : removed)
+		{
+			expired->add(std::make_shared<StringValue>(std::to_string(id)));
+		}
+	}
+	view->add(std::make_shared<Variable>("EFFECTS", effects));
+	view->add(std::make_shared<Variable>("REMOVED", expired));
+	ReportSender(d).send(std::make_shared<Notification>(constants::AFFECTS, view));
 }
 
 void UpdateItems(DescriptorData *descriptor) {

@@ -5,6 +5,7 @@
 */
 
 #include "magic_internal.h"
+#include "engine/network/msdp/msdp_reporters.h"
 
 #include "administration/privilege.h"
 #include "gameplay/fight/fight_stuff.h"
@@ -218,7 +219,9 @@ static void ApplyTalentAffect(CharData *victim, Affect<EApply> &af, int max_stac
 				}
 			}
 			RemoveAffect(victim, it);
-			break;
+			const auto current = affect_to_char(victim, af, extra_battleflag, false);
+			msdp::KeepAffectId(victim, existing, current);
+			return;
 		}
 	}
 	affect_to_char(victim, af, extra_battleflag, false);

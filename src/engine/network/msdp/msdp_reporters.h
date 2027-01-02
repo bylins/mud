@@ -2,6 +2,7 @@
 #define __MSDP_REPORTERS_HPP__
 
 #include "msdp_parser.h"
+#include "gameplay/affects/affect_data.h"
 
 #include <memory>
 
@@ -11,6 +12,8 @@ class CharData;        // to avoid inclusion of "char.hpp"
 
 namespace msdp {
 void UpdateItems(DescriptorData *descriptor);
+void SendAffects(DescriptorData* descriptor, bool requested);
+void KeepAffectId(CharData* ch, const Affect<EApply>::shared_ptr& previous, const Affect<EApply>::shared_ptr& current);
 Variable::shared_ptr CharacterView(DescriptorData *descriptor, const std::string &id);
 
 class AbstractReporter {

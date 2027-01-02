@@ -18,6 +18,7 @@ const std::string GOLD = "GOLD";
 const std::string LEVEL = "LEVEL";
 const std::string MAX_HIT = "MAX_HIT";
 const std::string MAX_MOVE = "MAX_MOVE";
+const std::string AFFECTS = "AFFECTS";
 const std::string STATE = "STATE";
 const std::string COMBAT_STATE = "COMBAT_STATE";
 const std::string GROUP = "GROUP";

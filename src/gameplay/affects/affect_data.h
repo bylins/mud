@@ -172,7 +172,7 @@ void affect_modify(CharData *ch, EApply loc, int mod, EAffect bitv, bool add);
 // issue #4005: per-instance пометки передаются типизированным набором (AffectFlags), а не словом:
 // флаги аффектов живут в четырёх плоскостях, и в 32-битное слово влезает только нулевая.
 // recalc = false: пересчёт не делается, вызывающий ОБЯЗАН позвать affect_total сам.
-void affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag = {}, bool recalc = true);
+Affect<EApply>::shared_ptr affect_to_char(CharData *ch, const Affect<EApply> &af, const AffectFlags &extra_battleflag = {}, bool recalc = true);
 // #3675: то же, но флаги экземпляра берутся как есть, без affects.xml. Для аффекта, флаги которого
 // заданы явно: dgaffect с параметром флагов и загрузка из сейва, где флаги записаны (поле '@').
 void affect_to_char_with_own_flags(CharData *ch, const Affect<EApply> &af);
@@ -188,7 +188,7 @@ void ImposeAffectWithOwnFlags(CharData *ch, const Affect<EApply> &af);
 // свойств аффекта -- те приходят из affects.xml по affect_type. Возвращает их подмножество из
 // набора, принесённого вызывающим. Перечень: kAfFailed, kAfCharmBond, kAfFromEquipment, kAfFromSet.
 [[nodiscard]] AffectFlags PerInstanceAffectFlags(const AffectFlags &caller_flags);
-void affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af);   // caller MUST affect_total after
+Affect<EApply>::shared_ptr affect_to_char_no_recalc(CharData *ch, const Affect<EApply> &af);   // caller MUST affect_total after
 class ObjData;
 // issue.equipment-affects-improve: materialize a worn item's timer-bearing equipment affects as
 // real Affects (kAfFromEquipment, caster_id = item id); and strip an item's materialized affects.
