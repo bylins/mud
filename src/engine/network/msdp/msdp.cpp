@@ -75,6 +75,7 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 		std::make_shared<StringValue>(constants::LEVEL),
 		std::make_shared<StringValue>(constants::MAX_HIT),
 		std::make_shared<StringValue>(constants::MAX_MOVE),
+		std::make_shared<StringValue>(constants::AFFECTS),
 		std::make_shared<StringValue>(constants::STATE),
 		std::make_shared<StringValue>(constants::COMBAT_STATE),
 		std::make_shared<StringValue>(constants::GROUP),
@@ -315,6 +316,11 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 	}
 	if (name == constants::GAME_EVENT || name == constants::COMBAT_EVENT
 		|| name == constants::PAYMENT_EVENT || name == constants::REWARD_EVENT) {
+		return;
+	}
+	if (name == constants::AFFECTS)
+	{
+		d->msdp_update_affects(true);
 		return;
 	}
 	ReportSender sender(d);

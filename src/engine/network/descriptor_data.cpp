@@ -154,6 +154,7 @@ void DescriptorData::msdp_support(bool on) {
 	m_msdp_support = on;
 	msdp_last_combat.clear();
 	msdp_last_group.clear();
+	msdp_affects.reset();
 	msdp_trade = {};
 	msdp_view_ids.reset();
 	msdp_room.delivered = 0;
@@ -168,6 +169,10 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 		msdp_update_room_view();
 	} else if (name == msdp::constants::INVENTORY_VIEW || name == msdp::constants::CONTAINER_VIEW) {
 		msdp_update_items();
+	}
+	else if (name == msdp::constants::AFFECTS)
+	{
+		msdp_update_affects(first);
 	}
 	else if (name == msdp::constants::COMBAT_STATE || name == msdp::constants::GROUP)
 	{
@@ -185,6 +190,10 @@ void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	{
 		msdp_last_group.clear();
 	}
+	if (name == msdp::constants::AFFECTS)
+	{
+		msdp_affects.reset();
+	}
 	if (name == msdp::constants::INVENTORY_VIEW) {
 		msdp_view_ids.inventory.clear();
 	}
@@ -201,6 +210,14 @@ void DescriptorData::msdp_remove_report_variable(const std::string &name) {
 	}
 	if (name == msdp::constants::ROOM_VIEW) {
 		msdp_room.delivered = 0;
+	}
+}
+
+void DescriptorData::msdp_update_affects(bool requested)
+{
+	if (requested || msdp_subscribed(msdp::constants::AFFECTS))
+	{
+		msdp::SendAffects(this, requested);
 	}
 }
 

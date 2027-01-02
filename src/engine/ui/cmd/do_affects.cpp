@@ -2,6 +2,9 @@
 // Created by Sventovit on 07.09.2024.
 //
 
+#include "do_affects.h"
+#include "gameplay/core/constants.h"
+#include "gameplay/mechanics/sight.h"
 #include <fmt/format.h>
 #include "engine/entities/char_data.h"
 #include "gameplay/affects/affect_messages.h"
@@ -13,6 +16,7 @@
 #include "gameplay/affects/affect_data.h"
 
 #include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -24,24 +28,57 @@ namespace {
 // remaining-time label. Factored out so the squashed (mortal) and full (immortal / "аффекты все")
 // renderers agree on the arithmetic.
 int AffectDisplayMod(const Affect<EApply>::shared_ptr &aff) {
-	// Pulse-decayed affects count down in ~1/25.5s pulses; convert to the tick scale used below.
-	if (aff->battleflag == AffectFlags{kAfPulsedec}) {
+	// У одного аффекта могут быть и другие флаги. Постоянный срок оставляем без пересчёта.
+	if (aff->duration >= 0 && aff->battleflag.get(kAfPulsedec)) {
 		return aff->duration / 51;
 	}
 	return aff->duration;
 }
 
-std::string FormatAffectDuration(int mod) {
-	// A permanent affect (mod < 0) reads as unlimited, not "less than an hour".
-	if (mod < 0) {
+// Ноль означает «менее часа». До следующего видимого часа точный остаток не показываем.
+int VisibleHours(int mod)
+{
+	if (mod < 0)
+	{
+		return -1;
+	}
+	const int hours = static_cast<int>((static_cast<long long>(mod) + 1) / kSecsPerMudHour);
+	return hours > 0 ? hours + 1 : 0;
+}
+
+std::string FormatAffectDuration(int hours)
+{
+	if (hours < 0)
+	{
 		return "(постоянно)";
 	}
-	const int hours = (mod + 1) / kSecsPerMudHour;
-	if (hours > 0) {
-		return fmt::format("({} {})", hours + 1, grammar::GetDeclensionInNumber(hours + 1, grammar::EWhat::kHour));
+	if (hours > 0)
+	{
+		return fmt::format("({} {})", hours, grammar::GetDeclensionInNumber(hours, grammar::EWhat::kHour));
 	}
 	return "(менее часа)";
 }
+
+// У некоторых аффектов в modifier хранятся флаги или служебные числа.
+const std::map<EApply, std::string> kVisibleStats = {
+	{EApply::kStr, "STR"}, {EApply::kDex, "DEX"}, {EApply::kInt, "INT"},
+	{EApply::kWis, "WIS"}, {EApply::kCon, "CON"}, {EApply::kCha, "CHA"},
+	{EApply::kHp, "MAX_HIT"}, {EApply::kMove, "MAX_MOVE"}, {EApply::kManaRegen, "MANA_REGEN"},
+	{EApply::kHpRegen, "HIT_REGEN"}, {EApply::kMoveRegen, "MOVE_REGEN"},
+	{EApply::kAc, "AC"}, {EApply::kArmour, "ARMOUR"}, {EApply::kHitroll, "HITROLL"},
+	{EApply::kDamroll, "DAMROLL"}, {EApply::kCastSuccess, "CAST_SUCCESS"},
+	{EApply::kLuck, "LUCK"}, {EApply::kInitiative, "INITIATIVE"}, {EApply::kAbsorbe, "ABSORB"},
+	{EApply::kSavingWill, "SAVE_WILL"}, {EApply::kSavingCritical, "SAVE_CRITICAL"},
+	{EApply::kSavingStability, "SAVE_STABILITY"}, {EApply::kSavingReflex, "SAVE_REFLEX"},
+	{EApply::kResistFire, "RESIST_FIRE"}, {EApply::kResistAir, "RESIST_AIR"},
+	{EApply::kResistWater, "RESIST_WATER"}, {EApply::kResistEarth, "RESIST_EARTH"},
+	{EApply::kResistDark, "RESIST_DARK"}, {EApply::kResistVitality, "RESIST_VITALITY"},
+	{EApply::kResistMind, "RESIST_MIND"}, {EApply::kResistImmunity, "RESIST_IMMUNITY"},
+	{EApply::kMagicResist, "MAGIC_RESIST"}, {EApply::kAffectResist, "AFFECT_RESIST"},
+	{EApply::kPhysicResist, "PHYSICAL_RESIST"}, {EApply::kHealEfficiency, "HEAL_EFFICIENCY"},
+	{EApply::kPhysicDamagePercent, "PHYSICAL_DAMAGE_PERCENT"},
+	{EApply::kMagicDamagePercent, "MAGIC_DAMAGE_PERCENT"}, {EApply::kExpPercent, "EXP_PERCENT"}
+};
 
 // issue.affects-squash: one displayed row, aggregating every affect that renders under the same name.
 struct SquashRow {
@@ -53,6 +90,55 @@ struct SquashRow {
 };
 
 }  // namespace
+
+VisibleAffect DescribeAffect(CharData* ch, const Affect<EApply>::shared_ptr& affect)
+{
+	VisibleAffect row;
+	row.name = affects::AffectMsg(affect->affect_type, affects::EAffectMsgType::kShortDesc);
+	row.hours = VisibleHours(AffectDisplayMod(affect));
+	row.stacks = std::max(1, affect->stacks);
+	if (affect->affect_type == EAffect::kUndefined)
+	{
+		return row;
+	}
+	const auto stat = kVisibleStats.find(affect->location);
+	if (stat != kVisibleStats.end() && affect->modifier != 0)
+	{
+		row.stat = stat->second;
+		row.delta = affect->modifier;
+	}
+	if (affect->caster_id == 0)
+	{
+		return row;
+	}
+	// Для аффекта с вещи caster_id указывает на вещь, даже если такой же номер есть у игрока.
+	if (affect->battleflag.get(kAfFromEquipment))
+	{
+		for (int slot = EEquipPos::kFirstEquipPos; slot < EEquipPos::kNumEquipPos; ++slot)
+		{
+			const auto* item = GET_EQ(ch, slot);
+			if (item && item->get_uid() == affect->caster_id && sight::CanSeeObj(ch, item))
+			{
+				if (affect->battleflag.get(kAfFromSet))
+				{
+					row.source = "комплект";
+				}
+				else
+				{
+					row.source = item->get_short_description();
+					row.slot = where[slot];
+					utils::Trim(row.slot);
+				}
+				break;
+			}
+		}
+	}
+	else if (affect->caster_id == ch->get_uid())
+	{
+		row.source = "вы";
+	}
+	return row;
+}
 
 void do_affects(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
@@ -117,7 +203,7 @@ void do_affects(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			std::string line = fmt::format("{}&C{:<21} {:<12}&w",
 										   (!r.name.empty() && r.name[0] == '!') ? "Состояние  : " : "Заклинание : ",
 										   r.name,
-										   FormatAffectDuration(r.permanent ? -1 : r.best_mod));
+										   FormatAffectDuration(VisibleHours(r.permanent ? -1 : r.best_mod)));
 			if (r.count > 1) {
 				line += fmt::format(" [x{}]", r.count);
 			}
@@ -125,7 +211,7 @@ void do_affects(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 			// row, so "(постоянно) [x2]" told the player neither whether the spell was cast at all,
 			// nor how long it had left. Show the timed remainder next to the permanent label.
 			if (r.permanent && r.has_timed) {
-				line += fmt::format(" временный {}", FormatAffectDuration(r.best_mod));
+				line += fmt::format(" временный {}", FormatAffectDuration(VisibleHours(r.best_mod)));
 			}
 			line += "\r\n";
 			SendMsgToChar(line.c_str(), ch);
@@ -138,10 +224,9 @@ void do_affects(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 	for (auto affect_i = ch->affected.begin(); affect_i != ch->affected.end(); ++affect_i) {
 		const auto aff = *affect_i;
 
-		// issue.affect-migration: name the affect by its own identity (affect_type kShortDesc);
-		// fall back to the casting spell's name for affects not yet migrated off Affect::type.
-		const std::string sp_name = affects::AffectMsg(aff->affect_type, affects::EAffectMsgType::kShortDesc);
-		const std::string duration = FormatAffectDuration(AffectDisplayMod(aff));
+		const auto row = DescribeAffect(ch, aff);
+		const auto& sp_name = row.name;
+		const auto duration = FormatAffectDuration(row.hours);
 		// Ширина колонок -- в символах: fmt для корректного UTF-8 меряет её в кодовых
 		// точках, printf мерил бы в байтах (issue #3681).
 		std::string line = fmt::format("{}&C{:<21} {:<12}&w ",
@@ -160,9 +245,17 @@ void do_affects(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 				line += fmt::format("&R{}&w", sp_name);
 			}
 		}
-		// Stack count (issue.affect-stacks): show [xN] for a multi-stack affect.
-		if (aff->stacks > 1) {
-			line += fmt::format(" [x{}]", aff->stacks);
+		if (!immortal && !row.stat.empty())
+		{
+			line += fmt::format("{} {:+d}", apply_types[aff->location], row.delta);
+		}
+		if (!row.source.empty())
+		{
+			line += fmt::format(" [источник {}{}]", row.slot.empty() ? "" : row.slot + " ", row.source);
+		}
+		if (row.stacks > 1)
+		{
+			line += fmt::format(" [x{}]", row.stacks);
 		}
 		// Potency for immortals / testers: the cast-roll strength (dice+skill+stat)
 		// recorded on the affect at impose time; drives the dispel comparison in

@@ -31,6 +31,10 @@ namespace NamedStuff {
 namespace vedun {
 	struct Session;
 }
+namespace msdp
+{
+	struct AffectSnapshot;
+}
 namespace MapSystem {
 	struct Options;
 }
@@ -134,6 +138,8 @@ struct DescriptorData {
 		std::uint64_t delivered{};
 	};
 	mutable RoomSnapshot msdp_room;
+	std::shared_ptr<msdp::AffectSnapshot> msdp_affects;
+	void msdp_update_affects(bool requested = false);
 	std::uint64_t msdp_event_id{};
 	std::uint64_t msdp_event_seq{};
 	msdp::TradeViews msdp_trade;
