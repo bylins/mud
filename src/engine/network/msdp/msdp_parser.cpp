@@ -4,7 +4,10 @@
 #include "engine/network/telnet.h"
 #include "utils/logger.h"
 
+#include <algorithm>
+#include <array>
 #include <cstdarg>
+#include <string_view>
 
 namespace msdp {
 bool debug_flag = false;
@@ -319,6 +322,50 @@ size_t parse_variable(const char *buffer, const size_t length, Variable::shared_
 	result.reset(new Variable(name, value));
 
 	return MSDP_VAR_LENGTH + value_length + (name_end - buffer);
+}
+
+size_t ParseCommands(const char* buffer, size_t length, std::list<parsed_request_t>& commands)
+{
+	// Сначала собираем весь пакет. Если он оборвался, подписки останутся прежними.
+	size_t used = 0;
+	for (;;)
+	{
+		parsed_request_t command;
+		const auto size = parse_variable(buffer + used, length - used, command);
+		if (!size)
+		{
+			return 0;
+		}
+		commands.push_back(command);
+		used += size;
+
+		// В MSDP после одного имени команды могут идти несколько значений подряд.
+		while (used < length && buffer[used] == MSDP_VAL)
+		{
+			static const std::array<std::string_view, 5> lists{"REPORT", "UNREPORT", "SEND", "LIST", "RESET"};
+			const bool accepts_list = std::find(lists.begin(), lists.end(), command->name()) != lists.end();
+			if (!accepts_list)
+			{
+				return 0;
+			}
+			Value::shared_ptr value;
+			const auto bytes = parse_value(buffer + used, length - used, value);
+			if (!bytes)
+			{
+				return 0;
+			}
+			commands.push_back(std::make_shared<Variable>(command->name(), value));
+			used += 1 + bytes;
+		}
+		if (length - used < TAIL_LENGTH)
+		{
+			return 0;
+		}
+		if (buffer[used] == char(IAC))
+		{
+			return buffer[used + 1] == char(SE) ? used + TAIL_LENGTH : 0;
+		}
+	}
 }
 
 bool parse_request(const char *buffer,

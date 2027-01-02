@@ -207,6 +207,11 @@ void DescriptorData::msdp_add_report_variable(const std::string &name) {
 	{
 		msdp_update_combat();
 	}
+	else if (first && msdp_subscribed(name))
+	{
+		// Обычным переменным при первой подписке нужен текущий снимок.
+		msdp::report(this, name);
+	}
 }
 
 void DescriptorData::msdp_remove_report_variable(const std::string &name) {

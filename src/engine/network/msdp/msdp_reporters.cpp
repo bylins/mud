@@ -1689,11 +1689,6 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 		return;
 	}
 	const auto member = std::make_shared<TableValue>();
-	const auto member_id = RoomCharacterId(descriptor(), character);
-	const bool shows_target = !member_id.empty() && (character == ch || character->GetPosition() == EPosition::kFight);
-	ViewField(member, "MEMBER_ID", member_id);
-	ViewField(member, "TARGET_ID", shows_target ? RoomCharacterId(descriptor(), character->GetEnemy()) : "");
-
 	char buffer[kMaxInputLength] = {0};
 	descriptor()->string_to_client_encoding(GET_NAME(character), buffer);
 	member->add(std::make_shared<Variable>("NAME",
@@ -1701,13 +1696,6 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 	const auto hp_percents =
 		std::to_string(posi_value(character->get_hit(), character->get_real_max_hit()) * 10);    // *10 to show percents
 	member->add(std::make_shared<Variable>("HEALTH", std::make_shared<StringValue>(hp_percents)));
-
-	const auto fight = ch->GetFightId();
-	const bool visible = character == ch || !member_id.empty();
-	const auto totals = visible ? combat_log::MemberTotals(ch, character) : combat_log::Totals{};
-	ViewField(member, "FIGHT_ID", fight ? std::to_string(fight) : "");
-	ViewField(member, "DAMAGE_DONE", std::to_string(totals.damage));
-	ViewField(member, "HEAL_DONE", std::to_string(totals.healing));
 
 	const auto move_percents =
 		std::to_string(posi_value(character->get_move(), character->get_real_max_move()) * 10);// *10 to show percents
@@ -1738,6 +1726,27 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 		affects += "Т";
 	}
 	ViewField(member, "AFFECTS", ViewText(descriptor(), affects));
+	const auto leader_value = leader ? "leader" : (character->IsNpc() ? "npc" : "pc");
+	member->add(std::make_shared<Variable>("ROLE", std::make_shared<StringValue>(leader_value)));
+
+	char position[kMaxInputLength];
+	sprinttype(static_cast<int>(character->GetPosition()), position_types, position);
+	descriptor()->string_to_client_encoding(position, buffer);
+	member->add(std::make_shared<Variable>("POSITION", std::make_shared<StringValue>(buffer)));
+
+	// Старые клиенты читают первые восемь полей по порядку. Расширения идут после POSITION.
+	const auto member_id = RoomCharacterId(descriptor(), character);
+	const bool shows_target = !member_id.empty() && (character == ch || character->GetPosition() == EPosition::kFight);
+	ViewField(member, "MEMBER_ID", member_id);
+	ViewField(member, "TARGET_ID", shows_target ? RoomCharacterId(descriptor(), character->GetEnemy()) : "");
+
+	const auto fight = ch->GetFightId();
+	const bool visible = character == ch || !member_id.empty();
+	const auto totals = visible ? combat_log::MemberTotals(ch, character) : combat_log::Totals{};
+	ViewField(member, "FIGHT_ID", fight ? std::to_string(fight) : "");
+	ViewField(member, "DAMAGE_DONE", std::to_string(totals.damage));
+	ViewField(member, "HEAL_DONE", std::to_string(totals.healing));
+
 	GroupEffects(member, "BUFFS", status.buffs);
 	GroupEffects(member, "DEBUFFS", status.debuffs);
 	ViewField(member, "MOUNTED", status.mounted ? "1" : "0");
@@ -1749,14 +1758,6 @@ void GroupReporter::append_char(const std::shared_ptr<ArrayValue> &group,
 	{
 		ViewField(member, "SKIRMISHER", status.skirmisher ? "1" : "0");
 	}
-
-	const auto leader_value = leader ? "leader" : (character->IsNpc() ? "npc" : "pc");
-	member->add(std::make_shared<Variable>("ROLE", std::make_shared<StringValue>(leader_value)));
-
-	char position[kMaxInputLength];
-	sprinttype(static_cast<int>(character->GetPosition()), position_types, position);
-	descriptor()->string_to_client_encoding(position, buffer);
-	member->add(std::make_shared<Variable>("POSITION", std::make_shared<StringValue>(buffer)));
 
 	group->add(member);
 }
@@ -1828,18 +1829,19 @@ void GroupReporter::get(Variable::shared_ptr &response) {
 	/*
 	format: array of tables of
 	{
-	"MEMBER_ID" : <номер участника в комнате>;
-	"TARGET_ID" : <номер видимой цели>;
 	"NAME" : <name>;
 	"HEALTH" : <hit_percent>;
 	"MOVE" : <move_percent>;
 	"IS_HERE" : (1|0);
 	"MEM_TIME" : <mem_time>;
 	"AFFECTS" : <буквы аффектов>;
+	"ROLE" : (leader/pc/npc);
+	"POSITION" : <position>;
+	"MEMBER_ID" : <номер участника в комнате>;
+	"TARGET_ID" : <номер видимой цели>;
+	"FIGHT_ID", "DAMAGE_DONE", "HEAL_DONE" : <бой, нанесённый урон и лечение>;
 	"BUFFS", "DEBUFFS" : <списки видимых эффектов>;
 	"MOUNTED", "SKIRMISHER" (игрок), "CHARM_EXPIRING" (NPC) : (1|0);
-	"ROLE" : (leader/pc/npc);
-	"POSITION" : <position>
 	}
 	*/
 	RoomDarknessScope darkness;

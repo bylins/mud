@@ -2035,6 +2035,146 @@ TEST_F(MSDP_Damage, TextDetailsAlsoWorkWithoutMsdp)
 	EXPECT_FALSE(descriptor.combat_journal.show_events);
 }
 
+TEST_F(MSDP_ZoneEvents, TinTinListsDistinguishAvailableActiveAndSendable)
+{
+	const auto lists = Command("LIST", "LISTS\2COMMANDS\2CONFIGURABLE_VARIABLES");
+	EXPECT_NE(lists.find("\1LISTS\2\5\2COMMANDS\2LISTS\2CONFIGURABLE_VARIABLES"
+		"\2REPORTABLE_VARIABLES\2REPORTED_VARIABLES\2SENDABLE_VARIABLES\6"), std::string::npos);
+	EXPECT_NE(lists.find("\2RESET\6"), std::string::npos);
+	EXPECT_NE(lists.find("\1CONFIGURABLE_VARIABLES\2\5\6"), std::string::npos);
+	const auto available = Command("LIST", "REPORTABLE_VARIABLES");
+	const auto sendable = Command("LIST", "SENDABLE_VARIABLES");
+	EXPECT_NE(sendable.find("\1SENDABLE_VARIABLES\2\5\2ROOM\2"), std::string::npos);
+	EXPECT_NE(sendable.find("\2GROUP\2"), std::string::npos);
+	EXPECT_NE(sendable.find("\2ROOM_VIEW\2"), std::string::npos);
+	EXPECT_EQ(sendable.find("ROOM_EVENT"), std::string::npos);
+	EXPECT_EQ(sendable.find("TRADE_VIEW"), std::string::npos);
+	const auto empty = Command("LIST", "REPORTED_VARIABLES");
+	EXPECT_NE(empty.find("\1REPORTED_VARIABLES\2\5\6"), std::string::npos);
+	const auto first = Command("REPORT", "GROUP\2ROOM");
+	EXPECT_NE(first.find("\1ROOM\2\3"), std::string::npos);
+	EXPECT_NE(first.find("\1GROUP\2\5"), std::string::npos);
+	EXPECT_EQ(first.find("ROOM_VIEW"), std::string::npos);
+	EXPECT_TRUE(Command("REPORT", "ROOM\2UNKNOWN\2CHARACTER_VIEW").empty());
+	EXPECT_FALSE(descriptor.msdp_need_report("UNKNOWN"));
+	EXPECT_FALSE(descriptor.msdp_need_report("CHARACTER_VIEW"));
+	EXPECT_EQ(available, Command("LIST", "REPORTABLE_VARIABLES"));
+	const auto active = Command("LIST", "REPORTED_VARIABLES");
+	EXPECT_NE(active.find("\1REPORTED_VARIABLES\2\5\2ROOM\2GROUP\6"), std::string::npos);
+	EXPECT_TRUE(Command("UNREPORT", "GROUP\2ROOM").empty());
+	EXPECT_EQ(empty, Command("LIST", "REPORTED_VARIABLES"));
+	EXPECT_EQ(first, Command("SEND", "GROUP\2ROOM"));
+	EXPECT_EQ(empty, Command("LIST", "REPORTED_VARIABLES"));
+}
+
+TEST_F(MSDP_ZoneEvents, TinTinCommandsRunInOrderAndResetOnlySubscriptions)
+{
+	for (const auto* list : {"REPORTABLE_VARIABLES", "REPORTED_VARIABLES"})
+	{
+		const auto output = Command("REPORT", "ROOM_EVENT\1REPORT\2GROUP\1LIST\2REPORTED_VARIABLES");
+		EXPECT_NE(output.find("\1REPORTED_VARIABLES\2\5\2GROUP\2ROOM_EVENT\6"), std::string::npos);
+		EXPECT_FALSE(descriptor.msdp_last_group.empty());
+		EXPECT_TRUE(Command("RESET", "CONFIGURABLE_VARIABLES").empty());
+		EXPECT_TRUE(descriptor.msdp_subscribed("ROOM_EVENT"));
+		EXPECT_TRUE(Command("RESET", list).empty());
+		EXPECT_FALSE(descriptor.msdp_subscribed("ROOM_EVENT"));
+		EXPECT_FALSE(descriptor.msdp_subscribed("GROUP"));
+		EXPECT_TRUE(descriptor.msdp_last_group.empty());
+	}
+	EXPECT_TRUE(Command("LIST", "UNKNOWN").empty());
+	EXPECT_TRUE(Command("REPORT", "\3\1REPORT\2ROOM\4").empty());
+	EXPECT_FALSE(descriptor.msdp_subscribed("ROOM"));
+}
+
+TEST_F(MSDP_ZoneEvents, TinTinOneShotViewDoesNotChangeRoomAndGroupSubscriptions)
+{
+	Command("REPORT", "ROOM\2GROUP");
+	const auto view = Command("SEND", "ROOM_VIEW");
+	EXPECT_NE(view.find("\1ROOM_VIEW\2\3"), std::string::npos);
+	EXPECT_FALSE(descriptor.msdp_need_report("ROOM_VIEW"));
+	const auto active = Command("LIST", "REPORTED_VARIABLES");
+	EXPECT_NE(active.find("\1REPORTED_VARIABLES\2\5\2ROOM\2GROUP\6"), std::string::npos);
+	descriptor.pending_output.clear();
+	descriptor.msdp_update_room_view();
+	descriptor.msdp_report("ROOM");
+	EXPECT_NE(descriptor.pending_output.find("\1ROOM\2\3"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("ROOM_VIEW"), std::string::npos);
+}
+
+TEST_F(MSDP_ZoneEvents, TinTinOnlyRegistersValidSubscriptionsBeforePlay)
+{
+	descriptor.state = EConState::kGetName;
+	EXPECT_TRUE(Command("REPORT", "ROOM").empty());
+	EXPECT_TRUE(descriptor.msdp_need_report("ROOM"));
+	EXPECT_FALSE(descriptor.msdp_subscribed("ROOM"));
+	EXPECT_TRUE(Command("UNKNOWN", "GROUP").empty());
+	EXPECT_FALSE(descriptor.msdp_need_report("GROUP"));
+	EXPECT_TRUE(Command("SEND", "CHARACTER_VIEW").empty());
+	descriptor.state = EConState::kPlaying;
+	descriptor.msdp_report("ROOM");
+	EXPECT_NE(descriptor.pending_output.find("\1ROOM\2\3"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("ROOM_VIEW"), std::string::npos);
+	const auto lists = Command("LIST", "LISTS\2COMMANDS");
+	EXPECT_NE(lists.find("\1LISTS\2\5"), std::string::npos);
+	EXPECT_NE(lists.find("\1COMMANDS\2\5"), std::string::npos);
+}
+
+TEST_F(MSDP_ZoneEvents, TinTinIncompleteFrameDoesNotApplyPartialSubscriptions)
+{
+	std::string wire{char(IAC), char(SB), msdp::constants::TELOPT_MSDP};
+	wire += "\1REPORT\2ROOM\2GROUP";
+	for (const auto* tail : {"", "\xff", "\xff\xff", "\xff\xfd", "\1BAD\xff\xf0", "\2\5\2ID",
+							 "\1CHARACTER_VIEW\2x\2y\xff\xf0", "\4\xff\xf0"})
+	{
+		const auto broken = wire + tail;
+		EXPECT_EQ(msdp::handle_conversation(&descriptor, broken.data(), broken.size()), 0u);
+		EXPECT_FALSE(descriptor.msdp_subscribed("ROOM"));
+		EXPECT_FALSE(descriptor.msdp_subscribed("GROUP"));
+		EXPECT_TRUE(descriptor.pending_output.empty());
+	}
+	wire += "\xff\xf0";
+	const auto both = wire + wire;
+	EXPECT_EQ(msdp::handle_conversation(&descriptor, both.data(), both.size()), wire.size());
+	EXPECT_TRUE(descriptor.msdp_subscribed("ROOM"));
+	EXPECT_TRUE(descriptor.msdp_subscribed("GROUP"));
+}
+
+TEST_F(MSDP_ZoneEvents, LegacyVariablePositionsSurviveNewReports)
+{
+	const auto list = Command("LIST", "REPORTABLE_VARIABLES");
+	const std::string legacy = "\1REPORTABLE_VARIABLES\2\5"
+		"\2ROOM\2EXPERIENCE\2GOLD\2LEVEL\2MAX_HIT\2MAX_MOVE\2STATE\2GROUP"
+		"\2HEALTH\2HEALTH_MAX\2MOVEMENT\2MOVEMENT_MAX\2MANA\2MANA_MAX"
+		"\2CHARACTER_NAME\2SERVER_ID\2SERVER_TIME\2WORLD_TIME\2ALIGNMENT\2EXPERIENCE_TNL"
+		"\2OPPONENT_NAME\2OPPONENT_LEVEL\2OPPONENT_HEALTH\2OPPONENT_HEALTH_MAX\2";
+	EXPECT_NE(list.find(legacy), std::string::npos);
+	EXPECT_NE(list.find("\2ROOM_VIEW\2"), std::string::npos);
+	EXPECT_EQ(list.find("\2ROOM_VIEW\2"), list.rfind("\2ROOM_VIEW\2"));
+	EXPECT_FALSE(descriptor.msdp_subscribed("ROOM_VIEW"));
+}
+
+TEST_F(MSDP_ZoneEvents, LegacyRoomAndGroupDoNotSubscribeToRoomView)
+{
+	Command("REPORT", "ROOM");
+	const auto group = Command("REPORT", "GROUP");
+	EXPECT_NE(group.find("\1GROUP\2\5"), std::string::npos);
+	EXPECT_EQ(group.find("ROOM_VIEW"), std::string::npos);
+	EXPECT_EQ(Command("SEND", "GROUP"), group);
+	const auto room = Command("SEND", "ROOM");
+	EXPECT_NE(room.find("\1ROOM\2\3\1VNUM\2" "4007"), std::string::npos);
+	EXPECT_EQ(room.find("ROOM_VIEW"), std::string::npos);
+	descriptor.pending_output.clear();
+	descriptor.msdp_report("ROOM");
+	descriptor.msdp_update_combat();
+	descriptor.msdp_update_room_view();
+	EXPECT_EQ(descriptor.pending_output, room);
+	EXPECT_FALSE(descriptor.msdp_subscribed("ROOM_VIEW"));
+	EXPECT_NE(Command("REPORT", "ROOM_VIEW").find("\1ROOM_VIEW\2\3"), std::string::npos);
+	EXPECT_TRUE(Command("UNREPORT", "ROOM_VIEW").empty());
+	EXPECT_TRUE(descriptor.msdp_subscribed("ROOM"));
+	EXPECT_TRUE(descriptor.msdp_subscribed("GROUP"));
+}
+
 TEST_F(MSDP_ZoneEvents, MapOmitsRemovedEntranceAndExitTogether) {
 	viewer->set_from_room(viewer->in_room);
 	EXPECT_TRUE(Command("SEND", "ROOM").empty());
@@ -3842,10 +3982,20 @@ protected:
 	}
 };
 
+TEST_F(MSDP_GroupStatus, LegacyGroupMemberFieldsKeepTheirPositions)
+{
+	const auto packet = Command("REPORT", "GROUP");
+	const std::string legacy = "\1GROUP\2\5\2\3\1NAME\2Leader\1HEALTH\2" "100\1MOVE\2" "100"
+		"\1IS_HERE\2" "1\1MEM_TIME\2" "0\1AFFECTS\2\1ROLE\2leader\1POSITION\2";
+	EXPECT_NE(packet.find(legacy), std::string::npos);
+	EXPECT_EQ(Command("SEND", "GROUP"), packet);
+}
+
 TEST_F(MSDP_GroupStatus, EmptyArraysFormationAndSubscription)
 {
 	const auto first = Command("REPORT", "GROUP");
-	EXPECT_NE(first.find("AFFECTS\2\1BUFFS\2\5\6\1DEBUFFS\2\5\6"), std::string::npos);
+	EXPECT_NE(first.find("AFFECTS\2\1ROLE\2leader"), std::string::npos);
+	EXPECT_NE(first.find("\1BUFFS\2\5\6\1DEBUFFS\2\5\6"), std::string::npos);
 	EXPECT_NE(first.find("MOUNTED\2" "0\1SKIRMISHER\2" "0"), std::string::npos);
 	EXPECT_EQ(first.find("CHARM_EXPIRING"), std::string::npos);
 	EXPECT_TRUE(Update().empty());
@@ -3906,7 +4056,8 @@ TEST_F(MSDP_GroupStatus, BuffsKeepLetterOrderAndSanctuaryTakesPrecedence)
 	viewer->followers.push_back(npc.get());
 	npc->set_master(viewer.get());
 	const auto packet = Command("REPORT", "GROUP");
-	EXPECT_NE(packet.find("AFFECTS\2ОДНСЛВ\1BUFFS\2\5\2SANCTUARY\2WATER_BREATH\2INVISIBLE\2LIGHT\2FLY\6"),
+	EXPECT_NE(packet.find("AFFECTS\2ОДНСЛВ\1ROLE\2leader"), std::string::npos);
+	EXPECT_NE(packet.find("\1BUFFS\2\5\2SANCTUARY\2WATER_BREATH\2INVISIBLE\2LIGHT\2FLY\6"),
 		std::string::npos);
 	EXPECT_NE(packet.find("MOUNTED\2" "1"), std::string::npos);
 	EXPECT_EQ(packet.find("PRISMATIC_AURA"), std::string::npos);
@@ -3919,7 +4070,9 @@ TEST_F(MSDP_GroupStatus, BuffsKeepLetterOrderAndSanctuaryTakesPrecedence)
 	EXPECT_NE(fighting.find("Сражается"), std::string::npos);
 	EXPECT_EQ(fighting.find("Верхом"), std::string::npos);
 	AFF_FLAGS(viewer.get()).unset(EAffect::kSanctuary);
-	EXPECT_NE(Update().find("AFFECTS\2ПДНСЛВ\1BUFFS\2\5\2PRISMATIC_AURA"), std::string::npos);
+	const auto prismatic = Update();
+	EXPECT_NE(prismatic.find("AFFECTS\2ПДНСЛВ\1ROLE\2leader"), std::string::npos);
+	EXPECT_NE(prismatic.find("\1BUFFS\2\5\2PRISMATIC_AURA"), std::string::npos);
 	viewer->followers.clear();
 	npc->set_master(nullptr);
 	EXPECT_NE(Update().find("MOUNTED\2" "0"), std::string::npos);
@@ -3933,7 +4086,9 @@ TEST_F(MSDP_GroupStatus, LightUsesSameSourcesAsTextAndDoesNotDiscloseFuel)
 	viewer->equipment[EEquipPos::kLight] = lamp.get();
 	EXPECT_EQ(Command("REPORT", "GROUP").find("LIGHT"), std::string::npos);
 	lamp->SetValue(ObjVal::EValueKey::kBurnHours, 7);
-	EXPECT_NE(Update().find("AFFECTS\2С\1BUFFS\2\5\2LIGHT\6"), std::string::npos);
+	const auto lit = Update();
+	EXPECT_NE(lit.find("AFFECTS\2С\1ROLE\2leader"), std::string::npos);
+	EXPECT_NE(lit.find("\1BUFFS\2\5\2LIGHT\6"), std::string::npos);
 	lamp->SetValue(ObjVal::EValueKey::kBurnHours, -1);
 	EXPECT_TRUE(Update().empty());
 	AFF_FLAGS(viewer.get()).set(EAffect::kHolyLight);
@@ -3958,7 +4113,7 @@ TEST_F(MSDP_GroupStatus, CompanionCharmWarnsOnlyAtTheTextThreshold)
 	bond->duration = 1;
 	const auto packet = Update();
 	EXPECT_NE(packet.find("CHARM_EXPIRING\2" "1"), std::string::npos);
-	EXPECT_NE(packet.find("AFFECTS\2Т\1BUFFS"), std::string::npos);
+	EXPECT_NE(packet.find("AFFECTS\2Т\1ROLE\2npc"), std::string::npos);
 	EXPECT_NE(Text(npc.get()).find("      Т "), std::string::npos);
 	bond->duration = 0;
 	EXPECT_TRUE(Update().empty());
@@ -4106,6 +4261,17 @@ TEST_F(MSDP_GroupStatus, LeaderStatusRequiresMembershipEvenWhenFollowingPersists
 
 TEST_F(RoomView, GroupLinksOnlyVisibleFightersAndClearsAfterDisband)
 {
+	const auto member = [&](const std::string& name)
+	{
+		const auto& packet = descriptor.pending_output;
+		const auto start = packet.find("\3\1NAME\2" + name + "\1");
+		if (start == std::string::npos)
+		{
+			ADD_FAILURE() << name;
+			return std::string{};
+		}
+		return packet.substr(start, packet.find('\4', start) - start);
+	};
 	descriptor.msdp_support(true);
 	descriptor.msdp_add_report_variable("GROUP");
 	EXPECT_NE(descriptor.pending_output.find("GROUP\2\5\6"), std::string::npos);
@@ -4137,37 +4303,37 @@ TEST_F(RoomView, GroupLinksOnlyVisibleFightersAndClearsAfterDisband)
 	EXPECT_NE(room.find("ID\2" "2\1NAME\2Wolf"), std::string::npos);
 	EXPECT_NE(room.find("ID\2" "3\1NAME\2Ally"), std::string::npos);
 	descriptor.msdp_update_combat();
-	EXPECT_NE(descriptor.pending_output.find("MEMBER_ID\2" "0\1TARGET_ID\2\1NAME\2Leader"), std::string::npos);
-	EXPECT_NE(descriptor.pending_output.find("MEMBER_ID\2" "3\1TARGET_ID\2" "2\1NAME\2Ally"), std::string::npos);
+	EXPECT_NE(member("Leader").find("MEMBER_ID\2" "0\1TARGET_ID\2\1"), std::string::npos);
+	EXPECT_NE(member("Ally").find("MEMBER_ID\2" "3\1TARGET_ID\2" "2\1"), std::string::npos);
 	descriptor.pending_output.clear();
 	ally->SetEnemy(npc.get());
 	descriptor.msdp_update_combat();
-	EXPECT_NE(descriptor.pending_output.find("MEMBER_ID\2" "3\1TARGET_ID\2" "1\1NAME\2Ally"), std::string::npos);
-	const std::string no_target = "MEMBER_ID\2" "3\1TARGET_ID\2\1NAME\2Ally";
-	const std::string no_member = "MEMBER_ID\2\1TARGET_ID\2\1NAME\2Ally";
+	EXPECT_NE(member("Ally").find("MEMBER_ID\2" "3\1TARGET_ID\2" "1\1"), std::string::npos);
+	const std::string no_target = "MEMBER_ID\2" "3\1TARGET_ID\2\1";
+	const std::string no_member = "MEMBER_ID\2\1TARGET_ID\2\1";
 	descriptor.pending_output.clear();
 	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
 	descriptor.msdp_update_combat();
-	EXPECT_NE(descriptor.pending_output.find(no_target), std::string::npos);
+	EXPECT_NE(member("Ally").find(no_target), std::string::npos);
 	AFF_FLAGS(npc.get()).unset(EAffect::kInvisible);
 	descriptor.pending_output.clear();
 	AFF_FLAGS(ally.get()).set(EAffect::kInvisible);
 	descriptor.msdp_update_combat();
-	EXPECT_NE(descriptor.pending_output.find(no_member), std::string::npos);
+	EXPECT_NE(member("Ally").find(no_member), std::string::npos);
 	AFF_FLAGS(ally.get()).unset(EAffect::kInvisible);
 	descriptor.pending_output.clear();
 	ally->SetPosition(EPosition::kSit);
 	descriptor.msdp_update_combat();
-	EXPECT_NE(descriptor.pending_output.find(no_target), std::string::npos);
+	EXPECT_NE(member("Ally").find(no_target), std::string::npos);
 	ally->SetPosition(EPosition::kFight);
 	ally->SetEnemy(nullptr);
 	descriptor.pending_output.clear();
 	msdp::report(&descriptor, "GROUP");
-	EXPECT_NE(descriptor.pending_output.find(no_target), std::string::npos);
+	EXPECT_NE(member("Ally").find(no_target), std::string::npos);
 	descriptor.pending_output.clear();
 	people.remove(ally.get());
 	descriptor.msdp_update_combat();
-	EXPECT_NE(descriptor.pending_output.find(no_member), std::string::npos);
+	EXPECT_NE(member("Ally").find(no_member), std::string::npos);
 	descriptor.pending_output.clear();
 	AFF_FLAGS(viewer.get()).unset(EAffect::kGroup);
 	descriptor.msdp_update_combat();
