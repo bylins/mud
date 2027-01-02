@@ -2731,6 +2731,39 @@ TEST_F(MSDP_Services, LossOfVisibilityAndDepartureWithdrawTheList)
 	EXPECT_EQ(Snapshot().find("GUIDE"), std::string::npos);
 }
 
+TEST_F(MSDP_Services, UnregisteredSpeakerCannotPublishAPersonalOffer)
+{
+	character_list.remove(npc);
+	character_list.purge();
+	Offer("DIALOG Прежнее предложение");
+	EXPECT_EQ(Snapshot().find("GUIDE"), std::string::npos);
+	EXPECT_EQ(List().find("Прежнее предложение"), std::string::npos);
+	EXPECT_NE(Command("SEND", "SERVICE_OFFERS").find("SERVICE_OFFERS\2\5\6"), std::string::npos);
+	character_list.push_front(npc);
+	EXPECT_TRUE(Offer("DIALOG Новое предложение"));
+	EXPECT_TRUE(Tick().empty());
+	EXPECT_NE(Command("SEND", "SERVICE_OFFERS").find("Новое предложение"), std::string::npos);
+	EXPECT_TRUE(Offer("CLEAR"));
+	EXPECT_EQ(List().find("Новое предложение"), std::string::npos);
+}
+
+TEST_F(MSDP_Services, TextAndSubscriptionHideTheSameProvider)
+{
+	npc->SetCharAliases("волк");
+	ASSERT_TRUE(Offer("DIALOG Выбрать путь"));
+	EXPECT_NE(Command("REPORT", "SERVICE_OFFERS").find("Выбрать путь"), std::string::npos);
+	EXPECT_NE(List("волк").find("Выбрать путь"), std::string::npos);
+	AFF_FLAGS(viewer.get()).set(EAffect::kBlind);
+	EXPECT_EQ(List("волк").find("Выбрать путь"), std::string::npos);
+	EXPECT_NE(Tick().find("SERVICE_OFFERS\2\5\6"), std::string::npos);
+	EXPECT_TRUE(Tick().empty());
+	AFF_FLAGS(viewer.get()).unset(EAffect::kBlind);
+	EXPECT_NE(Tick().find("Выбрать путь"), std::string::npos);
+	EXPECT_TRUE(Command("UNREPORT", "SERVICE_OFFERS").empty());
+	EXPECT_TRUE(Offer("CLEAR"));
+	EXPECT_TRUE(Tick().empty());
+}
+
 TEST_F(MSDP_Services, DetachedSessionsCannotShareAList)
 {
 	EXPECT_TRUE(Offer("DIALOG Советы"));

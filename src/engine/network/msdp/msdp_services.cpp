@@ -65,6 +65,11 @@ void Field(const Table& row, const char* name, const std::string& value)
 	row->add(std::make_shared<Variable>(name, std::make_shared<StringValue>(value)));
 }
 
+bool VisibleProvider(CharData* viewer, CharData* npc)
+{
+	return npc->IsNpc() && CanAddressCharacter(viewer, npc);
+}
+
 Menu Describe(CharData* viewer, CharData* npc)
 {
 	Menu menu;
@@ -113,7 +118,8 @@ Menu Describe(CharData* viewer, CharData* npc)
 		return menu;
 	}
 	const auto found = state->notices.find(npc);
-	if (found == state->notices.end() || found->second.provider.expired())
+	const bool registered = found != state->notices.end() && !found->second.provider.expired();
+	if (!registered)
 	{
 		return menu;
 	}
@@ -122,7 +128,7 @@ Menu Describe(CharData* viewer, CharData* npc)
 	{
 		menu.options.push_back({"DIALOG", notice.dialog});
 	}
-	const auto* player = dynamic_cast<Player*>(viewer->desc->character.get());
+	const auto player = std::dynamic_pointer_cast<Player>(viewer->desc->character);
 	for (const auto& [id, quest] : notice.quests)
 	{
 		// Номер и этап остаются в журнале. Игрок видит только объявленные ему названия.
@@ -159,7 +165,8 @@ public:
 		const auto provider = d->msdp_view_ids.character(npc);
 		for (const auto& option : menu.options)
 		{
-			if (option.action == "TRADE")
+			const bool goods = option.action == "TRADE";
+			if (goods)
 			{
 				continue;
 			}
@@ -212,7 +219,8 @@ bool AnnounceService(CharData* viewer, CharData* npc, const std::string& command
 		return false;
 	}
 	auto& state = viewer->desc->msdp_services;
-	if (command == "CLEAR")
+	const bool withdraw = command == "CLEAR";
+	if (withdraw)
 	{
 		if (state)
 		{
@@ -315,7 +323,8 @@ void DescribeServices(CharData* viewer, CharData* npc, const std::shared_ptr<Tab
 
 void UpdateServices(DescriptorData* d, bool requested)
 {
-	if (!requested && !d->msdp_subscribed(kServices))
+	const bool subscribed = d->msdp_subscribed(kServices);
+	if (!requested && !subscribed)
 	{
 		return;
 	}
@@ -329,7 +338,8 @@ void UpdateServices(DescriptorData* d, bool requested)
 	const auto repair = CurrentRepair(d);
 	for (auto* npc : world[viewer->in_room]->people)
 	{
-		if (npc->IsNpc() && CanAddressCharacter(viewer, npc))
+		const bool visible = services::VisibleProvider(viewer, npc);
+		if (visible)
 		{
 			offers->Add(d, npc, repair);
 		}
@@ -349,7 +359,9 @@ void ShowServices(CharData* viewer, char* argument, int, int)
 	std::string text;
 	for (auto* npc : world[viewer->in_room]->people)
 	{
-		if ((!name.empty() && target != npc) || !npc->IsNpc() || !CanAddressCharacter(viewer, npc))
+		const bool selected = name.empty() || target == npc;
+		const bool visible = selected && services::VisibleProvider(viewer, npc);
+		if (!visible)
 		{
 			continue;
 		}
