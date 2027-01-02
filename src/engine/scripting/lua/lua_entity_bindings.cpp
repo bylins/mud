@@ -3195,7 +3195,11 @@ bool MudDamage(
 	auto *attacker = runtime.owner;
 	if (!attacker || !ResolveChar(MakeCharHandle(attacker)))
 	{
-		attacker = victim;
+		attacker = runtime.owner_obj ? dg_caster_owner_obj(runtime.owner_obj) : nullptr;
+		if (!attacker)
+		{
+			attacker = victim;
+		}
 	}
 	if (victim->in_room == kNowhere || attacker->in_room == kNowhere)
 	{
@@ -3666,6 +3670,44 @@ sol::object BuildCharView(sol::state &lua, CharData *ch, LuaRuntimeContext runti
 				return SendToChar(handle, message);
 			}));
 		}
+		if (key == "echo")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object message) {
+				auto *ch = ResolveChar(handle);
+				if (!ch || ch->in_room == kNowhere)
+				{
+					return false;
+				}
+				return EchoToRoom(MakeLuaRoomView(ch->in_room), message);
+			}));
+		}
+		if (key == "echoAround")
+		{
+			return sol::make_object(lua, sol::as_function([runtime](sol::object self, sol::object message) {
+				return MudEchoAround(runtime, self, message);
+			}));
+		}
+		if (key == "asound")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object message) {
+				auto *ch = ResolveChar(handle);
+				if (!ch || ch->in_room == kNowhere)
+				{
+					return false;
+				}
+				return AsoundToRoom(MakeLuaRoomView(ch->in_room), message);
+			}));
+		}
+		if (key == "damage")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime](sol::object self, sol::object amount,
+				sol::variadic_args args) {
+				const sol::object type = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				return MudDamage(runtime, self, amount, type);
+			}));
+		}
 		if (key == "force")
 		{
 			return sol::make_object(lua, sol::as_function([runtime, handle](sol::object, sol::object command) {
@@ -4054,6 +4096,35 @@ sol::object BuildObjView(sol::state &lua, const ObjData *obj, LuaRuntimeContext 
 		{
 			return sol::make_object(lua, sol::as_function([handle](sol::object) {
 				return ResolveObj(handle) != nullptr;
+			}));
+		}
+		if (key == "echo")
+		{
+			return sol::make_object(lua, sol::as_function([handle](sol::object, sol::object message) {
+				auto *obj = ResolveObj(handle);
+				if (!obj)
+				{
+					return false;
+				}
+				return EchoToRoom(MakeLuaRoomView(GetObjRoomFieldRnum(obj)), message);
+			}));
+		}
+		if (key == "damage")
+		{
+			return sol::make_object(lua, sol::as_function([&lua, runtime, handle](
+				sol::object, sol::object target, sol::object amount, sol::variadic_args args) {
+				const sol::object type = args.size() > 0
+					? static_cast<sol::object>(args[0])
+					: sol::make_object(lua, sol::lua_nil);
+				auto *obj = ResolveObj(handle);
+				if (!obj)
+				{
+					return LogLuaApiError(runtime, "damage: invalid object");
+				}
+				LuaRuntimeContext object_runtime = runtime;
+				object_runtime.owner = nullptr;
+				object_runtime.owner_obj = obj;
+				return MudDamage(object_runtime, target, amount, type);
 			}));
 		}
 		if (key == "purge")

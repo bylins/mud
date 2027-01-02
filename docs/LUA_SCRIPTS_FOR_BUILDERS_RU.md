@@ -508,7 +508,10 @@ mud.log("время выполнения " .. elapsed .. " миллисекун�
 | `mud.castSpell(spell_name, target)` | bool | Скриптовый каст заклинания от имени владельца триггера; ближайший DG-аналог - `dgcast`. `target`: `nil`, строка поиска, Char, Obj или Room. |
 | `mud.transfer(entity, target)` | bool | Для Char перемещает в комнату (`teleport`). Для Obj вызывает `moveTo`: Char — в инвентарь/на пол, Obj — в контейнер/комнату объекта, Room или VNUM — в комнату. |
 | `mud.force(char, command)` | bool | Заставляет персонажа выполнить команду. Цель должна быть в комнате владельца триггера. |
+| `mud.send(char, message)` | bool | Отправляет сообщение персонажу; то же, что `char:send(message)`. |
 | `mud.echo(message)` | bool | Сообщение в комнату владельца триггера. |
+| `mud.echo(target, message)` | bool | То же, что `target:echo(message)`; `target` — Room, Zone, Char или Obj. Для зоны это `zone:echo(message)`. |
+| `mud.asound(target, message)` | bool | То же, что `target:asound(message)`; `target` — Room или Char. |
 | `mud.echoaround(actor, message)` | bool | Lua-аналог DG `echoaround`/`mechoaround`/`oechoaround`/`wechoaround`: сообщение всем SENDOK в комнате `actor` (по текущему местоположению актора), без отправки самому `actor` и без запуска ACT-триггеров. |
 | `mud.worldEcho(message)` | bool | Сообщение всем играющим онлайн, независимо от комнаты и аффектов; DG-аналог `worldecho`. |
 | `mud.portal(from, to, minutes)` | bool | Открывает одностороннюю пентаграмму из комнаты `from` в комнату `to`; `minutes` — длительность в реальных минутах, `-1` — вечная, `0` — снять. |
@@ -520,7 +523,7 @@ mud.log("время выполнения " .. elapsed .. " миллисекун�
 
 `mud.force` запрещает внутренние mob script команды (`mload`, `mecho` и т.п.) и пропускает строку через обычный игровой command interpreter.
 
-`mud.damage(victim, amount, nil)` работает как DG `mdamage` без третьего аргумента: просто снимает HP, показывает damage-сообщение и не начинает бой. Если указать тип урона (`"physic"`, `"magic"`, `"poisonous"`), Lua использует боевой `Damage::Process`, как DG `mdamage ... physic/magic/poisonous`; такой урон может запустить бой.
+`mud.damage(victim, amount, nil)` работает как DG `mdamage` без третьего аргумента: просто снимает HP, показывает damage-сообщение и не начинает бой. Если указать тип урона (`"physic"`, `"magic"`, `"poisonous"`), Lua использует боевой `Damage::Process`, как DG `mdamage ... physic/magic/poisonous`; такой урон может запустить бой. В char-триггере атакующий — его владелец, в object-триггере — персонаж, который несёт или на котором надет объект-владелец. Если такого атакующего нет, им становится сама жертва.
 
 ```lua
 mud.damage(ctx.actor, mud.random(50), nil)       -- без боя, DG-style mdamage
@@ -776,6 +779,10 @@ DG `%actor.fighting%` в Lua — `actor:enemy()`, `%actor.uniq%` — `actor.uid`
 | `ch:setQuest(id, text)` | bool | Lua-аналог DG `%actor.setquest(id text)%`: сохраняет quested-запись. Работает по тем же правилам, что DG: только для игроков, не для иммов. |
 | `ch:unsetQuest(id)` | bool | Lua-аналог DG `%actor.unsetquest(id)%`: удаляет quested-запись. |
 | `ch:send(message)` | bool | Отправляет сообщение персонажу с descriptor. |
+| `ch:echo(message)` | bool | Сообщение в текущую комнату `ch`, как `ch.room:echo(message)`. |
+| `ch:echoAround(message)` | bool | То же, что `mud.echoaround(ch, message)`: сообщение всем SENDOK в комнате `ch`, кроме самого `ch`, без ACT-подстановок. |
+| `ch:asound(message)` | bool | Сообщение в соседние комнаты, как `ch.room:asound(message)` и DG `masound`. |
+| `ch:damage(amount [, type])` | bool | То же, что `mud.damage(ch, amount, type)`. Без `type` — прямое снятие HP; с `type` — `Damage::Process`. |
 | `ch:force(command)` | bool | Заставляет персонажа выполнить команду. |
 | `ch:act(message, options)` | bool | Вызывает игровой `act`. |
 | `ch:loadObj(vnum [, options])` / `ch:loadMob(vnum [, options])` | Obj/Char или nil | Создаёт предмет/моба с размещением относительно `ch` (см. «Загрузка сущностей»). |
@@ -873,6 +880,8 @@ Obj - Lua-view объекта. Все поля read-only.
 | Метод | Возврат | Описание |
 | --- | --- | --- |
 | `obj:isValid()` | bool | Проверяет, что объект еще существует и не extracted. |
+| `obj:echo(message)` | bool | Сообщение в комнату объекта, аналог DG `oecho`. |
+| `obj:damage(target, amount [, type])` | bool | Наносит урон `target` от лица персонажа, который несёт или на котором надет этот объект (`carriedBy`/`wornBy`), как DG `odamage`; без такого персонажа атакующим становится сама жертва. Без `type` — прямое снятие HP; с `type` — `Damage::Process`. |
 | `obj:purge()` | bool | Удаляет объект из мира. Самопурж владельца триггера (если `ctx.owner` — объект) разрешён. |
 | `obj:value(KEY)` | number или nil | Значение предмета по имени ключа, как DG `%obj.value(KEY)%`. Незаданный ключ — `0`; `nil`, если ключ неизвестен или у типа предмета его нет. Ключи по типам — в [OBJ_VALUES_RU.md](OBJ_VALUES_RU.md). |
 | `obj:setValue(KEY, value)` | bool | Ставит значение, `0` убирает ключ. `false` и строка в лог скрипта, если ключ неизвестен или у типа предмета его нет. |
@@ -990,7 +999,8 @@ ctx.owner.context:delete("foo")
 - Lua `force` передает строку только в обычный игровой command interpreter и не исполняет DG-команды. Для бывших DG-команд используйте Lua API: например `mgold actor 2000` переносится как `ctx.actor:gold(2000)`.
 - `mud.loadObj(vnum, char)` кладёт забираемый объект в инвентарь без видимых сообщений. Чтобы игроки увидели передачу, используйте затем обычную команду через `force`.
 - `mud.damage(victim, amount, nil)` повторяет DG `mdamage` без типа и не начинает бой.
-- `mud.damage(victim, amount, "physic"|"magic"|"poisonous")` атакует от имени владельца триггера, если он валиден; иначе от имени самой жертвы. Атакующий и жертва должны быть в одной комнате; такой урон может начать бой.
+- `mud.damage(victim, amount, "physic"|"magic"|"poisonous")` атакует от имени владельца char-триггера, а для объектного — от имени персонажа, который несёт или на котором надет объект-владелец; если валидного атакующего нет, им становится сама жертва. Атакующий и жертва должны быть в одной комнате; такой урон может начать бой.
+- `obj:damage(target, amount, type)` выбирает атакующего из `obj.carriedBy` / `obj.wornBy`; `obj:owner()` (UID владельца) здесь не используется. `ch:damage(amount, type)` — то же, что `mud.damage(ch, amount, type)`.
 - `mud.transfer` вызывает `teleport` для Char и `moveTo` для Obj.
 - Lua-view read-only: нельзя писать `ctx.actor.hp = 10` или `obj.timer = 0`.
 

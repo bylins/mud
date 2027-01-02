@@ -10,6 +10,7 @@
 #include "engine/network/descriptor_data.h"
 #include "gameplay/economics/currencies.h"
 #include "gameplay/economics/currency_storage.h"
+#include "gameplay/fight/fight.h"
 #include "gameplay/mechanics/weather.h"
 #include "utils/parser_wrapper.h"
 #include "utils/utils_parse.h"
@@ -74,6 +75,136 @@ TEST_F(LuaApiTest, RoomByVnumCanEcho) {
 	EXPECT_EQ(RunScript("return mud.room(931001):echo('') and 1 or 0"), 0);
 }
 
+// Глобальные и view-обёртки для send/echo/asound.
+TEST_F(LuaApiTest, MessageHelpersUseViewsAndGlobals) {
+	auto *room = MakeRoom();
+	owner_->in_room = top_of_world;
+	actor_->in_room = top_of_world;
+	owner_->SetPosition(EPosition::kStand);
+	actor_->SetPosition(EPosition::kStand);
+	room->people.push_front(owner_.get());
+	room->people.push_front(actor_.get());
+	actor_->SetNpcAttribute(false);
+
+	DescriptorData owner_descriptor;
+	DescriptorData actor_descriptor;
+	const auto prepare = [](DescriptorData &descriptor, const CharData::shared_ptr &ch) {
+		descriptor.character = ch;
+		descriptor.output = descriptor.small_outbuf;
+		descriptor.bufspace = kSmallBufsize - 1;
+		descriptor.bufptr = 0;
+		descriptor.small_outbuf[0] = '\0';
+		ch->desc = &descriptor;
+	};
+	prepare(owner_descriptor, owner_);
+	prepare(actor_descriptor, actor_);
+	const auto clear = [](DescriptorData &descriptor) {
+		descriptor.output = descriptor.small_outbuf;
+		descriptor.bufspace = kSmallBufsize - 1;
+		descriptor.bufptr = 0;
+		descriptor.small_outbuf[0] = '\0';
+	};
+	const auto text = [](const DescriptorData &descriptor) {
+		return std::string(descriptor.output);
+	};
+
+	EXPECT_EQ(RunScript("return mud.send(ctx.actor, 'SEND') and 1 or 0"), 1);
+	EXPECT_NE(text(actor_descriptor).find("SEND"), std::string::npos);
+	clear(actor_descriptor);
+
+	EXPECT_EQ(RunScript("return ctx.actor:echoAround('AROUND') and 1 or 0"), 1);
+	EXPECT_NE(text(owner_descriptor).find("AROUND"), std::string::npos);
+	EXPECT_EQ(text(actor_descriptor).find("AROUND"), std::string::npos);
+	clear(owner_descriptor);
+
+	EXPECT_EQ(RunScript("return ctx.actor:echo('ECHO') and 1 or 0"), 1);
+	EXPECT_NE(text(actor_descriptor).find("ECHO"), std::string::npos);
+	clear(actor_descriptor);
+
+	EXPECT_EQ(RunScript("return mud.echo(ctx.actor, 'ECHO_GLOBAL') and 1 or 0"), 1);
+	EXPECT_NE(text(actor_descriptor).find("ECHO_GLOBAL"), std::string::npos);
+	clear(actor_descriptor);
+
+	EXPECT_EQ(RunScript("return mud.echo(mud.room(931001), 'ROOM_GLOBAL') and 1 or 0"), 1);
+	EXPECT_NE(text(actor_descriptor).find("ROOM_GLOBAL"), std::string::npos);
+	clear(actor_descriptor);
+
+	auto *obj = MakeObject();
+	obj->set_in_room(top_of_world);
+	const auto obj_id = "mud.objById(" + std::to_string(obj->get_uid()) + ")";
+	EXPECT_EQ(RunScript("return " + obj_id + ":echo('OBJ_ECHO') and 1 or 0"), 1);
+	EXPECT_NE(text(actor_descriptor).find("OBJ_ECHO"), std::string::npos);
+	clear(actor_descriptor);
+
+	EXPECT_EQ(RunScript("return mud.echo(" + obj_id + ", 'OBJ_ECHO_GLOBAL') and 1 or 0"), 1);
+	EXPECT_NE(text(actor_descriptor).find("OBJ_ECHO_GLOBAL"), std::string::npos);
+
+	EXPECT_EQ(RunScript("return ctx.actor:asound('NEAR') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return ctx.actor:asound('') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return mud.asound(ctx.actor, 'NEAR_GLOBAL') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.asound(mud.room(931001), 'NEAR_ROOM') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.asound(ctx.actor, '') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return ctx.actor:echo('') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return " + obj_id + ":echo('') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return mud.send(ctx.actor, '') and 1 or 0"), 0);
+
+	owner_->desc = nullptr;
+	actor_->desc = nullptr;
+	actor_->SetNpcAttribute(true);
+	room->people.clear();
+	owner_->in_room = kNowhere;
+	actor_->in_room = kNowhere;
+}
+
+// ch:damage и obj:damage: выбор атакующего для char- и object-триггеров.
+TEST_F(LuaApiTest, DamageMethodsUseOwnerAndObjectCarrier) {
+	auto *room = MakeRoom();
+	const bool added_zone = zone_table.empty();
+	if (added_zone)
+	{
+		zone_table.emplace_back();
+		zone_table.back().vnum = 9311;
+	}
+	room->zone_rn = static_cast<ZoneRnum>(zone_table.size() - 1);
+	owner_->in_room = top_of_world;
+	actor_->in_room = top_of_world;
+	owner_->SetPosition(EPosition::kStand);
+	actor_->SetPosition(EPosition::kStand);
+	owner_->set_max_hit(1000);
+	owner_->set_hit(1000);
+	actor_->set_max_hit(1000);
+	actor_->set_hit(1000);
+	room->people.push_front(owner_.get());
+	room->people.push_front(actor_.get());
+
+	EXPECT_EQ(RunScript("return ctx.actor:damage(10, 'physic') and 1 or 0"), 1);
+	EXPECT_LT(actor_->get_hit(), 1000);
+	EXPECT_EQ(actor_->GetEnemy(), owner_.get());
+
+	stop_fighting(owner_.get(), false);
+	stop_fighting(actor_.get(), false);
+	owner_->set_hit(1000);
+	actor_->set_hit(1000);
+
+	auto *obj = MakeObject();
+	obj->set_carried_by(actor_.get());
+	const auto obj_id = "mud.objById(" + std::to_string(obj->get_uid()) + ")";
+	EXPECT_EQ(RunScript("return " + obj_id + ":damage(ctx.owner, 10, 'physic') and 1 or 0"), 1);
+	EXPECT_LT(owner_->get_hit(), 1000);
+	EXPECT_EQ(owner_->GetEnemy(), actor_.get());
+
+	obj->set_carried_by(nullptr);
+	stop_fighting(owner_.get(), false);
+	stop_fighting(actor_.get(), false);
+	room->people.clear();
+	owner_->in_room = kNowhere;
+	actor_->in_room = kNowhere;
+	if (added_zone)
+	{
+		zone_table.pop_back();
+	}
+}
+
 // DG %actor.hitp(N)%, %actor.move(N)%: установка с теми же нижними границами.
 TEST_F(LuaApiTest, SetHpAndMoveClampLikeDg) {
 	owner_->set_max_hit(100);
@@ -128,6 +259,8 @@ TEST_F(LuaApiTest, ZoneCanEcho) {
 		"if zone == nil or zone.echo == nil then return 7 end\n"
 		"return zone:echo('Земля дрожит.') and 1 or 0"), 1);
 	EXPECT_EQ(RunScript("return mud.zone(" + vnum + "):echo('') and 1 or 0"), 0);
+	EXPECT_EQ(RunScript("return mud.echo(mud.zone(" + vnum + "), 'ZONE_GLOBAL') and 1 or 0"), 1);
+	EXPECT_EQ(RunScript("return mud.echo(mud.zone(" + vnum + "), '') and 1 or 0"), 0);
 
 	zone_table.pop_back();
 }
