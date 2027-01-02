@@ -725,6 +725,8 @@ struct custom_label {
 
 class Script;    // to avoid inclusion of "dg_scripts.h"
 
+namespace msdp { struct LootSource; }
+
 class ObjData : public CObjectPrototype {
  public:
 	using shared_ptr = std::shared_ptr<ObjData>;
@@ -783,6 +785,7 @@ class ObjData : public CObjectPrototype {
 	auto get_next_content() const { return m_next_content; }
 	auto get_owner() const { return m_owner; }
 	auto get_room_was_in() const { return m_room_was_in; }
+	std::shared_ptr<msdp::LootSource> loot_source;
 	auto get_unique_id() const { return m_unique_id; }
 	auto get_worn_by() const { return m_worn_by; }
 	auto get_worn_on() const { return m_worn_on; }

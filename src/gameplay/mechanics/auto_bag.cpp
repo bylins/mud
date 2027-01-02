@@ -1,4 +1,5 @@
 #include "utils/mud_string.h"
+#include "engine/network/msdp/msdp_loot.h"
 #include "gameplay/mechanics/auto_bag.h"
 
 #include <algorithm>
@@ -280,12 +281,14 @@ Pickup TryPickup(CharData *ch, ObjData *obj, ObjData *corpse, const char *target
 	} else {
 		RemoveObjFromRoom(obj);
 	}
+	const auto loot = obj->loot_source;
 	PreparePlayerPickup(ch, obj);
 	PlaceObjIntoObj(obj, bag);
 	if (!corpse) {
 		RunObjAffectTrigger(obj, ch, talents_actions::EActionTrigger::kGet);
 	}
 	if (!ch->purged() && !obj->get_extracted_list() && obj->get_in_obj() == bag) {
+		msdp::ReceiveLoot(ch, obj, bag, loot);
 		act(corpse ? "Вы взяли $o3 из трупа и положили в $O3." : "Вы подняли $o3 и положили в $O3.",
 			false, ch, obj, bag, kToChar);
 		act("$n положил$g $o3 в $O3.", true, ch, obj, bag, kToRoom | kToArenaListen);

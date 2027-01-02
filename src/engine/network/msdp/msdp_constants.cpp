@@ -4,6 +4,7 @@
 namespace msdp::constants {
 const std::string ROOM = "ROOM";
 const std::string ROOM_VIEW = "ROOM_VIEW";
+const std::string LOOT_EVENT = "LOOT_EVENT";
 const std::string ROOM_EVENT = "ROOM_EVENT";
 const std::string GAME_EVENT = "GAME_EVENT";
 const std::string COMBAT_EVENT = "COMBAT_EVENT";

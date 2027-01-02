@@ -7,6 +7,7 @@
 *  $Revision$                                                       *
 ************************************************************************ */
 
+#include "engine/network/msdp/msdp_loot.h"
 #include "stuff.h"
 
 #include <cmath>
@@ -378,6 +379,7 @@ void obj_to_corpse(ObjData *corpse, CharData *ch, int rnum, bool setload) {
 	if (!CheckObjDecay(o.get())) {
 		if (o->get_in_room() != kNowhere) {
 			act("На земле остал$U лежать $o.", false, ch, o.get(), 0, kToRoom);
+			msdp::MarkGroundLoot(ch, o.get());
 		}
 		load_otrigger(o.get());
 	}

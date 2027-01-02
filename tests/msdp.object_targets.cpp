@@ -5,7 +5,12 @@
 #include "engine/core/obj_handler.h"
 #include "engine/core/target_resolver.h"
 #include "engine/db/db.h"
+#include "engine/network/msdp/msdp_loot.h"
 #include "engine/db/global_objects.h"
+#include "engine/db/world_characters.h"
+#include "gameplay/fight/fight.h"
+#include "gameplay/mechanics/dead_load.h"
+#include "gameplay/mechanics/stuff.h"
 #include "engine/db/obj_prototypes.h"
 #include "engine/db/world_objects.h"
 #include "engine/entities/char_data.h"
@@ -130,6 +135,514 @@ class MSDP_ObjectTargets : public ::testing::Test {
 		return "@" + desc.msdp_view_ids.object(obj, scope);
 	}
 };
+
+class MSDP_Loot : public MSDP_ObjectTargets
+{
+ protected:
+	IndexData index{4001};
+	IndexData* saved_index = mob_index;
+	CharData* saved_proto = mob_proto;
+	MobRnum saved_top = top_of_mobt;
+	CharData::shared_ptr victim = std::make_shared<CharData>();
+	CharData::shared_ptr ally = std::make_shared<CharData>();
+	DescriptorData other;
+	ObjData* corpse{};
+
+	void SetUp() override
+	{
+		MSDP_ObjectTargets::SetUp();
+		auto* room = world[player->in_room];
+		room->zone_rn = static_cast<ZoneRnum>(zone_table.size());
+		zone_table.emplace_back();
+		zone_table.back().vnum = 40;
+		room->vnum = 4007;
+		index.zone = -1;
+		mob_index = &index;
+		mob_proto = victim.get();
+		top_of_mobt = 0;
+		victim->SetNpcAttribute(true);
+		victim->SetFlag(EMobFlag::kNpc);
+		victim->player_specials = player_special_data::s_for_mobiles;
+		victim->set_name("волк");
+		victim->in_room = player->in_room;
+		victim->script = std::make_shared<Script>();
+		victim->set_rnum(0);
+		character_list.push_front(victim);
+		ally->player_specials = std::make_shared<player_special_data>();
+		ally->set_level(10);
+		ally->set_str(25);
+		ally->SetPosition(EPosition::kStand);
+		ally->in_room = player->in_room;
+		ally->desc = &other;
+		other.character = ally;
+		other.state = EConState::kPlaying;
+		other.keytable = kCodePageUTF8;
+		other.output = other.small_outbuf;
+		other.bufspace = kSmallBufsize - 1;
+		other.bufptr = 0;
+		*other.output = '\0';
+		room->people = {player.get(), victim.get(), ally.get()};
+		player->set_level(10);
+		player->SetEnemy(victim.get());
+		desc.msdp_support(true);
+		desc.msdp_add_report_variable("LOOT_EVENT");
+		other.msdp_support(true);
+		other.msdp_add_report_variable("LOOT_EVENT");
+		corpse = Make("труп", EObjType::kContainer);
+		corpse->SetValue(ObjVal::EValueKey::kCorpse, ObjData::CORPSE_INDICATOR);
+		corpse->SetValue(ObjVal::EValueKey::kCorpseMobVnum, 4001);
+		corpse->SetValue(ObjVal::EValueKey::kContainerFlags, 0);
+		corpse->set_short_description("труп волка");
+		PlaceObjToRoom(corpse, player->in_room);
+	}
+
+	void TearDown() override
+	{
+		player->SetEnemy(nullptr);
+		ally->SetEnemy(nullptr);
+		ally->set_master(nullptr);
+		player->followers.clear();
+		ally->carrying = nullptr;
+		ally->desc = nullptr;
+		ally->in_room = kNowhere;
+		victim->SetEnemy(nullptr);
+		victim->set_master(nullptr);
+		character_list.remove(victim);
+		victim->set_rnum(kNobody);
+		victim->in_room = kNowhere;
+		mob_index = saved_index;
+		mob_proto = saved_proto;
+		top_of_mobt = saved_top;
+		zone_table.pop_back();
+		MSDP_ObjectTargets::TearDown();
+	}
+
+	ObjData* Item(const char* name = "шкура", EObjType type = EObjType::kWeapon)
+	{
+		auto* item = Make(name, type);
+		item->set_short_description(name);
+		item->set_description(name);
+		item->set_PName(grammar::ECase::kAcc, name);
+		item->set_extra_flag(EObjFlag::kGlow);
+		return item;
+	}
+
+	void Mark()
+	{
+		const msdp::LootBattle fight(victim.get(), player.get());
+		msdp::MarkCorpseLoot(victim.get(), corpse);
+	}
+
+	void Look()
+	{
+		msdp::NotifyContainer(player.get(), corpse, msdp::Inspection::kOpen);
+	}
+
+	void Join()
+	{
+		ally->set_master(player.get());
+		player->followers.push_back(ally.get());
+		AFF_FLAGS(player.get()).set(EAffect::kGroup);
+		AFF_FLAGS(ally.get()).set(EAffect::kGroup);
+	}
+};
+
+TEST_F(MSDP_Loot, ThreeSkinsAndTwoRecipients)
+{
+	Join();
+	auto* first = Item();
+	auto* second = Item();
+	auto* third = Item();
+	for (auto* item : {first, second, third})
+	{
+		PlaceObjIntoObj(item, corpse);
+	}
+	const auto fight = player->GetFightId();
+	Mark();
+	player->SetEnemy(nullptr);
+	ASSERT_TRUE(desc.pending_output.empty());
+	Look();
+	EXPECT_NE(desc.pending_output.find("LOOT_EVENT\2\3\1EVENT_ID\2" "1"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("FIGHT_ID\2" + std::to_string(fight) + "\1KIND\2DROP"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("ITEM_NAME\2шкура\1DROP_ID\2" "1\1COUNT\2" "3"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("RECEIVE"), std::string::npos);
+	EXPECT_TRUE(other.pending_output.empty());
+	msdp::NotifyContainer(ally.get(), corpse, msdp::Inspection::kOpen);
+	EXPECT_NE(other.pending_output.find("FIGHT_ID\2\1KIND\2DROP"), std::string::npos);
+	EXPECT_NE(other.pending_output.find("COUNT\2" "3"), std::string::npos);
+	desc.pending_output.clear();
+	other.pending_output.clear();
+	Look();
+	msdp::report(&desc, "LOOT_EVENT");
+	EXPECT_TRUE(desc.pending_output.empty());
+	EXPECT_EQ(desc.msdp_event_id, 1u);
+	perform_get_from_container(player.get(), first, corpse, EFind::kObjRoom);
+	ASSERT_EQ(first->get_carried_by(), player.get());
+	const auto id = Target(first, Scope::kInventory).substr(1);
+	EXPECT_NE(desc.pending_output.find("FIGHT_ID\2" + std::to_string(fight) + "\1KIND\2RECEIVE"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("DROP_ID\2" "1\1ITEM_ID\2" + id + "\1RECEIVED_COUNT\2" "1"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("RECEIVED_BY_ME\2" "1\1DESTINATION\2INVENTORY"), std::string::npos);
+	EXPECT_TRUE(other.pending_output.empty());
+	desc.pending_output.clear();
+	perform_get_from_container(ally.get(), second, corpse, EFind::kObjRoom);
+	perform_get_from_container(ally.get(), third, corpse, EFind::kObjRoom);
+	EXPECT_EQ(second->get_carried_by(), ally.get());
+	EXPECT_EQ(third->get_carried_by(), ally.get());
+	EXPECT_EQ(other.msdp_event_id, 3u);
+	EXPECT_EQ(desc.msdp_event_id, 2u);
+	EXPECT_TRUE(desc.pending_output.empty());
+}
+
+TEST_F(MSDP_Loot, ClosedDeniedInvisibleAndUnrelatedItemsStayPrivate)
+{
+	auto* hidden = Item("плащ");
+	hidden->set_extra_flag(EObjFlag::kInvisible);
+	PlaceObjIntoObj(hidden, corpse);
+	PlaceObjIntoObj(Item("деньги", EObjType::kMoney), corpse);
+	auto* visible = Item();
+	PlaceObjIntoObj(visible, corpse);
+	Mark();
+	PlaceObjIntoObj(Item("подложили"), corpse);
+	msdp::NotifyContainer(player.get(), corpse, msdp::Inspection::kClosed);
+	msdp::NotifyContainer(player.get(), corpse, msdp::Inspection::kDenied);
+	msdp::NotifyContainer(player.get(), bag, msdp::Inspection::kOpen);
+	msdp::NotifyContainer(ally.get(), corpse, msdp::Inspection::kOpen);
+	EXPECT_TRUE(desc.pending_output.empty());
+	EXPECT_TRUE(other.pending_output.empty());
+	Look();
+	EXPECT_NE(desc.pending_output.find("шкура"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("плащ"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("деньги"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("подложили"), std::string::npos);
+	hidden->unset_extraflag(EObjFlag::kInvisible);
+	desc.pending_output.clear();
+	Look();
+	EXPECT_NE(desc.pending_output.find("плащ"), std::string::npos);
+	EXPECT_EQ(desc.pending_output.find("шкура"), std::string::npos);
+}
+
+TEST_F(MSDP_Loot, DifferentDropsAndPlainInventoryDoNotMix)
+{
+	auto* knife = Item("нож");
+	PlaceObjIntoObj(knife, corpse);
+	PlaceObjIntoObj(Item(), corpse);
+	PlaceObjIntoObj(Item("ларь", EObjType::kContainer), corpse);
+	Mark();
+	Look();
+	EXPECT_EQ(desc.msdp_event_id, 3u);
+	EXPECT_NE(desc.pending_output.find("DROP_ID\2" "2"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("DROP_ID\2" "3"), std::string::npos);
+	desc.pending_output.clear();
+	perform_get_from_container(ally.get(), knife, corpse, EFind::kObjRoom);
+	EXPECT_EQ(knife->get_carried_by(), ally.get());
+	EXPECT_TRUE(other.pending_output.empty());
+	Look();
+	EXPECT_TRUE(desc.pending_output.empty());
+}
+
+TEST_F(MSDP_Loot, AutolootShowsOnlyWhatEnteredTheBag)
+{
+	auto* item = Item();
+	PlaceObjIntoObj(item, corpse);
+	PlaceObjIntoObj(Item("реагент", EObjType::kMagicIngredient), corpse);
+	Mark();
+	player->SetFlag(EPrf::kNoIngrLoot);
+	player->player_specials->auto_bag_label = "сундук";
+	char all[] = "all";
+	get_from_container(player.get(), corpse, all, EFind::kObjRoom, 1, true);
+	ASSERT_EQ(item->get_in_obj(), bag);
+	EXPECT_EQ(desc.pending_output.find("реагент"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("KIND\2DROP"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("KIND\2RECEIVE"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("ITEM_ID\2" + Target(item, Scope::kBags).substr(1) + "\1"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("DESTINATION\2CONTAINER\1CONTAINER_ID\2" + Target(bag, Scope::kInventory).substr(1)), std::string::npos);
+	EXPECT_EQ(desc.msdp_event_id, 2u);
+}
+
+TEST_F(MSDP_Loot, FailedPickupThenSuccessfulRetryAndRedrop)
+{
+	auto* item = Item();
+	PlaceObjIntoObj(item, corpse);
+	Mark();
+	IS_CARRYING_N(player.get()) = 10000;
+	perform_get_from_container(player.get(), item, corpse, EFind::kObjRoom);
+	EXPECT_EQ(item->get_in_obj(), corpse);
+	EXPECT_TRUE(desc.pending_output.empty());
+	IS_CARRYING_N(player.get()) = 1;
+	perform_get_from_container(player.get(), item, corpse, EFind::kObjRoom, "нетсумки");
+	EXPECT_EQ(item->get_in_obj(), corpse);
+	EXPECT_TRUE(desc.pending_output.empty());
+	perform_get_from_container(player.get(), item, corpse, EFind::kObjRoom);
+	ASSERT_EQ(item->get_carried_by(), player.get());
+	EXPECT_EQ(desc.msdp_event_id, 2u);
+	desc.pending_output.clear();
+	std::string args = Target(item, Scope::kInventory) + " " + Target(bag, Scope::kInventory);
+	do_put(player.get(), args.data(), 0, 0);
+	ASSERT_EQ(item->get_in_obj(), bag);
+	args = Target(item, Scope::kInspection) + " из " + Target(bag, Scope::kInventory);
+	DoDrop(player.get(), args.data(), 0, 0);
+	ASSERT_EQ(item->get_in_room(), player->in_room);
+	EXPECT_EQ(perform_get_from_room(player.get(), item, nullptr), 1);
+	EXPECT_TRUE(desc.pending_output.empty());
+	EXPECT_EQ(desc.msdp_event_id, 2u);
+}
+
+TEST_F(MSDP_Loot, OnlyNewGroundLootCounts)
+{
+	auto* old = Item();
+	auto* fresh = Item();
+	PlaceObjToRoom(old, player->in_room);
+	PlaceObjToRoom(fresh, player->in_room);
+	const msdp::LootBattle fight(victim.get(), player.get());
+	msdp::MarkGroundLoot(victim.get(), fresh);
+	EXPECT_NE(desc.pending_output.find("COUNT\2" "1"), std::string::npos);
+	desc.pending_output.clear();
+	EXPECT_EQ(perform_get_from_room(player.get(), old, nullptr), 1);
+	EXPECT_TRUE(desc.pending_output.empty());
+	EXPECT_EQ(perform_get_from_room(player.get(), fresh, "сундук"), 1);
+	EXPECT_EQ(fresh->get_in_obj(), bag);
+	EXPECT_NE(desc.pending_output.find("DROP_ID\2" "1"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("DESTINATION\2CONTAINER"), std::string::npos);
+	EXPECT_EQ(desc.msdp_event_id, 2u);
+}
+
+TEST_F(MSDP_Loot, WithoutSubscriberOrNpcDeathThereIsNoMark)
+{
+	desc.msdp_remove_report_variable("LOOT_EVENT");
+	auto* item = Item();
+	PlaceObjIntoObj(item, corpse);
+	Mark();
+	EXPECT_FALSE(item->loot_source);
+	Look();
+	EXPECT_TRUE(desc.pending_output.empty());
+	desc.msdp_add_report_variable("LOOT_EVENT");
+	{
+		const msdp::LootBattle no_killer(victim.get(), nullptr);
+		EXPECT_FALSE(victim->loot_fight);
+	}
+	{
+		const msdp::LootBattle player_death(ally.get(), player.get());
+		EXPECT_FALSE(ally->loot_fight);
+	}
+	victim->in_room = kNowhere;
+	{
+		const msdp::LootBattle outside(victim.get(), player.get());
+		EXPECT_FALSE(victim->loot_fight);
+	}
+	victim->in_room = player->in_room;
+	player->SetEnemy(nullptr);
+	victim->SetEnemy(player.get());
+	{
+		const msdp::LootBattle attacked(victim.get(), ally.get());
+		msdp::MarkCorpseLoot(victim.get(), nullptr);
+		msdp::MarkCorpseLoot(victim.get(), corpse);
+	}
+	ASSERT_TRUE(item->loot_source);
+	desc.msdp_remove_report_variable("LOOT_EVENT");
+	perform_get_from_container(player.get(), item, corpse, EFind::kObjRoom);
+	EXPECT_EQ(item->get_carried_by(), player.get());
+	EXPECT_FALSE(item->loot_source);
+	EXPECT_EQ(desc.msdp_event_id, 0u);
+}
+
+TEST_F(MSDP_Loot, MoneyUnplacedAndHiddenGroundObjects)
+{
+	auto* coin = Item("монеты", EObjType::kMoney);
+	PlaceObjToRoom(coin, player->in_room);
+	auto* item = Item();
+	msdp::MarkGroundLoot(victim.get(), coin);
+	Join();
+	const msdp::LootBattle fight(victim.get(), player.get());
+	msdp::MarkGroundLoot(victim.get(), coin);
+	msdp::MarkGroundLoot(victim.get(), item);
+	EXPECT_FALSE(item->loot_source);
+	EXPECT_FALSE(coin->loot_source);
+	item->set_extra_flag(EObjFlag::kInvisible);
+	PlaceObjToRoom(item, player->in_room);
+	ally->SetPosition(EPosition::kSleep);
+	msdp::MarkGroundLoot(victim.get(), item);
+	EXPECT_TRUE(desc.pending_output.empty());
+	EXPECT_TRUE(other.pending_output.empty());
+	item->unset_extraflag(EObjFlag::kInvisible);
+	EXPECT_EQ(perform_get_from_room(player.get(), item, nullptr), 1);
+	EXPECT_EQ(desc.msdp_event_id, 2u);
+	EXPECT_NE(desc.pending_output.find("KIND\2DROP"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("DESTINATION\2INVENTORY"), std::string::npos);
+	EXPECT_TRUE(other.pending_output.empty());
+}
+
+TEST_F(MSDP_Loot, NoGroundReportAfterLeavingOrUnsubscribing)
+{
+	Join();
+	const msdp::LootBattle fight(victim.get(), player.get());
+	ally->in_room = kNowhere;
+	desc.msdp_remove_report_variable("LOOT_EVENT");
+	auto* item = Item();
+	PlaceObjToRoom(item, player->in_room);
+	msdp::MarkGroundLoot(victim.get(), item);
+	EXPECT_TRUE(other.pending_output.empty());
+	EXPECT_TRUE(desc.pending_output.empty());
+	player->followers.clear();
+	world[player->in_room]->people = {player.get(), victim.get()};
+	other.character.reset();
+	ally.reset();
+	auto* later = Item("нож");
+	PlaceObjToRoom(later, player->in_room);
+	msdp::MarkGroundLoot(victim.get(), later);
+	EXPECT_TRUE(other.pending_output.empty());
+	EXPECT_TRUE(desc.pending_output.empty());
+	ally = std::make_shared<CharData>();
+}
+
+TEST_F(MSDP_Loot, CompanionKillKeepsOwnersFight)
+{
+	CharData pet;
+	pet.SetNpcAttribute(true);
+	pet.SetFlag(EMobFlag::kNpc);
+	pet.player_specials = player_special_data::s_for_mobiles;
+	pet.set_master(player.get());
+	pet.in_room = player->in_room;
+	PlaceObjIntoObj(Item(), corpse);
+	{
+		const msdp::LootBattle fight(victim.get(), &pet);
+		msdp::MarkCorpseLoot(victim.get(), corpse);
+	}
+	pet.set_master(nullptr);
+	pet.in_room = kNowhere;
+	EXPECT_FALSE(victim->loot_fight);
+	Look();
+	EXPECT_NE(desc.pending_output.find("FIGHT_ID\2" + std::to_string(player->GetFightId()) + "\1"), std::string::npos);
+}
+
+TEST_F(MSDP_Loot, RealDeathKeepsLootHiddenUntilInspection)
+{
+	auto* item = Item();
+	PlaceObjToInventory(item, victim.get());
+	raw_kill(victim.get(), player.get());
+	ASSERT_TRUE(victim->purged());
+	auto* body = item->get_in_obj();
+	ASSERT_NE(body, nullptr);
+	EXPECT_TRUE(desc.pending_output.empty());
+	msdp::NotifyContainer(player.get(), body, msdp::Inspection::kOpen);
+	EXPECT_NE(desc.pending_output.find("ITEM_NAME\2шкура"), std::string::npos);
+	perform_get_from_container(player.get(), item, body, EFind::kObjRoom);
+	EXPECT_EQ(item->get_carried_by(), player.get());
+	EXPECT_EQ(desc.msdp_event_id, 2u);
+	ExtractObjFromWorld(body);
+}
+
+TEST_F(MSDP_Loot, GroundLootFromEquipmentAndBothDeathLoadTables)
+{
+	victim->SetFlag(EMobFlag::kCorpse);
+	auto* item = Item("нож");
+	PlaceObjToInventory(item, victim.get());
+	constexpr int vnum = 921059;
+	auto rnum = obj_proto.get_rnum(vnum);
+	if (rnum == kNothing)
+	{
+		rnum = static_cast<ObjRnum>(obj_proto.add(std::make_shared<CObjectPrototype>(vnum), vnum));
+	}
+	auto& proto = *obj_proto[rnum];
+	proto.set_type(EObjType::kWeapon);
+	proto.set_short_description("топор");
+	proto.set_aliases("топор");
+	proto.set_PName(grammar::ECase::kNom, "топор");
+	proto.set_extra_flag(EObjFlag::kGlow);
+	proto.set_max_in_world(ObjData::UNLIMITED_GLOBAL_MAXIMUM);
+	victim->dl_list.push_back({vnum, 100, dead_load::kAnyway, dead_load::kOrdinary});
+	oload_table.add_elem(4001, rnum, obj_load_info(1000, MAX_LOAD_PROB));
+	raw_kill(victim.get(), player.get());
+	oload_table.del_elem(4001, rnum);
+	EXPECT_EQ(item->get_in_room(), player->in_room);
+	EXPECT_TRUE(item->loot_source);
+	EXPECT_EQ(desc.msdp_event_id, 3u);
+	EXPECT_NE(desc.pending_output.find("ITEM_NAME\2топор"), std::string::npos) << desc.pending_output;
+	EXPECT_NE(desc.pending_output.find("ITEM_NAME\2нож"), std::string::npos);
+	auto contents = world[player->in_room]->contents;
+	for (auto* object : contents)
+	{
+		if (object->get_rnum() == rnum)
+		{
+			EXPECT_TRUE(object->loot_source);
+			ExtractObjFromWorld(object);
+		}
+	}
+}
+
+TEST_F(MSDP_Loot, QuestItemsAndContainersStaySeparate)
+{
+	for (int i = 0; i < 2; ++i)
+	{
+		PlaceObjIntoObj(Item("ларь", EObjType::kContainer), corpse);
+	}
+	auto* quest = Item("свиток");
+	quest->set_extra_flag(EObjFlag::kNodecay);
+	quest->set_wear_flags(0);
+	PlaceObjIntoObj(Item("кинжал"), corpse);
+	PlaceObjIntoObj(quest, corpse);
+	PlaceObjIntoObj(Item("плащ"), corpse);
+	PlaceObjIntoObj(Item("руна"), corpse);
+	Mark();
+	Look();
+	EXPECT_EQ(desc.msdp_event_id, 6u);
+	EXPECT_EQ(desc.pending_output.find("COUNT\2" "2"), std::string::npos);
+}
+
+TEST_F(MSDP_Loot, LatePickupKeepsEachOriginalFight)
+{
+	auto* first = Item();
+	auto* second = Item();
+	PlaceObjToRoom(first, player->in_room);
+	PlaceObjToRoom(second, player->in_room);
+	{
+		const msdp::LootBattle battle(victim.get(), player.get());
+		AFF_FLAGS(player.get()).set(EAffect::kBlind);
+		msdp::MarkGroundLoot(victim.get(), first);
+	}
+	player->SetEnemy(nullptr);
+	player->SetEnemy(victim.get());
+	{
+		const msdp::LootBattle battle(victim.get(), player.get());
+		msdp::MarkGroundLoot(victim.get(), second);
+	}
+	AFF_FLAGS(player.get()).unset(EAffect::kBlind);
+	EXPECT_TRUE(desc.pending_output.empty());
+	perform_get_from_room(player.get(), first, nullptr);
+	perform_get_from_room(player.get(), second, nullptr);
+	EXPECT_NE(desc.pending_output.find("FIGHT_ID\2" "1\1KIND\2RECEIVE"), std::string::npos);
+	EXPECT_NE(desc.pending_output.find("FIGHT_ID\2" "2\1KIND\2RECEIVE"), std::string::npos);
+	EXPECT_EQ(desc.msdp_event_id, 4u);
+}
+
+TEST_F(MSDP_Loot, PursesAndStaleInspectionsDoNotCreateDrops)
+{
+	auto* purse = Item("кошель", EObjType::kContainer);
+	PlaceObjIntoObj(purse, corpse);
+	const int previous = system_obj::PURSE_RNUM;
+	system_obj::PURSE_RNUM = purse->get_rnum();
+	Mark();
+	system_obj::PURSE_RNUM = previous;
+	EXPECT_FALSE(purse->loot_source);
+	msdp::NotifyContainer(nullptr, nullptr, msdp::Inspection::kMissing);
+	msdp::InspectLoot(player.get(), nullptr);
+	msdp::InspectLoot(player.get(), Item());
+	Look();
+	EXPECT_TRUE(desc.pending_output.empty());
+}
+
+TEST_F(MSDP_Loot, AnotherFighterMaySeeDropsButSwitchedDescriptorCannot)
+{
+	ally->SetEnemy(victim.get());
+	PlaceObjIntoObj(Item(), corpse);
+	Mark();
+	other.character = player;
+	msdp::NotifyContainer(ally.get(), corpse, msdp::Inspection::kOpen);
+	EXPECT_TRUE(other.pending_output.empty());
+	other.character = ally;
+	msdp::NotifyContainer(ally.get(), corpse, msdp::Inspection::kOpen);
+	EXPECT_NE(other.pending_output.find("KIND\2DROP"), std::string::npos);
+	EXPECT_TRUE(desc.pending_output.empty());
+}
 
 class MSDP_Sales : public MSDP_ObjectTargets {
 protected:

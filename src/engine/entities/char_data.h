@@ -310,6 +310,7 @@ class ProtectedCharData : public PlayerI {
 };
 
 // * Общий класс для игроков/мобов.
+namespace msdp { struct LootFight; }
 class CharData;   // for FightTargets below
 
 // CharData's combat-relationship targets, grouped: each must be cleared when its target is
@@ -560,6 +561,7 @@ class CharData : public ProtectedCharData {
 	const role_t &get_role() const { return role_; }
 	void set_role(const role_t &new_role) { role_ = new_role; }
 	void msdp_report(const std::string &name);
+	std::shared_ptr<msdp::LootFight> loot_fight;
 
 	const followers_list_t &get_followers_list() const { return followers; }
 	const player_special_data::ignores_t &get_ignores() const;

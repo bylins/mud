@@ -1,3 +1,4 @@
+#include "engine/network/msdp/msdp_loot.h"
 #include "engine/network/msdp/msdp_notifications.h"
 #include "engine/network/msdp/msdp_books.h"
 #include "msdp_reporters.h"
@@ -1145,6 +1146,10 @@ void UpdateItems(DescriptorData *descriptor) {
 }
 
 void NotifyContainer(CharData *viewer, ObjData *container, Inspection status, const std::string &detail) {
+	if (viewer && status == Inspection::kOpen)
+	{
+		InspectLoot(viewer, container);
+	}
 	if (!Subscribed(viewer, constants::CONTAINER_VIEW)) {
 		return;
 	}

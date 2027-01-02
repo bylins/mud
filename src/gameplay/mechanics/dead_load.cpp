@@ -5,6 +5,7 @@
 \brief Система загрузки предметов по списку DL непосредственно в мобе. Необходимо удалить после введения таблиц лута.
 */
 
+#include "engine/network/msdp/msdp_loot.h"
 #include "dead_load.h"
 #include "engine/entities/char_data.h"
 #include "engine/entities/obj_data.h"
@@ -101,6 +102,7 @@ bool LoadObjFromDeadLoad(ObjData *corpse, CharData *ch, CharData *chr, EDeadLoad
 					if (ch->IsFlagged(EMobFlag::kCorpse)) {
 						act("На земле остал$U лежать $o.", false, ch, tobj.get(), nullptr, kToRoom);
 						PlaceObjToRoom(tobj.get(), ch->in_room);
+						msdp::MarkGroundLoot(ch, tobj.get());
 					} else {
 						if ((load_type == kSkin) && (corpse->get_carried_by() == chr)) {
 							can_carry_obj(chr, tobj.get());

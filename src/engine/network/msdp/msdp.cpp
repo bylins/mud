@@ -64,6 +64,7 @@ const Variable::shared_ptr &ReporterFactory::reportable_variables() {
 	const static ArrayValue::array_t REPORTABLE_VARIABLES_ARRAY = {
 		std::make_shared<StringValue>(constants::ROOM),
 		std::make_shared<StringValue>(constants::ROOM_VIEW),
+		std::make_shared<StringValue>(constants::LOOT_EVENT),
 		std::make_shared<StringValue>(constants::ROOM_EVENT),
 		std::make_shared<StringValue>(constants::GAME_EVENT),
 		std::make_shared<StringValue>(constants::COMBAT_EVENT),
@@ -327,6 +328,10 @@ void Report::operator()(DescriptorData *d, const std::string &name) {
 		return;
 	}
 	// По SEND нельзя повторить событие или заглянуть в сумку без осмотра.
+	if (name == constants::LOOT_EVENT)
+	{
+		return;
+	}
 	if (name == constants::ROOM_EVENT || name == constants::CONTAINER_VIEW || name == constants::TRADE_VIEW) {
 		return;
 	}

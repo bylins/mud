@@ -7,6 +7,7 @@ namespace msdp {
 namespace constants {
 extern const std::string ROOM;
 extern const std::string ROOM_VIEW;
+extern const std::string LOOT_EVENT;
 extern const std::string ROOM_EVENT;
 extern const std::string GAME_EVENT;
 extern const std::string COMBAT_EVENT;

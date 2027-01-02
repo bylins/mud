@@ -365,6 +365,7 @@ void PlaceObjToInventory(ObjData *object, CharData *ch) {
 			ch->carrying = object;
 		}
 
+		object->loot_source.reset();
 		object->set_carried_by(ch);
 		object->set_in_room(kNowhere);
 		IS_CARRYING_W(ch) += object->get_weight();

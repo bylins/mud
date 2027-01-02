@@ -2,6 +2,7 @@
 
 #include "gameplay/mechanics/depot.h"
 #include "gameplay/magic/magic.h"   // issue.obj-affects: RunObjAffectTrigger
+#include "engine/network/msdp/msdp_loot.h"
 #include "gameplay/mechanics/sight.h"
 #include "engine/entities/char_data.h"
 #include "gameplay/fight/pk.h"
@@ -137,6 +138,7 @@ bool perform_get_from_container(CharData *ch, ObjData *obj, ObjData *cont, int m
 			return true;
 		}
 		RemoveObjFromObj(obj);
+		const auto loot = obj->loot_source;
 		PlaceObjToInventory(obj, ch);
 		if (obj->get_carried_by() == ch) {
 			if (bloody::is_bloody(obj)) {
@@ -146,6 +148,7 @@ bool perform_get_from_container(CharData *ch, ObjData *obj, ObjData *cont, int m
 				act("Вы взяли $o3 из $O1.", false, ch, obj, cont, kToChar);
 				act("$n взял$g $o3 из $O1.", true, ch, obj, cont, kToRoom | kToArenaListen);
 			}
+			msdp::ReceiveLoot(ch, obj, nullptr, loot);
 			get_check_money(ch, obj, cont);
 		}
 	}
@@ -223,6 +226,7 @@ int perform_get_from_room(CharData *ch, ObjData *obj, const char *target) {
 			// remove() забывает и свежесть содержимого; она портится и у моба в инвентаре.
 			world_objects.decay_manager().register_perishable(obj);
 		}
+		const auto loot = obj->loot_source;
 		PlaceObjToInventory(obj, ch);
 		RunObjAffectTrigger(obj, ch, talents_actions::EActionTrigger::kGet);   // issue.obj-affects
 		if (obj->get_carried_by() == ch) {
@@ -235,6 +239,7 @@ int perform_get_from_room(CharData *ch, ObjData *obj, const char *target) {
 				act("Вы подняли $o3.", false, ch, obj, nullptr, kToChar);
 				act("$n поднял$g $o3.", true, ch, obj, nullptr, kToRoom | kToArenaListen);
 			}
+			msdp::ReceiveLoot(ch, obj, nullptr, loot);
 			get_check_money(ch, obj, nullptr);
 			return (1);
 		}
