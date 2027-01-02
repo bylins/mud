@@ -12,6 +12,8 @@ extern const std::string GAME_EVENT;
 extern const std::string COMBAT_EVENT;
 extern const std::string PAYMENT_EVENT;
 extern const std::string REWARD_EVENT;
+extern const std::string KILL_EVENT;
+extern const std::string KILL_PROGRESS;
 extern const std::string CHARACTER_VIEW;
 extern const std::string CONTAINER_VIEW;
 extern const std::string INVENTORY_VIEW;

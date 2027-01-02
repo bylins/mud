@@ -6,7 +6,19 @@
 #if defined(HAVE_ZLIB)
 #include <zlib.h>
 #endif
+#include "engine/network/msdp/msdp_kills.h"
 #include "engine/db/world_characters.h"
+#include "engine/ui/interpreter.h"
+#include "engine/ui/cmd/do_get.h"
+#include "engine/ui/cmd/do_drop.h"
+#include "gameplay/fight/fight.h"
+#include "engine/db/world_objects.h"
+#include "engine/db/obj_prototypes.h"
+#include "engine/core/obj_handler.h"
+#include "gameplay/mechanics/inventory.h"
+#include "gameplay/fight/fight_stuff.h"
+#include "gameplay/economics/currencies.h"
+#include "gameplay/abilities/feats.h"
 #include "engine/entities/zone.h"
 #include "engine/entities/char_player.h"
 #include "gameplay/affects/affect_data.h"
@@ -1944,6 +1956,475 @@ TEST_F(MSDP_ZoneEvents, ArenaSpectatorGetsOnlyRoomMessageWithoutActorId) {
 	EXPECT_NE(descriptor.pending_output.find("\r\n"), std::string::npos);
 	EXPECT_EQ(descriptor.pending_output.find("SOURCE_ID"), std::string::npos);
 	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
+
+class MSDP_Kills : public MSDP_ZoneEvents
+{
+ protected:
+	IndexData index{4001};
+	IndexData* saved_index = mob_index;
+	CharData* saved_proto = mob_proto;
+	MobRnum saved_top = top_of_mobt;
+	std::vector<std::shared_ptr<Player>> allies;
+
+	void SetUp() override
+	{
+		MSDP_ZoneEvents::SetUp();
+		index.zone = -1;
+		mob_index = &index;
+		mob_proto = npc.get();
+		top_of_mobt = 0;
+		npc->set_rnum(0);
+		npc->set_level(12);
+		npc->set_max_hit(500);
+		npc->set_hit(500);
+		npc->set_exp(50);
+		npc->SetFlag(ENpcFlag::kIgnoreRareKill);
+		npc->mob_specials.MaxFactor = 1;
+		viewer->set_level(10);
+		viewer->set_class(ECharClass::kSorcerer);
+		viewer->SetEnemy(npc.get());
+	}
+
+	void TearDown() override
+	{
+		viewer->followers.clear();
+		for (auto& ally : allies)
+		{
+			ally->set_master(nullptr);
+			ally->in_room = kNowhere;
+			ally->desc = nullptr;
+		}
+		npc->set_rnum(kNobody);
+		mob_index = saved_index;
+		mob_proto = saved_proto;
+		top_of_mobt = saved_top;
+		MSDP_ZoneEvents::TearDown();
+	}
+
+	Player* Ally()
+	{
+		auto& ally = allies.emplace_back(std::make_shared<Player>());
+		ally->player_specials = std::make_shared<player_special_data>();
+		ally->set_level(10);
+		ally->in_room = viewer->in_room;
+		ally->set_master(viewer.get());
+		viewer->followers.push_back(ally.get());
+		AFF_FLAGS(ally.get()).set(EAffect::kGroup);
+		AFF_FLAGS(viewer.get()).set(EAffect::kGroup);
+		world[viewer->in_room]->people.push_back(ally.get());
+		return ally.get();
+	}
+
+	ObjData::shared_ptr TestObject()
+	{
+		constexpr int vnum = 44840;
+		auto rnum = obj_proto.get_rnum(vnum);
+		if (rnum == kNothing)
+		{
+			rnum = static_cast<ObjRnum>(obj_proto.add(std::make_shared<CObjectPrototype>(vnum), vnum));
+		}
+		return world_objects.create_raw_from_prototype_by_rnum(rnum);
+	}
+
+	void SetCoin(ObjData* coin, int amount)
+	{
+		coin->set_type(EObjType::kMoney);
+		coin->SetValue(ObjVal::EValueKey::kMoneyAmount, amount);
+		coin->SetValue(ObjVal::EValueKey::kCurrency, currencies::kGoldVnum);
+	}
+
+	void Meter(const char* option)
+	{
+		std::string args(option);
+		cmd_info[find_command("дметр")].command_pointer(viewer.get(), args.data(), 0, 0);
+	}
+
+	std::string Flush()
+	{
+		descriptor.pending_output.clear();
+		descriptor.msdp_report_changed_vars();
+		return descriptor.pending_output;
+	}
+};
+
+TEST_F(MSDP_Kills, ProgressUsesSameFreeKillsAndLimitAsMobMax)
+{
+	EXPECT_NE(Command("REPORT", "KILL_PROGRESS").find("KILL_PROGRESS\2\5\6"), std::string::npos);
+	EXPECT_TRUE(Flush().empty());
+	process_mobmax(npc.get(), viewer.get());
+	EXPECT_NE(Flush().find("MOB_LEVEL\2" "12\1KILLS\2" "0\1LIMIT\2" + std::to_string(get_max_kills(12))), std::string::npos);
+	process_mobmax(npc.get(), viewer.get());
+	EXPECT_NE(Flush().find("KILLS\2" "1"), std::string::npos);
+	EXPECT_TRUE(Flush().empty());
+	EXPECT_NE(Command("SEND", "KILL_PROGRESS").find("KILLS\2" "1"), std::string::npos);
+	viewer->mobmax_remove(4001);
+	EXPECT_NE(Flush().find("KILL_PROGRESS\2\5\6"), std::string::npos);
+	viewer->mobmax_load(viewer.get(), 4001, 4, 12);
+	EXPECT_NE(Flush().find("KILLS\2" "3"), std::string::npos);
+	Command("UNREPORT", "KILL_PROGRESS");
+	viewer->mobmax_remove(4001);
+	EXPECT_TRUE(Flush().empty());
+	descriptor.msdp_support(true);
+	EXPECT_NE(Command("REPORT", "KILL_PROGRESS").find("KILL_PROGRESS\2\5\6"), std::string::npos);
+	descriptor.state = EConState::kClose;
+	EXPECT_TRUE(Command("SEND", "KILL_PROGRESS").empty());
+	descriptor.state = EConState::kPlaying;
+	descriptor.character = npc;
+	EXPECT_TRUE(Command("SEND", "KILL_PROGRESS").empty());
+	descriptor.character = viewer;
+}
+
+TEST_F(MSDP_Kills, LastHitDoesNotGuaranteeCredit)
+{
+	EXPECT_TRUE(Command("REPORT", "KILL_EVENT").empty());
+	EXPECT_TRUE(Command("SEND", "KILL_EVENT").empty());
+	viewer->set_level(kLvlImmortal);
+	process_mobmax(npc.get(), viewer.get());
+	EXPECT_NE(descriptor.pending_output.find("PARTICIPATED\2" "1\1LAST_HIT\2" "1\1CREDITED\2" "0"), std::string::npos);
+	viewer->set_level(10);
+	descriptor.pending_output.clear();
+	process_mobmax(npc.get(), viewer.get());
+	EXPECT_NE(descriptor.pending_output.find("CREDITED\2" "1"), std::string::npos);
+	EXPECT_EQ(viewer->mobmax_get(4001), 1);
+	EXPECT_TRUE(Command("SEND", "KILL_EVENT").empty());
+	EXPECT_EQ(descriptor.msdp_event_id, 2u);
+}
+
+TEST_F(MSDP_Kills, SameVisibleSpeciesAndReplayKeepStableKeys)
+{
+	auto packet = msdp::KillPacket(viewer.get(), npc.get(), true, false, true);
+	std::stringstream first, replay, next;
+	msdp::StreamSender(first).send(packet);
+	msdp::StreamSender(replay).send(packet);
+	EXPECT_EQ(first.str(), replay.str());
+	EXPECT_NE(first.str().find("EVENT_ID\2" "1"), std::string::npos);
+	EXPECT_NE(first.str().find("FIGHT_ID\2" + std::to_string(viewer->GetFightId())), std::string::npos);
+	EXPECT_NE(first.str().find("SPECIES_ID\2" "1\1NAME\2Wolf"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	EXPECT_EQ(viewer->mobmax_get(4001), 0);
+	CharData other;
+	other.SetNpcAttribute(true);
+	other.SetFlag(EMobFlag::kNpc);
+	other.player_specials = player_special_data::s_for_mobiles;
+	other.set_name("Wolf");
+	other.in_room = viewer->in_room;
+	msdp::StreamSender(next).send(msdp::KillPacket(viewer.get(), &other, false, false, false));
+	EXPECT_NE(next.str().find("SPECIES_ID\2" "1"), std::string::npos);
+	EXPECT_NE(next.str().find("EVENT_ID\2" "2"), std::string::npos);
+	other.in_room = kNowhere;
+}
+
+TEST_F(MSDP_Kills, AssistantCreditAndHiddenTargetsRemainPersonal)
+{
+	auto* ally = Ally();
+	Command("REPORT", "KILL_EVENT");
+	Meter("итоги");
+	ASSERT_TRUE(descriptor.kills.details);
+	msdp::NotifyKill(npc.get(), ally, {viewer.get()});
+	EXPECT_NE(descriptor.pending_output.find("PARTICIPATED\2" "1\1LAST_HIT\2" "0\1CREDITED\2" "1"), std::string::npos);
+	EXPECT_NE(std::string(descriptor.output).find("зачёт: да"), std::string::npos);
+	viewer->SetEnemy(nullptr);
+	AFF_FLAGS(npc.get()).set(EAffect::kInvisible);
+	descriptor.pending_output.clear();
+	msdp::NotifyKill(npc.get(), ally, {});
+	EXPECT_NE(descriptor.pending_output.find("PARTICIPATED\2" "0"), std::string::npos);
+	EXPECT_NE(std::string(descriptor.output).find("кто-то"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("Wolf"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("SPECIES_ID"), std::string::npos);
+	npc->SetEnemy(viewer.get());
+	descriptor.pending_output.clear();
+	msdp::NotifyKill(npc.get(), ally, {});
+	EXPECT_NE(descriptor.pending_output.find("PARTICIPATED\2" "1"), std::string::npos);
+	npc->SetEnemy(nullptr);
+	Meter("итоги");
+	EXPECT_FALSE(descriptor.kills.details);
+	Meter("очистить");
+	viewer->desc = nullptr;
+	Meter("итоги");
+	viewer->desc = &descriptor;
+	EXPECT_FALSE(descriptor.kills.details);
+}
+
+TEST_F(MSDP_Kills, RejectedEntriesAndReset)
+{
+	MobMax history;
+	const auto revision = history.Revision();
+	EXPECT_FALSE(history.add(npc.get(), 4001, 1, 12));
+	EXPECT_FALSE(history.add(viewer.get(), -1, 1, 12));
+	EXPECT_FALSE(history.add(viewer.get(), 4001, 0, 12));
+	EXPECT_FALSE(history.add(viewer.get(), 4001, 1, -1));
+	EXPECT_FALSE(history.add(viewer.get(), 4001, 1, 10000));
+	EXPECT_FALSE(npc->mobmax_add(npc.get(), 4001, 1, 12));
+	EXPECT_EQ(history.Revision(), revision);
+	ASSERT_TRUE(history.add(viewer.get(), 4001, 1, 12));
+	const auto added = history.Revision();
+	history.clear();
+	EXPECT_GT(history.Revision(), added);
+	EXPECT_EQ(history.get_kill_count(4001), 0);
+}
+
+TEST_F(MSDP_Kills, RewardsArePositivePersonalChangesOnly)
+{
+	viewer->set_exp(100);
+	msdp::ExperienceReceived(viewer.get(), 80);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	Command("REPORT", "REWARD_EVENT");
+	msdp::ExperienceReceived(viewer.get(), 100);
+	msdp::ExperienceReceived(viewer.get(), 110);
+	descriptor.state = EConState::kClose;
+	msdp::ExperienceReceived(viewer.get(), 90);
+	descriptor.state = EConState::kPlaying;
+	descriptor.character = npc;
+	msdp::ExperienceReceived(viewer.get(), 90);
+	descriptor.character = viewer;
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	Meter("итоги");
+	msdp::ExperienceReceived(viewer.get(), 83);
+	EXPECT_NE(std::string(descriptor.output).find("Получено опыта за бой: 17"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("XP_GAINED\2" "17\1MONEY\2\5\6"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+}
+
+TEST_F(MSDP_Kills, MarkedCoinsKeepOriginalFightUntilPickup)
+{
+	if (currencies::FindByTextIdNoCase(currencies::kGold).GetId() < 0)
+	{
+		currencies::CurrenciesLoader().Load(parser_wrapper::DataNode("cfg/economics/currencies.xml"));
+	}
+	auto corpse = TestObject();
+	auto coin = TestObject();
+	corpse->set_type(EObjType::kContainer);
+	corpse->set_contains(coin.get());
+		const auto shares = msdp::BattleParticipants(npc.get(), viewer.get());
+	ASSERT_EQ(shares.size(), 1u);
+	EXPECT_TRUE(msdp::BattleParticipants(npc.get(), nullptr).empty());
+	EXPECT_TRUE(msdp::BattleParticipants(viewer.get(), viewer.get()).empty());
+	npc->in_room = kNowhere;
+	EXPECT_TRUE(msdp::BattleParticipants(npc.get(), viewer.get()).empty());
+	npc->in_room = viewer->in_room;
+	msdp::MarkBattleMoney(nullptr, shares);
+	msdp::MarkBattleMoney(corpse.get(), {});
+	msdp::MarkBattleMoney(corpse.get(), shares);
+	EXPECT_FALSE(coin->battle_shares);
+	SetCoin(coin.get(), 17);
+	Command("REPORT", "REWARD_EVENT");
+	Meter("итоги");
+	const auto fight = viewer->GetFightId();
+	msdp::MarkBattleMoney(corpse.get(), shares);
+	ASSERT_TRUE(coin->battle_shares);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	corpse->set_contains(nullptr);
+	viewer->SetEnemy(nullptr);
+	viewer->SetEnemy(npc.get());
+	ASSERT_NE(fight, viewer->GetFightId());
+	PlaceObjToInventory(coin.get(), viewer.get());
+	get_check_money(viewer.get(), coin.get(), corpse.get());
+	EXPECT_EQ(currencies::GetHand(*viewer, currencies::kGold), 17);
+	EXPECT_NE(descriptor.pending_output.find("FIGHT_ID\2" + std::to_string(fight) + "\1"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("CURRENCY\2" + currencies::TextIdByVnum(currencies::kGoldVnum) + "\1AMOUNT\2" "17"), std::string::npos);
+	EXPECT_NE(std::string(descriptor.output).find("Ваша доля за бой: 17"), std::string::npos);
+	EXPECT_FALSE(coin->battle_shares);
+	get_check_money(viewer.get(), corpse.get(), nullptr);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	ExtractObjFromWorld(corpse.get());
+}
+
+TEST_F(MSDP_Kills, NoRewardForMissingOrDisconnectedRecipient)
+{
+	Command("REPORT", "REWARD_EVENT");
+	msdp::BattleShares shares{{{}, 1}, {viewer, 1}};
+	msdp::BeginPickup(shares, currencies::kGoldVnum);
+	msdp::EndPickup(shares, currencies::kGoldVnum);
+	viewer->desc = nullptr;
+	shares.back().before = -10;
+	msdp::EndPickup(shares, currencies::kGoldVnum);
+	viewer->desc = &descriptor;
+	EXPECT_TRUE(descriptor.pending_output.empty());
+}
+
+class MSDP_KillAwards : public MSDP_Kills
+{
+ protected:
+	void SetUp() override
+	{
+		MSDP_Kills::SetUp();
+		using parser_wrapper::DataNode;
+		MUD::Feats().Reload(DataNode("cfg/feats.xml").Children("feat"));
+		MUD::Classes().Reload(DataNode("cfg/classes/pc_classes.xml").Children("class"));
+		experience::ExperienceTableLoader().Load(DataNode(std::string(BYLINS_SOURCE_ROOT) + "/lib.template/cfg/experience_table.xml"));
+		viewer->set_exp(experience::GetExpUntilNextLvl(viewer.get(), 10));
+	}
+
+	void TearDown() override
+	{
+		parser_wrapper::DataNode data("cfg/classes/pc_classes.xml");
+		MUD::Classes().Reload(data.Children("empty"));
+		MUD::Feats().Reload(data.Children("empty"));
+		MSDP_Kills::TearDown();
+	}
+};
+
+TEST_F(MSDP_KillAwards, PartnersBothGetCredit)
+{
+	auto* partner = Ally();
+	viewer->SetFeat(EFeat::kPartner);
+	ASSERT_TRUE(CanUseFeat(viewer.get(), EFeat::kPartner));
+	Command("REPORT", "KILL_EVENT");
+	process_mobmax(npc.get(), partner);
+	EXPECT_EQ(viewer->mobmax_get(4001), 1);
+	EXPECT_EQ(partner->mobmax_get(4001), 1);
+	EXPECT_NE(descriptor.pending_output.find("LAST_HIT\2" "0\1CREDITED\2" "1"), std::string::npos);
+}
+
+TEST_F(MSDP_KillAwards, LargeGroupReportsTheActualDraw)
+{
+	for (int i = 0; i < 12; ++i)
+	{
+		Ally();
+	}
+	Command("REPORT", "KILL_EVENT");
+	process_mobmax(npc.get(), viewer.get());
+	int count = viewer->mobmax_get(4001);
+	EXPECT_NE(descriptor.pending_output.find("CREDITED\2" + std::to_string(count)), std::string::npos);
+	for (const auto& ally : allies)
+	{
+		count += ally->mobmax_get(4001);
+	}
+	EXPECT_EQ(count, 2);
+}
+
+TEST_F(MSDP_KillAwards, DamageCompanionAndVictoryPayOnlyActualExperience)
+{
+	Command("REPORT", "REWARD_EVENT");
+	auto before = viewer->get_exp();
+	experience::gain_battle_exp(viewer.get(), npc.get(), 50);
+	EXPECT_GT(viewer->get_exp(), before);
+	EXPECT_NE(descriptor.pending_output.find("XP_GAINED\2" + std::to_string(viewer->get_exp() - before) + "\1"), std::string::npos);
+	CharData pet;
+	pet.SetNpcAttribute(true);
+	pet.SetFlag(EMobFlag::kNpc);
+	pet.player_specials = player_special_data::s_for_mobiles;
+	pet.in_room = viewer->in_room;
+	pet.set_master(viewer.get());
+	AFF_FLAGS(&pet).set(EAffect::kCharmed);
+	descriptor.pending_output.clear();
+	before = viewer->get_exp();
+	experience::gain_battle_exp(&pet, npc.get(), 50);
+	EXPECT_GT(viewer->get_exp(), before);
+	EXPECT_NE(descriptor.pending_output.find("XP_GAINED\2" + std::to_string(viewer->get_exp() - before) + "\1"), std::string::npos);
+	Command("REPORT", "KILL_EVENT");
+	process_mobmax(npc.get(), &pet);
+	EXPECT_NE(descriptor.pending_output.find("PARTICIPATED\2" "1\1LAST_HIT\2" "0"), std::string::npos);
+	EXPECT_NE(descriptor.pending_output.find("CREDITED\2" "0"), std::string::npos);
+	pet.set_master(nullptr);
+	pet.in_room = kNowhere;
+	descriptor.pending_output.clear();
+	npc->Temporary.set(ECharExtraFlag::kGrpKillCount);
+	before = viewer->get_exp();
+	experience::perform_group_gain(viewer.get(), npc.get(), 1, 100);
+	EXPECT_GT(viewer->get_exp(), before);
+	EXPECT_NE(descriptor.pending_output.find("XP_GAINED\2" + std::to_string(viewer->get_exp() - before) + "\1"), std::string::npos);
+}
+
+TEST_F(MSDP_Kills, SplitReportsEachShareAndLeavesRemainderWithCollector)
+{
+	if (currencies::FindByTextIdNoCase(currencies::kGold).GetId() < 0)
+	{
+		currencies::CurrenciesLoader().Load(parser_wrapper::DataNode("cfg/economics/currencies.xml"));
+	}
+	auto* ally = Ally();
+	DescriptorData other;
+	other.character = allies.front();
+	other.state = EConState::kPlaying;
+	other.output = other.small_outbuf;
+	other.bufspace = kSmallBufsize - 1;
+	*other.output = '\0';
+	other.keytable = kCodePageUTF8;
+	ally->desc = &other;
+	other.msdp_support(true);
+	other.msdp_add_report_variable("REWARD_EVENT");
+	Command("REPORT", "REWARD_EVENT");
+	viewer->SetFlag(EPrf::kAutosplit);
+	auto coin = TestObject();
+	SetCoin(coin.get(), 17);
+	coin->battle_shares = std::make_shared<msdp::BattleShares>(msdp::BattleParticipants(npc.get(), viewer.get()));
+	PlaceObjToInventory(coin.get(), viewer.get());
+	get_check_money(viewer.get(), coin.get(), nullptr);
+	EXPECT_EQ(currencies::GetHand(*viewer, currencies::kGold), 9);
+	EXPECT_EQ(currencies::GetHand(*ally, currencies::kGold), 8);
+	EXPECT_NE(descriptor.pending_output.find("AMOUNT\2" "9"), std::string::npos);
+	EXPECT_NE(other.pending_output.find("AMOUNT\2" "8"), std::string::npos);
+	EXPECT_EQ(descriptor.msdp_event_id, 1u);
+	EXPECT_EQ(other.msdp_event_id, 1u);
+	ally->desc = nullptr;
+}
+
+TEST_F(MSDP_Kills, ConstructAndBystanderDoNotLeakIdentity)
+{
+	Command("REPORT", "KILL_EVENT");
+	viewer->SetEnemy(nullptr);
+	CharData bystander;
+	bystander.player_specials = std::make_shared<player_special_data>();
+	bystander.in_room = viewer->in_room;
+	msdp::NotifyKill(npc.get(), &bystander, {});
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	bystander.in_room = kNowhere;
+	npc->set_race(static_cast<ubyte>(ENpcRace::kConstruct));
+	msdp::NotifyKill(npc.get(), viewer.get(), {});
+	EXPECT_NE(descriptor.pending_output.find("KILL_EVENT"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("SPECIES_ID"), std::string::npos);
+	EXPECT_EQ(descriptor.pending_output.find("Wolf"), std::string::npos);
+}
+
+TEST_F(MSDP_Kills, ReloadRefreshesLimitsWithoutGrantingAnotherKill)
+{
+	viewer->mobmax_load(viewer.get(), 4001, 31, 12);
+	EXPECT_NE(Command("REPORT", "KILL_PROGRESS").find("KILLS\2" "30"), std::string::npos);
+	const auto old_version = descriptor.kills.revision;
+	npc->mob_specials.MaxFactor = 2;
+	MobMax::init();
+	EXPECT_NE(Flush().find("KILLS\2" "29\1LIMIT\2" + std::to_string(get_max_kills(12))), std::string::npos);
+	EXPECT_GT(descriptor.kills.revision, old_version);
+	EXPECT_EQ(viewer->mobmax_get(4001), 31);
+	EXPECT_TRUE(Flush().empty());
+}
+
+TEST_F(MSDP_KillAwards, DeathDropsCoinsWithFightUntilMixedWithOtherMoney)
+{
+	if (currencies::FindByTextIdNoCase(currencies::kGold).GetId() < 0)
+	{
+		currencies::CurrenciesLoader().Load(parser_wrapper::DataNode("cfg/economics/currencies.xml"));
+	}
+	auto seed = TestObject();
+	ExtractObjFromWorld(seed.get());
+	auto* room = world[viewer->in_room];
+	room->script = std::make_shared<Script>();
+	npc->script = std::make_shared<Script>();
+	npc->SetFlag(EMobFlag::kCorpse);
+	Command("REPORT", "REWARD_EVENT");
+	currencies::SetHand(*npc, currencies::kGold, 37);
+	const auto fight = viewer->GetFightId();
+	raw_kill(npc.get(), viewer.get());
+	ASSERT_TRUE(npc->purged());
+	ASSERT_EQ(room->contents.size(), 1u);
+	auto* pile = room->contents.front();
+	ASSERT_TRUE(pile->battle_shares);
+	ASSERT_EQ(pile->battle_shares->size(), 1u);
+	EXPECT_EQ(pile->battle_shares->front().fight, fight);
+	EXPECT_TRUE(descriptor.pending_output.empty());
+	currencies::SetHand(*viewer, currencies::kGold, 5);
+	PerformDropGold(viewer.get(), 5);
+	ASSERT_EQ(room->contents.size(), 1u);
+	pile = room->contents.front();
+	EXPECT_FALSE(pile->battle_shares);
+	EXPECT_EQ(pile->GetValue(ObjVal::EValueKey::kMoneyAmount), 42);
+	ExtractObjFromWorld(pile);
+	currencies::SetHand(*viewer, currencies::kGold, 2);
+	PerformDropGold(viewer.get(), 2);
+	ASSERT_EQ(room->contents.size(), 1u);
+	EXPECT_FALSE(room->contents.front()->battle_shares);
+	ExtractObjFromWorld(room->contents.front());
 }
 
 TEST_F(MSDP_ZoneEvents, KillRewardDistinguishesOnePointFromSeveral) {

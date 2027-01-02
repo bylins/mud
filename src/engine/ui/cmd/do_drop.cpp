@@ -17,7 +17,8 @@
 extern ObjData::shared_ptr CreateCurrencyObj(long quantity);
 extern ObjData::shared_ptr CreateCurrencyObj(long quantity, int currency_vnum);
 
-void PerformDropGold(CharData *ch, int amount) {
+void PerformDropGold(CharData* ch, int amount, const msdp::BattleShares& shares)
+{
 	if (amount <= 0) {
 		SendMsgToChar("Да, похоже вы слишком переиграли сегодня.\r\n", ch);
 	} else if (currencies::GetHand(*ch, currencies::kGold) < amount) {
@@ -44,6 +45,11 @@ void PerformDropGold(CharData *ch, int amount) {
 		}
 
 		const auto obj = CreateCurrencyObj(amount + additional_amount);
+		// У общей кучи нет однозначной связи с боем. Старые монеты нельзя засчитать победителю.
+		if (!additional_amount && !shares.empty())
+		{
+			obj->battle_shares = std::make_shared<msdp::BattleShares>(shares);
+		}
 		int result = drop_wtrigger(obj.get(), ch);
 
 		if (!result) {

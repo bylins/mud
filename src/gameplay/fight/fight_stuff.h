@@ -5,6 +5,7 @@
 
 class CharData;    // to avoid inclusion "char.hpp" into header file.
 
+void process_mobmax(CharData* ch, CharData* killer);
 bool check_tester_death(CharData *ch, CharData *killer);
 bool stone_rebirth(CharData *ch, CharData *killer);
 

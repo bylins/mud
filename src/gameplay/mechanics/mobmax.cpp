@@ -53,6 +53,7 @@ void MobMax::get_stats(mobmax_stats_t &result) const {
 
 // * Иним массив кол-ва мобов каждого левела и мап соответствий внумов и левелов.
 void MobMax::init() {
+	thresholds_ = ++sequence_;
 	std::array<int, mob_limits::kLevel.max + 1> num_animals_levels = {{0}};
 	for (int i = 0; i <= top_of_mobt; ++i) {
 		int level = GetRealLevel(mob_proto + i);
@@ -112,13 +113,16 @@ void MobMax::refresh(int level) {
 }
 
 // * Добавление замакса по мобу vnum, левела level. count для случая сета замакса иммом.
-void MobMax::add(CharData *ch, int vnum, int count, int level) {
+bool MobMax::add(CharData* ch, int vnum, int count, int level) {
 	if (vnum >= dungeons::kZoneStartDungeons * 100) {
 		ZoneVnum zvn = vnum / 100;
 		MobVnum  mvn = vnum % 100;
 		vnum = zone_table[GetZoneRnum(zvn)].copy_from_zone * 100 + mvn;
 	}
-	if (ch->IsNpc() || privilege::IsImmortal(ch) || vnum < 0 || count < 1 || level < 0 || level > mob_limits::kLevel.max) return;
+	if (ch->IsNpc() || privilege::IsImmortal(ch) || vnum < 0 || count < 1 || level < 0 || level > mob_limits::kLevel.max)
+	{
+		return false;
+	}
 
 	auto it = std::find_if(mobmax_.begin(), mobmax_.end(), [&](const mobmax_data &data) {
 		return data.vnum == vnum;
@@ -131,10 +135,13 @@ void MobMax::add(CharData *ch, int vnum, int count, int level) {
 		mobmax_.push_front(tmp_data);
 	}
 	refresh(level);
+	revision_ = ++sequence_;
+	return true;
 }
 
 // * Версия add без лишних расчетов для инита во время загрузки персонажа.
 void MobMax::load(CharData *ch, int vnum, int count, int level) {
+	revision_ = ++sequence_;
 	if (ch->IsNpc() || privilege::IsImmortal(ch) || vnum < 0 || count < 1 || level < 0 || level > mob_limits::kLevel.max) {
 		return;
 	}
@@ -144,6 +151,7 @@ void MobMax::load(CharData *ch, int vnum, int count, int level) {
 
 // * Удаление замакса по указанному мобу vnum.
 void MobMax::remove(int vnum) {
+	revision_ = ++sequence_;
 	if (vnum >= dungeons::kZoneStartDungeons * 100) {
 		ZoneVnum zvn = vnum / 100;
 		MobVnum  mvn = vnum % 100;
@@ -182,6 +190,7 @@ void MobMax::save(BufferedFileWriter &saved) const {
 
 // * Для очистки всех замаксов при реморте.
 void MobMax::clear() {
+	revision_ = ++sequence_;
 	mobmax_.clear();
 }
 

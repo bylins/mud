@@ -10,6 +10,7 @@
 
 #include "engine/ui/color.h"
 #include "engine/entities/char_data.h"
+#include "engine/network/msdp/msdp_kills.h"
 #include "engine/core/target_resolver.h"
 
 namespace DpsSystem {
@@ -489,6 +490,7 @@ const char *DMETR_FORMAT =
 	"Формат команды:\r\n"
 	"дметр - вывод всей статистики\r\n"
 	"дметр -d - то же, но без графы лишнего урона\r\n"
+	"дметр итоги - включить или выключить сообщения о победах и наградах\r\n"
 	"дметр очистить - очистка персональной статистики\r\n"
 	"дметр очистить группа - очистка групповой статистики (только лидер)\r\n";
 
@@ -507,6 +509,15 @@ void do_dmeter(CharData *ch, char *argument, int/* cmd*/, int/* subcmd*/) {
 
 	std::string remains;
 	const std::string arg = utils::ExtractFirstArgumentLower(argument, remains);
+	const bool toggle_rewards = arg == "итоги";
+	if (toggle_rewards && ch->desc)
+	{
+		auto& details = ch->desc->kills.details;
+		details = !details;
+		SendMsgToChar(details ? "Итоги боя включены.\r\n" : "Итоги боя выключены.\r\n", ch);
+		return;
+	}
+
 	const std::string name = utils::ExtractFirstArgumentLower(remains, remains);
 
 	if (arg.empty()) {
